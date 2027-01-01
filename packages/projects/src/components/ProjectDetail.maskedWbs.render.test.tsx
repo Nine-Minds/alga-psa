@@ -108,6 +108,10 @@ const fixture = vi.hoisted(() => {
     viewMode: 'kanban',
   };
 });
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: fixture.t }) }));
 vi.mock('next-themes', () => ({
   useTheme: () => ({ resolvedTheme: 'light' }),
@@ -125,6 +129,7 @@ vi.mock('@alga-psa/ui/lib', () => ({
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: fixture.t }),
   useFormatters: () => ({ formatDate: () => '' }),
+  useOptionalI18n: () => null,
 }));
 vi.mock('@alga-psa/user-composition/hooks', () => {
   const prefs: Record<string, any> = {};
@@ -705,7 +710,7 @@ it('uses the destination task projection when the native phase move completes', 
   renderBoard([fixture.status as ProjectStatus]);
   fireEvent.click(await screen.findByRole('button', { name: /Survey task/ }));
   fireEvent.change(await screen.findByLabelText('Select move destination...'), { target: { value: 'phase-2' } });
-  fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'Move Task' })).getByRole('button', { name: 'Move' }));
+  fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'Move task' })).getByRole('button', { name: 'Move' }));
   await waitFor(() => expect(screen.queryByDisplayValue('Survey task')).not.toBeInTheDocument());
   expect(fixture.moveTaskToPhase).toHaveBeenCalledExactlyOnceWith(task.task_id, 'phase-2', undefined);
   expect(fixture.updateTaskWithChecklist).not.toHaveBeenCalled();
@@ -732,7 +737,7 @@ it.each([true, false])('removes the source card after a cross-project editor mov
     renderBoard([fixture.status as ProjectStatus]);
     fireEvent.click(await screen.findByText('Survey task'));
     fireEvent.change(await screen.findByLabelText('Select move destination...'), { target: { value: 'phase-3' } });
-    fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'Move Task' })).getByRole('button', { name: 'Move' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'Move task' })).getByRole('button', { name: 'Move' }));
     await waitFor(() => expect(screen.queryByText('Survey task')).not.toBeInTheDocument());
     expect(screen.queryByDisplayValue('Survey task')).not.toBeInTheDocument();
     expect(fixture.moveTaskToPhase).toHaveBeenCalledExactlyOnceWith(task.task_id, 'phase-3', undefined);

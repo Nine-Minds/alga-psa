@@ -119,7 +119,7 @@ vi.mock('./ClientBillingSchedule', () => ({ ClientBillingSchedule: () => null })
 import { InsideDialogContext } from '@alga-psa/ui/components/ModalityContext';
 import BillingConfiguration from './BillingConfiguration';
 
-describe('BillingConfiguration > Contracts > Update Assignment', () => {
+describe('BillingConfiguration > Contracts > Update assignment', () => {
   beforeEach(() => {
     getClientContractsMock.mockReset().mockResolvedValue([
       {
@@ -165,7 +165,7 @@ describe('BillingConfiguration > Contracts > Update Assignment', () => {
     // Structural guarantee: the dialog's form has no <form> ancestor.
     expect(dialogForm.parentElement?.closest('form')).toBeNull();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Update Assignment' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Update assignment' }));
 
     await waitFor(() => expect(updateClientContractMock).toHaveBeenCalledTimes(1));
     expect(updateClientContractMock).toHaveBeenCalledWith(

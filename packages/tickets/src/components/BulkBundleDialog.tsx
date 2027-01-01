@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ITicketListItem, ITicketListFilters } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -16,7 +16,7 @@ import { handleError, isActionMessageError, isActionPermissionError, getErrorMes
 import { bundleTicketsAction, getBundleMasterStatusAction, getBundleMasterClosedContextAction, type BundleMasterClosedContextActionResult } from '../actions/ticketBundleActions';
 import { fetchTicketsWithPagination, loadTicketListItemsByIds } from '../actions/optimizedTicketActions';
 import { ClosedMasterChoiceFields } from './ticket/ClosedMasterChoiceFields';
-import type { ClosedMasterChoice } from '../lib/ticketBundlePolicy';
+import { defaultClosedMasterChoice, type ClosedMasterChoice } from '../lib/ticketBundlePolicy';
 import { TICKET_STATUS_FILTER_ALL } from '../lib/ticketStatusFilter';
 
 interface Props {
@@ -35,10 +35,12 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
   const [syncUpdates, setSyncUpdates] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [existingMasterIds, setExistingMasterIds] = useState<Set<string>>(new Set());
-  const [closedContext, setClosedContext] = useState<BundleMasterClosedContextActionResult | null>(null);
+  const [chosenClosedContext, setChosenClosedContext] = useState<BundleMasterClosedContextActionResult | null>(null);
+  const [existingClosedContext, setExistingClosedContext] = useState<BundleMasterClosedContextActionResult | null>(null);
   const [closedChoice, setClosedChoice] = useState<ClosedMasterChoice | null>(null);
   const [loadingMasters, setLoadingMasters] = useState(false);
   const [loadingClosed, setLoadingClosed] = useState(false);
+  const [loadingExistingClosed, setLoadingExistingClosed] = useState(false);
   const [multiClientOpen, setMultiClientOpen] = useState(false);
   const [portalEl, setPortalEl] = useState<HTMLDivElement | null>(null);
   const searchRowsRef = useRef(new Map<string, ITicketListItem>());
@@ -57,7 +59,18 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
     })
     : null;
   const displayedError = error ?? multipleMastersError;
+  const existingMasterId = existingMasterIds.size === 1 ? Array.from(existingMasterIds)[0] : null;
+  const changingMaster = Boolean(existingMasterId && masterId && masterId !== existingMasterId);
+  // The closed-master question is about the bundle as it will be once the dialog finishes, so it
+  // follows the chosen master: the server applies the chosen master's closed policy (its status,
+  // resolution and board rules) to the newly attached tickets. The existing and chosen masters
+  // must still agree on open/closed, which the server enforces.
+  const closedStateMismatch = changingMaster
+    && chosenClosedContext !== null && existingClosedContext !== null
+    && chosenClosedContext.isClosed !== existingClosedContext.isClosed;
+  const closedContext = chosenClosedContext;
   const needsClosedChoice = closedContext?.isClosed === true;
+  const ticketNumberOf = (ticketId: string | null) => members.find(member => member.ticket_id === ticketId)?.ticket_number ?? '';
   const choiceReady = !needsClosedChoice || Boolean(closedChoice);
 
   useEffect(() => {
@@ -67,7 +80,8 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
     setError(null);
     setSyncUpdates(true);
     setExistingMasterIds(new Set());
-    setClosedContext(null);
+    setChosenClosedContext(null);
+    setExistingClosedContext(null);
     setClosedChoice(null);
 
     const currentTicketIds = initialTicketIdsRef.current;
@@ -100,7 +114,8 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
         if (unresolvedIds.length > 0) {
           setError(t('bulk.bundle.unresolvedSelectedTickets', {
             count: unresolvedIds.length,
-            defaultValue: 'Could not load {{count}} selected ticket(s).',
+            defaultValue_one: 'Could not load {{count}} selected ticket.',
+            defaultValue_other: 'Could not load {{count}} selected tickets.',
           }));
         }
       }).catch(loadError => {
@@ -141,7 +156,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
 
   useEffect(() => {
     if (!isOpen || !masterId) {
-      setClosedContext(null);
+      setChosenClosedContext(null);
       setClosedChoice(null);
       return;
     }
@@ -151,14 +166,11 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
     void getBundleMasterClosedContextAction({ masterTicketId: masterId }).then(context => {
       if (cancelled) return;
       if (isActionMessageError(context) || isActionPermissionError(context)) {
-        setClosedContext(null);
+        setChosenClosedContext(null);
         return;
       }
 
-      setClosedContext(context);
-      setClosedChoice(context.isClosed
-        ? context.allowedChoices.includes('keep_closed') ? 'keep_closed' : context.allowedChoices[0] ?? null
-        : null);
+      setChosenClosedContext(context);
     }).catch(loadError => {
       if (!cancelled) setError(getErrorMessage(loadError));
     }).finally(() => {
@@ -167,6 +179,39 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
 
     return () => { cancelled = true; };
   }, [isOpen, masterId]);
+
+  // When another ticket is chosen over the existing master, also read the existing master's
+  // closed state: the two must agree on open/closed before the chosen one can be promoted.
+  useEffect(() => {
+    if (!isOpen || !existingMasterId || !masterId || masterId === existingMasterId) {
+      setExistingClosedContext(null);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingExistingClosed(true);
+    void getBundleMasterClosedContextAction({ masterTicketId: existingMasterId }).then(context => {
+      if (cancelled) return;
+      setExistingClosedContext(isActionMessageError(context) || isActionPermissionError(context) ? null : context);
+    }).catch(loadError => {
+      if (!cancelled) setError(getErrorMessage(loadError));
+    }).finally(() => {
+      if (!cancelled) setLoadingExistingClosed(false);
+    });
+
+    return () => { cancelled = true; };
+  }, [isOpen, existingMasterId, masterId]);
+
+  // The preselected closed-master choice always comes from the choices the chosen master offers,
+  // and a choice that is no longer offered is replaced by that default.
+  useEffect(() => {
+    setClosedChoice(previous => {
+      if (!closedContext?.isClosed) return null;
+      return previous && closedContext.allowedChoices.includes(previous)
+        ? previous
+        : defaultClosedMasterChoice(closedContext.allowedChoices);
+    });
+  }, [closedContext]);
 
   const loadOptions = React.useCallback(async ({ search, page, limit }: { search: string; page: number; limit: number }) => {
     if (!search.trim()) return { options: [], total: 0 };
@@ -254,7 +299,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
   };
 
   const performBundle = async () => {
-    if (members.length < 2 || !masterId || hasMultipleMasters) return;
+    if (members.length < 2 || !masterId || hasMultipleMasters || closedStateMismatch) return;
     if (needsClosedChoice && !closedChoice) {
       setError(t('errors.bundle.closedMasterChoiceRequired', {
         choices: (closedContext?.allowedChoices ?? []).join(', '),
@@ -292,17 +337,41 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
 
   return (
     <>
-      <Dialog isOpen={isOpen} onClose={onClose} id={`${id}-bundle-dialog`} title={t('bulk.bundle.dialogTitle', 'Bundle Tickets')} className="max-w-2xl">
+      <Dialog isOpen={isOpen} onClose={onClose} id={`${id}-bundle-dialog`} title={t('bulk.bundle.dialogTitle', 'Bundle tickets')} className="max-w-2xl">
         <DialogContent>
-          <div ref={setPortalEl} className="space-y-4">
+          <div ref={setPortalEl} className="space-y-field">
             {displayedError && (
               <Alert variant="destructive">
                 <AlertDescription>{displayedError}</AlertDescription>
               </Alert>
             )}
             {existingMasterIds.size === 1 && !displayedError && (
-              <Alert variant="warning">
-                <AlertDescription>{t('bulk.bundle.existingMasterLocked', 'One selected ticket is already a bundle master. It will be used as the master; the others will be added as children.')}</AlertDescription>
+              <Alert id={`${id}-bundle-existing-master-notice`} variant="warning">
+                <AlertDescription>
+                  {t('bulk.bundle.existingMasterChangeable', 'One selected ticket is already a bundle master. Choosing another ticket as the master makes that ticket the master, moves the bundle\'s settings (mode, reopen on child reply) to it, and makes the current master a child.')}
+                </AlertDescription>
+              </Alert>
+            )}
+            {changingMaster && !displayedError && (
+              <Alert id={`${id}-bundle-change-master-summary`} variant="info">
+                <AlertDescription>
+                  {t('bulk.bundle.changeMasterSummary', {
+                    newMaster: ticketNumberOf(masterId),
+                    oldMaster: ticketNumberOf(existingMasterId),
+                    defaultValue: '{{newMaster}} will become the master of the bundle and {{oldMaster}} will become a child. The bundle\'s settings move to {{newMaster}}.',
+                  })}
+                </AlertDescription>
+              </Alert>
+            )}
+            {closedStateMismatch && !displayedError && (
+              <Alert id={`${id}-bundle-closed-state-mismatch`} variant="destructive">
+                <AlertDescription>
+                  {t('bulk.bundle.closedStateMismatch', {
+                    newMaster: ticketNumberOf(masterId),
+                    oldMaster: ticketNumberOf(existingMasterId),
+                    defaultValue: '{{oldMaster}} and {{newMaster}} must both be open or both be closed before {{newMaster}} can become the master. Reopen or close one of them first.',
+                  })}
+                </AlertDescription>
               </Alert>
             )}
             {multiClient && (
@@ -312,7 +381,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
             )}
 
             <section aria-labelledby={`${id}-bundle-members-label`}>
-              <div id={`${id}-bundle-members-label`} className="mb-1 text-sm font-medium text-[rgb(var(--color-text-700))]">
+              <div id={`${id}-bundle-members-label`} className="mb-label text-sm font-medium text-[rgb(var(--color-text-700))]">
                 {t('bulk.bundle.membersLabel', 'Tickets in this bundle')}
               </div>
               <AsyncSearchableSelect
@@ -330,7 +399,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
               />
               <ul id={`${id}-bundle-members`} className="mt-2 max-h-48 divide-y divide-[rgb(var(--color-border-200))] overflow-y-auto rounded border border-[rgb(var(--color-border-200))]">
                 {memberRows.map(member => (
-                  <li key={member.ticket_id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                  <li key={member.ticket_id} className="flex items-center gap-toolbar px-tile-x py-list-row text-sm">
                     <span className="min-w-0 flex-1 truncate">
                       <strong>{member.ticket_number}</strong> – {member.title}{' '}
                       <span className="text-[rgb(var(--color-text-500))]">· {member.client_name}</span>
@@ -354,7 +423,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
             </section>
 
             <div>
-              <div className="mb-1 text-sm font-medium text-[rgb(var(--color-text-700))]">{t('bulk.bundle.masterTicket', 'Select Master Ticket')}</div>
+              <div className="mb-label text-sm font-medium text-[rgb(var(--color-text-700))]">{t('bulk.bundle.masterTicket', 'Select master ticket')}</div>
               <CustomSelect
                 id={`${id}-bundle-master-select`}
                 value={masterId ?? ''}
@@ -364,26 +433,31 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
                 }))}
                 onValueChange={setMasterId}
                 placeholder={loadingMasters ? t('bulk.bundle.checkingMasters', 'Checking existing bundles...') : t('bulk.bundle.selectMasterTicket', 'Select master ticket...')}
-                disabled={loadingMasters || hasMultipleMasters || existingMasterIds.size === 1}
+                disabled={loadingMasters || hasMultipleMasters}
               />
             </div>
 
-            <div className="flex items-center gap-2">
-              <Checkbox id={`${id}-bundle-sync-updates`} checked={syncUpdates} onChange={event => setSyncUpdates(event.target.checked)} skipRegistration />
+            <div className="flex items-center gap-toolbar">
+              <Checkbox id={`${id}-bundle-sync-updates`} checked={syncUpdates} onChange={event => setSyncUpdates(event.target.checked)} disabled={changingMaster} skipRegistration />
               <label htmlFor={`${id}-bundle-sync-updates`} className="text-sm text-[rgb(var(--color-text-700))]">
                 {t('bulk.bundle.syncUpdates', 'Sync updates from master to children (public replies + workflow changes)')}
               </label>
             </div>
+            {changingMaster && (
+              <div className="text-xs text-[rgb(var(--color-text-500))]">
+                {t('bulk.bundle.syncUpdatesKeptHelp', "The existing bundle's mode is kept and moves to the new master.")}
+              </div>
+            )}
             <div className="text-xs text-[rgb(var(--color-text-500))]">
-              {t('bulk.bundle.syncUpdatesHelp', 'Child tickets keep their current status when bundled. With sync updates on, workflow fields are locked on children. With it off, children manage their own status, assignee and priority. Internal notes stay on the master.')}
+              {t('bulk.bundle.syncUpdatesHelp', 'Children keep their current status when bundled. With sync updates on, closing or reopening the master closes or reopens all children, status, assignee and priority changes on the master apply to them, and their workflow fields are locked. With it off, children manage their own status, assignee and priority. Internal notes stay on the master.')}
             </div>
 
             {needsClosedChoice && closedContext && (
-              <div id={`${id}-bundle-closed-master-section`} className="rounded-md border border-amber-200 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-900/30">
-                <div className="mb-1 text-sm font-medium text-amber-900 dark:text-amber-200">
+              <div id={`${id}-bundle-closed-master-section`} className="rounded-md border border-amber-200 bg-amber-50 p-tile dark:border-amber-700 dark:bg-amber-900/30">
+                <div className="mb-fact text-sm font-medium text-amber-900 dark:text-amber-200">
                   {t('details.bundle.closedMasterDialogTitle', "This bundle's master is closed")}
                 </div>
-                <p className="mb-2 text-xs text-amber-800 dark:text-amber-300">
+                <p className="mb-head text-xs text-amber-800 dark:text-amber-300">
                   {t('details.bundle.closedMasterDialogIntro', 'The master is closed. Choose what should happen to the child when it is added.')}
                 </p>
                 <ClosedMasterChoiceFields
@@ -397,12 +471,12 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
               </div>
             )}
 
-            <div className="flex justify-end gap-2">
+            <DialogFooter>
               <Button id={`${id}-bundle-cancel`} variant="outline" onClick={onClose}>{t('actions.cancel', 'Cancel')}</Button>
-              <Button id={`${id}-bundle-confirm`} onClick={confirm} disabled={members.length < 2 || !masterId || loadingMasters || loadingClosed || !choiceReady || hasMultipleMasters}>
-                {t('bulk.bundleTickets', 'Bundle Tickets')}
+              <Button id={`${id}-bundle-confirm`} onClick={confirm} disabled={members.length < 2 || !masterId || loadingMasters || loadingClosed || loadingExistingClosed || !choiceReady || hasMultipleMasters || closedStateMismatch}>
+                {t('bulk.bundleTickets', 'Bundle tickets')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         </DialogContent>
       </Dialog>

@@ -1,6 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
+import { isValidEmail } from '@alga-psa/core';
+import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -11,9 +14,13 @@ import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
+  handleError,
   isActionMessageError,
   isActionPermissionError,
+  type ActionMessageError,
+  type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { BILLING_CYCLES, profileBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { paymentTermIdSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
 import {
   DEFAULT_PAYMENT_TERMS,
@@ -22,6 +29,7 @@ import {
 import {
   getClientBillingProfileCardOnFile,
   getClientBillingProfileSettings,
+  previewClientBillingProfileCadenceChange,
   updateClientBillingProfileSettings,
   type ClientBillingProfileCardOnFile,
   type ClientBillingProfileInheritedValues,
@@ -33,7 +41,15 @@ import {
   paymentTermsLabels,
   paymentTermsOptions,
 } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
+import {
+  getInvoiceCopyRecipients,
+  saveInvoiceCopyRecipients,
+  type InvoiceCopyRecipientsState,
+} from '../../actions/invoiceCopyRecipientActions';
 import BillingProfileContacts from './BillingProfileContacts';
+import InvoiceCopyRecipientsField, { toCopyRecipientInputs } from './InvoiceCopyRecipientsField';
+import { LineCycleChangeItems } from './LineCycleChangeItems';
+import { loadInvoiceCopyGroups, type InvoiceCopyGroup } from './loadInvoiceCopyGroups';
 
 /**
  * A billing profile's own bill-to identity, tax, PO, and delivery settings
@@ -57,7 +73,13 @@ const isReturnedActionError = (value: unknown) =>
 interface ClientBillingProfileSettingsProps {
   clientId: string;
   billingProfileId: string;
+  onSaved?: () => void;
 }
+
+type CadenceImpact = NonNullable<Exclude<
+  Awaited<ReturnType<typeof previewClientBillingProfileCadenceChange>>,
+  ActionMessageError | ActionPermissionError
+>>;
 
 type Draft = Record<string, string | boolean | null>;
 
@@ -67,6 +89,7 @@ const INHERIT_VALUE = '__inherit__';
 export function ClientBillingProfileSettings({
   clientId,
   billingProfileId,
+  onSaved,
 }: ClientBillingProfileSettingsProps) {
   const { t } = useTranslation('msp/clients');
   // Option labels live in `features/billing`, shared with tenant billing settings.
@@ -79,19 +102,35 @@ export function ClientBillingProfileSettings({
     paymentTerms: null,
     preferredPaymentMethod: null,
     tenantDefaultPaymentTerms: DEFAULT_PAYMENT_TERMS,
+    billingCycle: 'monthly',
   });
-  const [cardOnFile, setCardOnFile] = useState<ClientBillingProfileCardOnFile | null>(null);
+  const [cardOnFile, setCardOnFile] = useState<ClientBillingProfileCardOnFile | null>();
   const [legacyPaymentTerms, setLegacyPaymentTerms] = useState<string | null>(null);
+  const [legacyBillingCycle, setLegacyBillingCycle] = useState<string | null>(null);
+  const [copyRecipients, setCopyRecipients] = useState<InvoiceCopyRecipientsState | null>(null);
+  const [copyRecipientsChanged, setCopyRecipientsChanged] = useState(false);
+  const [copyGroups, setCopyGroups] = useState<InvoiceCopyGroup[]>([]);
+  const [storedNoCopies, setStoredNoCopies] = useState(false);
+  /** What decides the billing cycle of the client's lines, as stored. */
+  const [storedCadence, setStoredCadence] = useState<{ billingCycle: string | null; billsSeparately: boolean }>();
+  /** Set while the change of what those lines are charged waits for a confirmation. */
+  const [cadenceImpact, setCadenceImpact] = useState<CadenceImpact | null>(null);
 
+  const cardLoadError = t('clientBillingProfileSettings.cardLoadError', { defaultValue: 'Could not load the saved card.' });
+  const settingsLoadError = t('common:messages.loadError', { defaultValue: 'Failed to load data' });
   const load = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [result, card] = await Promise.all([
+      const [result, card, copies] = await Promise.all([
         getClientBillingProfileSettings({ clientId, billingProfileId }),
-        getClientBillingProfileCardOnFile({ clientId, billingProfileId }),
+        getClientBillingProfileCardOnFile({ clientId, billingProfileId }).catch((error: unknown) => {
+          handleError(error, cardLoadError);
+          return undefined;
+        }),
+        getInvoiceCopyRecipients({ clientId, billingProfileId }),
       ]);
       if (isReturnedActionError(result)) {
-        toast.error(getErrorMessage(result));
+        handleError(result, settingsLoadError);
         return;
       }
       // Payment terms used to be free text here. A value that is not one of
@@ -103,8 +142,14 @@ export function ClientBillingProfileSettings({
           ? storedTerms
           : null;
       setLegacyPaymentTerms(unrecognizedTerms);
+      // The billing cycle was free text too.
+      const storedCycle = result.stored.billing_cycle?.trim() || null;
+      const billingCycle = profileBillingCycle(storedCycle);
+      setLegacyBillingCycle(billingCycle ? null : storedCycle);
+      setStoredCadence({ billingCycle, billsSeparately: Boolean(result.stored.bills_separately) });
       setDraft({
         ...(result.stored as Draft),
+        billing_cycle: billingCycle,
         payment_terms: unrecognizedTerms ? null : storedTerms || null,
         preferred_payment_method: normalizePreferredPaymentMethod(
           result.stored.preferred_payment_method,
@@ -112,11 +157,30 @@ export function ClientBillingProfileSettings({
       });
       setEffective(result.effective as unknown as Record<string, unknown>);
       setClientValues(result.clientValues);
-      setCardOnFile(isReturnedActionError(card) ? null : card);
+      if (isReturnedActionError(card)) {
+        handleError(card, cardLoadError);
+        setCardOnFile(undefined);
+      } else {
+        setCardOnFile(card);
+      }
+      setStoredNoCopies(Boolean(result.stored.no_invoice_copies));
+      setCopyRecipientsChanged(false);
+      if (isReturnedActionError(copies)) {
+        // Without billing:read the list is left out, like the client's other billing fields.
+        if (!isActionPermissionError(copies)) toast.error(getErrorMessage(copies));
+        setCopyRecipients(null);
+        setCopyGroups([]);
+      } else {
+        setCopyRecipients(copies);
+        // Not awaited: the settings need not wait for an optional way to fill the list.
+        void loadInvoiceCopyGroups(clientId).then(setCopyGroups);
+      }
+    } catch (error) {
+      handleError(error, settingsLoadError);
     } finally {
       setIsLoading(false);
     }
-  }, [clientId, billingProfileId]);
+  }, [clientId, billingProfileId, cardLoadError, settingsLoadError]);
 
   useEffect(() => {
     void load();
@@ -125,9 +189,60 @@ export function ClientBillingProfileSettings({
   const set = (field: string, value: string | boolean | null) =>
     setDraft((prev) => ({ ...prev, [field]: value }));
 
+  const noCopies = Boolean(draft.no_invoice_copies);
+
+  // The rate of a line does not scale with its cycle, so a change of cycle
+  // changes what the client pays. It is confirmed first, like a change of the
+  // client's own schedule, and only when a line is really affected.
+  const reviewAndSave = async () => {
+    const settings = {
+      billing_cycle: draft.billing_cycle as string | null,
+      bills_separately: Boolean(draft.bills_separately),
+    };
+    if (
+      storedCadence?.billingCycle !== settings.billing_cycle
+      || storedCadence?.billsSeparately !== settings.bills_separately
+    ) {
+      setIsSaving(true);
+      try {
+        const impact = await previewClientBillingProfileCadenceChange({ clientId, billingProfileId, settings });
+        if (isReturnedActionError(impact)) {
+          toast.error(getErrorMessage(impact));
+          return;
+        }
+        if (impact) {
+          setCadenceImpact(impact as CadenceImpact);
+          return;
+        }
+      } catch (error) {
+        handleError(error, t('clientBillingSchedule.reviewError', { defaultValue: 'Failed to check the impact of this change' }));
+        return;
+      } finally {
+        setIsSaving(false);
+      }
+    }
+    await save();
+  };
+
   const save = async () => {
     setIsSaving(true);
     try {
+      // First, because the server can refuse it: nothing else is saved when it does. Only when it was
+      // edited: the server checks the list against today's contacts, and one that has gone stale must
+      // not block a change to another setting.
+      if (copyRecipients && (copyRecipientsChanged || noCopies !== storedNoCopies)) {
+        const saved = await saveInvoiceCopyRecipients({
+          clientId,
+          billingProfileId,
+          recipients: noCopies ? [] : toCopyRecipientInputs(copyRecipients.recipients),
+          noCopies,
+        });
+        if (isReturnedActionError(saved)) {
+          toast.error(getErrorMessage(saved));
+          return;
+        }
+      }
+
       // Blank strings are sent as null, not as "": clearing a field must mean
       // "go back to inheriting", not "override with empty".
       const settings: ClientBillingProfileSettingsInput = Object.fromEntries(
@@ -149,6 +264,7 @@ export function ClientBillingProfileSettings({
       toast.success(
         t('clientBillingProfileSettings.saved', { defaultValue: 'Billing profile settings saved' }),
       );
+      onSaved?.();
       await load();
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -187,7 +303,7 @@ export function ClientBillingProfileSettings({
   const notSetLabel = t('clientBillingProfileSettings.notSet', { defaultValue: 'Not set' });
 
   const selectField = (
-    field: 'payment_terms' | 'preferred_payment_method',
+    field: 'billing_cycle' | 'payment_terms' | 'preferred_payment_method',
     label: string,
     options: Array<{ value: string; label: string }>,
     inheritLabel: string,
@@ -207,10 +323,12 @@ export function ClientBillingProfileSettings({
           ...options,
         ]}
       />
-      {hint ? <p className="mt-1 text-xs text-gray-500">{hint}</p> : null}
+      {hint ? <p className="mt-help text-xs text-gray-500">{hint}</p> : null}
     </div>
   );
 
+  const cycleLabel = (cycle: string) =>
+    t(`clientBillingSchedule.cycleOptions.${cycle}`, { defaultValue: cycle });
   const methodLabels = paymentMethodLabels(tBilling);
   const termsLabels = paymentTermsLabels(tBilling, clientValues.terms);
 
@@ -228,13 +346,13 @@ export function ClientBillingProfileSettings({
                 defaultValue: ', exp {{month}}/{{year}}',
               })
             : '',
-        defaultValue: '{{type}} •••• {{last4}}{{expiry}}',
+        defaultValue: '{{type}} ending in {{last4}}{{expiry}}',
       })
     : t('clientBillingProfileSettings.noCardOnFile', { defaultValue: 'No card on file' });
 
   return (
-    <div className="space-y-4 rounded-md border border-gray-200 p-4">
-      <div className="flex items-start justify-between gap-4">
+    <div className="space-y-field rounded-md border border-gray-200 p-tile">
+      <div className="flex items-start justify-between gap-field">
         <div>
           <Label htmlFor="profile-bills-separately">
             {t('clientBillingProfileSettings.billsSeparately', {
@@ -255,7 +373,7 @@ export function ClientBillingProfileSettings({
         />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-block md:grid-cols-2">
         {textField(
           'bill_to_name',
           t('clientBillingProfileSettings.billToName', { defaultValue: 'Bill-to name' }),
@@ -290,10 +408,24 @@ export function ClientBillingProfileSettings({
           }),
           effective.invoiceDeliveryMethod as string,
         )}
-        {textField(
+        {selectField(
           'billing_cycle',
           t('clientBillingProfileSettings.billingCycle', { defaultValue: 'Billing cycle' }),
-          effective.billingCycle as string,
+          BILLING_CYCLES.map((cycle) => ({ value: cycle, label: cycleLabel(cycle) })),
+          t('clientBillingProfileSettings.inheritFromClient', {
+            value: cycleLabel(clientValues.billingCycle),
+            defaultValue: 'Inherit from client ({{value}})',
+          }),
+          legacyBillingCycle
+            ? t('clientBillingProfileSettings.legacyBillingCycle', {
+                value: legacyBillingCycle,
+                defaultValue:
+                  '"{{value}}" is not a recognized billing cycle and was never applied. Saving clears it.',
+              })
+            : t('clientBillingProfileSettings.billingCycleHint', {
+                defaultValue:
+                  'Contract lines invoiced on this profile charge their rate once per cycle. Takes effect when the profile bills separately or is the default.',
+              }),
         )}
         {selectField(
           'payment_terms',
@@ -330,27 +462,77 @@ export function ClientBillingProfileSettings({
           }),
           t('clientBillingProfileSettings.paymentMethodHint', {
             defaultValue:
-              'Invoices for Check or Bank Transfer do not include an online "Pay now" link.',
+              'Invoices for check or bank transfer do not include an online "Pay now" link.',
           }),
         )}
       </div>
 
-      <div>
-        <Label>
-          {t('clientBillingProfileSettings.cardOnFileLabel', { defaultValue: 'Saved card on file' })}
-        </Label>
-        <p id="profile-card-on-file" className="text-sm">
-          {cardOnFileText}
-        </p>
-        <p className="text-xs text-gray-500">
-          {t('clientBillingProfileSettings.cardOnFileHint', {
-            defaultValue: 'Saved cards are managed by the client in the client portal.',
-          })}
-        </p>
-      </div>
+      {copyRecipients && (
+        <div className="space-y-field">
+          {!noCopies && (
+            <InvoiceCopyRecipientsField
+              id={`profile-invoice-copies-${billingProfileId}`}
+              clientId={clientId}
+              recipients={copyRecipients.recipients}
+              candidates={copyRecipients.candidates}
+              groups={copyGroups}
+              noMainRecipient={!copyRecipients.hasOtherMainRecipient
+                && !isValidEmail(draft.billing_email as string | null)}
+              onChange={(recipients) => {
+                setCopyRecipients({ ...copyRecipients, recipients });
+                setCopyRecipientsChanged(true);
+              }}
+              emptyHint={t('clientBillingProfileSettings.usingClientCopyList', {
+                defaultValue: "Using the client's list. Add someone here to use a separate list for this profile.",
+              })}
+            />
+          )}
+          <div className="flex items-start gap-toolbar">
+            <Switch
+              id="profile-no-invoice-copies"
+              checked={noCopies}
+              onCheckedChange={(checked) => set('no_invoice_copies', checked)}
+            />
+            <div>
+              <Label htmlFor="profile-no-invoice-copies">
+                {t('clientBillingProfileSettings.noInvoiceCopies', { defaultValue: 'Do not send copies for this profile' })}
+              </Label>
+              <p className="text-xs text-[rgb(var(--color-text-500))]">
+                {t('clientBillingProfileSettings.noInvoiceCopiesHint', {
+                  defaultValue: 'Invoices on this profile go only to their main recipient. Saving clears the list for this profile.',
+                })}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
+      {cardOnFile !== undefined && (
+        <div>
+          <Label>
+            {t('clientBillingProfileSettings.cardOnFileLabel', { defaultValue: 'Saved card on file' })}
+          </Label>
+          <p id="profile-card-on-file" className="text-sm">
+            {cardOnFileText}
+          </p>
+          {cardOnFile?.type === 'credit_card' && cardOnFile.status === 'requires_update' && (
+            <p className="flex items-center gap-1 text-sm text-warning">
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {t('clientBillingProfileSettings.cardOnFileStopped', {
+                defaultValue: "This card can't be charged. The client must add this card again or use another one in the client portal.",
+              })}
+            </p>
+          )}
+          <p className="text-xs text-gray-500">
+            {t('clientBillingProfileSettings.cardOnFileHint', {
+              defaultValue: 'Saved cards are managed by the client in the client portal.',
+            })}
+          </p>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-field">
+        <div className="flex items-center gap-toolbar">
           <Switch
             id="profile-tax-exempt"
             checked={draft.is_tax_exempt === true}
@@ -377,9 +559,31 @@ export function ClientBillingProfileSettings({
           saveId="save-billing-profile-settings"
           mode="edit"
           isSaving={isSaving}
-          onSave={() => void save()}
+          onSave={() => void reviewAndSave()}
         />
       </div>
+
+      <ConfirmationDialog
+        id="billing-profile-cadence-impact"
+        isOpen={cadenceImpact !== null}
+        onClose={() => setCadenceImpact(null)}
+        onConfirm={async () => {
+          setCadenceImpact(null);
+          await save();
+        }}
+        title={t('clientBillingSchedule.impact.title', { defaultValue: 'Review before you apply' })}
+        confirmLabel={t('clientBillingSchedule.confirmSave', { defaultValue: 'Confirm & save' })}
+        message={cadenceImpact ? (
+          <ul className="list-disc space-y-fact pl-5">
+            <LineCycleChangeItems change={cadenceImpact} />
+            <li>
+              {t('clientBillingSchedule.impact.billedPreserved', {
+                defaultValue: 'Charges that were already invoiced are preserved and will not change.',
+              })}
+            </li>
+          </ul>
+        ) : ''}
+      />
 
       <BillingProfileContacts billingProfileId={billingProfileId} />
 

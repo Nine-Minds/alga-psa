@@ -2,13 +2,11 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@alga-psa/ui/components/Card';
-import { Label } from '@alga-psa/ui/components/Label';
-import { Button } from '@alga-psa/ui/components/Button';
+import { SettingsField, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Info } from 'lucide-react';
-import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   handleError,
@@ -54,11 +52,11 @@ export function DefaultTaxRateSettings({
     try {
       const [rates, settings] = await Promise.all([getTaxRates(), getTenantTaxSettings()]);
       if (isReturnedActionError(rates)) {
-        handleError(rates, t('tax.defaultRate.errors.load', { defaultValue: 'Failed to load tax rates.' }));
+        handleError(rates, t('tax.defaultRate.errors.load', { defaultValue: 'Failed to load the default tax rate.' }));
         return;
       }
       if (isReturnedActionError(settings)) {
-        handleError(settings, t('tax.defaultRate.errors.load', { defaultValue: 'Failed to load tax rates.' }));
+        handleError(settings, t('tax.defaultRate.errors.load', { defaultValue: 'Failed to load the default tax rate.' }));
         return;
       }
       setTaxRates(rates.filter((rate) => rate.is_active !== false));
@@ -67,7 +65,7 @@ export function DefaultTaxRateSettings({
       setSelectedId(stored ?? UNSET_VALUE);
       setSavedId(stored ?? UNSET_VALUE);
     } catch (err) {
-      handleError(err, t('tax.defaultRate.errors.load', { defaultValue: 'Failed to load tax rates.' }));
+      handleError(err, t('tax.defaultRate.errors.load', { defaultValue: 'Failed to load the default tax rate.' }));
     } finally {
       setIsLoading(false);
     }
@@ -95,7 +93,7 @@ export function DefaultTaxRateSettings({
       {
         value: UNSET_VALUE,
         label: t('tax.defaultRate.options.none', {
-          defaultValue: 'No default (new clients use the oldest active rate; catalog items are non-taxable)',
+          defaultValue: 'No tenant default',
         }),
       },
       ...rateOptions,
@@ -123,99 +121,78 @@ export function DefaultTaxRateSettings({
 
   const hasChanges = selectedId !== savedId;
 
+  const group = {
+    id: 'default-tax-rate-settings-card',
+    title: t('tax.defaultRate.title', { defaultValue: 'Default tax rate' }),
+    description: t('tax.defaultRate.description', {
+      defaultValue:
+        'Choose the tax rate that new clients, products, and services inherit. Existing records are unchanged.',
+    }),
+  };
+
   if (isLoading) {
     return (
-      <Card id="default-tax-rate-settings-card">
-        <CardHeader>
-          <CardTitle>{t('tax.defaultRate.title', { defaultValue: 'Default Tax Rate' })}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-center p-4 text-muted-foreground">
-            {t('tax.defaultRate.loading', { defaultValue: 'Loading tax rates...' })}
-          </div>
-        </CardContent>
-      </Card>
+      <SettingsSection {...group}>
+        <LoadingIndicator
+          spinnerProps={{ size: 'sm' }}
+          text={t('tax.defaultRate.loading', { defaultValue: 'Loading default tax rate...' })}
+        />
+      </SettingsSection>
     );
   }
 
   return (
-    <Card id="default-tax-rate-settings-card">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          {t('tax.defaultRate.title', { defaultValue: 'Default Tax Rate' })}
-          <Tooltip
-            content={t('tax.defaultRate.tooltip', {
+    <SettingsSection {...group}>
+      {isInvalid && (
+        <Alert variant="destructive" showIcon>
+          <AlertDescription>
+            {t('tax.defaultRate.invalid', {
               defaultValue:
-                'New clients and, when no rate is chosen, new products and services inherit this rate. It does not change existing assignments or issued invoices.',
+                'The configured default is no longer active or valid. Choose another rate.',
             })}
-          >
-            <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-          </Tooltip>
-        </CardTitle>
-        <CardDescription>
-          {t('tax.defaultRate.description', {
-            defaultValue:
-              'Choose the regional rate that new clients, products, and services should inherit.',
-          })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {isInvalid && (
-          <Alert variant="destructive" showIcon>
-            <AlertDescription>
-              {t('tax.defaultRate.invalid', {
-                defaultValue:
-                  'The saved default tax rate is no longer usable (inactive, expired, or its region is inactive). Choose a replacement rate.',
-              })}
-            </AlertDescription>
-          </Alert>
-        )}
+          </AlertDescription>
+        </Alert>
+      )}
 
-        {taxRates.length === 0 && (
-          <Alert variant="info" showIcon>
-            <AlertDescription>
-              {t('tax.defaultRate.empty', {
-                defaultValue:
-                  'No active tax rates yet. Create a region and an active rate below, then choose it here.',
-              })}
-            </AlertDescription>
-          </Alert>
-        )}
-
-        <div className="space-y-2">
-          <Label htmlFor="default-tax-rate-select" className="text-sm font-medium">
-            {t('tax.defaultRate.field.label', { defaultValue: 'Default tax rate' })}
-          </Label>
-          <CustomSelect
-            id="default-tax-rate-select"
-            value={selectedId}
-            onValueChange={(value) => setSelectedId(value || UNSET_VALUE)}
-            options={options}
-            disabled={isReadOnly}
-          />
-          <p className="text-xs text-muted-foreground">
-            {t('tax.defaultRate.help', {
+      {taxRates.length === 0 && (
+        <Alert variant="info" showIcon>
+          <AlertDescription>
+            {t('tax.defaultRate.empty', {
               defaultValue:
-                'When this is cleared, new clients are not made tax-exempt: they fall back to the oldest active rate. New products and services created without a chosen rate are left non-taxable (no rate). Existing client and catalog assignments and issued invoices are unchanged.',
+                'Create an active tax rate before choosing a default.',
             })}
-          </p>
-        </div>
+          </AlertDescription>
+        </Alert>
+      )}
 
-        {!isReadOnly && (
-          <div className="flex justify-end gap-2 pt-4 border-t">
-            <Button
-              id="save-default-tax-rate-button"
-              onClick={handleSave}
-              disabled={isSaving || !hasChanges}
-            >
-              {isSaving
-                ? t('common:actions.saving')
-                : t('tax.defaultRate.actions.save', { defaultValue: 'Save Default Rate' })}
-            </Button>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      <SettingsField
+        label={t('tax.defaultRate.field.label', { defaultValue: 'Default tax rate' })}
+        htmlFor="default-tax-rate-select"
+        help={t('tax.defaultRate.help', {
+          defaultValue:
+            'When unset, new catalog items remain non-taxable and new clients use the oldest active rate when one exists.',
+        })}
+      >
+        <CustomSelect
+          id="default-tax-rate-select"
+          value={selectedId}
+          onValueChange={(value) => setSelectedId(value || UNSET_VALUE)}
+          options={options}
+          disabled={isReadOnly}
+        />
+      </SettingsField>
+
+      {!isReadOnly && (
+        <FormActions
+          id="default-tax-rate"
+          saveId="save-default-tax-rate-button"
+          mode="edit"
+          isSaving={isSaving}
+          saveDisabled={!hasChanges}
+          onSave={handleSave}
+        />
+      )}
+    </SettingsSection>
   );
 }
 

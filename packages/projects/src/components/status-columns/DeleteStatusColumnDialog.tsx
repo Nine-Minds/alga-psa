@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 
@@ -59,11 +59,11 @@ export function DeleteStatusColumnDialog({
     <Dialog
       isOpen
       onClose={onCancel}
-      title={t('settings.statuses.confirm_delete_title', 'Delete Status')}
+      title={t('settings.statuses.confirm_delete_title', 'Delete status')}
       className="max-w-sm"
       id={`${idPrefix}-delete-dialog`}
     >
-      <div className="space-y-4 p-4">
+      <div className="space-y-field">
         {needsTarget ? (
           <>
             <p className="text-sm text-gray-600 dark:text-gray-400">
@@ -105,10 +105,10 @@ export function DeleteStatusColumnDialog({
         <p className="text-xs text-gray-500 dark:text-gray-400">
           {t(
             'settings.statuses.delete_scope_help',
-            'This removes the column from this scope only. The status stays in your Task Status Library.'
+            'This removes the column from this scope only. The status stays in your task status library.'
           )}
         </p>
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           <Button
             id={`${idPrefix}-cancel-delete`}
             variant="outline"
@@ -126,10 +126,10 @@ export function DeleteStatusColumnDialog({
             disabled={isDeleting || blocked || (needsTarget && !moveToId)}
           >
             {needsTarget
-              ? t('settings.statuses.delete_and_move', { defaultValue: 'Move & Delete' })
+              ? t('settings.statuses.delete_and_move', { defaultValue: 'Move & delete' })
               : t('common:actions.delete', 'Delete')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

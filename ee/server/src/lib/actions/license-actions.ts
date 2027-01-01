@@ -1128,7 +1128,7 @@ async function reduceLicenseCount(
     if (newQuantity >= currentQuantity) {
       return {
         success: false,
-        error: `Cannot reduce licenses. Current: ${currentQuantity}, Requested: ${newQuantity}. Use the 'Add Licenses' flow to increase licenses.`,
+        error: `Cannot reduce licenses. Current: ${currentQuantity}, Requested: ${newQuantity}. Use the 'Add licenses' flow to increase licenses.`,
       };
     }
 

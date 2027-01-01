@@ -563,7 +563,7 @@ describe('BentoHero unsaved change model', () => {
 
     expect(screen.getByRole('button', { name: /common:actions\.saveChanges/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Discard Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
 
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /common:actions\.saveChanges/ })).not.toBeInTheDocument();
@@ -703,7 +703,7 @@ describe('BentoHero unsaved change model', () => {
 
     expect(screen.getByRole('button', { name: /common:actions\.saveChanges/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Discard Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
 
     await waitFor(() => {
       expect(requestDiscardMock).toHaveBeenCalled();

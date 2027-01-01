@@ -352,6 +352,8 @@ describe('synthetic usage', () => {
     service_name: 'Managed devices',
     quantity: 1,
     custom_rate: 225,
+    // Billing reads a usage rate from the configuration only.
+    configuration_custom_rate: 225,
     default_rate: 250,
     tax_rate_id: null,
     item_kind: 'service',
@@ -634,6 +636,22 @@ describe('historical activity assumptions', () => {
     expect(assumptions['hourly-line:shared-service'].flat).toBeCloseTo(2 / 3);
     expect(assumptions['second-hourly-line:shared-service']).toBeUndefined();
     expect(assumptions['usage-line:usage-service'].flat).toBe(10);
+  });
+
+  it.each(['average', 'replay'] as const)('assumes no activity for a removed line in %s mode', (mode) => {
+    const activity = (is_active: boolean) => Object.keys(aggregateActivityAssumptions({
+      scenario: { ...scenario, lines: scenario.lines.map((line) => ({ ...line, is_active })) },
+      periods,
+      mode,
+      timeRows: [{
+        contract_line_id: 'hourly-origin', service_id: 'shared-service', entry_date: '2026-05-15', billable_duration: 60,
+      }],
+      usageRows: [{
+        contract_line_id: 'usage-origin', service_id: 'usage-service', usage_date: '2026-05-15', quantity: 30,
+      }],
+    }));
+    expect(activity(true)).toEqual(['hourly-line:shared-service', 'usage-line:usage-service']);
+    expect(activity(false)).toEqual([]);
   });
 
   it('populates replay overrides period by period', () => {

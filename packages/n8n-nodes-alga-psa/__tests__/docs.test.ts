@@ -147,6 +147,13 @@ describe('Documentation coverage', () => {
     expect(releaseNotes).toContain('phone_numbers');
   });
 
+  it('README shows how a webhook workflow recognizes its own changes', () => {
+    const readme = read('README.md');
+
+    expect(readme).toContain('data.origin.kind');
+    expect(readme).toContain('$json.body.data.origin?.id');
+  });
+
   it('T042: contact docs and example workflow show the hybrid email fields', () => {
     const readme = read('README.md');
     const example = JSON.parse(read('examples/create-update-contact.workflow.json')) as {

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
+import { DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { DeleteEntityDialog, useToast } from '@alga-psa/ui';
 import {
@@ -232,8 +233,8 @@ export function TemplateForm({ template, onSuccess, onDeleteSuccess, onCancel }:
 
   return (
     <>
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="space-y-2">
+    <form onSubmit={handleSubmit} className="space-y-field">
+      <div className="space-y-label">
         <label
           className="text-sm font-medium text-[rgb(var(--color-text-700))]"
           htmlFor={`${formInstanceId}-name`}
@@ -250,15 +251,15 @@ export function TemplateForm({ template, onSuccess, onDeleteSuccess, onCancel }:
 
       {/* The question, its marks, the comment box and the thank-you message are
           the form's own, arranged in the designer rather than here. */}
-      <div className="flex flex-col gap-2 rounded-lg border border-[rgb(var(--color-border-200))] p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
+      <div className="flex flex-col gap-toolbar rounded-lg border border-[rgb(var(--color-border-200))] p-tile sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-fact">
           <p className="text-sm font-medium text-[rgb(var(--color-text-800))]">
             {t('settings.templateForm.form.title', { defaultValue: 'Response form' })}
           </p>
           <p className="text-xs text-[rgb(var(--color-text-600))]">
             {t('settings.templateForm.form.description', {
               defaultValue:
-                'The rating question, any follow-up questions and the page’s colours live in the form designer.',
+                'The rating question, any follow-up questions and the page\'s colours live in the form designer.',
             })}
           </p>
         </div>
@@ -295,54 +296,51 @@ export function TemplateForm({ template, onSuccess, onDeleteSuccess, onCancel }:
         )}
       </div>
 
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-col gap-3">
-          <Switch
-            id={`${formInstanceId}-default`}
-            checked={formState.isDefault}
-            onCheckedChange={(checked) => handleChange('isDefault', Boolean(checked))}
-            label={t('settings.templateForm.labels.isDefault', {
-              defaultValue: 'Set as default template',
-            })}
-          />
-          <Switch
-            id={`${formInstanceId}-enabled`}
-            checked={formState.enabled}
-            onCheckedChange={(checked) => handleChange('enabled', Boolean(checked))}
-            label={t('settings.templateForm.labels.enabled', {
-              defaultValue: 'Template enabled',
-            })}
-          />
-        </div>
-
-        <div className="flex flex-col gap-2 md:flex-row md:items-center">
-          {template && (
-            <Button
-              id={`${formInstanceId}-delete`}
-              type="button"
-              variant="accent"
-              onClick={handleDelete}
-              disabled={isDeleting || isSubmitting}
-            >
-              {t('settings.templateForm.actions.delete', { defaultValue: 'Delete template' })}
-            </Button>
-          )}
-          <div className="flex items-center gap-2">
-            <Button
-              id={`${formInstanceId}-cancel`}
-              type="button"
-              variant="outline"
-              onClick={onCancel}
-              disabled={isSubmitting}
-            >
-              {tCommon('actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id={`${formInstanceId}-submit`} type="submit" disabled={isSubmitting}>
-              {isSubmitting ? `${submitLabel}...` : submitLabel}
-            </Button>
-          </div>
-        </div>
+      <div className="flex flex-col gap-field">
+        <Switch
+          id={`${formInstanceId}-default`}
+          checked={formState.isDefault}
+          onCheckedChange={(checked) => handleChange('isDefault', Boolean(checked))}
+          label={t('settings.templateForm.labels.isDefault', {
+            defaultValue: 'Set as default template',
+          })}
+        />
+        <Switch
+          id={`${formInstanceId}-enabled`}
+          checked={formState.enabled}
+          onCheckedChange={(checked) => handleChange('enabled', Boolean(checked))}
+          label={t('settings.templateForm.labels.enabled', {
+            defaultValue: 'Template enabled',
+          })}
+        />
       </div>
+
+      <DialogFooter>
+        {template && (
+          <Button
+            id={`${formInstanceId}-delete`}
+            type="button"
+            variant="accent"
+            onClick={handleDelete}
+            className="mr-auto"
+            disabled={isDeleting || isSubmitting}
+          >
+            {t('settings.templateForm.actions.delete', { defaultValue: 'Delete template' })}
+          </Button>
+        )}
+        <Button
+          id={`${formInstanceId}-cancel`}
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          disabled={isSubmitting}
+        >
+          {tCommon('actions.cancel', { defaultValue: 'Cancel' })}
+        </Button>
+        <Button id={`${formInstanceId}-submit`} type="submit" disabled={isSubmitting}>
+          {isSubmitting ? `${submitLabel}...` : submitLabel}
+        </Button>
+      </DialogFooter>
     </form>
 
     <DeleteEntityDialog

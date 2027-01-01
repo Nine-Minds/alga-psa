@@ -1,6 +1,6 @@
 {
   "page": {
-    "title": "Gestão de Crédito"
+    "title": "Gestão de crédito"
   },
   "columns": {
     "creditId": "ID de crédito",
@@ -38,6 +38,7 @@
     "edit": "Editar",
     "expire": "Expirar",
     "addCredit": "Adicionar crédito",
+    "newCredit": "Novo crédito",
     "cancel": "Cancelar",
     "viewAllCredits": "Ver todos os créditos",
     "running": "Em execução...",
@@ -62,13 +63,12 @@
     "totalCreditsExpired": "Total de créditos expirados"
   },
   "management": {
-    "title": "Gestão de Crédito",
+    "title": "Gestão de crédito",
     "noCreditsFound": "Nenhum crédito encontrado",
     "noMatchingCredits": "Nenhum crédito corresponde a estes filtros",
     "loadFailed": "Falha ao carregar créditos. Tente novamente."
   },
   "application": {
-    "title": "Aplicar crédito",
     "applyToInvoice": "Aplicar créditos disponíveis a esta fatura",
     "applyToBalance": "Aplique créditos para reduzir o saldo do cliente",
     "totalAvailableCredit": "Crédito total disponível:",
@@ -84,7 +84,7 @@
     "failedToApply": "Falha ao aplicar crédito"
   },
   "expiration": {
-    "appliedCredits": "Créditos Aplicados",
+    "appliedCredits": "Créditos aplicados",
     "creditsAppliedToInvoice": "Créditos aplicados a esta fatura: {{amount}}",
     "creditAmount": "Valor do crédito:",
     "created": "Criado:",
@@ -178,7 +178,6 @@
       "expirationDate": "Data de expiração (opcional)"
     },
     "placeholders": {
-      "amount": "Insira o valor",
       "description": "Motivo do crédito",
       "expirationDate": "Selecione a data de expiração"
     },

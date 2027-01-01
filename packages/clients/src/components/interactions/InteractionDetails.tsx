@@ -3,8 +3,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { toast } from 'react-hot-toast';
 import type { IInteraction, ITicket, IWorkItem, WorkItemType } from '@alga-psa/types';
-import { Clock, FileText, Plus, Pen, Trash2, Download, ExternalLink, RefreshCw } from 'lucide-react';
+import { FileText, Pen, Trash2, Download, ExternalLink, RefreshCw } from 'lucide-react';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { ButtonComponent, ContainerComponent } from '@alga-psa/ui/ui-reflection/types';
@@ -12,8 +13,8 @@ import { useDrawer, useClientDrawer } from "@alga-psa/ui";
 import { useSchedulingCallbacks } from '@alga-psa/ui/context';
 import ContactDetailsView from '@alga-psa/clients/components/contacts/ContactDetailsView';
 import ClientQuickView from '@alga-psa/clients/components/clients/ClientQuickView';
-import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { useClientCrossFeature } from '../../context/ClientCrossFeatureContext';
 import { QuickAddInteraction } from '@alga-psa/clients/components/interactions/QuickAddInteraction';
 import { getClientById } from '@alga-psa/clients/actions';
@@ -32,6 +33,7 @@ import { findUserByIdAsync, getCurrentUserAsync } from '../../lib/usersHelpers';
 import { buildInteractionTimeEntryContext } from '../../lib/timeEntryContext';
 import InteractionIcon from '@alga-psa/ui/components/InteractionIcon';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 interface InteractionDetailsProps {
   interaction: IInteraction;
@@ -111,7 +113,12 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   const [callMediaWithheld, setCallMediaWithheld] = useState(false);
   const onlineMeeting = interaction.online_meeting;
   const showOnlineMeetingRecordingControls = onlineMeetingArtifactsEnabled();
-  const onlineMeetingStatusKey = getOnlineMeetingStatusKey(onlineMeeting?.status);
+  // A saved recording is ready to open even while the transcript is still being retried.
+  const onlineMeetingStatus = onlineMeeting?.status === 'recording_pending'
+    && onlineMeeting.artifacts?.some((artifact) => artifact.artifact_type === 'recording')
+    ? 'recording_ready'
+    : onlineMeeting?.status;
+  const onlineMeetingStatusKey = getOnlineMeetingStatusKey(onlineMeetingStatus);
 
   // Call recordings/transcripts hang off the telephony ledger, not the interaction row.
   useEffect(() => {
@@ -143,14 +150,14 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   const { automationIdProps: editButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
     id: 'interaction-details-edit-button',
     type: 'button',
-    label: t('interactions.details.actions.edit.label', { defaultValue: 'Edit Interaction' }),
+    label: t('interactions.details.actions.edit.label', { defaultValue: 'Edit interaction' }),
     helperText: t('interactions.details.actions.edit.helper', { defaultValue: 'Edit this interaction details' })
   });
 
   const { automationIdProps: deleteButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
     id: 'interaction-details-delete-button',
     type: 'button',
-    label: t('interactions.details.actions.delete.label', { defaultValue: 'Delete Interaction' }),
+    label: t('interactions.details.actions.delete.label', { defaultValue: 'Delete interaction' }),
     helperText: t('interactions.details.actions.delete.helper', { defaultValue: 'Delete this interaction permanently' })
   });
 
@@ -158,14 +165,14 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   const { automationIdProps: addTicketButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
     id: 'interaction-details-add-ticket-button',
     type: 'button',
-    label: t('interactions.details.actions.addTicket.label', { defaultValue: 'Add Ticket' }),
+    label: t('interactions.details.actions.addTicket.label', { defaultValue: 'Add ticket' }),
     helperText: t('interactions.details.actions.addTicket.helper', { defaultValue: 'Create a new ticket related to this interaction' })
   });
 
   const { automationIdProps: addTimeEntryButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
     id: 'interaction-details-add-time-entry-button',
     type: 'button',
-    label: t('interactions.details.actions.addTimeEntry.label', { defaultValue: 'Add Time Entry' }),
+    label: t('interactions.details.actions.addTimeEntry.label', { defaultValue: 'Add time entry' }),
     helperText: t('interactions.details.actions.addTimeEntry.helper', { defaultValue: 'Add time entry for this interaction' })
   });
 
@@ -339,6 +346,15 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
       };
       setInteraction(updatedInteraction);
       onInteractionUpdated?.(updatedInteraction);
+      if (onlineMeeting.error_code === 'transcript_access_disabled') {
+        toast.error(t('interactions.onlineMeeting.transcriptAccessDisabled', {
+          defaultValue: 'Transcripts are turned off in Microsoft Teams. Ask your Teams administrator to turn them on.',
+        }));
+      } else if (onlineMeeting.error_code === 'transcript_permission_denied') {
+        toast.error(t('interactions.onlineMeeting.transcriptPermissionDenied', {
+          defaultValue: 'Microsoft denied access to the transcript. Ask your Teams administrator to check the permissions.',
+        }));
+      }
     } catch (error) {
       handleError(error, t('interactions.onlineMeeting.refreshFailed', {
         defaultValue: 'Failed to refresh recordings. Please try again.',
@@ -349,44 +365,43 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   };
 
   return (
-    <ReflectionContainer id="interaction-details" label={t('interactions.details.title', { defaultValue: 'Interaction Details' })}>
-      <div className="p-6 relative bg-[rgb(var(--color-card))] shadow rounded-lg">
-      <div className="flex justify-between items-center mb-6">
-        <div className="flex items-center gap-3">
-          <BackNav id="interaction-details-back-button" onBack={goBack} backTo="previous" />
-          <h2 className="text-2xl font-semibold">{t('interactions.details.title', { defaultValue: 'Interaction Details' })}</h2>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            {...editButtonProps}
-            onClick={() => setIsEditInteractionOpen(true)}
-            variant="ghost"
-            size="sm"
-          >
-            <Pen className="mr-2 h-4 w-4" />
-            {t('interactions.details.actions.editShort', { defaultValue: 'Edit' })}
-          </Button>
-          <Button
-            {...deleteButtonProps}
-            onClick={() => setIsDeleteDialogOpen(true)}
-            variant="ghost"
-            size="sm"
-            className="text-red-600 hover:text-red-800 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-950/50"
-          >
-            <Trash2 className="mr-2 h-4 w-4" />
-            {t('interactions.details.actions.deleteShort', { defaultValue: 'Delete' })}
-          </Button>
-        </div>
-      </div>
-      
-      <div className="space-y-6">
+    <ReflectionContainer id="interaction-details" label={t('interactions.details.title', { defaultValue: 'Interaction details' })}>
+      <div>
+      <DrawerHeader
+        title={t('interactions.details.title', { defaultValue: 'Interaction details' })}
+        actions={(
+          <>
+            <Button
+              {...editButtonProps}
+              onClick={() => setIsEditInteractionOpen(true)}
+              variant="ghost"
+              size="sm"
+            >
+              <Pen className="mr-toolbar h-4 w-4" />
+              {t('interactions.details.actions.editShort', { defaultValue: 'Edit' })}
+            </Button>
+            <Button
+              {...deleteButtonProps}
+              onClick={() => setIsDeleteDialogOpen(true)}
+              variant="ghost"
+              size="sm"
+              className="text-red-600 hover:text-red-800 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-950/50"
+            >
+              <Trash2 className="mr-toolbar h-4 w-4" />
+              {t('interactions.details.actions.deleteShort', { defaultValue: 'Delete' })}
+            </Button>
+          </>
+        )}
+      />
+
+      <div className="space-y-block">
         <div className="flex items-center">
           <span className="font-semibold">{t('interactions.details.fields.title', { defaultValue: 'Title:' })}</span>
           <span className="ml-2 text-lg font-medium">{interaction.title || t('interactions.details.noTitle', { defaultValue: 'No title' })}</span>
         </div>
         
         {interaction.notes && (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <span className="text-sm font-bold">{t('interactions.details.fields.notes', { defaultValue: 'Notes' })}</span>
             <div className="prose max-w-none">
               <RichTextViewer content={(() => {
@@ -412,25 +427,25 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         {onlineMeeting && (
           <div
             id="interaction-online-meeting-section"
-            className="space-y-4 rounded-md border border-[rgb(var(--color-border-200))] p-4"
+            className="space-y-block rounded-md border border-[rgb(var(--color-border-200))] p-tile"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2">
-                <InteractionIcon icon={interaction.icon || 'video'} typeName={interaction.type_name || t('interactions.onlineMeeting.sectionTitle', { defaultValue: 'Online Meeting' })} />
+            <div className="flex flex-wrap items-center justify-between gap-toolbar">
+              <div className="flex min-w-0 items-center gap-toolbar">
+                <InteractionIcon icon={interaction.icon || 'video'} typeName={interaction.type_name || t('interactions.onlineMeeting.sectionTitle', { defaultValue: 'Online meeting' })} />
                 <div className="min-w-0">
                   <span className="text-sm font-bold">
-                    {t('interactions.onlineMeeting.sectionTitle', { defaultValue: 'Online Meeting' })}
+                    {t('interactions.onlineMeeting.sectionTitle', { defaultValue: 'Online meeting' })}
                   </span>
                   {showOnlineMeetingRecordingControls && (
                     <div className="text-sm text-[rgb(var(--color-text-600))]">
                       {t(`interactions.onlineMeeting.status.${onlineMeetingStatusKey}`, {
-                        defaultValue: getOnlineMeetingStatusFallback(onlineMeeting.status),
+                        defaultValue: getOnlineMeetingStatusFallback(onlineMeetingStatus),
                       })}
                     </div>
                   )}
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-toolbar">
                 {onlineMeeting.join_url && (
                   <Button
                     id="online-meeting-join-button"
@@ -439,7 +454,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                     size="sm"
                   >
                     <a href={onlineMeeting.join_url} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="mr-2 h-4 w-4" />
+                      <ExternalLink className="mr-toolbar h-4 w-4" />
                       {t('interactions.onlineMeeting.join', { defaultValue: 'Join' })}
                     </a>
                   </Button>
@@ -452,7 +467,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                     variant="outline"
                     size="sm"
                   >
-                    <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshingRecordings ? 'animate-spin' : ''}`} />
+                    <RefreshCw className={`mr-toolbar h-4 w-4 ${isRefreshingRecordings ? 'animate-spin' : ''}`} />
                     {t('interactions.onlineMeeting.refreshRecordings', { defaultValue: 'Refresh recordings' })}
                   </Button>
                 )}
@@ -461,7 +476,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
 
             {showOnlineMeetingRecordingControls && (
               onlineMeeting.artifacts?.length > 0 ? (
-                <div className="space-y-2">
+                <div className="space-y-toolbar">
                   {onlineMeeting.artifacts.map((artifact) => {
                     const createdAt = artifact.created_date_time
                       ? new Date(artifact.created_date_time).toLocaleString(locale)
@@ -478,9 +493,9 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                     return (
                       <div
                         key={artifact.artifact_id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-gray-50 px-3 py-2 dark:bg-gray-800"
+                        className="flex flex-wrap items-center justify-between gap-toolbar rounded-md bg-gray-50 px-3 py-2 dark:bg-gray-800"
                       >
-                        <div className="flex min-w-0 items-center gap-2 text-sm">
+                        <div className="flex min-w-0 items-center gap-toolbar text-sm">
                           {artifact.artifact_type === 'transcript' ? (
                             <FileText className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
                           ) : (
@@ -521,7 +536,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         {(callArtifacts.length > 0 || callMediaWithheld) && (
           <div
             id="interaction-call-artifacts-section"
-            className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-4"
+            className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-tile"
           >
             <span className="text-sm font-bold">
               {t('interactions.callArtifacts.sectionTitle', { defaultValue: 'Call audio and transcripts' })}
@@ -548,9 +563,9 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
               return (
                 <div
                   key={artifact.artifactId}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-gray-50 px-3 py-2 dark:bg-gray-800"
+                  className="flex flex-wrap items-center justify-between gap-toolbar rounded-md bg-gray-50 px-3 py-2 dark:bg-gray-800"
                 >
-                  <div className="flex min-w-0 items-center gap-2 text-sm">
+                  <div className="flex min-w-0 items-center gap-toolbar text-sm">
                     {isTranscript ? (
                       <FileText className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
                     ) : (
@@ -603,7 +618,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         
         {interaction.start_time && (
           <div className="flex items-center">
-            <span className="font-semibold">{t('interactions.details.fields.startTime', { defaultValue: 'Start Time:' })}</span>
+            <span className="font-semibold">{t('interactions.details.fields.startTime', { defaultValue: 'Start time:' })}</span>
             <span className="ml-2">
               {formatDate(interaction.start_time)}
             </span>
@@ -612,7 +627,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         
         {interaction.end_time && (
           <div className="flex items-center">
-            <span className="font-semibold">{t('interactions.details.fields.endTime', { defaultValue: 'End Time:' })}</span>
+            <span className="font-semibold">{t('interactions.details.fields.endTime', { defaultValue: 'End time:' })}</span>
             <span className="ml-2">
               {formatDate(interaction.end_time)}
             </span>
@@ -667,26 +682,22 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         </div>
       </div>
 
-      <div className="flex justify-end items-center mt-6 gap-2">
+      <DrawerFooter>
         {!isInDrawer && (
-          <Button
+          <CreateButton
             {...addTimeEntryButtonProps}
             onClick={handleAddTimeEntry}
             variant="default"
-          >
-            <Clock className="mr-2 h-4 w-4" />
-            {t('interactions.details.actions.addTimeEntry.label', { defaultValue: 'Add Time Entry' })}
-          </Button>
+            label={t('interactions.details.actions.addTimeEntry.label', { defaultValue: 'Add time entry' })}
+          />
         )}
-        <Button
+        <CreateButton
           {...addTicketButtonProps}
           onClick={() => setIsQuickAddTicketOpen(true)}
           variant="default"
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          {t('interactions.details.actions.addTicket.label', { defaultValue: 'Add Ticket' })}
-        </Button>
-      </div>
+          label={t('interactions.details.actions.addTicket.label', { defaultValue: 'Add ticket' })}
+        />
+      </DrawerFooter>
 
       {renderQuickAddTicket({
         id: 'quick-add-ticket',
@@ -734,7 +745,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         isOpen={isDeleteDialogOpen}
         onClose={() => setIsDeleteDialogOpen(false)}
         onConfirm={handleDeleteInteraction}
-        title={t('interactions.details.actions.delete.label', { defaultValue: 'Delete Interaction' })}
+        title={t('interactions.details.actions.delete.label', { defaultValue: 'Delete interaction' })}
         message={t('interactions.details.deleteConfirm', { defaultValue: 'Are you sure you want to delete this interaction? This action cannot be undone.' })}
         confirmLabel={t('interactions.details.actions.deleteShort', { defaultValue: 'Delete' })}
         cancelLabel={t('interactions.details.actions.cancel', { defaultValue: 'Cancel' })}

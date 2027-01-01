@@ -1,6 +1,9 @@
 import type { Config } from "tailwindcss";
 import typography from '@tailwindcss/typography';
 import containerQueries from '@tailwindcss/container-queries';
+import { UI_HEIGHTS, UI_PADDINGS, UI_SPACING, UI_WIDTHS } from '../packages/ui/src/lib/uiSizes';
+
+const MONOSPACE = ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'];
 
 const config: Config = {
   darkMode: 'class',
@@ -25,9 +28,18 @@ const config: Config = {
     "../packages/scheduling/src/components/technician-dispatch/utils.ts",
     "../packages/tickets/src/actions/optimizedTicketActions.ts",
     "../packages/core/src/lib/projectBillingStatus.ts",
+    "../packages/ui/src/components/overlayFrame.ts",
   ],
   theme: {
     extend: {
+      // The named sizes and distances; values in globals.css, rules in
+      // docs/ui/design_guidelines.md ("Sizes and spacing").
+      spacing: UI_SPACING,
+      padding: UI_PADDINGS,
+      height: UI_HEIGHTS,
+      minHeight: UI_HEIGHTS,
+      width: { ...UI_HEIGHTS, ...UI_WIDTHS },
+      minWidth: UI_HEIGHTS,
       fontFamily: {
         sans: [
           'var(--font-inter)',
@@ -41,14 +53,11 @@ const config: Config = {
           'Arial',
           'sans-serif',
         ],
-        mono: [
-          'var(--font-mono)',
-          'ui-monospace',
-          'SFMono-Regular',
-          'Menlo',
-          'Consolas',
-          'monospace',
-        ],
+        // Screens write font-code or font-identifier, never font-mono
+        // (docs/ui/design_guidelines.md#typeface).
+        mono: MONOSPACE,
+        code: MONOSPACE,
+        identifier: MONOSPACE,
       },
       fontSize: {
         // One deliberate caption tier below text-xs (12px): used for uppercase

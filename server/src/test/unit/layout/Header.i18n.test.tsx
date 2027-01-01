@@ -7,13 +7,14 @@ import '@testing-library/jest-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Header from '../../../components/layout/Header';
-import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
+import { useRecordCrumb, useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { QuickAskProvider } from '../../../components/layout/QuickAskContext';
 
 const routerPush = vi.fn();
 const signOut = vi.fn();
 const themeToggleSpy = vi.fn();
 let pathname = '/msp/tickets';
+let search = '';
 let translations: Record<string, string> = {};
 let isAlgaDeskProduct = false;
 
@@ -22,6 +23,7 @@ const interpolate = (template: string, values: Record<string, unknown> = {}) =>
 
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname,
+  useSearchParams: () => new URLSearchParams(search),
   useRouter: () => ({
     push: routerPush,
   }),
@@ -60,10 +62,10 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
     ...props
   }: {
     children: React.ReactNode;
-    onSelect?: () => void;
+    onSelect?: (event: Event) => void;
     asChild?: boolean;
   }) => (asChild ? <>{children}</> : (
-    <button type="button" onClick={onSelect} {...props}>
+    <button type="button" onClick={(event) => onSelect?.(event.nativeEvent)} {...props}>
       {children}
     </button>
   )),
@@ -199,6 +201,7 @@ describe('Header i18n wiring', () => {
 
   beforeEach(() => {
     pathname = '/msp/tickets';
+    search = '';
     routerPush.mockReset();
     signOut.mockReset();
     themeToggleSpy.mockReset();
@@ -235,7 +238,9 @@ describe('Header i18n wiring', () => {
       'header.breadcrumb.dashboard': 'Tableau de bord FR',
       'nav.tickets': 'Tickets traduits',
       'nav.ticketsAll': 'Tous les tickets traduits',
-      'header.tenantBadge.ariaLabel': 'Locataire actif {{tenant}}',
+      'header.tenantId.label': 'ID du locataire',
+      'header.tenantId.copyAriaLabel': 'Copier l ID du locataire',
+      'header.tenantId.copied': 'Copie',
       'header.themeToggle.ariaLabel': 'Basculer le theme',
       'header.themeToggle.light': 'Clair',
       'header.themeToggle.dark': 'Sombre',
@@ -377,7 +382,7 @@ describe('Header i18n wiring', () => {
     expect(screen.getByRole('button', { name: 'Ouvrir le centre des taches' })).toBeInTheDocument();
   });
 
-  it('T027-T029: breadcrumb home label, translated nav name, and tenant badge aria-label are localized', async () => {
+  it('T027-T029: breadcrumb home label, translated nav name, and tenant ID menu block are localized', async () => {
     render(
       <Header
         sidebarOpen={true}
@@ -390,9 +395,54 @@ describe('Header i18n wiring', () => {
     expect(screen.getByRole('link', { name: 'Accueil fil' })).toBeInTheDocument();
     expect(screen.getByText('Tous les tickets traduits')).toBeInTheDocument();
 
+    // Tenant ID is no longer in the header bar; it lives inside the avatar menu.
+    const headerEl = screen.getByRole('banner');
     await waitFor(() => {
-      expect(screen.getByLabelText('Locataire actif Acme MSP')).toBeInTheDocument();
+      expect(screen.getByText('ID du locataire')).toBeInTheDocument();
     });
+    expect(screen.getByText('Acme MSP')).toHaveAttribute('title', 'Acme MSP');
+    expect(screen.getAllByText('Acme MSP')).toHaveLength(1);
+    expect(headerEl).toContainElement(screen.getByText('ID du locataire'));
+    expect(screen.queryByLabelText('Locataire actif Acme MSP')).not.toBeInTheDocument();
+  });
+
+  it('copies the tenant ID and shows Copied feedback', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+    render(
+      <Header
+        sidebarOpen={true}
+        setSidebarOpen={vi.fn()}
+        rightSidebarOpen={false}
+        setRightSidebarOpen={vi.fn()}
+      />
+    );
+
+    const button = await screen.findByRole('button', { name: 'Copier l ID du locataire' });
+    expect(screen.queryByText('Copie')).not.toBeInTheDocument();
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.getByText('Copie')).toBeInTheDocument());
+    expect(writeText).toHaveBeenCalledWith('Acme MSP');
+  });
+
+  it('copies the tenant ID on a plain-http origin without the Clipboard API', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    const execCommand = vi.fn().mockReturnValue(true);
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
+
+    render(
+      <Header
+        sidebarOpen={true}
+        setSidebarOpen={vi.fn()}
+        rightSidebarOpen={false}
+        setRightSidebarOpen={vi.fn()}
+      />
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Copier l ID du locataire' }));
+    await waitFor(() => expect(screen.getByText('Copie')).toBeInTheDocument());
+    expect(execCommand).toHaveBeenCalledWith('copy');
   });
 
   it('links every breadcrumb except the current page', () => {
@@ -464,7 +514,27 @@ describe('Header i18n wiring', () => {
     );
 
     expect(screen.getByRole('link', { name: 'Co-managed archive' })).toHaveAttribute('href', '/msp/co-managed/archive');
-    expect(screen.getByText('Emerald City')).toHaveAttribute('aria-current', 'page');
+    expect(document.querySelector('[aria-current=\"page\"]')).toHaveTextContent('Emerald City');
+  });
+
+  it('names the screen and the tab the query string opens', () => {
+    pathname = '/msp/settings';
+    search = 'tab=ticketing&section=boards';
+    const Page = () => { useTabCrumb('Boards'); return null; };
+    render(
+      <>
+        <Page />
+        <Header
+          sidebarOpen={true}
+          setSidebarOpen={vi.fn()}
+          rightSidebarOpen={false}
+          setRightSidebarOpen={vi.fn()}
+        />
+      </>
+    );
+
+    expect(screen.getByRole('link', { name: 'Ticketing' })).toHaveAttribute('href', '/msp/settings?tab=ticketing');
+    expect(document.querySelector('[aria-current=\"page\"]')).toHaveTextContent('Boards');
   });
 
   it('T030: theme toggle labels are translated before being passed to the shared toggle', () => {

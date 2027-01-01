@@ -11,6 +11,7 @@ export interface AuthorizedProjectTaskActivity {
   projectName: string | null;
   projectIsClosed: boolean;
   clientId: string | null;
+  clientName: string | null;
   phaseName: string | null;
   statusName: string | null;
   isClosed: boolean;
@@ -58,6 +59,7 @@ export async function loadAuthorizedProjectTaskActivities(
         task, projectName: project.project_name ?? null,
         projectIsClosed: Boolean(project.is_closed),
         clientId: coManagedColumnHidden(redactedFields, 'projects', 'client_id') ? null : project.client_id ?? null,
+        clientName: coManagedColumnHidden(redactedFields, 'projects', 'client_id') ? null : project.client_name ?? null,
         phaseName,
         statusName: task.status_name ?? null,
         isClosed: Boolean(task.is_closed),

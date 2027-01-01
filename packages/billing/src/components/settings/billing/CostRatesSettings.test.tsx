@@ -25,6 +25,7 @@ const tMock = vi.hoisted(() => (
 ));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({
     t: tMock,
   }),
@@ -169,7 +170,26 @@ describe('CostRatesSettings', () => {
     expect(screen.getAllByText('Ended')).toHaveLength(1);
   });
 
-  it('shows a single Add Rate action and per-section empty states when no rates exist', async () => {
+  it('gives each group its heading at the left and its table at the right', async () => {
+    const { default: CostRatesSettings } = await import('./CostRatesSettings');
+    render(<CostRatesSettings />);
+
+    const defaultTable = await screen.findByTestId('cost-rates-default-table');
+    const groups = [
+      [defaultTable, 'Tenant default cost rate', 'add-cost-rate'],
+      [screen.getByTestId('cost-rates-users-table'), 'User rates', 'add-user-cost-rate'],
+    ] as const;
+    for (const [table, title, addId] of groups) {
+      const fields = table.parentElement!;
+      const columns = fields.parentElement!;
+      expect(columns.className).toContain('@[900px]:grid-cols-');
+      expect(columns.children).toHaveLength(2);
+      expect(columns.firstElementChild).toHaveTextContent(title);
+      expect(fields).toContainElement(document.getElementById(addId));
+    }
+  });
+
+  it('shows the empty state and a New cost rate action in each group when no rates exist', async () => {
     listCostRatesMock.mockResolvedValue({ currency_code: 'EUR', default_rate_history: [], users: [] });
 
     const { default: CostRatesSettings } = await import('./CostRatesSettings');
@@ -177,7 +197,7 @@ describe('CostRatesSettings', () => {
 
     expect(await screen.findByText('No default rates yet.')).toBeInTheDocument();
     expect(screen.getByText('No user-specific rates.')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Add Rate' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'New cost rate' })).toHaveLength(2);
     expect(screen.getByText('No tenant default is configured. Users without overrides will be uncosted.')).toBeInTheDocument();
   });
 
@@ -186,8 +206,8 @@ describe('CostRatesSettings', () => {
     render(<CostRatesSettings />);
 
     await screen.findAllByText('Alice A');
-    fireEvent.click(screen.getByRole('button', { name: 'Add Rate' }));
-    fireEvent.change(document.querySelector('input[type="number"]') as HTMLInputElement, { target: { value: '62.50' } });
+    fireEvent.click(document.getElementById('add-cost-rate')!);
+    fireEvent.change(document.querySelector('input[inputmode="decimal"]') as HTMLInputElement, { target: { value: '62.50' } });
     fireEvent.change(document.getElementById('cost-rate-effective-from') as HTMLInputElement, { target: { value: '2026-02-01' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -202,6 +222,16 @@ describe('CostRatesSettings', () => {
     });
   });
 
+  it('asks for the user when a rate is added from the user group', async () => {
+    const { default: CostRatesSettings } = await import('./CostRatesSettings');
+    render(<CostRatesSettings />);
+
+    await screen.findAllByText('Alice A');
+    fireEvent.click(document.getElementById('add-user-cost-rate')!);
+    fireEvent.change(document.querySelector('input[inputmode="decimal"]') as HTMLInputElement, { target: { value: '62.50' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
   it('warns before editing a rate that covers worked time', async () => {
     checkCostRateWorkedTimeImpactMock.mockResolvedValue({ covers_worked_time: true });
 
@@ -211,7 +241,7 @@ describe('CostRatesSettings', () => {
     await screen.findAllByText('Alice A');
     // Rows sort default-scope first, so the second Edit belongs to Alice's rate.
     fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
-    fireEvent.change(document.querySelector('input[type="number"]') as HTMLInputElement, { target: { value: '70.00' } });
+    fireEvent.change(document.querySelector('input[inputmode="decimal"]') as HTMLInputElement, { target: { value: '70.00' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('Worked time exists in this range')).toBeInTheDocument();

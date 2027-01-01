@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { isReadFieldHidden, isRecordFieldHidden, projectReadableRecord, PROJECT_CLIENT_IDENTITY_FIELDS } from '@alga-psa/authorization/recordProjection';
 import type { ProjectAuthorizationFields } from '@alga-psa/authorization/projectReadAuthorization';
 import type { IProject, IUserWithRoles } from '@alga-psa/types';
 import { projectIdentityHidden } from '@alga-psa/authorization/recordProjection';
@@ -86,6 +87,23 @@ const PROJECT_FIELD_SOURCES: Record<string, string[]> = {
   is_closed: ['status', 'status_name', 'is_closed'],
 };
 
+const CLIENT_LINK_FIELDS = ['contact_name_id', 'contact_name', 'contact_full_name', 'contact_email', 'client_location_email'];
+const PROJECT_READ_FIELD_GROUPS = [
+  PROJECT_CLIENT_IDENTITY_FIELDS,
+  ['description', 'project_description', 'projectDescription', 'p.description'],
+  ['budgeted_hours', 'budgetedHours', 'p.budgeted_hours'],
+];
+
+function readAliases(fields: readonly string[]): string[] {
+  return fields.flatMap(field => [field, `projects.${field}`, `project.${field}`, `values.${field}`]);
+}
+
+export function isProjectReadFieldHidden(redactedFields: readonly string[], field: string): boolean {
+  const group = PROJECT_READ_FIELD_GROUPS.find(fields => fields.some(alias => alias === field));
+  return isRecordFieldHidden('project', field, redactedFields)
+    || (group !== undefined && isReadFieldHidden(redactedFields, readAliases(group)));
+}
+
 export function isProjectFieldRedacted(redactedFields: readonly string[], field: string): boolean {
   return redactedFields.some((redacted) =>
     redacted === '*' || redacted === 'projects.*' || redacted === 'project.*' ||
@@ -171,6 +189,15 @@ export function projectRecord<T extends ProjectRecord>(record: T, redactedFields
   }
 
   const projected: Record<string, unknown> = { ...record };
+  for (const group of PROJECT_READ_FIELD_GROUPS) {
+    const aliases = readAliases(group);
+    if (isReadFieldHidden(redactedFields, aliases)) {
+      for (const alias of aliases) delete projected[alias];
+      if (group === PROJECT_CLIENT_IDENTITY_FIELDS) {
+        for (const alias of readAliases(CLIENT_LINK_FIELDS)) delete projected[alias];
+      }
+    }
+  }
   for (const field of redactedFields) {
     const source = field.replace(/^(projects|project)\./, '');
     delete projected[source];
@@ -195,16 +222,20 @@ type ProjectAuthorizer<T extends object> = (
   record: T & ProjectAuthorizationFields,
 ) => Promise<ProjectReadDecision>;
 
+export function projectAuthorizedRecord<T extends object>(record: T, decision: ProjectReadDecision): T | null {
+  if (!decision.allowed) return null;
+  const fields = decision.redactedFields;
+  return projectReadableRecord('project', projectRecord(record as ProjectRecord, fields), fields) as T | null;
+}
+
 export async function authorizeAndProjectProjectRecords<T extends object>(
   records: T[],
   authorize: ProjectAuthorizer<T>,
 ): Promise<T[]> {
   const decisions = await Promise.all(records.map((record) => authorize(record as T & ProjectAuthorizationFields)));
   return records.flatMap((record, index) => {
-    const decision = decisions[index];
-    return decision?.allowed && !isWholeProjectRedacted(decision.redactedFields ?? [])
-      ? [projectRecord(record as ProjectRecord, decision.redactedFields ?? []) as T]
-      : [];
+    const projected = projectAuthorizedRecord(record, decisions[index]);
+    return projected ? [projected] : [];
   });
 }
 
@@ -215,15 +246,15 @@ export async function authorizeProjectRecordsForDisplay<T extends object>(
   enrich: (records: T[]) => Promise<T[]>,
 ): Promise<T[]> {
   const decisions = await Promise.all(records.map((record) => authorize(record as T & ProjectAuthorizationFields)));
-  const authorized = records.flatMap((record, index) =>
-    decisions[index]?.allowed && !isWholeProjectRedacted(decisions[index].redactedFields ?? [])
-      ? [{ record: projectRecord(record as ProjectRecord, decisions[index].redactedFields ?? []) as T, decision: decisions[index] }]
-      : [],
-  );
+  const authorized = records.flatMap((record, index) => {
+    const decision = decisions[index];
+    const projected = projectAuthorizedRecord(record, decision);
+    return projected ? [{ record: projected, decision }] : [];
+  });
   if (authorized.length === 0) return [];
   const enriched = await enrich(authorized.map(({ record }) => record));
   return enriched.flatMap((record, index) => {
-    const redactedFields = authorized[index].decision.redactedFields ?? [];
-    return isWholeProjectRedacted(redactedFields) ? [] : [projectRecord(record as ProjectRecord, redactedFields) as T];
+    const projected = projectAuthorizedRecord(record, authorized[index].decision);
+    return projected ? [projected] : [];
   });
 }

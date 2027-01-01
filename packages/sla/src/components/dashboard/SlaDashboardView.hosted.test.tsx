@@ -123,7 +123,7 @@ describe('SlaDashboardView hosted in the reports hub', () => {
     // button printed an all-hidden document. The region carries the figures, not just a heading.
     const region = document.querySelector('#sla-dashboard-print-region') as HTMLElement;
     expect(region.className).toContain('app-print-root');
-    expect(region.textContent).toContain('SLA Attainment');
+    expect(region.textContent).toContain('SLA attainment');
     // The window named through the date formatter, not as a raw ISO pair.
     expect(region.textContent).toContain('2026-01-01 to 2026-01-31');
     expect(region.textContent).toContain('92');

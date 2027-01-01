@@ -85,16 +85,6 @@ vi.mock('@alga-psa/ui/components/onboarding/WizardNavigation', () => ({
   ),
 }));
 
-vi.mock('@alga-psa/ui/components/DatePicker', () => ({
-  DatePicker: ({ id, value, onChange }: { id?: string; value?: Date; onChange: (date: Date | undefined) => void }) => (
-    <input
-      id={id}
-      value={value ? value.toISOString().slice(0, 10) : ''}
-      onChange={(event) => onChange(new Date(event.target.value))}
-    />
-  ),
-}));
-
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
   ClientPicker: ({ onSelect, selectedClientId }: { onSelect: (id: string | null) => void; selectedClientId: string | null }) => (
     <button
@@ -216,10 +206,10 @@ describe('ContractWizard contract-wide discounts', () => {
     fireEvent.change(document.getElementById('wizard-discount-value') as HTMLInputElement, {
       target: { value: percent },
     });
-    fireEvent.change(document.getElementById('wizard-discount-start-date') as HTMLInputElement, {
-      target: { value: '2026-09-01' },
-    });
-    await click(user, 'Add Discount');
+    const startDate = document.getElementById('wizard-discount-start-date') as HTMLInputElement;
+    fireEvent.change(startDate, { target: { value: '09/01/2026' } });
+    fireEvent.blur(startDate);
+    await click(user, 'Add discount');
   };
 
   it('submits a discount authored on the review step when setup is finished', async () => {

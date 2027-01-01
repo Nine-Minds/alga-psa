@@ -1,12 +1,11 @@
 'use server'
 
-import type { IProject, IProjectTask, ITimeEntry } from '@alga-psa/types';
+import type { IProjectTask, ITimeEntry, IUserWithRoles } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { Knex } from 'knex';
-import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
-import type { IUserWithRoles } from '@alga-psa/types';
-import { createProjectReadDecider } from './projectReadAuthorization';
+import { hasPermission } from '@alga-psa/auth/rbac';
+import { isProjectReadFieldHidden, loadAuthorizedProjectProjections } from './projectReadProjection';
 
 export interface ProjectCompletionMetrics {
   taskCompletionPercentage: number;
@@ -37,28 +36,13 @@ export const calculateProjectCompletion = withAuth(async (
   return await withTransaction(db, async (trx: Knex.Transaction) => {
     const scopedDb = tenantDb(trx, tenant);
 
-    // A subject the kernel governs (a seat technician) may compute metrics only for a project it may read, and never
-    // sees the budget-derived hours. Everyone else is unchanged: this returns after the cached tenant probe.
-    // LEVERAGE: pattern resolver-governed-gate — "is this user governed by a built-in resolver?" is answered with the cached tenant probe at
-    // each write/read site that only a seat technician is held to (here, task writes via ProjectReadDecision.governed, time entries, comments).
-    let budgetClosed = false;
-    if (await isResolverGovernedUser(trx, { tenant, user })) {
-      const project = await scopedDb.table('projects').where({ project_id: projectId }).first('project_id', 'client_id', 'assigned_to');
-      const decision = project ? await (await createProjectReadDecider(trx, tenant, user as IUserWithRoles))(project) : null;
-      if (!decision?.allowed) throw new Error('Permission denied: Cannot read project');
-      budgetClosed = decision.redactedFields.includes('budgeted_hours');
+    if (!await hasPermission(user, 'project', 'read', trx)) {
+      throw new Error('Permission denied: Cannot read project');
     }
-
-    // Get project details
-    const project = await scopedDb.table('projects')
-      .where({
-        project_id: projectId,
-      })
-      .first() as IProject | undefined;
-
-    if (!project) {
-      throw new Error(`Project with ID ${projectId} not found`);
-    }
+    const [authorized] = await loadAuthorizedProjectProjections(trx, tenant, user as IUserWithRoles, [projectId]);
+    if (!authorized) throw new Error('Permission denied: Cannot read project');
+    const { project, redactedFields } = authorized;
+    const budgetClosed = isProjectReadFieldHidden(redactedFields, 'budgeted_hours');
 
     // Get all tasks for the project
     const tasksQuery = scopedDb.table<IProjectTask>('project_tasks');

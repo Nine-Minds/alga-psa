@@ -81,21 +81,21 @@ export function ActivityCard({ activity, onViewDetails, onActionComplete, render
 
   return (
     <div
-      className={`p-4 border-l-4 ${typeColorMap[activity.type]} bg-[rgb(var(--color-card))] rounded-md card-elevated card-elevated-hover transition-shadow cursor-pointer`}
+      className={`p-card border-l-4 ${typeColorMap[activity.type]} bg-[rgb(var(--color-card))] rounded-md card-elevated card-elevated-hover transition-shadow cursor-pointer`}
       style={borderStyle}
       onClick={() => openActivityDrawer(activity)}
       id={`activity-card-${activity.id}`}
     >
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-2 truncate">
+      <div className="flex items-center justify-between mb-head">
+        <div className="flex items-center gap-toolbar truncate">
           <h3 className="font-medium text-gray-900 truncate">{activity.title}</h3>
           {activity.type === ActivityType.SCHEDULE && (activity as ScheduleActivity).isRecurring && (
-            <span title={t('card.recurringEvent', { defaultValue: 'Recurring Event' })}>
+            <span title={t('card.recurringEvent', { defaultValue: 'Recurring event' })}>
               <Repeat className="h-4 w-4 text-gray-500 flex-shrink-0" />
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {getPriorityDot()}
           {!readOnly && (
             <div onClick={(e) => e.stopPropagation()}>
@@ -109,12 +109,12 @@ export function ActivityCard({ activity, onViewDetails, onActionComplete, render
         </div>
       </div>
       
-      <div className="mb-3 text-sm text-gray-500 line-clamp-2">
+      <div className="mb-block text-sm text-gray-500 line-clamp-2">
         {descriptionText || t('card.noDescription', { defaultValue: 'No description provided' })}
       </div>
 
       <div className="flex items-center justify-between text-xs">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Badge variant="default">{activity.status}</Badge>
           {activity.dueDate && (
             <span className="text-gray-500">
@@ -157,7 +157,7 @@ export function ScheduleCard({ activity, onViewDetails, onActionComplete, readOn
       readOnly={readOnly}
       renderExtra={() => (
         <div className="mt-2 pt-2 border-t border-gray-100">
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-toolbar text-xs">
             <span className="text-gray-600">
               {activity.startDate && formatDate(activity.startDate)} - {activity.endDate && formatDate(activity.endDate)}
             </span>
@@ -181,7 +181,7 @@ export function ProjectTaskCard({ activity, onViewDetails, onActionComplete, rea
       readOnly={readOnly}
       renderExtra={() => (
         <div className="mt-2 pt-2 border-t border-gray-100">
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-toolbar text-xs">
             {projectTask.projectName && (
               <span className="text-gray-600">{projectTask.projectName}</span>
             )}
@@ -207,8 +207,8 @@ export function TicketCard({ activity, onViewDetails, onActionComplete, readOnly
       readOnly={readOnly}
       renderExtra={() => (
         <div className="mt-2 pt-2 border-t border-gray-100">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-mono bg-gray-100 px-1 rounded">#{ticket.ticketNumber}</span>
+          <div className="flex items-center gap-toolbar text-xs">
+            <span className="font-identifier bg-gray-100 px-1 rounded">#{ticket.ticketNumber}</span>
             {ticket.clientName && (
               <span className="text-gray-600">{ticket.clientName}</span>
             )}
@@ -232,7 +232,7 @@ export function TimeEntryCard({ activity, onViewDetails, onActionComplete, readO
       readOnly={readOnly}
       renderExtra={() => (
         <div className="mt-2 pt-2 border-t border-gray-100">
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-toolbar text-xs">
             <span className="text-gray-600">
               {t('card.duration', { defaultValue: 'Duration: {{hours}}h', hours: (timeEntry.billableDuration / 60).toFixed(1) })}
             </span>
@@ -261,7 +261,7 @@ export function WorkflowTaskCard({ activity, onViewDetails, onActionComplete, re
       readOnly={readOnly}
       renderExtra={() => (
         <div className="mt-2 pt-2 border-t border-gray-100">
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-toolbar text-xs">
             {workflowTask.formId && (
               <span className="text-blue-600">{t('card.hasForm', { defaultValue: 'Has form' })}</span>
             )}

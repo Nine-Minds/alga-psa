@@ -2,8 +2,9 @@
 
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { QuickAddStatus } from '@alga-psa/ui/components/QuickAddStatus';
 import type { IStatus } from '@alga-psa/types';
@@ -63,32 +64,28 @@ export function AddStatusColumnControls({
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-field">
       {!isPickerOpen ? (
-        <div className="flex gap-2">
-          <Button
+        <div className="flex gap-toolbar">
+          <CreateButton
             id={`${idPrefix}-add-existing-button`}
             size="sm"
             variant="outline"
             onClick={() => void openPicker()}
             disabled={disabled}
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            {t('settings.statuses.add_existing', 'Add Existing')}
-          </Button>
-          <Button
+            label={t('settings.statuses.add_existing', 'Add existing')}
+          />
+          <CreateButton
             id={`${idPrefix}-create-new-button`}
             size="sm"
             variant="outline"
             onClick={() => setShowQuickAdd(true)}
             disabled={disabled}
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            {t('settings.statuses.create_new', 'Create New')}
-          </Button>
+            label={t('settings.statuses.create_new', 'New status')}
+          />
         </div>
       ) : (
-        <div className="space-y-2 rounded-lg border border-dashed p-3">
+        <div className="space-y-field rounded-lg border border-dashed p-tile">
           {availableStatuses.length > 0 ? (
             <CustomSelect
               value={selectedStatusId}
@@ -101,7 +98,7 @@ export function AddStatusColumnControls({
               }))}
               placeholder={t('settings.statuses.choose_status', 'Choose a status')}
               onAddNew={() => setShowQuickAdd(true)}
-              addNewLabel={t('settings.statuses.create_new', 'Create New')}
+              addNewLabel={t('settings.statuses.create_new', 'New status')}
               id={`${idPrefix}-library-select`}
             />
           ) : (
@@ -110,30 +107,28 @@ export function AddStatusColumnControls({
               <p>
                 {t(
                   'settings.statuses.all_library_statuses_used',
-                  'Every library status is already a column here. Use Create New to add another one.'
+                  'Every library status is already a column here. Use New status to add another one.'
                 )}
               </p>
             </div>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Button
               id={`${idPrefix}-confirm-add-existing`}
               size="sm"
               onClick={() => void handleAdd()}
               disabled={!selectedStatusId || isBusy}
             >
-              {isBusy ? t('common:actions.saving') : t('settings.statuses.add_from_library', 'Add Status')}
+              {isBusy ? t('common:actions.saving') : t('settings.statuses.add_from_library', 'Add status')}
             </Button>
-            <Button
+            <CreateButton
               id={`${idPrefix}-create-new-inline`}
               size="sm"
               variant="outline"
               onClick={() => setShowQuickAdd(true)}
               disabled={isBusy}
-            >
-              <Plus className="mr-1 h-4 w-4" />
-              {t('settings.statuses.create_new', 'Create New')}
-            </Button>
+              label={t('settings.statuses.create_new', 'New status')}
+            />
             <Button
               id={`${idPrefix}-refresh-library`}
               size="sm"

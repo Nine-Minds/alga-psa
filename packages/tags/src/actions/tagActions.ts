@@ -5,19 +5,17 @@ import TagMapping, { ITagMapping, ITagWithDefinition } from '../models/tagMappin
 import { ITag, TaggedEntityType, PendingTag, IUserWithRoles } from '@alga-psa/types';
 import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, withOptionalAuth, type AuthContext } from '@alga-psa/auth';
-import { authorizeProjectsByIds } from '@alga-psa/authorization/projectReadAuthorization';
-import { projectIdentityHidden, projectTaskIdentityHidden } from '@alga-psa/authorization/recordProjection';
-import { coManagedProjectTagsHidden, projectTaskTagsHidden } from '@alga-psa/types';
 import { hasPermissionAsync, throwPermissionErrorAsync } from '../lib/authHelpers';
 import { generateEntityColorAsync } from '../lib/uiHelpers';
 import { resolveTagReadScope } from '../lib/tagReadScope';
+import { loadTagsByType } from '../lib/tagListQueries';
+import { readableProjectIdsForTags, readableProjectTaskIdsForTags } from '../lib/projectFamilyTagReadability';
 import {
   assertTagDefinitionManagementAllowed,
   assertTagTargetWritable,
   isTagDefinitionManagementRestricted,
   isTagTextUsable,
   isTagWriteGoverned,
-  applyUsableDefinitionScope,
 } from '../lib/tagWriteScope';
 import { isTagTextValidationFailure, validateTagText } from '../lib/tagTextValidation';
 import { applyTagsToEntity } from '../lib/tagWriteCore';
@@ -56,52 +54,6 @@ function getPermissionResource(taggedType: TaggedEntityType): string {
 }
 
 type TagTextSnapshot = string[];
-
-async function readableProjectIdsForTags(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: IUserWithRoles,
-  projectIds: string[],
-): Promise<Set<string>> {
-  if (projectIds.length === 0 || !(await hasPermissionAsync(user, 'project', 'read', trx))) return new Set();
-  const decisions = await authorizeProjectsByIds(trx, tenant, user, projectIds);
-  return new Set(decisions.filter(({ project, allowed, redactedFields }) =>
-    allowed && project.project_id
-      // The same identity suppression the shared project loader applies: a project whose identity the
-      // redactions hide is dropped, never returned through its tag mappings.
-      && !projectIdentityHidden(redactedFields)
-      && !coManagedProjectTagsHidden(redactedFields),
-  ).map(({ project }) => project.project_id!));
-}
-
-/**
- * Resolve task tags through the same project decision as project tags: a task whose project is denied,
- * whose identity is hidden, or whose tags are redacted contributes no mapping.
- */
-async function readableProjectTaskIdsForTags(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: IUserWithRoles,
-  taskIds: string[],
-): Promise<Set<string>> {
-  const ids = Array.from(new Set(taskIds.filter((id) => typeof id === 'string' && id.length > 0)));
-  if (ids.length === 0 || !(await hasPermissionAsync(user, 'project', 'read', trx))) return new Set();
-  const scopedDb = tenantDb(trx, tenant);
-  const query = scopedDb.table('project_tasks as pt');
-  scopedDb.tenantJoin(query, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
-  const rows = await query
-    .whereIn('pt.task_id', ids)
-    .select<Array<{ task_id: string; project_id: string }>>('pt.task_id', 'pp.project_id');
-  const projectIdByTask = new Map(rows.filter((row) => row.project_id)
-    .map((row) => [row.task_id, row.project_id] as const));
-  const decisions = await authorizeProjectsByIds(trx, tenant, user, [...new Set(projectIdByTask.values())]);
-  const readableProjectIds = new Set(decisions.filter(({ allowed, redactedFields }) =>
-    allowed && !projectTaskIdentityHidden(redactedFields) && !projectTaskTagsHidden(redactedFields),
-  ).map(({ project }) => project.project_id));
-  return new Set([...projectIdByTask]
-    .filter(([, projectId]) => readableProjectIds.has(projectId))
-    .map(([taskId]) => taskId));
-}
 
 async function filterProjectFamilyTagMappings<T extends { tagged_id: string; tagged_type: TaggedEntityType }>(
   trx: Knex.Transaction, tenant: string, user: IUserWithRoles, tags: T[],
@@ -905,90 +857,7 @@ export const findAllTagsByType = withOptionalAuth(async (user: IUserWithRoles | 
 
     const { knex: db } = await createTenantKnex();
     const { tenant } = ctx;
-    return await withTransaction(db, async (trx: Knex.Transaction) => {
-      // Get tag definitions that have at least one mapping or reference (filter out orphans)
-      // Use DISTINCT ON for deduplication by tag_text (PostgreSQL-specific but works with Citus)
-      const scopedDb = tenantDb(trx, tenant);
-      const tagMappingsQuery = scopedDb.table('tag_mappings as tm')
-        .select(trx.raw('1'))
-        .whereRaw('?? = ??', ['tm.tag_id', 'td.tag_id']);
-      scopedDb.tenantWhereColumn(tagMappingsQuery, 'tm.tenant', 'td.tenant');
-
-      // A definition something refers to is listed even with no mappings, so a referrer's tag can
-      // still be picked in filters and settings.
-      const tagReferencesQuery = scopedDb.table('tag_references as tr')
-        .select(trx.raw('1'))
-        .whereRaw('?? = ??', ['tr.tag_id', 'td.tag_id']);
-      scopedDb.tenantWhereColumn(tagReferencesQuery, 'tr.tenant', 'td.tenant');
-
-      // A narrowed subject is offered only tags attached to records it may read (see resolveTagReadScope).
-      const readScope = await resolveTagReadScope(trx, tenant, user);
-      // A resolver-governed seat is offered every definition it can see, including one whose last use it removed: it
-      // cannot recreate a definition, so a tag the MSP defined must stay pickable. Everyone else keeps the list as is.
-      const seatChoices = Boolean(readScope) && await isTagWriteGoverned(trx, { tenant, user });
-      const isProjectFamily = entityType === 'project' || entityType === 'project_task';
-      if (isProjectFamily && (!await hasPermissionAsync(user, 'tag', 'read', trx)
-        || !await hasPermissionAsync(user, 'project', 'read', trx))) return [];
-      const definitions = await scopedDb.table('tag_definitions as td')
-        .modify((query) => { if (!isProjectFamily) query.distinctOn('td.tag_text'); })
-        .select('td.*')
-        .where('td.tagged_type', entityType)
-        .modify((query) => {
-          if (seatChoices && readScope) {
-            applyUsableDefinitionScope(trx, tenant, readScope, query, 'td', true);
-            return;
-          }
-          query.where((builder) => builder.whereExists(tagMappingsQuery).orWhereExists(tagReferencesQuery));
-          readScope?.applyToDefinitions(query, 'td');
-        })
-        .orderBy('td.tag_text', 'asc')
-        .orderBy('td.created_at', 'asc');
-
-      let visibleDefinitions = definitions;
-      if (isProjectFamily && definitions.length > 0) {
-        const definitionIds = definitions.map((definition: { tag_id: string }) => definition.tag_id);
-        const allMappings = scopedDb.table('tag_mappings as tm').whereIn('tm.tag_id', definitionIds);
-        const mappings = await allMappings.clone()
-          .where('tm.tagged_type', entityType)
-          .modify((query) => readScope?.applyToMappings(query, 'tm'))
-          .select<Array<{ tag_id: string; tagged_id: string }>>('tm.tag_id', 'tm.tagged_id');
-        const readableIds = entityType === 'project'
-          ? await readableProjectIdsForTags(trx, tenant, user, mappings.map((mapping) => mapping.tagged_id))
-          : await readableProjectTaskIdsForTags(trx, tenant, user, mappings.map((mapping) => mapping.tagged_id));
-        const visibleDefinitionIds = new Set(mappings
-          .filter((mapping) => readableIds.has(mapping.tagged_id))
-          .map((mapping) => mapping.tag_id));
-
-        // References independently qualify definitions for callers with tenant-wide tag read.
-        // A narrowed reader still needs a readable mapping, or the governed unmapped allowance.
-        const referencedDefinitionIds = new Set(readScope ? [] : await scopedDb.table('tag_references')
-          .whereIn('tag_id', definitionIds)
-          .distinct()
-          .pluck<string[]>('tag_id'));
-        const mappedDefinitionIds = new Set(seatChoices ? await allMappings.distinct().pluck<string[]>('tm.tag_id') : []);
-        const visibleTexts = new Set<string>();
-        visibleDefinitions = definitions.filter((definition: { tag_id: string; tag_text: string }) => {
-          const visible = visibleDefinitionIds.has(definition.tag_id)
-            || referencedDefinitionIds.has(definition.tag_id)
-            || (seatChoices && !mappedDefinitionIds.has(definition.tag_id));
-          if (!visible || visibleTexts.has(definition.tag_text)) return false;
-          visibleTexts.add(definition.tag_text);
-          return true;
-        });
-      }
-
-      // Convert to ITag format (use definition ID as tag_id since these are unique)
-      return visibleDefinitions.map((def: any) => ({
-        tag_id: def.tag_id,
-        tenant,
-        board_id: def.board_id || undefined,
-        tag_text: def.tag_text,
-        tagged_id: '', // No specific entity for unique tags
-        tagged_type: def.tagged_type,
-        background_color: def.background_color,
-        text_color: def.text_color
-      }));
-    });
+    return await loadTagsByType(db, tenant, user, entityType);
   } catch (error) {
     console.error(`Error finding all tags for type ${entityType}:`, error);
     const expected = tagActionErrorFrom(error);

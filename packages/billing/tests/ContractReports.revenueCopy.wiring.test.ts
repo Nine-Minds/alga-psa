@@ -8,7 +8,7 @@ const source = readFileSync(
 
 describe('ContractReports revenue copy wiring', () => {
   it('explains YTD revenue in service-period terms', () => {
-    expect(source).toContain('Year to Date by billed service period');
+    expect(source).toContain('Year to date by billed service period');
     expect(source).toContain('Overview of monthly recurring revenue and year-to-date billed service periods by contract.');
   });
 });

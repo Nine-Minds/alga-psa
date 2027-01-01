@@ -710,7 +710,8 @@
       "closing": "Eindsaldo",
       "currencyHeading": "Geldeenheid",
       "noClients": "Geen kliënte het hierdie maand vooruitbetaalde saldo’s nie.",
-      "tenantTotal": "Totaal vir huurder"
+      "tenantTotal": "Totaal vir huurder",
+      "sectionLabel": "{{currency}}-rekonsiliasie"
     },
     "detail": {
       "credits": "Kredietsaldo’s",
@@ -750,7 +751,11 @@
       "client": "Kliënt",
       "currency": "Geldeenheid"
     },
-    "month": "Maand"
+    "month": "Maand",
+    "printColumns": {
+      "credits": "Krediete: {{column}}",
+      "hours": "Ure: {{column}}"
+    }
   },
   "errors": {
     "report": {

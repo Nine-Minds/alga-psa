@@ -13,12 +13,6 @@
     }
   },
   "errors": {
-    "taskImport": {
-      "unexpected": "Nie udało się utworzyć zadania. Spróbuj ponownie.",
-      "rowFailed": "Nie udało się utworzyć zadania „{{taskName}}” (wiersz {{row}}): {{error}}",
-      "taskFailed": "Nie udało się utworzyć zadania „{{taskName}}”: {{error}}",
-      "imageUnavailable": "Obraz w opisie nie jest już dostępny"
-    },
     "permissions": {
       "moveTaskNumbering": "Nie masz uprawnień do przeniesienia tego zadania, ponieważ dostęp do numeracji faz jest ograniczony. Skontaktuj się z administratorem, aby uzyskać dostęp.",
       "descriptionImages": "Brak uprawnień: nie możesz używać tych obrazów w opisie zadania.",

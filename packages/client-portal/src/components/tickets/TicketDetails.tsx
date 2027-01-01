@@ -12,6 +12,7 @@ import { TicketDocumentsSection, TicketConversation, TicketAppointmentRequests, 
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Link2 } from 'lucide-react';
 import { PortalTicketExternalLinks } from './PortalTicketExternalLinks';
+import { linkedAssetTypeLabel } from './linkedAssetTypeLabel';
 import { AssetDetails } from '../assets/AssetDetails';
 import { getClientAssetById } from '@alga-psa/client-portal/actions';
 import type { Asset, ProductCode } from '@alga-psa/types';
@@ -54,6 +55,8 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 
 interface TicketDetailsProps {
   ticketId: string;
@@ -195,13 +198,13 @@ export function TicketDetails({
   const [appointmentsLoading, setAppointmentsLoading] = useState(true);
   const ticketOrigin = useMemo(() => getTicketOrigin(ticket as any), [ticket]);
   const ticketOriginLabels = useMemo(() => ({
-    internal: t('origin.internal', 'Created Internally'),
-    clientPortal: t('origin.clientPortal', 'Created via Client Portal'),
-    inboundEmail: t('origin.inboundEmail', 'Created via Inbound Email'),
+    internal: t('origin.internal', 'Created internally'),
+    clientPortal: t('origin.clientPortal', 'Created via client portal'),
+    inboundEmail: t('origin.inboundEmail', 'Created via inbound email'),
     api: t('origin.api', 'Created via API'),
-    recurring: t('origin.recurring', 'Created by Recurring Schedule'),
-    imported: t('origin.import', 'Created via Import'),
-    other: t('origin.other', 'Created via Other'),
+    recurring: t('origin.recurring', 'Created by recurring schedule'),
+    imported: t('origin.import', 'Created via import'),
+    other: t('origin.other', 'Created via other'),
   }), [t]);
 
   // Team avatar URL state
@@ -603,44 +606,41 @@ export function TicketDetails({
       setTicket(prevTicket => ({ ...prevTicket, status_id: newStatusId, status_name: newStatusName }));
 
     } catch (error) {
-      handleError(error, t('messages.statusUpdateError', 'Failed to update ticket status.'));
+      handleError(error, t('messages.statusUpdateError', 'Failed to update ticket status'));
     } finally {
       setTicketToUpdateStatus(null);
     }
   };
 
+  const heading = ticket ? {
+    title: ticket.title || t('messages.noTitle', 'No title'),
+    badges: <span className="text-xs text-gray-500">#{ticket.ticket_number}</span>,
+    subtitle: (
+      <>
+        {t('fields.created', 'Created')} {format(new Date(ticket.entered_at || ''), 'MMM d, yyyy h:mm a', { locale: dateLocale })} ({formatDistanceToNow(new Date(ticket.entered_at || ''), { addSuffix: true, locale: dateLocale })})
+        {ticket.updated_at && (
+          <span className="block">
+            {t('fields.lastUpdated', 'Last updated')} {format(new Date(ticket.updated_at), 'MMM d, yyyy h:mm a', { locale: dateLocale })} ({formatDistanceToNow(new Date(ticket.updated_at), { addSuffix: true, locale: dateLocale })})
+          </span>
+        )}
+      </>
+    ),
+  } : null;
+
   const ticketContent = (
     <>
       {error && (
-        <div className="mb-4 p-3 bg-destructive/10 border border-destructive/30 rounded-md">
+        <div className="mb-block p-tile bg-destructive/10 border border-destructive/30 rounded-md">
           <p className="text-destructive text-sm">{error}</p>
         </div>
       )}
 
       {ticket && (
-        <div className="space-y-4">
-          {/* Header with number and dates */}
-          <div className="flex items-start justify-between mb-2">
-            <div className="flex flex-1 items-center gap-3">
-              {back}
-              <span className="text-xs text-gray-500">#{ticket.ticket_number}</span>
-            </div>
-            <div className="text-right text-xs text-gray-500 ml-4">
-              <div className="whitespace-nowrap">
-                {t('fields.created', 'Created')} {format(new Date(ticket.entered_at || ''), 'MMM d, yyyy h:mm a', { locale: dateLocale })} ({formatDistanceToNow(new Date(ticket.entered_at || ''), { addSuffix: true, locale: dateLocale })})
-              </div>
-              {ticket.updated_at && (
-                <div className="whitespace-nowrap">
-                  {t('fields.lastUpdated', 'Last Updated')} {format(new Date(ticket.updated_at), 'MMM d, yyyy h:mm a', { locale: dateLocale })} ({formatDistanceToNow(new Date(ticket.updated_at), { addSuffix: true, locale: dateLocale })})
-                </div>
-              )}
-            </div>
-          </div>
-
+        <div className="space-y-field">
           {!canInteract && (
             <div
               id="portal-ticket-workspace-readonly"
-              className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+              className="rounded-2xl border border-amber-200 bg-amber-50 px-tile-x py-tile-y text-sm text-amber-900"
             >
               {t(
                 'messages.sharedWorkspaceReadOnly',
@@ -650,20 +650,13 @@ export function TicketDetails({
           )}
 
           {/* Ticket Details Section */}
-          <div className="bg-white border border-gray-200 rounded-3xl p-6 space-y-5">
-            {/* Title */}
-            <div>
-              <div className="text-2xl font-semibold text-gray-900">
-                {ticket.title || t('messages.noTitle', 'No title')}
-              </div>
-            </div>
-
+          <div className="bg-white border border-gray-200 rounded-3xl p-card space-y-field">
             {/* Status */}
             <div>
-              <label className="font-bold text-gray-900 block mb-2">
+              <label className="font-bold text-gray-900 block mb-label">
                 {t('fields.status', 'Status')}
               </label>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-toolbar">
                 <CustomSelect
                   value={ticket.status_id || ''}
                   disabled={!canInteract}
@@ -693,8 +686,8 @@ export function TicketDetails({
                     isClientPortal={true}
                     size="md"
                     labels={{
-                      awaitingClient: t('responseState.awaitingYourResponse', 'Awaiting Your Response'),
-                      awaitingInternal: t('responseState.awaitingSupportResponse', 'Awaiting Support Response'),
+                      awaitingClient: t('responseState.awaitingYourResponse', 'Awaiting your response'),
+                      awaitingInternal: t('responseState.awaitingSupportResponse', 'Awaiting support response'),
                       awaitingClientTooltip: t('responseState.awaitingYourResponseTooltip', 'Support is waiting for your response'),
                       awaitingInternalTooltip: t('responseState.awaitingSupportResponseTooltip', 'Your response has been received. Support will respond soon.'),
                     }}
@@ -708,12 +701,21 @@ export function TicketDetails({
               </div>
             </div>
 
+            {ticket.contact_group_name && (
+              <div id="portal-ticket-contact-group">
+                <span className="font-bold text-[rgb(var(--color-text-900))] block mb-head">
+                  {t('fields.sharedWith', 'Shared with')}
+                </span>
+                <span className="text-sm text-[rgb(var(--color-text-900))]">{ticket.contact_group_name}</span>
+              </div>
+            )}
+
             {/* Assigned To */}
             <div>
-              <label className="font-bold text-gray-900 block mb-2">
-                {t('fields.assignedTo', 'Assigned To')}
+              <label className="font-bold text-gray-900 block mb-label">
+                {t('fields.assignedTo', 'Assigned to')}
               </label>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 {ticket.assigned_to_name ? (
                   <>
                     <UserAvatar
@@ -744,10 +746,12 @@ export function TicketDetails({
                   return (
                     <Tooltip
                       content={
-                        <div className="text-xs space-y-1.5">
-                          <div className="font-medium text-gray-300 mb-1">Additional Agents:</div>
+                        <div className="text-xs space-y-fact">
+                          <div className="font-medium text-gray-300 mb-label">{t('info.additionalAgentsTooltip', {
+                            defaultValue: 'Additional agents:',
+                          })}</div>
                           {additionalAgents.map((agent, i: number) => (
-                            <div key={i} className="flex items-center gap-2">
+                            <div key={i} className="flex items-center gap-toolbar">
                               <UserAvatar
                                 userId={agent.name}
                                 userName={agent.name}
@@ -777,16 +781,16 @@ export function TicketDetails({
 
             {/* Priority */}
             <div>
-              <label className="font-bold text-gray-900 block mb-2">
+              <label className="font-bold text-gray-900 block mb-label">
                 {t('fields.priority', 'Priority')}
               </label>
-              <div className="inline-flex items-center gap-2">
+              <div className="inline-flex items-center gap-toolbar">
                 <div
                   className={`w-3 h-3 rounded-full border border-gray-300 ${!ticket.priority_color ? 'bg-gray-500' : ''}`}
                   style={ticket.priority_color ? { backgroundColor: ticket.priority_color } : undefined}
                 />
                 <span className="text-sm text-gray-700">
-                  {ticket.priority_name || t('priority.unknown', 'Unknown Priority')}
+                  {ticket.priority_name || t('priority.unknown', 'Unknown priority')}
                 </span>
               </div>
             </div>
@@ -842,10 +846,10 @@ export function TicketDetails({
 
               return (
                 <div>
-                  <label className="font-bold text-gray-900 block mb-2">
+                  <label className="font-bold text-gray-900 block mb-label">
                     {t('fields.linkedAssets', 'Linked assets')}
                   </label>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-toolbar">
                     {linkedAssets.map((asset) => {
                       const display = asset.name || asset.asset_tag || asset.asset_id.slice(0, 8);
                       return (
@@ -873,8 +877,8 @@ export function TicketDetails({
 
             {/* Due Date */}
             <div>
-              <label className="font-bold text-gray-900 block mb-2">
-                {t('fields.dueDate', 'Due Date')}
+              <label className="font-bold text-gray-900 block mb-label">
+                {t('fields.dueDate', 'Due date')}
               </label>
               {ticket.due_date ? (() => {
                 const dueDate = new Date(ticket.due_date);
@@ -899,7 +903,7 @@ export function TicketDetails({
 
                 return (
                   <span className={`text-sm inline-block ${textColorClass} ${bgColorClass ? `${bgColorClass} px-2 py-0.5 rounded-full` : ''}`}>
-                    {format(dueDate, displayFormat)}
+                    {format(dueDate, displayFormat, { locale: dateLocale })}
                   </span>
                 );
               })() : (
@@ -909,7 +913,7 @@ export function TicketDetails({
 
             {/* Description */}
             <div>
-              <div className="flex items-center gap-2 mb-2">
+              <div className="flex items-center gap-toolbar mb-head">
                 <label className="font-bold text-gray-900">
                   {t('fields.description', 'Description')}
                 </label>
@@ -968,7 +972,7 @@ export function TicketDetails({
                 overrides={commentOverrides}
                 onClipboardImageUploaded={refreshTicketDocuments}
                 defaultNewestFirst
-              /> : <LoadingIndicator text={t('common.loading', 'Loading...')} />}
+              /> : <LoadingIndicator text={t('info.loading', 'Loading...')} />}
             </div>
           )}
 
@@ -1024,12 +1028,12 @@ export function TicketDetails({
       }
     >
       {linkedAssetPreview?.loading && (
-        <div className="p-6 text-sm text-gray-600">
+        <div className="text-sm text-gray-600">
           {tCommon('common.loading', 'Loading...')}
         </div>
       )}
       {linkedAssetPreview && !linkedAssetPreview.loading && linkedAssetPreview.error && (
-        <div className="p-6 text-sm text-red-700">
+        <div className="text-sm text-red-700">
           {linkedAssetPreview.error}
         </div>
       )}
@@ -1037,7 +1041,7 @@ export function TicketDetails({
         <AssetDetails asset={linkedAssetPreview.asset} />
       )}
       {linkedAssetPreview && !linkedAssetPreview.loading && !linkedAssetPreview.asset && !linkedAssetPreview.error && linkedAssetPreview.summary && (
-        <dl className="p-6 text-sm space-y-2" data-testid="ticket-linked-asset-summary">
+        <dl className="text-sm space-y-field" data-testid="ticket-linked-asset-summary">
           <div>
             <dt className="font-bold text-gray-900">{t('fields.assetName', 'Name')}</dt>
             <dd className="text-gray-700">{linkedAssetPreview.summary.name}</dd>
@@ -1051,7 +1055,7 @@ export function TicketDetails({
           {linkedAssetPreview.summary.asset_type && (
             <div>
               <dt className="font-bold text-gray-900">{t('fields.assetType', 'Type')}</dt>
-              <dd className="text-gray-700">{linkedAssetPreview.summary.asset_type}</dd>
+              <dd className="text-gray-700">{linkedAssetTypeLabel(linkedAssetPreview.summary.asset_type, t)}</dd>
             </div>
           )}
         </dl>
@@ -1063,16 +1067,17 @@ export function TicketDetails({
   if (asStandalone) {
     return (
       <>
-        <div className="w-full max-w-5xl mx-auto p-2">
+        <RecordPage edge="shell">
+          {heading && <RecordHeading back={back} {...heading} />}
           {ticketContent}
-        </div>
+        </RecordPage>
 
         {/* Confirmation Dialog for Status Change */}
         <ConfirmationDialog
           isOpen={!!ticketToUpdateStatus}
           onClose={() => setTicketToUpdateStatus(null)}
           onConfirm={handleStatusChangeConfirm}
-          title={t('actions.changeStatus', 'Change Status')}
+          title={t('actions.changeStatus', 'Change status')}
           message={t('actions.confirmStatusChange', 'Are you sure you want to change the status of this ticket?')}
           confirmLabel={tCommon('common.update', 'Update')}
           cancelLabel={tCommon('common.cancel', 'Cancel')}
@@ -1088,6 +1093,7 @@ export function TicketDetails({
     <>
       <Dialog isOpen={isOpen} onClose={onClose}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          {heading && <PageHeader {...heading} crumb={false} className="mb-block" />}
           {ticketContent}
         </DialogContent>
       </Dialog>
@@ -1097,7 +1103,7 @@ export function TicketDetails({
         isOpen={!!ticketToUpdateStatus}
         onClose={() => setTicketToUpdateStatus(null)}
         onConfirm={handleStatusChangeConfirm}
-        title={t('actions.changeStatus', 'Change Status')}
+        title={t('actions.changeStatus', 'Change status')}
         message={t('actions.confirmStatusChange', 'Are you sure you want to change the status of this ticket?')}
         confirmLabel={tCommon('common.update', 'Update')}
         cancelLabel={tCommon('common.cancel', 'Cancel')}

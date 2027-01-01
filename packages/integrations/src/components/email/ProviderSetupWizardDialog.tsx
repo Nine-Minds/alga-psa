@@ -60,23 +60,19 @@ export function ProviderSetupWizardDialog({ isOpen, onClose, onComplete, tenant,
     reset();
   };
 
-  const footer = (
-    <div className="flex justify-end space-x-2">
-      {step === 'select' ? (
-        <Button id="provider-wizard-cancel" variant="outline" onClick={handleClose}>
-          {t('wizard.actions.cancel', { defaultValue: 'Cancel' })}
-        </Button>
-      ) : (
-        <>
-          <Button id="provider-wizard-back" variant="outline" onClick={handleSetupCancel}>
-            {t('wizard.actions.back', { defaultValue: 'Back' })}
-          </Button>
-          <Button id="provider-wizard-close" variant="ghost" onClick={handleClose}>
-            {t('wizard.actions.close', { defaultValue: 'Close' })}
-          </Button>
-        </>
-      )}
-    </div>
+  const footer = step === 'select' ? (
+    <Button id="provider-wizard-cancel" variant="outline" onClick={handleClose}>
+      {t('wizard.actions.cancel', { defaultValue: 'Cancel' })}
+    </Button>
+  ) : (
+    <>
+      <Button id="provider-wizard-back" variant="outline" onClick={handleSetupCancel}>
+        {t('wizard.actions.back', { defaultValue: 'Back' })}
+      </Button>
+      <Button id="provider-wizard-close" variant="ghost" onClick={handleClose}>
+        {t('wizard.actions.close', { defaultValue: 'Close' })}
+      </Button>
+    </>
   );
 
   return (
@@ -84,13 +80,13 @@ export function ProviderSetupWizardDialog({ isOpen, onClose, onComplete, tenant,
       isOpen={isOpen}
       onClose={handleClose}
       title={step === 'select'
-        ? t('wizard.title.select', { defaultValue: 'Choose Email Provider' })
-        : t('wizard.title.setup', { defaultValue: '{{provider}} Configuration', provider: providerTitle })}
+        ? t('wizard.title.select', { defaultValue: 'Choose email provider' })
+        : t('wizard.title.setup', { defaultValue: '{{provider}} configuration', provider: providerTitle })}
       footer={footer}
     >
       <DialogContent>
         {step === 'select' && (
-          <EmailProviderSelector onProviderSelected={handleProviderSelected} hideHeader />
+          <EmailProviderSelector onProviderSelected={handleProviderSelected} />
         )}
 
         {step === 'setup' && providerType === 'microsoft' && (

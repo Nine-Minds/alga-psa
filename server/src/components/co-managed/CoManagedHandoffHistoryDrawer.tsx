@@ -53,11 +53,10 @@ export default function CoManagedHandoffHistoryDrawer({ resource, isOpen, onClos
     finally { if (generation.current === current) { setBusy(false); inFlight.current = false; } }
   }
 
-  return <Drawer id="co-ticket-history-drawer" isOpen={isOpen} onClose={onClose}>
-    <section className="space-y-3 pr-8" aria-labelledby="co-ticket-history-title">
-      <h2 id="co-ticket-history-title" className="text-lg font-bold text-[rgb(var(--color-text-900))]">{t('coManaged.ticket.history')}</h2>
+  return <Drawer id="co-ticket-history-drawer" isOpen={isOpen} onClose={onClose} title={t('coManaged.ticket.history')}>
+    <section className="space-y-block" aria-label={t('coManaged.ticket.history')}>
       {loaded && !history.items.length && !busy && !failed && <p className="text-sm text-[rgb(var(--color-text-400))]">{t('coManaged.ticket.noHistory')}</p>}
-      <ol id="co-ticket-history-list" className="divide-y divide-[rgb(var(--color-border-100))]">{history.items.map(item => <li key={item.operationId} className="space-y-1 py-3 first:pt-0 last:pb-0">
+      <ol id="co-ticket-history-list" className="divide-y divide-[rgb(var(--color-border-100))]">{history.items.map(item => <li key={item.operationId} className="space-y-fact py-list-row first:pt-0 last:pb-0">
         <p className="text-sm font-medium text-[rgb(var(--color-text-800))]">{t(`coManaged.ticket.transitions.${item.transition}`)}</p>
         {item.author && <p className="text-xs text-[rgb(var(--color-text-500))]">{item.author.name} · {item.author.organization}</p>}
         <time className="block text-xs text-[rgb(var(--color-text-500))]" dateTime={item.occurredAt}>{formatDate(new Date(item.occurredAt), { dateStyle: 'medium', timeStyle: 'short' })}</time>

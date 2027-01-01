@@ -20,7 +20,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
 }));
 
 const translations: Record<string, string> = {
-  'conversation.unknownUser': 'Unknown User',
+  'conversation.unknownUser': 'Unknown user',
   'conversation.cc': 'Cc',
   'conversation.bcc': 'Bcc',
 };

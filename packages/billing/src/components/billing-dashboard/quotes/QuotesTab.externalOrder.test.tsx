@@ -228,7 +228,7 @@ describe('QuotesTab opening an imported, converted quote', () => {
 
     expect(screen.getByTestId('quote-decision-line').textContent)
       .toBe('Ordered by Alice Buyer (alice@wonderland.test) in an external quoting tool, 2026-12-17T10:00:00Z');
-    expect(screen.getByText('Quote Converted')).toBeTruthy();
+    expect(screen.getByText('Quote converted')).toBeTruthy();
 
     expect(document.getElementById('quote-form-open-converted-contract')?.getAttribute('href'))
       .toBe('/msp/billing?tab=client-contracts&contractId=contract-9');

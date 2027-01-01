@@ -22,6 +22,10 @@
       "status": "Status",
       "priority": "Priorität",
       "dueDate": "Fälligkeitsdatum",
+      "client": "Kunde",
+      "assignee": "Zugewiesen an",
+      "boardOrProject": "Board / Projekt",
+      "created": "Erstellt",
       "actions": "Aktionen"
     },
     "values": {
@@ -33,7 +37,9 @@
     },
     "actions": {
       "refresh": "Aktualisieren",
-      "print": "Drucken"
+      "print": "Drucken",
+      "loadingMore": "Wird geladen…",
+      "loadMoreSchedule": "Weitere Termine laden"
     },
     "viewSwitcher": {
       "flat": "Flach",
@@ -65,7 +71,7 @@
     },
     "adHoc": {
       "addPlaceholder": "Aktivität hinzufügen",
-      "addButton": "Hinzufügen",
+      "addButton": "Aktivität hinzufügen",
       "markDone": "Als erledigt markieren",
       "markNotDone": "Als nicht erledigt markieren",
       "convertToTicket": "In Ticket umwandeln",
@@ -154,7 +160,8 @@
     "contact": "Kontakt",
     "linkedQuotes": "Verknüpfte Angebote",
     "openOpportunity": "Opportunity öffnen",
-    "opportunityNotFound": "Opportunity nicht gefunden."
+    "opportunityNotFound": "Opportunity nicht gefunden.",
+    "scheduleEntrySearchTruncated": "Die Terminergebnisse sind unvollständig. Öffnen Sie den Kalender, um diesen Eintrag zu finden."
   },
   "groupedView": {
     "addGroup": "Gruppe hinzufügen",
@@ -247,7 +254,6 @@
       },
       "listDrawer": {
         "searchPlaceholder": "Aufgaben suchen...",
-        "filters": "Filter",
         "refresh": "Aktualisieren",
         "sortBy": "Sortieren nach:",
         "sortOptions": {
@@ -287,7 +293,6 @@
       "title": "Benachrichtigungen",
       "actions": {
         "refresh": "Aktualisieren",
-        "reset": "Zurücksetzen",
         "viewAll": "Alle anzeigen"
       },
       "ariaLabels": {
@@ -308,7 +313,6 @@
       "filterDialog": {
         "fields": {
           "category": "Kategorie",
-          "categoryPlaceholder": "Kategorie auswählen...",
           "allCategories": "Alle Kategorien",
           "categories": {
             "tickets": "Tickets",
@@ -344,7 +348,6 @@
   },
   "filters": {
     "labels": {
-      "types": "Typen:",
       "tickets": "Tickets:",
       "tasks": "Aufgaben:",
       "priority": "Priorität",
@@ -352,12 +355,8 @@
       "showClosed": "Geschlossene anzeigen",
       "search": "Suche",
       "client": "Kunde",
-      "dueDateShort": "Fällig",
       "createdShort": "Erstellt",
       "tags": "Tags",
-      "tagsSelected": "{{count}} Tags",
-      "tasksCompact": "Aufgaben",
-      "ticketsCompact": "Tickets",
       "opportunityScope": "Deal-Arbeit"
     },
     "activityTypeOptions": {
@@ -367,26 +366,11 @@
       "workflowTask": "Workflow-Aufgaben"
     },
     "placeholders": {
-      "allBoards": "Alle Boards",
-      "allStatuses": "Alle Status",
-      "allProjects": "Alle Projekte",
-      "allPriorities": "Alle Prioritäten",
-      "selectPriority": "Priorität auswählen...",
+      "loadingOptions": "Wird geladen…",
       "search": "Aktivitäten suchen...",
       "searchBoards": "Boards suchen...",
       "searchStatuses": "Status suchen...",
-      "searchProjects": "Projekte suchen...",
-      "allClients": "Alle Kunden",
-      "fromDateShort": "Von",
-      "projectTaskTags": "Aufgaben-Tags filtern...",
-      "ticketTags": "Ticket-Tags filtern...",
-      "toDateShort": "Bis"
-    },
-    "actions": {
-      "reset": "Zurücksetzen",
-      "clearClient": "Kundenfilter zurücksetzen",
-      "clearDueDate": "Fälligkeitsfilter löschen",
-      "clearCreatedDate": "Erstellungsdatumfilter löschen"
+      "searchProjects": "Projekte suchen..."
     },
     "statusClosedSuffix": " (geschlossen)",
     "summary": {
@@ -411,6 +395,15 @@
       "assigned": "Zugewiesene Deal-Schritte",
       "owned": "Deal-Schritte eigener Deals",
       "all": "Zugewiesene oder eigene Deal-Schritte"
+    },
+    "names": {
+      "types": "Typen",
+      "ticketStatus": "Ticketstatus",
+      "ticketTags": "Ticket-Tags",
+      "taskTags": "Aufgaben-Tags",
+      "allTypes": "Alle Typen",
+      "board": "Board",
+      "project": "Projekt"
     }
   },
   "actions": {

@@ -27,7 +27,7 @@ export default function ResponseDetailModal({
 
     return [
       {
-        label: t('responses.detail.labels.submittedAt', { defaultValue: 'Submitted At' }),
+        label: t('responses.detail.labels.submittedAt', { defaultValue: 'Submitted at' }),
         value: formatDate(response.submittedAt, { dateStyle: 'medium', timeStyle: 'short' }),
       },
       {
@@ -54,18 +54,18 @@ export default function ResponseDetailModal({
       id="survey-response-detail-dialog"
       isOpen={isOpen}
       onClose={onClose}
-      title={t('responses.detail.title', { defaultValue: 'Survey Response Detail' })}
+      title={t('responses.detail.title', { defaultValue: 'Survey response detail' })}
       className="max-w-xl"
       hideCloseButton={false}
     >
-      <DialogContent className="space-y-4">
+      <DialogContent className="space-y-block">
         {!response ? (
           <div className="text-sm text-muted-foreground">
             {t('responses.detail.empty', { defaultValue: 'No response selected.' })}
           </div>
         ) : (
           <>
-            <div className="space-y-2">
+            <div className="space-y-fact">
               {metadata?.map((item) => (
                 <div key={item.label} className="flex text-sm">
                   <span className="w-32 font-medium text-gray-700">{item.label}</span>
@@ -73,11 +73,11 @@ export default function ResponseDetailModal({
                 </div>
               ))}
             </div>
-            <div className="rounded-lg bg-muted p-3">
+            <div className="rounded-lg bg-muted p-tile">
               <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {t('responses.detail.labels.comment', { defaultValue: 'Comment' })}
               </div>
-              <p className="mt-2 text-sm text-gray-800">
+              <p className="mt-head text-sm text-gray-800">
                 {response.comment?.trim()
                   ? response.comment
                   : t('responses.detail.fallbacks.noComment', { defaultValue: 'No comment provided.' })}
@@ -87,7 +87,7 @@ export default function ResponseDetailModal({
                 response actually answered. A response from before the designer
                 has none, and its rating and comment say everything it said. */}
             {response.answers && response.answers.length > 0 ? (
-              <div className="space-y-2" id="survey-response-detail-answers">
+              <div className="space-y-head" id="survey-response-detail-answers">
                 <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {t('responses.detail.labels.answers', { defaultValue: 'Answers' })}
                 </div>

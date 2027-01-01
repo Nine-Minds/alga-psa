@@ -2,9 +2,10 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TIER_FEATURES } from '@alga-psa/types';
+import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
 
 import SidebarWithFeatureFlags, {
   collectRequiredPermissionKeys,
@@ -12,7 +13,7 @@ import SidebarWithFeatureFlags, {
   filterNavigationSectionsByFeatureAccess,
   filterNavigationSectionsByPermission,
 } from '../../../components/layout/SidebarWithFeatureFlags';
-import type { NavigationSection } from '../../../config/menuConfig';
+import { navigationSections, type NavigationSection } from '../../../config/menuConfig';
 
 const useFeatureFlag = vi.fn();
 const heldPermissions = vi.fn();
@@ -21,6 +22,9 @@ const useProduct = vi.fn();
 const sidebarPropsSpy = vi.fn();
 const getLicenseStatus = vi.fn();
 const canShowInventoryValue = vi.fn();
+const getCurrentUser = vi.hoisted(() => vi.fn());
+
+vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({ getCurrentUser }));
 
 vi.mock('../../../lib/actions/inventoryValueNavigation', () => ({
   canShowInventoryValue: () => canShowInventoryValue(),
@@ -67,7 +71,7 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
     getLicenseStatus.mockResolvedValue({ selfHostMode: false });
   });
 
-  it.each([false, true])('shows Inventory Value only when the catalog allows it (%s)', async allowed => {
+  it.each([false, true])('shows Inventory value only when the catalog allows it (%s)', async allowed => {
     canShowInventoryValue.mockResolvedValue(allowed);
     render(<SidebarWithFeatureFlags mode="inventory" sidebarOpen={true} setSidebarOpen={vi.fn()} />);
     await waitFor(() => {
@@ -77,6 +81,60 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
       expect(links).toContain('/msp/inventory/margin');
       expect(links.includes('/msp/inventory/value')).toBe(allowed);
     });
+  });
+
+  // The menu has no such entry today; the filter matches it by name, so the name's letter case is pinned here.
+  it.each([
+    { permissions: ['workflow:admin'], shown: true },
+    { permissions: [], shown: false },
+  ])('shows Workflows > Dead letter only to workflow admins ($shown)', async ({ permissions, shown }) => {
+    heldPermissions.mockResolvedValue(permissions);
+    const workflows = navigationSections.flatMap((section) => section.items).find((item) => item.name === 'Workflows')!;
+    const subItems = workflows.subItems;
+    workflows.subItems = [{ name: 'Dead letter', icon: () => null, href: '/msp/workflows' }];
+    try {
+      render(<SidebarWithFeatureFlags sidebarOpen={true} setSidebarOpen={vi.fn()} />);
+      await waitFor(() => expect(heldPermissions).toHaveBeenCalled());
+      await waitFor(() => {
+        const sections: NavigationSection[] = sidebarPropsSpy.mock.calls.at(-1)?.[0].menuSections;
+        const names = sections.flatMap((section) => section.items.flatMap((item) => item.subItems?.map((sub) => sub.name) ?? []));
+        expect(names.includes('Dead letter')).toBe(shown);
+      });
+    } finally {
+      workflows.subItems = subItems;
+    }
+  });
+
+  it.each([
+    ['psa', 'enterprise', 'Admin', true],
+    ['psa', 'enterprise', 'Technician', false],
+    ['psa', 'community', 'Admin', false],
+    ['algadesk', 'enterprise', 'Admin', false],
+    ['co_managed', 'enterprise', 'Admin', false],
+  ] as const)('gates Data & integration → MCP server for %s %s %s', async (productCode, edition, role, visible) => {
+    useProduct.mockReturnValue({ productCode, edition });
+    getCurrentUser.mockResolvedValue({ user_type: 'internal', roles: [{ role_name: role }] });
+    await act(async () => {
+      render(<SidebarWithFeatureFlags mode="settings" sidebarOpen={true} setSidebarOpen={vi.fn()} />);
+    });
+    const sections: NavigationSection[] = sidebarPropsSpy.mock.calls.at(-1)?.[0].settingsSectionsOverride;
+    const holders = sections.filter((section) => section.items.some((item) => item.href === '/msp/settings/mcp-server'));
+    expect(holders.map((section) => section.translationKey)).toEqual(visible ? ['settings.sections.dataIntegration'] : []);
+    if (visible) {
+      const { items } = holders[0];
+      const afterIntegrations = items[items.findIndex((item) => item.href === '/msp/settings/integrations') + 1];
+      expect(afterIntegrations).toMatchObject({ name: 'MCP server', href: '/msp/settings/mcp-server' });
+    }
+  });
+
+  it('uses the admin flag from the shell without a second identity request', async () => {
+    const directoryShell = { identity: Promise.resolve({ isAdmin: true }) } as DirectoryShellSeed;
+    render(<SidebarWithFeatureFlags directoryShell={directoryShell} mode="settings" sidebarOpen={true} setSidebarOpen={vi.fn()} />);
+    await waitFor(() => {
+      const sections: NavigationSection[] = sidebarPropsSpy.mock.calls.at(-1)?.[0].settingsSectionsOverride;
+      expect(sections.flatMap((section) => section.items.map((item) => item.name))).toContain('MCP server');
+    });
+    expect(getCurrentUser).not.toHaveBeenCalled();
   });
 
   it('shows License settings only for self-hosted installs', async () => {
@@ -128,7 +186,7 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
     expect(names).not.toContain('Projects');
     expect(names).not.toContain('Assets');
     expect(latestProps.appDisplayName).toBe('AlgaDesk');
-    expect(latestProps.appLogoAlt).toBe('AlgaDesk Logo');
+    expect(latestProps.appLogoAlt).toBe('AlgaDesk logo');
   });
 
   it('T005: PSA shell remains unchanged and uses AlgaPSA branding labels', async () => {
@@ -148,10 +206,10 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
     expect(names).toContain('Billing');
     expect(names).toContain('Projects');
     expect(names).toContain('Assets');
-    expect(names.indexOf('Workflows')).toBeLessThan(names.indexOf('System Monitoring'));
-    expect(names.indexOf('System Monitoring')).toBeLessThan(names.indexOf('Extensions'));
+    expect(names.indexOf('Workflows')).toBeLessThan(names.indexOf('System monitoring'));
+    expect(names.indexOf('System monitoring')).toBeLessThan(names.indexOf('Extensions'));
     expect(latestProps.appDisplayName).toBe('AlgaPSA');
-    expect(latestProps.appLogoAlt).toBe('AlgaPSA Logo');
+    expect(latestProps.appLogoAlt).toBe('AlgaPSA logo');
   });
 
   it('hides EE-only navigation in CE and removes the empty Workflows group', async () => {
@@ -195,7 +253,7 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
     });
   });
 
-  it('hides Accounting Exports billing navigation without exports_execute', async () => {
+  it('hides Accounting exports billing navigation without exports_execute', async () => {
     heldPermissions.mockResolvedValue([]);
 
     render(<SidebarWithFeatureFlags sidebarOpen={true} setSidebarOpen={vi.fn()} />);
@@ -208,11 +266,11 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
       const billingNames = latestProps.billingSectionsOverride.flatMap((section) =>
         section.items.map((item) => item.name),
       );
-      expect(billingNames).not.toContain('Accounting Exports');
+      expect(billingNames).not.toContain('Accounting exports');
     });
   });
 
-  it('shows Accounting Exports billing navigation with exports_execute', async () => {
+  it('shows Accounting exports billing navigation with exports_execute', async () => {
     heldPermissions.mockResolvedValue(['accounting_integrations:exports_execute']);
 
     render(<SidebarWithFeatureFlags sidebarOpen={true} setSidebarOpen={vi.fn()} />);
@@ -224,7 +282,7 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
       const billingNames = latestProps.billingSectionsOverride.flatMap((section) =>
         section.items.map((item) => item.name),
       );
-      expect(billingNames).toContain('Accounting Exports');
+      expect(billingNames).toContain('Accounting exports');
     });
   });
 
@@ -253,7 +311,7 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
     expect(featureFiltered[0].items[0].subItems?.map((item) => item.name)).toEqual(['CE child']);
   });
 
-  it('hides the Recurring Tickets sub-item without recurring_ticket:read and keeps All Tickets', async () => {
+  it('hides the Recurring tickets sub-item without recurring_ticket:read and keeps All tickets', async () => {
     heldPermissions.mockResolvedValue([]);
 
     render(<SidebarWithFeatureFlags sidebarOpen={true} setSidebarOpen={vi.fn()} />);
@@ -264,11 +322,11 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
         menuSections: Array<{ items: Array<{ name: string; subItems?: Array<{ name: string }> }> }>;
       };
       const tickets = latestProps.menuSections.flatMap((section) => section.items).find((item) => item.name === 'Tickets');
-      expect(tickets?.subItems?.map((item) => item.name)).toEqual(['All Tickets']);
+      expect(tickets?.subItems?.map((item) => item.name)).toEqual(['All tickets']);
     });
   });
 
-  it('shows the Recurring Tickets sub-item with recurring_ticket:read', async () => {
+  it('shows the Recurring tickets sub-item with recurring_ticket:read', async () => {
     heldPermissions.mockResolvedValue(['recurring_ticket:read']);
 
     render(<SidebarWithFeatureFlags sidebarOpen={true} setSidebarOpen={vi.fn()} />);
@@ -278,7 +336,7 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
         menuSections: Array<{ items: Array<{ name: string; subItems?: Array<{ name: string }> }> }>;
       };
       const tickets = latestProps.menuSections.flatMap((section) => section.items).find((item) => item.name === 'Tickets');
-      expect(tickets?.subItems?.map((item) => item.name)).toEqual(['All Tickets', 'Recurring Tickets']);
+      expect(tickets?.subItems?.map((item) => item.name)).toEqual(['All tickets', 'Recurring tickets']);
     });
   });
 
@@ -291,8 +349,8 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
       const latestProps = sidebarPropsSpy.mock.calls.at(-1)?.[0] as {
         menuSections: Array<{ items: Array<{ name: string; subItems?: Array<{ name: string }> }> }>;
       };
-      const serviceRequests = latestProps.menuSections.flatMap((section) => section.items).find((item) => item.name === 'Service Requests');
-      expect(serviceRequests?.subItems?.map((item) => item.name)).toEqual(['Manage Requests', 'Submit on behalf of…']);
+      const serviceRequests = latestProps.menuSections.flatMap((section) => section.items).find((item) => item.name === 'Service requests');
+      expect(serviceRequests?.subItems?.map((item) => item.name)).toEqual(['Manage requests', 'Submit on behalf of…']);
     });
   });
 
@@ -306,8 +364,8 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
       const latestProps = sidebarPropsSpy.mock.calls.at(-1)?.[0] as {
         menuSections: Array<{ items: Array<{ name: string; subItems?: Array<{ name: string }> }> }>;
       };
-      const serviceRequests = latestProps.menuSections.flatMap((section) => section.items).find((item) => item.name === 'Service Requests');
-      expect(serviceRequests?.subItems?.map((item) => item.name)).toEqual(['Manage Requests']);
+      const serviceRequests = latestProps.menuSections.flatMap((section) => section.items).find((item) => item.name === 'Service requests');
+      expect(serviceRequests?.subItems?.map((item) => item.name)).toEqual(['Manage requests']);
     });
   });
 

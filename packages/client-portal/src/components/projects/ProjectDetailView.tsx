@@ -17,6 +17,8 @@ import ClientKanbanBoard from './ClientKanbanBoard';
 import ClientTaskListView from './ClientTaskListView';
 import ProjectBillingSummarySection from './ProjectBillingSummarySection';
 import { LayoutGrid, List } from 'lucide-react';
+import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface ProjectDetailViewProps {
   project: IProject;
@@ -231,24 +233,26 @@ export default function ProjectDetailView({ project, back }: ProjectDetailViewPr
     { value: 'list' as ViewMode, label: t('listView', 'List'), icon: List }
   ], [t]);
 
+  const statusLabel = project.status_name
+    ? t(`status.${project.status_name.toLowerCase().replace(/\s+/g, '')}`, project.status_name)
+    : t('status.active', 'Active');
+
   return (
     <RequesterSharedTasksProvider ids={sharedTaskIds}>
-    <div className="space-y-6">
-      {/* Project Header Card */}
-      <div className="p-6 bg-white rounded-lg shadow">
-        <div className="mb-2 flex items-start gap-3">
-          {back}
-          <h2 className="min-w-0 text-2xl font-bold">{project.project_name}</h2>
-        </div>
-        <p className="text-gray-600 mb-6">
-          {project.description || t('messages.noDescription', 'No description provided')}
-        </p>
-
+    <RecordPage edge="shell">
+      <RecordHeading
+        back={back}
+        title={project.project_name}
+        badges={<Badge variant="secondary">{statusLabel}</Badge>}
+        subtitle={project.description || t('messages.noDescription', 'No description provided')}
+      />
+      <div className="space-y-block">
+      <div className="p-card bg-white rounded-lg shadow">
         <ClientPortalProjectMetrics projectId={project.project_id} showBudgetHours={showBudgetHours} />
 
         <div>
-          <h3 className="text-lg font-semibold mb-2">{t('details')}</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <h3 className="text-lg font-semibold mb-head">{t('details')}</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
             <div>
               <p className="text-sm text-gray-600">{t('startDate')}</p>
               <p className="font-medium">
@@ -266,7 +270,7 @@ export default function ProjectDetailView({ project, back }: ProjectDetailViewPr
               </p>
             </div>
             <div>
-              <p className="text-sm text-gray-600">{t('lastUpdated', 'Last Updated')}</p>
+              <p className="text-sm text-gray-600">{t('lastUpdated', 'Last updated')}</p>
               <p className="font-medium">
                 {project.updated_at
                   ? formatDistanceToNow(new Date(project.updated_at), { addSuffix: true, locale: dateLocale })
@@ -275,7 +279,7 @@ export default function ProjectDetailView({ project, back }: ProjectDetailViewPr
             </div>
             <div>
               <p className="text-sm text-gray-600">{t('fields.status')}</p>
-              <p className="font-medium">{project.status_name ? t(`status.${project.status_name.toLowerCase().replace(/\s+/g, '')}`, project.status_name) : t('status.active', 'Active')}</p>
+              <p className="font-medium">{statusLabel}</p>
             </div>
           </div>
         </div>
@@ -285,14 +289,14 @@ export default function ProjectDetailView({ project, back }: ProjectDetailViewPr
       {(showPhases || showTasks) && (
         <div className="bg-white rounded-lg shadow">
           {/* Header with View Switcher */}
-          <div className="p-4 border-b border-gray-200">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-center gap-4">
+          <div className="px-card-x py-card-y border-b border-gray-200">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-toolbar">
+              <div className="flex items-center gap-toolbar">
                 <h3 className="text-lg font-semibold">
                   {showPhases && showTasks
-                    ? t('phasesAndTasks', 'Phases & Tasks')
+                    ? t('phasesAndTasks', 'Phases & tasks')
                     : showPhases
-                      ? t('phases.title', 'Project Phases')
+                      ? t('phases.title', 'Project phases')
                       : t('tasks.title', 'Tasks')}
                 </h3>
               </div>
@@ -309,7 +313,7 @@ export default function ProjectDetailView({ project, back }: ProjectDetailViewPr
           </div>
 
           {/* Content */}
-          <div className="p-4">
+          <div className="p-card">
             {effectiveViewMode === 'kanban' ? (
               <ClientKanbanBoard
                 projectId={project.project_id}
@@ -339,7 +343,8 @@ export default function ProjectDetailView({ project, back }: ProjectDetailViewPr
 
       {/* Read-only billing summary (renders only when show_billing is enabled). */}
       <ProjectBillingSummarySection projectId={project.project_id} />
-    </div>
+      </div>
+    </RecordPage>
     </RequesterSharedTasksProvider>
   );
 }

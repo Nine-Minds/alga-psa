@@ -16,7 +16,10 @@ let fixture: ReturnType<typeof itilSqliteKnex>;
 let permitted = true;
 const spanish = createInstance();
 const translations = new Map<string, ReturnType<typeof spanish.getFixedT>>();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(window.location.search) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String }),
+  useOptionalI18n: () => null,
   useTranslation: (namespace: string) => ({ t: translations.get(namespace) }),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
@@ -110,8 +113,8 @@ it.each(['itil', 'inactive-itil'])('T301: Settings renames and reorders a retain
   await clickId('edit-category-retained-button');
   const dialog = within(await screen.findByRole('dialog'));
   expect(dialog.getByRole('combobox', { name: esTickets.settings.categories.selectBoard })).toHaveValue(boardId);
-  await userEvent.clear(dialog.getByLabelText(esTickets.settings.categories.categoryName));
-  await userEvent.type(dialog.getByLabelText(esTickets.settings.categories.categoryName), 'Renamed');
+  await userEvent.clear(dialog.getByRole('textbox', { name: esTickets.settings.categories.categoryName }));
+  await userEvent.type(dialog.getByRole('textbox', { name: esTickets.settings.categories.categoryName }), 'Renamed');
   await userEvent.clear(dialog.getByLabelText(esTickets.settings.categories.displayOrder));
   await userEvent.type(dialog.getByLabelText(esTickets.settings.categories.displayOrder), '7');
   await clickId('save-category-button');
@@ -181,7 +184,7 @@ it('T095/T303: inactive ITIL standards keep their badge and locks; custom rows a
 
 it('T096/T303: inactive metadata does not offer inactive or ITIL boards as new-category destinations', async () => {
   render(<CategoriesSettings />);
-  const filter = await screen.findByRole('combobox', { name: esTickets.settings.categories.filterByBoard });
+  const filter = await screen.findByRole('combobox', { name: esTickets.fields.board });
   await waitFor(() => expect(within(filter).getAllByRole('option')).toHaveLength(4)); // empty, all, two active boards
   await userEvent.selectOptions(filter, 'itil');
   expect(document.getElementById('add-category-button')).toBeDisabled();

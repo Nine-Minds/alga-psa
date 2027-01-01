@@ -14,7 +14,8 @@ const getDeferredRevenueReport = vi.fn();
 
 // Stable stubs so the report effect (keyed on `t`) does not re-fetch on every
 // render — the employeeUtilization render test uses the same echo-id pattern.
-const stubT = (_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? _key;
+const stubT = (key: string, options?: Record<string, unknown>) =>
+  String(options?.defaultValue ?? key).replace(/{{(\w+)}}/g, (_match, name) => String(options?.[name] ?? ''));
 const stubFormatCurrency = (value: number, currency: string) => `${currency} ${value.toFixed(2)}`;
 const stubFormatDate = (value: string) => new Intl.DateTimeFormat('de-DE', {
   year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'UTC',

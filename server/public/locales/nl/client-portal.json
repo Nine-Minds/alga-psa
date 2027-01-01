@@ -37,7 +37,9 @@
       "apps": "Apps"
     },
     "licenses": "Licenties",
-    "reports": "Rapporten"
+    "reports": "Rapporten",
+    "userMenu": "Gebruikersmenu",
+    "userFallbackName": "Gebruiker"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -66,7 +68,7 @@
     },
     "quickActions": {
       "title": "Snelle acties",
-      "createTicket": "Ticket aanmaken",
+      "createTicket": "Nieuw ticket",
       "requestAppointment": "Afspraak aanvragen",
       "viewLatestInvoice": "Laatste factuur bekijken",
       "newServiceRequest": "Nieuw serviceverzoek",
@@ -367,7 +369,10 @@
       "resetExpiration": "1 uur",
       "verificationExpiration": "24 uur",
       "superadminRole": "Superbeheerdersrol"
-    }
+    },
+    "clientLogoAlt": "Bedrijfslogo",
+    "logoAlt": "Logo",
+    "errorTitle": "Fout"
   },
   "account": {
     "title": "Account",
@@ -376,6 +381,7 @@
       "title": "Account",
       "subtitle": "Licentiebeheer is beschikbaar in het MSP-portaal",
       "howToPurchaseTitle": "Zo koopt u extra licenties:",
+      "howToPurchaseDescription": "Licenties koopt u in het MSP-portaal. Dit zijn de stappen die u daar volgt.",
       "step1": "Meld u aan bij het MSP-portaal (als u beheerdersrechten heeft)",
       "step2": "Ga naar Instellingen → Accountbeheer",
       "step3": "Klik op \"Licenties toevoegen\" om extra licenties te kopen",
@@ -430,6 +436,14 @@
       }
     },
     "billing": {
+      "bankAccount": "Amerikaanse bankrekening",
+      "bankVerification": {
+        "pending": "Verificatie in behandeling",
+        "expired": "Verificatie verlopen",
+        "update": "Machtiging bijwerken of vernieuwen",
+        "usdOnly": "Automatische betaling vereist facturering in USD"
+      },
+      "cardStopped": "Kan niet worden belast. Voeg deze kaart opnieuw toe of gebruik een andere.",
       "loadError": "Factureringsgegevens konden niet worden geladen",
       "addPaymentError": "Betalingsmethode kon niet worden toegevoegd",
       "removePaymentError": "Betalingsmethode kon niet worden verwijderd",
@@ -447,6 +461,7 @@
         "paysFor": "Betaalt voor {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Amerikaanse bankrekening toevoegen",
         "setDefault": "Als standaard instellen",
         "remove": "Verwijderen",
         "addPaymentMethod": "Betaalmethode toevoegen",
@@ -480,11 +495,16 @@
         "error": "We konden de kaart niet opslaan. Probeer het opnieuw."
       },
       "autopay": {
+        "bankConsent": "Ik machtig terugkerende bankincasso's voor definitieve facturen.",
+        "changeBankAccount": "Deze bankrekening gebruiken voor automatische betaling",
+        "noPaymentMethods": "Voeg een geschikte betaalmethode toe om automatische betaling in te schakelen.",
         "title": "Betaalmethoden en automatische betaling",
         "loading": "Betaalmethoden laden…",
         "profileUnavailable": "Betaalmethoden en instellingen voor automatische betaling zijn niet beschikbaar voor dit factuurprofiel.",
         "cardFallback": "Kaart",
         "enrolled": "Automatische betaling is ingeschakeld.",
+        "notCollecting": "Automatische betaling int momenteel niets: {{method}} heeft een nieuwe machtiging nodig. Voeg deze betaalmethode opnieuw toe en kies deze daarna voor automatische betaling.",
+        "notCollectingCard": "Automatische betaling int momenteel niets: {{method}} kan niet worden belast. Voeg deze kaart opnieuw toe of gebruik een andere en kies die daarna voor automatische betaling.",
         "disable": "Automatische betaling uitschakelen",
         "consent": "Ik machtig terugkerende afschrijvingen van deze kaart voor definitieve facturen.",
         "enable": "Automatische betaling inschakelen",
@@ -505,7 +525,8 @@
         "notPayable": "Deze factuur kan niet meer met deze link worden betaald. Mogelijk is ze al betaald of staat online betalen niet meer open.",
         "unavailable": "We konden de betaalpagina nu niet openen. Probeer het over enkele minuten opnieuw.",
         "viewInPortal": "Factuur bekijken in het klantenportaal",
-        "contactProvider": "Neem contact op met uw facturatiepartij voor een nieuwe link."
+        "contactProvider": "Neem contact op met uw facturatiepartij voor een nieuwe link.",
+        "paymentPending": "Er wordt al een bankbetaling voor deze factuur verwerkt."
       },
       "algapay": {
         "cardTitle": "Opgeslagen methoden en automatische betaling · {{profile}}",
@@ -562,7 +583,13 @@
           "dueDateSummary": "Op vervaldatum ({{days}} d vooraankondiging)",
           "finalization": "Bij definitief maken",
           "finalizationSummary": "Bij definitief maken ({{days}} d vooraankondiging)"
-        }
+        },
+        "loadError": "Kan de AlgaPay-betalingsinstellingen niet laden."
+      },
+      "bankSetup": {
+        "pending": "Controleer de e-mail van Stripe om de verificatie van uw bankrekening te voltooien.",
+        "verified": "Bankrekening geverifieerd en opgeslagen.",
+        "unavailable": "Uw bankrekening is niet beschikbaar voor automatische betaling. Verifieer deze of voeg opnieuw een bankrekening toe."
       }
     }
   },
@@ -602,7 +629,9 @@
   },
   "profile": {
     "title": "Mijn profiel",
+    "pageDescription": "Beheer uw persoonlijke gegevens, wachtwoord en meldingen.",
     "personalInfo": "Persoonlijke gegevens",
+    "personalInfoDescription": "Uw naam, telefoonnummer en tijdzone in het portaal, en het e-mailadres waarmee u zich aanmeldt.",
     "contactInfo": "Contactgegevens",
     "clientInfo": "Bedrijfsgegevens",
     "preferences": "Voorkeuren",
@@ -620,7 +649,7 @@
       "client": "Bedrijf",
       "address": "Adres",
       "city": "Stad",
-      "state": "Staat/Provincie",
+      "state": "Staat/provincie",
       "postalCode": "Postcode",
       "country": "Land",
       "timezone": "Tijdzone",
@@ -653,6 +682,7 @@
       "unreadCount_one": "{{count}} ongelezen melding",
       "unreadCount_other": "{{count}} ongelezen meldingen",
       "title": "Notificatie-instellingen",
+      "description": "Kies welke meldingen u per e-mail ontvangt en welke in het klantenportaal. Dit wijzigt alleen uw eigen meldingen.",
       "email": "E-mailmeldingen",
       "ticketUpdates": "Ticketupdates",
       "projectUpdates": "Projectupdates",
@@ -680,7 +710,9 @@
       "emailAlreadyExists": "Er bestaat al een gebruiker met dit e-mailadres",
       "reportsToSelf": "Een gebruiker kan niet aan zichzelf rapporteren",
       "reportsToCycle": "Dit zou een circulaire rapportagelijn creëren",
-      "invalidTimezone": "Kies een tijdzone op basis van een stad, zoals America/New_York."
+      "invalidTimezone": "Kies een tijdzone op basis van een stad, zoals America/New_York.",
+      "scimManagedInactive": "Deze gebruiker is inactief in de gekoppelde directory. Activeer de gebruiker eerst daar of ontkoppel het SCIM-beheer.",
+      "permissionDenied": "U hebt geen toestemming om dit profiel bij te werken"
     },
     "imageUpload": {
       "uploadAvatar": "Avatar uploaden",
@@ -718,7 +750,10 @@
       "recropError": "Het beeldmerk kon niet worden bijgewerkt.",
       "fileNameLabel": "Opgeslagen bestand",
       "changeLogo": "Logo wijzigen",
-      "changeAvatar": "Avatar wijzigen"
+      "changeAvatar": "Avatar wijzigen",
+      "logoLinked": "Logo gekoppeld",
+      "avatarLinked": "Avatar gekoppeld",
+      "linkError": "Kan document niet koppelen"
     },
     "validation": {
       "clientNameRequired": "Bedrijfsnaam is verplicht",
@@ -737,7 +772,7 @@
       "account": "Account",
       "clientDetails": "Bedrijfsgegevens",
       "userManagement": "Gebruikersbeheer",
-      "visibilityGroups": "Zichtbaarheidsgroepen"
+      "visibilityGroups": "Contactgroepen"
     },
     "fields": {
       "clientLogo": "Bedrijfslogo",
@@ -762,6 +797,7 @@
       "title": "Gebruikersbeheer",
       "searchUsers": "Gebruikers zoeken",
       "addNewUser": "Nieuwe gebruiker toevoegen",
+      "newUser": "Nieuwe gebruiker",
       "addUser": "Gebruiker toevoegen",
       "editUser": "Gebruiker bewerken",
       "removeUser": "Gebruiker verwijderen",
@@ -796,12 +832,13 @@
       "emailExists": "Er bestaat al een contact met dit e-mailadres",
       "createError": "Gebruiker kon niet worden aangemaakt",
       "deleteError": "Gebruiker kon niet worden verwijderd",
+      "updateFailed": "Gebruiker bijwerken is mislukt",
       "emailAlreadyExists": "Er bestaat al een gebruiker met dit e-mailadres",
       "reportsToSelf": "Een gebruiker kan niet aan zichzelf rapporteren",
       "reportsToCycle": "Dit zou een circulaire rapportagelijn creëren",
       "reportsTo": "Rapporteert aan",
       "noManager": "Geen leidinggevende",
-      "reportsToHelp": "Een leidinggevende kan de tickets, apparaten en projecten zien van personen die aan hem of haar rapporteren, wanneer de zichtbaarheidsgroep beperkt is tot de eigen gegevens.",
+      "reportsToHelp": "Een leidinggevende kan de serviceaanvragen zien van iedereen die direct of indirect aan hem of haar rapporteert, inclusief de antwoorden. Dit geldt ook zonder contactgroep. Ook de tickets, apparaten en projecten van deze personen zijn zichtbaar, wanneer de contactgroep beperkt is tot de eigen gegevens.",
       "locations": "Locaties",
       "primaryLocation": "Primair",
       "remote": "Op afstand",
@@ -840,45 +877,36 @@
       }
     },
     "visibilityGroups": {
-      "title": "Zichtbaarheidsgroepen",
-      "description": "Beheer tot welke ticketborden elke contactpersoon in het klantenportaal toegang heeft.",
+      "title": "Contactgroepen",
+      "description": "Groepeer uw contactpersonen en kies wat elke groep in het klantenportaal ziet.",
       "nameLabel": "Naam",
       "descriptionLabel": "Beschrijving",
       "boardLabel": "Borden",
       "noBoards": "Geen borden beschikbaar",
-      "loadError": "Kan zichtbaarheidsgroepen niet laden",
-      "empty": "Nog geen zichtbaarheidsgroepen.",
+      "loadError": "Kan contactgroepen niet laden",
+      "empty": "Nog geen contactgroepen.",
       "loading": "Groepen laden…",
       "boardCount": "borden",
       "assignmentCount": "toegewezen contacten",
       "edit": "Bewerken",
       "delete": "Verwijderen",
-      "deleteDialogTitle": "Zichtbaarheidsgroep verwijderen",
-      "deleteConfirm": "Deze zichtbaarheidsgroep verwijderen?",
-      "deleteAssignedError": "Deze zichtbaarheidsgroep is nog aan een of meer contacten toegewezen.",
-      "deleteMissingError": "Deze zichtbaarheidsgroep bestaat niet meer.",
-      "deleteSuccess": "Zichtbaarheidsgroep verwijderd",
-      "deleteError": "Kan zichtbaarheidsgroep niet verwijderen",
+      "deleteDialogTitle": "Contactgroep verwijderen",
+      "deleteConfirm": "Deze contactgroep verwijderen?",
+      "deleteMissingError": "Deze contactgroep bestaat niet meer.",
+      "deleteSuccess": "Contactgroep verwijderd",
+      "deleteError": "Kan contactgroep niet verwijderen",
       "save": "Groep opslaan",
       "create": "Groep maken",
-      "nameRequired": "Naam van zichtbaarheidsgroep is verplicht",
-      "saveError": "Kan zichtbaarheidsgroep niet opslaan",
-      "updateSuccess": "Zichtbaarheidsgroep bijgewerkt",
-      "createSuccess": "Zichtbaarheidsgroep aangemaakt",
-      "assignmentsTitle": "Contacttoewijzingen",
-      "assignmentsDescription": "Wijs aan elk contact een zichtbaarheidsgroep toe of behoud volledige toegang.",
-      "noContacts": "Geen contacten beschikbaar.",
-      "assignmentLabel": "Toegewezen groep",
-      "fullAccess": "Volledige toegang",
+      "nameRequired": "Naam van contactgroep is verplicht",
+      "saveError": "Kan contactgroep niet opslaan",
+      "updateSuccess": "Contactgroep bijgewerkt",
+      "createSuccess": "Contactgroep aangemaakt",
       "cancel": "Annuleren",
-      "assignSuccess": "Contactzichtbaarheidstoewijzing bijgewerkt",
-      "assignError": "Kan zichtbaarheidsgroep niet toewijzen",
       "scopeLabel": "Ticketzichtbaarheid",
       "scopeClient": "Alle tickets van deze klant",
       "scopeContact": "Alleen hun eigen tickets",
       "scopeClientDescription": "Leden zien alle tickets van deze klant op de geselecteerde borden.",
       "scopeContactDescription": "Leden zien tickets waarvan zij het contact zijn, tickets van personen die aan hen rapporteren en tickets die ze volgen. Klantbeheerders zien op de geselecteerde borden altijd alles, inclusief tickets zonder contact.",
-      "assignmentHelp": "Wijs een groep toe om borden en wat deze persoon van tickets, apparaten en projecten ziet te beperken, of behoud volledige klanttoegang.",
       "boardHiddenFromPortal": "Verborgen in klantportaal",
       "assetScopeLabel": "Zichtbaarheid van apparaten",
       "assetScopeClient": "Alle apparaten van deze klant",
@@ -890,9 +918,50 @@
       "projectScopeContact": "Alleen eigen projecten",
       "projectScopeClientDescription": "Leden zien alle projecten van deze klant.",
       "projectScopeContactDescription": "Leden zien alleen projecten waarvan het contact henzelf of iemand is die aan hen rapporteert. Projecten zonder contact zijn verborgen. Klantbeheerders zien altijd alles.",
-      "scopeSummary": "Tickets: {{tickets}} · Apparaten: {{devices}} · Projecten: {{projects}}",
+      "scopeSummary": "Tickets: {{tickets}} · Apparaten: {{devices}} · Projecten: {{projects}} · Serviceaanvragen: {{serviceRequests}}",
       "scopeSummaryAll": "Alle",
-      "scopeSummaryOwn": "Eigen"
+      "scopeSummaryOwn": "Eigen",
+      "serviceRequestScopeLabel": "Zichtbaarheid van serviceaanvragen",
+      "serviceRequestScopeClient": "Hele bedrijf",
+      "serviceRequestScopeContact": "Eigen aanvragen en die van het team",
+      "serviceRequestScopeGroup": "Contactgroep en team",
+      "serviceRequestScopeClientDescription": "Leden kunnen alle serviceaanvragen voor dit bedrijf zien, ook aanvragen zonder gekoppeld contact.",
+      "serviceRequestScopeContactDescription": "Leden kunnen hun eigen serviceaanvragen zien en die van medewerkers die direct of indirect aan hen rapporteren. Klantbeheerders zien altijd alles.",
+      "serviceRequestScopeGroupDescription": "Leden kunnen hun eigen serviceaanvragen zien, die van medewerkers die direct of indirect aan hen rapporteren en die van contacten in deze contactgroep. Klantbeheerders zien altijd alles.",
+      "serviceRequestScopeHelp": "Dit geldt ook als de groep het portaal niet beperkt.",
+      "serviceRequestSummary": "Serviceaanvragen: {{serviceRequests}}",
+      "scopeSummaryGroup": "Groep en team",
+      "serviceRequestSummaryClient": "Hele bedrijf",
+      "serviceRequestSummaryContact": "Eigen en team",
+      "portalSection": "Portaalzichtbaarheid",
+      "limitPortalLabel": "Beperken wat leden in het klantenportaal zien",
+      "limitOffNote": "Deze groep beperkt niet welke tickets, apparaten en projecten de leden in het klantenportaal zien.",
+      "noBoardsWarning": "Deze groep toont de leden geen tickets in het klantenportaal.",
+      "portalVisibilityNotLimited": "Portaalzichtbaarheid: niet beperkt",
+      "deleteMembers": "Deze contactpersonen worden uit de groep verwijderd:",
+      "deleteFullAccessNote": "Leden die door geen andere groep worden beperkt, zien alle tickets, apparaten en projecten van deze klant in het klantenportaal.",
+      "deleteSharedRequestsNote": "Leden zien elkaars serviceaanvragen niet meer, tenzij een andere groep ze deelt.",
+      "deleteAllRequestsNote": "Leden zien dan alleen nog hun eigen serviceaanvragen en die van medewerkers die aan hen rapporteren, tenzij een andere groep meer deelt.",
+      "deleteForms": "Serviceaanvraagformulieren voor deze groep: {{count}}. De groep wordt eruit verwijderd.",
+      "deleteDefault": "Dit is de standaardgroep voor nieuwe tickets. Nieuwe tickets worden daarna niet meer automatisch met een groep gedeeld.",
+      "deleteTickets": "Tickets gedeeld met deze groep: {{count}}. De groep wordt eruit verwijderd.",
+      "showMembers": "Leden tonen",
+      "hideMembers": "Leden verbergen",
+      "noMembers": "Nog geen leden",
+      "addMember": "Toevoegen",
+      "addMemberLabel": "Contactpersoon toevoegen",
+      "addMemberPlaceholder": "Selecteer een contactpersoon",
+      "addMemberEmpty": "Geen contactpersonen om toe te voegen",
+      "removeMember": "Verwijderen",
+      "removeMemberLabel": "{{name}} uit de groep verwijderen",
+      "removeTitle": "Uit de groep verwijderen?",
+      "removeMessage": "{{name}} verlaat deze groep.",
+      "removeFullAccessNote": "Als geen andere groep deze persoon beperkt, ziet die alle tickets, apparaten en projecten van deze klant in het klantenportaal.",
+      "removeSharedRequestsNote": "{{name}} en de andere leden zien elkaars serviceaanvragen niet meer, tenzij een andere groep ze deelt.",
+      "removeAllRequestsNote": "{{name}} ziet dan alleen nog eigen serviceaanvragen en die van medewerkers die aan deze persoon rapporteren, tenzij een andere groep meer deelt.",
+      "memberAdded": "Contactpersoon toegevoegd aan de groep",
+      "memberRemoved": "Contactpersoon uit de groep verwijderd",
+      "memberFailed": "De leden van de groep konden niet worden gewijzigd"
     },
     "messages": {
       "failedToLoad": "Accountinformatie laden is mislukt",
@@ -910,10 +979,20 @@
       "description": "Klanten met het Pro-abonnement kunnen het portaal op een aangepast domein hosten. Uw standaard gehoste adres wordt hieronder weergegeven.",
       "defaultAddressLabel": "Standaardadres van het portaal",
       "upgradeHint": "Upgrade naar Pro om een klantenportaaldomein met uw huisstijl en automatische certificaten te configureren."
+    },
+    "groupDescriptions": {
+      "account": "De naam en website die uw serviceprovider van uw bedrijf heeft vastgelegd.",
+      "contractLine": "Uw huidige abonnement en hoe vaak het wordt gefactureerd.",
+      "invoices": "Maximaal tien van de definitieve facturen voor uw bedrijf, met bedrag en status.",
+      "logo": "Uw serviceprovider ziet dit logo naast de naam van uw bedrijf.",
+      "details": "Wat uw serviceprovider over uw bedrijf heeft vastgelegd. Uw wijzigingen zijn voor hen zichtbaar zodra u opslaat.",
+      "locations": "De locaties van uw bedrijf en hun adressen, zoals uw serviceprovider ze ziet.",
+      "userManagement": "De mensen in uw bedrijf met een account voor het klantenportaal, en hun rollen."
     }
   },
   "notifications": {
     "title": "Notificaties",
+    "description": "De meldingen die u in het klantenportaal hebt ontvangen, nieuwste eerst.",
     "bellUnreadAria": "Notificaties ({{unread}} ongelezen)",
     "unreadDot": "Ongelezen notificaties",
     "reconnecting": "Opnieuw verbinden...",
@@ -956,25 +1035,16 @@
     "needsAttention": "Vereist aandacht ({{count}})",
     "lowPriority": "Lage prioriteit ({{count}})",
     "filters": {
-      "title": "Notificaties filteren",
-      "description": "Selecteer criteria om notificatieactiviteiten te filteren.",
-      "statusLabel": "Status",
-      "unreadOnly": "Alleen ongelezen",
-      "showRead": "Gelezen tonen",
       "categoryLabel": "Categorie",
       "allCategories": "Alle categorieën",
-      "categoryPlaceholder": "Selecteer een categorie...",
       "dateRangeLabel": "Datumbereik",
       "priorityLabel": "Prioriteit",
-      "allPriorities": "Alle prioriteiten",
-      "priorityPlaceholder": "Selecteer een prioriteit...",
-      "reset": "Opnieuw instellen",
-      "cancel": "Annuleren",
-      "apply": "Filters toepassen"
+      "allPriorities": "Alle prioriteiten"
     },
     "card": {
       "unread": "Ongelezen",
-      "noMessage": "Geen bericht"
+      "noMessage": "Geen bericht",
+      "priority": "Prioriteit: {{priority}}"
     },
     "unreadCount_few": "{{count}} ongelezen notificaties",
     "unreadCount_many": "{{count}} ongelezen notificaties",
@@ -1019,7 +1089,6 @@
       "allTypes": "Alle types",
       "allStatuses": "Alle statussen"
     },
-    "clearFilters": "Filters wissen",
     "columns": {
       "name": "Naam",
       "type": "Type",
@@ -1030,9 +1099,10 @@
     },
     "notAvailable": "N.v.t.",
     "detailsTitle": "Asset-details",
-    "createTicket": "Ticket aanmaken",
+    "createTicket": "Ticket toevoegen",
     "createTicketForDevice": "Maak een ticket voor dit apparaat",
-    "rowActionsLabel": "Rijacties"
+    "rowActionsLabel": "Rijacties",
+    "loadFailed": "Kan apparaten niet laden"
   },
   "checkouts": {
     "pageTitle": "Uitleen",
@@ -1201,7 +1271,7 @@
         "status": "Status",
         "date": "Datum"
       },
-      "draftQuote": "Conceptofferte {{count}}",
+      "draftQuote": "Conceptofferte {{quoteId}}",
       "empty": "Geen offertes gevonden",
       "errors": {
         "loadFailed": "Offertes laden is mislukt"
@@ -1332,6 +1402,9 @@
     "account": {
       "userNotLinkedToContact": "Uw portaalgebruiker is niet gekoppeld aan een contactpersoon. Neem contact op met de support als dit blijft gebeuren.",
       "userNotLinkedToClient": "Uw portaalgebruiker is niet gekoppeld aan een klantaccount. Neem contact op met de support als dit blijft gebeuren.",
+      "billingProfileAccessDenied": "U hebt geen toegang tot dit factureringsprofiel.",
+      "autopayProfileLoadFailed": "De instellingen voor automatisch betalen van een factureringsprofiel konden niet worden geladen. Probeer het opnieuw.",
+      "savedPaymentMethodsLoadFailed": "Opgeslagen betaalmethoden konden niet worden geladen. Probeer het opnieuw.",
       "contactNotLinkedToClient": "Uw contactpersoon is niet gekoppeld aan een klantaccount. Neem contact op met de support als dit blijft gebeuren.",
       "clientNotFound": "Klantaccount niet gevonden. Het is mogelijk verwijderd of u hebt er geen toegang meer toe.",
       "serviceNotFound": "Service niet gevonden of niet langer actief. Vernieuw de pagina en probeer het opnieuw.",
@@ -1348,6 +1421,8 @@
       "invoiceData": "Geen toegang tot factuurgegevens",
       "billingData": "Geen toegang tot facturatiegegevens",
       "settingsUpdate": "U hebt geen rechten om deze instellingen te wijzigen.",
+      "settingsRead": "U hebt geen rechten om deze instellingen te bekijken.",
+      "mspOnly": "Mededelingen in het klantenportaal kunnen alleen door MSP-gebruikers worden beheerd.",
       "billingSegment": "Geen toegang tot dat facturatiesegment",
       "warrantyReport": "Geen toegang: het rapport over het einde van de garantie is niet ingeschakeld voor uw account",
       "auditReport": "Geen toegang: het rapport over controles op locatie is niet ingeschakeld voor uw account",
@@ -1371,28 +1446,59 @@
       "statusNotPortalSelectable": "Deze status kan niet worden geselecteerd in het klantenportaal"
     },
     "visibilityGroups": {
-      "checkDetails": "Controleer de gegevens van de zichtbaarheidsgroep en probeer het opnieuw.",
+      "checkDetails": "Controleer de gegevens van de contactgroep en probeer het opnieuw.",
       "boardsUnavailable": "Een of meer geselecteerde borden zijn niet langer beschikbaar. Vernieuw de pagina en probeer het opnieuw.",
       "contactNotFound": "Contactpersoon niet gevonden. Deze is mogelijk verwijderd. Vernieuw de pagina en probeer het opnieuw.",
-      "otherClient": "U hebt geen rechten om zichtbaarheidsgroepen van een andere klant te beheren.",
-      "selectClientOrContact": "Selecteer een klant of contactpersoon voordat u zichtbaarheidsgroepen beheert.",
-      "groupNotFound": "Zichtbaarheidsgroep niet gevonden. Deze is mogelijk verwijderd. Vernieuw de pagina en probeer het opnieuw.",
-      "groupNotValidForContact": "De geselecteerde zichtbaarheidsgroep is niet geldig voor deze contactpersoon. Vernieuw de pagina en probeer het opnieuw.",
-      "missingField": "Er ontbreekt een verplicht veld van de zichtbaarheidsgroep.",
-      "missingFieldNamed": "Er ontbreekt een verplicht veld van de zichtbaarheidsgroep: {{field}}.",
-      "recordInvalid": "Een van de geselecteerde zichtbaarheidsgroeprecords is niet langer geldig. Vernieuw de pagina en probeer het opnieuw.",
-      "duplicate": "Er bestaat al een zichtbaarheidsgroep met deze gegevens voor deze klant.",
-      "invalidData": "Ongeldige gegevens voor de zichtbaarheidsgroep. Controleer de groepsgegevens en de geselecteerde borden."
+      "otherClient": "U hebt geen rechten om contactgroepen van een andere klant te beheren.",
+      "selectClientOrContact": "Selecteer een klant of contactpersoon voordat u contactgroepen beheert.",
+      "groupNotFound": "Contactgroep niet gevonden. Deze is mogelijk verwijderd. Vernieuw de pagina en probeer het opnieuw.",
+      "groupNotValidForContact": "De geselecteerde contactgroep is niet geldig voor deze contactpersoon. Vernieuw de pagina en probeer het opnieuw.",
+      "missingField": "Er ontbreekt een verplicht veld van de contactgroep.",
+      "missingFieldNamed": "Er ontbreekt een verplicht veld van de contactgroep: {{field}}.",
+      "recordInvalid": "Een van de geselecteerde contactgroeprecords is niet langer geldig. Vernieuw de pagina en probeer het opnieuw.",
+      "duplicate": "Er bestaat al een contactgroep met deze gegevens voor deze klant.",
+      "invalidData": "Ongeldige gegevens voor de contactgroep. Controleer de groepsgegevens en de geselecteerde borden."
     },
     "roles": {
       "lastMspAdmin": "Een tenant moet ten minste één actieve MSP-Admin-gebruiker houden.",
       "lastRole": "Een gebruiker moet ten minste één rol houden. Wijs eerst een andere rol toe en verwijder daarna deze."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay is niet ingeschakeld voor dit account.",
+      "unauthorized": "Niet geautoriseerd",
+      "billingPermissionDenied": "Geen toegang tot facturatiegegevens",
+      "invalidInput": "Ongeldig verzoek.",
+      "invalidPolicy": "Ongeldige instellingen voor automatische betaling.",
+      "profileAccessDenied": "U hebt geen toegang tot dat facturatieprofiel.",
+      "unavailable": "AlgaPay is momenteel niet beschikbaar voor dit account.",
+      "remote": "We konden uw AlgaPay-verzoek niet voltooien. Probeer het opnieuw.",
+      "failed": "We konden uw betalingsverzoek niet voltooien. Probeer het opnieuw.",
+      "notConfigured": "AlgaPay is niet geconfigureerd voor deze installatie.",
+      "profileNotFound": "Facturatieprofiel niet gevonden.",
+      "directMandateActive": "Dit facturatieprofiel gebruikt een directe machtiging voor automatische betaling. Blijf de bestaande instellingen voor directe betaling gebruiken.",
+      "directMandateInUse": "Dit facturatieprofiel gebruikt een directe machtiging voor automatische betaling.",
+      "connectionNotReadyForPayer": "De AlgaPay-verbinding is niet gereed voor selfservice door de betaler.",
+      "noPaymentMethods": "Er zijn geen online betaalmethoden ingeschakeld voor deze AlgaPay-verbinding.",
+      "autopayNotEnabled": "Automatische betaling via AlgaPay is niet ingeschakeld voor deze handelaarsverbinding.",
+      "invalidSessionUrl": "AlgaPay heeft een ongeldige URL voor de gehoste betalerssessie teruggestuurd.",
+      "connectionNotReady": "De AlgaPay-verbinding is niet gereed.",
+      "authorizationMissing": "Er bestaat geen AlgaPay-machtiging voor dit facturatieprofiel.",
+      "invoiceNotFound": "Factuur niet gevonden.",
+      "invoiceProfileNotFound": "Geen facturatieprofiel gevonden voor de factuur.",
+      "invoiceProfileAccessDenied": "U hebt geen toegang tot het facturatieprofiel van deze factuur.",
+      "invoiceNotApprovable": "De factuur komt niet in aanmerking voor goedkeuring van automatische betaling.",
+      "invoiceNoBalance": "De factuur heeft geen positief saldo dat kan worden geïnd.",
+      "invoiceNotDelegated": "De factuur is momenteel niet aan AlgaPay gedelegeerd.",
+      "invoiceAuthorizationRequired": "Er is een actieve AlgaPay-machtiging voor automatische betaling vereist om deze factuur goed te keuren.",
+      "invoiceCurrencyMismatch": "De valuta van de factuur komt niet overeen met die van de machtiging voor automatische betaling.",
+      "capNotApplicable": "Deze factuur overschrijdt het goedkeuringsmaximum voor automatische betaling van het facturatieprofiel niet."
     }
   },
   "tabs": {
     "paymentMethods": "Betaalmethoden en automatische betaling"
   },
   "invoice": {
+    "bankPaymentPending": "Bankbetaling wordt verwerkt",
     "autopayWillCharge": "Wordt op {{date}} afgeschreven van {{brand}} •••• {{last4}}",
     "algapayApproved": "Automatische betaling voor deze factuur goedgekeurd.",
     "algapayApproveFailed": "Kan automatische betaling niet goedkeuren. Probeer het opnieuw.",
@@ -1448,7 +1554,6 @@
       "description": "Wat een ronde langs uw locatie heeft aangetroffen, wat niet, en wat daar niet werd verwacht.",
       "detailTitle": "Controle op locatie",
       "detailSubtitle": "{{location}} — {{date}}",
-      "intro": "Elke controle noemt de apparaten die op een locatie zijn aangetroffen, en die niet.",
       "empty": "Uw provider heeft nog geen controle op locatie met u gedeeld.",
       "emptyRestricted": "Een controle op locatie omvat alle apparaten op een locatie en wordt daarom alleen getoond aan mensen die al uw apparaten kunnen zien. Uw toegang is beperkt tot een deel ervan.",
       "truncated": "Er worden {{count}} apparaten weergegeven, ontbrekende en onverwachte eerst; de aantallen hierboven gelden voor de hele controle.",

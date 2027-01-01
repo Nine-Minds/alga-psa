@@ -13,9 +13,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const hasPermissionMock = vi.hoisted(() => vi.fn());
 const createTenantKnexMock = vi.hoisted(() => vi.fn());
 const withTransactionMock = vi.hoisted(() => vi.fn());
-const authorizeResourceMock = vi.hoisted(() => vi.fn(async () => ({ allowed: true })));
-const projectGetByIdMock = vi.hoisted(() => vi.fn(async () => ({ project_id: 'project-1' })));
 const tableMock = vi.hoisted(() => vi.fn());
+const loadProjectionsMock = vi.hoisted(() => vi.fn());
+const loadTasksMock = vi.hoisted(() => vi.fn(async () => []));
 
 /** Chainable thenable stub — enough to let queries run without a database. */
 function stubQuery(): any {
@@ -59,19 +59,9 @@ vi.mock('@shared/services/productAccessGuard', () => ({
 
 vi.mock('@alga-psa/tags/actions/tagActions', () => ({ findTagsByEntityIds: vi.fn(async () => []) }));
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () => false }));
-vi.mock('@alga-psa/projects/models/project', () => ({ default: { getById: projectGetByIdMock } }));
-vi.mock('../models/project', () => ({ default: { getById: projectGetByIdMock } }));
-vi.mock('@alga-psa/authorization/kernel', () => ({
-  BuiltinAuthorizationKernelProvider: class {},
-  BundleAuthorizationKernelProvider: class {
-    constructor(_options: unknown) {}
-  },
-  RequestLocalAuthorizationCache: class {},
-  createAuthorizationKernel: () => ({ authorizeResource: authorizeResourceMock }),
-}));
-vi.mock('@alga-psa/authorization/bundles/service', () => ({
-  resolveBundleNarrowingRulesForEvaluation: async () => [],
-}));
+vi.mock('../lib/projectReadProjection', () => ({ loadAuthorizedProjectProjections: loadProjectionsMock }));
+vi.mock('../lib/projectTaskReadProjection', () => ({ loadAuthorizedProjectTasks: loadTasksMock }));
+vi.mock('../lib/projectPhaseReadProjection', () => ({ loadAuthorizedProjectPhases: vi.fn(async () => []) }));
 
 import { exportProjectTasksToCSV } from './projectTaskExportActions';
 
@@ -79,8 +69,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   createTenantKnexMock.mockResolvedValue({ knex: stubQuery(), tenant: 'tenant-1' });
   withTransactionMock.mockImplementation(async (_db: unknown, cb: any) => cb(stubQuery()));
-  authorizeResourceMock.mockResolvedValue({ allowed: true });
-  projectGetByIdMock.mockResolvedValue({ project_id: 'project-1' } as any);
+  loadProjectionsMock.mockResolvedValue([{ redactedFields: [] }]);
+  loadTasksMock.mockResolvedValue([]);
 });
 
 describe('exportProjectTasksToCSV authorization', () => {
@@ -90,13 +80,13 @@ describe('exportProjectTasksToCSV authorization', () => {
     const result = await exportProjectTasksToCSV('project-1', ['phase-1']);
 
     expect(result).toEqual({ permissionError: 'Permission denied: Cannot read project' });
-    expect(projectGetByIdMock).not.toHaveBeenCalled();
+    expect(loadProjectionsMock).not.toHaveBeenCalled();
   });
 
   it('refuses to export a project the caller is restricted from', async () => {
     // Tenant-wide project:read, but bundle narrowing hides this project.
     hasPermissionMock.mockResolvedValue(true);
-    authorizeResourceMock.mockResolvedValue({ allowed: false });
+    loadProjectionsMock.mockResolvedValue([]);
 
     const result = await exportProjectTasksToCSV('project-1', ['phase-1']);
 
@@ -108,25 +98,20 @@ describe('exportProjectTasksToCSV authorization', () => {
 
   it('reads the project tasks when the caller may read that project', async () => {
     hasPermissionMock.mockResolvedValue(true);
-    authorizeResourceMock.mockResolvedValue({ allowed: true });
 
     const result = await exportProjectTasksToCSV('project-1', ['phase-1']);
 
-    expect(authorizeResourceMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        resource: expect.objectContaining({ type: 'project', action: 'read', id: 'project-1' }),
-      }),
-    );
+    expect(loadProjectionsMock).toHaveBeenCalledWith(expect.anything(), 'tenant-1', expect.anything(), ['project-1']);
     expect(tableMock).toHaveBeenCalledWith('project_phases');
     expect(result).not.toHaveProperty('permissionError');
   });
 
-  it('reports a missing project instead of exporting', async () => {
+  it('refuses a missing project exactly like a hidden one', async () => {
     hasPermissionMock.mockResolvedValue(true);
-    projectGetByIdMock.mockResolvedValue(null as any);
+    loadProjectionsMock.mockResolvedValue([]);
 
     const result = await exportProjectTasksToCSV('project-1', ['phase-1']);
 
-    expect(result).toMatchObject({ actionError: 'Project not found' });
+    expect(result).toEqual({ permissionError: 'Permission denied: Cannot read project' });
   });
 });

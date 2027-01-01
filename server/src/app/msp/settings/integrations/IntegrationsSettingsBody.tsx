@@ -14,16 +14,14 @@ export default function IntegrationsSettingsBody(): React.JSX.Element {
   const canUseEntraSync = useTierFeature(TIER_FEATURES.ENTRA_SYNC);
 
   return (
-    <>
-      {canUseIntegrations && <TaxDelegationNudge />}
-      <IntegrationsSettingsPage
-        canUseIntegrations={canUseIntegrations}
-        canUseEntraSync={canUseEntraSync}
-        canUseCipp={canUseCipp}
-        qboSyncHealthSlot={<QboSyncHealthPanel adapterType="quickbooks_online" />}
-        xeroSyncHealthSlot={<QboSyncHealthPanel adapterType="xero" />}
-        qboOnboardingSlot={<QboOnboardingWizardEntry />}
-      />
-    </>
+    <IntegrationsSettingsPage
+      canUseIntegrations={canUseIntegrations}
+      canUseEntraSync={canUseEntraSync}
+      canUseCipp={canUseCipp}
+      qboSyncHealthSlot={<QboSyncHealthPanel adapterType="quickbooks_online" />}
+      xeroSyncHealthSlot={<QboSyncHealthPanel adapterType="xero" />}
+      qboOnboardingSlot={<QboOnboardingWizardEntry />}
+      noticeSlot={canUseIntegrations ? <TaxDelegationNudge /> : null}
+    />
   );
 }

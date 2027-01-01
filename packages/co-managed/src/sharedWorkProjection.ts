@@ -1,6 +1,7 @@
 import { PROJECT_TASK_STATUS_ALIASES } from '@alga-psa/types';
 import {
   PHASE_NAME_ALIASES,
+  PROJECT_CLIENT_IDENTITY_FIELDS,
   TASK_RESOURCE_ALIASES,
   isResourceHidden,
 } from '@alga-psa/authorization/recordProjection';
@@ -60,7 +61,10 @@ export function isCoManagedProjectOrganizationNameHidden(redactedFields: readonl
     'tasks', 'project_tasks', 'tasks.*', 'project_tasks.*',
     'fields.tasks', 'fields.project_tasks', 'fields.tasks.*', 'fields.project_tasks.*',
   ].includes(field));
-  return isCoManagedReadFieldHidden(projectRedactions, coManagedTaskFieldAliases('organization_name'));
+  return isCoManagedReadFieldHidden(projectRedactions, [
+    ...coManagedTaskFieldAliases('organization_name'),
+    ...expandCoManagedPolicyAliases(PROJECT_CLIENT_IDENTITY_FIELDS, ['values', 'projects', 'project']),
+  ]);
 }
 
 /** Canonical sources for task fields, shared by read projection and write admission.

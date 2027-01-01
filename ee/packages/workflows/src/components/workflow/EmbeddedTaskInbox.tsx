@@ -44,13 +44,13 @@ export function EmbeddedTaskInbox({
   };
   
   return (
-    <Card className={`p-4 ${className}`}>
-      <div className="flex justify-between items-center mb-4">
-        <div className="flex items-center gap-3">
+    <Card className={`p-card ${className}`}>
+      <div className="flex justify-between items-center mb-head">
+        <div className="flex items-center gap-block">
           {selectedTaskId && (
             <BackNav id="back-to-task-list" onBack={() => setSelectedTaskId(null)} backTo="tasks" />
           )}
-          <h2 className="text-lg font-semibold">{t('embeddedTaskInbox.title', { defaultValue: 'My Tasks' })}</h2>
+          <h2 className="text-lg font-semibold">{t('embeddedTaskInbox.title', { defaultValue: 'My tasks' })}</h2>
         </div>
         {showAllTasksLink && (
           <Button
@@ -58,7 +58,7 @@ export function EmbeddedTaskInbox({
             variant="link"
             onClick={handleViewAllTasks}
           >
-            {t('embeddedTaskInbox.viewAll', { defaultValue: 'View All' })}
+            {t('embeddedTaskInbox.viewAll', { defaultValue: 'View all' })}
           </Button>
         )}
       </div>

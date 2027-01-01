@@ -58,9 +58,9 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   const config = getStatusConfig(status);
   const label = t(`statusBadge.statuses.${status}`, {
     defaultValue: status === 'at_risk'
-      ? 'At Risk'
+      ? 'At risk'
       : status === 'expiring_soon'
-        ? 'Expiring Soon'
+        ? 'Expiring soon'
         : status.charAt(0).toUpperCase() + status.slice(1)
   });
   const Icon = config.icon;

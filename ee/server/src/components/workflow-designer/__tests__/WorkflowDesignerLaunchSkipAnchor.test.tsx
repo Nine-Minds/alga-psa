@@ -317,12 +317,17 @@ describe('WorkflowDesigner floating panel anchor', () => {
       return el as HTMLElement;
     });
 
-    // Some observer watches an element that contains the banner (the header), so its
-    // mount/height change reaches the same update() path as the anchor's own resize.
-    const observer = [...observers].reverse().find((o) => o.observed.some((el) => el.contains(banner)));
-    expect(observer).toBeDefined();
     // The anchor is identified by its class; the designer may remount it when the definition loads.
-    const anchorCalls = () => anchorRectCalls.filter((el) => el.className.includes('relative flex flex-col flex-1 min-h-0')).length;
+    const isAnchor = (el: Element) => el.className.includes('relative flex flex-col flex-1 min-h-0');
+    const anchorCalls = () => anchorRectCalls.filter(isAnchor).length;
+
+    // The anchor's observer also watches an element that contains the banner (the header), so its
+    // mount/height change reaches the same update() path as the anchor's own resize. Other
+    // observers (a header button's collapse-to-icon one) see the banner too, but not the anchor.
+    const observer = [...observers].reverse().find((o) => (
+      o.observed.some(isAnchor) && o.observed.some((el) => el.contains(banner))
+    ));
+    expect(observer).toBeDefined();
 
     // Wait for the initial frame so the update() throttle is clear.
     await waitFor(() => expect(anchorCalls()).toBeGreaterThan(0));

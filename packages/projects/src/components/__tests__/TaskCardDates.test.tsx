@@ -37,12 +37,13 @@ vi.mock('../TaskSelectionContext', () => ({
   useTaskSelection: () => ({ isSelected: () => false, toggleTask: vi.fn(), setTasksSelected: vi.fn(), selectedTaskIds: new Set() }),
 }));
 
+import { projectFamilyRow } from '../../lib/projectFamilyProjection';
 import TaskCard from '../TaskCard';
 
 afterEach(cleanup);
 
 const noop = () => undefined;
-function renderCard(dates: { start_date: Date | null; due_date: Date | null }, zoomLevel = 50, wbsCode: string | null = '1.1', onTaskSelected = noop) {
+function renderCard(fields: Partial<IProjectTask>, zoomLevel = 50, redactions: string[] = [], wbsCode: string | null = '1.1', onTaskSelected = noop) {
   const task = {
     tenant: 't',
     task_id: 'task-1',
@@ -57,11 +58,11 @@ function renderCard(dates: { start_date: Date | null; due_date: Date | null }, z
     task_type_key: 'task',
     created_at: new Date(),
     updated_at: new Date(),
-    ...dates,
+    ...fields,
   } as IProjectTask;
   return render(
     <TaskCard
-      task={task}
+      task={projectFamilyRow('task', task, redactions)}
       users={[]}
       zoomLevel={zoomLevel}
       onTaskSelected={onTaskSelected}
@@ -135,4 +136,16 @@ describe('TaskCard with masked WBS', () => {
     fireEvent.click(getByText('Rack the switch'));
     expect(onTaskSelected).toHaveBeenCalledWith(expect.objectContaining({ task_id: 'task-1', phase_id: 'p1', wbs_code: null }));
   });
+});
+
+it('renders rich task descriptions for unrestricted readers and omits both formats after redaction', () => {
+  const fields = {
+    description: 'Plain fallback',
+    description_rich_text: JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Protected rollout' }] }]),
+  };
+  expect(renderCard(fields)).toContain('Protected rollout');
+  const projected = renderCard(fields, 50, ['tasks.description']);
+  expect(projected).toContain('Rack the switch');
+  expect(projected).not.toContain('Protected rollout');
+  expect(projected).not.toContain('Plain fallback');
 });

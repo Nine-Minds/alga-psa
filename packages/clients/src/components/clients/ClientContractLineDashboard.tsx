@@ -19,7 +19,7 @@ import {
 } from '@alga-psa/reporting/actions'; // Import actions and types
 import ChartSkeleton from '@alga-psa/ui/components/skeletons/ChartSkeleton';
 import { BucketUsageChart } from '@alga-psa/ui/components';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -58,6 +58,8 @@ const PolarAngleAxis = dynamic<PolarAngleAxisProps>(
 );
 // Removed Progress import
 
+const HOURS_FORMAT: Intl.NumberFormatOptions = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+
 interface ClientContractLineDashboardProps {
   clientId: string;
 }
@@ -70,14 +72,25 @@ interface CustomBucketTooltipProps {
 
 // Custom Tooltip Component for Bucket Chart
 const CustomBucketTooltip = ({ active, payload, label }: CustomBucketTooltipProps) => {
+  const { t } = useTranslation('msp/clients');
+  const { formatNumber } = useFormatters();
   if (active && payload && payload.length) {
     const data = payload[0].payload; // Access the full data point for the hovered bar
     return (
       <div className="bg-[rgb(var(--color-card))] p-2 border border-[rgb(var(--color-border-300))] rounded shadow-md text-sm">
         <p className="font-medium">{label}</p> {/* display_label */}
-        <p className="text-primary-600">{`Used: ${(data.minutes_used / 60).toFixed(2)} hours`}</p>
-        <p className="text-[rgb(var(--color-text-600))]">{`Remaining: ${(data.remaining_minutes / 60).toFixed(2)} hours`}</p>
-        <p className="text-[rgb(var(--color-text-600))]">{`Total: ${(data.total_minutes / 60).toFixed(2)} hours`}</p>
+        <p className="text-primary-600">{t('clientContractLineDashboard.bucketTooltip.used', {
+          hours: formatNumber(data.minutes_used / 60, HOURS_FORMAT),
+          defaultValue: 'Used: {{hours}} hours',
+        })}</p>
+        <p className="text-[rgb(var(--color-text-600))]">{t('clientContractLineDashboard.bucketTooltip.remaining', {
+          hours: formatNumber(data.remaining_minutes / 60, HOURS_FORMAT),
+          defaultValue: 'Remaining: {{hours}} hours',
+        })}</p>
+        <p className="text-[rgb(var(--color-text-600))]">{t('clientContractLineDashboard.bucketTooltip.total', {
+          hours: formatNumber(data.total_minutes / 60, HOURS_FORMAT),
+          defaultValue: 'Total: {{hours}} hours',
+        })}</p>
       </div>
     );
   }
@@ -90,39 +103,45 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
   const { renderClientBillingProfileSpend, renderClientUnresolvedChargeReview } = useClientCrossFeature();
  const { money } = useCurrencyFormat();
  const { t } = useTranslation('msp/clients');
+ const { formatNumber } = useFormatters();
  const { t: billingT } = useTranslation('features/billing');
  const notAvailable = t('common.states.na', { defaultValue: 'N/A' });
 
- // Order is admission priority at narrow widths (computeColumnFit): Status —
- // what month-close actually needs — sits early instead of being the first
- // column dropped; Total keeps its rightmost slot via an explicit width
- // (width-bearing columns are prioritized), leaving Invoice Date as the
- // drop candidate.
+ // At narrow widths the amounts stay longest, then Status — what month-close
+ // actually needs. Invoice date leaves first.
  const invoiceColumns: ColumnDefinition<RecentInvoice>[] = [
   {
     title: t('clientContractLineDashboard.invoiceNumber', { defaultValue: 'Invoice number' }),
     dataIndex: 'invoice_number',
+    kind: 'identifier',
     render: (value: string) => value || notAvailable,
   },
   {
     title: t('clientContractLineDashboard.status', { defaultValue: 'Status' }),
     dataIndex: 'status',
+    kind: 'status',
+    keep: 3,
     render: (value: string) => value || notAvailable,
   },
   {
     title: t('clientContractLineDashboard.dueDate', { defaultValue: 'Due date' }),
     dataIndex: 'due_date',
+    kind: 'date',
+    keep: 4,
     render: (value: string | Date) => value ? formatDateOnly(typeof value === 'string' ? parseISO(value) : value) : notAvailable,
   },
   {
     title: t('clientContractLineDashboard.invoiceDate', { defaultValue: 'Invoice date' }),
     dataIndex: 'invoice_date',
+    kind: 'date',
+    keep: 5,
     render: (value: string | Date) => value ? formatDateOnly(typeof value === 'string' ? parseISO(value) : value) : notAvailable,
   },
   {
    title: t('clientContractLineDashboard.totalAmount', { defaultValue: 'Amount' }),
    dataIndex: 'total_amount',
-   width: '130px',
+   keep: 1,
+   kind: 'number',
    render: (value: number, record: RecentInvoice) => (
      <div className="text-right">{money(value, record.currency_code || undefined)}</div>
    ),
@@ -133,7 +152,8 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
    // em dash, not $0.
    title: t('clientContractLineDashboard.balanceDue', { defaultValue: 'Balance due' }),
    dataIndex: 'balance_due',
-   width: '130px',
+   keep: 2,
+   kind: 'number',
    render: (value: number | null, record: RecentInvoice) => (
      <div className={`text-right ${value ? 'font-semibold text-[rgb(var(--color-text-900))]' : 'text-[rgb(var(--color-text-400))]'}`}>
        {value == null ? '—' : money(value, record.currency_code || undefined)}
@@ -146,13 +166,15 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
  {
    title: t('clientContractLineDashboard.serviceName', { defaultValue: 'Service' }),
    dataIndex: 'service_name',
+   kind: 'name',
    render: (value: string) => value || notAvailable,
  },
  {
    title: t('clientContractLineDashboard.totalDurationHours', { defaultValue: 'Hours' }),
    dataIndex: 'total_duration',
+   kind: 'number',
    render: (value: number) => {
-     const hours = (value / 60).toFixed(2);
+     const hours = formatNumber(value / 60, HOURS_FORMAT);
      return <div className="text-right">{hours}</div>;
    },
 },
@@ -162,16 +184,21 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
 {
   title: t('clientContractLineDashboard.serviceName', { defaultValue: 'Service' }),
   dataIndex: 'service_name',
+  kind: 'name',
   render: (value: string) => value || notAvailable,
 },
 {
   title: t('clientContractLineDashboard.totalQuantity', { defaultValue: 'Quantity' }),
   dataIndex: 'total_quantity',
+  kind: 'number',
+  keep: 1,
   render: (value: number) => <div className="text-right">{value}</div>,
 },
 {
   title: t('clientContractLineDashboard.unit', { defaultValue: 'Unit' }),
   dataIndex: 'unit_of_measure',
+  kind: 'text',
+  keep: 2,
   render: (value: string | null) => value || notAvailable,
 },
  ];
@@ -351,7 +378,7 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
  // TODO: Add UI elements to change the dateRange state
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       {/* Items with no contract line, and the two ways out of that (F068).
           Renders nothing when there are none. */}
       {renderClientUnresolvedChargeReview?.({
@@ -436,7 +463,7 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
        <CardContent>
          {loadingBuckets ? (
            // Skeleton for grid layout
-           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+           <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
              {[1, 2].map(i => (
                <Skeleton key={i} className="h-40 w-full" />
              ))}
@@ -445,16 +472,16 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
            <SectionLoadError id="client-dashboard-buckets-retry" message={bucketsErrorMessage || loadErrorMessage} retryLabel={retryLabel} onRetry={fetchBuckets} />
          ) : bucketData.length > 0 ? (
            // Render enhanced bucket usage charts in a grid
-           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+           <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
             {bucketData.map((bucket) => (
-              <div key={`${bucket.contract_line_id}-${bucket.service_id}`} className="flex flex-col items-center text-center p-4 border rounded-lg">
-                <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2 h-10 flex items-center justify-center">
+              <div key={`${bucket.contract_line_id}-${bucket.service_id}`} className="flex flex-col items-center text-center p-tile border rounded-lg">
+                <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head h-10 flex items-center justify-center">
                   {bucket.display_label || [bucket.contract_line_name, bucket.covers_all_services
                     ? billingT('bucket.allServices', { defaultValue: 'All services' })
                     : billingT('bucket.pool', { defaultValue: 'Bucket pool' })].filter(Boolean).join(' - ')}
                 </span>
                 <div className="w-24 h-24 mb-2"> {/* Container for the chart */}
-                   <Suspense fallback={<ChartSkeleton height="96px" type="radial" title={t('clientContractLineDashboard.usageChart', { defaultValue: 'Usage Chart' })} showLegend={false} />}>
+                   <Suspense fallback={<ChartSkeleton height="96px" type="radial" title={t('clientContractLineDashboard.usageChart', { defaultValue: 'Usage chart' })} showLegend={false} />}>
                      <ResponsiveContainer width="100%" height="100%">
                        <RadialBarChart
                          cx="50%"
@@ -491,8 +518,8 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
                  <span className="text-xs text-[rgb(var(--color-text-500))]">
                    {t('clientContractLineDashboard.hoursUsedSummary', {
                      defaultValue: '{{used}} / {{total}} hours used',
-                     used: (bucket.minutes_used / 60).toFixed(2),
-                     total: ((bucket.total_minutes + bucket.rolled_over_minutes) / 60).toFixed(2)
+                     used: formatNumber(bucket.minutes_used / 60, HOURS_FORMAT),
+                     total: formatNumber((bucket.total_minutes + bucket.rolled_over_minutes) / 60, HOURS_FORMAT)
                    })}
                  </span>
                </div>

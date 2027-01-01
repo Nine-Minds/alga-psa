@@ -125,7 +125,8 @@
     "teamsMeeting": "Teams-Besprechung",
     "joinTeamsMeeting": "An Teams-Besprechung teilnehmen",
     "downloadRecording": "Aufzeichnung herunterladen",
-    "viewTranscript": "Transkript anzeigen"
+    "viewTranscript": "Transkript anzeigen",
+    "approvedBy": "Genehmigt: {{date}} von {{name}}"
   },
   "cancel": {
     "title": "Termin stornieren",
@@ -158,6 +159,8 @@
     "nextMonth": "Nächster Monat",
     "cellWithCount": "{{date}}, {{count}} Termine",
     "moreAria": "{{count}} weitere am {{date}} anzeigen",
-    "requestOnDate": "Termin am {{date}} anfragen"
-  }
+    "requestOnDate": "Termin am {{date}} anfragen",
+    "eventAtTime": "{{name}} um {{time}}"
+  },
+  "notAvailable": "k. A."
 }

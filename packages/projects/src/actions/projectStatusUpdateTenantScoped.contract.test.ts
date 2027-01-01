@@ -7,7 +7,8 @@ const source = readFileSync(resolve(__dirname, 'projectStatusUpdateActions.ts'),
 describe('project status update tenant-scoped query contract', () => {
   it('reads every table through the tenant-scoped builder', () => {
     expect(source).toContain("const scopedDb = tenantDb(knex, tenant);");
-    expect(source).toContain("scopedDb.table('projects as p')");
+    // The project row itself comes from the masked loader, which scopes by tenant.
+    expect(source).toContain('loadAuthorizedProjectProjections(trx, tenant, user, [projectId])');
     expect(source).toContain("scopedDb.table('project_tasks as t')");
     expect(source).toContain("scopedDb.table('time_entries as te')");
     expect(source).toContain("scopedDb.table('project_phases')");
@@ -20,10 +21,9 @@ describe('project status update tenant-scoped query contract', () => {
     expect(source).not.toContain("knex('tenant_email_templates')");
   });
 
-  it('joins the client, contact and default location through tenantJoin', () => {
-    expect(source).toContain("scopedDb.tenantJoin(query, 'clients as c', 'p.client_id', 'c.client_id', { type: 'left' })");
-    expect(source).toContain("scopedDb.tenantJoin(query, 'contacts as ct', 'p.contact_name_id', 'ct.contact_name_id', { type: 'left' })");
-    expect(source).toContain("scopedDb.tenantJoin(query, 'client_locations as dcl', 'p.client_id', 'dcl.client_id'");
+  it('looks up the contact and default location only from surviving ids, through the tenant-scoped builder', () => {
+    expect(source).toContain("scopedDb.table('contacts').where({ contact_name_id: masked.contact_name_id })");
+    expect(source).toContain("scopedDb.table('client_locations').where({ client_id: masked.client_id, is_default: true, is_active: true })");
   });
 
   it('signs the update with the shared tenant company resolver', () => {

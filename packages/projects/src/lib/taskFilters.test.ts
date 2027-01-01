@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { projectFamilyRow } from './projectFamilyProjection';
 import {
   filterTasks,
   filterTasksForPhase,
@@ -91,6 +92,20 @@ describe('matchesTaskFilters', () => {
 
       expect(matchesTaskFilters(rich, { searchQuery: 'emerald' })).toBe(true);
     });
+  });
+
+  it('does not search either task description representation after projection', () => {
+    const subject = task({
+      task_id: 'task-1',
+      task_name: 'Visible task',
+      description: 'Markdown fallback',
+      description_rich_text: JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Confidential rollout' }] }]),
+    });
+    const masked = projectFamilyRow('task', subject, ['fields.project_tasks.description_rich_text']);
+    expect(matchesTaskFilters(subject, { searchQuery: 'rollout' })).toBe(true);
+    expect(matchesTaskFilters(masked, { searchQuery: 'rollout' })).toBe(false);
+    expect(matchesTaskFilters(masked, { searchQuery: 'fallback' })).toBe(false);
+    expect(matchesTaskFilters(masked, { searchQuery: 'Visible' })).toBe(true);
   });
 
   describe('priority and task type', () => {

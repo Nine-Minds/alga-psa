@@ -33,6 +33,7 @@ import { buildContractCreatedPayload } from '@alga-psa/workflow-streams';
 import { syncRecurringServicePeriodsForContract } from './recurringServicePeriodSync';
 import { syncPrepaidBlockIssuancesForContract } from '../services/prepaidBlockIssuanceSync';
 import { completeRenewalActivation, describeRenewalActivationRefusal } from '../services/renewalActivationService';
+import { getClientLineBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import {
   actionError,
@@ -222,11 +223,15 @@ export const getClientsWithBillingCycleRangePaginatedForBilling = withAuth(async
   });
 });
 
+/** The client, plus the billing cycle a line of a contract on the named billing profile bills on. */
+export type BillingClient = IClient & { line_billing_cycle?: string | null };
+
 export const getClientByIdForBilling = withAuth(async (
   user,
   { tenant },
-  clientId: string
-): Promise<IClient | null | BillingClientsActionError> => {
+  clientId: string,
+  contract?: { contractProfileId: string | null }
+): Promise<BillingClient | null | BillingClientsActionError> => {
   return withBillingClientsActionErrors(async () => {
     await requireClientReadPermission(user);
   const { knex } = await createTenantKnex();
@@ -237,7 +242,10 @@ export const getClientByIdForBilling = withAuth(async (
   // Resolve the uploaded logo so the client drawer (e.g. from a contract) shows
   // the real logo, not just initials.
   const logoUrl = await getClientLogoUrl(clientId, tenant);
-  return projectClientForSubject(user, { ...client, logoUrl });
+  const projected = await projectClientForSubject(user, { ...client, logoUrl });
+  // Without billing read access the projection drops the client's own cycle; this one is not told either.
+  if (!contract || !projected.billing_cycle) return projected;
+  return { ...projected, line_billing_cycle: await getClientLineBillingCycle(knex, tenant, clientId, contract) };
   });
 });
 

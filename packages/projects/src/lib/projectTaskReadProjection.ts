@@ -9,6 +9,7 @@ import {
   CO_MANAGED_TASK_FIELD_DEPENDENCIES,
   coManagedRedactionsWithDependencies,
 } from '@alga-psa/co-managed/projectFieldMask';
+import { recordReadFieldAliases } from '@alga-psa/authorization/recordProjection';
 import { projectTaskRelatedReadMask } from './projectTaskRelatedRead';
 import { CO_MANAGED_ASSIGNEE_NAME_ALIASES } from '@alga-psa/co-managed/sharedWorkProjection';
 
@@ -25,6 +26,8 @@ const PROJECT_TASK_SELECTED_FIELDS = [
 // Every selected column participates in masking, including columns without display aliases.
 const PROJECT_TASK_MASK_COLUMNS = {
   ...Object.fromEntries(PROJECT_TASK_SELECTED_FIELDS.map((field) => [field, []])),
+  // The kernel's canonical spellings (e.g. `fields.values.description_rich_text`) hide the same columns.
+  ...Object.fromEntries(['task_name', 'description', 'description_rich_text'].map((field) => [field, [...recordReadFieldAliases('task', field)]])),
   ...CO_MANAGED_TASK_COLUMNS,
 };
 

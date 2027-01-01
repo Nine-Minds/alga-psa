@@ -62,12 +62,12 @@ export function TaskInbox({ className = '' }: TaskInboxProps) {
   
   return (
     <div className={className}>
-      <Card className="p-6">
-        <div className="mb-6 flex items-center gap-3">
+      <Card className="p-card">
+        <div className="mb-head flex items-center gap-block">
           {selectedTaskId && (
             <BackNav id="back-to-task-list" onBack={() => setSelectedTaskId(null)} backTo="tasks" />
           )}
-          <h1 className="text-2xl font-bold">{t('taskInbox.title', { defaultValue: 'Task Inbox' })}</h1>
+          <h1 className="text-2xl font-bold">{t('taskInbox.title', { defaultValue: 'Task inbox' })}</h1>
         </div>
         
         {selectedTaskId ? (
@@ -79,7 +79,7 @@ export function TaskInbox({ className = '' }: TaskInboxProps) {
           </div>
         ) : (
           <div>
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full mb-6">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full mb-head">
               <TabsList>
                 <TabsTrigger value="pending">
                   {t('taskInbox.tabs.pending', { defaultValue: 'Pending' })}
@@ -91,7 +91,7 @@ export function TaskInbox({ className = '' }: TaskInboxProps) {
                   {t('taskInbox.tabs.completed', { defaultValue: 'Completed' })}
                 </TabsTrigger>
                 <TabsTrigger value="all">
-                  {t('taskInbox.tabs.all', { defaultValue: 'All Tasks' })}
+                  {t('taskInbox.tabs.all', { defaultValue: 'All tasks' })}
                 </TabsTrigger>
               </TabsList>
             </Tabs>

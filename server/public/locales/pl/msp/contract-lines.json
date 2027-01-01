@@ -39,7 +39,7 @@
         "billingTimingPlaceholder": "Wybierz termin rozliczenia",
         "cadenceOwner": {
           "description": "Wybierz harmonogram określający okresy świadczenia usług tej linii cyklicznej.",
-          "label": "Właściciel Cadence",
+          "label": "Właściciel cadence",
           "options": {
             "client": {
               "description": "Użyj kalendarza rozliczeniowego klienta, aby ta powtarzająca się linia była zgodna z normalną częstotliwością fakturowania klienta.",
@@ -253,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0,00",
       "quantity": "Ilość"
     },
     "errors": {
@@ -263,7 +262,7 @@
       "addItem": "Dodaj element",
       "adjustForPartialPeriodsHelp": "Po włączeniu opłata cykliczna skaluje się do objętej części okresu świadczenia usługi, gdy umowa rozpoczyna się lub kończy w tym okresie.",
       "adjustForPartialPeriodsLabel": "Dostosuj do okresów częściowych",
-      "alertBody": "Stawką bazową linii kontraktu jest kwota rachunku. Tutaj możesz także załączyć produkty; Ilości produktów są fakturowane jako jednostki, natomiast ilości usług z opłatą stałą służą wyłącznie do alokacji podatku.",
+      "alertBody": "Stawką bazową linii kontraktu jest kwota rachunku. Tutaj możesz także załączyć produkty; ilości produktów są fakturowane jako jednostki, natomiast ilości usług z opłatą stałą służą wyłącznie do alokacji podatku.",
       "alertTitle": "Usługi z opłatą stałą:",
       "baseRateHelp": "Sugerowana opłata cykliczna za wszystkie usługi stałe. Można go zastąpić podczas dodawania tego ustawienia wstępnego do kontraktu.",
       "baseRateLabel": "Cykliczna stawka podstawowa (opcjonalnie)",
@@ -289,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/godz",
       "minimumBillableTimeHelp": "np. 15 minut – każdy wpis o czasie krótszym niż ten zostanie zaokrąglony w górę",
       "minimumBillableTimeLabel": "Minimalny czas rozliczeniowy (minuty)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Zalecaj pakiet godzin",
       "roundUpToNearestHelp": "np. 15 minut — wpisy czasu będą zaokrąglane w górę do najbliższego przedziału",
       "roundUpToNearestLabel": "Zaokrąglij do najbliższego (minuty)",
@@ -343,10 +341,6 @@
         "overageRatePerUnit": "Wskaźnik nadwyżki według {{unit}}",
         "totalInBucket": "Łącznie {{units}} w wiadrze"
       },
-      "placeholders": {
-        "overageRate": "Wprowadź stawkę nadwyżki",
-        "totalHours": "Wprowadź łączną liczbę godzin"
-      },
       "tooltips": {
         "allowRollover": "Jeśli zaznaczone, niewykorzystane {{units}} z jednego okresu można wykorzystać w następnym.",
         "overageRatePerUnit": "Stawka naliczana za każde wykorzystanie {{unit}} przekraczające kwotę uwzględnioną. (np. $)",
@@ -383,7 +377,6 @@
         "roundUpToNearest": "Wpisy czasu będą zaokrąglane w górę do najbliższego określonego przedziału minutowego (np. 15 minut). Ustaw na 1 lub 0, aby wyłączyć zaokrąglanie."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Dodaj nową stawkę",
         "heading": "Stawki specyficzne dla typu użytkownika",
         "options": {
           "administrator": "Administrator",
@@ -445,7 +438,6 @@
         "unitOfMeasure": "Jednostka miary"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Wybierz jednostkę"
       },
       "requiredFieldHint": "Wskazuje pole wymagane.",
@@ -455,11 +447,18 @@
         "unitOfMeasure": "np. GB, Użytkownik, Urządzenie."
       },
       "catalogUnitPrecedence": "Jednostka z katalogu ma pierwszeństwo przed jednostką z tej konfiguracji użycia."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Wprowadź ilość równą zero lub większą.",
+      "blankUnitRate": "Pozostaw stawkę jednostkową pustą, aby użyć ceny katalogowej w walucie klienta.",
+      "priceRemovalTitle": "Usunąć ceny w innych walutach?",
+      "priceRemovalMessage": "Zmiana sposobu wyceny tej usługi spowoduje usunięcie jej zapisanych cen w walutach: {{currencies}}.",
+      "priceRemovalConfirm": "Usuń ceny i zapisz"
     }
   },
   "list": {
     "actions": {
-      "addContractLine": "Dodaj linię kontraktu"
+      "addContractLine": "Nowa linia kontraktu"
     },
     "columns": {
       "actions": "Działania",
@@ -504,7 +503,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Dodaj ustawienie wstępne linii kontraktu"
+      "addContractLinePreset": "Nowe ustawienie wstępne linii kontraktu"
     },
     "columns": {
       "actions": "Działania",
@@ -519,11 +518,9 @@
     "filters": {
       "searchPlaceholder": "Wyszukaj gotowe ustawienia linii kontraktu",
       "type": {
-        "allTypes": "Wszystkie typy",
-        "selectTypePlaceholder": "Wybierz typ"
+        "allTypes": "Wszystkie typy"
       }
     },
-    "heading": "Ustawienia linii kontraktu",
     "loading": "Ładowanie ustawień linii kontraktu",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "Pomyślnie usunięto ustawienie wstępne linii kontraktu"
@@ -590,7 +587,6 @@
         "heading": "Podstawy gotowych linii kontraktowych",
         "minimumBillableTimeHelp": "np. 15 minut – każdy wpis o czasie krótszym niż ten zostanie zaokrąglony w górę",
         "minimumBillableTimeLabel": "Minimalny czas rozliczeniowy (minuty)",
-        "minutesPlaceholder": "np. 15",
         "nameLabel": "Nazwa ustawienia linii kontraktu *",
         "namePlaceholder": "np. Wsparcie czasowe i materiałowe",
         "roundUpToNearestHelp": "np. 15 minut — wpisy czasu będą zaokrąglane w górę do najbliższego przedziału",
@@ -696,7 +692,10 @@
         "defaultConfigType": "Domyślny",
         "standard": "Standardowa",
         "custom": "Niestandardowa",
-        "unreviewed": "Niezweryfikowana"
+        "unreviewed": "Niezweryfikowana",
+        "fixed": "Stała",
+        "hourly": "Godzinowa",
+        "usage": "Według zużycia"
       },
       "billingMethod": {
         "fixed": "Stała cena",
@@ -723,7 +722,6 @@
       },
       "loadingServices": "Ładowanie usług...",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Wprowadź stawkę",
         "metadata": "Typ usługi: {{type}} | Metoda: {{method}}",
         "noCurrencyPrice": "Brak ceny {{currency}}",
         "rateDetail": "Stawka: {{symbol}}{{amount}}",
@@ -817,9 +815,10 @@
       "missingField": "Brakuje wymaganego pola linii umowy.",
       "missingFieldNamed": "Brakuje wymaganego pola linii umowy: {{field}}.",
       "advanceTimingNotAllowed": "Rozliczanie z góry jest dostępne tylko dla stałych pozycji umowy. Pozycje godzinowe i rozliczane według zużycia są zawsze rozliczane z dołu, po wykonaniu pracy.",
-      "clientCadenceFrequencyNotAllowed": "Ta pozycja jest fakturowana zgodnie z harmonogramem rozliczeń klienta ({{cycle}}), więc jej stawka jest naliczana raz na okres {{cycle}}, a częstotliwość {{frequency}} zostałaby zignorowana. Wyceń pozycję na okres {{cycle}} albo przestaw ją na własny harmonogram umowy, aby rozliczać ją {{frequency}}.",
-      "quoteCadenceFrequencyUnsupported": "{{item}}: Częstotliwość {{frequency}} nie może być tutaj rozliczana: harmonogram rozliczeń klienta to {{cycle}}, a własny harmonogram umowy obsługuje wyłącznie częstotliwości rozliczeń miesięczną, kwartalną, półroczną i roczną. Wyceń pozycję na okres {{cycle}} albo zmień harmonogram rozliczeń klienta.",
-      "clientCadenceFrequencyUnsupported": "Częstotliwość {{frequency}} nie może być tutaj rozliczana: harmonogram rozliczeń klienta to {{cycle}}, a własny harmonogram umowy obsługuje wyłącznie częstotliwości rozliczeń miesięczną, kwartalną, półroczną i roczną. Wyceń pozycję na okres {{cycle}} albo zmień harmonogram rozliczeń klienta.",
+      "bundledServiceRateNotAllowed": "„{{service}}” należy do pakietu ze stałą opłatą, więc nie może mieć własnej stawki niestandardowej. Cenę pakietu ustawia się na pozycji umowy. W istniejącej pozycji wpisz ją w polu „Stawka jednostkowa” usługi.",
+      "clientCadenceFrequencyNotAllowed": "Cykl rozliczeniowy tej pozycji to {{cycle}}, więc jej stawka jest naliczana raz na okres {{cycle}}, a częstotliwość {{frequency}} zostałaby zignorowana. Wyceń pozycję na okres {{cycle}} albo przestaw ją na własny harmonogram umowy, aby rozliczać ją {{frequency}}.",
+      "quoteCadenceFrequencyUnsupported": "{{item}}: Częstotliwość {{frequency}} nie może być tutaj rozliczana: cykl rozliczeniowy tej pozycji to {{cycle}}, a własny harmonogram umowy obsługuje wyłącznie częstotliwości rozliczeń miesięczną, kwartalną, półroczną i roczną. Wyceń pozycję na okres {{cycle}} albo zmień ten cykl rozliczeniowy.",
+      "clientCadenceFrequencyUnsupported": "Częstotliwość {{frequency}} nie może być tutaj rozliczana: cykl rozliczeniowy tej pozycji to {{cycle}}, a własny harmonogram umowy obsługuje wyłącznie częstotliwości rozliczeń miesięczną, kwartalną, półroczną i roczną. Wyceń pozycję na okres {{cycle}} albo zmień ten cykl rozliczeniowy.",
       "versionConflict": "Ta pozycja umowy została zmieniona przez kogoś innego od momentu rozpoczęcia edycji. Załaduj ją ponownie i zastosuj swoje zmiany jeszcze raz."
     },
     "templateLine": {
@@ -844,7 +843,12 @@
       "notAllowed": "Jedna z wartości usługi jest niedozwolona. Sprawdź formularz i spróbuj ponownie.",
       "addedOnce": "Usługę można dodać tylko raz podczas edycji linii umowy.",
       "removedOnce": "Usługę można usunąć tylko raz podczas edycji linii umowy.",
-      "addedAndRemoved": "Tej samej usługi nie można dodać i usunąć w ramach jednej edycji linii umowy."
+      "addedAndRemoved": "Tej samej usługi nie można dodać i usunąć w ramach jednej edycji linii umowy.",
+      "unitQuantityInvalid": "Ilość dla „{{service}}” musi być równa zero lub większa.",
+      "unitQuantityNotWhole": "Cykliczna ilość dla „{{service}}” musi być liczbą całkowitą.",
+      "unitRateInvalid": "Wprowadź prawidłową stawkę jednostkową dla „{{service}}”.",
+      "pricingBasisInvalid": "Wybierz cenę pakietową lub cykliczne rozliczanie za jednostkę.",
+      "unitRateZero": "Podaj dla „{{service}}” cenę większą niż zero lub pozostaw pole puste, aby użyć ceny z katalogu."
     },
     "configuration": {
       "unavailable": "Wybrana konfiguracja usługi nie jest już dostępna. Odśwież stronę i spróbuj ponownie.",

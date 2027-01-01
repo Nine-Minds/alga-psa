@@ -60,7 +60,7 @@ export default function EmployeeUtilizationView({ range, onWindowLoaded }: { ran
 
   const emptyText = t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' });
   const noCapacityText = t('reportsPage.empty.noCapacity', { defaultValue: 'n/a — no capacity set' });
-  const printTitle = t('reportsPage.reportCatalog.employeeUtilization.title', { defaultValue: 'Employee Utilization' });
+  const printTitle = t('reportsPage.reportCatalog.employeeUtilization.title', { defaultValue: 'Employee utilization' });
   const printSubtitle = rangeSubtitle(report, t, formatDay);
   const formatPercent = (value: number | null) => (value === null ? noCapacityText : `${value}%`);
   const formatCapacity = (value: number | null) => (value === null ? noCapacityText : formatHours(value));
@@ -88,9 +88,9 @@ export default function EmployeeUtilizationView({ range, onWindowLoaded }: { ran
 
   return (
     <>
-      <div className="space-y-4">
+      <div className="space-y-block">
       <RosterScopeNote scope={report.rosterScope} t={t} />
-        <div className="grid gap-3 md:grid-cols-5">
+        <div className="grid gap-block md:grid-cols-5">
           <MetricCard label={t('reportsPage.metrics.activeUsers', { defaultValue: 'Active users' })} value={report.summary.activeUsers} />
           <MetricCard label={t('reportsPage.metrics.workedHours', { defaultValue: 'Worked hours' })} value={formatHours(report.summary.totalWorkedHours)} />
           <MetricCard label={t('reportsPage.metrics.capacityHours', { defaultValue: 'Capacity hours' })} value={formatHours(report.summary.totalCapacityHours)} />
@@ -98,7 +98,7 @@ export default function EmployeeUtilizationView({ range, onWindowLoaded }: { ran
           <MetricCard label={t('reportsPage.metrics.usersWithoutCapacity', { defaultValue: 'Missing capacity' })} value={report.summary.usersWithoutCapacity} />
         </div>
         <div className="rounded-md border border-[rgb(var(--color-border-200))]">
-          <div className="border-b border-[rgb(var(--color-border-200))] p-4">
+          <div className="border-b border-[rgb(var(--color-border-200))] p-tile">
             <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('reportsPage.sections.utilizationByUser', { defaultValue: 'Utilization by user' })}
             </h3>
@@ -107,25 +107,25 @@ export default function EmployeeUtilizationView({ range, onWindowLoaded }: { ran
             <table className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm">
               <thead className="bg-[rgb(var(--color-border-100))]">
                 <tr>
-                  <th className="px-4 py-3 text-left font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.user', { defaultValue: 'User' })}</th>
-                  <th className="px-4 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.workedHours', { defaultValue: 'Worked hours' })}</th>
-                  <th className="px-4 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.capacityHours', { defaultValue: 'Capacity hours' })}</th>
-                  <th className="px-4 py-3 text-left font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.utilization', { defaultValue: 'Utilization' })}</th>
+                  <th className="px-tile-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.user', { defaultValue: 'User' })}</th>
+                  <th className="px-tile-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.workedHours', { defaultValue: 'Worked hours' })}</th>
+                  <th className="px-tile-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.capacityHours', { defaultValue: 'Capacity hours' })}</th>
+                  <th className="px-tile-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.utilization', { defaultValue: 'Utilization' })}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
                 {report.byUser.length === 0 ? (
                   <tr>
-                    <td className="px-4 py-5 text-[rgb(var(--color-text-500))]" colSpan={4}>
+                    <td className="px-tile-x py-list-row text-[rgb(var(--color-text-500))]" colSpan={4}>
                       {emptyText}
                     </td>
                   </tr>
                 ) : (
                   report.byUser.map((row) => (
                     <tr key={row.userId}>
-                      <td className="px-4 py-3 font-medium text-[rgb(var(--color-text-900))]">{reportPersonName(row, t)}</td>
-                      <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{formatHours(row.workedHours)}</td>
-                      <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">
+                      <td className="px-tile-x py-list-row font-medium text-[rgb(var(--color-text-900))]">{reportPersonName(row, t)}</td>
+                      <td className="px-tile-x py-list-row text-right text-[rgb(var(--color-text-700))]">{formatHours(row.workedHours)}</td>
+                      <td className="px-tile-x py-list-row text-right text-[rgb(var(--color-text-700))]">
                         {formatCapacity(row.capacityHours)}
                         {row.capacitySource === 'weekly' ? (
                           <span className="ml-1 text-[rgb(var(--color-text-500))]" title={estimatedText}>
@@ -133,11 +133,11 @@ export default function EmployeeUtilizationView({ range, onWindowLoaded }: { ran
                           </span>
                         ) : null}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-tile-x py-list-row">
                         {row.utilizationPercent === null ? (
                           <span className="text-[rgb(var(--color-text-500))]">{noCapacityText}</span>
                         ) : (
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-toolbar">
                             <div className="h-2 flex-1 rounded-full bg-[rgb(var(--color-border-200))]">
                               <div
                                 className="h-2 rounded-full bg-[rgb(var(--color-primary-500))]"
@@ -186,7 +186,7 @@ export function buildCsv(report: EmployeeUtilizationReport, t: TranslateFn): Csv
     filename: csvFilename(['employee-utilization', rangeFilenamePart(report)]),
     sections: [
       {
-        title: t('reportsPage.reportCatalog.employeeUtilization.title', { defaultValue: 'Employee Utilization' }),
+        title: t('reportsPage.reportCatalog.employeeUtilization.title', { defaultValue: 'Employee utilization' }),
         headers: [t('reportsPage.table.metric', { defaultValue: 'Metric' }), t('reportsPage.table.value', { defaultValue: 'Value' })],
         rows: [
           [t('reportsPage.metrics.activeUsers', { defaultValue: 'Active users' }), report.summary.activeUsers],
@@ -197,7 +197,7 @@ export function buildCsv(report: EmployeeUtilizationReport, t: TranslateFn): Csv
             report.summary.overallUtilizationPercent ?? empty,
           ],
           [
-            t('reportsPage.metrics.usersWithoutCapacity', { defaultValue: 'Users without capacity' }),
+            t('msp/reports:reportsPage.metrics.usersWithoutCapacity', { defaultValue: 'Missing capacity' }),
             report.summary.usersWithoutCapacity,
           ],
         ],

@@ -137,7 +137,9 @@
     "collapseSection": "Contraer {{section}}",
     "expandSection": "Expandir {{section}}",
     "appLogoAlt": "Logotipo de {{appName}}",
-    "poweredBy": "Con tecnología de"
+    "poweredBy": "Con tecnología de",
+    "version": "Versión {{version}}",
+    "poweredByVersion": "Con tecnología de AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -166,9 +168,10 @@
       "timeEntry": "Registro de tiempo",
       "billing": "Facturación",
       "secrets": "Secretos",
-      "importExport": "Importar/Exportar",
+      "importExport": "Importar/exportar",
       "email": "Correo",
       "integrations": "Integraciones",
+      "mcpServer": "Servidor MCP",
       "extensions": "Extensiones",
       "experimentalFeatures": "Funciones experimentales",
       "profile": "Perfil",
@@ -276,8 +279,10 @@
       "dashboard": "Panel de control",
       "home": "Inicio"
     },
-    "tenantBadge": {
-      "ariaLabel": "Tenant activo {{tenant}}"
+    "tenantId": {
+      "label": "ID de inquilino",
+      "copyAriaLabel": "Copiar ID de inquilino",
+      "copied": "Copiado"
     },
     "themeToggle": {
       "ariaLabel": "Cambiar tema",
@@ -290,7 +295,7 @@
     "quickAsk": {
       "ariaLabel": "Preguntar a la IA sobre este flujo de trabajo",
       "title": "Preguntar a la IA",
-      "shortcutHint": "Abrir Quick Ask para obtener ayuda sobre el flujo de trabajo"
+      "shortcutHint": "Abrir «Consulta rápida» para obtener ayuda sobre el flujo de trabajo"
     },
     "stopwatch": {
       "untitled": "Sin título",
@@ -380,7 +385,8 @@
       "opportunity": "Nueva oportunidad",
       "project": "Agregar proyecto",
       "service": "Agregar servicio"
-    }
+    },
+    "contactFallbackName": "Contacto"
   },
   "rightSidebar": {
     "title": "Chat",
@@ -409,6 +415,7 @@
     "emptyBroadenQuery": "Pruebe una consulta más amplia.",
     "emptyRemoveFilter": "Pruebe quitar el filtro de tipo.",
     "error": "La búsqueda falló. Inténtelo de nuevo.",
+    "unnamedRequest": "Solicitud sin nombre",
     "filters": {
       "all": "Todos",
       "client": "Clientes",
@@ -725,7 +732,7 @@
         "delayAfterEnroll": "tras la inscripción",
         "delayAfterPrevious": "tras el paso anterior",
         "bodyPlaceholder": "Cuerpo (markdown, admite {{merge.fields}})",
-        "addStep": "Añadir paso",
+        "addStep": "Agregar paso",
         "unit": {
           "minutes": "minutos",
           "hours": "horas",
@@ -836,7 +843,7 @@
     "boundary": {
       "disabledTitle": "Marketing no está habilitado",
       "disabledDescription": "El módulo de marketing no está habilitado para esta cuenta.",
-      "permissionTitle": "Sin acceso a Marketing",
+      "permissionTitle": "Sin acceso a marketing",
       "permissionDescription": "No tiene permiso para ver marketing. Pida a un administrador el permiso de lectura de marketing.",
       "backToDashboard": "Ir al panel"
     }
@@ -907,7 +914,7 @@
       "openContact": "Abrir contacto",
       "openClient": "Abrir cliente",
       "newTicket": "Nuevo ticket",
-      "createContact": "Crear contacto",
+      "createContact": "Nuevo contacto",
       "dismiss": "Descartar",
       "answer": "Contestar",
       "answerFailed": "La centralita no pudo contestar la llamada",

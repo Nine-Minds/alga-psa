@@ -77,6 +77,7 @@ vi.mock('../actions/assetStatusActions', () => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush, refresh: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('next/link', () => ({
@@ -110,7 +111,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     }
     return result;
   };
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 
 vi.mock('@alga-psa/ui/components/Card', () => ({
@@ -402,7 +403,7 @@ describe('AssetForm custom asset types', () => {
       'asset-edit-field-account_name'
     )) as HTMLInputElement;
     expect(accountInput.value).toBe('Acme Prod');
-    expect(screen.getByText('Cloud Account Details')).toBeTruthy();
+    expect(screen.getByText('Cloud Account details')).toBeTruthy();
     // Built-in extension panel absent for a custom type.
     expect(document.getElementById('type-specific-details')).toBeNull();
 
@@ -453,8 +454,8 @@ describe('AssetForm custom asset types', () => {
     const { typeSelect } = await renderForm();
 
     expect(typeSelect.value).toBe('workstation');
-    expect(screen.getByText('Workstation Details')).toBeTruthy();
-    expect(screen.getByText('CPU Model')).toBeTruthy();
+    expect(screen.getByText('Workstation details')).toBeTruthy();
+    expect(screen.getByText('CPU model')).toBeTruthy();
     expect(document.getElementById('custom-type-details')).toBeNull();
     expect(screen.queryByLabelText('asset-edit-field-account_name')).toBeNull();
 
@@ -506,12 +507,12 @@ describe('AssetForm custom asset types', () => {
     mockGetAsset.mockResolvedValue(workstationAsset);
     const { typeSelect } = await renderForm();
 
-    expect(screen.getByText('Workstation Details')).toBeTruthy();
+    expect(screen.getByText('Workstation details')).toBeTruthy();
 
     await user.selectOptions(typeSelect, 'cloud_account');
 
     // Extension panel hides, schema panel shows.
-    expect(screen.queryByText('Workstation Details')).toBeNull();
+    expect(screen.queryByText('Workstation details')).toBeNull();
     expect(await screen.findByLabelText('asset-edit-field-account_name')).toBeTruthy();
 
     // Required enforcement applies to the newly selected schema.
@@ -564,8 +565,8 @@ describe('AssetForm numeric extension fields (alga0002283)', () => {
     mockGetAsset.mockResolvedValue(networkDeviceAsset);
     await renderForm();
 
-    expect(numberInputFor('Power Draw (Watts)').value).toBe('0');
-    expect(numberInputFor('Port Count').value).toBe('24');
+    expect(numberInputFor('Power draw (watts)').value).toBe('0');
+    expect(numberInputFor('Port count').value).toBe('24');
   });
 
   it('submits null for a cleared numeric input and keeps decimals for power draw', async () => {
@@ -573,14 +574,30 @@ describe('AssetForm numeric extension fields (alga0002283)', () => {
     mockGetAsset.mockResolvedValue(networkDeviceAsset);
     await renderForm();
 
-    await user.clear(numberInputFor('Port Count'));
-    fireEvent.change(numberInputFor('Power Draw (Watts)'), { target: { value: '12.5' } });
+    await user.clear(numberInputFor('Port count'));
+    fireEvent.change(numberInputFor('Power draw (watts)'), { target: { value: '12.5' } });
     await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(1));
     const [, payload] = mockUpdateAsset.mock.calls[0];
     expect(payload.network_device.port_count).toBeNull();
     expect(payload.network_device.power_draw_watts).toBe(12.5);
+  });
+
+  it('emptied CPU cores stay empty while typing and are saved as no value', async () => {
+    mockGetAsset.mockResolvedValue(workstationAsset);
+    await renderForm();
+
+    const cores = numberInputFor('CPU cores');
+    expect(cores.value).not.toBe('');
+    fireEvent.change(cores, { target: { value: '' } });
+    expect(cores.value).toBe('');
+    fireEvent.blur(cores);
+    expect(cores.value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
+
+    await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(1));
+    expect(mockUpdateAsset.mock.calls[0][1].workstation.cpu_cores).toBeNull();
   });
 
   it('a form opened on a blank-numeric workstation submits nulls, never NaN or 0', async () => {
@@ -591,7 +608,7 @@ describe('AssetForm numeric extension fields (alga0002283)', () => {
     });
     await renderForm();
 
-    expect(numberInputFor('CPU Cores').value).toBe('');
+    expect(numberInputFor('CPU cores').value).toBe('');
     await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(1));
@@ -623,7 +640,7 @@ describe('AssetForm returned update results (alga0002283)', () => {
     });
     expect(inline.textContent).toBe('Expected number, received string');
     // Rendered directly under the offending input.
-    expect(numberInputFor('Power Draw (Watts)').parentElement?.contains(inline)).toBe(true);
+    expect(numberInputFor('Power draw (watts)').parentElement?.contains(inline)).toBe(true);
 
     expect(mockToastError).toHaveBeenCalledWith('Please fix the highlighted fields before saving.');
     expect(mockToastError).not.toHaveBeenCalledWith('Failed to update asset');

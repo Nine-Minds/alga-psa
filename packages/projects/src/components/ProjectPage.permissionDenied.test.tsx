@@ -1,12 +1,12 @@
 /* @vitest-environment jsdom */
 
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ getProjectMetadata: vi.fn() }));
 vi.mock('../actions/projectActions', () => ({ getProjectMetadata: h.getProjectMetadata, updateProject: vi.fn(), getAuthorizedProjectTagSuggestions: async () => [] }));
 vi.mock('./ProjectInfo', () => ({ default: ({ project }: any) => <div data-testid="project-info">{project.project_name}</div> }));
-vi.mock('./ProjectDetail', () => ({ default: () => null }));
+vi.mock('./ProjectDetail', () => ({ default: ({ onUrlUpdate }: any) => <button onClick={() => onUrlUpdate('phase-2', 'task-1')}>open task</button> }));
 vi.mock('./TaskShareActionsContext', () => ({ TaskShareActionsProvider: ({ children }: any) => children }));
 vi.mock('./TaskSelectionContext', () => ({ TaskSelectionProvider: ({ children }: any) => children }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(), usePathname: () => '/msp/projects/p1' }));
@@ -64,5 +64,19 @@ describe('project detail metadata access state', () => {
     await act(async () => { oldRequest.resolve(metadata('Stale Project One')); });
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(screen.queryByText('Stale Project One')).toBeNull();
+  });
+});
+
+describe('the address of a project page', () => {
+  it('keeps the task filters and the way back to the project list when another task opens', async () => {
+    h.getProjectMetadata.mockResolvedValue(metadata('Project One'));
+    window.history.replaceState(null, '', '/msp/projects/p1?returnFilters=page%3D2&phaseId=phase-1&view=list&tasks.search=vpn');
+    render(<ProjectPage params={Promise.resolve({ id: 'p1' })} />);
+    fireEvent.click(await screen.findByText('open task'));
+
+    expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
+      returnFilters: 'page=2', 'tasks.search': 'vpn', phaseId: 'phase-2', taskId: 'task-1',
+    });
+    window.history.replaceState(null, '', '/');
   });
 });

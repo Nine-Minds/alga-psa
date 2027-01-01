@@ -6,6 +6,7 @@ import { Button } from "@alga-psa/ui/components/Button";
 import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { Switch } from "@alga-psa/ui/components/Switch";
 import { DataTable } from "@alga-psa/ui/components/DataTable";
+import { SettingsSection } from "@alga-psa/ui/components/SettingsSection";
 import { ColumnDefinition } from "@alga-psa/types";
 import { ChevronDown, ChevronRight, CornerDownRight, MoreVertical, Lock } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -63,6 +64,19 @@ interface NotificationRow {
 }
 
 export function NotificationCategories() {
+  const { t } = useTranslation('msp/settings');
+
+  return (
+    <SettingsSection
+      title={t('notifications.sections.categories.title', 'Notification categories')}
+      description={t('notifications.sections.categories.description', 'Manage notification categories and types')}
+    >
+      <NotificationCategoriesLoader />
+    </SettingsSection>
+  );
+}
+
+function NotificationCategoriesLoader() {
   const { t } = useTranslation('msp/settings');
   const [categories, setCategories] = useState<NotificationCategory[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -356,6 +370,7 @@ function NotificationCategoriesContent({
     {
       title: t('notifications.categoriesUi.columns.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string, record: NotificationRow) => {
         if (record.isCategory) {
           const isExpanded = expandedCategories.has(record.originalId);
@@ -402,6 +417,8 @@ function NotificationCategoriesContent({
     {
       title: t('notifications.categoriesUi.columns.description', 'Description'),
       dataIndex: 'description',
+      kind: 'longText',
+      keep: 3,
       render: (value: string | null, record: NotificationRow) => (
         <span className="text-gray-600">{(record.isCategory && record.name === 'Reports') || (!record.isCategory && record.name === 'Scheduled Report Delivery')
           ? reportText('scheduledReports.description', { defaultValue: 'Reports emailed on a cadence. Each one runs with the access of the person who set it up.' })
@@ -411,6 +428,8 @@ function NotificationCategoriesContent({
     {
       title: t('notifications.categoriesUi.columns.enabled', 'Enabled'),
       dataIndex: 'is_enabled',
+      kind: 'selection',
+      keep: 1,
       render: (value: boolean, record: NotificationRow) => {
         if (record.isCategory) {
           const category = categories.find(c => c.id === record.originalId)!;
@@ -443,8 +462,10 @@ function NotificationCategoriesContent({
       },
     },
     {
-      title: t('notifications.categoriesUi.columns.defaultForUsers', 'Default for Users'),
+      title: t('notifications.categoriesUi.columns.defaultForUsers', 'Default for users'),
       dataIndex: 'is_default_enabled',
+      kind: 'status',
+      keep: 2,
       render: (value: boolean, record: NotificationRow) => {
         if (record.isCategory) {
           const category = categories.find(c => c.id === record.originalId)!;
@@ -479,7 +500,8 @@ function NotificationCategoriesContent({
     {
       title: t('notifications.categoriesUi.columns.actions', 'Actions'),
       dataIndex: 'id',
-      width: '10%',
+      kind: 'actions',
+      keep: 'always',
       render: (value: string, record: NotificationRow) => {
         if (record.isCategory) {
           const category = categories.find(c => c.id === record.originalId)!;
@@ -562,35 +584,15 @@ function NotificationCategoriesContent({
   ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-between items-start">
-        <div>
-          <p className="text-sm text-gray-600">
-            {t('notifications.categoriesUi.help.intro', 'Control which email notification types are available and set defaults for new users.')}
-          </p>
-          <ul className="text-sm text-gray-600 mt-2 ml-4 list-disc space-y-1">
-            <li><strong>{t('notifications.categoriesUi.help.enabledLabel', 'Enabled:')}</strong> {t('notifications.categoriesUi.help.enabledDescription', 'Controls whether this notification type is active')}</li>
-            <li><strong>{t('notifications.categoriesUi.help.defaultLabel', 'Default for Users:')}</strong> {t('notifications.categoriesUi.help.defaultDescription', 'Sets whether new users have this notification enabled by default')}</li>
-          </ul>
-        </div>
-        {hasUnsavedChanges && (
-          <FormActions
-            id="notification-changes"
-            saveId="save-notification-changes"
-            mode="edit"
-            isSaving={isSaving}
-            onSave={handleSave}
-          >
-            <Button
-              id="discard-notification-changes"
-              variant="outline"
-              onClick={() => setShowDiscardDialog(true)}
-              disabled={isSaving}
-            >
-              {t('notifications.categoriesUi.actions.discardChanges', 'Discard Changes')}
-            </Button>
-          </FormActions>
-        )}
+    <>
+      <div className="text-sm text-muted-foreground">
+        <p>
+          {t('notifications.categoriesUi.help.intro', 'Control which email notification types are available and set defaults for new users.')}
+        </p>
+        <ul className="mt-fact ml-4 list-disc space-y-fact">
+          <li><strong>{t('notifications.categoriesUi.help.enabledLabel', 'Enabled:')}</strong> {t('notifications.categoriesUi.help.enabledDescription', 'Controls whether this notification type is active')}</li>
+          <li><strong>{t('notifications.categoriesUi.help.defaultLabel', 'Default for users:')}</strong> {t('notifications.categoriesUi.help.defaultDescription', 'Sets whether new users have this notification enabled by default')}</li>
+        </ul>
       </div>
 
       {hasUnsavedChanges && (
@@ -619,17 +621,36 @@ function NotificationCategoriesContent({
         }}
       />
 
+      {hasUnsavedChanges && (
+        <FormActions
+          id="notification-changes"
+          saveId="save-notification-changes"
+          mode="edit"
+          isSaving={isSaving}
+          onSave={handleSave}
+        >
+          <Button
+            id="discard-notification-changes"
+            variant="outline"
+            onClick={() => setShowDiscardDialog(true)}
+            disabled={isSaving}
+          >
+            {t('notifications.categoriesUi.actions.discardChanges', 'Discard changes')}
+          </Button>
+        </FormActions>
+      )}
+
       {/* Discard confirmation dialog */}
       <ConfirmationDialog
         id="discard-notification-changes-dialog"
         isOpen={showDiscardDialog}
         onClose={() => setShowDiscardDialog(false)}
         onConfirm={handleDiscard}
-        title={t('notifications.categoriesUi.discardDialog.title', 'Discard Changes?')}
+        title={t('notifications.categoriesUi.discardDialog.title', 'Discard changes?')}
         message={t('notifications.categoriesUi.discardDialog.message', 'Are you sure you want to discard all unsaved changes? This action cannot be undone.')}
-        confirmLabel={t('notifications.categoriesUi.actions.discardChanges', 'Discard Changes')}
+        confirmLabel={t('notifications.categoriesUi.actions.discardChanges', 'Discard changes')}
         cancelLabel={t('notifications.categoriesUi.actions.cancel', 'Cancel')}
       />
-    </div>
+    </>
   );
 }

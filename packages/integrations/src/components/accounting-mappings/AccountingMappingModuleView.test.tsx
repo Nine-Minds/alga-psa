@@ -88,7 +88,9 @@ describe('AccountingMappingModuleView external label rendering', () => {
     });
     render(<AccountingMappingModuleView module={buildModule({ algaEntityType: 'payment_term' })} context={context} />);
     expect(await screen.findByText('Old terms (Archived)')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Add Tax Code Mapping' }));
+    const addButton = screen.getByRole('button', { name: 'Add Tax Code Mapping' });
+    expect(addButton.querySelector('svg.lucide-plus')).toBeInTheDocument();
+    fireEvent.click(addButton);
     fireEvent.click(await screen.findByText('Select Alga Tax Region...'));
     expect(await screen.findByText('Other terms (Archived)')).toBeInTheDocument();
   });
@@ -345,7 +347,7 @@ describe('AccountingMappingModuleView metadata handling on save', () => {
 
     const editItem = await screen.findByRole('menuitem', { name: /^Edit$/i });
     fireEvent.click(editItem);
-    return screen.findByRole('button', { name: /Save Mapping/i });
+    return screen.findByRole('button', { name: /Save mapping/i });
   }
 
   it('clears metadata when the JSON editor is emptied', async () => {

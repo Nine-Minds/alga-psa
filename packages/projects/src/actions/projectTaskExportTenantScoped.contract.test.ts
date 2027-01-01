@@ -12,7 +12,9 @@ describe('project task export tenant-scoped query contract', () => {
     expect(source).toContain("tenantScopedTable(trx, 'project_status_mappings as psm', tenant)");
     expect(source).toContain("tenantScopedTable(trx, 'priorities', tenant)");
     expect(source).toContain("tenantScopedTable(trx, 'custom_task_types', tenant)");
-    expect(source).toContain("tenantScopedTable(trx, 'project_tasks', tenant)");
+    // Task and phase rows come from the masked loaders, which scope by tenant themselves.
+    expect(source).toContain('loadAuthorizedProjectTasks(trx, tenant, projectId');
+    expect(source).toContain('loadAuthorizedProjectPhases(trx, tenant, projectId');
     expect(source).toContain("tenantScopedTable(trx, 'task_checklist_items', tenant)");
     expect(source).toContain("tenantDb(trx, tenant).table('standard_task_types')");
     expect(source).not.toContain("trx('standard_task_types')");
@@ -25,6 +27,7 @@ describe('project task export tenant-scoped query contract', () => {
   });
 });
 
+const redactedFields = vi.hoisted(() => ({ current: [] as string[] }));
 const tableRows = vi.hoisted(() => ({ current: {} as Record<string, any[]> }));
 
 /** Chainable thenable stub that resolves the rows configured for its table. */
@@ -69,26 +72,22 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   actionError: (message: string) => ({ error: message }),
   permissionError: (message: string) => ({ error: message }),
 }));
-// The export gates on record-level project read authorization before it touches tasks.
-vi.mock('../models/project', () => ({
-  default: { getById: vi.fn(async () => ({ project_id: 'project-1' })) },
+// The export reads the project and its rows through the masked loaders.
+vi.mock('../lib/projectReadProjection', () => ({
+  loadAuthorizedProjectProjections: async () => [{ redactedFields: redactedFields.current }],
 }));
-vi.mock('@alga-psa/authorization/kernel', () => ({
-  BuiltinAuthorizationKernelProvider: class {},
-  BundleAuthorizationKernelProvider: class {
-    constructor(_options: unknown) {}
-  },
-  RequestLocalAuthorizationCache: class {},
-  createAuthorizationKernel: () => ({ authorizeResource: async () => ({ allowed: true }) }),
+vi.mock('../lib/projectTaskReadProjection', () => ({
+  loadAuthorizedProjectTasks: async () => tableRows.current.project_tasks ?? [],
 }));
-vi.mock('@alga-psa/authorization/bundles/service', () => ({
-  resolveBundleNarrowingRulesForEvaluation: async () => [],
+vi.mock('../lib/projectPhaseReadProjection', () => ({
+  loadAuthorizedProjectPhases: async () => tableRows.current.project_phases ?? [],
 }));
 
 import { exportProjectTasksToCSV } from './projectTaskExportActions';
 
 describe('project task export duration units', () => {
   beforeEach(() => {
+    redactedFields.current = [];
     tableRows.current = {
       project_phases: [{ phase_id: 'phase-1', phase_name: 'Planning' }],
       project_tasks: [
@@ -135,6 +134,23 @@ describe('project task export duration units', () => {
 
     expect(values[headers.indexOf('Estimated Hours')]).toBe('16');
     expect(values[headers.indexOf('Actual Hours')]).toBe('1.5');
+  });
+
+  it('omits exported description text when the rich representation is redacted', async () => {
+    tableRows.current.project_tasks[0].description = 'Private markdown';
+    tableRows.current.project_tasks[0].description_rich_text = 'Private rich description';
+    const exportDescriptions = () => exportProjectTasksToCSV('project-1', ['phase-1'], ['task_name', 'description']);
+
+    expect(await exportDescriptions()).toEqual({ csv: 'Task Name,Description\nGather Requirements,Private rich description', count: 1 });
+
+    redactedFields.current = ['fields.project_tasks.description_rich_text'];
+    expect(await exportDescriptions()).toEqual({ csv: 'Task Name,Description\nGather Requirements,', count: 1 });
+  });
+
+  it('masks hidden task names while exporting visible task hours', async () => {
+    redactedFields.current = ['project_tasks.task_name'];
+    expect(await exportProjectTasksToCSV('project-1', ['phase-1'], ['task_name', 'estimated_hours']))
+      .toEqual({ csv: 'Task Name,Estimated Hours\n,16', count: 1 });
   });
 
   it('writes the task start date next to its due date', async () => {

@@ -155,7 +155,8 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
     const relevanceColumn: ColumnDefinition<RowWithScore<TRow>> = {
       title: t('smartSearch.relevanceColumn', 'Match'),
       dataIndex: 'smart_search_score',
-      width: '72px',
+      keep: 'always',
+      kind: 'number',
       sortable: false,
       render: (value: unknown, record: RowWithScore<TRow>) => {
         const bucket = record.smart_search_bucket;
@@ -244,7 +245,7 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
     const collapsed = bucket === 'unlikely' && !showUnlikely;
     return (
       <section key={bucket} {...withDataAutomationId({ id: `${id}-smart-search-${bucket}` })} className="space-y-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {bucket === 'unlikely' ? (
             <Button
               id={`${id}-smart-search-show-unlikely`}
@@ -264,7 +265,7 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
           </span>
         </div>
         {collapsed ? null : rows.length === 0 ? (
-          <p className="px-2 py-3 text-sm text-[rgb(var(--color-text-500))]">
+          <p className="px-2 py-list-row text-sm text-[rgb(var(--color-text-500))]">
             {isRunning ? t('smartSearch.emptyBucketRunning', 'None yet') : t('smartSearch.emptyBucket', 'None')}
           </p>
         ) : (
@@ -275,9 +276,9 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
   };
 
   return (
-    <div {...withDataAutomationId({ id: `${id}-smart-search` })} className="space-y-4">
+    <div {...withDataAutomationId({ id: `${id}-smart-search` })} className="space-y-block">
       <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-toolbar">
           <Sparkles className="h-4 w-4 text-[rgb(var(--color-primary-500))]" />
           <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
             {isRunning
@@ -331,7 +332,12 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
                 ? t('smartSearch.notConfigured', 'Smart search is not configured on this server')
                 : state.error.code === 'ADD_ON_REQUIRED'
                   ? t('smartSearch.addOnRequired', 'Smart search requires the AI Assistant add-on')
-                  : state.error.message}
+                  : state.error.code === 'INTERNAL_ERROR'
+                    ? t('smartSearch.failed', 'Smart search failed')
+                    : state.error.code === 'STREAM_ENDED_EARLY'
+                      ? t('smartSearch.endedEarly', 'The search ended before everything was scored')
+                      : state.error.message ??
+                        t('smartSearch.interrupted', 'The connection closed before the search finished')}
             </AlertDescription>
           </Alert>
         )}
@@ -349,7 +355,7 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
 
       {unscoredWithIds.length > 0 && (
         <section {...withDataAutomationId({ id: `${id}-smart-search-unscored` })} className="space-y-2">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <h3 className="text-sm font-semibold text-[rgb(var(--color-text-700))]">
               {t('smartSearch.unscored', 'Could not be scored')}
             </h3>

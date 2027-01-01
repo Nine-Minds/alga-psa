@@ -5,7 +5,7 @@ export interface FilterableTask {
   task_id: string;
   phase_id?: string | null;
   wbs_code?: string | null;
-  task_name: string;
+  task_name?: string | null;
   description?: string | null;
   description_rich_text?: string | null;
   priority_id?: string | null;
@@ -62,13 +62,14 @@ const matchesSearch = (task: FilterableTask, criteria: TaskFilterCriteria, ctx?:
   const { searchCaseSensitive, searchWholeWord } = criteria;
   const query = searchCaseSensitive ? searchQuery : searchQuery.toLowerCase();
   const descText = descriptionTextOf(task, ctx);
+  const name = task.task_name ?? '';
 
   if (searchWholeWord) {
     const wordRegex = new RegExp(`\\b${escapeForRegExp(query)}\\b`, searchCaseSensitive ? '' : 'i');
-    return wordRegex.test(task.task_name) || wordRegex.test(descText);
+    return wordRegex.test(name) || wordRegex.test(descText);
   }
 
-  const taskName = searchCaseSensitive ? task.task_name : task.task_name.toLowerCase();
+  const taskName = searchCaseSensitive ? name : name.toLowerCase();
   const taskDescription = searchCaseSensitive ? descText : descText.toLowerCase();
   return taskName.includes(query) || taskDescription.includes(query);
 };

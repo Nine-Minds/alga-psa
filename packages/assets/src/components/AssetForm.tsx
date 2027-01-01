@@ -18,6 +18,10 @@ import type {
 } from '@alga-psa/types';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -40,7 +44,6 @@ import {
 } from '../actions/assetActionErrors';
 import { formatClientLocation } from '../lib/formatClientLocation';
 import { minorUnitsToInputValue, parseMoneyToMinorUnits } from '../lib/money';
-import { parseNumberInput } from '../lib/numberInput';
 import { calendarDateToLocalDate } from '../lib/calendarDate';
 import { matchAssetCacheKeys } from '../lib/assetCacheKeys';
 import { retainReadableAssetUpdateFields } from '../lib/assetFormPayload';
@@ -50,7 +53,7 @@ import { buildAssetTypeOptions, useAssetTypeRegistry } from './shared/useAssetTy
 import { buildAssetStatusOptions, useAssetStatusRegistry } from './shared/useAssetStatusOptions';
 import { CustomTypeFieldsPanel } from './shared/CustomTypeFieldsPanel';
 import { AssetSpecSelect } from '@alga-psa/ui/components/BuiltinAssetSpecFields';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { RecordHeading } from '@alga-psa/ui/components/RecordPage';
 import {
   getClientBillingProfilesForAssets,
   getClientContactsForAssets,
@@ -64,6 +67,7 @@ import { Monitor, Network, Server, Smartphone, Printer as PrinterIcon, Router, S
 import { useRegisterUIComponent } from '@alga-psa/ui/ui-reflection/useRegisterUIComponent';
 import { useClientDrawer } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import BackNav from '@alga-psa/ui/components/BackNav';
 
 interface AssetFormProps {
   assetId?: string;
@@ -80,9 +84,9 @@ interface AssetFormProps {
    */
   onCancel?: () => void;
   /**
-   * The edit drawer pins Save and Cancel in its own footer, so the form drops
-   * its trailing action row and reports its saving state through
-   * `onSavingChange` instead.
+   * The edit drawer names the form in its title bar and pins Save and Cancel in
+   * its own footer, so the form drops its heading row and its trailing action
+   * row, and reports its saving state through `onSavingChange` instead.
    */
   hideActions?: boolean;
   onSavingChange?: (saving: boolean) => void;
@@ -145,7 +149,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   // FR-F4: only offered when the client actually has a choice to make.
   const [billingProfiles, setBillingProfiles] = useState<Array<{ billing_profile_id: string; name: string }>>([]);
   // Purchase cost is stored in minor units but typed as a decimal amount.
-  const [purchaseCostInput, setPurchaseCostInput] = useState('');
+  const [purchaseCostInput, setPurchaseCostInput] = useState<number | undefined>();
   const [automaticTag, setAutomaticTag] = useState(createMode);
   const [tagPreview, setTagPreview] = useState<string | null>(null);
   const [addAnother, setAddAnother] = useState(false);
@@ -160,7 +164,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   useRegisterUIComponent({
     id: 'asset-edit-form',
     type: 'form',
-    label: t('assetForm.heading', { defaultValue: 'Edit Asset' }),
+    label: t('assetForm.heading', { defaultValue: 'Edit asset' }),
     disabled: saving
   });
   // The drawer's pinned footer owns the Save button, so it has to know when
@@ -321,7 +325,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           } : undefined
         });
         setCustomLocation(data.location || '');
-        setPurchaseCostInput(minorUnitsToInputValue(data.purchase_cost));
+        setPurchaseCostInput(textToNumber(minorUnitsToInputValue(data.purchase_cost)));
         setSelectedLocationId(data.location_id ?? (data.location ? 'custom' : ''));
         setCustomAttributes(
           data.attributes && typeof data.attributes === 'object' && !Array.isArray(data.attributes)
@@ -858,48 +862,48 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
     if (!formData.workstation) return null;
 
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-field gap-y-field">
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.osType', { defaultValue: 'OS Type' })}
+            {t('assetForm.fields.osType', { defaultValue: 'OS type' })}
           </label>
           <AssetSpecSelect
             id="asset-workstation-os-type"
             value={formData.workstation.os_type || ''}
             onValueChange={(value) => handleTypeSpecificChange('workstation', 'os_type', value)}
             optionGroup="os"
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.osVersion', { defaultValue: 'OS Version' })}
+            {t('assetForm.fields.osVersion', { defaultValue: 'OS version' })}
           </label>
           <Input
             value={formData.workstation.os_version || ''}
             onChange={(e) => handleTypeSpecificChange('workstation', 'os_version', e.target.value)}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.cpuModel', { defaultValue: 'CPU Model' })}
+            {t('assetForm.fields.cpuModel', { defaultValue: 'CPU model' })}
           </label>
           <Input
             value={formData.workstation.cpu_model || ''}
             onChange={(e) => handleTypeSpecificChange('workstation', 'cpu_model', e.target.value)}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.cpuCores', { defaultValue: 'CPU Cores' })}
+            {t('assetForm.fields.cpuCores', { defaultValue: 'CPU cores' })}
           </label>
-          <Input
-            type="number"
-            value={formData.workstation.cpu_cores ?? ''}
-            onChange={(e) => handleTypeSpecificChange('workstation', 'cpu_cores', parseNumberInput(e.target.value, { integer: true }))}
-            className="mt-1"
+          <NumericInput
+            className="mt-label"
+            maxDecimals={0}
+            value={formData.workstation.cpu_cores}
+            onChange={(value) => handleTypeSpecificChange('workstation', 'cpu_cores', value ?? null)}
           />
           {renderFieldError('workstation.cpu_cores')}
         </div>
@@ -907,46 +911,46 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('assetForm.fields.ramGb', { defaultValue: 'RAM (GB)' })}
           </label>
-          <Input
-            type="number"
-            value={formData.workstation.ram_gb ?? ''}
-            onChange={(e) => handleTypeSpecificChange('workstation', 'ram_gb', parseNumberInput(e.target.value, { integer: true }))}
-            className="mt-1"
+          <NumericInput
+            className="mt-label"
+            maxDecimals={0}
+            value={formData.workstation.ram_gb}
+            onChange={(value) => handleTypeSpecificChange('workstation', 'ram_gb', value ?? null)}
           />
           {renderFieldError('workstation.ram_gb')}
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.storageType', { defaultValue: 'Storage Type' })}
+            {t('assetForm.fields.storageType', { defaultValue: 'Storage type' })}
           </label>
           <AssetSpecSelect
             id="asset-workstation-storage-type"
             value={formData.workstation.storage_type || ''}
             onValueChange={(value) => handleTypeSpecificChange('workstation', 'storage_type', value)}
             optionGroup="storage"
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.storageCapacityGb', { defaultValue: 'Storage Capacity (GB)' })}
+            {t('assetForm.fields.storageCapacityGb', { defaultValue: 'Storage capacity (GB)' })}
           </label>
-          <Input
-            type="number"
-            value={formData.workstation.storage_capacity_gb ?? ''}
-            onChange={(e) => handleTypeSpecificChange('workstation', 'storage_capacity_gb', parseNumberInput(e.target.value, { integer: true }))}
-            className="mt-1"
+          <NumericInput
+            className="mt-label"
+            maxDecimals={0}
+            value={formData.workstation.storage_capacity_gb}
+            onChange={(value) => handleTypeSpecificChange('workstation', 'storage_capacity_gb', value ?? null)}
           />
           {renderFieldError('workstation.storage_capacity_gb')}
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.gpuModel', { defaultValue: 'GPU Model' })}
+            {t('assetForm.fields.gpuModel', { defaultValue: 'GPU model' })}
           </label>
           <Input
             value={formData.workstation.gpu_model || ''}
             onChange={(e) => handleTypeSpecificChange('workstation', 'gpu_model', e.target.value)}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
       </div>
@@ -958,17 +962,17 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
     if (!formData.network_device) return null;
 
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-field gap-y-field">
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.deviceType', { defaultValue: 'Device Type' })}
+            {t('assetForm.fields.deviceType', { defaultValue: 'Device type' })}
           </label>
           <AssetSpecSelect
             id="asset-network-device-type"
             value={formData.network_device.device_type || ''}
             onValueChange={(value) => handleTypeSpecificChange('network_device', 'device_type', value)}
             optionGroup="network"
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
@@ -978,41 +982,39 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <Input
             value={formData.network_device.management_ip || ''}
             onChange={(e) => handleTypeSpecificChange('network_device', 'management_ip', e.target.value)}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.portCount', { defaultValue: 'Port Count' })}
+            {t('assetForm.fields.portCount', { defaultValue: 'Port count' })}
           </label>
-          <Input
-            type="number"
-            value={formData.network_device.port_count ?? ''}
-            onChange={(e) => handleTypeSpecificChange('network_device', 'port_count', parseNumberInput(e.target.value, { integer: true }))}
-            className="mt-1"
+          <NumericInput
+            className="mt-label"
+            maxDecimals={0}
+            value={formData.network_device.port_count}
+            onChange={(value) => handleTypeSpecificChange('network_device', 'port_count', value ?? null)}
           />
           {renderFieldError('network_device.port_count')}
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.firmwareVersion', { defaultValue: 'Firmware Version' })}
+            {t('assetForm.fields.firmwareVersion', { defaultValue: 'Firmware version' })}
           </label>
           <Input
             value={formData.network_device.firmware_version || ''}
             onChange={(e) => handleTypeSpecificChange('network_device', 'firmware_version', e.target.value)}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.powerDrawWatts', { defaultValue: 'Power Draw (Watts)' })}
+            {t('assetForm.fields.powerDrawWatts', { defaultValue: 'Power draw (watts)' })}
           </label>
-          <Input
-            type="number"
-            step="0.01"
-            value={formData.network_device.power_draw_watts ?? ''}
-            onChange={(e) => handleTypeSpecificChange('network_device', 'power_draw_watts', parseNumberInput(e.target.value, { integer: false }))}
-            className="mt-1"
+          <NumericInput
+            className="mt-label"
+            value={formData.network_device.power_draw_watts}
+            onChange={(value) => handleTypeSpecificChange('network_device', 'power_draw_watts', value ?? null)}
           />
           {renderFieldError('network_device.power_draw_watts')}
         </div>
@@ -1033,48 +1035,48 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
     if (!formData.server) return null;
 
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-field gap-y-field">
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.osType', { defaultValue: 'OS Type' })}
+            {t('assetForm.fields.osType', { defaultValue: 'OS type' })}
           </label>
           <AssetSpecSelect
             id="asset-server-os-type"
             value={formData.server.os_type || ''}
             onValueChange={(value) => handleTypeSpecificChange('server', 'os_type', value)}
             optionGroup="os"
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.osVersion', { defaultValue: 'OS Version' })}
+            {t('assetForm.fields.osVersion', { defaultValue: 'OS version' })}
           </label>
           <Input
             value={formData.server.os_version || ''}
             onChange={(e) => handleTypeSpecificChange('server', 'os_version', e.target.value)}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.cpuModel', { defaultValue: 'CPU Model' })}
+            {t('assetForm.fields.cpuModel', { defaultValue: 'CPU model' })}
           </label>
           <Input
             value={formData.server.cpu_model || ''}
             onChange={(e) => handleTypeSpecificChange('server', 'cpu_model', e.target.value)}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.cpuCores', { defaultValue: 'CPU Cores' })}
+            {t('assetForm.fields.cpuCores', { defaultValue: 'CPU cores' })}
           </label>
-          <Input
-            type="number"
-            value={formData.server.cpu_cores ?? ''}
-            onChange={(e) => handleTypeSpecificChange('server', 'cpu_cores', parseNumberInput(e.target.value, { integer: true }))}
-            className="mt-1"
+          <NumericInput
+            className="mt-label"
+            maxDecimals={0}
+            value={formData.server.cpu_cores}
+            onChange={(value) => handleTypeSpecificChange('server', 'cpu_cores', value ?? null)}
           />
           {renderFieldError('server.cpu_cores')}
         </div>
@@ -1082,11 +1084,11 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('assetForm.fields.ramGb', { defaultValue: 'RAM (GB)' })}
           </label>
-          <Input
-            type="number"
-            value={formData.server.ram_gb ?? ''}
-            onChange={(e) => handleTypeSpecificChange('server', 'ram_gb', parseNumberInput(e.target.value, { integer: true }))}
-            className="mt-1"
+          <NumericInput
+            className="mt-label"
+            maxDecimals={0}
+            value={formData.server.ram_gb}
+            onChange={(value) => handleTypeSpecificChange('server', 'ram_gb', value ?? null)}
           />
           {renderFieldError('server.ram_gb')}
         </div>
@@ -1097,23 +1099,23 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <Input
             value={formData.server.primary_ip || ''}
             onChange={(e) => handleTypeSpecificChange('server', 'primary_ip', e.target.value)}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.raidConfig', { defaultValue: 'RAID Config' })}
+            {t('assetForm.fields.raidConfig', { defaultValue: 'RAID config' })}
           </label>
           <Input
             value={formData.server.raid_config || ''}
             onChange={(e) => handleTypeSpecificChange('server', 'raid_config', e.target.value)}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div className="flex items-center">
           <Checkbox
             id="is-virtual"
-            label={t('assetForm.fields.virtualMachine', { defaultValue: 'Virtual Machine' })}
+            label={t('assetForm.fields.virtualMachine', { defaultValue: 'Virtual machine' })}
             checked={formData.server.is_virtual || false}
             onChange={(e) => handleTypeSpecificChange('server', 'is_virtual', (e.target as HTMLInputElement).checked)}
           />
@@ -1126,7 +1128,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
             <Input
               value={formData.server.hypervisor || ''}
               onChange={(e) => handleTypeSpecificChange('server', 'hypervisor', e.target.value)}
-              className="mt-1"
+              className="mt-label"
             />
           </div>
         )}
@@ -1139,27 +1141,27 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
     if (!formData.mobile_device) return null;
 
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-field gap-y-field">
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.osType', { defaultValue: 'OS Type' })}
+            {t('assetForm.fields.osType', { defaultValue: 'OS type' })}
           </label>
           <AssetSpecSelect
             id="asset-mobile-os-type"
             value={formData.mobile_device.os_type || ''}
             onValueChange={(value) => handleTypeSpecificChange('mobile_device', 'os_type', value)}
             optionGroup="mobileOs"
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.osVersion', { defaultValue: 'OS Version' })}
+            {t('assetForm.fields.osVersion', { defaultValue: 'OS version' })}
           </label>
           <Input
             value={formData.mobile_device.os_version || ''}
             onChange={(e) => handleTypeSpecificChange('mobile_device', 'os_version', e.target.value)}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
@@ -1169,7 +1171,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <Input
             value={formData.mobile_device.model || ''}
             onChange={(e) => handleTypeSpecificChange('mobile_device', 'model', e.target.value)}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
@@ -1179,17 +1181,17 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <Input
             value={formData.mobile_device.imei || ''}
             onChange={(e) => handleTypeSpecificChange('mobile_device', 'imei', e.target.value)}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.phoneNumber', { defaultValue: 'Phone Number' })}
+            {t('assetForm.fields.phoneNumber', { defaultValue: 'Phone number' })}
           </label>
           <Input
             value={formData.mobile_device.phone_number || ''}
             onChange={(e) => handleTypeSpecificChange('mobile_device', 'phone_number', e.target.value)}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
@@ -1199,14 +1201,14 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <Input
             value={formData.mobile_device.carrier || ''}
             onChange={(e) => handleTypeSpecificChange('mobile_device', 'carrier', e.target.value)}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div className="flex items-center">
           <Checkbox
             id="is-supervised"
             label={t('assetForm.fields.supervisedDevice', {
-              defaultValue: 'Supervised Device'
+              defaultValue: 'Supervised device'
             })}
             checked={formData.mobile_device.is_supervised || false}
             onChange={(e) => handleTypeSpecificChange('mobile_device', 'is_supervised', (e.target as HTMLInputElement).checked)}
@@ -1221,7 +1223,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
     if (!formData.printer) return null;
 
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-field gap-y-field">
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('assetForm.fields.model', { defaultValue: 'Model' })}
@@ -1229,49 +1231,49 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <Input
             value={formData.printer.model || ''}
             onChange={(e) => handleTypeSpecificChange('printer', 'model', e.target.value)}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.ipAddress', { defaultValue: 'IP Address' })}
+            {t('assetForm.fields.ipAddress', { defaultValue: 'IP address' })}
           </label>
           <Input
             value={formData.printer.ip_address || ''}
             onChange={(e) => handleTypeSpecificChange('printer', 'ip_address', e.target.value)}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('assetForm.fields.monthlyDutyCycle', {
-              defaultValue: 'Monthly Duty Cycle'
+              defaultValue: 'Monthly duty cycle'
             })}
           </label>
-          <Input
-            type="number"
-            value={formData.printer.monthly_duty_cycle ?? ''}
-            onChange={(e) => handleTypeSpecificChange('printer', 'monthly_duty_cycle', parseNumberInput(e.target.value, { integer: true }))}
-            className="mt-1"
+          <NumericInput
+            className="mt-label"
+            maxDecimals={0}
+            value={formData.printer.monthly_duty_cycle}
+            onChange={(value) => handleTypeSpecificChange('printer', 'monthly_duty_cycle', value ?? null)}
           />
           {renderFieldError('printer.monthly_duty_cycle')}
         </div>
-        <div className="flex items-center space-x-6">
+        <div className="flex items-center space-x-field">
           <Checkbox
             id="is-network-printer"
-            label={t('assetForm.fields.networkPrinter', { defaultValue: 'Network Printer' })}
+            label={t('assetForm.fields.networkPrinter', { defaultValue: 'Network printer' })}
             checked={formData.printer.is_network_printer || false}
             onChange={(e) => handleTypeSpecificChange('printer', 'is_network_printer', (e.target as HTMLInputElement).checked)}
           />
           <Checkbox
             id="supports-color"
-            label={t('assetForm.fields.colorSupport', { defaultValue: 'Color Support' })}
+            label={t('assetForm.fields.colorSupport', { defaultValue: 'Color support' })}
             checked={formData.printer.supports_color || false}
             onChange={(e) => handleTypeSpecificChange('printer', 'supports_color', (e.target as HTMLInputElement).checked)}
           />
           <Checkbox
             id="supports-duplex"
-            label={t('assetForm.fields.duplexSupport', { defaultValue: 'Duplex Support' })}
+            label={t('assetForm.fields.duplexSupport', { defaultValue: 'Duplex support' })}
             checked={formData.printer.supports_duplex || false}
             onChange={(e) => handleTypeSpecificChange('printer', 'supports_duplex', (e.target as HTMLInputElement).checked)}
           />
@@ -1342,7 +1344,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         // left with one active profile the select disappears, and sending the
         // stored id anyway made the asset unsaveable for good.
         billing_profile_id: billingProfileSelectable ? formData.billing_profile_id || null : null,
-        purchase_cost: parseMoneyToMinorUnits(purchaseCostInput),
+        purchase_cost: parseMoneyToMinorUnits(numberToText(purchaseCostInput)),
         order_number: formData.order_number?.trim() || null,
         // F309/F310: submit only schema-declared keys — the server merges into
         // assets.attributes so sibling namespaces (e.g. hudu_fields) survive.
@@ -1495,7 +1497,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         if (addAnother) {
           setFormData((current) => ({ ...current, name: '', asset_tag: '', serial_number: '', manufacturer: '', model: '' }));
           setCustomAttributes({});
-          setPurchaseCostInput('');
+          setPurchaseCostInput(undefined);
           setAutomaticTag(true);
           setPreviewRevision((revision) => revision + 1);
           setSaveError(null);
@@ -1548,7 +1550,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   if (loading) {
     return (
         <div id="asset-form-loading" className="flex min-h-[400px] items-center justify-center">
-          <div className="flex items-center gap-2 rounded-lg border border-dashed border-[rgb(var(--color-border-200))] px-4 py-2 text-sm text-[rgb(var(--color-text-500))]">
+          <div className="flex items-center gap-toolbar rounded-lg border border-dashed border-[rgb(var(--color-border-200))] px-tile-x py-2 text-sm text-[rgb(var(--color-text-500))]">
             <Spinner size="sm" className="text-primary-500" />
             {t('assetForm.loading.assetDetails', { defaultValue: 'Loading asset details...' })}
           </div>
@@ -1567,9 +1569,14 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   }
 
   return (
-    <div id="asset-form-container" className="space-y-4">
-      {!createMode && (
-        <PageHeader id="asset-form-header" title={t('assetForm.heading', { defaultValue: 'Edit Asset' })} />
+    <div id="asset-form-container">
+      {!createMode && !hideActions && (
+        <RecordHeading
+          id="asset-form-header"
+          back={<BackNav id="asset-form-back" href={`/msp/assets/${asset.asset_id}`} backTo="asset" />}
+          title={asset.name}
+          subtitle={t('assetForm.heading', { defaultValue: 'Edit asset' })}
+        />
       )}
 
       <form
@@ -1577,26 +1584,26 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         onSubmit={(event) => {
           void handleSubmit(event);
         }}
-        className="space-y-4"
+        className="space-y-field"
       >
-        <Card id="basic-info-section" className="p-4 border border-[rgb(var(--color-border-200))] space-y-4">
+        <Card id="basic-info-section" className="p-card border border-[rgb(var(--color-border-200))] space-y-field">
           <div id="asset-type-icon" className="flex flex-col items-center">
             {getAssetTypeIcon()}
             <span className="text-xl font-medium text-[rgb(var(--color-text-900))]">
               {t('assetForm.sections.basicInformation', {
-                defaultValue: 'Basic Information'
+                defaultValue: 'Basic information'
               })}
             </span>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
               <span className="text-lg font-medium text-[rgb(var(--color-text-900))]">
                 {t('assetForm.sections.clientAndLocation', {
-                  defaultValue: 'Client & Location'
+                  defaultValue: 'Client & location'
                 })}
               </span>
-              <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+              <div className="mt-field grid grid-cols-1 md:grid-cols-2 gap-x-field gap-y-field">
                 <div>
                   <label htmlFor="asset-client-select" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
                     {t('assetForm.fields.client', { defaultValue: 'Client' })}
@@ -1624,7 +1631,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                         : t('assetForm.placeholders.selectClient', { defaultValue: 'Select client' })
                     }
                     disabled={saving || isMspOwned}
-                    className="mt-1"
+                    className="mt-label"
                   />
                   {isMspOwned && tenantOwnClientError && (
                     <Alert id="asset-msp-client-error" variant="destructive" className="mt-2" role="alert">
@@ -1644,7 +1651,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     </p>
                   )}
                   {formData.client_id && (
-                    <div className="mt-2 text-sm text-[rgb(var(--color-text-600))] flex flex-wrap items-center gap-2">
+                    <div className="mt-head text-sm text-[rgb(var(--color-text-600))] flex flex-wrap items-center gap-toolbar">
                       <MapPin className="h-4 w-4 text-primary-500" />
                       <button
                         type="button"
@@ -1660,7 +1667,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
                 <div>
                   <label htmlFor="asset-location-select" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-                    {t('assetForm.fields.primaryLocation', { defaultValue: 'Primary Location' })}
+                    {t('assetForm.fields.primaryLocation', { defaultValue: 'Primary location' })}
                   </label>
                   <CustomSelect
                     id="asset-location-select"
@@ -1675,20 +1682,20 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                         defaultValue: 'Select a client first'
                       })}
                     disabled={!formData.client_id || locationsLoading}
-                    className="mt-1"
+                    className="mt-label"
                   />
                   {locationsLoading && (
-                    <p className="mt-2 text-sm text-[rgb(var(--color-text-600))]">
+                    <p className="mt-help text-sm text-[rgb(var(--color-text-600))]">
                       {t('assetForm.placeholders.loadingLocations', {
                         defaultValue: 'Loading locations…'
                       })}
                     </p>
                   )}
                   {locationsError && (
-                    <p className="mt-2 text-sm text-red-600">{locationsError}</p>
+                    <p className="mt-fact text-sm text-red-600">{locationsError}</p>
                   )}
                   {!locationsLoading && formData.client_id && clientLocations.length === 0 && !locationsError && (
-                    <Alert variant="info" className="mt-2">
+                    <Alert variant="info" className="mt-head">
                       <AlertDescription>
                         {t('assetForm.alerts.noLocationsSaved', {
                           defaultValue: 'This client doesn’t have any saved locations yet. Use custom entry or create one from the client record.'
@@ -1699,7 +1706,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                   {selectedLocationId === 'custom' && (
                     <Input
                       id="custom-location-input"
-                      className="mt-3"
+                      className="mt-block"
                       value={customLocation}
                       onChange={(e) => handleCustomLocationChange(e.target.value)}
                       placeholder={t('assetForm.placeholders.customLocation', {
@@ -1773,9 +1780,9 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                       buttonWidth="full"
                     />
                     {contactsError && (
-                      <p className="mt-2 text-sm text-red-600">{contactsError}</p>
+                      <p className="mt-help text-sm text-red-600">{contactsError}</p>
                     )}
-                    <p className="mt-2 text-sm text-[rgb(var(--color-text-600))]">
+                    <p className="mt-fact text-sm text-[rgb(var(--color-text-600))]">
                       {t('assetForm.help.assignedTo', {
                         defaultValue: 'In the client portal, people with limited visibility see this device only if it is assigned to them or to someone who reports to them.'
                       })}
@@ -1785,11 +1792,11 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
               </div>
             </div>
 
-            <div className="border-t border-[rgb(var(--color-border-200))] pt-6">
+            <div className="border-t border-[rgb(var(--color-border-200))] pt-field">
               <span className="text-lg font-medium text-[rgb(var(--color-text-900))]">
-                {t('assetForm.sections.assetBasics', { defaultValue: 'Asset Basics' })}
+                {t('assetForm.sections.assetBasics', { defaultValue: 'Asset basics' })}
               </span>
-              <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+              <div className="mt-field grid grid-cols-1 md:grid-cols-2 gap-x-field gap-y-field">
                 <div className="md:col-span-2">
                   <label htmlFor="name" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
                     {t('assetForm.fields.name', { defaultValue: 'Name' })}
@@ -1800,36 +1807,36 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     value={formData.name}
                     onChange={handleInputChange}
                     required
-                    className="mt-1"
+                    className="mt-label"
                   />
                 </div>
                 <div>
                   <label htmlFor="asset_tag" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-                    {t('assetForm.fields.assetTag', { defaultValue: 'Asset Tag' })}
+                    {t('assetForm.fields.assetTag', { defaultValue: 'Asset tag' })}
                   </label>
-                  {createMode && <div className="mb-2"><Checkbox id="asset-auto-number" label={t('assetForm.create.autoTag', { defaultValue: 'Assign next automatic tag' })} checked={automaticTag} onChange={(event) => setAutomaticTag(event.target.checked)} /></div>}
+                  {createMode && <div className="mb-field"><Checkbox id="asset-auto-number" label={t('assetForm.create.autoTag', { defaultValue: 'Assign next automatic tag' })} checked={automaticTag} onChange={(event) => setAutomaticTag(event.target.checked)} /></div>}
                   {createMode && automaticTag
-                    ? <p id="asset-number-preview" className="mb-2 text-sm text-[rgb(var(--color-text-600))]">{t('assetForm.create.preview', { defaultValue: 'Next tag preview: {{tag}} (preview does not reserve a number)', tag: tagPreview ?? t('assetForm.create.selectClient', { defaultValue: 'Select a client to preview' }) })}</p>
+                    ? <p id="asset-number-preview" className="mb-head text-sm text-[rgb(var(--color-text-600))]">{t('assetForm.create.preview', { defaultValue: 'Next tag preview: {{tag}} (preview does not reserve a number)', tag: tagPreview ?? t('assetForm.create.selectClient', { defaultValue: 'Select a client to preview' }) })}</p>
                     : <Input
                       id="asset_tag"
                       name="asset_tag"
                       value={formData.asset_tag}
                       onChange={handleInputChange}
                       required={!createMode || !automaticTag}
-                      className="mt-1"
+                      className="mt-label"
                     />}
                   {renderFieldError('asset_tag')}
                 </div>
                 <div>
                   <label htmlFor="serial_number" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-                    {t('assetForm.fields.serialNumber', { defaultValue: 'Serial Number' })}
+                    {t('assetForm.fields.serialNumber', { defaultValue: 'Serial number' })}
                   </label>
                   <Input
                     id="serial_number"
                     name="serial_number"
                     value={formData.serial_number}
                     onChange={handleInputChange}
-                    className="mt-1"
+                    className="mt-label"
                   />
                 </div>
                 <div>
@@ -1849,7 +1856,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     }}
                     options={assetTypeOptions}
                     disabled={saving}
-                    className="mt-1"
+                    className="mt-label"
                   />
                 </div>
                 <div>
@@ -1861,7 +1868,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     value={formData.status}
                     onValueChange={handleSelectChange}
                     options={statusOptions}
-                    className="mt-1"
+                    className="mt-label"
                   />
                 </div>
                 <div>
@@ -1876,7 +1883,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                       { value: 'client', label: t('assetForm.ownership.client', { defaultValue: 'Client-owned' }) },
                       { value: 'msp', label: t('assetForm.ownership.msp', { defaultValue: 'MSP-owned' }) },
                     ]}
-                    className="mt-1"
+                    className="mt-label"
                   />
                 </div>
                 {assetCheckoutFlag && !isMspOwned ? (
@@ -1891,8 +1898,8 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                   </div>
                 ) : null}
                 <div>
-                  <label htmlFor="purchase_date" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                    {t('assetForm.fields.purchaseDate', { defaultValue: 'Purchase Date' })}
+                  <label htmlFor="purchase_date" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
+                    {t('assetForm.fields.purchaseDate', { defaultValue: 'Purchase date' })}
                   </label>
                   <DatePicker
                     id="purchase_date"
@@ -1903,15 +1910,12 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                         purchase_date: toCalendarDateString(date) ?? ''
                       }));
                     }}
-                    placeholder={t('assetForm.placeholders.selectPurchaseDate', {
-                      defaultValue: 'Select purchase date'
-                    })}
                   />
                 </div>
                 <div>
-                  <label htmlFor="warranty_end_date" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                  <label htmlFor="warranty_end_date" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                     {t('assetForm.fields.warrantyEndDate', {
-                      defaultValue: 'Warranty End Date'
+                      defaultValue: 'Warranty end date'
                     })}
                   </label>
                   <DatePicker
@@ -1923,19 +1927,16 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                         warranty_end_date: toCalendarDateString(date) ?? ''
                       }));
                     }}
-                    placeholder={t('assetForm.placeholders.selectWarrantyEndDate', {
-                      defaultValue: 'Select warranty end date'
-                    })}
                   />
                 </div>
               </div>
             </div>
 
-            <div className="border-t border-[rgb(var(--color-border-200))] pt-6">
+            <div className="border-t border-[rgb(var(--color-border-200))] pt-field">
               <span className="text-lg font-medium text-[rgb(var(--color-text-900))]">
-                {t('assetForm.sections.procurement', { defaultValue: 'Make & Purchase' })}
+                {t('assetForm.sections.procurement', { defaultValue: 'Make & purchase' })}
               </span>
-              <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+              <div className="mt-field grid grid-cols-1 md:grid-cols-2 gap-x-field gap-y-field">
                 <div>
                   <label htmlFor="asset-manufacturer-input" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
                     {t('assetForm.fields.manufacturer', { defaultValue: 'Manufacturer' })}
@@ -1945,7 +1946,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     name="manufacturer"
                     value={formData.manufacturer ?? ''}
                     onChange={handleInputChange}
-                    className="mt-1"
+                    className="mt-label"
                   />
                 </div>
                 <div>
@@ -1957,7 +1958,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     name="model"
                     value={formData.model ?? ''}
                     onChange={handleInputChange}
-                    className="mt-1"
+                    className="mt-label"
                   />
                 </div>
                 <div>
@@ -1971,32 +1972,31 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     options={vendorOptions}
                     placeholder={t('assetForm.placeholders.selectVendor', { defaultValue: 'Select a vendor' })}
                     disabled={saving}
-                    className="mt-1"
+                    className="mt-label"
                   />
-                  <Link
+                  <CreateButton
                     id="asset-form-create-vendor"
+                    variant="link"
                     href="/msp/inventory?tab=vendors"
-                    className="mt-2 inline-flex items-center gap-1 text-sm text-primary-600 hover:text-primary-500"
-                  >
-                    {t('assetForm.actions.createVendor', { defaultValue: 'Create vendor' })}
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Link>
+                    className="mt-field"
+                    label={t('assetForm.actions.createVendor', { defaultValue: 'New vendor' })}
+                  />
                 </div>
                 <div>
                   <label htmlFor="asset-purchase-cost-input" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
                     {t('assetForm.fields.purchaseCost', { defaultValue: 'Purchase cost' })}
                   </label>
-                  <Input
+                  <CurrencyInput
                     id="asset-purchase-cost-input"
                     name="purchase_cost_display"
-                    inputMode="decimal"
+                    className="mt-label"
+                    currencyCode={formData.purchase_cost_currency || undefined}
+                    min={0}
                     value={purchaseCostInput}
-                    onChange={(e) => setPurchaseCostInput(e.target.value)}
-                    placeholder={t('assetForm.placeholders.purchaseCost', { defaultValue: '0.00' })}
-                    className="mt-1"
+                    onChange={setPurchaseCostInput}
                   />
                   {formData.purchase_cost_currency && (
-                    <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">
+                    <p className="mt-help text-sm text-[rgb(var(--color-text-600))]">
                       {formData.purchase_cost_currency}
                     </p>
                   )}
@@ -2015,7 +2015,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                         ...billingProfiles.map((profile) => ({ value: profile.billing_profile_id, label: profile.name })),
                       ]}
                       disabled={saving}
-                      className="mt-1"
+                      className="mt-label"
                     />
                   </div>
                 ) : null}
@@ -2028,7 +2028,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     name="order_number"
                     value={formData.order_number ?? ''}
                     onChange={handleInputChange}
-                    className="mt-1"
+                    className="mt-label"
                   />
                 </div>
               </div>
@@ -2037,12 +2037,12 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </Card>
 
         {customTypeFields.length > 0 && (
-          <Card id="custom-type-details" className="p-4 border border-[rgb(var(--color-border-200))]">
-            <span className="text-xl font-medium block mb-3 text-[rgb(var(--color-text-900))]">
+          <Card id="custom-type-details" className="p-card border border-[rgb(var(--color-border-200))]">
+            <span className="text-xl font-medium block mb-block text-[rgb(var(--color-text-900))]">
               {selectedTypeEntry?.is_builtin
                 ? t('assetForm.additionalFields', { defaultValue: 'Additional fields' })
                 : t('assetForm.typeDetails.custom', {
-                    defaultValue: '{{typeName}} Details',
+                    defaultValue: '{{typeName}} details',
                     typeName: selectedTypeEntry?.name,
                   })}
             </span>
@@ -2065,22 +2065,22 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         )}
 
         {formData.asset_type === asset.asset_type && (asset.workstation || asset.network_device || asset.server || asset.mobile_device || asset.printer) && (
-          <Card id="type-specific-details" className="p-4 border border-[rgb(var(--color-border-200))]">
-            <span className="text-xl font-medium block mb-3 text-[rgb(var(--color-text-900))]">
+          <Card id="type-specific-details" className="p-card border border-[rgb(var(--color-border-200))]">
+            <span className="text-xl font-medium block mb-block text-[rgb(var(--color-text-900))]">
               {asset.workstation
-                ? t('assetForm.typeDetails.workstation', { defaultValue: 'Workstation Details' })
+                ? t('assetForm.typeDetails.workstation', { defaultValue: 'Workstation details' })
                 : asset.network_device
                   ? t('assetForm.typeDetails.networkDevice', {
-                    defaultValue: 'Network Device Details'
+                    defaultValue: 'Network device details'
                   })
                   : asset.server
-                    ? t('assetForm.typeDetails.server', { defaultValue: 'Server Details' })
+                    ? t('assetForm.typeDetails.server', { defaultValue: 'Server details' })
                     : asset.mobile_device
                       ? t('assetForm.typeDetails.mobileDevice', {
-                        defaultValue: 'Mobile Device Details'
+                        defaultValue: 'Mobile device details'
                       })
                       : t('assetForm.typeDetails.printer', {
-                        defaultValue: 'Printer Details'
+                        defaultValue: 'Printer details'
                       })}
             </span>
             {asset.workstation && renderWorkstationFields()}
@@ -2092,7 +2092,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         )}
 
         {!hideActions && (
-          <div id="form-actions" className="flex justify-end gap-2">
+          <div id="form-actions" className="flex justify-end gap-toolbar">
             {createMode && <Checkbox id="asset-add-another" label={t('assetForm.create.addAnother', { defaultValue: 'Save and add another' })} checked={addAnother} onChange={(event) => setAddAnother(event.target.checked)} />}
             <Button
               id="cancel-button"
@@ -2116,13 +2116,13 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         )}
 
         {saveError && (
-          <div ref={saveErrorRef} id="form-error" className="mt-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <div ref={saveErrorRef} id="form-error" className="mt-2 rounded-md border border-red-200 bg-red-50 p-tile text-sm text-red-700">
             <div className="font-medium">{saveError}</div>
             {Object.keys(fieldErrors).length > 0 && (
-              <ul id="form-field-errors" className="mt-1 list-disc pl-5">
+              <ul id="form-field-errors" className="mt-fact list-disc pl-5">
                 {Object.entries(fieldErrors).map(([path, message]) => (
                   <li key={path}>
-                    <span className="font-mono">{path}</span>: {message}
+                    <span className="font-code">{path}</span>: {message}
                   </li>
                 ))}
               </ul>

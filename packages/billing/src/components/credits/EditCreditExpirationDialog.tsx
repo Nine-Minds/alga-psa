@@ -73,12 +73,12 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
   return (
     <Dialog isOpen={Boolean(credit)} onClose={onClose}>
       <DialogContent>
-        <h2 className="text-xl font-semibold mb-4">
-          {t('expirationDialog.title', { defaultValue: 'Edit Expiration Date' })}
+        <h2 className="text-xl font-semibold mb-head">
+          {t('expirationDialog.title', { defaultValue: 'Edit expiration date' })}
         </h2>
 
         {credit && (
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div className="grid grid-cols-2 gap-2 text-sm">
               <span className="text-[rgb(var(--color-text-500))]">
                 {t('expirationDialog.creditAmount', { defaultValue: 'Original' })}
@@ -89,7 +89,7 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
               </span>
               <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Number(credit.remaining_amount), undefined, creditCurrency)}</span>
               <span className="text-[rgb(var(--color-text-500))]">
-                {t('expirationDialog.currentExpiration', { defaultValue: 'Current Expiration' })}
+                {t('expirationDialog.currentExpiration', { defaultValue: 'Current expiration' })}
               </span>
               <span className="font-medium text-right">
                 {credit.expiration_date
@@ -99,18 +99,20 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
             </div>
 
             <div>
-              <div className="mt-1">
+              <Label htmlFor="edit-credit-expiration-date" className="text-sm font-medium">
+                {t('expirationDialog.newExpirationDate', { defaultValue: 'New expiration date' })}
+              </Label>
+              <div className="mt-label">
                 <DatePicker
                   id="edit-credit-expiration-date"
-                  label={t('expirationDialog.newExpirationDate', { defaultValue: 'New Expiration Date' })}
-                  placeholder={t('addCredit.placeholders.expirationDate', { defaultValue: 'Select expiration date' })}
+                  label={t('expirationDialog.newExpirationDate', { defaultValue: 'New expiration date' })}
                   clearable
                   value={expirationDate}
                   onChange={setExpirationDate}
                   minDate={new Date()}
                 />
               </div>
-              <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+              <p className="text-xs text-[rgb(var(--color-text-500))] mt-help">
                 {t('expirationDialog.clearHint', { defaultValue: 'Clear the date to remove the expiration.' })}
               </p>
             </div>

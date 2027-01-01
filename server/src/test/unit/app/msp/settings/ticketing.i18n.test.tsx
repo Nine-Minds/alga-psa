@@ -21,9 +21,7 @@ let pathname = '/msp/settings';
 
 const translations = {
   de: {
-    'msp/settings': {
-      'ticketing.title': 'Ticket-Einstellungen',
-    },
+    'msp/settings': {},
     'features/tickets': {
       'settings.categories.title': 'Kategorien',
       'settings.categories.allBoards': 'Alle Boards',
@@ -223,7 +221,7 @@ const ticketingSettingsComponentMocks = vi.hoisted(() => async () => {
       return (
         <div data-testid="categories-settings">
           <span>{t('settings.categories.title', 'Categories')}</span>
-          <span>{t('settings.categories.allBoards', 'All Boards')}</span>
+          <span>{t('settings.categories.allBoards', 'All boards')}</span>
           <span>{t('settings.categories.name', 'Name')}</span>
           <span>{t('fields.board', 'Board')}</span>
           <span>{t('settings.categories.orderColumn', 'Order')}</span>
@@ -235,12 +233,12 @@ const ticketingSettingsComponentMocks = vi.hoisted(() => async () => {
       const { t } = useTranslation('features/tickets');
       return (
         <div data-testid="display-settings">
-          <span>{t('settings.display.responseStateTrackingTitle', 'Response State Tracking')}</span>
-          <span>{t('settings.display.preferencesTitle', 'Ticket Display Preferences')}</span>
+          <span>{t('settings.display.responseStateTrackingTitle', 'Response state tracking')}</span>
+          <span>{t('settings.display.preferencesTitle', 'Ticket display preferences')}</span>
           <span>{t('settings.display.showWeekday', 'Show weekday in timestamps')}</span>
-          <span>{t('settings.display.columnsTitle', 'Ticket List Columns')}</span>
-          <span>{t('settings.display.showTags', 'Show Tags')}</span>
-          <span>{t('settings.display.tagsUnderTitle', 'Display under Title')}</span>
+          <span>{t('settings.display.columnsTitle', 'Ticket list columns')}</span>
+          <span>{t('settings.display.showTags', 'Show tags')}</span>
+          <span>{t('settings.display.tagsUnderTitle', 'Display under title')}</span>
           <span>{t('settings.display.tagsSeparateColumn', 'Display in separate column')}</span>
         </div>
       );
@@ -295,7 +293,6 @@ describe('/msp/settings ticketing i18n integration', () => {
   it('T104: /msp/settings ticketing renders categories and display settings in de through features/tickets', () => {
     renderTicketingSettings('de');
 
-    expect(screen.getByText('Ticket-Einstellungen')).toBeInTheDocument();
     expect(screen.getByText('Kategorien')).toBeInTheDocument();
     expect(screen.getByText('Alle Boards')).toBeInTheDocument();
     expect(screen.getByText('Reihenfolge')).toBeInTheDocument();
@@ -309,15 +306,15 @@ describe('/msp/settings ticketing i18n integration', () => {
     expect(screen.getByText('In separater Spalte anzeigen')).toBeInTheDocument();
 
     expect(screen.queryByText('Categories')).not.toBeInTheDocument();
-    expect(screen.queryByText('All Boards')).not.toBeInTheDocument();
+    expect(screen.queryByText('All boards')).not.toBeInTheDocument();
     expect(screen.queryByText('Order')).not.toBeInTheDocument();
     expect(screen.queryByText('Actions')).not.toBeInTheDocument();
-    expect(screen.queryByText('Response State Tracking')).not.toBeInTheDocument();
-    expect(screen.queryByText('Ticket Display Preferences')).not.toBeInTheDocument();
-    expect(screen.queryByText('Date/Time Format')).not.toBeInTheDocument();
-    expect(screen.queryByText('Ticket List Columns')).not.toBeInTheDocument();
-    expect(screen.queryByText('Show Tags')).not.toBeInTheDocument();
-    expect(screen.queryByText('Display under Title')).not.toBeInTheDocument();
+    expect(screen.queryByText('Response state tracking')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ticket display preferences')).not.toBeInTheDocument();
+    expect(screen.queryByText('Date/time format')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ticket list columns')).not.toBeInTheDocument();
+    expect(screen.queryByText('Show tags')).not.toBeInTheDocument();
+    expect(screen.queryByText('Display under title')).not.toBeInTheDocument();
     expect(screen.queryByText('Display in separate column')).not.toBeInTheDocument();
   });
 

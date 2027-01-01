@@ -64,6 +64,7 @@ const i18nStubs = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useFormatters: () => i18nStubs.formatters,
   useTranslation: () => i18nStubs.translation,
 }));
@@ -106,7 +107,7 @@ describe('QuoteDocumentTemplateEditor tenant branding preview', () => {
     render(<QuoteDocumentTemplateEditor templateId={null} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
 
-    expect(screen.getByText('Simple Quote')).toBeTruthy();
+    expect(screen.getByText('Simple quote')).toBeTruthy();
     await waitFor(() =>
       expect(runAuthoritativeQuoteTemplatePreviewMock.mock.calls.at(-1)?.[0]?.quoteData?.quote_number).toBe(
         'QT-2026-0042'

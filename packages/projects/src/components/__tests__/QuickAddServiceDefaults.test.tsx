@@ -251,7 +251,7 @@ describe('ProjectQuickAdd default service', () => {
     expect(select).not.toHaveTextContent(FIXED_SERVICE.service_name);
 
     fireEvent.change(
-      screen.getByPlaceholderText('Project Name *'),
+      screen.getByPlaceholderText('Project name *'),
       { target: { value: 'Road to Oz' } }
     );
     fireEvent.click(screen.getByTestId('client-picker'));
@@ -259,7 +259,7 @@ describe('ProjectQuickAdd default service', () => {
     fireEvent.change(screen.getByTestId('unnamed-select'), { target: { value: 'status-1' } });
     fireEvent.click(screen.getByTestId('task-status-selector'));
     fireEvent.change(select, { target: { value: HOURLY_SERVICE.service_id } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create Project' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
     expect(createProjectMock.mock.calls[0][0]).toMatchObject({

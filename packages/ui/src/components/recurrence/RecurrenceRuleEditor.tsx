@@ -6,8 +6,8 @@ import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
 import CustomSelect from '../CustomSelect';
 import { DatePicker } from '../DatePicker';
-import { Input } from '../Input';
 import { Label } from '../Label';
+import { NumericInput } from '../NumericInput';
 import { useTranslation } from '../../lib/i18n/client';
 
 export interface RecurrenceRuleEditorProps {
@@ -69,10 +69,9 @@ export function RecurrenceRuleEditor({ value, onChange, idPrefix = 'recurrence',
 
   const setEnd = useCallback((end: EndRule) => onChange({ ...value, end } as RecurrenceRule), [onChange, value]);
 
-  const setInterval = (raw: string) => {
+  const setInterval = (interval = 1) => {
     if (value.frequency === 'yearly') return;
-    const interval = Math.max(1, Math.min(999, Math.trunc(Number(raw)) || 1));
-    onChange({ ...value, interval } as RecurrenceRule);
+    onChange({ ...value, interval: Math.max(1, Math.min(999, interval)) } as RecurrenceRule);
   };
 
   const toggleWeekday = (day: Weekday) => {
@@ -106,7 +105,7 @@ export function RecurrenceRuleEditor({ value, onChange, idPrefix = 'recurrence',
   const weekdayOptions = WEEKDAYS.map((day) => ({ value: day, label: weekdayName(day, WEEKDAY_ENGLISH[day]) }));
 
   return (
-    <div id={`${idPrefix}-editor`} className="space-y-4">
+    <div id={`${idPrefix}-editor`} className="space-y-field">
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-40">
           <Label htmlFor={`${idPrefix}-frequency`}>{label('repeats', 'Repeats')}</Label>
@@ -125,15 +124,15 @@ export function RecurrenceRuleEditor({ value, onChange, idPrefix = 'recurrence',
         {value.frequency !== 'yearly' && (
           <div className="flex items-end gap-2">
             <div className="w-24">
-              <Input
+              <NumericInput
                 id={`${idPrefix}-interval`}
-                type="number"
+                maxDecimals={0}
                 min={1}
                 max={999}
                 label={label('every', 'Every')}
                 value={value.interval}
                 disabled={disabled}
-                onChange={(event) => setInterval(event.target.value)}
+                onChange={setInterval}
               />
             </div>
             <span className="pb-2 text-sm text-[rgb(var(--color-text-600))]">{frequencyUnit[value.frequency]}</span>
@@ -313,17 +312,15 @@ export function RecurrenceRuleEditor({ value, onChange, idPrefix = 'recurrence',
         )}
         {value.end.type === 'afterCount' && (
           <div className="w-32">
-            <Input
+            <NumericInput
               id={`${idPrefix}-end-count`}
-              type="number"
+              maxDecimals={0}
               min={1}
               max={10000}
               label={label('endCount', 'Occurrences')}
               value={value.end.count}
               disabled={disabled}
-              onChange={(event) =>
-                setEnd({ type: 'afterCount', count: Math.max(1, Math.min(10000, Math.trunc(Number(event.target.value)) || 1)) })
-              }
+              onChange={(count = 1) => setEnd({ type: 'afterCount', count: Math.max(1, Math.min(10000, count)) })}
             />
           </div>
         )}

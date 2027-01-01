@@ -69,7 +69,7 @@ import {
 import { resolveCapabilityBootstrap } from '../../../lib/capability/bootstrap';
 
 /** The one release flag a capability still declares: `ticket-conversations`' (co-managed and co-managed-seat carry none). */
-const FLAG = 'release-v2-0-feature';
+const FLAG = 'ticket-conversations';
 /** Stands in for a future release flag: no capability is keyed on it. */
 const SAMPLE_FLAG = 'sample-release-flag';
 const tenantReads = () => db.tenantDb.mock.calls.length;

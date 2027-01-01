@@ -124,7 +124,7 @@ export function TaxDelegationNudge(): React.JSX.Element | null {
   if (currentSource && currentSource !== 'internal') return null;
 
   return (
-    <Alert variant="info" id="tax-delegation-nudge" className="mb-4">
+    <Alert variant="info" id="tax-delegation-nudge" className="mb-block">
       <Cloud className="h-4 w-4" />
       <AlertTitle>
         {t('tax.delegation.nudge.title', {
@@ -132,15 +132,15 @@ export function TaxDelegationNudge(): React.JSX.Element | null {
           provider: justConnected.label,
         })}
       </AlertTitle>
-      <AlertDescription className="space-y-3">
+      <AlertDescription className="space-y-block">
         <p>
           {t('tax.delegation.nudge.description', {
             defaultValue:
-              'Recommended. New invoices will post to {{provider}} without tax amounts, {{provider}} will apply its tax rules, and the calculated tax will sync back to Alga — keeping your two ledgers aligned. You can change this anytime in Billing → Tax Settings.',
+              'Recommended. New invoices will post to {{provider}} without tax amounts, {{provider}} will apply its tax rules, and the calculated tax will sync back to Alga — keeping your two ledgers aligned. You can change this anytime in Billing → Tax settings.',
             provider: justConnected.label,
           })}
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-toolbar">
           <Button
             id="tax-delegation-nudge-enable"
             size="sm"

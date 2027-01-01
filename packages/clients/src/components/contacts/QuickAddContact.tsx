@@ -76,11 +76,11 @@ function ErrorFallback({ error, resetErrorBoundary }: { error: Error; resetError
             defaultValue: 'Something went wrong:'
           })}
         </h2>
-        <pre className="mt-2 text-sm">{error.message}</pre>
+        <p className="mt-head break-words text-sm">{error.message}</p>
         <Button
           id='try-again-button'
           onClick={resetErrorBoundary}
-          className="mt-4"
+          className="mt-block"
           variant="secondary"
         >
           {t('quickAddContact.errorFallback.tryAgain', {
@@ -364,7 +364,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
       validationMessages.push(nameError);
     }
 
-    const currentEmailErrors = validateContactEmailAddresses(emailState);
+    const currentEmailErrors = validateContactEmailAddresses(emailState, t);
     setEmailValidationErrors(currentEmailErrors);
     if (currentEmailErrors.length > 0) {
       fieldValidationErrors.contact_email = currentEmailErrors[0]!;
@@ -457,7 +457,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         }
 
         if (isGenericInUse || inScopeDuplicateWithoutContact) {
-          errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email Already Exists' });
+          errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email already exists' });
           errorDescription = genericEmailInUse;
           toast({ title: errorTitle, description: errorDescription, variant: 'destructive' });
           setError(errorDescription);
@@ -467,24 +467,24 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
 
         switch (code) {
           case 'VALIDATION_ERROR':
-            errorTitle = t('quickAddContact.errors.validationTitle', { defaultValue: 'Validation Error' });
+            errorTitle = t('quickAddContact.errors.validationTitle', { defaultValue: 'Validation error' });
             errorDescription = detail;
             break;
           case 'EMAIL_EXISTS':
-            errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email Already Exists' });
+            errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email already exists' });
             errorDescription = detail;
             break;
           case 'FOREIGN_KEY_ERROR':
-            errorTitle = t('quickAddContact.errors.invalidReferenceTitle', { defaultValue: 'Invalid Reference' });
+            errorTitle = t('quickAddContact.errors.invalidReferenceTitle', { defaultValue: 'Invalid reference' });
             errorDescription = detail;
             break;
           case 'SYSTEM_ERROR':
-            errorTitle = t('quickAddContact.errors.systemTitle', { defaultValue: 'System Error' });
+            errorTitle = t('quickAddContact.errors.systemTitle', { defaultValue: 'System error' });
             break;
           default:
             // An authorization refusal says why; the generic "unexpected error, try again" would invite a retry.
             if (isContactActionPermissionDenied(submitError.message)) {
-              errorTitle = t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission Denied' });
+              errorTitle = t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' });
               errorDescription = submitError.message.trim();
             }
             break;
@@ -546,24 +546,24 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         const { code, detail } = parseContactActionError(submitError.message);
         switch (code) {
           case 'VALIDATION_ERROR':
-            errorTitle = t('quickAddContact.errors.validationTitle', { defaultValue: 'Validation Error' });
+            errorTitle = t('quickAddContact.errors.validationTitle', { defaultValue: 'Validation error' });
             errorDescription = detail;
             break;
           case 'EMAIL_EXISTS':
-            errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email Already Exists' });
+            errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email already exists' });
             errorDescription = detail;
             break;
           case 'FOREIGN_KEY_ERROR':
-            errorTitle = t('quickAddContact.errors.invalidReferenceTitle', { defaultValue: 'Invalid Reference' });
+            errorTitle = t('quickAddContact.errors.invalidReferenceTitle', { defaultValue: 'Invalid reference' });
             errorDescription = detail;
             break;
           case 'SYSTEM_ERROR':
-            errorTitle = t('quickAddContact.errors.systemTitle', { defaultValue: 'System Error' });
+            errorTitle = t('quickAddContact.errors.systemTitle', { defaultValue: 'System error' });
             break;
           default:
             // An authorization refusal says why; the generic "unexpected error, try again" would invite a retry.
             if (isContactActionPermissionDenied(submitError.message)) {
-              errorTitle = t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission Denied' });
+              errorTitle = t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' });
               errorDescription = submitError.message.trim();
             }
             break;
@@ -591,7 +591,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="quick-add-contact-cancel"
         type="button"
@@ -614,7 +614,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         disabled={false}
         className={!fullName.trim() || !emailState.email.trim() || Object.values(fieldErrors).some(error => error) ? 'opacity-50' : ''}
       >
-        {t('quickAddContact.actions.submit', { defaultValue: 'Add Contact' })}
+        {t('quickAddContact.actions.submit', { defaultValue: 'Add contact' })}
       </Button>
     </div>
   );
@@ -625,12 +625,12 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
       id="quick-add-contact-dialog"
       isOpen={isOpen}
       onClose={onClose}
-      title={t('quickAddContact.dialog.title', { defaultValue: 'Add New Contact' })}
+      title={t('quickAddContact.dialog.title', { defaultValue: 'Add new contact' })}
       footer={footer}
     >
       <DialogContent>
         {hasAttemptedSubmit && validationErrors.length > 0 && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>
               {t('quickAddContact.validation.alertIntro', { defaultValue: 'Please fix the following errors:' })}
               <ul className="list-disc pl-5 mt-1 text-sm">
@@ -642,12 +642,12 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           </Alert>
         )}
         {existingContact && (
-          <Alert id="quick-add-contact-existing-offer" className="mb-4">
+          <Alert id="quick-add-contact-existing-offer" className="mb-block">
             <AlertDescription>
               <p className="text-sm">
                 {t('quickAddContact.duplicate.message', { defaultValue: 'A contact with this email address already exists.' })}
               </p>
-              <p className="text-sm font-medium mt-1">
+              <p className="text-sm font-medium mt-fact">
                 {t('quickAddContact.duplicate.existing', {
                   defaultValue: 'Existing contact: {{name}}',
                   name: existingContact.full_name,
@@ -658,7 +658,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="mt-2"
+                className="mt-head"
                 onClick={() => {
                   onContactAdded(existingContact);
                   onClose();
@@ -670,7 +670,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           </Alert>
         )}
         {error && (
-          <Alert variant="destructive" className="mb-4 relative" role="alert">
+          <Alert variant="destructive" className="mb-block relative" role="alert">
             <button
               onClick={() => setError(null)}
               className="absolute top-2 right-2 p-1 hover:bg-destructive/20 rounded-full transition-colors"
@@ -679,7 +679,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
               <X className="h-5 w-5" />
             </button>
             <AlertDescription>
-              <h4 className="font-semibold mb-2">
+              <h4 className="font-semibold mb-head">
                 {t('quickAddContact.errors.createContactHeading', { defaultValue: 'Error creating contact:' })}
               </h4>
               <div className="text-sm">
@@ -704,10 +704,10 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           e.preventDefault();
           e.stopPropagation();
         }}>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
               <Label htmlFor="fullName">
-                {t('quickAddContact.fields.fullName', { defaultValue: 'Full Name *' })}
+                {t('quickAddContact.fields.fullName', { defaultValue: 'Full name *' })}
               </Label>
               <Input
                 id="quick-add-contact-name"
@@ -725,7 +725,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                 className={fieldErrors.contact_name ? 'border-red-500' : ''}
               />
               {fieldErrors.contact_name && (
-                <p className="text-sm text-red-600 mt-1">{fieldErrors.contact_name}</p>
+                <p className="text-sm text-red-600 mt-help">{fieldErrors.contact_name}</p>
               )}
               <FieldWarnings warnings={fieldWarnings.contact_name ?? []} />
             </div>
@@ -783,13 +783,13 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                     required
                   />
                   {fieldErrors.client && (
-                    <p className="text-sm text-destructive mt-1">{fieldErrors.client}</p>
+                    <p className="text-sm text-destructive mt-help">{fieldErrors.client}</p>
                   )}
                 </>
               ) : (
                 <>
                   <Label>
-                    {t('quickAddContact.fields.clientOptional', { defaultValue: 'Client (Optional)' })}
+                    {t('quickAddContact.fields.clientOptional', { defaultValue: 'Client (optional)' })}
                   </Label>
                   <ClientPicker
                     id="quick-add-contact-client"
@@ -828,7 +828,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                 className={fieldErrors.role ? 'border-red-500' : ''}
               />
               {fieldErrors.role && (
-                <p className="text-sm text-red-600 mt-1">{fieldErrors.role}</p>
+                <p className="text-sm text-red-600 mt-help">{fieldErrors.role}</p>
               )}
             </div>
             <div>
@@ -853,7 +853,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                 className={fieldErrors.notes ? 'border-red-500' : ''}
               />
               {fieldErrors.notes && (
-                <p className="text-sm text-red-600 mt-1">{fieldErrors.notes}</p>
+                <p className="text-sm text-red-600 mt-help">{fieldErrors.notes}</p>
               )}
             </div>
             {/* Collapsed by default: most quick adds are a name and an email, and the editor needs

@@ -3246,7 +3246,7 @@ export class StripeService {
     // Stripe subscription in trial mode aligned to Apple's expiry. Action
     // layer is responsible for calling startIapToStripeTransition instead.
     await this.refuseIfIapBilled(tenantId, knex, 'iap_upgrade_requires_transition',
-      'Your subscription is managed by Apple. To upgrade, start the Apple → Stripe transition from Account Management.',
+      'Your subscription is managed by Apple. To upgrade, start the Apple → Stripe transition from Account management.',
     );
 
     const customer = await this.getOrImportCustomer(tenantId);

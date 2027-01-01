@@ -93,7 +93,7 @@ describe('ManualInvoices billing profile', () => {
     const trigger = await screen.findByRole('combobox');
     await waitFor(() => expect(trigger.textContent).toContain('Northstar Dental Group (default)'));
 
-    fireEvent.click(screen.getByText('Generate Invoice'));
+    fireEvent.click(screen.getByText('Generate invoice'));
     await waitFor(() => expect(mocks.generateManualInvoice).toHaveBeenCalled());
     expect(mocks.generateManualInvoice.mock.calls[0][0]).toMatchObject({
       clientId: 'client-1',
@@ -116,7 +116,7 @@ describe('ManualInvoices billing profile', () => {
     fireEvent.click(await screen.findByRole('option', { name: '12345' }));
     await waitFor(() => expect(trigger.textContent).toContain('12345'));
 
-    fireEvent.click(screen.getByText('Generate Invoice'));
+    fireEvent.click(screen.getByText('Generate invoice'));
     await waitFor(() => expect(mocks.generateManualInvoice).toHaveBeenCalled());
     expect(mocks.generateManualInvoice.mock.calls[0][0].billingProfileId).toBe('profile-merged');
   });
@@ -143,7 +143,7 @@ describe('ManualInvoices billing profile', () => {
 
     expect(screen.queryByRole('combobox')).toBeNull();
 
-    fireEvent.click(screen.getByText('Generate Invoice'));
+    fireEvent.click(screen.getByText('Generate invoice'));
     await waitFor(() => expect(mocks.generateManualInvoice).toHaveBeenCalled());
     // The single-profile path must record exactly what it recorded before this
     // feature existed: no attribution at all.

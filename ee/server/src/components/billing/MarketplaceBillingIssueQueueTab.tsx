@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { TFunction } from 'i18next';
 import {
   Card,
   CardContent,
@@ -17,7 +18,9 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
-import { useI18n, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListCard, ListPage, ListToolbarSurface } from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -26,7 +29,6 @@ import {
   Info,
   Link2,
   RefreshCw,
-  ShieldAlert,
 } from 'lucide-react';
 import type {
   MarketplaceBillingIssueDetailView,
@@ -35,6 +37,11 @@ import type {
   MarketplaceReconciliationIssueView,
   MarketplaceResolvedTargetKind,
 } from '@enterprise/lib/integrations/marketplace';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+
+const NO_ISSUES: MarketplaceReconciliationIssueView[] = [];
 
 interface IssueQueueApiResponse {
   success: boolean;
@@ -52,18 +59,6 @@ interface IssueDetailApiResponse {
   error?: string;
 }
 
-function formatDate(value: string | null | undefined): string {
-  if (!value) return '—';
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString();
-}
-
-function formatDateTime(value: string | null | undefined): string {
-  if (!value) return '—';
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleString();
-}
-
 function formatMoneyMinor(
   minorUnits: number | null | undefined,
   currencyCode: string | null | undefined,
@@ -78,10 +73,163 @@ function formatMoneyMinor(
   }
 }
 
-function humanizeCode(code: string): string {
-  return code
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+// Stored codes stay untouched; an unknown code is shown as it is.
+function issueStatusLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'open':
+      return t('marketplaceIssues.status.open', { defaultValue: 'Open' });
+    case 'acknowledged':
+      return t('marketplaceIssues.status.acknowledged', { defaultValue: 'Acknowledged' });
+    case 'resolved':
+      return t('marketplaceIssues.status.resolved', { defaultValue: 'Resolved' });
+    default:
+      return value;
+  }
+}
+
+function severityLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'blocking':
+      return t('marketplaceIssues.severity.blocking', { defaultValue: 'Blocking' });
+    case 'warning':
+      return t('marketplaceIssues.severity.warning', { defaultValue: 'Warning' });
+    default:
+      return value;
+  }
+}
+
+function issueCodeLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'over_allocated':
+      return t('marketplaceIssues.issueCodes.over_allocated', { defaultValue: 'Over-allocated' });
+    case 'billed_quantity_variance':
+      return t('marketplaceIssues.issueCodes.billed_quantity_variance', {
+        defaultValue: 'Billed quantity variance',
+      });
+    case 'conflicting_identity_claim':
+      return t('marketplaceIssues.issueCodes.conflicting_identity_claim', {
+        defaultValue: 'Conflicting identity claim',
+      });
+    case 'unallocated_pool_assignment':
+      return t('marketplaceIssues.issueCodes.unallocated_pool_assignment', {
+        defaultValue: 'Unallocated pool assignment',
+      });
+    case 'missing_evidence':
+      return t('marketplaceIssues.issueCodes.missing_evidence', { defaultValue: 'Missing evidence' });
+    case 'stale_evidence':
+      return t('marketplaceIssues.issueCodes.stale_evidence', { defaultValue: 'Stale evidence' });
+    case 'incomplete_coverage':
+      return t('marketplaceIssues.issueCodes.incomplete_coverage', {
+        defaultValue: 'Incomplete coverage',
+      });
+    case 'missing_price_evidence':
+      return t('marketplaceIssues.issueCodes.missing_price_evidence', {
+        defaultValue: 'Missing price evidence',
+      });
+    case 'stale_price_evidence':
+      return t('marketplaceIssues.issueCodes.stale_price_evidence', {
+        defaultValue: 'Stale price evidence',
+      });
+    case 'currency_mismatch':
+      return t('marketplaceIssues.issueCodes.currency_mismatch', { defaultValue: 'Currency mismatch' });
+    case 'ambiguous_cost_basis':
+      return t('marketplaceIssues.issueCodes.ambiguous_cost_basis', {
+        defaultValue: 'Ambiguous cost basis',
+      });
+    case 'unit_mismatch':
+      return t('marketplaceIssues.issueCodes.unit_mismatch', { defaultValue: 'Unit mismatch' });
+    case 'overlapping_authority':
+      return t('marketplaceIssues.issueCodes.overlapping_authority', {
+        defaultValue: 'Overlapping authority',
+      });
+    default:
+      return value;
+  }
+}
+
+function varianceCodeLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'expected_pool_residual':
+      return t('marketplaceIssues.varianceCodes.expected_pool_residual', {
+        defaultValue: 'Expected pool residual',
+      });
+    case 'expected_contracted_commitment':
+      return t('marketplaceIssues.varianceCodes.expected_contracted_commitment', {
+        defaultValue: 'Expected contracted commitment',
+      });
+    case 'expected_cost_only_attribution':
+      return t('marketplaceIssues.varianceCodes.expected_cost_only_attribution', {
+        defaultValue: 'Expected cost-only attribution',
+      });
+    default:
+      return issueCodeLabel(t, value);
+  }
+}
+
+function subjectKindLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'offer':
+      return t('marketplaceIssues.subjectKinds.offer', { defaultValue: 'Offer' });
+    case 'account':
+      return t('marketplaceIssues.subjectKinds.account', { defaultValue: 'Account' });
+    case 'subscription_term':
+      return t('marketplaceIssues.subjectKinds.subscription_term', {
+        defaultValue: 'Subscription term',
+      });
+    case 'pool':
+      return t('marketplaceIssues.subjectKinds.pool', { defaultValue: 'Pool' });
+    default:
+      return value;
+  }
+}
+
+function reviewStatusLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'unmapped':
+      return t('marketplaceIssues.reviewStatus.unmapped', { defaultValue: 'Unmapped' });
+    case 'ambiguous':
+      return t('marketplaceIssues.reviewStatus.ambiguous', { defaultValue: 'Ambiguous' });
+    case 'resolved':
+      return t('marketplaceIssues.reviewStatus.resolved', { defaultValue: 'Resolved' });
+    case 'dismissed':
+      return t('marketplaceIssues.reviewStatus.dismissed', { defaultValue: 'Dismissed' });
+    default:
+      return value;
+  }
+}
+
+function resolutionKindLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'reconciliation_cleared':
+      return t('marketplaceIssues.resolutionKinds.reconciliation_cleared', {
+        defaultValue: 'Cleared by reconciliation',
+      });
+    case 'mapping_repaired':
+      return t('marketplaceIssues.resolutionKinds.mapping_repaired', {
+        defaultValue: 'Mapping repaired',
+      });
+    case 'operator_resolved':
+      return t('marketplaceIssues.resolutionKinds.operator_resolved', {
+        defaultValue: 'Resolved by operator',
+      });
+    default:
+      return value;
+  }
+}
+
+function historyEventLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'opened':
+      return t('marketplaceIssues.historyEvents.opened', { defaultValue: 'Opened' });
+    case 'acknowledged':
+      return t('marketplaceIssues.historyEvents.acknowledged', { defaultValue: 'Acknowledged' });
+    case 'resolved':
+      return t('marketplaceIssues.historyEvents.resolved', { defaultValue: 'Resolved' });
+    case 'reopened':
+      return t('marketplaceIssues.historyEvents.reopened', { defaultValue: 'Reopened' });
+    default:
+      return value;
+  }
 }
 
 function getIssueStatusBadgeVariant(
@@ -94,7 +242,19 @@ function getIssueStatusBadgeVariant(
 
 const MarketplaceBillingIssueQueueTab: React.FC = () => {
   const { t } = useTranslation('msp/billing');
-  const { locale } = useI18n();
+  const { locale, formatDate, formatCalendarDate } = useFormatters();
+
+  // Periods are stored as midnight UTC and name a day, so they must not shift with the viewer.
+  const formatPeriodDay = (value: string | null | undefined): string => {
+    if (!value) return '—';
+    return Number.isNaN(Date.parse(value)) ? value : formatCalendarDate(value);
+  };
+  const formatDateTime = (value: string | null | undefined): string => {
+    if (!value) return '—';
+    return Number.isNaN(Date.parse(value))
+      ? value
+      : formatDate(value, { dateStyle: 'medium', timeStyle: 'short' });
+  };
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -102,10 +262,48 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
   const [queue, setQueue] = useState<MarketplaceBillingIssueQueueView | null>(null);
   const [canMutate, setCanMutate] = useState(false);
 
-  // Filters
-  const [statusFilter, setStatusFilter] = useState<'active' | 'open' | 'acknowledged' | 'resolved' | 'all'>('active');
-  const [severityFilter, setSeverityFilter] = useState<'all' | 'blocking' | 'warning'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const list = useListController({
+    id: 'marketplace-issues',
+    search: {
+      placeholder: t('marketplaceIssues.filters.searchPlaceholder', {
+        defaultValue: 'Search by client, contract, product, or subject...',
+      }),
+    },
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('marketplaceIssues.filters.status', { defaultValue: 'Status' }),
+        defaultValue: 'active',
+        options: [
+          { value: 'active', label: t('marketplaceIssues.filters.openAndAcknowledged', { defaultValue: 'Open & acknowledged' }) },
+          { value: 'open', label: t('marketplaceIssues.filters.openOnly', { defaultValue: 'Open only' }) },
+          { value: 'acknowledged', label: t('marketplaceIssues.filters.acknowledgedOnly', { defaultValue: 'Acknowledged only' }) },
+          { value: 'resolved', label: t('marketplaceIssues.filters.resolvedOnly', { defaultValue: 'Resolved only' }) },
+          { value: 'all', label: t('marketplaceIssues.filters.allStatuses', { defaultValue: 'All statuses' }) },
+        ],
+      }),
+      selectFilter({
+        key: 'severity',
+        name: t('marketplaceIssues.filters.severity', { defaultValue: 'Severity' }),
+        all: 'all',
+        options: [
+          { value: 'all', label: t('marketplaceIssues.filters.allSeverities', { defaultValue: 'All severities' }) },
+          { value: 'blocking', label: t('marketplaceIssues.filters.blockingHolds', { defaultValue: 'Blocking holds' }) },
+          { value: 'warning', label: t('marketplaceIssues.filters.warnings', { defaultValue: 'Warnings' }) },
+        ],
+      }),
+    ],
+    // The server answers for the status and the severity, the search looks through what it sent.
+    rows: queue?.issues ?? NO_ISSUES,
+    match: (issue, { search }) => {
+      const term = search.trim().toLowerCase();
+      return !term || [issue.clientName, issue.contractName, issue.serviceName, issue.summary, issue.issueCode]
+        .some((text) => text.toLowerCase().includes(term));
+    },
+    address: { prefix: 'marketplace.' },
+  });
+  const { search: searchQuery, values: { status: statusFilter, severity: severityFilter } } = list.query;
+  const filteredIssues = list.rows;
 
   // Issue detail / history drawer-card
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
@@ -169,7 +367,9 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
       setQueue(payload.data);
       setCanMutate(Boolean(payload.data.permissions?.canMutate));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load billing issue queue.');
+      setError(err instanceof Error ? err.message : t('marketplaceIssues.errors.loadFailed', {
+        defaultValue: 'Failed to load marketplace billing issue queue.',
+      }));
     } finally {
       setLoading(false);
     }
@@ -194,17 +394,21 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
       );
       const payload = (await response.json().catch(() => null)) as IssueDetailApiResponse | null;
       if (!response.ok || !payload?.success || !payload.data) {
-        setError(payload?.error || 'Failed to load issue history.');
+        setError(payload?.error || t('marketplaceIssues.errors.historyLoadFailed', {
+          defaultValue: 'Failed to load issue history.',
+        }));
         setIssueDetail(null);
         return;
       }
       setIssueDetail(payload.data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load issue history.');
+      setError(err instanceof Error ? err.message : t('marketplaceIssues.errors.historyLoadFailed', {
+        defaultValue: 'Failed to load issue history.',
+      }));
     } finally {
       setDetailLoading(false);
     }
-  }, []);
+  }, [t]);
 
   const openMapDialogForReview = (review: MarketplaceMappingReviewView) => {
     const defaultKind: MarketplaceResolvedTargetKind =
@@ -253,7 +457,16 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         error?: string;
       } | null;
       if (!response.ok || !payload?.success) {
-        setError(payload?.error || `Failed to ${reasonDialog.mode} issue.`);
+        setError(
+          payload?.error ||
+            (reasonDialog.mode === 'acknowledge'
+              ? t('marketplaceIssues.errors.acknowledgeFailed', {
+                defaultValue: 'Failed to acknowledge issue.',
+              })
+              : t('marketplaceIssues.errors.resolveFailed', {
+                defaultValue: 'Failed to resolve issue.',
+              }))
+        );
         return;
       }
 
@@ -299,7 +512,9 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         error?: string;
       } | null;
       if (!response.ok || !payload?.success) {
-        setError(payload?.error || 'Failed to retry reconciliation.');
+        setError(payload?.error || t('marketplaceIssues.errors.retryFailed', {
+          defaultValue: 'Failed to retry reconciliation.',
+        }));
         return;
       }
 
@@ -307,9 +522,10 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
       setActionNotice(
         resolvedCount > 0
           ? t('marketplaceIssues.notices.retryCleared', {
-              defaultValue: 'Retry complete: {{count}} issue(s) cleared after re-evaluation.',
-              count: resolvedCount,
-            })
+            count: resolvedCount,
+            defaultValue: 'Retry complete: {{count}} issues cleared after re-evaluation.',
+            defaultValue_one: 'Retry complete: {{count}} issue cleared after re-evaluation.',
+          })
           : t('marketplaceIssues.notices.retryRefreshed', {
               defaultValue: 'Retry complete: issue evidence re-evaluated.',
             })
@@ -368,7 +584,9 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
           resolutionNote: mapNote.trim() || null,
         };
       } else {
-        setError('Unable to determine mapping target for this issue.');
+        setError(t('marketplaceIssues.errors.mapTargetUnknown', {
+          defaultValue: 'Unable to determine mapping target for this issue.',
+        }));
         return;
       }
 
@@ -389,7 +607,9 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         error?: string;
       } | null;
       if (!response.ok || !payload?.success) {
-        setError(payload?.error || 'Failed to apply mapping repair.');
+        setError(payload?.error || t('marketplaceIssues.errors.mapFailed', {
+          defaultValue: 'Failed to apply mapping repair.',
+        }));
         return;
       }
 
@@ -398,9 +618,17 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
       setActionNotice(
         t('marketplaceIssues.notices.mapped', {
           defaultValue:
-            'Mapping updated. Re-evaluated {{evaluated}} affected binding(s) and cleared {{resolved}} issue(s); unrelated clients and drafts were not modified.',
-          evaluated,
-          resolved,
+            'Mapping updated. Re-evaluated: {{bindings}}. Cleared: {{issues}}. Unrelated clients and drafts were not modified.',
+          bindings: t('marketplaceIssues.notices.mappedBindings', {
+            count: evaluated,
+            defaultValue: '{{count}} affected bindings',
+            defaultValue_one: '{{count}} affected binding',
+          }),
+          issues: t('marketplaceIssues.notices.mappedIssues', {
+            count: resolved,
+            defaultValue: '{{count}} issues',
+            defaultValue_one: '{{count}} issue',
+          }),
         })
       );
       setMapDialog(null);
@@ -413,20 +641,6 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
       setSubmittingMap(false);
     }
   };
-
-  const filteredIssues = useMemo(() => {
-    const list = queue?.issues ?? [];
-    const term = searchQuery.trim().toLowerCase();
-    if (!term) return list;
-    return list.filter(
-      (i) =>
-        i.clientName.toLowerCase().includes(term) ||
-        i.contractName.toLowerCase().includes(term) ||
-        i.serviceName.toLowerCase().includes(term) ||
-        i.summary.toLowerCase().includes(term) ||
-        i.issueCode.toLowerCase().includes(term)
-    );
-  }, [queue?.issues, searchQuery]);
 
   const filteredReviews = useMemo(() => {
     const list = queue?.mappingReviews ?? [];
@@ -443,7 +657,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
   if (loading && !queue) {
     return (
       <Card id="marketplace-billing-issues-loading">
-        <CardContent className="py-8">
+        <CardContent className="p-empty">
           <div className="flex flex-col items-center justify-center gap-2">
             <Spinner size="md" />
             <span className="text-sm text-muted-foreground">
@@ -459,191 +673,172 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
 
   const summary = queue?.summary;
   const expectedVariances = queue?.expectedVariances ?? [];
+  const operatorName = t('marketplaceIssues.issue.operator', { defaultValue: 'operator' });
+  const systemName = t('marketplaceIssues.issue.system', { defaultValue: 'system' });
 
   return (
-    <div className="space-y-6" id="marketplace-billing-issue-queue">
-      {/* Header & Summary */}
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-primary" />
-              {t('marketplaceIssues.title', {
-                defaultValue: 'Marketplace Billing Issue Queue',
-              })}
-            </CardTitle>
-            <CardDescription>
-              {t('marketplaceIssues.description', {
-                defaultValue:
-                  'Compare procurement, assignment/usage, and contract-billed quantities over compatible periods, repair unmapped subjects, and resolve billing holds without disturbing unaffected clients.',
-              })}
-            </CardDescription>
+    <ListPage edge="shell" className="space-y-block" id="marketplace-billing-issue-queue">
+      <PageHeaderActions>
+        <Button
+          id="marketplace-issues-refresh-button"
+          type="button"
+          variant="outline"
+          onClick={() => void loadQueue()}
+          disabled={loading}
+        >
+          <RefreshCw className="mr-toolbar h-4 w-4" />
+          {t('marketplaceIssues.actions.refresh', { defaultValue: 'Refresh' })}
+        </Button>
+      </PageHeaderActions>
+      <p className="text-sm text-muted-foreground">
+        {t('marketplaceIssues.description', {
+          defaultValue:
+            'Compare procurement, assignment/usage, and contract-billed quantities over compatible periods, repair unmapped subjects, and resolve billing holds without disturbing unaffected clients.',
+        })}
+      </p>
+
+      {!canMutate && (
+        <Alert id="marketplace-issues-readonly-notice">
+          <AlertDescription>
+            {t('marketplaceIssues.readOnlyNotice', {
+              defaultValue:
+                'Read-only view: you can inspect issues, evidence links, and audit history, but billing update permissions are required to map, retry, acknowledge, or resolve exceptions.',
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {error && (
+        <Alert variant="destructive" id="marketplace-issues-error">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      {actionNotice && (
+        <Alert id="marketplace-issues-notice">
+          <AlertDescription>{actionNotice}</AlertDescription>
+        </Alert>
+      )}
+
+      {summary && (
+        <div
+          className="grid grid-cols-2 gap-block sm:grid-cols-3 lg:grid-cols-5"
+          id="marketplace-issues-summary"
+        >
+          <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+            <p className="text-xs text-muted-foreground">
+              {t('marketplaceIssues.summary.openExceptions', { defaultValue: 'Open exceptions' })}
+            </p>
+            <p className="mt-label text-xl font-semibold">{summary.openIssuesCount}</p>
           </div>
-          <Button
-            id="marketplace-issues-refresh-button"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void loadQueue()}
-            disabled={loading}
-          >
-            <RefreshCw className="mr-1.5 h-4 w-4" />
-            {t('marketplaceIssues.actions.refresh', { defaultValue: 'Refresh' })}
-          </Button>
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          {!canMutate && (
-            <Alert id="marketplace-issues-readonly-notice">
-              <AlertDescription>
-                {t('marketplaceIssues.readOnlyNotice', {
-                  defaultValue:
-                    'Read-only view: you can inspect issues, evidence links, and audit history, but billing update permissions are required to map, retry, acknowledge, or resolve exceptions.',
-                })}
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {error && (
-            <Alert variant="destructive" id="marketplace-issues-error">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-
-          {actionNotice && (
-            <Alert id="marketplace-issues-notice">
-              <AlertDescription>{actionNotice}</AlertDescription>
-            </Alert>
-          )}
-
-          {summary && (
-            <div
-              className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
-              id="marketplace-issues-summary"
-            >
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">Open Exceptions</p>
-                <p className="mt-1 text-xl font-semibold">{summary.openIssuesCount}</p>
-              </div>
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">Blocking Billing Holds</p>
-                <p className="mt-1 text-xl font-semibold">{summary.blockingHoldsCount}</p>
-              </div>
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">Acknowledged (Held)</p>
-                <p className="mt-1 text-xl font-semibold">{summary.acknowledgedIssuesCount}</p>
-              </div>
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">Unmapped / Ambiguous Subjects</p>
-                <p className="mt-1 text-xl font-semibold">{summary.openMappingReviewsCount}</p>
-              </div>
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">Expected Unused Capacity</p>
-                <p className="mt-1 text-xl font-semibold">{summary.expectedVariancesCount}</p>
-              </div>
-            </div>
-          )}
-
-          {/* Filters */}
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="min-w-[200px] flex-1">
-              <Input
-                id="marketplace-issues-search-input"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by client, contract, product, or subject..."
-              />
-            </div>
-            <select
-              id="marketplace-issues-status-filter"
-              aria-label="Issue status filter"
-              value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(
-                  e.target.value as 'active' | 'open' | 'acknowledged' | 'resolved' | 'all'
-                )
-              }
-              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
-            >
-              <option value="active">Open &amp; Acknowledged</option>
-              <option value="open">Open only</option>
-              <option value="acknowledged">Acknowledged only</option>
-              <option value="resolved">Resolved only</option>
-              <option value="all">All statuses</option>
-            </select>
-            <select
-              id="marketplace-issues-severity-filter"
-              aria-label="Issue severity filter"
-              value={severityFilter}
-              onChange={(e) =>
-                setSeverityFilter(e.target.value as 'all' | 'blocking' | 'warning')
-              }
-              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
-            >
-              <option value="all">All severities</option>
-              <option value="blocking">Blocking holds</option>
-              <option value="warning">Warnings</option>
-            </select>
+          <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+            <p className="text-xs text-muted-foreground">
+              {t('marketplaceIssues.summary.blockingHolds', {
+                defaultValue: 'Blocking billing holds',
+              })}
+            </p>
+            <p className="mt-label text-xl font-semibold">{summary.blockingHoldsCount}</p>
           </div>
-        </CardContent>
-      </Card>
+          <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+            <p className="text-xs text-muted-foreground">
+              {t('marketplaceIssues.summary.acknowledgedHeld', {
+                defaultValue: 'Acknowledged (held)',
+              })}
+            </p>
+            <p className="mt-label text-xl font-semibold">{summary.acknowledgedIssuesCount}</p>
+          </div>
+          <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+            <p className="text-xs text-muted-foreground">
+              {t('marketplaceIssues.summary.unmappedSubjects', {
+                defaultValue: 'Unmapped / ambiguous subjects',
+              })}
+            </p>
+            <p className="mt-label text-xl font-semibold">{summary.openMappingReviewsCount}</p>
+          </div>
+          <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+            <p className="text-xs text-muted-foreground">
+              {t('marketplaceIssues.summary.expectedUnusedCapacity', {
+                defaultValue: 'Expected unused capacity',
+              })}
+            </p>
+            <p className="mt-label text-xl font-semibold">{summary.expectedVariancesCount}</p>
+          </div>
+        </div>
+      )}
+
+      <ListCard>
+        <ListToolbarSurface>
+          <ListFilterToolbar controller={list} />
+        </ListToolbarSurface>
+      </ListCard>
 
       {/* Section 1: Actionable Reconciliation Exceptions */}
       <Card id="marketplace-actionable-issues-section">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
+          <CardTitle className="flex items-center gap-toolbar text-lg">
             <AlertTriangle className="h-4 w-4 text-[rgb(var(--color-accent-700))]" />
             {t('marketplaceIssues.sections.actionable', {
-              defaultValue: 'Actionable Billing Exceptions',
+              defaultValue: 'Actionable billing exceptions',
             })}
           </CardTitle>
           <CardDescription>
-            Exceptions that block derived charges, require missing/stale evidence recovery, or indicate quantity/pricing discrepancies.
+            {t('marketplaceIssues.sections.actionableDescription', {
+              defaultValue: 'Exceptions that block derived charges, require missing/stale evidence recovery, or indicate quantity/pricing discrepancies.',
+            })}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {filteredIssues.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground" id="marketplace-no-issues">
-              No actionable billing exceptions match the current filters.
+            <p className="p-card text-center text-sm text-muted-foreground" id="marketplace-no-issues">
+              {t('marketplaceIssues.empty.issues', {
+                defaultValue: 'No actionable billing exceptions match the current filters.',
+              })}
             </p>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-block">
               {filteredIssues.map((issue) => (
                 <div
                   key={issue.issueId}
                   id={`marketplace-issue-card-${issue.issueId}`}
-                  className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 space-y-3"
+                  className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card space-y-head"
                 >
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-col gap-toolbar sm:flex-row sm:items-start sm:justify-between">
+                    <div className="space-y-label">
+                      <div className="flex flex-wrap items-center gap-toolbar">
                         <span className="font-semibold">{issue.clientName}</span>
                         <span className="text-muted-foreground">·</span>
                         <span className="font-medium">{issue.contractName}</span>
                         <span className="text-muted-foreground">·</span>
                         <span>{issue.serviceName}</span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-label">
                         <Badge variant={getIssueStatusBadgeVariant(issue.status)} size="sm">
-                          {issue.status}
+                          {issueStatusLabel(t, issue.status)}
                         </Badge>
                         <Badge
                           variant={issue.severity === 'blocking' ? 'error' : 'warning'}
                           size="sm"
                         >
-                          {issue.blocksBilling ? 'Billing Hold' : issue.severity}
+                          {issue.blocksBilling
+                            ? t('marketplaceIssues.issue.billingHold', { defaultValue: 'Billing hold' })
+                            : severityLabel(t, issue.severity)}
                         </Badge>
                         <Badge variant="outline" size="sm">
-                          {humanizeCode(issue.issueCode)}
+                          {issueCodeLabel(t, issue.issueCode)}
                         </Badge>
                         {issue.affectsDerivedCharge && issue.blocksBilling && (
                           <Badge variant="error" size="sm">
-                            Held Derived Charge
+                            {t('marketplaceIssues.issue.heldDerivedCharge', {
+                              defaultValue: 'Held derived charge',
+                            })}
                           </Badge>
                         )}
                         {issue.reopenCount > 0 && (
                           <Badge variant="warning" size="sm">
-                            Reopened {issue.reopenCount}×
+                            {t('marketplaceIssues.issue.reopened', {
+                              defaultValue: 'Reopened {{times}}×',
+                              times: issue.reopenCount,
+                            })}
                           </Badge>
                         )}
                       </div>
@@ -651,11 +846,19 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
 
                     <div className="text-xs text-muted-foreground sm:text-right">
                       <div>
-                        Period: {formatDate(issue.periodStart)} – {formatDate(issue.periodEnd)}
+                        {t('marketplaceIssues.issue.period', {
+                          defaultValue: 'Period: {{start}} – {{end}}',
+                          start: formatPeriodDay(issue.periodStart),
+                          end: formatPeriodDay(issue.periodEnd),
+                        })}
                       </div>
                       <div>
-                        First occurred: {formatDateTime(issue.firstOccurredAt)} ({issue.occurrenceCount}{' '}
-                        occurrence{issue.occurrenceCount === 1 ? '' : 's'})
+                        {t('marketplaceIssues.issue.firstOccurred', {
+                          count: issue.occurrenceCount,
+                          defaultValue: 'First occurred: {{date}} ({{count}} occurrences)',
+                          defaultValue_one: 'First occurred: {{date}} ({{count}} occurrence)',
+                          date: formatDateTime(issue.firstOccurredAt),
+                        })}
                       </div>
                     </div>
                   </div>
@@ -663,9 +866,11 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                   <p className="text-sm">{issue.summary}</p>
 
                   {/* Quantity & Pricing Comparison Strip */}
-                  <div className="grid grid-cols-2 gap-2 rounded-md bg-muted/40 p-3 text-xs sm:grid-cols-5">
+                  <div className="grid grid-cols-2 gap-toolbar rounded-md bg-muted/40 p-tile text-xs sm:grid-cols-5">
                     <div>
-                      <span className="text-muted-foreground">Procured</span>
+                      <span className="text-muted-foreground">
+                        {t('marketplaceIssues.issue.procured', { defaultValue: 'Procured' })}
+                      </span>
                       <div className="font-medium">
                         {issue.quantities.procured !== null
                           ? `${issue.quantities.procured} ${issue.quantities.unitOfMeasure}`
@@ -673,7 +878,11 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                       </div>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Assigned / Usage</span>
+                      <span className="text-muted-foreground">
+                        {t('marketplaceIssues.issue.assignedUsage', {
+                          defaultValue: 'Assigned / usage',
+                        })}
+                      </span>
                       <div className="font-medium">
                         {issue.quantities.assigned !== null
                           ? `${issue.quantities.assigned} ${issue.quantities.unitOfMeasure}`
@@ -681,7 +890,9 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                       </div>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Contracted</span>
+                      <span className="text-muted-foreground">
+                        {t('marketplaceIssues.issue.contracted', { defaultValue: 'Contracted' })}
+                      </span>
                       <div className="font-medium">
                         {issue.quantities.contracted !== null
                           ? `${issue.quantities.contracted} ${issue.quantities.unitOfMeasure}`
@@ -689,7 +900,9 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                       </div>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Billed</span>
+                      <span className="text-muted-foreground">
+                        {t('marketplaceIssues.issue.billed', { defaultValue: 'Billed' })}
+                      </span>
                       <div className="font-medium">
                         {issue.quantities.billed !== null
                           ? `${issue.quantities.billed} ${issue.quantities.unitOfMeasure}`
@@ -697,7 +910,9 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                       </div>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Derived Rate</span>
+                      <span className="text-muted-foreground">
+                        {t('marketplaceIssues.issue.derivedRate', { defaultValue: 'Derived rate' })}
+                      </span>
                       <div className="font-medium">
                         {formatMoneyMinor(
                           issue.pricing.sellUnitRateMinorUnits,
@@ -710,42 +925,70 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
 
                   {/* Acknowledgement / Resolution banner */}
                   {issue.status === 'acknowledged' && issue.acknowledgedReason && (
-                    <div className="rounded-md chip-accent px-3 py-2 text-xs">
-                      <strong>Acknowledged</strong> by {issue.acknowledgedBy || 'operator'} on{' '}
-                      {formatDateTime(issue.acknowledgedAt)}: &ldquo;{issue.acknowledgedReason}&rdquo;
+                    <div className="rounded-md chip-accent p-tile text-xs">
                       {issue.blocksBilling
-                        ? ' — Billing hold remains active; acknowledgement does not supply cost or authorize a held charge.'
-                        : ''}
+                        ? t('marketplaceIssues.issue.acknowledgedHeldBanner', {
+                          defaultValue: 'Acknowledged by {{actor}} on {{date}}: “{{reason}}” — Billing hold remains active; acknowledgement does not supply cost or authorize a held charge.',
+                          actor: issue.acknowledgedBy || operatorName,
+                          date: formatDateTime(issue.acknowledgedAt),
+                          reason: issue.acknowledgedReason,
+                        })
+                        : t('marketplaceIssues.issue.acknowledgedBanner', {
+                          defaultValue: 'Acknowledged by {{actor}} on {{date}}: “{{reason}}”',
+                          actor: issue.acknowledgedBy || operatorName,
+                          date: formatDateTime(issue.acknowledgedAt),
+                          reason: issue.acknowledgedReason,
+                        })}
                     </div>
                   )}
 
                   {issue.status === 'resolved' && issue.resolutionReason && (
-                    <div className="rounded-md chip-secondary px-3 py-2 text-xs">
-                      <strong>Resolved</strong> ({issue.resolutionKind || 'resolved'}) by{' '}
-                      {issue.resolvedBy || 'system'} on {formatDateTime(issue.resolvedAt)}: &ldquo;
-                      {issue.resolutionReason}&rdquo;
+                    <div className="rounded-md chip-secondary p-tile text-xs">
+                      {issue.resolutionKind
+                        ? t('marketplaceIssues.issue.resolvedKindBanner', {
+                          defaultValue: 'Resolved ({{kind}}) by {{actor}} on {{date}}: “{{reason}}”',
+                          kind: resolutionKindLabel(t, issue.resolutionKind),
+                          actor: issue.resolvedBy || systemName,
+                          date: formatDateTime(issue.resolvedAt),
+                          reason: issue.resolutionReason,
+                        })
+                        : t('marketplaceIssues.issue.resolvedBanner', {
+                          defaultValue: 'Resolved by {{actor}} on {{date}}: “{{reason}}”',
+                          actor: issue.resolvedBy || systemName,
+                          date: formatDateTime(issue.resolvedAt),
+                          reason: issue.resolutionReason,
+                        })}
                     </div>
                   )}
 
                   {/* Deep Links */}
-                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-block text-xs">
                     <a
                       id={`marketplace-issue-contract-link-${issue.issueId}`}
                       href={issue.links.contractHref}
-                      className="inline-flex items-center gap-1 text-primary underline"
+                      className="inline-flex items-center gap-label text-primary underline"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
-                      Contract: {issue.contractName}
+                      {t('marketplaceIssues.issue.contractLink', {
+                        defaultValue: 'Contract: {{name}}',
+                        name: issue.contractName,
+                      })}
                     </a>
 
                     {issue.links.sourceEvidenceHref && (
                       <a
                         id={`marketplace-issue-evidence-link-${issue.issueId}`}
                         href={issue.links.sourceEvidenceHref}
-                        className="inline-flex items-center gap-1 text-primary underline"
+                        className="inline-flex items-center gap-label text-primary underline"
                       >
                         <Link2 className="h-3.5 w-3.5" />
-                        Source Evidence ({issue.connectionDisplayName || issue.providerDisplayName || 'Source'})
+                        {t('marketplaceIssues.issue.sourceEvidence', {
+                          defaultValue: 'Source evidence ({{source}})',
+                          source:
+                            issue.connectionDisplayName ||
+                            issue.providerDisplayName ||
+                            t('marketplaceIssues.issue.sourceFallback', { defaultValue: 'Source' }),
+                        })}
                       </a>
                     )}
 
@@ -754,17 +997,20 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                         key={draft.invoiceId}
                         id={`marketplace-issue-draft-link-${issue.issueId}-${draft.invoiceId}`}
                         href={draft.href}
-                        className="inline-flex items-center gap-1 text-primary underline"
+                        className="inline-flex items-center gap-label text-primary underline"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
-                        Draft {draft.invoiceNumber} (
-                        {formatMoneyMinor(draft.totalAmountMinorUnits, draft.currencyCode, locale)})
+                        {t('marketplaceIssues.issue.draftWithAmount', {
+                          defaultValue: 'Draft {{number}} ({{amount}})',
+                          number: draft.invoiceNumber,
+                          amount: formatMoneyMinor(draft.totalAmountMinorUnits, draft.currencyCode, locale),
+                        })}
                       </a>
                     ))}
                   </div>
 
                   {/* Actions */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[rgb(var(--color-border-200))] pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-toolbar border-t border-[rgb(var(--color-border-200))] pt-head">
                     <Button
                       id={`marketplace-issue-history-button-${issue.issueId}`}
                       type="button"
@@ -773,11 +1019,14 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                       onClick={() => void loadIssueDetail(issue.issueId)}
                     >
                       <History className="mr-1.5 h-3.5 w-3.5" />
-                      History ({issue.historyCount})
+                      {t('marketplaceIssues.actions.history', {
+                        defaultValue: 'History ({{entries}})',
+                        entries: issue.historyCount,
+                      })}
                     </Button>
 
                     {canMutate && issue.status !== 'resolved' && (
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-toolbar">
                         {(issue.supplierOfferId ||
                           (issue.subjectMappingId &&
                             issue.subjectExternalIdentityId &&
@@ -790,7 +1039,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                             variant="outline"
                             onClick={() => openMapDialogForIssue(issue)}
                           >
-                            Map
+                            {t('marketplaceIssues.actions.map', { defaultValue: 'Map' })}
                           </Button>
                         )}
                         <Button
@@ -802,7 +1051,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                           onClick={() => void handleRetryIssue(issue)}
                         >
                           <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                          Retry
+                          {t('marketplaceIssues.actions.retry', { defaultValue: 'Retry' })}
                         </Button>
                         {issue.status === 'open' && (
                           <Button
@@ -815,7 +1064,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                               setReasonDialog({ mode: 'acknowledge', issue });
                             }}
                           >
-                            Acknowledge
+                            {t('marketplaceIssues.actions.acknowledge', { defaultValue: 'Acknowledge' })}
                           </Button>
                         )}
                         <Button
@@ -828,7 +1077,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                           }}
                         >
                           <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-                          Resolve
+                          {t('marketplaceIssues.actions.resolve', { defaultValue: 'Resolve' })}
                         </Button>
                       </div>
                     )}
@@ -845,45 +1094,68 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         <CardHeader>
           <CardTitle className="text-lg">
             {t('marketplaceIssues.sections.mappingReviews', {
-              defaultValue: 'Unmapped & Ambiguous Subjects',
+              defaultValue: 'Unmapped & ambiguous subjects',
             })}
           </CardTitle>
           <CardDescription>
-            Resolve unmapped or ambiguous offers, accounts, subscriptions, and pools directly from the queue. Only affected bindings and drafts are re-evaluated.
+            {t('marketplaceIssues.sections.mappingReviewsDescription', {
+              defaultValue: 'Resolve unmapped or ambiguous offers, accounts, subscriptions, and pools directly from the queue. Only affected bindings and drafts are re-evaluated.',
+            })}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {filteredReviews.length === 0 ? (
-            <p className="py-4 text-center text-sm text-muted-foreground" id="marketplace-no-reviews">
-              No unmapped or ambiguous subjects require review.
+            <p className="p-card text-center text-sm text-muted-foreground" id="marketplace-no-reviews">
+              {t('marketplaceIssues.empty.reviews', {
+                defaultValue: 'No unmapped or ambiguous subjects require review.',
+              })}
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-[rgb(var(--color-border-200))] text-xs uppercase text-muted-foreground">
                   <tr>
-                    <th className="py-2 pr-4">Subject</th>
-                    <th className="py-2 pr-4">Kind / Status</th>
-                    <th className="py-2 pr-4">Source &amp; Reason</th>
-                    <th className="py-2 pr-4">Affected Contracts &amp; Drafts</th>
-                    <th className="py-2 text-right">Action</th>
+                    <th className="py-head pe-block">
+                      {t('marketplaceIssues.reviews.columns.subject', { defaultValue: 'Subject' })}
+                    </th>
+                    <th className="py-head pe-block">
+                      {t('marketplaceIssues.reviews.columns.kindStatus', {
+                        defaultValue: 'Kind / status',
+                      })}
+                    </th>
+                    <th className="py-head pe-block">
+                      {t('marketplaceIssues.reviews.columns.sourceReason', {
+                        defaultValue: 'Source & reason',
+                      })}
+                    </th>
+                    <th className="py-head pe-block">
+                      {t('marketplaceIssues.reviews.columns.affected', {
+                        defaultValue: 'Affected contracts & drafts',
+                      })}
+                    </th>
+                    <th className="py-head text-right">
+                      {t('marketplaceIssues.reviews.columns.action', { defaultValue: 'Action' })}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
                   {filteredReviews.map((review) => (
                     <tr key={review.reviewId} id={`marketplace-review-row-${review.reviewId}`}>
-                      <td className="py-3 pr-4">
+                      <td className="py-head pe-block">
                         <div className="font-medium">{review.subjectDisplayName}</div>
                         {review.externalSku && (
                           <div className="text-xs text-muted-foreground">
-                            SKU: {review.externalSku}
+                            {t('marketplaceIssues.reviews.sku', {
+                              defaultValue: 'SKU: {{sku}}',
+                              sku: review.externalSku,
+                            })}
                           </div>
                         )}
                       </td>
-                      <td className="py-3 pr-4">
-                        <div className="flex flex-wrap gap-1.5">
+                      <td className="py-head pe-block">
+                        <div className="flex flex-wrap gap-label">
                           <Badge variant="outline" size="sm">
-                            {humanizeCode(review.subjectKind)}
+                            {subjectKindLabel(t, review.subjectKind)}
                           </Badge>
                           <Badge
                             variant={
@@ -895,34 +1167,45 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                             }
                             size="sm"
                           >
-                            {review.reviewStatus}
+                            {reviewStatusLabel(t, review.reviewStatus)}
                           </Badge>
                         </div>
                       </td>
-                      <td className="py-3 pr-4">
+                      <td className="py-head pe-block">
                         <div className="text-xs">{review.reasonDetail}</div>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <div className="mt-label flex flex-wrap items-center gap-toolbar text-xs text-muted-foreground">
                           {review.connectionDisplayName && (
                             <span>{review.connectionDisplayName}</span>
                           )}
-                          <span>Seen {review.occurrenceCount}×</span>
+                          <span>
+                            {t('marketplaceIssues.reviews.seen', {
+                              defaultValue: 'Seen {{times}}×',
+                              times: review.occurrenceCount,
+                            })}
+                          </span>
                           {review.sourceEvidenceHref && (
                             <a
                               id={`marketplace-review-evidence-${review.reviewId}`}
                               href={review.sourceEvidenceHref}
                               className="text-primary underline"
                             >
-                              Inspect Source
+                              {t('marketplaceIssues.actions.inspectSource', {
+                                defaultValue: 'Inspect source',
+                              })}
                             </a>
                           )}
                         </div>
                       </td>
-                      <td className="py-3 pr-4 text-xs">
+                      <td className="py-head pe-block text-xs">
                         {review.affectedContracts.length === 0 &&
                         review.affectedDraftInvoices.length === 0 ? (
-                          <span className="text-muted-foreground">None linked yet</span>
+                          <span className="text-muted-foreground">
+                            {t('marketplaceIssues.reviews.noneLinked', {
+                              defaultValue: 'None linked yet',
+                            })}
+                          </span>
                         ) : (
-                          <div className="space-y-1">
+                          <div className="space-y-label">
                             {review.affectedContracts.map((c) => (
                               <div key={c.clientContractId}>
                                 <a
@@ -941,14 +1224,17 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                                   href={d.href}
                                   className="text-primary underline"
                                 >
-                                  Draft {d.invoiceNumber}
+                                  {t('marketplaceIssues.issue.draft', {
+                                    defaultValue: 'Draft {{number}}',
+                                    number: d.invoiceNumber,
+                                  })}
                                 </a>
                               </div>
                             ))}
                           </div>
                         )}
                       </td>
-                      <td className="py-3 text-right">
+                      <td className="py-head text-right">
                         {canMutate && review.reviewStatus !== 'resolved' ? (
                           <Button
                             id={`marketplace-map-review-button-${review.reviewId}`}
@@ -956,11 +1242,14 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                             size="sm"
                             onClick={() => openMapDialogForReview(review)}
                           >
-                            Map
+                            {t('marketplaceIssues.actions.map', { defaultValue: 'Map' })}
                           </Button>
                         ) : review.resolvedTargetDisplayName ? (
                           <span className="text-xs text-muted-foreground">
-                            Mapped to {review.resolvedTargetDisplayName}
+                            {t('marketplaceIssues.reviews.mappedTo', {
+                              defaultValue: 'Mapped to {{target}}',
+                              target: review.resolvedTargetDisplayName,
+                            })}
                           </span>
                         ) : null}
                       </td>
@@ -976,67 +1265,102 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
       {/* Section 3: Expected Variances / Normal Unused Capacity (strictly separated from exceptions) */}
       <Card id="marketplace-expected-variances-section">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
+          <CardTitle className="flex items-center gap-toolbar text-lg">
             <Info className="h-4 w-4 text-[rgb(var(--color-primary-700))]" />
             {t('marketplaceIssues.sections.expectedVariances', {
-              defaultValue: 'Expected Variances & Normal Unused Pool Capacity',
+              defaultValue: 'Expected variances & normal unused pool capacity',
             })}
           </CardTitle>
           <CardDescription>
-            Informational pool residuals, committed minimums, and cost-only attributions. These are normal operating differences — not actionable billing exceptions or holds.
+            {t('marketplaceIssues.sections.expectedVariancesDescription', {
+              defaultValue: 'Informational pool residuals, committed minimums, and cost-only attributions. These are normal operating differences — not actionable billing exceptions or holds.',
+            })}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {expectedVariances.length === 0 ? (
-            <p className="py-4 text-center text-sm text-muted-foreground">
-              No expected variances or unused pool capacity recorded for active periods.
+            <p className="p-card text-center text-sm text-muted-foreground">
+              {t('marketplaceIssues.empty.variances', {
+                defaultValue: 'No expected variances or unused pool capacity recorded for active periods.',
+              })}
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-[rgb(var(--color-border-200))] text-xs uppercase text-muted-foreground">
                   <tr>
-                    <th className="py-2 pr-4">Client / Contract / Product</th>
-                    <th className="py-2 pr-4">Classification</th>
-                    <th className="py-2 pr-4">Procured vs. Assigned / Residual</th>
-                    <th className="py-2 pr-4">Period</th>
-                    <th className="py-2 text-right">Contract</th>
+                    <th className="py-head pe-block">
+                      {t('marketplaceIssues.variances.columns.item', {
+                        defaultValue: 'Client / contract / product',
+                      })}
+                    </th>
+                    <th className="py-head pe-block">
+                      {t('marketplaceIssues.variances.columns.classification', {
+                        defaultValue: 'Classification',
+                      })}
+                    </th>
+                    <th className="py-head pe-block">
+                      {t('marketplaceIssues.variances.columns.quantities', {
+                        defaultValue: 'Procured vs. assigned / residual',
+                      })}
+                    </th>
+                    <th className="py-head pe-block">
+                      {t('marketplaceIssues.variances.columns.period', { defaultValue: 'Period' })}
+                    </th>
+                    <th className="py-head text-right">
+                      {t('marketplaceIssues.variances.columns.contract', { defaultValue: 'Contract' })}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
                   {expectedVariances.map((ev) => (
                     <tr key={`${ev.bindingId}-${ev.code}`}>
-                      <td className="py-3 pr-4">
+                      <td className="py-head pe-block">
                         <div className="font-medium">
                           {ev.clientName} · {ev.contractName}
                         </div>
                         <div className="text-xs text-muted-foreground">{ev.serviceName}</div>
                       </td>
-                      <td className="py-3 pr-4">
+                      <td className="py-head pe-block">
                         <Badge variant="info" size="sm">
-                          {humanizeCode(ev.code)}
+                          {varianceCodeLabel(t, ev.code)}
                         </Badge>
-                        <div className="mt-1 text-xs text-muted-foreground">{ev.message}</div>
+                        <div className="mt-label text-xs text-muted-foreground">{ev.message}</div>
                       </td>
-                      <td className="py-3 pr-4 text-xs">
-                        <div>Procured: {ev.procuredQuantity ?? '—'} {ev.unitOfMeasure}</div>
-                        <div>Assigned: {ev.assignedQuantity ?? '—'} {ev.unitOfMeasure}</div>
+                      <td className="py-head pe-block text-xs">
+                        <div>
+                          {t('marketplaceIssues.variances.procured', {
+                            defaultValue: 'Procured: {{quantity}}',
+                            quantity: `${ev.procuredQuantity ?? '—'} ${ev.unitOfMeasure}`,
+                          })}
+                        </div>
+                        <div>
+                          {t('marketplaceIssues.variances.assigned', {
+                            defaultValue: 'Assigned: {{quantity}}',
+                            quantity: `${ev.assignedQuantity ?? '—'} ${ev.unitOfMeasure}`,
+                          })}
+                        </div>
                         {ev.poolResidualQuantity !== null && (
                           <div className="font-medium">
-                            Unused Pool Capacity: {ev.poolResidualQuantity} {ev.unitOfMeasure}
+                            {t('marketplaceIssues.variances.unusedPool', {
+                              defaultValue: 'Unused pool capacity: {{quantity}}',
+                              quantity: `${ev.poolResidualQuantity} ${ev.unitOfMeasure}`,
+                            })}
                           </div>
                         )}
                       </td>
-                      <td className="py-3 pr-4 text-xs text-muted-foreground">
-                        {formatDate(ev.periodStart)} – {formatDate(ev.periodEnd)}
+                      <td className="py-head pe-block text-xs text-muted-foreground">
+                        {formatPeriodDay(ev.periodStart)} – {formatPeriodDay(ev.periodEnd)}
                       </td>
-                      <td className="py-3 text-right text-xs">
+                      <td className="py-head text-right text-xs">
                         <a
                           id={`marketplace-expected-contract-${ev.bindingId}`}
                           href={ev.contractHref}
                           className="text-primary underline"
                         >
-                          Open Contract
+                          {t('marketplaceIssues.actions.openContract', {
+                            defaultValue: 'Open contract',
+                          })}
                         </a>
                       </td>
                     </tr>
@@ -1051,17 +1375,26 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
       {/* Issue Audit History Detail Card */}
       {selectedIssueId && (
         <Card id="marketplace-issue-history-panel">
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-toolbar">
             <div>
               <CardTitle className="text-base">
                 {issueDetail
-                  ? `Issue History — ${issueDetail.issue.clientName} · ${issueDetail.issue.serviceName}`
-                  : 'Issue History'}
+                  ? t('marketplaceIssues.history.titleFor', {
+                    defaultValue: 'Issue history — {{client}} · {{product}}',
+                    client: issueDetail.issue.clientName,
+                    product: issueDetail.issue.serviceName,
+                  })
+                  : t('marketplaceIssues.history.title', { defaultValue: 'Issue history' })}
               </CardTitle>
               {issueDetail && (
                 <CardDescription>
-                  First occurred {formatDateTime(issueDetail.issue.firstOccurredAt)} · Current state:{' '}
-                  {issueDetail.issue.status} · Reopened {issueDetail.issue.reopenCount} time(s)
+                  {t('marketplaceIssues.history.summary', {
+                    count: issueDetail.issue.reopenCount,
+                    defaultValue: 'First occurred {{date}} · Current state: {{status}} · Reopened {{count}} times',
+                    defaultValue_one: 'First occurred {{date}} · Current state: {{status}} · Reopened {{count}} time',
+                    date: formatDateTime(issueDetail.issue.firstOccurredAt),
+                    status: issueStatusLabel(t, issueDetail.issue.status),
+                  })}
                 </CardDescription>
               )}
             </div>
@@ -1075,33 +1408,39 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                 setIssueDetail(null);
               }}
             >
-              Close
+              {t('common:actions.close', { defaultValue: 'Close' })}
             </Button>
           </CardHeader>
           <CardContent>
             {detailLoading ? (
-              <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+              <div className="flex items-center gap-toolbar p-card text-sm text-muted-foreground">
                 <Spinner size="sm" />
-                <span>Loading chronological issue history...</span>
+                <span>
+                  {t('marketplaceIssues.history.loading', {
+                    defaultValue: 'Loading chronological issue history...',
+                  })}
+                </span>
               </div>
             ) : issueDetail ? (
-              <ol className="space-y-3" id="marketplace-issue-history-list">
+              <ol className="space-y-head" id="marketplace-issue-history-list">
                 {issueDetail.history.map((entry) => (
                   <li
                     key={entry.historyId}
-                    className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-xs"
+                    className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-xs"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-toolbar">
+                      <div className="flex items-center gap-toolbar">
                         <Badge variant="outline" size="sm">
-                          #{entry.sequenceNumber} {entry.eventType}
+                          #{entry.sequenceNumber} {historyEventLabel(t, entry.eventType)}
                         </Badge>
                         <span>
-                          {entry.fromStatus ? `${entry.fromStatus} → ${entry.toStatus}` : entry.toStatus}
+                          {entry.fromStatus
+                            ? `${issueStatusLabel(t, entry.fromStatus)} → ${issueStatusLabel(t, entry.toStatus)}`
+                            : issueStatusLabel(t, entry.toStatus)}
                         </span>
                         {entry.resolutionKind && (
                           <Badge variant="secondary" size="sm">
-                            {entry.resolutionKind}
+                            {resolutionKindLabel(t, entry.resolutionKind)}
                           </Badge>
                         )}
                       </div>
@@ -1109,9 +1448,14 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                         {formatDateTime(entry.occurredAt)}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-sm">{entry.reason}</p>
+                    <p className="mt-label text-sm">{entry.reason}</p>
                     {entry.actor && (
-                      <p className="mt-1 text-muted-foreground">Actor: {entry.actor}</p>
+                      <p className="mt-label text-muted-foreground">
+                        {t('marketplaceIssues.history.actor', {
+                          defaultValue: 'Actor: {{actor}}',
+                          actor: entry.actor,
+                        })}
+                      </p>
                     )}
                   </li>
                 ))}
@@ -1127,19 +1471,23 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         onClose={() => setReasonDialog(null)}
         title={
           reasonDialog?.mode === 'acknowledge'
-            ? 'Acknowledge Billing Issue'
-            : 'Resolve Billing Issue'
+            ? t('marketplaceIssues.reasonDialog.acknowledgeTitle', {
+              defaultValue: 'Acknowledge billing issue',
+            })
+            : t('marketplaceIssues.reasonDialog.resolveTitle', {
+              defaultValue: 'Resolve billing issue',
+            })
         }
         className="max-w-lg"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="marketplace-reason-cancel-button"
               type="button"
               variant="ghost"
               onClick={() => setReasonDialog(null)}
             >
-              Cancel
+              {t('common:actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
             <Button
               id="marketplace-reason-submit-button"
@@ -1154,25 +1502,30 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
               {submittingReason
                 ? t('common:actions.saving')
                 : reasonDialog?.mode === 'acknowledge'
-                  ? 'Confirm Acknowledgement'
-                  : 'Confirm Resolution'}
+                  ? t('marketplaceIssues.reasonDialog.confirmAcknowledge', {
+                    defaultValue: 'Confirm acknowledgement',
+                  })
+                  : t('marketplaceIssues.reasonDialog.confirmResolve', {
+                    defaultValue: 'Confirm resolution',
+                  })}
             </Button>
           </div>
         }
       >
         <DialogContent>
-          <form id="marketplace-reason-form" onSubmit={handleSubmitReason} className="mt-2 space-y-4">
+          <form id="marketplace-reason-form" onSubmit={handleSubmitReason} className="space-y-field">
             {reasonDialog?.mode === 'acknowledge' && (
               <Alert id="marketplace-acknowledge-hold-warning">
                 <AlertDescription>
-                  Acknowledging records operator review only. It does <strong>not</strong> clear
-                  active billing holds, supply missing cost, or authorize a held derived charge.
+                  {t('marketplaceIssues.reasonDialog.holdWarning', {
+                    defaultValue: 'Acknowledging records operator review only. It does not clear active billing holds, supply missing cost, or authorize a held derived charge.',
+                  })}
                 </AlertDescription>
               </Alert>
             )}
-            <div className="space-y-1.5">
+            <div className="space-y-label">
               <Label htmlFor="marketplace-reason-textarea">
-                Reason (required)
+                {t('marketplaceIssues.reasonDialog.reasonLabel', { defaultValue: 'Reason (required)' })}
               </Label>
               <TextArea
                 id="marketplace-reason-textarea"
@@ -1181,8 +1534,12 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                 rows={4}
                 placeholder={
                   reasonDialog?.mode === 'acknowledge'
-                    ? 'Explain why this exception is acknowledged and what follow-up is pending...'
-                    : 'Explain how this exception was resolved...'
+                    ? t('marketplaceIssues.reasonDialog.acknowledgePlaceholder', {
+                      defaultValue: 'Explain why this exception is acknowledged and what follow-up is pending...',
+                    })
+                    : t('marketplaceIssues.reasonDialog.resolvePlaceholder', {
+                      defaultValue: 'Explain how this exception was resolved...',
+                    })
                 }
                 required
               />
@@ -1197,23 +1554,32 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         onClose={() => setMapDialog(null)}
         title={
           mapDialog?.review
-            ? `Map Subject — ${mapDialog.review.subjectDisplayName}`
+            ? t('marketplaceIssues.mapDialog.subjectTitle', {
+              defaultValue: 'Map subject — {{name}}',
+              name: mapDialog.review.subjectDisplayName,
+            })
             : mapDialog?.issue
               ? mapDialog.issue.supplierOfferId
-                ? `Map Offer — ${mapDialog.issue.offerDisplayName || mapDialog.issue.serviceName}`
-                : `Map Subject — ${mapDialog.issue.subjectDisplayName || mapDialog.issue.serviceName}`
-              : 'Map Subject'
+                ? t('marketplaceIssues.mapDialog.offerTitle', {
+                  defaultValue: 'Map offer — {{name}}',
+                  name: mapDialog.issue.offerDisplayName || mapDialog.issue.serviceName,
+                })
+                : t('marketplaceIssues.mapDialog.subjectTitle', {
+                  defaultValue: 'Map subject — {{name}}',
+                  name: mapDialog.issue.subjectDisplayName || mapDialog.issue.serviceName,
+                })
+              : t('marketplaceIssues.mapDialog.title', { defaultValue: 'Map subject' })
         }
         className="max-w-lg"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="marketplace-map-cancel-button"
               type="button"
               variant="ghost"
               onClick={() => setMapDialog(null)}
             >
-              Cancel
+              {t('common:actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
             <Button
               id="marketplace-map-submit-button"
@@ -1225,18 +1591,26 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                 )?.requestSubmit()
               }
             >
-              {submittingMap ? 'Applying...' : 'Save Mapping & Re-evaluate'}
+              {submittingMap
+                ? t('marketplaceIssues.mapDialog.applying', { defaultValue: 'Applying...' })
+                : t('marketplaceIssues.mapDialog.submit', {
+                  defaultValue: 'Save mapping & re-evaluate',
+                })}
             </Button>
           </div>
         }
       >
         <DialogContent>
-          <form id="marketplace-map-form" onSubmit={handleSubmitMap} className="mt-2 space-y-4">
+          <form id="marketplace-map-form" onSubmit={handleSubmitMap} className="space-y-field">
             {(mapDialog?.review ||
               (!mapDialog?.issue?.supplierOfferId &&
                 mapDialog?.issue?.subjectFamily === 'subscription_term')) && (
-              <div className="space-y-1.5">
-                <Label htmlFor="marketplace-map-target-kind">Mapping Target Type</Label>
+              <div className="space-y-label">
+                <Label htmlFor="marketplace-map-target-kind">
+                  {t('marketplaceIssues.mapDialog.targetTypeLabel', {
+                    defaultValue: 'Mapping target type',
+                  })}
+                </Label>
                 <select
                   id="marketplace-map-target-kind"
                   value={mapTargetKind}
@@ -1253,43 +1627,59 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                       setMapTargetId(queue?.lookupOptions.products[0]?.serviceId ?? '');
                     }
                   }}
-                  className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
+                  className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
                 >
                   {mapDialog?.review?.subjectKind === 'account' ? (
                     <>
-                      <option value="client">Client</option>
-                      <option value="shared_pool">Shared Licence Pool</option>
+                      <option value="client">{t('marketplaceIssues.mapDialog.client', {
+                        defaultValue: 'Client',
+                      })}</option>
+                      <option value="shared_pool">{t('marketplaceIssues.mapDialog.sharedPool', {
+                        defaultValue: 'Shared licence pool',
+                      })}</option>
                     </>
                   ) : mapDialog?.review?.subjectKind === 'subscription_term' ||
                     mapDialog?.issue?.subjectFamily === 'subscription_term' ? (
                     <>
-                      <option value="product">Product</option>
-                      <option value="supplier_offer">Supplier Offer</option>
+                      <option value="product">{t('marketplaceIssues.mapDialog.product', {
+                        defaultValue: 'Product',
+                      })}</option>
+                      <option value="supplier_offer">{t('marketplaceIssues.mapDialog.supplierOffer', {
+                        defaultValue: 'Supplier offer',
+                      })}</option>
                     </>
                   ) : (
-                    <option value="product">Product</option>
+                    <option value="product">{t('marketplaceIssues.mapDialog.product', {
+                      defaultValue: 'Product',
+                    })}</option>
                   )}
                 </select>
               </div>
             )}
 
             {mapTargetKind !== 'shared_pool' && (
-              <div className="space-y-1.5">
+              <div className="space-y-label">
                 <Label htmlFor="marketplace-map-target-select">
                   {mapTargetKind === 'client'
-                    ? 'Target Client'
+                    ? t('marketplaceIssues.mapDialog.targetClient', { defaultValue: 'Target client' })
                     : mapTargetKind === 'supplier_offer'
-                      ? 'Target Supplier Offer'
-                      : 'Target Product'}
+                      ? t('marketplaceIssues.mapDialog.targetSupplierOffer', {
+                        defaultValue: 'Target supplier offer',
+                      })
+                      : t('marketplaceIssues.mapDialog.targetProduct', {
+                        defaultValue: 'Target product',
+                      })}
                 </Label>
                 <select
                   id="marketplace-map-target-select"
                   value={mapTargetId}
                   onChange={(e) => setMapTargetId(e.target.value)}
-                  className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
+                  className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
                   required
                 >
-                  <option value="">Select target...</option>
+                  <option value="">
+                    {t('marketplaceIssues.mapDialog.selectTarget', { defaultValue: 'Select target...' })}
+                  </option>
                   {mapTargetKind === 'client'
                     ? (queue?.lookupOptions.clients ?? []).map((c) => (
                         <option key={c.clientId} value={c.clientId}>
@@ -1313,25 +1703,32 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
               </div>
             )}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="marketplace-map-note-textarea">Resolution Note (optional)</Label>
+            <div className="space-y-label">
+              <Label htmlFor="marketplace-map-note-textarea">
+                {t('marketplaceIssues.mapDialog.noteLabel', {
+                  defaultValue: 'Resolution note (optional)',
+                })}
+              </Label>
               <TextArea
                 id="marketplace-map-note-textarea"
                 value={mapNote}
                 onChange={(e) => setMapNote(e.target.value)}
                 rows={3}
-                placeholder="Note why this mapping was selected..."
+                placeholder={t('marketplaceIssues.mapDialog.notePlaceholder', {
+                  defaultValue: 'Note why this mapping was selected...',
+                })}
               />
             </div>
 
             <p className="text-xs text-muted-foreground">
-              Saving repairs this mapping, replays retained observations, and re-evaluates only the
-              affected bindings and drafts.
+              {t('marketplaceIssues.mapDialog.help', {
+                defaultValue: 'Saving repairs this mapping, replays retained observations, and re-evaluates only the affected bindings and drafts.',
+              })}
             </p>
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </ListPage>
   );
 };
 

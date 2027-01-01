@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
 import { ITag } from '@alga-psa/types';
@@ -44,6 +45,8 @@ const PRESET_COLORS = [
 interface TagEditFormProps {
   tag: ITag;
   trigger: React.ReactNode;
+  /** Hover text for the trigger. */
+  triggerTooltip?: string;
   onSave: (tagId: string, updates: { text?: string; backgroundColor?: string | null; textColor?: string | null }) => Promise<void>;
   onDeleteAll?: (tagText: string, taggedType: string) => Promise<void>;
   allowTextEdit?: boolean;
@@ -54,6 +57,7 @@ interface TagEditFormProps {
 export const TagEditForm: React.FC<TagEditFormProps> = ({
   tag,
   trigger,
+  triggerTooltip,
   onSave,
   onDeleteAll,
   allowTextEdit = true,
@@ -167,22 +171,29 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
     setTextColor(generated.text);
   };
 
+  const triggerElement = React.cloneElement(trigger as React.ReactElement<{
+    onClick?: (e: React.MouseEvent) => void;
+    onFocus?: (e: React.FocusEvent) => void;
+  }>, {
+    onClick: (e: React.MouseEvent) => {
+      e.stopPropagation();
+      setIsOpen(true);
+    },
+    // Closing the dialog returns focus here; keep that from reopening the tooltip.
+    onFocus: (e: React.FocusEvent) => e.preventDefault(),
+  });
+
   return (
     <>
-      {React.cloneElement(trigger as React.ReactElement<{ onClick?: (e: React.MouseEvent) => void }>, {
-        onClick: (e: React.MouseEvent) => {
-          e.stopPropagation();
-          setIsOpen(true);
-        }
-      })}
+      {triggerTooltip ? <Tooltip content={triggerTooltip}>{triggerElement}</Tooltip> : triggerElement}
       <Dialog
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
         className="max-w-sm"
         draggable={true}
-        title={t('tags.editTitle', 'Edit Tag')}
+        title={t('tags.editTitle', 'Edit tag')}
       >
-        <div className="space-y-4">
+        <div className="space-y-field">
           {/* Show warning if no permissions */}
           {!allowColorEdit && !allowTextEdit && (
             <Alert variant="warning">
@@ -201,15 +212,15 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                 color: textColor,
               }}
             >
-              {tagText || t('tags.preview', 'Tag Preview')}
+              {tagText || t('tags.preview', 'Tag preview')}
             </span>
           </div>
 
           {/* Text Input */}
           {allowTextEdit && (
             <div>
-              <Label className="text-xs text-gray-700 mb-1 block">
-                {t('tags.textLabel', 'Tag Text')}
+              <Label className="text-xs text-gray-700 mb-label block">
+                {t('tags.textLabel', 'Tag text')}
               </Label>
               <Input
                 type="text"
@@ -226,8 +237,8 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
             <>
               {/* Preset colors */}
               <div>
-                <Label className="text-xs text-gray-700 mb-2 block">{t('tags.quickColors', 'Quick Select Colors')}</Label>
-                <div className="grid grid-cols-6 gap-2">
+                <Label className="text-xs text-gray-700 mb-label block">{t('tags.quickColors', 'Quick select colors')}</Label>
+                <div className="grid grid-cols-6 gap-toolbar">
                   {PRESET_COLORS.map((preset, index): React.JSX.Element => {
                     const isSelected = backgroundColor === preset.background && textColor === preset.text;
                     return (
@@ -243,13 +254,13 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                           e.stopPropagation();
                           handlePresetClick(preset);
                         }}
-                        title={t('tags.presetSwatch', 'Background: {{background}}, Text: {{text}}', { background: preset.background, text: preset.text })}
+                        title={t('tags.presetSwatch', 'Background: {{background}}, text: {{text}}', { background: preset.background, text: preset.text })}
                       >
                         <span
                           className="text-xs font-medium"
                           style={{ color: preset.text }}
                         >
-                          Aa
+                          {t('colorPicker.textSample', 'Aa')}
                         </span>
                       </button>
                     );
@@ -258,10 +269,10 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
               </div>
 
               {/* Custom color inputs */}
-              <div className="space-y-3">
+              <div className="space-y-field">
                 <div>
-                  <Label className="text-xs text-gray-700">{t('tags.backgroundColorLabel', 'Background Color')}</Label>
-                  <div className="flex gap-2 mt-1">
+                  <Label className="text-xs text-gray-700">{t('tags.backgroundColorLabel', 'Background color')}</Label>
+                  <div className="flex gap-toolbar mt-label">
                     <Input
                       value={backgroundColor}
                       onChange={(e) => setBackgroundColor(e.target.value)}
@@ -279,8 +290,8 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                 </div>
 
                 <div>
-                  <Label className="text-xs text-gray-700">{t('tags.textColorLabel', 'Text Color')}</Label>
-                  <div className="flex gap-2 mt-1">
+                  <Label className="text-xs text-gray-700">{t('tags.textColorLabel', 'Text color')}</Label>
+                  <div className="flex gap-toolbar mt-label">
                     <Input
                       value={textColor}
                       onChange={(e) => setTextColor(e.target.value)}
@@ -300,61 +311,56 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
             </>
           )}
 
-          {/* Action buttons */}
-          <div className="space-y-2 pt-2">
-            {/* Delete and Reset buttons */}
-            {(allowColorEdit || (onDeleteAll && allowDeleteAll)) && (
-              <div className="flex gap-2">
-                {allowColorEdit && (
-                  <Button
-                    id={`tag-reset-${tag.tag_id}`}
-                    variant="outline"
-                    size="sm"
-                    onClick={handleReset}
-                    className="flex-1"
-                  >
-                    {t('tags.resetColors', 'Reset colors')}
-                  </Button>
-                )}
-                {onDeleteAll && allowDeleteAll && (
-                  <Button
-                    id={`tag-delete-all-${tag.tag_id}`}
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowDeleteConfirm(true)}
-                    className="flex-1 text-destructive hover:text-destructive hover:bg-[rgb(var(--color-destructive)/0.1)]"
-                  >
-                    <Trash2 size={14} className="mr-1" />
-                    {t('tags.deleteAll', 'Delete All')}
-                  </Button>
-                )}
-              </div>
-            )}
-            
-            {/* Cancel and Save buttons */}
-            <div className="flex gap-2">
-              <Button
-                id={`tag-cancel-${tag.tag_id}`}
-                variant="outline"
-                size="sm"
-                onClick={() => setIsOpen(false)}
-                className="flex-1"
-              >
-                {(allowColorEdit || allowTextEdit) ? t('actions.cancel', 'Cancel') : t('actions.close', 'Close')}
-              </Button>
-              {(allowColorEdit || allowTextEdit) && (
+          {/* Delete and Reset buttons */}
+          {(allowColorEdit || (onDeleteAll && allowDeleteAll)) && (
+            <div className="flex gap-toolbar">
+              {allowColorEdit && (
                 <Button
-                  id={`tag-save-${tag.tag_id}`}
+                  id={`tag-reset-${tag.tag_id}`}
+                  variant="outline"
                   size="sm"
-                  onClick={() => void handleSave()}
-                  disabled={isSaving}
+                  onClick={handleReset}
                   className="flex-1"
                 >
-                  {isSaving ? t('actions.saving') : t('actions.save', 'Save')}
+                  {t('tags.resetColors', 'Reset colors')}
+                </Button>
+              )}
+              {onDeleteAll && allowDeleteAll && (
+                <Button
+                  id={`tag-delete-all-${tag.tag_id}`}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowDeleteConfirm(true)}
+                  className="flex-1 text-destructive hover:text-destructive hover:bg-[rgb(var(--color-destructive)/0.1)]"
+                >
+                  <Trash2 size={14} className="mr-1" />
+                  {t('tags.deleteAll', 'Delete all')}
                 </Button>
               )}
             </div>
-          </div>
+          )}
+
+          {/* Cancel and Save buttons */}
+          <DialogFooter>
+            <Button
+              id={`tag-cancel-${tag.tag_id}`}
+              variant="outline"
+              size="sm"
+              onClick={() => setIsOpen(false)}
+            >
+              {(allowColorEdit || allowTextEdit) ? t('actions.cancel', 'Cancel') : t('actions.close', 'Close')}
+            </Button>
+            {(allowColorEdit || allowTextEdit) && (
+              <Button
+                id={`tag-save-${tag.tag_id}`}
+                size="sm"
+                onClick={() => void handleSave()}
+                disabled={isSaving}
+              >
+                {isSaving ? t('actions.saving') : t('actions.save', 'Save')}
+              </Button>
+            )}
+          </DialogFooter>
         </div>
       </Dialog>
       
@@ -363,13 +369,13 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDeleteAll}
-        title={t('tags.deleteAllTitle', 'Delete All Tags')}
+        title={t('tags.deleteAllTitle', 'Delete all tags')}
         message={t(
           'tags.deleteAllMessage',
           'Are you sure you want to delete all tags with the text "{{tag}}"? This will remove this tag from all {{entityType}}. This action cannot be undone.',
           { tag: tag.tag_text, entityType: t(`tags.entityTypes.${tag.tagged_type}`, `${tag.tagged_type}s`) },
         )}
-        confirmLabel={isDeleting ? t('tags.deleting', 'Deleting...') : t('tags.deleteAll', 'Delete All')}
+        confirmLabel={isDeleting ? t('tags.deleting', 'Deleting...') : t('tags.deleteAll', 'Delete all')}
         cancelLabel={t('actions.cancel', 'Cancel')}
         isConfirming={isDeleting}
       />

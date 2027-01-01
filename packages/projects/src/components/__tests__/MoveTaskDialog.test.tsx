@@ -61,7 +61,7 @@ async function confirmMove(onConfirm: ComponentProps<typeof MoveTaskDialog>['onC
   render(<Fixture />);
   fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
   fireEvent.click(await screen.findByText('Next phase'));
-  fireEvent.click(await screen.findByRole('button', { name: 'Confirm Move' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm move' }));
   await waitFor(() => expect(onConfirm).toHaveBeenCalledExactlyOnceWith('destination', undefined));
 }
 

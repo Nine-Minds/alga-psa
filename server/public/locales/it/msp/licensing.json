@@ -174,7 +174,7 @@
     "unavailable": "Il designer di workflow richiede Pro. Esegua l'upgrade per accedere a questa funzionalità."
   },
   "runStudio": {
-    "unavailable": "Workflow Run Studio non è disponibile in questa edizione. (runId: {{runId}})"
+    "unavailable": "Workflow run studio non è disponibile in questa edizione. (runId: {{runId}})"
   },
   "aiConsent": {
     "title": "Condivisione dei dati IA",
@@ -243,6 +243,7 @@
     "subtitle": "Gestisci il livello di funzionalità di questa appliance ospitata autonomamente.",
     "notSelfHost": {
       "title": "Licenza",
+      "sectionDescription": "La licenza determina quali funzionalità ha un'installazione ospitata autonomamente.",
       "description": "La gestione delle licenze è disponibile solo per le installazioni ospitate autonomamente."
     },
     "tiers": {
@@ -253,7 +254,6 @@
     },
     "status": {
       "trial": {
-        "eyebrow": "Periodo di prova Pro",
         "title": "Il tuo periodo di prova Pro è attivo",
         "description_one": "Ti rimane {{count}} giorno per usare tutte le funzionalità Pro.",
         "description_many": "Ti rimangono {{count}} giorni per usare tutte le funzionalità Pro.",
@@ -263,7 +263,6 @@
         "description_few": "Ti rimangono {{count}} giorni per usare tutte le funzionalità Pro."
       },
       "licensed": {
-        "eyebrow": "Licenza a pagamento",
         "title": "{{tier}} è attivo",
         "description": "La tua licenza a pagamento è attiva su questa appliance.",
         "descriptionWithExpiry": "La tua licenza è attiva fino al {{date}}.",
@@ -274,34 +273,33 @@
         "descriptionPaymentFailedEnded": "Il tuo abbonamento Pro è terminato — pagamento non riuscito. Pro resta attivo fino al {{date}}."
       },
       "licenseExpired": {
-        "eyebrow": "La licenza richiede attenzione",
         "title": "La tua licenza è scaduta",
         "description": "L’appliance usa le funzionalità Essentials finché non attivi una nuova chiave di licenza o un nuovo codice di attivazione.",
         "badge": "Scaduta"
       },
       "licenseWrongTenant": {
-        "eyebrow": "La licenza richiede attenzione",
         "title": "Questa licenza non è valida qui",
         "description": "La licenza memorizzata è stata emessa per un tenant diverso dell’appliance. Attiva la licenza corretta per sbloccare le funzionalità a pagamento.",
         "badge": "Installazione errata"
       },
       "trialExpired": {
-        "eyebrow": "Piano Essentials",
         "title": "Stai usando Essentials",
         "description": "Il tuo periodo di prova Pro è terminato. Essentials rimane attivo per il set principale di funzionalità PSA.",
         "badge": "Essentials attivo"
       },
       "essentials": {
-        "eyebrow": "Piano Essentials",
         "title": "Stai usando Essentials",
         "description": "Essentials è attivo su questa appliance. Continua a usare il set principale di funzionalità oppure avvia un unico periodo di prova Pro di 15 giorni.",
         "badge": "Essentials attivo"
       },
       "subscriptionLapsed": {
-        "eyebrow": "Abbonamento terminato",
         "title": "Ora stai usando l'edizione gratuita",
         "description": "Il tuo abbonamento Pro è terminato. I dati vengono conservati e le funzioni Pro si riattivano quando ti riabboni.",
         "badge": "Edizione gratuita"
+      },
+      "storedLicenseWrongTenant": {
+        "title": "La licenza memorizzata appartiene a un’altra registrazione",
+        "description": "Il tuo periodo di prova Pro continua fino al {{date}}, ma dopo tale data la licenza memorizzata non subentrerà. Attiva la licenza corretta prima della fine del periodo di prova per mantenere Pro."
       }
     },
     "trialCta": {
@@ -329,6 +327,7 @@
     },
     "advanced": {
       "summary": "Hai un codice o una chiave di licenza?",
+      "description": "Attiva questa installazione con un codice di attivazione, oppure con una chiave di licenza se non è connessa a internet.",
       "introPrefix": "Inserisci il codice di attivazione o la chiave offline ricevuti dal",
       "introLink": "portale delle licenze",
       "introSuffix": "o dall’assistenza Nine Minds.",
@@ -376,7 +375,20 @@
       "subscriptionEndingPaymentFailedNoDate": "Il tuo abbonamento Pro è terminato — pagamento non riuscito.",
       "subscriptionEndedPaymentFailed": "Pro è terminato — pagamento non riuscito. La tua appliance usa Essentials.",
       "resubscribeAt": "Riabbonati su {{url}}.",
-      "resubscribeToRestore": "Riabbonati per ripristinare Pro."
+      "resubscribeToRestore": "Riabbonati per ripristinare Pro.",
+      "claimCodeTenantMismatch": "Questo codice di attivazione appartiene a un’altra registrazione, quindi non è stato modificato nulla su questa appliance. Nel portale delle licenze, apri la registrazione di questa appliance ed emetti lì un codice di attivazione. Se Pro è stato acquistato con l’altra registrazione, contatta il supporto Nine Minds per trasferirlo.",
+      "installCodeNotActivation": "Questo è un codice di installazione, non un codice di attivazione, quindi non è stato attivato nulla. Dopo aver acquistato Pro, ottieni un codice di attivazione dal portale delle licenze e inseriscilo qui.",
+      "claimCodeSuperseded": "Questo codice di attivazione è stato sostituito da uno più recente. Usa il codice più recente del portale delle licenze.",
+      "claimCodeInvalid": "Codice di attivazione non valido. Controlla il codice e riprova.",
+      "claimCodeExpired": "Questo codice di attivazione è scaduto. Richiedine uno nuovo dal portale delle licenze.",
+      "claimCodeConsumed": "Questo codice di attivazione è già stato utilizzato.",
+      "claimCodeLicenseUnusable": "Il servizio licenze ha restituito una licenza che non può essere usata su questa appliance, quindi non è stato modificato nulla. Contatta il supporto Nine Minds.",
+      "licenseServiceUnavailable": "Il servizio licenze non è al momento disponibile. Riprova tra poco.",
+      "claimCodeRejected": "Registrazione non riuscita. Controlla il codice di attivazione e riprova.",
+      "otherRegistrationEnded": "L’abbonamento Pro terminato appartiene a un’altra registrazione, non a questa appliance.",
+      "trialNotAffected": "Il tuo periodo di prova Pro non è interessato e continua fino al {{date}}.",
+      "activateCorrectLicense": "Attiva la licenza corretta per sbloccare le funzionalità a pagamento.",
+      "licenseServiceUnreachable": "Questa appliance non è riuscita a raggiungere il servizio licenze. Controlla la connessione internet dell’appliance e riprova."
     },
     "lapse": {
       "lapsedTitle": "Ora stai usando l'edizione gratuita. Riabbonati per ripristinare Pro.",
@@ -454,7 +466,7 @@
       "error": {
         "operationConflict": "Questa richiesta è già stata inviata con dettagli diversi. Aggiorna e ricomincia.",
         "trialClaimUnavailable": "Questa prova è già in uso o è stata avviata per un altro cliente. Aggiorna e riprova.",
-        "trialSponsorNotEligible": "Questo spazio di lavoro non è idoneo a una prova Seat. Controlla il piano e lo stato di fatturazione dell’account.",
+        "trialSponsorNotEligible": "Questo spazio di lavoro non è idoneo a una prova seat. Controlla il piano e lo stato di fatturazione dell’account.",
         "invalidSeats": "Inserisci un numero intero di postazioni, almeno 1.",
         "invalidInvitation": "Scegli un contatto da invitare.",
         "contactNotFound": "Questo contatto non è più disponibile. Scegli un altro contatto.",
@@ -662,7 +674,6 @@
       "client": "Cliente",
       "empty": "Nessun cliente cogestito corrisponde a questa ricerca.",
       "loadError": "Impossibile caricare i clienti cogestiti.",
-      "search": "Cerca clienti",
       "seats": "Posti",
       "status": "Stato",
       "unnamed": "Cliente",
@@ -870,7 +881,15 @@
       "target": "Elemento",
       "technician": "Tecnico",
       "unavailable": "Non più disponibile",
-      "userProfile": "Profilo utente"
+      "userProfile": "Profilo utente",
+      "fields": {
+        "board_name": "Nome della bacheca",
+        "description": "Descrizione",
+        "enable_live_ticket_timer": "Timer ticket in tempo reale",
+        "first_name": "Nome",
+        "last_name": "Cognome",
+        "timezone": "Fuso orario"
+      }
     },
     "policy": {
       "access": "Accesso",
@@ -929,7 +948,21 @@
       "viewOnly": "Sola lettura",
       "visibility": "Visibilità dei ticket",
       "whyTitle": "Perché qualcuno non riesce a vederlo?",
-      "readOnly": "Puoi visualizzare questa configurazione ma non modificarla."
+      "readOnly": "Puoi visualizzare questa configurazione ma non modificarla.",
+      "reasons": {
+        "relationship_not_active": "La relazione non è attiva.",
+        "workspace_unavailable": "Uno degli spazi di lavoro non è disponibile.",
+        "no_staff_assignment": "Questa persona non è assegnata al cliente.",
+        "no_customer_grant": "Il cliente non ha condiviso questa bacheca.",
+        "grant_dormant_escalation_only": "Il cliente condivide solo i singoli ticket che mette in escalation; la condivisione delle bacheche è inattiva.",
+        "home_permission_denied": "Questa persona non dispone dell'autorizzazione per i ticket nel tuo spazio di lavoro."
+      },
+      "layers": {
+        "lifecycle": "Relazione",
+        "staff": "Assegnazione",
+        "grant": "Accesso concesso dal cliente",
+        "home": "Le tue autorizzazioni"
+      }
     },
     "sharedTasks": {
       "link": "Attività condivise",
@@ -1078,7 +1111,6 @@
       "direction": "Ordine",
       "asc": "Crescente",
       "desc": "Decrescente",
-      "search": "Cerca ticket",
       "loadError": "Impossibile caricare i ticket. Aggiorna per verificare il tuo accesso.",
       "counts_one": "{{count}} ticket · {{open}} aperto · {{closed}} chiuso",
       "counts_other": "{{count}} ticket · {{open}} aperti · {{closed}} chiusi",
@@ -1128,7 +1160,11 @@
       "searchPlaceholder": "Cerca per numero o titolo",
       "mspAlsoAssigned": "MSP assegnato anche",
       "unavailableWorkspace": "Area di lavoro non disponibile",
-      "reset": "Reimposta"
+      "signals": {
+        "escalatedUnassigned": "In escalation, non assegnati",
+        "awaitingReply": "In attesa della tua risposta"
+      },
+      "client": "Cliente"
     },
     "projects": {
       "assignment": {

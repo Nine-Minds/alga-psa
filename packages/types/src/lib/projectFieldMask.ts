@@ -1,4 +1,8 @@
-export function projectFieldPathsOverlap(pattern: string, source: string): boolean {
+export function projectFieldPathsOverlap(
+  pattern: string,
+  source: string,
+  { includeAncestors = true }: { includeAncestors?: boolean } = {},
+): boolean {
   const segments = pattern.split('.');
   const sourceSegments = source.split('.');
   // A wildcard spans zero or more whole path segments, including omitted
@@ -9,7 +13,7 @@ export function projectFieldPathsOverlap(pattern: string, source: string): boole
     for (let j = sourceSegments.length - 1; j >= 0; j--) {
       current[j] = segments[i] === '*'
         ? next[j] || current[j + 1]
-        : segments[i] === sourceSegments[j] && (j + 1 === sourceSegments.length || next[j + 1]);
+        : segments[i] === sourceSegments[j] && ((includeAncestors && j + 1 === sourceSegments.length) || next[j + 1]);
     }
     next = current;
   }

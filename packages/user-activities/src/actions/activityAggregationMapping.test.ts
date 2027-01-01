@@ -116,6 +116,8 @@ function projectTaskRow(overrides: Record<string, unknown> = {}) {
     project_id: 'project-1',
     phase_id: 'phase-1',
     project_name: 'Office move',
+    client_id: 'client-1',
+    client_name: 'Acme Corp',
     phase_name: 'Cutover',
     project_status_mapping_id: 'psm-1',
     estimated_hours: 4,
@@ -140,6 +142,7 @@ function ticketRow(overrides: Record<string, unknown> = {}) {
     assigned_to: 'user-1',
     ticket_number: 'T-100',
     board_id: 'board-1',
+    board_name: 'Service desk',
     status_id: 'status-1',
     client_id: 'client-1',
     client_name: 'Acme Corp',
@@ -177,6 +180,7 @@ beforeEach(() => {
       const row = rowsRef.value.find((candidate) => candidate.task_id === taskId);
       return { task: row, projectName: row?.project_name, projectIsClosed: row?.project_is_closed, phaseName: row?.phase_name,
         statusName: authorizationMode.value === 'redacted' ? null : row?.status_name, isClosed: row?.is_closed, priorityName: row?.priority_name, priorityColor: row?.priority_color,
+        clientId: row?.client_id, clientName: row?.client_name,
         statusHidden: authorizationMode.value === 'redacted',
         taskTagsHidden: Boolean(taskTagsHiddenRef.value[taskId]),
         ...(authorizationMode.value === 'redacted' ? { task: { ...row, task_name: 'Project task', description: null, wbs_code: null, project_status_mapping_id: null }, phaseName: 'Project phase' } : {}) };
@@ -199,10 +203,21 @@ describe('fetchProjectActivities mapping', () => {
       projectId: 'project-1',
       phaseId: 'phase-1',
       projectName: 'Office move',
+      clientId: 'client-1',
+      clientName: 'Acme Corp',
       phaseName: 'Cutover',
       assignedTo: ['user-1'],
       isClosed: false,
     });
+  });
+
+  it('filters by client on the projected client, after authorization', async () => {
+    setRows([projectTaskRow()]);
+    const reader = { user_id: 'reader-1', user_type: 'internal' } as any;
+
+    expect(await fetchProjectActivities(nextUser(), 'tenant-1', { clientIds: ['client-1', 'other'] }, reader)).toHaveLength(1);
+    expect(await fetchProjectActivities(nextUser(), 'tenant-1', { clientId: 'client-1' }, reader)).toHaveLength(1);
+    expect(await fetchProjectActivities(nextUser(), 'tenant-1', { clientIds: ['other'] }, reader)).toHaveLength(0);
   });
 
   it('shows a neutral unknown label when the task genuinely has no status', async () => {
@@ -415,6 +430,7 @@ describe('fetchTicketActivities mapping', () => {
       status: 'Open',
       priority: ActivityPriority.HIGH,
       ticketNumber: 'T-100',
+      boardName: 'Service desk',
       clientName: 'Acme Corp',
       contactName: 'Alice Adams',
       assignedTo: ['user-1'],

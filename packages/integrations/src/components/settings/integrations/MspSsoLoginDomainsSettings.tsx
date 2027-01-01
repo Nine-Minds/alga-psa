@@ -1,12 +1,12 @@
 'use client';
 
 import React from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
+import { SettingsField, SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { Plus, RefreshCw, Trash2 } from 'lucide-react';
 import {
   listMspSsoDomainClaims,
@@ -19,6 +19,7 @@ import {
 } from '../../../actions/integrations/mspSsoDomainActions';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 
 type ClaimStatus = 'advisory' | 'pending' | 'verified' | 'verified_legacy' | 'rejected' | 'revoked';
 type ClaimRow = {
@@ -42,7 +43,7 @@ function claimStatusLabel(status: ClaimStatus, t: TranslateFn): string {
     case 'verified':
       return t('integrations.sso.msp.claimStatus.verified', { defaultValue: 'Verified' });
     case 'verified_legacy':
-      return t('integrations.sso.msp.claimStatus.verifiedLegacy', { defaultValue: 'Verified (Legacy)' });
+      return t('integrations.sso.msp.claimStatus.verifiedLegacy', { defaultValue: 'Verified (legacy)' });
     case 'rejected':
       return t('integrations.sso.msp.claimStatus.rejected', { defaultValue: 'Rejected' });
     case 'revoked':
@@ -269,237 +270,228 @@ export function MspSsoLoginDomainsSettings() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('integrations.sso.msp.title', { defaultValue: 'MSP SSO Login Domains' })}</CardTitle>
-        <CardDescription>
-          {isEnterprise
-            ? t('integrations.sso.msp.descriptionEe', { defaultValue: 'Manage domain claim lifecycle for MSP login SSO provider discovery. Unclaimed or ineligible domains fall back to Nine Minds app-level providers.' })
-            : t('integrations.sso.msp.descriptionCe', { defaultValue: 'Register advisory domains for MSP login SSO discovery. Ownership verification is not enforced in Community Edition, and unmanaged domains fall back to Nine Minds app-level providers.' })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <SettingsPart
+      title={t('integrations.sso.msp.title', { defaultValue: 'MSP SSO login domains' })}
+      help={isEnterprise
+        ? t('integrations.sso.msp.descriptionEe', { defaultValue: 'Manage domain claim lifecycle for MSP login SSO provider discovery. Unclaimed or ineligible domains fall back to Nine Minds app-level providers.' })
+        : t('integrations.sso.msp.descriptionCe', { defaultValue: 'Register advisory domains for MSP login SSO discovery. Ownership verification is not enforced in Community Edition, and unmanaged domains fall back to Nine Minds app-level providers.' })}
+    >
+      <Alert variant="info">
+        <AlertDescription>
+          {t('integrations.sso.msp.fallbackInfo', { defaultValue: 'Domains without an eligible tenant claim use the Nine Minds app-level SSO provider configuration.' })}
+        </AlertDescription>
+      </Alert>
+      {error && (
         <Alert variant="info">
-          <AlertDescription>
-            {t('integrations.sso.msp.fallbackInfo', { defaultValue: 'Domains without an eligible tenant claim use the Nine Minds app-level SSO provider configuration.' })}
-          </AlertDescription>
+          <AlertDescription>{error}</AlertDescription>
         </Alert>
-        {error && (
-          <Alert variant="info">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+      )}
 
-        {loading ? (
-          <div className="text-sm text-muted-foreground">{t('integrations.sso.msp.loading', { defaultValue: 'Loading…' })}</div>
-        ) : isEnterprise ? (
-          <>
-            <div className="space-y-2">
-              <Label htmlFor="msp-sso-domain-claim-input">{t('integrations.sso.msp.requestClaimLabel', { defaultValue: 'Request domain claim' })}</Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  id="msp-sso-domain-claim-input"
-                  value={newDomain}
-                  onChange={(event) => setNewDomain(event.target.value)}
-                  placeholder="example.com"
-                />
-                <Button
-                  id="msp-sso-domain-claim-button"
-                  type="button"
-                  variant="outline"
-                  onClick={() => handleRequestClaim(newDomain)}
-                  disabled={!newDomain.trim() || Boolean(claimActionKey)}
-                >
-                  <Plus className="h-4 w-4 mr-1" />
-                  {t('integrations.sso.msp.requestClaim', { defaultValue: 'Request Claim' })}
-                </Button>
+      {loading ? (
+        <div className="text-sm text-muted-foreground">{t('integrations.sso.msp.loading', { defaultValue: 'Loading…' })}</div>
+      ) : isEnterprise ? (
+        <>
+          <SettingsRow>
+            <SettingsField label={t('integrations.sso.msp.requestClaimLabel', { defaultValue: 'Request domain claim' })} htmlFor="msp-sso-domain-claim-input" className="min-w-0 flex-[1_1_12rem]">
+              <Input
+                id="msp-sso-domain-claim-input"
+                value={newDomain}
+                onChange={(event) => setNewDomain(event.target.value)}
+                placeholder="example.com"
+              />
+            </SettingsField>
+            <Button
+              id="msp-sso-domain-claim-button"
+              type="button"
+              variant="outline"
+              onClick={() => handleRequestClaim(newDomain)}
+              disabled={!newDomain.trim() || Boolean(claimActionKey)}
+            >
+              <Plus className="h-4 w-4 mr-1" />
+              {t('integrations.sso.msp.requestClaim', { defaultValue: 'Request claim' })}
+            </Button>
+          </SettingsRow>
+
+          <div className="space-y-head">
+            {claims.length === 0 ? (
+              <div className="rounded border border-dashed p-tile text-sm text-muted-foreground">
+                {t('integrations.sso.msp.emptyClaims', { defaultValue: 'No domain claims configured yet.' })}
               </div>
-            </div>
-
-            <div className="space-y-2">
-              {claims.length === 0 ? (
-                <div className="rounded border border-dashed p-3 text-sm text-muted-foreground">
-                  {t('integrations.sso.msp.emptyClaims', { defaultValue: 'No domain claims configured yet.' })}
-                </div>
-              ) : (
-                claims.map((claim) => (
-                  <div
-                    key={claim.id}
-                    className="rounded border p-3 flex flex-col gap-2 md:flex-row md:items-center md:justify-between"
-                  >
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium">{claim.domain}</span>
-                        <Badge variant={claimStatusVariant(claim.claim_status)}>
-                          {claimStatusLabel(claim.claim_status, t)}
-                        </Badge>
-                      </div>
-                      {claim.claim_status === 'pending' &&
-                        claim.active_challenge_label &&
-                        claim.active_challenge_value && (
-                          <div className="rounded border border-dashed p-2 text-xs text-muted-foreground space-y-1">
-                            <div>{t('integrations.sso.msp.dnsInstructions', { defaultValue: 'Add DNS TXT record, then click Verify:' })}</div>
-                            <div>
-                              {t('integrations.sso.msp.dnsHost', { defaultValue: 'Host:' })} <code>{claim.active_challenge_label}</code>
-                            </div>
-                            <div>
-                              {t('integrations.sso.msp.dnsValue', { defaultValue: 'Value:' })} <code>{claim.active_challenge_value}</code>
-                            </div>
-                          </div>
-                        )}
+            ) : (
+              claims.map((claim) => (
+                <div
+                  key={claim.id}
+                  className="rounded border p-tile flex flex-col gap-2 md:flex-row md:items-center md:justify-between"
+                >
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">{claim.domain}</span>
+                      <Badge variant={claimStatusVariant(claim.claim_status)}>
+                        {claimStatusLabel(claim.claim_status, t)}
+                      </Badge>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {(claim.claim_status === 'advisory' ||
-                        claim.claim_status === 'rejected' ||
-                        claim.claim_status === 'revoked') && (
+                    {claim.claim_status === 'pending' &&
+                      claim.active_challenge_label &&
+                      claim.active_challenge_value && (
+                        <div className="rounded border border-dashed p-2 text-xs text-muted-foreground space-y-1">
+                          <div>{t('integrations.sso.msp.dnsInstructions', { defaultValue: 'Add DNS TXT record, then click Verify:' })}</div>
+                          <div>
+                            {t('integrations.sso.msp.dnsHost', { defaultValue: 'Host:' })} <Code>{claim.active_challenge_label}</Code>
+                          </div>
+                          <div>
+                            {t('integrations.sso.msp.dnsValue', { defaultValue: 'Value:' })} <Code>{claim.active_challenge_value}</Code>
+                          </div>
+                        </div>
+                      )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-toolbar">
+                    {(claim.claim_status === 'advisory' ||
+                      claim.claim_status === 'rejected' ||
+                      claim.claim_status === 'revoked') && (
+                      <Button
+                        id={`msp-sso-domain-claim-request-${claim.id}`}
+                        type="button"
+                        variant="outline"
+                        onClick={() => handleRequestClaim(claim.domain)}
+                        disabled={Boolean(claimActionKey)}
+                      >
+                        {t('integrations.sso.msp.actions.request', { defaultValue: 'Request' })}
+                      </Button>
+                    )}
+                    {claim.claim_status === 'pending' && (
+                      <>
                         <Button
-                          id={`msp-sso-domain-claim-request-${claim.id}`}
+                          id={`msp-sso-domain-claim-verify-${claim.id}`}
                           type="button"
                           variant="outline"
-                          onClick={() => handleRequestClaim(claim.domain)}
+                          onClick={() => handleVerifyClaim(claim.id)}
                           disabled={Boolean(claimActionKey)}
                         >
-                          {t('integrations.sso.msp.actions.request', { defaultValue: 'Request' })}
+                          {t('integrations.sso.msp.actions.verify', { defaultValue: 'Verify' })}
                         </Button>
-                      )}
-                      {claim.claim_status === 'pending' && (
-                        <>
-                          <Button
-                            id={`msp-sso-domain-claim-verify-${claim.id}`}
-                            type="button"
-                            variant="outline"
-                            onClick={() => handleVerifyClaim(claim.id)}
-                            disabled={Boolean(claimActionKey)}
-                          >
-                            {t('integrations.sso.msp.actions.verify', { defaultValue: 'Verify' })}
-                          </Button>
-                          <Button
-                            id={`msp-sso-domain-claim-reset-${claim.id}`}
-                            type="button"
-                            variant="outline"
-                            onClick={() => handleRefreshChallenge(claim.id)}
-                            disabled={Boolean(claimActionKey)}
-                          >
-                            {t('integrations.sso.msp.actions.resetChallenge', { defaultValue: 'Reset Challenge' })}
-                          </Button>
-                        </>
-                      )}
-                      {(claim.claim_status === 'pending' ||
-                        claim.claim_status === 'verified' ||
-                        claim.claim_status === 'verified_legacy') && (
                         <Button
-                          id={`msp-sso-domain-claim-revoke-${claim.id}`}
+                          id={`msp-sso-domain-claim-reset-${claim.id}`}
                           type="button"
-                          variant="destructive"
-                          onClick={() => handleRevokeClaim(claim.id)}
+                          variant="outline"
+                          onClick={() => handleRefreshChallenge(claim.id)}
                           disabled={Boolean(claimActionKey)}
                         >
-                          {t('integrations.sso.msp.actions.revoke', { defaultValue: 'Revoke' })}
+                          {t('integrations.sso.msp.actions.resetChallenge', { defaultValue: 'Reset challenge' })}
                         </Button>
-                      )}
-                    </div>
+                      </>
+                    )}
+                    {(claim.claim_status === 'pending' ||
+                      claim.claim_status === 'verified' ||
+                      claim.claim_status === 'verified_legacy') && (
+                      <Button
+                        id={`msp-sso-domain-claim-revoke-${claim.id}`}
+                        type="button"
+                        variant="destructive"
+                        onClick={() => handleRevokeClaim(claim.id)}
+                        disabled={Boolean(claimActionKey)}
+                      >
+                        {t('integrations.sso.msp.actions.revoke', { defaultValue: 'Revoke' })}
+                      </Button>
+                    )}
                   </div>
-                ))
-              )}
-            </div>
-
-            <div className="flex items-center justify-end">
-              <Button
-                id="msp-sso-domains-refresh"
-                type="button"
-                variant="outline"
-                onClick={load}
-                disabled={loading || Boolean(claimActionKey)}
-              >
-                <RefreshCw className="h-4 w-4 mr-2" />
-                {t('integrations.sso.msp.actions.refresh', { defaultValue: 'Refresh' })}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <Alert variant="info">
-              <AlertDescription>
-                {t('integrations.sso.msp.advisoryNotice', { defaultValue: 'Advisory mode: domain registration helps route MSP SSO discovery but does not require ownership verification in Community Edition.' })}
-              </AlertDescription>
-            </Alert>
-            <div className="space-y-2">
-              <Label htmlFor="msp-sso-domain-add-input">{t('integrations.sso.msp.addDomainLabel', { defaultValue: 'Add login domain' })}</Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  id="msp-sso-domain-add-input"
-                  value={newDomain}
-                  onChange={(event) => setNewDomain(event.target.value)}
-                  placeholder="example.com"
-                />
-                <Button
-                  id="msp-sso-domain-add-button"
-                  type="button"
-                  variant="outline"
-                  onClick={handleAddDomain}
-                  disabled={!newDomain.trim() || saving}
-                >
-                  <Plus className="h-4 w-4 mr-1" />
-                  {t('integrations.sso.msp.actions.add', { defaultValue: 'Add' })}
-                </Button>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              {domains.length === 0 ? (
-                <div className="rounded border border-dashed p-3 text-sm text-muted-foreground">
-                  {t('integrations.sso.msp.emptyDomains', { defaultValue: 'No domains configured. Unknown domains will use app-level provider fallback.' })}
                 </div>
-              ) : (
-                domains.map((domain, index) => (
-                  <div key={`msp-sso-domain-${index}`} className="flex items-center gap-2">
-                    <Input
-                      id={`msp-sso-domain-row-${index}`}
-                      value={domain}
-                      onChange={(event) => handleDomainChange(index, event.target.value)}
-                      placeholder="example.com"
-                    />
-                    <Button
-                      id={`msp-sso-domain-remove-${index}`}
-                      type="button"
-                      variant="ghost"
-                      aria-label={t('integrations.sso.msp.removeDomainAria', { defaultValue: 'Remove domain {{number}}', number: index + 1 })}
-                      onClick={() => handleRemoveDomain(index)}
-                      disabled={saving}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ))
-              )}
-            </div>
+              ))
+            )}
+          </div>
 
-            <div className="flex items-center justify-between">
-              <Button
-                id="msp-sso-domains-refresh"
-                type="button"
-                variant="outline"
-                onClick={load}
-                disabled={loading || saving}
-              >
-                <RefreshCw className="h-4 w-4 mr-2" />
-                {t('integrations.sso.msp.actions.refresh', { defaultValue: 'Refresh' })}
-              </Button>
+          <SettingsRow>
+            <Button
+              id="msp-sso-domains-refresh"
+              type="button"
+              variant="outline"
+              onClick={load}
+              disabled={loading || Boolean(claimActionKey)}
+            >
+              <RefreshCw className="h-4 w-4 mr-2" />
+              {t('integrations.sso.msp.actions.refresh', { defaultValue: 'Refresh' })}
+            </Button>
+          </SettingsRow>
+        </>
+      ) : (
+        <>
+          <Alert variant="info">
+            <AlertDescription>
+              {t('integrations.sso.msp.advisoryNotice', { defaultValue: 'Advisory mode: domain registration helps route MSP SSO discovery but does not require ownership verification in Community Edition.' })}
+            </AlertDescription>
+          </Alert>
+          <SettingsRow>
+            <SettingsField label={t('integrations.sso.msp.addDomainLabel', { defaultValue: 'Add login domain' })} htmlFor="msp-sso-domain-add-input" className="min-w-0 flex-[1_1_12rem]">
+              <Input
+                id="msp-sso-domain-add-input"
+                value={newDomain}
+                onChange={(event) => setNewDomain(event.target.value)}
+                placeholder="example.com"
+              />
+            </SettingsField>
+            <CreateButton
+              id="msp-sso-domain-add-button"
+              type="button"
+              variant="outline"
+              onClick={handleAddDomain}
+              disabled={!newDomain.trim() || saving}
+              label={t('integrations.sso.msp.actions.add', { defaultValue: 'Add domain' })}
+            />
+          </SettingsRow>
 
-              <Button
-                id="msp-sso-domains-save"
-                type="button"
-                onClick={handleSave}
-                disabled={saving}
-              >
-                {saving
-                  ? t('common:actions.saving')
-                  : t('integrations.sso.msp.actions.saveDomains', { defaultValue: 'Save Domains' })}
-              </Button>
-            </div>
-          </>
-        )}
-      </CardContent>
-    </Card>
+          <div className="space-y-head">
+            {domains.length === 0 ? (
+              <div className="rounded border border-dashed p-tile text-sm text-muted-foreground">
+                {t('integrations.sso.msp.emptyDomains', { defaultValue: 'No domains configured. Unknown domains will use app-level provider fallback.' })}
+              </div>
+            ) : (
+              domains.map((domain, index) => (
+                <div key={`msp-sso-domain-${index}`} className="flex items-center gap-toolbar">
+                  <Input
+                    id={`msp-sso-domain-row-${index}`}
+                    value={domain}
+                    onChange={(event) => handleDomainChange(index, event.target.value)}
+                    placeholder="example.com"
+                  />
+                  <Button
+                    id={`msp-sso-domain-remove-${index}`}
+                    type="button"
+                    variant="ghost"
+                    aria-label={t('integrations.sso.msp.removeDomainAria', { defaultValue: 'Remove domain {{number}}', number: index + 1 })}
+                    onClick={() => handleRemoveDomain(index)}
+                    disabled={saving}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+
+          <SettingsRow>
+            <Button
+              id="msp-sso-domains-refresh"
+              type="button"
+              variant="outline"
+              onClick={load}
+              disabled={loading || saving}
+            >
+              <RefreshCw className="h-4 w-4 mr-2" />
+              {t('integrations.sso.msp.actions.refresh', { defaultValue: 'Refresh' })}
+            </Button>
+
+            <Button
+              id="msp-sso-domains-save"
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+            >
+              {saving
+                ? t('common:actions.saving')
+                : t('integrations.sso.msp.actions.saveDomains', { defaultValue: 'Save domains' })}
+            </Button>
+          </SettingsRow>
+        </>
+      )}
+    </SettingsPart>
   );
 }

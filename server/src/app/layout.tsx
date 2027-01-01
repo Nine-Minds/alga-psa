@@ -14,6 +14,7 @@ import { getRenderTenantTheme } from '@/lib/getRenderTenantTheme';
 import { DEFAULT_TENANT_THEME } from '@alga-psa/tenancy/lib/tenantTheme';
 import { generateCustomThemeStyles } from '@alga-psa/tenancy/lib/customTheme';
 import { isEnterprise } from '@alga-psa/core/features';
+import { resolvePostHogConnection } from '@alga-psa/core/posthogConnection';
 import { TenantProvider } from '@alga-psa/ui/components/providers/TenantProvider';
 import { DynamicExtensionProvider } from '@alga-psa/ui/components/providers/DynamicExtensionProvider';
 import { PostHogProvider } from '@/components/providers/PostHogProvider';
@@ -59,7 +60,7 @@ const inter = localFont({
 // italic @font-face joins the upright family (no preload link is emitted).
 const interFamily = (inter.style?.fontFamily ?? "'Inter'").split(',')[0].trim();
 const interItalicFace = `@font-face{font-family:${interFamily};font-style:italic;font-weight:100 900;font-display:swap;src:url('/fonts/InterVariable-Italic.woff2') format('woff2')}`;
-// Self-hosted JetBrains Mono (variable) for tabular/number figures.
+// Self-hosted JetBrains Mono (variable) for code and machine identifiers.
 const jetbrainsMono = localFont({
   src: [{ path: './fonts/JetBrainsMono.woff2', style: 'normal', weight: '100 800' }],
   variable: '--font-mono',
@@ -113,10 +114,10 @@ export async function generateMetadata(): Promise<Metadata> {
       default: 'AlgaPSA',
     },
     keywords: t('app.keywords', {
-      defaultValue: 'MSP, Managed Service Provider, IT Services, Network Management, Cloud Services',
+      defaultValue: 'MSP, managed service provider, IT services, network management, cloud services',
     }),
     authors: [{ name: "Nine Minds" }],
-    description: t('app.description', { defaultValue: 'Managed Service Provider Application' }),
+    description: t('app.description', { defaultValue: 'Managed service provider application' }),
     icons: {
       icon: '/favicon.ico',
     },
@@ -254,7 +255,7 @@ export default async function RootLayout({
         )}
       </head>
       <body className={`${inter.className} ${inter.variable}`} suppressHydrationWarning>
-        <PostHogProvider initialFeatureFlags={initialFeatureFlags}>
+        <PostHogProvider connection={resolvePostHogConnection()} initialFeatureFlags={initialFeatureFlags}>
            <MainContent tenant={tenant}>{children}</MainContent>
         </PostHogProvider>
       </body>

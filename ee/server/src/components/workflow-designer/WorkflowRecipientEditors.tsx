@@ -96,7 +96,7 @@ export const WorkflowUserRecipientsEditor: React.FC<{
   const update = (next: NotificationRecipientsLiteral) => onChange(writeNotificationRecipientsLiteral(next));
 
   return (
-    <div className="space-y-3" id={`${idPrefix}-${purpose === 'email' ? 'email-user-recipients' : 'notification-recipients'}`}>
+    <div className="space-y-field" id={`${idPrefix}-${purpose === 'email' ? 'email-user-recipients' : 'notification-recipients'}`}>
       <WorkflowActionInputFixedMultiPicker
         idPrefix={`${idPrefix}-users`}
         field={{
@@ -112,7 +112,7 @@ export const WorkflowUserRecipientsEditor: React.FC<{
         rootInputMapping={NO_DEPENDENCY_MAPPING}
         disabled={disabled}
       />
-      <div className="space-y-1">
+      <div className="space-y-label">
         <Label htmlFor={`${idPrefix}-roles-literal-picker`}>{t(`${copyKey}.roles`, { defaultValue: rolesLabel })}</Label>
         <WorkflowActionInputFixedMultiPicker
           idPrefix={`${idPrefix}-roles`}

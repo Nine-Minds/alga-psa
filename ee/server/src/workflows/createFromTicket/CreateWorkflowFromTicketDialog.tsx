@@ -176,7 +176,7 @@ export default function CreateWorkflowFromTicketDialog({
       className="max-w-lg"
       allowOverflow
       footer={(
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id="create-workflow-from-ticket-cancel"
             type="button"
@@ -199,7 +199,7 @@ export default function CreateWorkflowFromTicketDialog({
         </div>
       )}
     >
-      <form id="create-workflow-from-ticket-form" onSubmit={handleSubmit} className="space-y-4">
+      <form id="create-workflow-from-ticket-form" onSubmit={handleSubmit} className="space-y-field">
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {t('createFromTicket.description', {
             defaultValue:
@@ -241,7 +241,7 @@ export default function CreateWorkflowFromTicketDialog({
           </Alert>
         )}
 
-        <fieldset className="space-y-2">
+        <fieldset className="space-y-field">
           <legend className="text-sm font-medium">
             {t('createFromTicket.includeLegend', { defaultValue: 'Include from the ticket' })}
           </legend>

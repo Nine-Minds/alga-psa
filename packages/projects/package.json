@@ -28,6 +28,10 @@
     "./activityRead": {
       "types": "./src/activityRead.ts",
       "import": "./src/activityRead.ts"
+    },
+    "./lib/recordsImport/*": {
+      "types": "./src/lib/recordsImport/*.ts",
+      "import": "./src/lib/recordsImport/*.ts"
     }
   },
   "scripts": {

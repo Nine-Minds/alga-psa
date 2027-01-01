@@ -1,6 +1,8 @@
+import { LAYOUT_CHOICES } from '@alga-psa/jobs/lib/migrations/layoutChoices';
 import { describe, expect, it } from 'vitest';
 import { AMP_BILLING_TABLES, workspaceFields, type AmpPackageRows } from '@alga-psa/migration-spec';
 import { reconcileWorkspaceReferences } from '@alga-psa/jobs/lib/migrations/workspaceExport';
+import { PROVIDER_LINKS } from '@alga-psa/jobs/lib/migrations/marketplaceRecords';
 import { WORKSPACE_MAPPING } from '@/lib/migrations/workspaceMapping';
 
 /**
@@ -61,6 +63,12 @@ describe('a contract an export carries can be read back as a contract', () => {
       const mapping = WORKSPACE_MAPPING[entity];
       expect(mapping, entity).toBeDefined();
       for (const field of Object.keys(workspaceFields(entity))) {
+        // A chosen built-in layout shares the column of the tenant's own one.
+        if (field === 'standard_layout_code' && LAYOUT_CHOICES[entity]) continue;
+        // Not a column: the template line takes the identity of that contract line.
+        if (field === 'shared_line_package_record_id') continue;
+        // Not columns either: a rule keeps what it waits for in its metadata.
+        if (Object.values<string>(PROVIDER_LINKS).includes(field)) continue;
         expect(mapping.columns, `${entity}.${field}`).toHaveProperty(field);
       }
     }

@@ -13,12 +13,6 @@
     }
   },
   "errors": {
-    "taskImport": {
-      "unexpected": "Impossible de créer la tâche. Veuillez réessayer.",
-      "rowFailed": "Impossible de créer la tâche « {{taskName}} » (ligne {{row}}) : {{error}}",
-      "taskFailed": "Impossible de créer la tâche « {{taskName}} » : {{error}}",
-      "imageUnavailable": "Une image de la description n’est plus disponible"
-    },
     "permissions": {
       "moveTaskNumbering": "Vous ne pouvez pas déplacer cette tâche, car l’accès à la numérotation des phases est restreint. Contactez votre administrateur pour obtenir l’accès.",
       "descriptionImages": "Accès refusé : vous ne pouvez pas utiliser ces images dans la description de la tâche.",

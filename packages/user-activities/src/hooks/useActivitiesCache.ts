@@ -11,6 +11,14 @@ type CacheKey = string;
 interface CacheEntry {
   activities: Activity[];
   totalCount: number;
+  scheduleContinuation?: string | null;
+  adHocContinuation?: string | null;
+  scheduleRangeStart?: string;
+  scheduleRangeEnd?: string;
+  scheduleHasMore?: boolean;
+  adHocHasMore?: boolean;
+  scheduleSourceComplete?: boolean;
+  adHocSourceComplete?: boolean;
   timestamp: number;
   expiresAt: number;
 }
@@ -22,6 +30,7 @@ const CACHE_TTL = {
 };
 const CACHE_SIZE_LIMIT = 50;
 
+// LEVERAGE: pattern query-cache — hand-rolled TTL cache; the same shape as MyActivityGroupsProvider's store and the shared SWR reference-list layer (@alga-psa/ui/lib/referenceData). Candidate to move onto that layer.
 export function useActivitiesCache() {
   // Shared cache when an ActivitiesCacheProvider is mounted; otherwise a private per-hook
   // cache (the previous behaviour), so the hook never throws without a provider.
@@ -94,6 +103,14 @@ export function useActivitiesCache() {
               pageCount: Math.ceil(entry.totalCount / pageSize),
               pageSize,
               pageNumber: page,
+              scheduleContinuation: entry.scheduleContinuation,
+              adHocContinuation: entry.adHocContinuation,
+              scheduleRangeStart: entry.scheduleRangeStart,
+              scheduleRangeEnd: entry.scheduleRangeEnd,
+              scheduleHasMore: entry.scheduleHasMore,
+              adHocHasMore: entry.adHocHasMore,
+              scheduleSourceComplete: entry.scheduleSourceComplete,
+              adHocSourceComplete: entry.adHocSourceComplete,
             };
           }
         }
@@ -122,6 +139,14 @@ export function useActivitiesCache() {
           cache.current.set(cacheKey, {
             activities: result.activities,
             totalCount: result.totalCount,
+            scheduleContinuation: result.scheduleContinuation,
+            adHocContinuation: result.adHocContinuation,
+            scheduleRangeStart: result.scheduleRangeStart,
+            scheduleRangeEnd: result.scheduleRangeEnd,
+            scheduleHasMore: result.scheduleHasMore,
+            adHocHasMore: result.adHocHasMore,
+            scheduleSourceComplete: result.scheduleSourceComplete,
+            adHocSourceComplete: result.adHocSourceComplete,
             timestamp: now,
             expiresAt: now + cacheTtl,
           });

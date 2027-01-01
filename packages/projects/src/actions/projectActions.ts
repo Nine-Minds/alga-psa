@@ -56,6 +56,12 @@ import { findAllTagsByType } from '@alga-psa/tags/actions/tagActions';
 import { filterAuthorizedTicketIds } from './projectTaskActions';
 import { applyTicketLinkRestriction } from '../lib/taskTicketMapping';
 import { revalidatePath } from 'next/cache';
+import { resolveProjectDeletionEffects, type ProjectDeletionRoot } from '../lib/projectDeletionFootprint';
+import { tenantScopedTable } from '../lib/tenantScopedTable';
+import {
+  checkPermission,
+  loadProjectsWithPhases,
+} from '../lib/projectsWithPhases';
 import { resolveResourceSurface } from '@alga-psa/authorization/recordCreateAuthorization';
 import { loadAuthorizedProjectPhase, loadAuthorizedProjectPhases, projectPhaseNumberHidden } from '../lib/projectPhaseReadProjection';
 import {
@@ -68,7 +74,6 @@ import {
   projectHiddenEditFields,
 } from '@alga-psa/co-managed/projectFieldMask';
 import { assertProjectCreateAllowed, authorizeProjectsByIds, createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
-import { resolveProjectDeletionEffects, type ProjectDeletionRoot } from '../lib/projectDeletionFootprint';
 import { assertProjectChildFieldsWritable, assertProjectFieldsWritable, isProjectChildFieldRedacted, isProjectFieldRedacted, isWholeProjectRedacted, PROJECT_SEARCH_INDEX_FIELD_SOURCES, PROJECT_SEARCH_INDEX_TYPES, type ProjectReadDecision } from '../lib/projectReadProjection';
 import { countActiveStockClaims } from '@alga-psa/inventory/lib/staging';
 import { loadAuthorizedProjectProjections } from '../lib/projectReadProjection';
@@ -231,14 +236,6 @@ function projectDeleteErrorMessage(error: unknown): string {
 
 type DbConnection = Knex | Knex.Transaction;
 
-function tenantScopedTable(
-  conn: DbConnection,
-  table: string,
-  tenant: string,
-): Knex.QueryBuilder {
-  return tenantDb(conn, tenant).table(table);
-}
-
 function tenantScopedDerivedTableSql(
   facade: ReturnType<typeof tenantDb>,
   tableName: string,
@@ -287,36 +284,6 @@ function tenantJoinSubquerySql(
     sql: compiled.sql.slice(markerIndex + marker.length),
     bindings: compiled.bindings as Knex.RawBinding[],
   };
-}
-
-// A frame plus the raw resource and action does not translate, so the pairs the
-// code actually uses each name their own whole sentence.
-const PERMISSION_MESSAGE_KEYS: Record<string, string> = {
-    'project:create': 'projects:errors.permissions.createProject',
-    'project:read': 'projects:errors.permissions.readProject',
-    'project:update': 'projects:errors.permissions.updateProject',
-    'project:delete': 'projects:errors.permissions.deleteProject',
-};
-
-async function checkPermission(user: IUser, resource: string, action: string, knexConnection?: Knex | Knex.Transaction): Promise<ActionPermissionError | null> {
-    try {
-        const hasPermissionResult = await hasPermission(user, resource, action, knexConnection);
-        if (!hasPermissionResult) {
-            return permissionError(
-                `Permission denied: Cannot ${action} ${resource}`,
-                PERMISSION_MESSAGE_KEYS[`${resource}:${action}`],
-            );
-        }
-        return null;
-    } catch (error) {
-        if (typeof error === 'string' && error.includes('Permission denied')) {
-            return permissionError(error);
-        }
-        if (error instanceof Error && error.message.includes('Permission denied')) {
-            return permissionError(error.message);
-        }
-        throw error;
-    }
 }
 
 function projectAssigneeHidden(redactedFields: string[]): boolean {
@@ -440,6 +407,7 @@ const PHASE_DELETION_WRITES: readonly ProjectDeletionWrite[] = [
   { resource: 'task_resources' },
   { resource: 'project_task_comments' },
   { resource: 'project_task_comment_reactions' },
+  { resource: 'tag_mappings' },
   { resource: 'project_staging_lines', fields: ['task_id', 'status', 'released_at', 'released_by', 'updated_at'] },
   { resource: 'staging_containers', fields: ['task_id', 'status', 'sealed_at', 'sealed_by', 'updated_at'] },
   { resource: 'staging_container_members' },
@@ -1041,112 +1009,7 @@ export const getProjectsWithPhases = withAuth(async (
 ): Promise<ProjectWithPhases[] | ActionPermissionError> => {
   try {
     const { knex } = await createTenantKnex();
-
-    const denied = await checkPermission(user, 'project', 'read', knex);
-    if (denied) return denied;
-
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const projectIds = await tenantScopedTable(trx, 'projects', tenant)
-        .orderBy('project_name')
-        .select<Array<Pick<IProject, 'project_id'>>>('project_id');
-      const authorizedProjects = await loadAuthorizedProjectProjections(
-        trx, tenant, user as IUserWithRoles, projectIds.map((row) => row.project_id)
-      );
-      const redactionsByProject = new Map(authorizedProjects.map(({ project, redactedFields }) => [project.project_id, redactedFields]));
-      const phaseGroups = new Map<string, { redactedFields: string[]; projectIds: string[] }>();
-      const statusProjectIds: string[] = [];
-      for (const { project, redactedFields } of authorizedProjects) {
-        if (!projectStatusesHidden(redactedFields)) statusProjectIds.push(project.project_id);
-        const mask = coManagedProjectFamilyMask(redactedFields, 'project_phase');
-        if (mask.dropRow) continue;
-        const key = JSON.stringify(redactedFields.slice().sort());
-        const group = phaseGroups.get(key) ?? { redactedFields, projectIds: [] };
-        group.projectIds.push(project.project_id);
-        phaseGroups.set(key, group);
-      }
-      if (authorizedProjects.length === 0) return [];
-      const phases: Array<{ phase_id: string; project_id: string; phase_name: string; wbs_code: string }> = [];
-      for (const group of phaseGroups.values()) {
-        const mask = coManagedProjectFamilyMask(group.redactedFields, 'project_phase');
-        const wbsHidden = projectPhaseNumberHidden(group.redactedFields);
-        const query = tenantScopedTable(trx, 'project_phases', tenant)
-          .whereIn('project_id', group.projectIds)
-          .select(
-            'phase_id', 'project_id',
-            mask.title ? trx.raw('?::text as phase_name', [mask.neutralTitle]) : 'phase_name',
-            wbsHidden ? trx.raw('NULL::text as wbs_code') : 'wbs_code'
-          )
-          .orderBy('phase_id');
-        const rows = await query as typeof phases;
-        if (!wbsHidden) rows.sort((a, b) => compareWbsCodes(a.wbs_code ?? '', b.wbs_code ?? ''));
-        phases.push(...rows);
-      }
-      let statusMappings: Array<{ mapping_id: string; project_id: string; phase_id: string | null; name: string; is_closed: boolean; display_order: number }> = [];
-      if (statusProjectIds.length > 0) {
-        const db = tenantDb(trx, tenant);
-        const statusQuery = tenantScopedTable(trx, 'project_status_mappings as psm', tenant);
-        db.tenantJoin(statusQuery, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });
-        db.tenantJoin(statusQuery, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
-        statusMappings = await statusQuery.whereIn('psm.project_id', statusProjectIds)
-          .select(
-            'psm.project_status_mapping_id as mapping_id', 'psm.project_id', 'psm.phase_id',
-            trx.raw('COALESCE(psm.custom_name, s.name, ss.name) as name'),
-            trx.raw('COALESCE(s.is_closed, ss.is_closed, false) as is_closed'), 'psm.display_order'
-          ).orderBy('psm.display_order') as typeof statusMappings;
-      }
-
-      // Group phases by project
-      const phasesByProject = new Map<string, Array<{
-        phase_id: string;
-        phase_name: string;
-        wbs_code: string;
-        statuses: ProjectPhaseStatus[];
-      }>>();
-
-      // Group status mappings: key = "project_id:phase_id" (phase_id may be null for defaults)
-      const statusesByScope = new Map<string, ProjectPhaseStatus[]>();
-      for (const m of statusMappings) {
-        const key = `${m.project_id}:${m.phase_id || '__default__'}`;
-        const list = statusesByScope.get(key) || [];
-        const redactedFields = redactionsByProject.get(m.project_id) ?? [];
-        if (projectStatusesHidden(redactedFields)) continue;
-        list.push({ mapping_id: m.mapping_id, name: m.name, is_closed: !!m.is_closed });
-        statusesByScope.set(key, list);
-      }
-
-      for (const phase of phases) {
-        const list = phasesByProject.get(phase.project_id) || [];
-        // Phase-specific statuses, falling back to project defaults
-        const phaseStatuses = statusesByScope.get(`${phase.project_id}:${phase.phase_id}`)
-          || statusesByScope.get(`${phase.project_id}:__default__`)
-          || [];
-        list.push({
-          phase_id: phase.phase_id,
-          phase_name: phase.phase_name,
-          wbs_code: phase.wbs_code,
-          statuses: phaseStatuses,
-        });
-        phasesByProject.set(phase.project_id, list);
-      }
-
-      return authorizedProjects.map(({ project: p, redactedFields }) => ({
-        project_id: p.project_id,
-        project_name: p.project_name ?? '',
-        is_inactive: p.is_inactive,
-        phases: (phasesByProject.get(p.project_id) || []).flatMap((phase) => {
-          const mask = coManagedProjectFamilyMask(redactedFields, 'project_phase');
-          if (mask.dropRow) return [];
-          return [{
-            ...phase,
-            phase_name: mask.title ? mask.neutralTitle : phase.phase_name,
-            statuses: projectStatusesHidden(redactedFields) ? [] : phase.statuses.map((status) =>
-              isProjectChildFieldRedacted(redactedFields, 'statuses', 'is_closed')
-                || isProjectChildFieldRedacted(redactedFields, 'standard_statuses', 'is_closed')
-                ? { ...status, is_closed: false } : status),
-          }];
-        }),
-      }));
-    });
+    return await loadProjectsWithPhases(knex, tenant, user);
   } catch (error) {
     console.error('Error fetching projects with phases:', error);
     throw error;
@@ -1551,7 +1414,6 @@ export const deletePhase = withAuth(async (user, { tenant }, phaseId: string): P
         const denied = await checkPermission(user, 'project', 'delete', knex);
         if (denied) return denied;
 
-        let projectIdForEvent: string | null = null;
         await withTransaction(knex, async (trx: Knex.Transaction) => {
             const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);
             if (!projectId) {
@@ -1578,22 +1440,19 @@ export const deletePhase = withAuth(async (user, { tenant }, phaseId: string): P
                     { resource: 'project_task_dependencies' },
                 ]);
             }
-            projectIdForEvent = projectId;
-            await ProjectModel.deletePhase(trx, tenant, phaseId);
-        });
-
-        if (projectIdForEvent) {
-            await publishEvent({
+            await ProjectModel.deletePhase(trx, tenant, phaseId, { userId: user.user_id });
+            // Queued after the deletes, so the phase is announced once its tasks are.
+            registerAfterCommit(trx, () => publishEvent({
                 eventType: 'PROJECT_PHASE_DELETED',
                 payload: {
                     tenantId: tenant,
-                    projectId: projectIdForEvent,
+                    projectId,
                     phaseId,
                     userId: user.user_id,
                     timestamp: new Date().toISOString(),
                 }
-            });
-        }
+            }), 'PROJECT_PHASE_DELETED');
+        });
     } catch (error) {
         console.error('Error deleting project phase:', error);
         const expected = projectActionErrorFrom(error);
@@ -2264,7 +2123,8 @@ export const deleteProject = withAuth(async (
         // inside the wrapper's transaction.
         await assertProjectMutationAllowed(knex, tenant, user as IUserWithRoles, projectId, 'delete');
 
-        const result = await deleteEntityWithValidation('project', projectId, knex, tenant, async (trx, tenantId) => {
+        // withTransaction owns the commit, so each deleted task is announced after it and before the project.
+        const result = await withTransaction(knex, (outer) => deleteEntityWithValidation('project', projectId, outer, tenant, async (trx, tenantId) => {
             const phaseIds = await tenantScopedTable(trx as Knex.Transaction, 'project_phases', tenantId)
                 .where({ project_id: projectId })
                 .pluck('phase_id') as string[];
@@ -2318,8 +2178,8 @@ export const deleteProject = withAuth(async (
                 .where({ setting_name: projectKanbanHiddenStatusesKey(projectId) })
                 .delete();
 
-            await ProjectModel.delete(trx, tenantId, projectId);
-        });
+            await ProjectModel.delete(trx, tenantId, projectId, { userId: user.user_id });
+        }));
 
         const response = {
             ...result,
@@ -2418,18 +2278,6 @@ export const getProjectMetadata = withAuth(async (user, { tenant }, projectId: s
 });
 
 // Internal helper for getProjectTaskStatuses
-async function getProjectTaskStatusesInternal2(
-    tenant: string,
-    projectId: string,
-    user: IUser,
-    phaseId?: string | null
-): Promise<ProjectStatus[]> {
-    const { knex } = await createTenantKnex();
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-        return await getProjectTaskStatusesInternal(trx, tenant, projectId, user, phaseId);
-    });
-}
-
 // Internal function to get project task statuses within transaction
 async function getProjectTaskStatusesInternal(
     trx: Knex.Transaction,
@@ -2689,7 +2537,7 @@ export const updateProjectStructure = withAuth(async (user, { tenant }, projectI
                 }
                 assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_tasks', Object.keys(task).filter((field) => field !== 'wbs_code'));
             }
-            await ProjectModel.updateStructure(trx, tenant, projectId, persistenceUpdates);
+            await ProjectModel.updateStructure(trx, tenant, projectId, persistenceUpdates, { userId: user.user_id });
         });
     } catch (error) {
         console.error('Error updating project structure:', error);
