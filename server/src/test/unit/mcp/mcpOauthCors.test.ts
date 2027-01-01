@@ -56,9 +56,12 @@ describe('MCP OAuth CORS split (F009; T004, T025)', () => {
     },
   );
 
-  it('other API routes keep the platform-wide policy', async () => {
-    const pre = await run('/api/v1/tickets', { method: 'OPTIONS', origin: EVIL });
-    expect(pre.headers.get('access-control-allow-origin')).toBe(EVIL);
+  it('other API routes keep the platform-wide allowlist policy', async () => {
+    // Platform policy: only allowlisted origins are echoed (see middleware.cors.test.ts); an arbitrary origin is not.
+    const refused = await run('/api/v1/tickets', { method: 'OPTIONS', origin: EVIL });
+    expect(refused.headers.get('access-control-allow-origin')).toBeNull();
+    const allowed = await run('/api/v1/tickets', { method: 'OPTIONS', origin: 'http://localhost:3000' });
+    expect(allowed.headers.get('access-control-allow-origin')).toBe('http://localhost:3000');
   });
 });
 

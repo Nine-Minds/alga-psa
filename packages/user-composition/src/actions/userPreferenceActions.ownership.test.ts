@@ -31,8 +31,9 @@ describe('user preference actions', () => {
 
   it('takes no userId: reads and writes always address the authenticated user', async () => {
 
+    // Reads share one per-user query (loadAllUserPreferences), keyed by the authenticated user.
     await (getUserPreference as any)('theme');
-    expect(prefs.get).toHaveBeenCalledWith(expect.anything(), 'caller', 'theme');
+    expect(prefs.getAllForUser).toHaveBeenCalledWith(expect.anything(), 'caller');
     await (getUserPreferencesBatch as any)(['a', 'b']);
     expect(prefs.getAllForUser).toHaveBeenCalledWith(expect.anything(), 'caller');
     await (setUserPreference as any)('theme', 'dark');

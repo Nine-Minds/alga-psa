@@ -64,6 +64,8 @@ vi.mock('@alga-psa/db', () => ({
     unscoped: (t: string, _reason?: string) => conn(t),
   }),
   assertUserRoleFloor: (...args: any[]) => assertUserRoleFloorMock(...args),
+  // Role assignment authorization is covered by userCreateRoleAuthorization.db; allow here.
+  authorizeRoleAssignment: async () => ({ allowed: true }),
   isUserRoleFloorRejected: (result: any) => result?.ok === false,
   isUserRoleFloorError: (error: any) => error?.name === 'UserRoleFloorError',
   // The user_roles write lives in @alga-psa/db and carries the linked contact's
