@@ -9,7 +9,7 @@ It accepts less syntax than before. The new rules apply as soon as this release 
 
 - Lookahead (`(?=…)`, `(?!…)`) and lookbehind (`(?<=…)`, `(?<!…)`)
 - Backreferences (`\1`, `\k<name>`)
-- Very long patterns. The general limit is 1,024 characters, and some fields set a lower one.
+- Very long patterns. The limit is 512 characters for inbound email rules, 2,000 for workflow text steps and 1,024 elsewhere.
 - Very complex patterns, for example large counted repetitions or more than 50 capture groups
 
 **What happens to a saved pattern that no longer works:**
