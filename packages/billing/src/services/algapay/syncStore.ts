@@ -1326,12 +1326,31 @@ export function createKnexAlgaPaySyncTx(
       if (!current) throw new Error('AlgaPay delegation disappeared during reconciliation.');
       const previous = current.coordination_state;
       const replacement = patch.repaymentReplacement;
-      const rotating = Boolean(replacement &&
+      const externalRefundReplacement = patch.externalRefundReplacement;
+      if (replacement && externalRefundReplacement) return current;
+      const validReplacementTarget = Boolean(
+        patch.remote_request_id &&
+        patch.remote_request_id !== current.remote_request_id &&
+        !previous?.repayment_retired_request_ids?.includes(patch.remote_request_id) &&
+        patch.revision !== undefined &&
+        patch.revision > current.revision,
+      );
+      const repaymentRotating = Boolean(
+        replacement &&
         previous?.repayment_hold_adjustment_id === replacement.adjustmentId &&
         current.remote_request_id === replacement.previousRequestId &&
-        patch.remote_request_id && patch.remote_request_id !== current.remote_request_id &&
-        patch.revision !== undefined && patch.revision > current.revision);
-      if (replacement && !rotating) return current;
+        validReplacementTarget,
+      );
+      const externalRefundRotating = Boolean(
+        externalRefundReplacement &&
+        !previous?.repayment_hold_adjustment_id &&
+        current.remote_request_id === externalRefundReplacement.previousRequestId &&
+        validReplacementTarget,
+      );
+      if ((replacement && !repaymentRotating) || (externalRefundReplacement && !externalRefundRotating)) {
+        return current;
+      }
+      const rotating = repaymentRotating || externalRefundRotating;
       if (!rotating && patch.remote_request_id && previous?.repayment_retired_request_ids?.includes(patch.remote_request_id)) return current;
       if (patch.revision != null && patch.revision < current.revision) return current;
       const incomingVersion = Number(patch.coordination_state?.pending_local_change_version ?? 0);
@@ -1380,6 +1399,9 @@ export function createKnexAlgaPaySyncTx(
           repayment_retired_request_ids: previous.repayment_retired_request_ids,
           repayment_release_command_id: previous.repayment_release_command_id,
           repayment_outstanding_minor: previous.repayment_outstanding_minor,
+          ...(previous.external_refund_resume_command_id
+            ? { external_refund_resume_command_id: previous.external_refund_resume_command_id }
+            : {}),
         };
       }
       const safePatch: Record<string, unknown> = { updated_at: now() };

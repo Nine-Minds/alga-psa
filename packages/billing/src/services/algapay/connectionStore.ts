@@ -73,6 +73,7 @@ export type AlgapayDelegationReconciliationPatch = Partial<
   >
 > & {
   repaymentReplacement?: { adjustmentId: string; previousRequestId: string; commandId: string };
+  externalRefundReplacement?: { commandId: string; previousRequestId: string };
 };
 
 export type AlgapayEventCursorUpsert = {

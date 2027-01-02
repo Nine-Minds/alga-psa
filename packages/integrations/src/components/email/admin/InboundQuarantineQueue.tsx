@@ -24,7 +24,7 @@ import type { ColumnDefinition } from '@alga-psa/types';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   QUARANTINE_REASONS,
-  QUARANTINE_STATUSES,
+  QUARANTINE_QUEUE_STATUSES,
 } from '@alga-psa/shared/services/email/inboundQuarantineConstants';
 import {
   dismissInboundQuarantine,
@@ -85,7 +85,7 @@ export function InboundQuarantineQueue() {
         name: t('quarantine.filters.status', { defaultValue: 'Status' }),
         options: [
           { value: 'all', label: t('quarantine.filters.allStatuses', { defaultValue: 'All statuses' }) },
-          ...QUARANTINE_STATUSES.map((value) => ({ value, label: t(`quarantine.status.${value}`, { defaultValue: value }) })),
+          ...QUARANTINE_QUEUE_STATUSES.map((value) => ({ value, label: t(`quarantine.status.${value}`, { defaultValue: value }) })),
         ],
         defaultValue: 'open',
       }),

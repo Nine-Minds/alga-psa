@@ -19,7 +19,7 @@ const BOARD_SWITCH = 'inbound_reply_reopen_email_conversations_enabled';
  */
 export async function prepareConversationReplyReopen(
   trx: Knex.Transaction,
-  { emailData, tenantId, providerId, mailbox, options }: TicketConversationMatchInput,
+  { emailData, tenantId, providerId, mailbox, options }: Pick<TicketConversationMatchInput, 'emailData' | 'tenantId' | 'providerId' | 'mailbox' | 'options'>,
   reply: { ticketId: string; sender: string; text: string; automated: boolean },
 ) {
   const { ticketId, sender, automated } = reply;

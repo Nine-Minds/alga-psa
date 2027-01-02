@@ -19,6 +19,10 @@ export function externalRefundDedupeKey(transactionId: string): string {
   return `${EXTERNAL_REFUND_DEDUPE_PREFIX}${transactionId}`;
 }
 
+export function isExternalRefundDedupeKey(dedupeKey: string | null | undefined): boolean {
+  return typeof dedupeKey === 'string' && dedupeKey.startsWith(EXTERNAL_REFUND_DEDUPE_PREFIX);
+}
+
 export async function hasAlgaPayExternalRefundHold(
   conn: Knex | Knex.Transaction,
   tenant: string,

@@ -32,6 +32,7 @@ import {
   type InboundReplyReopenPolicyContext,
 } from './inboundReplyReopen';
 import type { InboundReplyAckDeciderResult } from './inboundReplyAcknowledgementDecider';
+import { importConversationReplyFiles } from './conversationReplyFiles';
 import { canArchiveOriginalEmail, processInboundEmailArtifactsBestEffort } from './processInboundEmailArtifacts';
 import {
   applyEmbeddedImageUrlMappingsToStoredBodies,
@@ -57,7 +58,6 @@ import { commitInboundConversationQuarantine, QUARANTINE_REASONS, surfaceInbound
 import {
   admitTicketConversationInbound,
   isTicketConversationReplyToken,
-  openTicketConversationArtifactDestination,
 } from './ticketConversationInboundAdmission';
 
 export { QUARANTINE_REASONS };
@@ -928,42 +928,6 @@ async function retargetAwayFromInternalThread(params: {
     }
     return { parentCommentId: publicParentCommentId, retargeted: true };
   });
-}
-
-/**
- * Legacy path only. The reply is kept whatever happens to its files. True when
- * some are still missing and the caller will run this again.
- */
-async function importConversationReplyFiles(
-  tenantId: string,
-  providerId: string,
-  emailData: EmailMessageDetails,
-  mayRetry: boolean
-): Promise<boolean> {
-  if (!emailData.attachments?.length && !emailData.body?.html) return false;
-  const failed = (error: unknown) => console.warn('processInboundEmailInApp: conversation reply file import failed', {
-    tenantId, providerId, mayRetry, error: error instanceof Error ? error.message : String(error),
-  });
-  try {
-    const destination = await openTicketConversationArtifactDestination({ tenantId, providerId, emailData });
-    if (!destination) return false;
-    try {
-      await processInboundEmailArtifactsBestEffort({
-        tenantId, providerId, emailData, scopeLabel: 'reply', destination,
-      });
-    } catch (error) {
-      failed(error);
-    }
-    const missing = await destination.pending();
-    if (!missing.length) return false;
-    if (mayRetry) return true;
-    await destination.abandon(missing);
-    return false;
-  } catch (error) {
-    // The message already lists its files, so readers are told even if this is the last look.
-    failed(error);
-    return mayRetry;
-  }
 }
 
 export function processInboundEmailInApp(

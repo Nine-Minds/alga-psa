@@ -38,6 +38,8 @@ import {
 } from '../services/algapay/connectionConfig';
 import { createKnexAlgaPayConnectionStore } from '../services/algapay/connectionStore';
 import { deriveAlgaPayInitiatorRef, parseMinorAmount } from '../services/algapay/delegationMutationGuard';
+import { isExternalRefundDedupeKey } from '../services/algapay/externalRefundHold';
+import { queueExternalRefundResumeInTx } from '../services/algapay/externalRefundResume';
 import {
   getAlgaPayInvoiceTimeline,
   getAlgaPayOperationsOverview,
@@ -436,8 +438,37 @@ export const resolveAlgaPayReviewDiscrepancyAction = withAuth(
     let resolvedRow: AlgapayReconciliationDiscrepancyRow | null = null;
     let resolvedInvoiceMeta: { invoice_number: string | null; client_name: string | null } | null =
       null;
+    let connectionIdToDispatch: string | null = null;
 
     await withTransaction(knex, async (trx) => {
+      const hint = await algapayTables(trx, tenant)
+        .reconciliationDiscrepancies()
+        .where({ discrepancy_id: discrepancyId })
+        .first();
+
+      if (!hint) {
+        errorResult = actionError('Reconciliation discrepancy not found.', `${KEY_PREFIX}.discrepancyNotFound`);
+        return;
+      }
+
+      if (isExternalRefundDedupeKey(hint.dedupe_key)) {
+        // Match money-posting lock order so concurrent external-refund releases
+        // serialize cleanly without making non-external-refund resolves wait on sync locks.
+        await lockAlgaPayConnectionSync(trx, tenant, hint.connection_id);
+        if (hint.invoice_id) {
+          await tenantDb(trx, tenant)
+            .table('invoices')
+            .where({ invoice_id: hint.invoice_id })
+            .forUpdate()
+            .first('invoice_id');
+          await algapayTables(trx, tenant)
+            .invoiceDelegations()
+            .where({ invoice_id: hint.invoice_id })
+            .forUpdate()
+            .first('delegation_id');
+        }
+      }
+
       const existing = await algapayTables(trx, tenant)
         .reconciliationDiscrepancies()
         .where({ discrepancy_id: discrepancyId })
@@ -550,11 +581,29 @@ export const resolveAlgaPayReviewDiscrepancyAction = withAuth(
           resolution_note: sanitizedNote,
         },
       });
+
+      if (isExternalRefundDedupeKey(existing.dedupe_key) && existing.invoice_id) {
+        const resume = await queueExternalRefundResumeInTx(
+          trx,
+          tenant,
+          existing.invoice_id,
+          user.user_id,
+          now,
+          { lastResolvedDiscrepancyId: existing.discrepancy_id },
+        );
+        if (resume.queued && resume.connectionId) {
+          connectionIdToDispatch = resume.connectionId;
+        }
+      }
     });
 
     if (errorResult) return errorResult;
     if (!resolvedRow) {
       return actionError('Failed to resolve reconciliation discrepancy.', `${KEY_PREFIX}.resolveFailed`);
+    }
+
+    if (connectionIdToDispatch) {
+      await bestEffortDispatch(tenant, connectionIdToDispatch);
     }
 
     const row = resolvedRow as AlgapayReconciliationDiscrepancyRow;

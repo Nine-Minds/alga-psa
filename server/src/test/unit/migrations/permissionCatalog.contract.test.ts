@@ -266,4 +266,64 @@ describe('permission catalog contract', () => {
     expect(manageFuture.defaultGrants.algadesk).toEqual(['msp:Admin']);
     expect(manageFuture.defaultGrants.psa).toEqual(['msp:Admin', 'msp:Manager']);
   });
+
+  it('grants PSA ticket_attachment:create to Admin and Dispatcher only without widening Dispatcher document grants or changing co-managed grants', () => {
+    const mspCreate = ACTIVE_PERMISSIONS.find(
+      (permission: { resource: string; action: string; msp: boolean; client: boolean }) =>
+        permission.resource === 'ticket_attachment' && permission.action === 'create'
+        && permission.msp === true && permission.client === false,
+    );
+    expect(mspCreate).toBeDefined();
+    expect(mspCreate.products).toEqual(['co_managed', 'psa']);
+    expect(mspCreate.defaultGrants.psa).toEqual(['msp:Admin', 'msp:Dispatcher']);
+    expect(mspCreate.defaultGrants.co_managed).toEqual([
+      'msp:Admin', 'msp:Technician', 'msp:Project Manager', 'msp:Dispatcher',
+    ]);
+
+    // Case 1: PSA ticket_attachment:create goes to Admin and Dispatcher only.
+    const psa = compileLegacyRoleGrants('psa');
+    expect(psa.msp.Admin).toBe(ALL_MSP);
+    expect(psa.msp.Dispatcher).toContain('ticket_attachment:create:msp');
+    for (const role of Object.keys(psa.msp)) {
+      if (role === 'Admin' || role === 'Dispatcher') continue;
+      expect(psa.msp[role], `PSA msp:${role}`).not.toContain('ticket_attachment:create:msp');
+    }
+    for (const role of Object.keys(psa.client)) {
+      expect(psa.client[role], `PSA client:${role}`).not.toContain('ticket_attachment:create:client');
+    }
+
+    // Case 2: PSA Dispatcher has no document:create, document:update, or document:delete; PSA has no ticket_attachment:read.
+    expect(psa.msp.Dispatcher).toContain('document:read:msp');
+    expect(psa.msp.Dispatcher).not.toContain('document:create:msp');
+    expect(psa.msp.Dispatcher).not.toContain('document:update:msp');
+    expect(psa.msp.Dispatcher).not.toContain('document:delete:msp');
+    expect(
+      ACTIVE_PERMISSIONS.filter(
+        (permission: { resource: string; action: string; products: string[] }) =>
+          permission.resource === 'ticket_attachment' && permission.action === 'read' && permission.products.includes('psa'),
+      ),
+    ).toEqual([]);
+    expect(
+      ACTIVE_PERMISSIONS.filter(
+        (permission: { resource: string; client: boolean; products: string[] }) =>
+          permission.resource === 'ticket_attachment' && permission.client === true && permission.products.includes('psa'),
+      ),
+    ).toEqual([]);
+
+    // Case 3: Co-managed ticket_attachment grants remain unchanged.
+    const coManagedEntries = ACTIVE_PERMISSIONS.filter(
+      (permission: { resource: string; products: string[] }) =>
+        permission.resource === 'ticket_attachment' && permission.products.includes('co_managed'),
+    );
+    expect(coManagedEntries).toHaveLength(4);
+    for (const entry of coManagedEntries) {
+      if (entry.msp) {
+        expect(entry.defaultGrants.co_managed).toEqual([
+          'msp:Admin', 'msp:Technician', 'msp:Project Manager', 'msp:Dispatcher',
+        ]);
+      } else {
+        expect(entry.defaultGrants.co_managed).toEqual(['client:Admin', 'client:User']);
+      }
+    }
+  });
 });

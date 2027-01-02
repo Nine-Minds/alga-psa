@@ -35,7 +35,7 @@ const TENANT = '11111111-1111-1111-1111-111111111111';
 const RESOURCE_CATEGORIES: Record<string, 'operational' | 'sales' | 'billing' | 'accounting' | 'settings' | 'user-administration' | 'withheld'> = {
   asset: 'operational', canned_response: 'operational', client: 'operational', contact: 'operational',
   document: 'operational', project: 'operational', project_task: 'operational', tag: 'operational',
-  ticket: 'operational', time_entry: 'operational', time_sheet: 'operational',
+  ticket: 'operational', ticket_attachment: 'operational', time_entry: 'operational', time_sheet: 'operational',
 
   marketing: 'sales', opportunities: 'sales', quotes: 'sales', sales_order: 'sales',
 

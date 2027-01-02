@@ -1822,7 +1822,7 @@ export async function processInboundEmailArtifactsBestEffort(
       if (extraction.warnings.length > 0) {
         console.warn(`processInboundEmailInApp:[${input.scopeLabel}] embedded image extraction warnings`, {
           emailId: input.emailData.id,
-          warnings: extraction.warnings,
+          ...(input.destination ? { count: extraction.warnings.length } : { warnings: extraction.warnings }),
         });
       }
     } catch (error) {
@@ -1830,7 +1830,7 @@ export async function processInboundEmailArtifactsBestEffort(
         `processInboundEmailInApp:[${input.scopeLabel}] embedded image extraction failed (continuing)`,
         {
           emailId: input.emailData.id,
-          error: error instanceof Error ? error.message : String(error),
+          ...(input.destination ? {} : { error: error instanceof Error ? error.message : String(error) }),
         }
       );
     }
@@ -1972,11 +1972,9 @@ export async function processInboundEmailArtifactsBestEffort(
         status: 'failed',
         reason: message,
       });
-      console.warn(`processInboundEmailInApp:[${input.scopeLabel}] attachment processing failed (continuing)`, {
-        emailId: input.emailData.id,
-        attachmentId: attachment?.id,
-        error: message,
-      });
+      console.warn(`processInboundEmailInApp:[${input.scopeLabel}] attachment processing failed (continuing)`, input.destination
+        ? { tenantId: input.tenantId, providerId: input.providerId }
+        : { emailId: input.emailData.id, attachmentId: attachment?.id, error: message });
     }
   });
 

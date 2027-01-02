@@ -5,6 +5,7 @@ import knexFactory, { type Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../../server/test-utils/dbConfig';
 import { registerFeatureFlagChecker } from '@alga-psa/core/features';
+import { runWithApiKeyUser } from '@alga-psa/auth';
 import { invalidateCapability } from '@alga-psa/core/capability';
 import { EmailProviderManager, TenantEmailService } from '@alga-psa/email';
 import { DelayedEmailQueue } from '../../../../../packages/email/src/DelayedEmailQueue';
@@ -29,7 +30,7 @@ import {
   readEmailConversationComposer, readEmailConversationCreation, readEmailConversationSendStates, retryEmailConversationSend, createTicketEmailConversation, deliverEmailConversationSend,
   reconcileEmailConversationSends,
   EMAIL_RECIPIENTS_DRAFT_FIELD, hashEmailConversationEnvelope, prepareEmailConversationSend, registerEmailConversationMatcherAvailability,
-  type EmailConversationSendReview, HELD_REPLY_SOURCE_RETENTION_DAYS, readHeldReplySource,
+  type EmailConversationSendReview, HELD_REPLY_SOURCE_RETENTION_DAYS, readHeldReplySource, releaseHeldReply, dismissHeldReply,
 } from '@alga-psa/ee-email-conversations';
 import { registerEmailConversationInboundRuntime, registerEmailConversationKind } from '../../lib/conversations/registerEmailConversationKind';
 import { exportTenantData } from '../../lib/tenant-management/tenant-export';
@@ -3582,6 +3583,35 @@ describe('S25 inbound email conversations', () => {
       expect(f.attempts()).toBe(0);
     });
 
+    it('T025 releases a late reply into its policy-selected follow-up and replays that destination', async () => {
+      const f = await closedWorld();
+      await f.close(new Date(Date.now() - 48 * hour));
+      const msg = await message(f, {
+        references: [f.a.issued, f.b.issued],
+        headers: [`Date: ${new Date(Date.now() - 47 * hour).toUTCString()}`],
+      });
+      // The wire Date is inside the cutoff, but the recorded arrival is outside it.
+      msg.input.emailData.receivedAt = new Date().toISOString();
+      expect(await processInboundEmailInApp(msg.input)).toMatchObject(invalid);
+      const quarantine = await f.table('inbound_email_quarantine').first();
+      const permissionId = randomUUID();
+      await f.table('permissions').insert({
+        tenant: f.tenant, permission_id: permissionId, resource: 'ticket_settings', action: 'update', msp: true, client: false,
+      });
+      await f.table('role_permissions').insert({ tenant: f.tenant, role_id: f.roleId, permission_id: permissionId });
+      const admin = { tenant: f.tenant, user_id: f.actor.userId, user_type: 'internal' } as Parameters<typeof runWithApiKeyUser>[0];
+      const release = (destination: string) => runWithApiKeyUser(admin, () => releaseHeldReply(quarantine.id, destination));
+
+      const result = await release(f.a.conversationId);
+      const link = await f.table(followUps).first();
+      expect(result).toMatchObject({ conversationId: link.destination_conversation_id, publicationId: expect.any(String) });
+      await f.assertLanded(msg.id, result.conversationId, link.destination_ticket_id);
+      await f.assertClosed();
+      await expect(release(f.b.conversationId)).resolves.toEqual(result);
+      expect(await f.table(followUps)).toHaveLength(1);
+      expect(await f.table(receipts)).toHaveLength(1);
+    });
+
     it.each(['legacy', 'durable'] as const)('creates a private follow-up on the %s path and reuses it', async (path) => {
       const f = await closedWorld({ inbound_reply_ai_ack_suppression_enabled: true });
       const history = await message(f, { token: f.a.token, from: f.address, text: 'Earlier private message' });
@@ -4675,6 +4705,234 @@ describe('S25 inbound email conversations', () => {
 
       harness.sources.set(row.object_key, Buffer.from('tampered'));
       await expect(readHeldReplySource(db, admin, row.quarantine_id)).rejects.toMatchObject({ code: 'EMAIL_HELD_SOURCE_CORRUPT' });
+    });
+
+    describe('T025 held reply resolution', () => {
+      async function resolutionActions(f: World, quarantineId: string) {
+        // The administrator also has access to the destination ticket.
+        const admin = await administrator(f);
+        const ticketRole = await f.table('user_roles').where({ user_id: f.actor.userId }).first('role_id');
+        await f.table('user_roles').insert({ tenant: f.tenant, user_id: admin.user_id, role_id: ticketRole.role_id });
+        const asAdmin = <T>(action: () => Promise<T>) => runWithApiKeyUser(admin as Parameters<typeof runWithApiKeyUser>[0], action);
+        return {
+          admin, ticketRole,
+          release: (destination = f.b.conversationId) => asAdmin(() => releaseHeldReply(quarantineId, destination)),
+          dismiss: () => asAdmin(() => dismissHeldReply(quarantineId)),
+        };
+      }
+
+      async function setup(authenticated = true) {
+        const f = await world();
+        const msg = await fileReply(f, {
+          references: authenticated ? [f.a.issued, f.b.issued] : [f.a.issued], authenticated,
+          attachments: [{ name: 'parts.txt', type: 'text/plain', body: 'Parts arrive Tuesday.' }],
+        });
+        expect(await deliver(f, msg, 'durable')).toMatchObject({ outcome: 'quarantined' });
+        const held = await f.table(heldTable).first();
+        return { f, msg, held, ...await resolutionActions(f, held.quarantine_id) };
+      }
+
+      async function effects(f: World) {
+        return {
+          comments: await f.table('comments').orderBy('comment_id'),
+          receipts: await f.table(receipts).orderBy('message_id'),
+          events: await f.table('conversation_message_events').orderBy('comment_id'),
+          // Delivery can clear its outbox fields asynchronously after the publication commits.
+          publications: await f.table('conversation_message_publications').orderBy('operation_id')
+            .select('operation_id', 'comment_id', 'conversation_id', 'request_hash', 'author_id'),
+          channels: await f.table(channels).orderBy('conversation_id'),
+          correspondents: await f.table(correspondents).orderBy(['conversation_id', 'email_address']),
+          files: await f.table('conversation_files').orderBy('file_id'),
+          outbox: await f.table('inbound_email_outbox'),
+        };
+      }
+
+      it('publishes once with its files, then replays after source expiry and normal redelivery', async () => {
+        const { f, msg, held, admin, release, dismiss } = await setup();
+        const result = await release();
+        expect(result).toEqual({ conversationId: f.b.conversationId, publicationId: expect.any(String) });
+        const { comment, receipt, names } = await recorded(f, msg.id);
+        expect(names).toEqual(['parts.txt']);
+        expect(receipt).toMatchObject({
+          publication_id: result.publicationId, conversation_id: result.conversationId, source_sha256: held.source_sha256,
+        });
+        expect(await f.table('comment_threads').where({ thread_id: comment.thread_id }).first()).toMatchObject({
+          conversation_id: f.b.conversationId, is_internal: true,
+        });
+        expect(await f.table(heldTable).first()).toMatchObject({
+          resolution: 'released', resolved_by: admin.user_id, resolved_at: expect.any(Date),
+          released_publication_id: result.publicationId, released_conversation_id: result.conversationId,
+        });
+        expect(await f.table(quarantine).first()).toMatchObject({ status: 'released', dismissed_at: null });
+        const before = await effects(f);
+        expect(before.comments).toHaveLength(1);
+        expect(before.events).toHaveLength(1);
+        expect(before.publications).toHaveLength(1);
+        await f.table(heldTable).update({ expires_at: new Date(0) });
+        await purgeHeldReplySources(db, f.tenant);
+        expect(harness.sources.has(held.object_key)).toBe(false);
+        await expect(release(f.a.conversationId)).resolves.toEqual(result);
+        await expect(dismiss()).rejects.toMatchObject({ code: 'EMAIL_HELD_REPLY_RESOLVED' });
+        expect(await processInboundEmailInApp(msg.input)).toEqual(enabled);
+        expect(await effects(f)).toEqual(before);
+      });
+
+      it('serializes concurrent releases to two different destinations', async () => {
+        const { f, release } = await setup();
+        const [first, second] = await Promise.all([release(f.a.conversationId), release(f.b.conversationId)]);
+        expect(second).toEqual(first);
+        const after = await effects(f);
+        expect(after.comments).toHaveLength(1);
+        expect(after.events).toHaveLength(1);
+        expect(after.receipts).toMatchObject([{ publication_id: first.publicationId, conversation_id: first.conversationId }]);
+        expect(after.files).toHaveLength(1);
+      });
+
+      it.each(['release', 'dismiss'] as const)('keeps one terminal resolution when %s starts first', async (first) => {
+        const { f, release, dismiss } = await setup();
+        const attempts = first === 'release' ? [release(), dismiss()] : [dismiss(), release()];
+        const results = await Promise.allSettled(attempts);
+        expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+        expect(results.find(({ status }) => status === 'rejected')).toMatchObject({
+          reason: { code: 'EMAIL_HELD_REPLY_RESOLVED' },
+        });
+        const resolution = (await f.table(heldTable).first()).resolution;
+        expect(await f.table(quarantine).first()).toMatchObject({ status: resolution });
+        const after = await effects(f);
+        const count = resolution === 'released' ? 1 : 0;
+        expect(after.receipts).toHaveLength(count);
+        expect(after.comments).toHaveLength(count);
+        expect(after.events).toHaveLength(count);
+        expect(after.files).toHaveLength(count);
+      });
+
+      it('checks administrator authority and tenant before disclosure, including on replay', async () => {
+        const { f, held, admin, release } = await setup();
+        const userOf = (user: typeof admin) => user as Parameters<typeof runWithApiKeyUser>[0];
+        const technician = userOf({ ...admin, user_id: f.actor.userId });
+        await expect(runWithApiKeyUser(technician, () => releaseHeldReply(held.quarantine_id, f.b.conversationId)))
+          .rejects.toMatchObject({ code: 'EMAIL_HELD_SOURCE_FORBIDDEN' });
+        await expect(runWithApiKeyUser(technician, () => dismissHeldReply(held.quarantine_id)))
+          .rejects.toMatchObject({ code: 'EMAIL_HELD_SOURCE_FORBIDDEN' });
+        const stranger = userOf(await administrator(await world()));
+        await expect(runWithApiKeyUser(stranger, () => releaseHeldReply(held.quarantine_id, f.b.conversationId)))
+          .rejects.toMatchObject({ code: 'EMAIL_HELD_SOURCE_UNAVAILABLE' });
+        await expect(runWithApiKeyUser(stranger, () => dismissHeldReply(held.quarantine_id)))
+          .rejects.toMatchObject({ code: 'EMAIL_HELD_SOURCE_UNAVAILABLE' });
+        await release();
+        await f.table('user_roles').where({ user_id: admin.user_id }).delete();
+        await expect(release()).rejects.toMatchObject({ code: 'EMAIL_HELD_SOURCE_FORBIDDEN' });
+        expect(await f.table(receipts)).toHaveLength(1);
+      });
+
+      it('refuses the wrong mailbox, a non-email kind and a ticket the administrator cannot access', async () => {
+        const { f, admin, ticketRole, release } = await setup();
+        const internal = await createConversation(db, f.actor, { tenant: f.tenant, ownerType: 'ticket', ownerId: f.ticketId }, {
+          name: 'Internal', kind: 'internal', audience: 'organization_private', creationOperationId: randomUUID(),
+        });
+        const wrongMailbox = await f.mailbox('another@example.test');
+        const different = await f.create(f.input(wrongMailbox.mailboxId));
+        const refused = { code: 'EMAIL_HELD_DESTINATION_UNAVAILABLE' };
+        await expect(release(different.conversationId)).rejects.toMatchObject(refused);
+        await expect(release(internal.conversationId)).rejects.toMatchObject(refused);
+        await f.table('user_roles').where({ user_id: admin.user_id, role_id: ticketRole.role_id }).delete();
+        await expect(release()).rejects.toMatchObject(refused);
+        expect(await f.table(receipts)).toHaveLength(0);
+        expect(await f.table(quarantine).first()).toMatchObject({ status: 'open' });
+      });
+
+      it('lets an administrator read and dismiss an authentication failure', async () => {
+        const { f, held, admin, release, dismiss } = await setup(false);
+        expect(await readHeldReplySource(db, admin, held.quarantine_id)).toMatchObject({
+          status: 'available', held: { senderAuthenticated: false },
+        });
+        await expect(release()).rejects.toMatchObject({ code: 'EMAIL_HELD_SENDER_UNAUTHENTICATED' });
+        await expect(dismiss()).resolves.toEqual({ status: 'dismissed' });
+        await expect(release()).rejects.toMatchObject({ code: 'EMAIL_HELD_REPLY_RESOLVED' });
+        expect(await f.table(heldTable).first()).toMatchObject({
+          resolution: 'dismissed', resolved_by: admin.user_id, resolved_at: expect.any(Date),
+        });
+        expect(await f.table(quarantine).first()).toMatchObject({ status: 'dismissed', dismissed_by: admin.user_id });
+        expect(await f.table(receipts)).toHaveLength(0);
+        expect(await f.table('comments')).toHaveLength(0);
+      });
+
+      it.each(['missing', 'expired', 'corrupt'] as const)('refuses %s source without partial acceptance', async (failure) => {
+        const { f, held, release } = await setup();
+        if (failure === 'missing') harness.sources.delete(held.object_key);
+        if (failure === 'expired') await f.table(heldTable).update({ expires_at: new Date(0) });
+        if (failure === 'corrupt') harness.sources.set(held.object_key, Buffer.from('tampered'));
+        await expect(release()).rejects.toMatchObject({
+          code: failure === 'corrupt' ? 'EMAIL_HELD_SOURCE_CORRUPT' : 'EMAIL_HELD_SOURCE_UNAVAILABLE',
+        });
+        expect(await f.table(quarantine).first()).toMatchObject({ status: 'open' });
+        expect(await f.table(receipts)).toHaveLength(0);
+        expect(await f.table('comments')).toHaveLength(0);
+      });
+
+      it('rolls back when the receipt cannot complete and lets the administrator retry', async () => {
+        const { f, release } = await setup();
+        const before = await effects(f);
+        await db.raw(`ALTER TABLE email_conversation_inbound_receipts ADD CONSTRAINT s29_test_fail
+          CHECK (tenant <> '${f.tenant}' OR publication_id IS NULL)`);
+        try {
+          await expect(release()).rejects.toMatchObject({ code: 'EMAIL_HELD_RELEASE_FAILED' });
+          expect(await effects(f)).toEqual(before);
+          expect(await f.table(heldTable).first()).toMatchObject({ resolution: null });
+          expect(await f.table(quarantine).first()).toMatchObject({ status: 'open' });
+        } finally {
+          await db.raw('ALTER TABLE email_conversation_inbound_receipts DROP CONSTRAINT s29_test_fail');
+        }
+        await expect(release()).resolves.toMatchObject({ publicationId: expect.any(String) });
+        expect(await f.table('comments')).toHaveLength(1);
+      });
+
+      it('honors the kill switch and tier downgrade while serving after the rollout flag goes off', async () => {
+        const { f, release, dismiss } = await setup();
+        vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
+        invalidateCapability('ticket-conversations');
+        const unavailable = { code: 'EMAIL_REPLY_MATCHER_UNAVAILABLE' };
+        await expect(release()).rejects.toMatchObject(unavailable);
+        await expect(dismiss()).rejects.toMatchObject(unavailable);
+        vi.unstubAllEnvs();
+        await f.table('tenants').update({ plan: 'essentials' });
+        invalidateCapability('ticket-conversations');
+        await expect(release()).rejects.toMatchObject(unavailable);
+        await expect(dismiss()).rejects.toMatchObject(unavailable);
+        await f.table('tenants').update({ plan: 'pro' });
+        registerFeatureFlagChecker(async () => false);
+        invalidateCapability('ticket-conversations');
+        await expect(release()).resolves.toMatchObject({ publicationId: expect.any(String) });
+      });
+
+      it('uses the receipt if automatic redelivery has already accepted the same source', async () => {
+        const f = await world();
+        const tokenRoute = () => f.table(routes).where({ message_id: f.a.issued });
+        await tokenRoute().update({ token_expires_at: new Date(0) });
+        const msg = await message(f, { token: f.a.token });
+        expect(await deliver(f, msg, 'legacy')).toMatchObject(invalid);
+        const held = await f.table(heldTable).first();
+        await tokenRoute().update({ token_expires_at: new Date(Date.now() + 60_000) });
+        expect(await processInboundEmailInApp(msg.input)).toEqual(enabled);
+        const before = await effects(f);
+        const { release } = await resolutionActions(f, held.quarantine_id);
+        await expect(release()).resolves.toEqual({
+          conversationId: f.a.conversationId, publicationId: before.receipts[0].publication_id,
+        });
+        expect(await effects(f)).toEqual(before);
+      });
+
+      it('refuses a different digest under an identity already used by automatic acceptance', async () => {
+        const f = await world();
+        const conflict = await refusals.conversation_reply_identity_conflict.send(f);
+        await processInboundEmailInApp(conflict.input);
+        const row = await f.table(heldTable).first();
+        const { release } = await resolutionActions(f, row.quarantine_id);
+        const before = await effects(f);
+        await expect(release()).rejects.toMatchObject({ code: 'EMAIL_HELD_IDENTITY_CONFLICT' });
+        expect(await effects(f)).toEqual(before);
+        expect(await f.table(quarantine).first()).toMatchObject({ status: 'open' });
+      });
     });
 
     it('purges only after expiry, survives a storage failure, and runs for a downgraded, killed tenant', async () => {
