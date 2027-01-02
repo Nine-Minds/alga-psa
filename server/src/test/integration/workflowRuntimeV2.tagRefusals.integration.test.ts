@@ -73,8 +73,8 @@ vi.mock('@alga-psa/auth', () => {
 });
 
 vi.mock('@alga-psa/workflows/lib/workflowRuntimeV2Temporal', () => ({
-  startWorkflowRuntimeV2TemporalRun: (...args: unknown[]) => startWorkflowRuntimeV2TemporalRunMock(...args),
-  cancelWorkflowRuntimeV2TemporalRun: (...args: unknown[]) => cancelWorkflowRuntimeV2TemporalRunMock(...args)
+  startWorkflowRuntimeV2TemporalRun: vi.fn(),
+  cancelWorkflowRuntimeV2TemporalRun: vi.fn()
 }));
 
 const mockedCreateTenantKnex = vi.mocked(createTenantKnex);
@@ -223,5 +223,39 @@ describe('workflow tag refusal: a saved tag deleted since the save', () => {
 
     expect(result).toMatchObject({ messageKey: 'msp/workflows:serverErrors.tagDefinitionDeleted' });
     expect(await storedState()).toEqual(before);
+  });
+});
+
+describe('workflow tag refusal: portable tag_labels payloads', () => {
+  it('refuses a mismatched target type in tag_labels without storing anything', async () => {
+    const before = await storedState();
+    vi.mocked(auditLog).mockClear();
+
+    const result = await createWorkflowDefinitionAction({
+      definition: definitionWithTags(uuidv4(), [NEW_TAG, { tag_labels: { client: 'VIP' } }]),
+    });
+
+    expect(result).toEqual({
+      actionError: expect.stringMatching(/Remove and re-add/),
+      messageKey: 'msp/workflows:inputMappingEditor.tagTargetMismatch',
+    });
+    expect(await storedState()).toEqual(before);
+    expect(auditLog).not.toHaveBeenCalled();
+  });
+
+  it('refuses an invalid tag name in tag_labels without storing anything', async () => {
+    const before = await storedState();
+    vi.mocked(auditLog).mockClear();
+
+    const result = await createWorkflowDefinitionAction({
+      definition: definitionWithTags(uuidv4(), [NEW_TAG, { tag_labels: { ticket: 'x'.repeat(51) } }]),
+    });
+
+    expect(result).toEqual({
+      actionError: expect.stringMatching(/tag name isn’t valid/),
+      messageKey: 'msp/workflows:serverErrors.tagInvalidName',
+    });
+    expect(await storedState()).toEqual(before);
+    expect(auditLog).not.toHaveBeenCalled();
   });
 });

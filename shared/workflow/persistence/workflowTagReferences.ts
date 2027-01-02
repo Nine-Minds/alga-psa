@@ -55,7 +55,10 @@ export async function bindWorkflowTagSelections(
         const tag_ids: Record<string, string> = {};
         for (const [type, label] of Object.entries(labels)) {
           const scopedType = types.find((allowed) => allowed === type);
-          if (!scopedType) throw new Error('Invalid workflow tag definition type');
+          if (!scopedType) throw new WorkflowTagError('WORKFLOW_TAG_TARGET_MISMATCH');
+          if ((actionId === 'tags.add' || actionId === 'tickets.update_fields') && !validateTagText(label).valid) {
+            throw new WorkflowTagError('WORKFLOW_TAG_INVALID_NAME');
+          }
           tag_ids[type] = (await TagModel.getOrCreateTagDefinition(label, scopedType, tenant, trx, { created_by: actor })).tag_id;
         }
         portable.set(tag, { tag_ids });
