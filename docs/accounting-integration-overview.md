@@ -171,6 +171,7 @@ Accounting systems check each invoice line as quantity × unit price = amount (Q
   - `pending_external`: the number is provisional. The export sends the invoice without `InvoiceNumber`. Until the number arrives, the invoice is not emailed, not shown in the client portal, has no payment link, and does not start auto-pay.
   - `external`: Xero's number was written back in the delivery transaction. It stays even if the invoice is unfinalized.
   - A number that another Alga invoice already uses fails the document with `XERO_NUMBER_CONFLICT`, and a response without a number with `XERO_NUMBER_NOT_RETURNED`. Both keep the mapping, so a retry updates the same Xero invoice.
+  - If the setting is turned off while a draft is `pending_external`, the next export first looks for the invoice in Xero by its Reference. One live match is adopted with Xero's number. Only when there is none does the draft go back to `alga` and export under its Alga number, so a lost reply never creates a second invoice.
 - Manual retry trigger UI remains outstanding but service already flags failed lines for rerun.
 
 ---
