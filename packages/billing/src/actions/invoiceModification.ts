@@ -31,6 +31,13 @@ import { remarkProviderInvoiceTax } from '../lib/tax-provider/remarkInvoiceTax';
 import { queueTaxProviderCommit } from '../lib/tax-provider/queueCommit';
 import { queueTaxProviderRefund } from '../lib/tax-provider/queueRefund';
 import { handleDeletedTaxProviderInvoice } from '../lib/tax-provider/queueVoid';
+import {
+  checkTaxProviderReopenBeforeUnfinalize,
+  drainQueuedTaxProviderReopenAfterCommit,
+  queueTaxProviderReopen,
+  type VerifiedTaxProviderReopen,
+} from '../lib/tax-provider/queueReopen';
+import type { TaxProviderOperation } from '../repositories/taxProviderOperationRepository';
 import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { QUOTE_ACTIVITY_TYPES } from '../lib/quoteActivityTypes';
 import { reconcileAutomaticInvoiceAdjustments } from '../services/invoiceAutomaticAdjustments';
@@ -1883,7 +1890,56 @@ export const unfinalizeInvoice = withAuth(async (
     return toInvoiceActionError(error) ?? actionError(getErrorMessage(error));
   }
 
+  // Read-only preflight check for a finalized tax-provider invoice outside any
+  // DB transaction or row lock so provider state is never mutated before in-tx
+  // guards succeed. Non-provider invoices, missing/draft invoices, and
+  // linked-record refusals never call a tax provider and keep their existing
+  // errors unchanged.
+  let verifiedTaxProviderReopen: VerifiedTaxProviderReopen | null = null;
+  try {
+    const preflightInvoice = await tenantScopedTable(knex, tenant, 'invoices')
+      .where({ invoice_id: invoiceId })
+      .first('status', 'finalized_at', 'tax_provider', 'tax_source');
+
+    if (preflightInvoice && isTaxProviderInvoice(preflightInvoice)) {
+      const preflightStatus = preflightInvoice.status ? String(preflightInvoice.status).toLowerCase() : null;
+      const isPreflightFinalized =
+        Boolean(preflightInvoice.finalized_at) || Boolean(preflightStatus && preflightStatus !== 'draft');
+
+      if (isPreflightFinalized) {
+        const preflightLinkedRefusal = await findLinkedReopenRefusal(knex, tenant, invoiceId);
+        if (preflightLinkedRefusal) {
+          return actionError(preflightLinkedRefusal.message, preflightLinkedRefusal.messageKey);
+        }
+
+        const reopenCheck = await checkTaxProviderReopenBeforeUnfinalize(
+          knex,
+          tenant,
+          invoiceId,
+          preflightInvoice.tax_provider,
+        );
+        if (!reopenCheck.ok) {
+          return actionError(reopenCheck.error);
+        }
+        verifiedTaxProviderReopen = reopenCheck.verified;
+      }
+    }
+  } catch (error) {
+    const expected = toInvoiceActionError(error);
+    if (expected) return expected;
+    logger.error('[unfinalizeInvoice] Tax provider preflight failed', {
+      invoiceId,
+      tenant,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return actionError(
+      'Invoice could not be unfinalized because an unexpected data error occurred. Please refresh and try again.',
+      'msp/invoicing:errors.invoice.unfinalizeFailed',
+    );
+  }
+
   let expectedError: InvoiceActionError | null = null;
+  let queuedTaxProviderReopen: TaxProviderOperation | null = null;
 
   try {
     await withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -1987,6 +2043,13 @@ export const unfinalizeInvoice = withAuth(async (
       invoiceId,
     });
 
+    if (isTaxProviderInvoice(invoice)) {
+      queuedTaxProviderReopen = await queueTaxProviderReopen(trx, tenant, invoiceId, {
+        invoiceProvider: invoice.tax_provider,
+        verified: verifiedTaxProviderReopen,
+      });
+    }
+
     // Audit row in the same transaction: a failed audit rolls the unfinalize back.
     await writeInvoiceAudit(trx, tenant, 'invoice_unfinalized', {
       invoiceId,
@@ -2012,6 +2075,10 @@ export const unfinalizeInvoice = withAuth(async (
 
   if (expectedError) {
     return expectedError;
+  }
+
+  if (queuedTaxProviderReopen) {
+    await drainQueuedTaxProviderReopenAfterCommit(knex, tenant, queuedTaxProviderReopen);
   }
 
   return { success: true };

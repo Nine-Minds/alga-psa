@@ -113,6 +113,40 @@ describe('the tax provider operations job', () => {
     expect((await listTaxProviderOperationsForInvoice(db, tenant, invoiceId)).map((op) => op.status))
       .toEqual(['succeeded']);
     expect(await job()).toMatchObject({ total: 0 });
+
+    // Queued commit followed by queued reopen also drain through the registered maintenance job.
+    const doc = await db('tax_provider_documents').where({ tenant, invoice_id: invoiceId }).first();
+    await db.transaction(async (trx) => {
+      await enqueueTaxProviderOperation(trx, tenant, {
+        invoiceId,
+        provider: 'fake',
+        documentCode: doc.document_code,
+        operation: 'commit',
+        payload: { inputVersion: doc.input_version },
+      });
+    });
+    expect(await job()).toMatchObject({ total: 1, succeeded: 1 });
+    expect((await db('tax_provider_documents').where({ tenant, invoice_id: invoiceId }).first()).status)
+      .toBe('committed');
+    expect(fake.documents(tenant).get(invoiceId)?.status).toBe('committed');
+
+    await db.transaction(async (trx) => {
+      await enqueueTaxProviderOperation(trx, tenant, {
+        invoiceId,
+        provider: 'fake',
+        documentCode: doc.document_code,
+        operation: 'reopen',
+        payload: { inputVersion: doc.input_version },
+      });
+    });
+    expect(await job()).toMatchObject({ total: 1, succeeded: 1 });
+    const reopenedDoc = await db('tax_provider_documents').where({ tenant, invoice_id: invoiceId }).first();
+    expect(reopenedDoc.status).toBe('calculated');
+    expect(reopenedDoc.committed_at).toBeNull();
+    expect(fake.documents(tenant).get(invoiceId)?.status).toBe('calculated');
+    expect((await listTaxProviderOperationsForInvoice(db, tenant, invoiceId)).map((op) => [op.operation, op.status]))
+      .toEqual([['calculate', 'succeeded'], ['commit', 'succeeded'], ['reopen', 'succeeded']]);
+    expect(await job()).toMatchObject({ total: 0 });
   });
 
   it('drains a queued refund operation via the handler registered by registerServerMaintenanceJobs', async () => {

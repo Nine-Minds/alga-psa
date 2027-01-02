@@ -229,10 +229,54 @@ describe('drafts and commits', () => {
   it('cannot revive a voided document', async () => {
     await provider.calculate(document());
     await provider.void(voided);
-    for (const work of [() => provider.calculate(document()), () => provider.commit(ref), () => provider.reopen(ref)]) {
+    for (const work of [
+      () => provider.calculate(document()),
+      () => provider.commit(ref),
+      () => provider.checkReopen(ref),
+      () => provider.reopen(ref),
+    ]) {
       expect(await failure(work())).toMatchObject({ reason: 'rejected', kind: 'needs_attention' });
     }
     expect(held()).toEqual([['SalesInvoice', 'Cancelled']]);
+  });
+
+  it('checkReopen verifies saved and committed documents without mutating or calling uncommit', async () => {
+    // Missing document -> not_found.
+    expect(await failure(provider.checkReopen(ref))).toMatchObject({ reason: 'not_found', kind: 'needs_attention' });
+
+    // Saved document -> succeeds with zero POST calls and remains Saved.
+    await provider.calculate(document());
+    h.sandbox.requests.length = 0;
+    await expect(provider.checkReopen(ref)).resolves.toBeUndefined();
+    expect(posts()).toHaveLength(0);
+    expect(held()).toEqual([['SalesInvoice', 'Saved']]);
+
+    // Committed document -> succeeds with zero POST/uncommit calls and remains Committed.
+    await provider.commit(ref);
+    h.sandbox.requests.length = 0;
+    await expect(provider.checkReopen(ref)).resolves.toBeUndefined();
+    expect(posts()).toHaveLength(0);
+    expect(held()).toEqual([['SalesInvoice', 'Committed']]);
+
+    // Locked document -> refused as locked with zero POST calls and remains Committed.
+    h.sandbox.lock(h.sandbox.get('DEFAULT', 'INV-1'));
+    h.sandbox.requests.length = 0;
+    expect(await failure(provider.checkReopen(ref))).toMatchObject({ reason: 'locked', kind: 'needs_attention' });
+    expect(posts()).toHaveLength(0);
+    expect(held()).toEqual([['SalesInvoice', 'Committed']]);
+  });
+
+  it('checkReopen classifies typo company as bad_credentials and 503 on GET as retryable', async () => {
+    await provider.calculate(document());
+    await provider.commit(ref);
+
+    failNext('GET /companies/:companyCode/transactions/:code', 503);
+    expect(await failure(provider.checkReopen(ref))).toMatchObject({ kind: 'retryable', reason: 'unavailable' });
+    expect(held()).toEqual([['SalesInvoice', 'Committed']]);
+
+    await h.store('tenant-a', { ...ACCOUNTS.sandbox, companyCode: 'TYPO' });
+    const typo = await h.definition.forTenant('tenant-a');
+    expect(await failure(typo.checkReopen(ref))).toMatchObject({ reason: 'bad_credentials', kind: 'needs_attention' });
   });
 
   it('reopens, safely twice and after a lost answer', async () => {
@@ -380,7 +424,12 @@ describe('failures', () => {
     await provider.calculate(document());
     await provider.commit(ref);
     h.sandbox.lock(h.sandbox.get('DEFAULT', 'INV-1'));
-    for (const work of [() => provider.reopen(ref), () => provider.void(voided), () => provider.calculate(document())]) {
+    for (const work of [
+      () => provider.checkReopen(ref),
+      () => provider.reopen(ref),
+      () => provider.void(voided),
+      () => provider.calculate(document()),
+    ]) {
       expect(await failure(work())).toMatchObject({ reason: 'locked', kind: 'needs_attention' });
     }
     await expect(provider.commit(ref)).resolves.toBeUndefined();

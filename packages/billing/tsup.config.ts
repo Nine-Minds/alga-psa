@@ -31,6 +31,7 @@ export default defineConfig({
     'lib/tax-provider/registerCommitHandler': 'src/lib/tax-provider/registerCommitHandler.ts',
     'lib/tax-provider/registerRefundHandler': 'src/lib/tax-provider/registerRefundHandler.ts',
     'lib/tax-provider/registerVoidHandler': 'src/lib/tax-provider/registerVoidHandler.ts',
+    'lib/tax-provider/registerReopenHandler': 'src/lib/tax-provider/registerReopenHandler.ts',
     'lib/tax-provider/recordAutoFinalizeRefusal': 'src/lib/tax-provider/recordAutoFinalizeRefusal.ts',
     'lib/tax-provider/calculateAfterCommit': 'src/lib/tax-provider/calculateAfterCommit.ts',
     'lib/tax-provider/remarkInvoiceTax': 'src/lib/tax-provider/remarkInvoiceTax.ts',

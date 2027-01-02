@@ -14,6 +14,7 @@ import { registerTaxProviderCalculateHandler } from '@alga-psa/billing/lib/tax-p
 import { registerTaxProviderCommitHandler } from '@alga-psa/billing/lib/tax-provider/registerCommitHandler';
 import { registerTaxProviderRefundHandler } from '@alga-psa/billing/lib/tax-provider/registerRefundHandler';
 import { registerTaxProviderVoidHandler } from '@alga-psa/billing/lib/tax-provider/registerVoidHandler';
+import { registerTaxProviderReopenHandler } from '@alga-psa/billing/lib/tax-provider/registerReopenHandler';
 import { tenantsWithDueTaxProviderOperations } from '@alga-psa/billing/lib/tax-provider/operationWorker';
 import { registerMaintenanceJob } from '@alga-psa/jobs/fanout';
 import type { TenantSelector } from '@alga-psa/jobs/fanout';
@@ -178,6 +179,7 @@ export function registerServerMaintenanceJobs(): void {
   registerTaxProviderCommitHandler();
   registerTaxProviderRefundHandler();
   registerTaxProviderVoidHandler();
+  registerTaxProviderReopenHandler();
   // Narrow to tenants with queued work: the job runs every minute, and without a provider there is none.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.taxProviderOperations, {
     scope: 'tenant',

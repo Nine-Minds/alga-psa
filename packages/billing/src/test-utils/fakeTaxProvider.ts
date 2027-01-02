@@ -13,7 +13,7 @@ import type {
 /**
  * - `down`: every call fails as retryable and nothing is done.
  * - `lost_response`: the work IS done, then the call fails as unknown outcome.
- * - `locked`: `reopen` and `void` are refused as locked.
+ * - `locked`: `checkReopen`, `reopen` and `void` are refused as locked.
  */
 export type FakeTaxProviderFault = 'down' | 'lost_response' | 'locked';
 
@@ -119,6 +119,11 @@ export function createFakeTaxProvider({
         const document = existing(documentCode);
         if (document.status === 'voided') refuse(`Document ${documentCode} is voided.`, 'rejected');
         document.status = 'committed';
+      }),
+      checkReopen: ({ documentCode }) => run(false, () => {
+        if (take('locked')) refuse(`Document ${documentCode} is locked.`, 'locked');
+        const document = existing(documentCode);
+        if (document.status === 'voided') refuse(`Document ${documentCode} is voided.`, 'rejected');
       }),
       reopen: ({ documentCode }) => run(true, () => {
         if (take('locked')) refuse(`Document ${documentCode} is locked.`, 'locked');
