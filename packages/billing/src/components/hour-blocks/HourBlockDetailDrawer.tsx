@@ -217,7 +217,7 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
                       <div className="min-w-0">
                         <p className="font-medium text-[rgb(var(--color-text-900))]">{auditLabel(t, entry)}</p>
                         {entry.reason && (
-                          <p className="mt-0.5 text-xs text-[rgb(var(--color-text-500))]">{entry.reason}</p>
+                          <p className="mt-title text-xs text-[rgb(var(--color-text-500))]">{entry.reason}</p>
                         )}
                       </div>
                       <span className="shrink-0 text-xs text-[rgb(var(--color-text-500))]">

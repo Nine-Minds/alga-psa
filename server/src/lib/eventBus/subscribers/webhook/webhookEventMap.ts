@@ -11,7 +11,10 @@ export type TicketWebhookPublicEvent =
   | 'ticket.priority_changed'
   | 'ticket.unassigned'
   | 'ticket.reopened'
-  | 'ticket.sla_stage_breached';
+  | 'ticket.sla_stage_breached'
+  | 'ticket.external_link.added'
+  | 'ticket.external_link.updated'
+  | 'ticket.external_link.removed';
 
 export type TicketWebhookInternalEvent =
   | 'TICKET_CREATED'
@@ -24,7 +27,10 @@ export type TicketWebhookInternalEvent =
   | 'TICKET_PRIORITY_CHANGED'
   | 'TICKET_UNASSIGNED'
   | 'TICKET_REOPENED'
-  | 'TICKET_SLA_STAGE_BREACHED';
+  | 'TICKET_SLA_STAGE_BREACHED'
+  | 'TICKET_EXTERNAL_LINK_ADDED'
+  | 'TICKET_EXTERNAL_LINK_UPDATED'
+  | 'TICKET_EXTERNAL_LINK_REMOVED';
 
 export const TICKET_INTERNAL_TO_PUBLIC = {
   TICKET_CREATED: ['ticket.created'],
@@ -38,6 +44,9 @@ export const TICKET_INTERNAL_TO_PUBLIC = {
   TICKET_UNASSIGNED: ['ticket.unassigned'],
   TICKET_REOPENED: ['ticket.reopened'],
   TICKET_SLA_STAGE_BREACHED: ['ticket.sla_stage_breached'],
+  TICKET_EXTERNAL_LINK_ADDED: ['ticket.external_link.added'],
+  TICKET_EXTERNAL_LINK_UPDATED: ['ticket.external_link.updated'],
+  TICKET_EXTERNAL_LINK_REMOVED: ['ticket.external_link.removed'],
 } as const satisfies Partial<Record<EventType, readonly TicketWebhookPublicEvent[]>>;
 
 export function publicEventsFor(eventType: EventType | string): TicketWebhookPublicEvent[] {

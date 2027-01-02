@@ -1,6 +1,6 @@
 import { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
-import { AppError } from '@alga-psa/core';
+import { AppError, sanitizeLogString } from '@alga-psa/core';
 import { tenantDb } from '@alga-psa/db';
 import type {
   AccountingChangeSet,
@@ -482,7 +482,7 @@ async function drainExportInvoiceOps(deps: DrainDeps): Promise<void> {
       await cancelScheduledBatchIfBlocking(deps, batch.batch_id, rejectionReason(failures));
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'scheduled export failed';
+    const message = formatSyncExportErrorMessage(error, 'scheduled export failed');
 
     if (error instanceof AppError && error.code === 'ACCOUNTING_EXPORT_EMPTY_BATCH') {
       // Everything queued was already exported — the ops are satisfied.
@@ -704,7 +704,7 @@ async function drainExportVendorBillOps(deps: DrainDeps): Promise<void> {
       await cancelScheduledBatchIfBlocking(deps, batch.batch_id, rejectionReason(failures));
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'scheduled vendor bill export failed';
+    const message = formatSyncExportErrorMessage(error, 'scheduled vendor bill export failed');
 
     if (error instanceof AppError && error.code === 'ACCOUNTING_EXPORT_EMPTY_BATCH') {
       await cancelScheduledBatchIfBlocking(deps, batchId);
@@ -872,6 +872,19 @@ async function createScheduledVendorBillBatch(deps: DrainDeps, billIds: string[]
   });
 
   return batch;
+}
+
+const MAX_SYNC_ERROR_MESSAGE_LENGTH = 500;
+
+function formatSyncExportErrorMessage(error: unknown, fallback: string): string {
+  const raw = error instanceof Error && error.message.trim().length > 0
+    ? error.message.trim()
+    : fallback;
+  const scrubbed = sanitizeLogString(raw);
+  if (scrubbed.length <= MAX_SYNC_ERROR_MESSAGE_LENGTH) {
+    return scrubbed;
+  }
+  return `${scrubbed.slice(0, MAX_SYNC_ERROR_MESSAGE_LENGTH - 1).trimEnd()}…`;
 }
 
 /**

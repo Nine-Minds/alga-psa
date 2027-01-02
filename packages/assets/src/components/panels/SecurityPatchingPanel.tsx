@@ -1,5 +1,6 @@
 import React from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
+import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import type { AssetSummaryMetrics, Asset } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -10,7 +11,7 @@ interface SecurityPatchingPanelProps {
 }
 
 const SecurityRow = ({ label, value }: { label: string, value: React.ReactNode }) => (
-  <div className="flex items-start gap-toolbar min-h-[24px]">
+  <div className="flex items-start gap-toolbar min-h-6">
     <span className="text-sm font-bold text-gray-700 w-32 shrink-0">{label}:</span>
     <div className="flex-1">
       {typeof value === 'string' ? <span className="text-sm text-gray-900">{value}</span> : value}
@@ -25,7 +26,7 @@ export const SecurityPatchingPanel: React.FC<SecurityPatchingPanelProps> = ({
 }) => {
   const { t } = useTranslation('msp/assets');
   if (isLoading) {
-    return <Card className="h-48 animate-pulse skeleton-fill" />;
+    return <Skeleton className="h-48" />;
   }
 
   const osVersion = asset.workstation?.os_version || asset.server?.os_version || t('securityPatchingPanel.values.unknown', {
@@ -45,7 +46,7 @@ export const SecurityPatchingPanel: React.FC<SecurityPatchingPanelProps> = ({
         <CardTitle>{t('securityPatchingPanel.title', { defaultValue: 'Security & patching' })}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-head">
           <SecurityRow 
             label={t('securityPatchingPanel.fields.osVersion', { defaultValue: 'OS version' })}
             value={osVersion} 

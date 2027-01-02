@@ -15,28 +15,22 @@ const TICKET_UPDATE_CHANNEL_PREFIX = 'ticket-updates:';
 
 interface RedisPublisherClient {
   publish(channel: string, message: string): Promise<unknown>;
-  disconnect(): Promise<unknown>;
 }
 
 interface EventBusRedisModule {
-  getRedisClient(): Promise<RedisPublisherClient>;
+  getSharedRedisClient(): Promise<RedisPublisherClient>;
 }
 
-let publisherClientPromise: Promise<RedisPublisherClient> | null = null;
 let eventBusRedisModuleLoader = defaultEventBusRedisModuleLoader;
 
-async function defaultEventBusRedisModuleLoader(): Promise<EventBusRedisModule> {
-  const { getRedisClient } = await import('./config/redisConfig');
-  return {
-    getRedisClient: async () => getRedisClient() as Promise<RedisPublisherClient>,
-  };
+function defaultEventBusRedisModuleLoader(): Promise<EventBusRedisModule> {
+  return import('@alga-psa/core/redis') as Promise<EventBusRedisModule>;
 }
 
 export function setTicketUpdateEventBusLoaderForTests(
   loader: (() => Promise<EventBusRedisModule>) | null
 ): void {
   eventBusRedisModuleLoader = loader ?? defaultEventBusRedisModuleLoader;
-  publisherClientPromise = null;
 }
 
 function getRedisPrefix(): string {
@@ -48,31 +42,8 @@ export function getTicketUpdateChannel(tenantId: string, ticketId: string): stri
 }
 
 async function getTicketUpdatePublisherClient(): Promise<RedisPublisherClient> {
-  if (!publisherClientPromise) {
-    publisherClientPromise = eventBusRedisModuleLoader().then(({ getRedisClient }) => getRedisClient());
-  }
-
-  return publisherClientPromise;
-}
-
-async function resetTicketUpdatePublisherClient(): Promise<void> {
-  const clientPromise = publisherClientPromise;
-  publisherClientPromise = null;
-
-  if (!clientPromise) {
-    return;
-  }
-
-  try {
-    const client = await clientPromise;
-    await client.disconnect();
-  } catch {
-    // Ignore disconnect/reset errors for best-effort pub/sub publishing.
-  }
-}
-
-export async function resetTicketUpdatePublisherClientForTests(): Promise<void> {
-  await resetTicketUpdatePublisherClient();
+  const { getSharedRedisClient } = await eventBusRedisModuleLoader();
+  return getSharedRedisClient();
 }
 
 export async function publishTicketUpdate(params: PublishTicketUpdateParams): Promise<void> {
@@ -96,6 +67,5 @@ export async function publishTicketUpdate(params: PublishTicketUpdateParams): Pr
     );
   } catch (error) {
     console.warn('[publishTicketUpdate] Failed to publish live ticket update:', error);
-    await resetTicketUpdatePublisherClient();
   }
 }

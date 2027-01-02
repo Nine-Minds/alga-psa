@@ -65,7 +65,7 @@ const TeamManagement: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator 
           layout="stacked" 
           text={t('teams.loading')}
@@ -97,7 +97,7 @@ const TeamManagement: React.FC = () => {
         {selectedTeam ? (
           <TeamDetails teamId={selectedTeam.team_id} onUpdate={handleTeamUpdate} />
         ) : (
-          <Card className="flex items-center justify-center h-full min-h-[400px] p-card">
+          <Card className="flex items-center justify-center p-empty">
             <p className="text-lg text-text-500 text-center">{t('teams.emptyState')}</p>
           </Card>
         )}

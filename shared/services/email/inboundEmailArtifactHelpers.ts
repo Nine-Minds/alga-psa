@@ -256,7 +256,7 @@ export function extractEmbeddedImageAttachments(input: {
 }
 
 /** The files a reply carries: its attachments and the images embedded in its body,
- * under the ids the artifact importer uses. Nameless parts are never imported. */
+ * under the ids the artifact importer uses. A nameless part is listed as '' so its refusal can be told. */
 export function listInboundEmailFiles(emailData: {
   id: string; attachments?: Array<any>; body?: { html?: string };
 }): Array<{ id: string; name: string }> {
@@ -271,8 +271,7 @@ export function listInboundEmailFiles(emailData: {
       // The importer skips a body it cannot read in the same way.
     }
   }
-  return [...attachments, ...embedded].flatMap((file) =>
-    file.name ? [{ id: String(file.id), name: String(file.name) }] : []);
+  return [...attachments, ...embedded].map((file) => ({ id: String(file.id), name: String(file.name ?? '') }));
 }
 
 export function buildOriginalEmailFileName(messageId: string): string {

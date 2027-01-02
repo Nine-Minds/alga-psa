@@ -28,10 +28,8 @@ function buildRedisClient() {
   const xRevRange = vi.fn().mockResolvedValue([]);
   const xRead = vi.fn().mockRejectedValue(new Error('stop polling in test'));
   return {
-    xRevRange,
-    xRead,
-    quit: vi.fn().mockResolvedValue(undefined),
-    disconnect: vi.fn(),
+    client: { xRevRange, xRead },
+    close: vi.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -54,8 +52,24 @@ describe('/api/ext-debug/stream', () => {
     );
 
     expect(response.status).toBe(200);
-    await vi.waitFor(() => expect(client.xRevRange).toHaveBeenCalled());
-    expect(client.xRevRange.mock.calls[0][0]).toBe('ext-debug:session-tenant:testext');
+    await vi.waitFor(() => expect(client.client.xRevRange).toHaveBeenCalled());
+    expect(client.client.xRevRange.mock.calls[0][0]).toBe('ext-debug:session-tenant:testext');
+    // The stream's read fails in this harness, which must release the connection.
+    await vi.waitFor(() => expect(client.close).toHaveBeenCalledTimes(1));
+  });
+
+  it('closes the polling connection even when the read fails', async () => {
+    getCurrentUserMock.mockResolvedValue({ user_id: 'u1', tenant: 'session-tenant', user_type: 'internal' });
+    hasPermissionMock.mockResolvedValue(true);
+    const client = buildRedisClient();
+    createDebugStreamClientMock.mockResolvedValue(client);
+
+    const response = await POST(
+      buildRequest('https://example.test/api/ext-debug/stream?extensionId=testext'),
+    );
+
+    expect(response.status).toBe(500);
+    expect(client.close).toHaveBeenCalledTimes(1);
   });
 
   it('uses currentUser.tenant when no tenant query is supplied', async () => {
@@ -69,8 +83,8 @@ describe('/api/ext-debug/stream', () => {
     );
 
     expect(response.status).toBe(200);
-    await vi.waitFor(() => expect(client.xRevRange).toHaveBeenCalled());
-    expect(client.xRevRange.mock.calls[0][0]).toBe('ext-debug:session-tenant:testext');
+    await vi.waitFor(() => expect(client.client.xRevRange).toHaveBeenCalled());
+    expect(client.client.xRevRange.mock.calls[0][0]).toBe('ext-debug:session-tenant:testext');
   });
 
   it('honors the explicit tenant query selection after the user and RBAC gates pass', async () => {
@@ -86,8 +100,8 @@ describe('/api/ext-debug/stream', () => {
     );
 
     expect(response.status).toBe(200);
-    await vi.waitFor(() => expect(client.xRevRange).toHaveBeenCalled());
-    expect(client.xRevRange.mock.calls[0][0]).toBe('ext-debug:query-tenant:testext');
+    await vi.waitFor(() => expect(client.client.xRevRange).toHaveBeenCalled());
+    expect(client.client.xRevRange.mock.calls[0][0]).toBe('ext-debug:query-tenant:testext');
   });
 
   it('denies with 401 without opening Redis when there is no current user', async () => {

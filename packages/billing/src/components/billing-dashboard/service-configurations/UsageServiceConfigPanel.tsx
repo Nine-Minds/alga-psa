@@ -387,7 +387,7 @@ export function UsageServiceConfigPanel({
               )}
           </div>
 
-          <div className="flex items-center space-x-toolbar pt-2">
+          <div className="flex items-center space-x-toolbar pt-head">
             <Switch
               id={`${idPrefix}enable-tiered-pricing`}
               checked={enableTieredPricing}
@@ -402,7 +402,7 @@ export function UsageServiceConfigPanel({
           </div>
 
           {enableTieredPricing && (
-            <div className="pl-6 border-l-2 border-[rgb(var(--color-border-200))]">
+            <div className="pl-inset-x border-l-2 border-[rgb(var(--color-border-200))]">
               <div className="mb-head flex justify-between items-center">
                 <h4 className="font-medium">
                   {t('usageConfig.tiers.title', { defaultValue: 'Pricing tiers' })}
@@ -434,7 +434,7 @@ export function UsageServiceConfigPanel({
               ) : (
                 <div className="space-y-field">
                   {tiers.map((tier, index) => (
-                    <div key={tier.id} className="grid grid-cols-12 gap-field items-end border p-2 rounded-md bg-muted">
+                    <div key={tier.id} className="grid grid-cols-12 gap-field items-end border p-inset rounded-md bg-muted">
                       <div className="col-span-3">
                         <Label htmlFor={`${idPrefix}tier-${tier.id}-from`} className="text-xs">
                           {t('usageConfig.tiers.from', {
@@ -491,7 +491,7 @@ export function UsageServiceConfigPanel({
                           id={`${idPrefix}remove-tier-${tier.id}-button`}
                           type="button"
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           onClick={() => handleRemoveTier(tier.id)}
                           disabled={disabled || !onRateTiersChange}
                           className="text-destructive hover:text-destructive hover:bg-destructive/10"

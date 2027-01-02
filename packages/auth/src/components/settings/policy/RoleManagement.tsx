@@ -202,7 +202,7 @@ export default function RoleManagement() {
       dataIndex: 'role_name',
       kind: 'name',
       render: (_: unknown, record: IRole) => (
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-toolbar">
           {record.role_name}
           <ManagedRoleBadge role={record} />
         </span>
@@ -250,7 +250,7 @@ export default function RoleManagement() {
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button id={`role-actions-${roleId}`} variant="ghost" className="h-8 w-8 p-0">
+              <Button id={`role-actions-${roleId}`} variant="ghost" size="icon-xs">
                 <span className="sr-only">{t('common:actions.openMenu')}</span>
                 <MoreVertical className="h-4 w-4" />
               </Button>

@@ -112,7 +112,7 @@ const ClientInvoicePreview: React.FC<ClientInvoicePreviewProps> = ({
   if (isLoading) {
     return (
       <div className={`space-y-block ${className}`}>
-        <Skeleton className="h-[400px] w-full" />
+        <Skeleton className="h-96 w-full" />
       </div>
     );
   }

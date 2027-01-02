@@ -1124,4 +1124,368 @@ describe('client pulse infrastructure', () => {
     const noWarrantyPulse = await getClientPulse(clientWithoutWarrantyId);
     expect(noWarrantyPulse.installBase?.warranty).toBeNull();
   });
+
+  async function seedInternalUser(label: string): Promise<string> {
+    const userId = randomUUID();
+    await context.db('users').insert({
+      tenant: context.tenantId,
+      user_id: userId,
+      username: `pulse-${label}-${userId.slice(0, 8)}`,
+      email: `pulse-${label}-${userId.slice(0, 8)}@example.invalid`,
+      hashed_password: 'x',
+      user_type: 'internal',
+      first_name: 'Pulse',
+      last_name: label,
+    });
+    return userId;
+  }
+
+  async function publishAssetBundle(
+    userId: string,
+    rules: Array<{ resource_type: string; action: string; template_key: string; config?: unknown }>,
+    baseline: 'open' | 'closed' = 'open',
+  ): Promise<void> {
+    const bundleId = randomUUID();
+    const revisionId = randomUUID();
+    const tenant = context.tenantId;
+    await context.db('authorization_bundles').insert({
+      tenant,
+      bundle_id: bundleId,
+      bundle_key: `pulse-rma-${bundleId.slice(0, 8)}`,
+      name: `Pulse RMA scope ${bundleId.slice(0, 8)}`,
+      is_system: false,
+      status: 'active',
+    });
+    await context.db('authorization_bundle_revisions').insert({
+      tenant,
+      revision_id: revisionId,
+      bundle_id: bundleId,
+      revision_number: 1,
+      lifecycle_state: 'published',
+      baseline,
+    });
+    await context.db('authorization_bundles')
+      .where({ tenant, bundle_id: bundleId })
+      .update({ published_revision_id: revisionId });
+    await context.db('authorization_bundle_rules').insert(
+      rules.map((rule, position) => ({
+        tenant,
+        bundle_id: bundleId,
+        revision_id: revisionId,
+        resource_type: rule.resource_type,
+        action: rule.action,
+        template_key: rule.template_key,
+        effect: 'narrow',
+        config: JSON.stringify(rule.config ?? {}),
+        position,
+      })),
+    );
+    await context.db('authorization_bundle_assignments').insert({
+      tenant,
+      bundle_id: bundleId,
+      target_type: 'user',
+      target_id: userId,
+      status: 'active',
+    });
+  }
+
+  async function seedClient(name: string): Promise<string> {
+    const clientId = randomUUID();
+    await context.db('clients').insert({
+      tenant: context.tenantId,
+      client_id: clientId,
+      client_name: name,
+      billing_cycle: 'monthly',
+      is_tax_exempt: false,
+      url: '',
+      created_at: NOW.toISOString(),
+      updated_at: NOW.toISOString(),
+      is_inactive: false,
+      properties: {},
+    });
+    return clientId;
+  }
+
+  async function seedScopedAsset(input: {
+    clientId: string;
+    name: string;
+    serialNumber: string;
+  }): Promise<string> {
+    const assetId = randomUUID();
+    await insertTestAssets(context.db, {
+      tenant: context.tenantId,
+      asset_id: assetId,
+      asset_tag: `AST-RMA-${assetId.slice(0, 8)}`,
+      client_id: input.clientId,
+      asset_type: 'network_device',
+      name: input.name,
+      serial_number: input.serialNumber,
+      status: 'active',
+      created_at: NOW.toISOString(),
+      updated_at: NOW.toISOString(),
+    });
+    return assetId;
+  }
+
+  async function seedScopedRma(input: {
+    clientId: string;
+    serviceId: string;
+    assetId?: string | null;
+    rmaReference: string;
+    reason?: string;
+    status?: string;
+    openedOffsetDays: number;
+    closedOffsetDays?: number | null;
+  }): Promise<string> {
+    const rmaId = randomUUID();
+    await context.db('rma_cases').insert({
+      tenant: context.tenantId,
+      rma_id: rmaId,
+      rma_type: 'standard',
+      rma_number: `RMA-P${rmaId.slice(0, 8)}`,
+      service_id: input.serviceId,
+      client_id: input.clientId,
+      asset_id: input.assetId ?? null,
+      rma_reference: input.rmaReference,
+      reason: input.reason ?? 'Pulse scoped RMA',
+      status: input.status ?? 'open',
+      opened_at: isoOffset(input.openedOffsetDays),
+      closed_at: input.closedOffsetDays == null ? null : isoOffset(input.closedOffsetDays),
+      created_by: context.userId,
+      created_at: isoOffset(input.openedOffsetDays),
+      updated_at: NOW.toISOString(),
+    });
+    return rmaId;
+  }
+
+  function actAsUser(userId: string): void {
+    vi.mocked(getCurrentUser).mockResolvedValue({
+      ...context.user,
+      user_id: userId,
+      tenant: context.tenantId,
+      user_type: 'internal',
+      roles: [],
+    } as any);
+  }
+
+  it('T009: scopes openRmaCount and rma_open attention flag to readable assets', async () => {
+    const id = suffix();
+    const serviceVisible = await createTestService(context, {
+      service_name: `Visible Switch ${id}`,
+      default_rate: 15000,
+      unit_of_measure: 'each',
+    });
+    const serviceHidden = await createTestService(context, {
+      service_name: `Hidden Appliance ${id}`,
+      default_rate: 25000,
+      unit_of_measure: 'each',
+    });
+
+    const restrictedUserId = await seedInternalUser('own-assets');
+    await publishAssetBundle(restrictedUserId, [
+      { resource_type: 'asset', action: 'read', template_key: 'own' },
+    ]);
+
+    const visibleAssetId = await seedScopedAsset({
+      clientId: context.clientId,
+      name: `Visible Asset ${id}`,
+      serialNumber: `SN-VIS-${id}`,
+    });
+    const hiddenAssetId = await seedScopedAsset({
+      clientId: context.clientId,
+      name: `Hidden Asset ${id}`,
+      serialNumber: `SN-HID-${id}`,
+    });
+    await context.db('asset_associations').insert({
+      tenant: context.tenantId,
+      asset_id: visibleAssetId,
+      entity_id: restrictedUserId,
+      entity_type: 'user',
+      created_by: context.userId,
+    });
+
+    const hiddenRmaId = await seedScopedRma({
+      clientId: context.clientId,
+      serviceId: serviceHidden,
+      assetId: hiddenAssetId,
+      rmaReference: 'REF-SECRET-A2',
+      reason: 'Hidden asset failure',
+      status: 'open',
+      openedOffsetDays: -12,
+    });
+    const visibleRmaId = await seedScopedRma({
+      clientId: context.clientId,
+      serviceId: serviceVisible,
+      assetId: visibleAssetId,
+      rmaReference: 'REF-VISIBLE-A1',
+      reason: 'Visible asset failure',
+      status: 'open',
+      openedOffsetDays: -5,
+    });
+
+    // Unrestricted user sees both open RMAs and the oldest open RMA in attention.
+    actAsUser(context.userId);
+    const unrestrictedPulse = await getClientPulse(context.clientId);
+    expect('actionError' in unrestrictedPulse || 'permissionError' in unrestrictedPulse).toBe(false);
+    if ('installBase' in unrestrictedPulse) {
+      expect(unrestrictedPulse.installBase?.openRmaCount).toBe(2);
+      const unrestrictedFlag = unrestrictedPulse.attention.find((flag) => flag.kind === 'rma_open');
+      expect(unrestrictedFlag).toMatchObject({
+        kind: 'rma_open',
+        count: 2,
+        refType: 'rma',
+        refId: hiddenRmaId,
+        refLabel: 'REF-SECRET-A2',
+        daysAgo: 12,
+      });
+    }
+
+    // Restricted user sees only the visible asset's RMA.
+    actAsUser(restrictedUserId);
+    const restrictedPulse = await getClientPulse(context.clientId);
+    expect('actionError' in restrictedPulse || 'permissionError' in restrictedPulse).toBe(false);
+    const restrictedJson = JSON.stringify(restrictedPulse);
+    expect(restrictedJson).not.toContain(hiddenRmaId);
+    expect(restrictedJson).not.toContain('REF-SECRET-A2');
+    if ('installBase' in restrictedPulse) {
+      expect(restrictedPulse.installBase?.openRmaCount).toBe(1);
+      const restrictedFlag = restrictedPulse.attention.find((flag) => flag.kind === 'rma_open');
+      expect(restrictedFlag).toMatchObject({
+        kind: 'rma_open',
+        count: 1,
+        refType: 'rma',
+        refId: visibleRmaId,
+        refLabel: 'REF-VISIBLE-A1',
+        daysAgo: 5,
+      });
+    }
+
+    // Closing the visible RMA leaves only the hidden RMA open: count drops to 0 and no rma_open flag is emitted.
+    await context.db('rma_cases')
+      .where({ tenant: context.tenantId, rma_id: visibleRmaId })
+      .update({ status: 'closed', closed_at: isoOffset(-1) });
+
+    const onlyHiddenOpenPulse = await getClientPulse(context.clientId);
+    const onlyHiddenJson = JSON.stringify(onlyHiddenOpenPulse);
+    expect(onlyHiddenJson).not.toContain(hiddenRmaId);
+    expect(onlyHiddenJson).not.toContain('REF-SECRET-A2');
+    if ('installBase' in onlyHiddenOpenPulse) {
+      expect(onlyHiddenOpenPulse.installBase?.openRmaCount).toBe(0);
+      expect(onlyHiddenOpenPulse.attention.some((flag) => flag.kind === 'rma_open')).toBe(false);
+    }
+  });
+
+  it('T010: handles unlinked RMAs, reassigned assets, and missing inventory:read in client pulse', async () => {
+    const id = suffix();
+    const serviceId = await createTestService(context, {
+      service_name: `Scoped Edge Device ${id}`,
+      default_rate: 12000,
+      unit_of_measure: 'each',
+    });
+    const otherClientId = await seedClient(`Other Client ${id}`);
+
+    const ownRestrictedUserId = await seedInternalUser('own-edge');
+    await publishAssetBundle(ownRestrictedUserId, [
+      { resource_type: 'asset', action: 'read', template_key: 'own' },
+    ]);
+
+    const otherClientAssetsUserId = await seedInternalUser('other-client-assets');
+    await publishAssetBundle(otherClientAssetsUserId, [
+      {
+        resource_type: 'asset',
+        action: 'read',
+        template_key: 'selected_clients',
+        config: { selectedClientIds: [otherClientId] },
+      },
+    ]);
+
+    const c1AssetOperatorUserId = await seedInternalUser('c1-asset-operator');
+    await publishAssetBundle(c1AssetOperatorUserId, [
+      {
+        resource_type: 'asset',
+        action: 'read',
+        template_key: 'selected_clients',
+        config: { selectedClientIds: [context.clientId] },
+      },
+    ]);
+
+    // 1. Unlinked RMA (asset_id = null): visible to `own`-restricted user, hidden from user scoped to otherClientId assets.
+    const unlinkedRmaId = await seedScopedRma({
+      clientId: context.clientId,
+      serviceId,
+      assetId: null,
+      rmaReference: 'REF-UNLINKED-C1',
+      status: 'open',
+      openedOffsetDays: -4,
+    });
+
+    actAsUser(ownRestrictedUserId);
+    const ownUnlinkedPulse = await getClientPulse(context.clientId);
+    if ('installBase' in ownUnlinkedPulse) {
+      expect(ownUnlinkedPulse.installBase?.openRmaCount).toBe(1);
+      expect(ownUnlinkedPulse.attention.find((flag) => flag.kind === 'rma_open')).toMatchObject({
+        count: 1,
+        refId: unlinkedRmaId,
+        refLabel: 'REF-UNLINKED-C1',
+      });
+    }
+
+    actAsUser(otherClientAssetsUserId);
+    const otherClientPulse = await getClientPulse(context.clientId);
+    expect(JSON.stringify(otherClientPulse)).not.toContain(unlinkedRmaId);
+    expect(JSON.stringify(otherClientPulse)).not.toContain('REF-UNLINKED-C1');
+    if ('installBase' in otherClientPulse) {
+      expect(otherClientPulse.installBase?.openRmaCount).toBe(0);
+      expect(otherClientPulse.attention.some((flag) => flag.kind === 'rma_open')).toBe(false);
+    }
+
+    // Close the unlinked RMA before testing asset reassignment in isolation.
+    await context.db('rma_cases')
+      .where({ tenant: context.tenantId, rma_id: unlinkedRmaId })
+      .update({ status: 'closed', closed_at: isoOffset(-1) });
+
+    // 2. Reassigned asset (assets.client_id moved to otherClientId while rma_cases.client_id stays C1).
+    const movableAssetId = await seedScopedAsset({
+      clientId: context.clientId,
+      name: `Movable Asset ${id}`,
+      serialNumber: `SN-MOVE-${id}`,
+    });
+    const movedRmaId = await seedScopedRma({
+      clientId: context.clientId,
+      serviceId,
+      assetId: movableAssetId,
+      rmaReference: 'REF-MOVED-ASSET',
+      status: 'open',
+      openedOffsetDays: -6,
+    });
+
+    actAsUser(c1AssetOperatorUserId);
+    const beforeMovePulse = await getClientPulse(context.clientId);
+    if ('installBase' in beforeMovePulse) {
+      expect(beforeMovePulse.installBase?.openRmaCount).toBe(1);
+      expect(beforeMovePulse.attention.find((flag) => flag.kind === 'rma_open')?.refId).toBe(movedRmaId);
+    }
+
+    await context.db('assets')
+      .where({ tenant: context.tenantId, asset_id: movableAssetId })
+      .update({ client_id: otherClientId });
+
+    const afterMovePulse = await getClientPulse(context.clientId);
+    expect(JSON.stringify(afterMovePulse)).not.toContain(movedRmaId);
+    expect(JSON.stringify(afterMovePulse)).not.toContain('REF-MOVED-ASSET');
+    if ('installBase' in afterMovePulse) {
+      expect(afterMovePulse.installBase?.openRmaCount).toBe(0);
+      expect(afterMovePulse.attention.some((flag) => flag.kind === 'rma_open')).toBe(false);
+    }
+
+    // 3. Missing inventory:read omits installBase and rma_open even for an unrestricted user.
+    actAsUser(context.userId);
+    setPermissionsWithout('inventory:read');
+    const noInventoryPulse = await getClientPulse(context.clientId);
+    if ('permissions' in noInventoryPulse) {
+      expect(noInventoryPulse.permissions.inventory).toBe(false);
+      expect(noInventoryPulse.installBase).toBeUndefined();
+      expect(noInventoryPulse.attention.some((flag) => flag.kind === 'rma_open')).toBe(false);
+    }
+  });
 });

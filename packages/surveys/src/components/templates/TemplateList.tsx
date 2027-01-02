@@ -289,7 +289,6 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
             id="survey-template-refresh-button"
             variant="outline"
             onClick={handleRefresh}
-            className="gap-toolbar"
             disabled={isRefreshing}
           >
             <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -311,7 +310,7 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
             />
           </div>
         ) : sortedTemplates.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-gray-200 p-empty text-center">
+          <div className="flex flex-col items-center justify-center gap-head rounded-lg border border-dashed border-gray-200 p-empty text-center">
             <h3 className="text-lg font-semibold">
               {t('settings.templateList.emptyTitle', {
                 defaultValue: 'No survey templates yet',
@@ -390,8 +389,7 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
                         <Button
                           id={`survey-template-actions-${template.templateId}`}
                           variant="ghost"
-                          size="icon"
-                          className="h-control w-control"
+                          size="icon-xs"
                           aria-label={t('settings.templateList.actionsMenuAria', {
                             defaultValue: 'Open actions for {{name}}',
                             name: template.templateName,

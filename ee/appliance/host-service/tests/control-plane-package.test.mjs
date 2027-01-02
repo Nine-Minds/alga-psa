@@ -39,7 +39,7 @@ test('control-plane image packages existing setup/status UI and API contracts', 
   assert.match(dockerfile, /CMD \["\/opt\/alga-appliance\/scripts\/control-plane-entrypoint\.sh"\]/);
 
   assert.equal(runtimePackage.dependencies['@kubernetes/client-node'], '1.4.0');
-  assert.equal(runtimePackage.dependencies.ws, '8.21.0');
+  assert.equal(runtimePackage.dependencies.ws, '8.23.4');
 
   assert.match(readme, /docker build -f ee\/appliance\/control-plane\/Dockerfile/);
   assert.match(readme, /existing static status UI/);

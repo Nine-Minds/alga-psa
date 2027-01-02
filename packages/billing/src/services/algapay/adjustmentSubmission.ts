@@ -12,6 +12,7 @@ import {
   isAlgaPayAdjustmentAdmissionEnabled, isAlgaPayAdjustmentStaff, readAlgaPayAdjustmentInvoice,
   resolveAlgaPayAdjustmentPermissions,
 } from './adjustmentAuthorization';
+import { recordAdjustmentNotices } from './adjustmentNoticeIntents';
 import type { AdjustmentQuoteResult } from './adjustmentQuote';
 import { minor, sumMinor } from './adjustmentQuoteCalculation';
 import {
@@ -153,6 +154,10 @@ async function persistReservation(
   const attempts = await ledger.attempts().insert(legs.map(leg => ({
     ...route, leg_id: leg.leg_id, attempt_number: 1, state: 'reserved',
     command_id: leg.kind === 'cash' ? cashCommandId : null,
+  })));
+  await recordAdjustmentNotices(trx, tenant, attempts.filter(attempt => attempt.leg_id === cashLeg?.leg_id).map(attempt => ({
+    adjustmentId: adjustment_id, kind: 'refund_pending' as const, subjectId: attempt.attempt_id,
+    legId: attempt.leg_id, attemptId: attempt.attempt_id, amountMinor: amounts.cash,
   })));
   return reservationReceipt(adjustment, legs, attempts);
 }

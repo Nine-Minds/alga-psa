@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CalendarClock, Clock3, MoreVertical, Pause, Pencil, Play, Trash2 } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
@@ -400,24 +401,26 @@ export default function Schedules({
         <div className="flex items-center justify-end" onClick={(event) => event.stopPropagation()}>
           <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild>
-              <button
-                className="rounded-md p-1.5 transition-colors hover:bg-[rgb(var(--color-border-100))]"
+              <Button
+                id={`schedule-actions-${record.id}`}
+                variant="ghost"
+                size="icon-xs"
                 aria-label={t('schedules.actions.rowMenu', {
                   defaultValue: 'Schedule actions for {{name}}',
                   name: record.name,
                 })}
               >
                 <MoreVertical className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-              </button>
+              </Button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content
-                className="z-50 min-w-[170px] rounded-lg border border-[rgb(var(--color-border-200))] bg-white py-1 shadow-lg"
+                className="z-50 min-w-[170px] rounded-lg border border-[rgb(var(--color-border-200))] bg-white py-fact shadow-lg"
                 sideOffset={5}
                 align="end"
               >
                 <DropdownMenu.Item
-                  className="flex cursor-pointer items-center gap-toolbar px-3 py-2 text-sm text-[rgb(var(--color-text-700))] outline-none hover:bg-[rgb(var(--color-border-50))]"
+                  className="flex cursor-pointer items-center gap-toolbar px-inset-x py-list-row text-sm text-[rgb(var(--color-text-700))] outline-none hover:bg-[rgb(var(--color-border-50))]"
                   onSelect={() => {
                     openEditDialog(record.id);
                   }}
@@ -426,7 +429,7 @@ export default function Schedules({
                   {t('schedules.actions.edit', { defaultValue: 'Edit' })}
                 </DropdownMenu.Item>
                 <DropdownMenu.Item
-                  className="flex cursor-pointer items-center gap-toolbar px-3 py-2 text-sm text-[rgb(var(--color-text-700))] outline-none hover:bg-[rgb(var(--color-border-50))]"
+                  className="flex cursor-pointer items-center gap-toolbar px-inset-x py-list-row text-sm text-[rgb(var(--color-text-700))] outline-none hover:bg-[rgb(var(--color-border-50))]"
                   onSelect={() => void handlePauseResume(record)}
                 >
                   {record.enabled && record.status !== 'paused' ? (
@@ -441,9 +444,9 @@ export default function Schedules({
                     </>
                   )}
                 </DropdownMenu.Item>
-                <DropdownMenu.Separator className="my-1 h-px bg-[rgb(var(--color-border-200))]" />
+                <DropdownMenu.Separator className="my-fact h-px bg-[rgb(var(--color-border-200))]" />
                 <DropdownMenu.Item
-                  className="flex cursor-pointer items-center gap-toolbar px-3 py-2 text-sm text-[rgb(var(--color-destructive))] outline-none hover:bg-destructive/10"
+                  className="flex cursor-pointer items-center gap-toolbar px-inset-x py-list-row text-sm text-[rgb(var(--color-destructive))] outline-none hover:bg-destructive/10"
                   onSelect={() => {
                     setScheduleToDelete(record);
                     setIsDeleteDialogOpen(true);

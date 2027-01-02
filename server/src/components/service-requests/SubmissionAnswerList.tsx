@@ -75,7 +75,7 @@ export function SubmissionAnswerList({
             return (
               <div
                 key={key}
-                className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2"
+                className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-inset"
               >
                 <dt className="text-xs font-semibold text-[rgb(var(--color-text-700))]">{label}</dt>
                 <dd className="text-sm">

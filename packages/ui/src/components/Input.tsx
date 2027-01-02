@@ -40,6 +40,8 @@ interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 
   size?: InputSize;
   /** Content displayed inside the input before its value. */
   leadingAdornment?: React.ReactNode;
+  /** Content at the right end of the input: a "show password" button, a unit, a spinner. */
+  trailingAdornment?: React.ReactNode;
 }
 
 export function Input({
@@ -57,6 +59,7 @@ export function Input({
   hasError,
   size = 'md',
   leadingAdornment,
+  trailingAdornment,
   ref: forwardedRef,
   "data-automation-type": dataAutomationType = 'input',
   "data-automation-id": dataAutomationId,
@@ -181,7 +184,7 @@ export function Input({
           {...finalAutomationProps}
           id={fieldId}
           ref={mergedRef}
-          className={`w-full ${inputSizeClasses[size]} border rounded-lg shadow-sm focus:outline-none focus:ring-2 bg-white dark:bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] placeholder:text-[rgb(var(--color-text-400))] ${leadingAdornment ? 'pl-8' : ''} ${props.type === 'file' ? 'leading-[calc(var(--ui-control-height)-2px)]' : ''} ${
+          className={`w-full ${inputSizeClasses[size]} border rounded-lg shadow-sm focus:outline-none focus:ring-2 bg-white dark:bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] placeholder:text-[rgb(var(--color-text-400))] ${leadingAdornment ? 'pl-8' : ''} ${trailingAdornment ? 'pr-10' : ''} ${props.type === 'file' ? 'leading-[calc(var(--ui-control-height)-2px)]' : ''} ${
           hasErrorState
             ? 'border-destructive focus:ring-destructive focus:border-destructive bg-[rgb(var(--color-destructive)/0.1)]'
             : 'border-border focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent file:mr-3 file:rounded-md file:border-0 file:bg-[rgba(var(--color-primary-500),0.08)] file:px-3 file:py-0.5 file:text-sm file:leading-5 file:font-medium file:text-[rgb(var(--color-primary-700))]'
@@ -197,6 +200,12 @@ export function Input({
           aria-describedby={[errorId, field.aria['aria-describedby']].filter(Boolean).join(' ') || undefined}
           {...props}
         />
+        {trailingAdornment && (
+          // A button takes clicks over the whole end of the field, not only on its icon: the slot's height and 8px to each side.
+          <span className="absolute inset-y-0 right-control-x flex items-center text-[rgb(var(--color-text-500))] [&>button]:static [&>button]:before:absolute [&>button]:before:inset-y-0 [&>button]:before:-inset-x-2 [&>button]:before:content-['']">
+            {trailingAdornment}
+          </span>
+        )}
       </div>
       <FieldError id={errorId} messages={displayErrors} />
     </div>

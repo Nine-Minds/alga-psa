@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
+import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { ExternalLink, Copy, Check } from 'lucide-react';
@@ -44,34 +45,33 @@ const InfoRow = ({
   };
 
   const content = (
-    <div className="flex items-start gap-toolbar min-h-[24px]">
+    <div className="flex items-start gap-toolbar min-h-6">
       <span className="text-sm font-bold text-gray-700 w-32 shrink-0">{label}:</span>
       <div className="flex-1 flex items-center gap-toolbar">
         {onClick ? (
           <button 
             type="button"
             onClick={onClick} 
-            className="text-primary-600 hover:text-primary-700 hover:underline flex items-center gap-1 text-left"
+            className="text-primary-600 hover:text-primary-700 hover:underline flex items-center gap-toolbar text-left"
           >
             <span className="text-sm">{value}</span>
             <ExternalLink size={12} />
           </button>
         ) : link ? (
-          <Link href={link} className="text-primary-600 hover:text-primary-700 hover:underline flex items-center gap-1">
+          <Link href={link} className="text-primary-600 hover:text-primary-700 hover:underline flex items-center gap-toolbar">
             <span className="text-sm">{value}</span>
             <ExternalLink size={12} />
           </Link>
         ) : (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-toolbar">
             <span className="text-sm text-gray-900">{value}</span>
             {copyable && typeof value === 'string' && (
               <Tooltip content={copied ? copiedLabel : copyLabel}>
                 <Button
                   id={`copy-${copyId ?? 'value'}`}
                   variant="ghost"
-                  size="icon"
+                  size="icon-xs"
                   className={cn(
-                    "h-5 w-5 p-0",
                     copied ? "text-emerald-500" : "text-gray-400 hover:text-gray-600"
                   )}
                   onClick={handleCopy}
@@ -97,7 +97,7 @@ export const AssetInfoPanel: React.FC<AssetInfoPanelProps> = ({
   const clientDrawer = useClientDrawer();
 
   if (isLoading) {
-    return <Card className="h-64 animate-pulse skeleton-fill" />;
+    return <Skeleton className="h-64" />;
   }
 
   const handleOpenClientDrawer = () => {
@@ -121,7 +121,7 @@ export const AssetInfoPanel: React.FC<AssetInfoPanelProps> = ({
         <CardTitle>{t('assetInfoPanel.title', { defaultValue: 'Asset info & lifecycle' })}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-head">
           <InfoRow 
             label={t('assetInfoPanel.fields.client', { defaultValue: 'Client' })}
             value={asset.client?.client_name || t('assetInfoPanel.values.unknownClient', {

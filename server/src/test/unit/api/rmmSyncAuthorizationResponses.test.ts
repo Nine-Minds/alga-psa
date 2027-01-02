@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '@/app/api/v1/integrations/rmm/[provider]/sync/route';
 import { UniFiApiError } from '@ee/lib/integrations/unifi/unifiApiClient';
 
@@ -76,6 +76,10 @@ describe('RMM sync authorization responses', () => {
     mocks.hasPermission.mockResolvedValue(true);
   });
 
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('returns PSA 401 when the request API key is invalid', async () => {
     mocks.validateKey.mockResolvedValue(null);
 
@@ -110,6 +114,8 @@ describe('RMM sync authorization responses', () => {
   });
 
   it('returns 500 without advancing the cursor after a partial UniFi scan', async () => {
+    // Development mode echoes internal error messages; assert the masked response.
+    vi.stubEnv('NODE_ENV', 'test');
     mocks.runFullSync.mockResolvedValue({
       success: false,
       items_processed: 2,

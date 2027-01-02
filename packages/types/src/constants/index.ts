@@ -15,6 +15,7 @@ export * from './jobScheduleExtensions';
 export * from './scheduleReminderJob';
 export * from './ceMaintenanceSchedules';
 export * from './accountingDiscountMapping';
+export * from './accountingProviderTaxMapping';
 export * from './accountingMappingTargetPolicy';
 // User response projection is exported from the package root via lib/userResponse.
 // Keep the constants subpath compatibility module available for direct imports.

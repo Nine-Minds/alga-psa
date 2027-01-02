@@ -5306,7 +5306,8 @@
             "s4": "Die Xero-Kontakte-CSV zurück in Alga importieren, um Aktualisierungen zu synchronisieren"
           },
           "workflowTitle": "Workflow zur Kundensynchronisation",
-          "permissionNotice": "Zum Exportieren und Importieren von Kunden ist die Berechtigung execute-exports erforderlich. Bitten Sie einen Administrator, sie zu erteilen."
+          "permissionNotice": "Zum Exportieren und Importieren von Kunden ist die Berechtigung execute-exports erforderlich. Bitten Sie einen Administrator, sie zu erteilen.",
+          "warningsTitle": "Warnungen ({{count}})"
         },
         "settings": {
           "dateFormat": "Datumsformat",

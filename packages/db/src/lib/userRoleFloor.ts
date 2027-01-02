@@ -89,6 +89,23 @@ function assertTransaction(trx: Knex.Transaction | Knex, caller: string): assert
 export const MSP_ADMIN_SYSTEM_ROLE_KEY = 'msp_admin';
 
 /**
+ * Resolve the tenant's built-in MSP Admin role strictly by its immutable
+ * `system_role_key = 'msp_admin'`. Never falls back to `role_name` matching:
+ * a role may be renamed and look-alike roles named "Admin" (such as the
+ * client-portal Admin role or a manually created duplicate) must never be picked.
+ */
+export async function resolveMspAdminRoleId(
+  conn: Knex | Knex.Transaction,
+  tenant: string
+): Promise<string | null> {
+  const row = await tenantDb(conn, tenant)
+    .table('roles')
+    .where({ system_role_key: MSP_ADMIN_SYSTEM_ROLE_KEY })
+    .first<{ role_id: string } | undefined>('role_id');
+  return row?.role_id ?? null;
+}
+
+/**
  * The built-in MSP Admin role of a tenant, identified ONLY by its immutable
  * `system_role_key`. The name is deliberately not consulted: a role manager can
  * create any role called "Admin", and counting its holders as admins let the

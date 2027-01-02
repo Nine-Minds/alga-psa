@@ -180,7 +180,7 @@ export function ExternalTaxImportPanel({
             size="sm"
             onClick={() => setShowHistory(!showHistory)}
           >
-            <History className="h-4 w-4 mr-1" />
+            <History className="h-4 w-4" />
             {showHistory
               ? t('externalTax.actions.hideHistory', { defaultValue: 'Hide history' })
               : t('externalTax.actions.showHistory', { defaultValue: 'Show history' })}
@@ -214,12 +214,12 @@ export function ExternalTaxImportPanel({
             >
               {isImporting ? (
                 <>
-                  <Download className="h-4 w-4 mr-toolbar animate-spin" />
+                  <Download className="h-4 w-4 animate-spin" />
                   {t('externalTax.actions.importing', { defaultValue: 'Importing...' })}
                 </>
               ) : (
                 <>
-                  <Download className="h-4 w-4 mr-toolbar" />
+                  <Download className="h-4 w-4" />
                   {t('externalTax.actions.importFromAdapter', {
                     adapter: adapterName,
                     defaultValue: `Import tax from ${adapterName}`,
@@ -248,7 +248,7 @@ export function ExternalTaxImportPanel({
                       <span className="text-muted-foreground">
                         {t('externalTax.reconciliation.internal', { defaultValue: 'Internal' })}:
                       </span>
-                      <span className="ml-1 font-medium">
+                      <span className="ml-toolbar font-medium">
                         {formatCurrency(reconciliation.internalTax / 100, reconciliation.currencyCode ?? tenantCurrency)}
                       </span>
                     </div>
@@ -256,7 +256,7 @@ export function ExternalTaxImportPanel({
                       <span className="text-muted-foreground">
                         {t('externalTax.reconciliation.external', { defaultValue: 'External' })}:
                       </span>
-                      <span className="ml-1 font-medium">
+                      <span className="ml-toolbar font-medium">
                         {formatCurrency(reconciliation.externalTax / 100, reconciliation.currencyCode ?? tenantCurrency)}
                       </span>
                     </div>
@@ -264,7 +264,7 @@ export function ExternalTaxImportPanel({
                       <span className="text-muted-foreground">
                         {t('externalTax.reconciliation.difference', { defaultValue: 'Difference' })}:
                       </span>
-                      <span className={`ml-1 font-medium ${reconciliation.difference !== 0 ? 'text-amber-600' : 'text-green-600'}`}>
+                      <span className={`ml-toolbar font-medium ${reconciliation.difference !== 0 ? 'text-amber-600' : 'text-green-600'}`}>
                         {reconciliation.difference >= 0 ? '+' : ''}{formatCurrency(reconciliation.difference / 100, reconciliation.currencyCode ?? tenantCurrency)}
                       </span>
                     </div>
@@ -312,7 +312,7 @@ export function ExternalTaxImportPanel({
                 {importHistory.map((item) => (
                   <div
                     key={item.import_id}
-                    className="flex items-center justify-between p-2 bg-muted/50 rounded text-sm"
+                    className="flex items-center justify-between p-inset bg-muted/50 rounded text-sm"
                   >
                     <div className="flex items-center gap-toolbar">
                       {item.import_status === 'success' ? (
@@ -353,7 +353,7 @@ export function ExternalTaxImportPanel({
         )}
 
         {/* Help Text */}
-        <div className="text-xs text-muted-foreground flex items-center gap-1 mt-block">
+        <div className="text-xs text-muted-foreground flex items-center gap-toolbar mt-block">
           <Info className="h-3 w-3" />
           {t('externalTax.helpText', {
             defaultValue: 'Invoices appear here when they are exported with external tax delegation enabled. Import the tax once your accounting system has calculated the tax amounts.',

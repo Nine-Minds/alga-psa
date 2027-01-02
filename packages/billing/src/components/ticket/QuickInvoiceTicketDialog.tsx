@@ -203,7 +203,7 @@ export default function QuickInvoiceTicketDialog({
       <Link href={`/msp/invoices/${createdInvoiceId}`}>
         <Button id={`${id}-quick-invoice-view-button`} type="button">
           {t('quickInvoice.viewInvoice', { defaultValue: 'View invoice' })}
-          <ExternalLink className="ml-toolbar h-4 w-4" />
+          <ExternalLink className="h-4 w-4" />
         </Button>
       </Link>
     </div>
@@ -303,7 +303,7 @@ export default function QuickInvoiceTicketDialog({
                     {timeItems.map((item) => (
                       <label
                         key={item.id}
-                        className="flex cursor-pointer items-center gap-toolbar px-3 py-2"
+                        className="flex cursor-pointer items-center gap-toolbar px-inset-x py-list-row"
                       >
                         <Checkbox
                           id={`quick-invoice-time-${item.id}`}
@@ -343,7 +343,7 @@ export default function QuickInvoiceTicketDialog({
                   <h3 className="mb-head text-sm font-semibold text-[rgb(var(--color-text-800))]">{t('quickInvoice.fixedFeeServices')}</h3>
                   <div className="divide-y divide-[rgb(var(--color-border-200))] rounded-md border border-[rgb(var(--color-border-200))]">
                     {fixedFeeItems.map((item) => (
-                      <label key={item.id} className="flex cursor-pointer items-center gap-toolbar px-3 py-2">
+                      <label key={item.id} className="flex cursor-pointer items-center gap-toolbar px-inset-x py-list-row">
                         <Checkbox id={`quick-invoice-fixed-fee-${item.id}`}
                           checked={selectedKeys.has(`fixed:${item.id}`)} onChange={() => toggle(`fixed:${item.id}`)} skipRegistration />
                         <div className="min-w-0 flex-1">
@@ -365,7 +365,7 @@ export default function QuickInvoiceTicketDialog({
                     {materialItems.map((item) => (
                       <label
                         key={item.id}
-                        className="flex cursor-pointer items-center gap-toolbar px-3 py-2"
+                        className="flex cursor-pointer items-center gap-toolbar px-inset-x py-list-row"
                       >
                         <Checkbox
                           id={`quick-invoice-material-${item.id}`}

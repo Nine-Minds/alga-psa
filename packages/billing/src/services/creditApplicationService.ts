@@ -20,6 +20,7 @@ import { notifyInvoiceTerminalStatus } from './accountingSync/invoiceTerminalSta
 import { assertAlgaPayDelegatedInvoiceMutationAllowedInTx } from './algapay/delegationMutationGuard';
 
 import { isAlgaPayFlagEnabled } from './algapay/hostedLinkResolver';
+import { creditNoticesByAdjustment, recordAdjustmentNotices } from './algapay/adjustmentNoticeIntents';
 import { isAlgaPaySettlementEligibleInvoice } from './algapay/publishPolicy';
 import { readOutstandingRepaymentAmount } from './algapay/adjustmentQuoteLedger';
 import { hasDirectCheckoutExposure, hasGuardedActiveDirectCheckout, hasPendingDirectCheckout, hasProcessingDirectDebit, hasUnresolvedDirectCollection } from './directCollectionState';
@@ -919,6 +920,8 @@ export async function applyCreditToInvoiceInternal(
                 credit_allocation_id: allocationId,
                 transaction_id: creditTransaction.transaction_id,
             })));
+            await recordAdjustmentNotices(trx, tenant, creditNoticesByAdjustment(
+                'credit_used', creditTransaction.transaction_id, invoiceId, refundEffects));
         }
 
         // Update the invoice. Invoice totals are immutable after finalization —

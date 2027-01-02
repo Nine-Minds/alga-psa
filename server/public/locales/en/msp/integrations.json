@@ -5329,7 +5329,8 @@
             "s4": "Import the Xero contacts CSV back into Alga to sync updates"
           },
           "workflowTitle": "Client sync workflow",
-          "permissionNotice": "Exporting and importing clients requires the execute-exports capability. Ask an administrator to grant it."
+          "permissionNotice": "Exporting and importing clients requires the execute-exports capability. Ask an administrator to grant it.",
+          "warningsTitle": "Warnings ({{count}})"
         },
         "settings": {
           "dateFormat": "Date format",

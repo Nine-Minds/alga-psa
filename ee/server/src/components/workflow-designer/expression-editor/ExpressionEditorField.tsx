@@ -182,7 +182,7 @@ export const ExpressionEditorField: React.FC<ExpressionEditorFieldProps> = ({
   }, []);
 
   return (
-    <div className={`space-y-2 ${className}`}>
+    <div className={`space-y-field ${className}`}>
       {/* Header with label and field picker */}
       {(label || showFieldPicker || canExpand) && (
         <div className="flex items-center justify-between gap-toolbar">
@@ -194,13 +194,12 @@ export const ExpressionEditorField: React.FC<ExpressionEditorFieldProps> = ({
               id={`${idPrefix}-expand`}
               type="button"
               variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs"
+              size="xs"
               onClick={() => setIsExpanded(true)}
               disabled={disabled}
               title={t('expressionEditor.field.expand', { defaultValue: 'Open a larger editor' })}
             >
-              <Maximize2 className="mr-1 h-3.5 w-3.5" />
+              <Maximize2 className="h-3.5 w-3.5" />
               {t('expressionEditor.field.expandShort', { defaultValue: 'Expand' })}
             </Button>
           )}

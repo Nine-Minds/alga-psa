@@ -179,7 +179,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
             aria-describedby="email-error"
           />
           {emailError && (
-            <div id="email-error" className="flex items-center gap-1.5 text-sm text-red-600">
+            <div id="email-error" className="flex items-center gap-toolbar text-sm text-red-600">
               <AlertCircle className="w-3.5 h-3.5" />
               <span>{emailError}</span>
             </div>
@@ -209,7 +209,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
             aria-describedby="phone-error"
           />
           {phoneError && (
-            <div id="phone-error" className="flex items-center gap-1.5 text-sm text-red-600">
+            <div id="phone-error" className="flex items-center gap-toolbar text-sm text-red-600">
               <AlertCircle className="w-3.5 h-3.5" />
               <span>{phoneError}</span>
             </div>
@@ -239,7 +239,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
             aria-describedby="url-error"
           />
           {urlError && (
-            <div id="url-error" className="flex items-center gap-1.5 text-sm text-red-600">
+            <div id="url-error" className="flex items-center gap-toolbar text-sm text-red-600">
               <AlertCircle className="w-3.5 h-3.5" />
               <span>{urlError}</span>
             </div>

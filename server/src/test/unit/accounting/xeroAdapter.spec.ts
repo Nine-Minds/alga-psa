@@ -1,9 +1,16 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import axios from 'axios';
 
 import { XeroAdapter } from '../../../../../packages/billing/src/adapters/accounting/xeroAdapter';
 import { AccountingExportAdapterContext } from '@alga-psa/types';
 import { AccountingMappingResolver } from '../../../../../packages/billing/src/services/accountingMappingResolver';
-import { XeroClientService } from '@alga-psa/integrations/lib/xero/xeroClientService';
+import {
+  XeroClientService,
+  XERO_CLIENT_ID_SECRET_NAME,
+  XERO_CLIENT_SECRET_SECRET_NAME,
+  XERO_CREDENTIALS_SECRET_NAME
+} from '@alga-psa/integrations/lib/xero/xeroClientService';
+import * as coreSecrets from '@alga-psa/core/secrets';
 // The adapter resolves its knex via @alga-psa/db; mock createTenantKnex there so
 // the spec never opens a real DB connection (the queries themselves are stubbed).
 const createTenantKnexMock = vi.hoisted(() => vi.fn());
@@ -73,6 +80,7 @@ describe('XeroAdapter – spec validation scaffolding', () => {
   const mockResolver = {
     resolveServiceMapping: vi.fn(),
     resolveTaxCodeMapping: vi.fn(),
+    resolveProviderTaxCodeMapping: vi.fn(),
     resolveDiscountMapping: vi.fn()
   };
   // Captures the transform-time evidence writes to accounting_export_lines
@@ -99,6 +107,8 @@ describe('XeroAdapter – spec validation scaffolding', () => {
   beforeEach(() => {
     mockResolver.resolveServiceMapping.mockReset();
     mockResolver.resolveTaxCodeMapping.mockReset();
+    mockResolver.resolveProviderTaxCodeMapping.mockReset();
+    mockResolver.resolveProviderTaxCodeMapping.mockResolvedValue(null);
     mockResolver.resolveDiscountMapping.mockReset();
     mockResolver.resolveDiscountMapping.mockResolvedValue(null);
     lineUpdateSpy.mockClear();
@@ -1185,5 +1195,280 @@ describe('XeroAdapter realm requirements', () => {
       error: 'Xero adapter requires targetRealm to fetch invoices'
     });
     expect(clientCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe('XeroAdapter tax provider invoices', () => {
+  const mockResolver = {
+    resolveServiceMapping: vi.fn(),
+    resolveTaxCodeMapping: vi.fn(),
+    resolveProviderTaxCodeMapping: vi.fn(),
+    resolveDiscountMapping: vi.fn()
+  };
+
+  function makeLine(lineId: string, chargeId: string, amountCents: number): MinimalLine {
+    const now = new Date().toISOString();
+    return {
+      line_id: lineId,
+      batch_id: BATCH_ID,
+      document_id: INVOICE_ID,
+      document_line_id: chargeId,
+      client_id: CLIENT_ID,
+      amount_cents: amountCents,
+      currency_code: 'USD',
+      status: 'ready',
+      payload: null,
+      mapping_resolution: null,
+      service_period_start: null,
+      service_period_end: null,
+      created_at: now,
+      updated_at: now
+    };
+  }
+
+  beforeEach(() => {
+    mockResolver.resolveServiceMapping.mockReset();
+    mockResolver.resolveTaxCodeMapping.mockReset();
+    mockResolver.resolveProviderTaxCodeMapping.mockReset();
+    mockResolver.resolveDiscountMapping.mockReset();
+    mockResolver.resolveDiscountMapping.mockResolvedValue(null);
+    mockResolver.resolveServiceMapping.mockResolvedValue({
+      external_entity_id: 'ITEM-001',
+      metadata: { accountCode: '200' },
+      source: 'service'
+    });
+    mockResolver.resolveTaxCodeMapping.mockResolvedValue({
+      external_entity_id: 'REGION_TAX',
+      metadata: null,
+      source: 'tax_code'
+    });
+    mockResolver.resolveProviderTaxCodeMapping.mockResolvedValue({
+      external_entity_id: 'OUTPUT_8PCT',
+      metadata: null,
+      source: 'tax_code'
+    });
+
+    const knexSub: any = {
+      where: () => knexSub,
+      orWhere: () => knexSub,
+      whereNull: () => knexSub,
+      orWhereNull: () => knexSub,
+      whereNotNull: () => knexSub,
+      orWhereNotNull: () => knexSub,
+    };
+    const knexQb: any = {
+      select: () => knexQb,
+      where: (arg: any) => { if (typeof arg === 'function') arg(knexSub); return knexQb; },
+      andWhere: (arg: any) => { if (typeof arg === 'function') arg(knexSub); return knexQb; },
+      orderByRaw: () => knexQb,
+      first: async () => undefined,
+      insert: () => knexQb,
+      onConflict: () => knexQb,
+      merge: async () => 1,
+      update: async () => 1,
+    };
+    const knexMock: any = () => knexQb;
+    knexMock.raw = (sql: string) => ({ __raw: sql });
+    knexMock.schema = { hasTable: async () => false };
+    knexMock.transaction = async (cb: any) => cb(knexMock);
+    createTenantKnexMock.mockResolvedValue({ knex: knexMock, tenant: TENANT_ID });
+    vi.spyOn(AccountingMappingResolver, 'create').mockResolvedValue(mockResolver as unknown as AccountingMappingResolver);
+  });
+
+  afterEach(() => {
+    vi.resetAllMocks();
+    vi.restoreAllMocks();
+  });
+
+  function stubLoads(adapter: XeroAdapter, invoice: Record<string, any>, charges: Array<Record<string, any>>) {
+    vi.spyOn(adapter as any, 'loadInvoices').mockResolvedValue(new Map([[INVOICE_ID, invoice]]));
+    vi.spyOn(adapter as any, 'loadCharges').mockResolvedValue(
+      new Map(charges.map((c) => [c.item_id, c]))
+    );
+    vi.spyOn(adapter as any, 'loadClients').mockResolvedValue({
+      clients: new Map([[CLIENT_ID, { client_id: CLIENT_ID, client_name: 'Acme Corp', billing_email: 'ap@acme.test' }]]),
+      mappings: new Map([[CLIENT_ID, {
+        id: 'm-1',
+        integration_type: 'xero',
+        alga_entity_type: 'client',
+        alga_entity_id: CLIENT_ID,
+        external_entity_id: 'xero-contact-1',
+        metadata: { source: 'mapping_table' }
+      }]])
+    });
+  }
+
+  it('sends stored provider tax verbatim in Xero POST /Invoices even when it differs from rate x amount', async () => {
+    const adapter = new XeroAdapter();
+    stubLoads(
+      adapter,
+      {
+        invoice_id: INVOICE_ID,
+        invoice_number: 'INV-PROV-1',
+        invoice_date: '2026-03-01',
+        due_date: '2026-03-31',
+        client_id: CLIENT_ID,
+        currency_code: 'USD',
+        tax_source: 'internal',
+        tax_provider: 'fake'
+      },
+      [
+        {
+          item_id: 'charge-taxable',
+          invoice_id: INVOICE_ID,
+          service_id: 'svc-1',
+          description: 'Managed Services',
+          quantity: 1,
+          unit_price: 10_000,
+          net_amount: 10_000,
+          tax_amount: 873, // 8.73% provider tax vs nominal 8% Xero tax type
+          total_price: 10_873,
+          tax_region: 'US-NY',
+          is_taxable: true,
+          tax_treatment: 'taxable'
+        },
+        {
+          item_id: 'charge-exempt',
+          invoice_id: INVOICE_ID,
+          service_id: 'svc-1',
+          description: 'Exempt Hardware',
+          quantity: 1,
+          unit_price: 5_000,
+          net_amount: 5_000,
+          tax_amount: 0,
+          total_price: 5_000,
+          tax_region: 'US-CA',
+          is_taxable: false,
+          tax_treatment: 'non_taxable'
+        }
+      ]
+    );
+
+    const context = buildContext([
+      makeLine('line-1', 'charge-taxable', 10_873),
+      makeLine('line-2', 'charge-exempt', 5_000)
+    ]);
+    context.taxDelegationMode = 'none';
+    context.excludeTaxFromExport = false;
+
+    const transformed = await adapter.transform(context);
+    expect(transformed.metadata).toMatchObject({
+      taxDelegationMode: 'none',
+      taxExcluded: false
+    });
+
+    const xeroInvoice = (transformed.documents[0].payload as any).invoice;
+    expect(xeroInvoice.lineAmountType).toBe('Exclusive');
+    expect(xeroInvoice.lines).toEqual([
+      expect.objectContaining({
+        amountCents: 10_000,
+        taxAmountCents: 873,
+        taxType: 'OUTPUT_8PCT'
+      }),
+      expect.objectContaining({
+        amountCents: 5_000,
+        taxAmountCents: 0,
+        taxType: undefined
+      })
+    ]);
+    expect(mockResolver.resolveProviderTaxCodeMapping).toHaveBeenCalledTimes(1);
+    expect(mockResolver.resolveTaxCodeMapping).not.toHaveBeenCalled();
+
+    // Wire-level check through real XeroClientService.createInvoices: confirms
+    // POST /Invoices serializes LineAmountTypes: 'Exclusive', LineAmount: 100,
+    // and TaxAmount: 8.73 verbatim (never recomputed to 8.00).
+    vi.spyOn(coreSecrets, 'getSecretProviderInstance').mockResolvedValue({
+      getTenantSecret: vi.fn(async (_t: string, name: string) =>
+        name === XERO_CREDENTIALS_SECRET_NAME
+          ? JSON.stringify({
+              'realm-demo': {
+                connectionId: 'realm-demo',
+                xeroTenantId: 'xero-org-1',
+                accessToken: 'tok',
+                refreshToken: 'ref',
+                accessTokenExpiresAt: '2999-01-01T00:00:00.000Z',
+                scope: 'offline_access accounting.invoices accounting.contacts accounting.settings'
+              }
+            })
+          : undefined
+      ),
+      getAppSecret: vi.fn(async (name: string) => {
+        if (name === XERO_CLIENT_ID_SECRET_NAME) return 'cid';
+        if (name === XERO_CLIENT_SECRET_SECRET_NAME) return 'csec';
+        return undefined;
+      }),
+      setTenantSecret: vi.fn(async () => undefined)
+    } as any);
+
+    const requestSpy = vi.spyOn(axios, 'request').mockImplementation(async (config: any) => ({
+      data: {
+        Invoices: (config.data.Invoices as any[]).map((inv, idx) => ({
+          ...inv,
+          InvoiceID: `xero-inv-${idx}`,
+          LineItems: inv.LineItems.map((li: any, i: number) => ({ ...li, LineItemID: `xli-${i}` }))
+        }))
+      }
+    }) as any);
+
+    const client = await XeroClientService.create(TENANT_ID, 'realm-demo');
+    await client.createInvoices([xeroInvoice]);
+
+    expect(requestSpy).toHaveBeenCalledTimes(1);
+    const sentBody = (requestSpy.mock.calls[0][0] as any).data;
+    expect(sentBody.Invoices[0]).toMatchObject({
+      LineAmountTypes: 'Exclusive',
+      LineItems: [
+        expect.objectContaining({
+          LineAmount: 100,
+          TaxType: 'OUTPUT_8PCT',
+          TaxAmount: 8.73
+        }),
+        expect.objectContaining({
+          LineAmount: 50,
+          TaxAmount: 0
+        })
+      ]
+    });
+    expect(sentBody.Invoices[0].LineItems[1].TaxType).toBeUndefined();
+  });
+
+  it('keeps non-provider invoices on per-region tax mapping without calling resolveProviderTaxCodeMapping', async () => {
+    const adapter = new XeroAdapter();
+    stubLoads(
+      adapter,
+      {
+        invoice_id: INVOICE_ID,
+        invoice_number: 'INV-INT-1',
+        invoice_date: '2026-03-01',
+        due_date: '2026-03-31',
+        client_id: CLIENT_ID,
+        currency_code: 'USD',
+        tax_source: 'internal',
+        tax_provider: null
+      },
+      [
+        {
+          item_id: 'charge-1',
+          invoice_id: INVOICE_ID,
+          service_id: 'svc-1',
+          description: 'Consulting',
+          quantity: 1,
+          unit_price: 10_000,
+          net_amount: 10_000,
+          tax_amount: 800,
+          total_price: 10_800,
+          tax_region: 'US-NY',
+          is_taxable: true
+        }
+      ]
+    );
+
+    const transformed = await adapter.transform(buildContext([makeLine('line-1', 'charge-1', 10_800)]));
+    const line = (transformed.documents[0].payload as any).invoice.lines[0];
+    expect(line).toMatchObject({ amountCents: 10_000, taxAmountCents: 800, taxType: 'REGION_TAX' });
+    expect(mockResolver.resolveTaxCodeMapping).toHaveBeenCalledWith(
+      expect.objectContaining({ taxRegionId: 'US-NY' })
+    );
+    expect(mockResolver.resolveProviderTaxCodeMapping).not.toHaveBeenCalled();
   });
 });

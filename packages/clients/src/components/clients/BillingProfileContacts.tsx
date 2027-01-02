@@ -152,10 +152,10 @@ export function BillingProfileContacts({ billingProfileId }: BillingProfileConta
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-xs uppercase tracking-wide text-gray-500">
-            <th className="py-1">{t('billingProfileContacts.contact', { defaultValue: 'Contact' })}</th>
-            <th className="w-24 py-1">{t('billingProfileContacts.inProfile', { defaultValue: 'In profile' })}</th>
-            <th className="w-24 py-1">{t('billingProfileContacts.manager', { defaultValue: 'Manager' })}</th>
-            <th className="w-40 py-1">
+            <th className="py-list-row">{t('billingProfileContacts.contact', { defaultValue: 'Contact' })}</th>
+            <th className="w-24 py-list-row">{t('billingProfileContacts.inProfile', { defaultValue: 'In profile' })}</th>
+            <th className="w-24 py-list-row">{t('billingProfileContacts.manager', { defaultValue: 'Manager' })}</th>
+            <th className="w-40 py-list-row">
               {t('billingProfileContacts.seesTickets', { defaultValue: 'Sees profile tickets' })}
             </th>
           </tr>
@@ -169,9 +169,9 @@ export function BillingProfileContacts({ billingProfileId }: BillingProfileConta
             };
             return (
               <tr key={candidate.contactNameId}>
-                <td className="py-1.5">
+                <td className="py-list-row">
                   <span className="font-medium">{candidate.fullName}</span>
-                  {candidate.email && <span className="ml-2 text-xs text-gray-500">{candidate.email}</span>}
+                  {candidate.email && <span className="ml-toolbar text-xs text-gray-500">{candidate.email}</span>}
                 </td>
                 <td>
                   <Checkbox
