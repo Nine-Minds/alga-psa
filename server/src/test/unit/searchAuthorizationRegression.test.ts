@@ -33,6 +33,7 @@ vi.mock('@alga-psa/authorization/subject', () => ({
   resolveReadableScope: async () => ({ clientIdsByResource: {}, boardIds: null }),
 }));
 vi.mock('@alga-psa/authorization/ticketSearchAuthorization', () => ({ canSearchTicketOrigins: async () => true }));
+vi.mock('@alga-psa/authorization/projectSearchAuthorization', () => ({ canSearchProjectLinks: async () => true }));
 vi.mock('@alga-psa/search/acl', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/search/acl')>()),
   prepareSearchVisibility: async (_knex: unknown, principal: any) => {

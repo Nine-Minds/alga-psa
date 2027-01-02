@@ -7,9 +7,9 @@ const UniFiIntegrationSettings: React.FC = () => {
   const { t } = useTranslation('msp/integrations');
 
   return (
-    <div className="py-8 text-center text-muted-foreground">
+    <div className="py-empty text-center text-muted-foreground">
       <p className="text-lg font-medium">{t('integrations.proFeature.title')}</p>
-      <p className="mt-2 text-sm">
+      <p className="mt-head text-sm">
         {t('integrations.rmm.unifi.proFeature.description')}
       </p>
     </div>

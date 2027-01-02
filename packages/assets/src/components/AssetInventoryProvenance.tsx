@@ -8,6 +8,7 @@ import {
   getAssetInventoryProvenance,
   type AssetInventoryProvenance,
 } from '../actions/assetInventoryActions';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface AssetInventoryProvenanceSectionProps {
   assetId: string;
@@ -63,7 +64,7 @@ export const AssetInventoryProvenanceSection: React.FC<AssetInventoryProvenanceS
       <div className="grid grid-cols-2 gap-field md:grid-cols-3">
         <Field label={t('inventoryProvenance.fields.product.label')}>
           {data.service_name || t('inventoryProvenance.emptyValue')}
-          {data.sku ? <span className="ml-2 font-identifier text-xs text-[rgb(var(--color-text-500))]">{data.sku}</span> : null}
+          {data.sku ? <span className="ml-toolbar font-identifier text-xs text-[rgb(var(--color-text-500))]">{data.sku}</span> : null}
         </Field>
         <Field label={t('inventoryProvenance.fields.serial.label')}>{data.serial_number || t('inventoryProvenance.emptyValue')}</Field>
         <Field label={t('inventoryProvenance.fields.mac.label')}>{data.mac_address || t('inventoryProvenance.emptyValue')}</Field>
@@ -88,9 +89,9 @@ export const AssetInventoryProvenanceSection: React.FC<AssetInventoryProvenanceS
             {data.rma_history.map((rma) => (
               <li key={rma.rma_id} className="flex items-center gap-block text-sm text-[rgb(var(--color-text-700))]">
                 <span className="font-medium">{rma.rma_number || t('inventoryProvenance.rmaLabel')}</span>
-                <span className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-xs">
+                <Badge variant="default-muted">
                   {t(`enums.rmaStatus.${rma.status}`, { defaultValue: String(rma.status).replace(/_/g, ' ') })}
-                </span>
+                </Badge>
                 <span className="text-xs text-[rgb(var(--color-text-500))]">{shortDate(rma.created_at)}</span>
               </li>
             ))}

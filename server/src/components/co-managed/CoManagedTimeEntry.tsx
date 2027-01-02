@@ -40,7 +40,7 @@ function TimeEntry({ resource, onSaved }: Pick<Props, 'resource' | 'onSaved'>) {
     } catch { if (mounted.current) setError(true); }
     finally { if (mounted.current) { inFlight.current = false; setBusy(false); } }
   }
-  return <div className="space-y-2">
+  return <div className="space-y-head">
     <CoManagedTimeBillingProfile resource={target.current} disabled={busy} onBusyChange={setProfileBusy} />
     <Button id="co-shared-log-time" variant="outline" disabled={busy || profileBusy} onClick={() => void open()}>{t(busy ? 'loading' : 'time.log')}</Button>
     {error && <p role="alert">{t('time.unavailable')}</p>}

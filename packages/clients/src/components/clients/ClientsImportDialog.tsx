@@ -529,7 +529,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
           {!run.shown && step === 'upload' && (
             <div className="text-center p-empty border-2 border-dashed border-gray-300 rounded-lg">
               <Upload className="mx-auto h-12 w-12 text-gray-400" />
-              <p className="mt-2 text-sm text-gray-600">
+              <p className="mt-head text-sm text-gray-600">
                 {t('clientsImportDialog.uploadDescription', { defaultValue: 'Upload a CSV file with client data' })}
               </p>
               <p className="mt-fact text-xs text-gray-500">
@@ -597,7 +597,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                 hasUsableRows={contents.rows.length > 0}
                 textOf={csv.unevenRowText}
               />
-              <div className="max-h-[60vh] overflow-y-auto pr-2">
+              <div className="max-h-[60vh] overflow-y-auto pr-toolbar">
                 <div className="mb-head flex items-center gap-block text-sm font-semibold text-gray-700">
                   <span className="w-1/3">{t('clientsImportDialog.clientField', { defaultValue: 'Client field' })}</span>
                   <span className="w-2/3">{t('clientsImportDialog.selectCsvColumn', { defaultValue: 'Select CSV column' })}</span>
@@ -682,8 +682,8 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
               <Alert variant="info" className="mb-block">
                 <AlertDescription>
                   <strong>{t('clientsImportDialog.totalRecords', { defaultValue: 'Total records:' })}</strong> {validationResults.length} |
-                  <strong className="ml-2">{t('clientsImportDialog.validCount', { defaultValue: 'Valid:' })}</strong> {validationResults.filter(r => r.isValid).length} |
-                  <strong className="ml-2">{t('clientsImportDialog.invalidCount', { defaultValue: 'Invalid:' })}</strong> {validationResults.filter(r => !r.isValid).length}
+                  <strong className="ml-toolbar">{t('clientsImportDialog.validCount', { defaultValue: 'Valid:' })}</strong> {validationResults.filter(r => r.isValid).length} |
+                  <strong className="ml-toolbar">{t('clientsImportDialog.invalidCount', { defaultValue: 'Invalid:' })}</strong> {validationResults.filter(r => !r.isValid).length}
                 </AlertDescription>
               </Alert>
               <div className="mb-block space-y-block">
@@ -821,7 +821,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                         }
                         
                         return (
-                          <div className="whitespace-normal break-words text-sm space-y-1 min-w-0">
+                          <div className="whitespace-normal break-words text-sm space-y-fact min-w-0">
                             {errors.length > 0 && (
                               <div className="text-red-600">
                                 {errors.map((error: string, i: number) => (

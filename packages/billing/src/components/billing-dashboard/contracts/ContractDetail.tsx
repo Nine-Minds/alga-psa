@@ -1353,7 +1353,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
             handleOpenInvoicePreview(record);
           }}
         >
-          <Eye className="h-4 w-4 mr-1" />
+          <Eye className="h-4 w-4" />
           {t('contractDetail.invoices.preview', { defaultValue: 'Preview' })}
         </Button>
       ),
@@ -1568,10 +1568,9 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                           <Button
                             id="edit-contract-name-btn"
                             type="button"
-                            size="sm"
+                            size="icon-xs"
                             variant="ghost"
                             onClick={() => setIsEditingName(true)}
-                            className="h-5 w-5 p-0"
                             disabled={isSystemManagedDefault}
                             aria-label={t('contractDetail.detailsCard.actions.editName', {
                               defaultValue: 'Edit contract name',
@@ -1609,7 +1608,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                           <Button
                             id="save-contract-name"
                             type="button"
-                            size="sm"
+                            size="icon"
                             onClick={() => setIsEditingName(false)}
                             aria-label={t('contractDetail.detailsCard.actions.saveName', {
                               defaultValue: 'Save contract name',
@@ -1623,7 +1622,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                           <Button
                             id="cancel-contract-name"
                             type="button"
-                            size="sm"
+                            size="icon"
                             variant="outline"
                             onClick={() => {
                               setEditContractName(contract.contract_name);
@@ -1654,10 +1653,9 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                           <Button
                             id="edit-description-btn"
                             type="button"
-                            size="sm"
+                            size="icon-xs"
                             variant="ghost"
                             onClick={() => setIsEditingDescription(true)}
-                            className="h-5 w-5 p-0"
                             disabled={isSystemManagedDefault}
                             aria-label={t('contractDetail.detailsCard.actions.editDescription', {
                               defaultValue: 'Edit contract description',
@@ -1679,13 +1677,13 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                             placeholder={t('contractDetail.detailsCard.descriptionPlaceholder', {
                               defaultValue: 'Enter contract description',
                             })}
-                            className="min-h-[100px]"
+                            minLines="few"
                           />
                           <div className="flex gap-toolbar">
                             <Button
                               id="save-description"
                               type="button"
-                              size="sm"
+                              size="icon"
                               onClick={() => setIsEditingDescription(false)}
                               aria-label={t('contractDetail.detailsCard.actions.saveDescription', {
                                 defaultValue: 'Save description',
@@ -1699,7 +1697,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                             <Button
                               id="cancel-description"
                               type="button"
-                              size="sm"
+                              size="icon"
                               variant="outline"
                               onClick={() => {
                                 setEditDescription(contract.contract_description ?? '');
@@ -2090,7 +2088,6 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                   size="sm"
                                   variant="outline"
                                   onClick={() => handleCancelEditAssignment(assignment.client_contract_id)}
-                                  className="gap-toolbar"
                                 >
                                   <X className="h-4 w-4" />
                                   {t('common.actions.cancel', { defaultValue: 'Cancel' })}
@@ -2100,7 +2097,6 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                   type="button"
                                   size="sm"
                                   onClick={handleConfirmEditAssignment}
-                                  className="gap-toolbar"
                                 >
                                   <Check className="h-4 w-4" />
                                   {t('common:actions.save')}
@@ -2113,7 +2109,6 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => handleStartEditAssignment(assignment)}
-                                className="gap-toolbar"
                                 disabled={isSystemManagedDefault}
                               >
                                 <Pencil className="h-4 w-4" />
@@ -2568,7 +2563,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                     onClick={() => handleTabChange('lines')}
                     disabled={isSystemManagedDefault}
                   >
-                    <Layers3 className="mr-toolbar h-4 w-4" />
+                    <Layers3 className="h-4 w-4" />
                     {t('contractDetail.quickActions.manageContractLines', {
                       defaultValue: 'Manage contract lines',
                     })}
@@ -2579,17 +2574,17 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                     onClick={() => handleTabChange('pricing')}
                     disabled={isSystemManagedDefault}
                   >
-                    <CalendarClock className="mr-toolbar h-4 w-4" />
+                    <CalendarClock className="h-4 w-4" />
                     {t('contractDetail.quickActions.managePricingSchedules', {
                       defaultValue: 'Manage pricing schedules',
                     })}
                   </Button>
                   <Button id="edit-view-documents" variant="outline" onClick={() => handleTabChange('documents')}>
-                    <File className="mr-toolbar h-4 w-4" />
+                    <File className="h-4 w-4" />
                     {t('contractDetail.quickActions.viewDocuments', { defaultValue: 'View documents' })}
                   </Button>
                   <Button id="edit-view-invoices" variant="outline" onClick={() => handleTabChange('invoices')}>
-                    <FileText className="mr-toolbar h-4 w-4" />
+                    <FileText className="h-4 w-4" />
                     {t('contractDetail.quickActions.viewInvoices', { defaultValue: 'View invoices' })}
                   </Button>
                   {!isSystemManagedDefault ? (
@@ -2598,7 +2593,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                       variant="destructive"
                       onClick={() => setShowDeleteConfirm(true)}
                     >
-                      <Trash2 className="mr-toolbar h-4 w-4" />
+                      <Trash2 className="h-4 w-4" />
                       {t('contractDetail.quickActions.deleteContract', {
                         defaultValue: 'Delete contract',
                       })}
@@ -2633,7 +2628,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                         ? `${t('common:actions.saveChanges')} *`
                         : t('common:actions.saveChanges')}
                   </span>
-                  {!isSaving && <Save className="ml-toolbar h-4 w-4" />}
+                  {!isSaving && <Save className="h-4 w-4" />}
                 </Button>
               </div>
             </form>

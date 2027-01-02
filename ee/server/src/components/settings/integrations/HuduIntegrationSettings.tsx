@@ -303,7 +303,7 @@ export default function HuduIntegrationSettings() {
         ) : (
           <>
             {isConnected && (
-              <div id="hudu-connection-details" className="flex flex-wrap items-center gap-2 text-sm">
+              <div id="hudu-connection-details" className="flex flex-wrap items-center gap-toolbar text-sm">
                 <span className="text-muted-foreground">
                   {t('integrations.hudu.settings.detectedInstance', { defaultValue: 'Hudu instance' })}:
                 </span>

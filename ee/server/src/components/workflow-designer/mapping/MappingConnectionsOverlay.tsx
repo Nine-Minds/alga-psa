@@ -222,7 +222,7 @@ const ConnectionTooltip: React.FC<{
   return (
     <foreignObject x={x + 10} y={y - 30} width="200" height="60">
       <div
-        className="bg-gray-900 text-white text-xs rounded px-2 py-1 shadow-lg"
+        className="bg-gray-900 text-white text-xs rounded px-inset-x py-fact shadow-lg"
         style={{ pointerEvents: 'none' }}
       >
         <div className="font-medium truncate">

@@ -7,6 +7,7 @@
 import { markInvoiceTaxPending } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { remarkProviderInvoiceTax } from '@alga-psa/billing/lib/tax-provider/remarkInvoiceTax';
 import { calculateTaxAfterCommit, rereadAfterTaxAttempt } from '@alga-psa/billing/lib/tax-provider/calculateAfterCommit';
+import { taxProviderFinalizationBlock } from '@alga-psa/billing/lib/tax-provider/finalizationBlock';
 import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { Knex } from 'knex';
 import { Temporal } from '@js-temporal/polyfill';
@@ -155,6 +156,9 @@ async function publishDeferredEvents(events: DeferredEvent[]): Promise<void> {
     await publish();
   }
 }
+
+/** Conflict detail code: a provider invoice whose tax is not current. */
+const TAX_NOT_CURRENT = 'tax_provider_not_current';
 
 // Contract lines of several profiles are refused by message, time and usage outside a contract by key.
 const MIXED_PROFILE_SELECTION_KEY = 'msp/invoicing:manualInvoices.errors.BILLING_PROFILE_MISMATCH';
@@ -1503,6 +1507,7 @@ export class InvoiceService extends BaseService<IInvoice> {
     await withTransaction(knex, async (trx) => {
       const invoice = await tenantDb(trx, context.tenant).table('invoices')
         .where({ invoice_id: data.invoice_id })
+        .forUpdate()
         .first();
 
       if (!invoice) {
@@ -1511,6 +1516,18 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       if (!['sent', 'draft'].includes(invoice.status)) {
         throw new ConflictError('Only draft invoices can be sent');
+      }
+
+      // An unfinalized provider invoice goes out only with current tax.
+      if (invoice.tax_provider && !invoice.finalized_at) {
+        await tenantDb(trx, context.tenant).table('tax_provider_documents')
+          .where({ invoice_id: data.invoice_id })
+          .forUpdate()
+          .first('invoice_id');
+        const blocked = await taxProviderFinalizationBlock(trx, context.tenant, data.invoice_id, invoice.tax_provider);
+        if (blocked) {
+          throw new ConflictError(blocked, { code: TAX_NOT_CURRENT });
+        }
       }
 
       // Generate PDF if requested
@@ -2544,8 +2561,12 @@ export class InvoiceService extends BaseService<IInvoice> {
         }, context);
 
         results.sent_count++;
-      } catch {
-        results.errors.push(`Error sending invoice ${invoiceId}: send failed.`);
+      } catch (err) {
+        if (err instanceof ConflictError && (err.details as { code?: string } | undefined)?.code === TAX_NOT_CURRENT) {
+          results.errors.push(`${invoiceId}: ${err.message}`);
+        } else {
+          results.errors.push(`Error sending invoice ${invoiceId}: send failed.`);
+        }
       }
     }
 

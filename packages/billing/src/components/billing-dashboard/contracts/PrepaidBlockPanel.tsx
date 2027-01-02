@@ -229,11 +229,11 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
         {!isReadOnly && !editing && (
           <div className="flex gap-toolbar">
             <Button id={`${idPrefix}-edit`} type="button" variant="outline" size="sm" disabled={busy} onClick={startEdit}>
-              <Pencil className="mr-1 h-3 w-3" />
+              <Pencil className="h-3 w-3" />
               {t('prepaidBlock.actions.edit', { defaultValue: 'Edit' })}
             </Button>
             <Button id={`${idPrefix}-remove`} type="button" variant="outline" size="sm" disabled={busy} onClick={remove}>
-              <Trash2 className="mr-1 h-3 w-3" />
+              <Trash2 className="h-3 w-3" />
               {t('prepaidBlock.actions.remove', { defaultValue: 'Remove block config' })}
             </Button>
           </div>
@@ -250,7 +250,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
         <Alert variant="warning" id={`${idPrefix}-warnings`}>
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>
-            <ul className="list-disc pl-4">
+            <ul className="list-disc pl-indent">
               {warnings.map((w) => (
                 <li key={`${w.service_id}-${w.other_contract_line_id}`}>
                   {t('prepaidBlock.warnings.coveredServiceOnOtherLine', {
@@ -315,7 +315,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
             <dt className="text-muted-foreground">{isCadenceBlock(config)
                 ? t('prepaidBlock.fields.issueMode', { defaultValue: 'Issue blocks' })
                 : t('prepaidBlock.summary.triggers', { defaultValue: 'Next block is invoiced when' })}</dt>
-            <dd id={`${idPrefix}-config-triggers`} className="flex flex-wrap gap-1 pt-1">
+            <dd id={`${idPrefix}-config-triggers`} className="flex flex-wrap gap-toolbar pt-fact">
               {isCadenceBlock(config) && <Badge variant="default-muted">{t('prepaidBlock.fields.issueModeCadence', { defaultValue: 'Every billing period' })}</Badge>}
               {config.trigger_on_exhaustion && <Badge variant="default-muted">{t('prepaidBlock.summary.onExhaustion', { defaultValue: 'The block runs out' })}</Badge>}
               {config.trigger_threshold_percent != null && (
@@ -342,7 +342,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
         </p>
       )}
 
-      <div id={`${idPrefix}-balance`} className="space-y-1">
+      <div id={`${idPrefix}-balance`} className="space-y-fact">
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">{t('prepaidBlock.balance.label', { defaultValue: 'Active balance' })}</span>
           <span id={`${idPrefix}-balance-value`}>
@@ -440,23 +440,23 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-muted-foreground">
-                <th className="py-1 pr-2 font-normal">{t('prepaidBlock.history.columns.issued', { defaultValue: 'Issued' })}</th>
-                <th className="py-1 pr-2 font-normal">{t('prepaidBlock.history.columns.reason', { defaultValue: 'Reason' })}</th>
-                <th className="py-1 pr-2 font-normal">{t('prepaidBlock.history.columns.status', { defaultValue: 'Status' })}</th>
-                <th className="py-1 pr-2 font-normal">{t('prepaidBlock.history.columns.hours', { defaultValue: 'Remaining' })}</th>
-                <th className="py-1 pr-2 font-normal">{t('prepaidBlock.history.columns.amount', { defaultValue: 'Amount' })}</th>
-                <th className="py-1 font-normal">{t('prepaidBlock.history.columns.invoice', { defaultValue: 'Invoice' })}</th>
+                <th className="py-list-row pr-cell-x font-normal">{t('prepaidBlock.history.columns.issued', { defaultValue: 'Issued' })}</th>
+                <th className="py-list-row pr-cell-x font-normal">{t('prepaidBlock.history.columns.reason', { defaultValue: 'Reason' })}</th>
+                <th className="py-list-row pr-cell-x font-normal">{t('prepaidBlock.history.columns.status', { defaultValue: 'Status' })}</th>
+                <th className="py-list-row pr-cell-x font-normal">{t('prepaidBlock.history.columns.hours', { defaultValue: 'Remaining' })}</th>
+                <th className="py-list-row pr-cell-x font-normal">{t('prepaidBlock.history.columns.amount', { defaultValue: 'Amount' })}</th>
+                <th className="py-list-row font-normal">{t('prepaidBlock.history.columns.invoice', { defaultValue: 'Invoice' })}</th>
               </tr>
             </thead>
             <tbody>
               {summary.history.map((row) => (
                 <tr key={row.block_id} id={`${idPrefix}-history-row-${row.block_id}`}>
-                  <td className="py-1 pr-2">{dateText(row.purchased_at ?? row.created_at)}</td>
-                  <td className="py-1 pr-2">{triggerLabel(row.trigger_kind)}</td>
-                  <td className="py-1 pr-2">{statusLabel(row.status)}</td>
-                  <td className="py-1 pr-2">{hours(row.remaining_minutes)} / {hours(row.total_minutes)}</td>
-                  <td className="py-1 pr-2">{money(Number(row.purchase_amount), row.currency_code)}</td>
-                  <td className="py-1">
+                  <td className="py-list-row pr-cell-x">{dateText(row.purchased_at ?? row.created_at)}</td>
+                  <td className="py-list-row pr-cell-x">{triggerLabel(row.trigger_kind)}</td>
+                  <td className="py-list-row pr-cell-x">{statusLabel(row.status)}</td>
+                  <td className="py-list-row pr-cell-x">{hours(row.remaining_minutes)} / {hours(row.total_minutes)}</td>
+                  <td className="py-list-row pr-cell-x">{money(Number(row.purchase_amount), row.currency_code)}</td>
+                  <td className="py-list-row">
                     {row.invoice_id ? (
                       <Link
                         id={`${idPrefix}-history-invoice-${row.block_id}`}

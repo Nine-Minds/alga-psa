@@ -230,7 +230,7 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
   };
 
   const approvalControls = (
-    <ListToolbarRow className="items-end gap-x-block">
+    <ListToolbarRow className="items-start gap-x-block">
       <div className="space-y-label">
         <div className="text-sm font-medium text-foreground">
           {t('quoteApproval.settings.label', { defaultValue: 'Approval required before sending' })}

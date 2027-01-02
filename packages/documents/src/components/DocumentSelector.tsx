@@ -349,7 +349,7 @@ export default function DocumentSelector({
                                 ) : (
                                     <>
                                         {/* Unified Compact Grid for all document types */}
-                                        <div className="grid grid-cols-3 md:grid-cols-4 gap-block max-h-[60vh] overflow-y-auto p-2">
+                                        <div className="grid grid-cols-3 md:grid-cols-4 gap-block max-h-[60vh] overflow-y-auto p-inset">
                                             {documents.map((document): React.JSX.Element => {
                                                 const isImage = document.mime_type?.startsWith('image/');
                                                 const isVideo = document.mime_type?.startsWith('video/');
@@ -401,7 +401,7 @@ export default function DocumentSelector({
                                                                 ) : (
                                                                     <File className="w-12 h-12 text-[rgb(var(--color-text-400))] mb-head" />
                                                                 )}
-                                                                <p className="text-xs text-[rgb(var(--color-text-500))] text-center px-2">
+                                                                <p className="text-xs text-[rgb(var(--color-text-500))] text-center px-inset-x">
                                                                     {document.mime_type?.split('/')[1]?.toUpperCase() || 'FILE'}
                                                                 </p>
                                                             </div>
@@ -409,13 +409,13 @@ export default function DocumentSelector({
 
                                                         {/* Selected Indicator */}
                                                         {selectedDocuments.has(document.document_id) && (
-                                                            <div className="absolute top-2 right-2 bg-primary-500 text-white rounded-full p-1.5 shadow-lg">
+                                                            <div className="absolute top-2 right-2 bg-primary-500 text-white rounded-full p-fact shadow-lg">
                                                                 <Check className="w-4 h-4" />
                                                             </div>
                                                         )}
 
                                                         {/* Document Name Overlay */}
-                                                        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 via-black/50 to-transparent p-2 pt-block">
+                                                        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 via-black/50 to-transparent p-inset pt-block">
                                                             <p title={document.document_name} className="text-xs text-white font-medium truncate">
                                                                 {document.document_name}
                                                             </p>

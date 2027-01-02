@@ -192,7 +192,7 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
 
         {pullFailed && details.failureCode && (
           <Alert variant="destructive" data-testid="amp-pull-failure">
-            <AlertDescription className="space-y-2">
+            <AlertDescription className="space-y-head">
               <p>{migrationFailureMessage(details.failureCode, t) ?? details.failureCode}</p>
               {progress?.failedFromAddress && (
                 <p>
@@ -279,7 +279,7 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
 
             {overLimit && (
               <Alert variant="destructive" data-testid="amp-pull-over-limit">
-                <AlertDescription className="space-y-1">
+                <AlertDescription className="space-y-fact">
                   {blocking.map((breach, index) => (
                     <p key={`${breach.scope}-${breach.feed ?? index}`}>
                       {breach.scope === 'entity'
@@ -320,7 +320,7 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
 
             {bounded.length > 0 && (
               <Alert variant="warning" data-testid="amp-pull-limit-unknown">
-                <AlertDescription className="space-y-1">
+                <AlertDescription className="space-y-fact">
                   {bounded.map((breach, index) => (
                     <p key={`${breach.scope}-${breach.feed ?? index}`}>
                       {breach.scope === 'entity'

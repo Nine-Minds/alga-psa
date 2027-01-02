@@ -15,6 +15,7 @@ import {
 import { setContractLineBillingProfile } from '@alga-psa/shared/billingClients/billingProfileAssignment';
 import { assertContractLineClientScope } from '@alga-psa/shared/billingClients/contractClientScope';
 import { withProfileCadenceSync } from '@alga-psa/shared/billingClients/billingProfileCadenceSync';
+import { requireReadableProject } from './projectBillingAuthorization';
 
 /**
  * Billing-profile reads and assignment for the billing surfaces (F044, F045).
@@ -127,14 +128,24 @@ export const getProjectBillingProfileId = withAuth(async (
 ): Promise<{ clientId: string | null; billingProfileId: string | null }> => {
   await assertBillingRead(user);
   const { knex } = await createTenantKnex();
-  const row = await tenantDb(knex, tenant)
-    .table('projects')
-    .where({ project_id: projectId })
-    .first('client_id', 'billing_profile_id');
-  return {
-    clientId: (row?.client_id as string | null) ?? null,
-    billingProfileId: (row?.billing_profile_id as string | null) ?? null,
-  };
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    try {
+      await requireReadableProject(trx, tenant, user, projectId, 'Project not found');
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Project not found') {
+        return { clientId: null, billingProfileId: null };
+      }
+      throw error;
+    }
+    const row = await tenantDb(trx, tenant)
+      .table('projects')
+      .where({ project_id: projectId })
+      .first('client_id', 'billing_profile_id');
+    return {
+      clientId: (row?.client_id as string | null) ?? null,
+      billingProfileId: (row?.billing_profile_id as string | null) ?? null,
+    };
+  });
 });
 
 export const assignProjectBillingProfile = withAuth(async (
@@ -145,24 +156,21 @@ export const assignProjectBillingProfile = withAuth(async (
   await assertBillingUpdate(user);
   const { knex } = await createTenantKnex();
   await withTransaction(knex, async (trx: Knex.Transaction) => {
+    const project = await requireReadableProject(trx, tenant, user, input.projectId, 'Project not found');
     const db = tenantDb(trx, tenant);
     if (input.billingProfileId) {
-      const project = await db
-        .table('projects')
-        .where({ project_id: input.projectId })
-        .first('client_id');
       const profile = await db
         .table('client_billing_profiles')
         .where({ billing_profile_id: input.billingProfileId })
         .first('client_id');
-      if (!project || !profile || project.client_id !== profile.client_id) {
+      if (!profile || project.client_id !== profile.client_id) {
         throw new Error('That billing profile belongs to a different client.');
       }
     }
     await db
       .table('projects')
       .where({ project_id: input.projectId })
-      .update({ billing_profile_id: input.billingProfileId, updated_at: knex.fn.now() });
+      .update({ billing_profile_id: input.billingProfileId, updated_at: trx.fn.now() });
   });
   return { success: true };
 });

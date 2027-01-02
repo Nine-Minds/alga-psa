@@ -130,7 +130,7 @@ export function CustomThemeEditor({
                 <button
                   type="button"
                   disabled={disabled}
-                  className={`flex h-control w-full items-center gap-2 rounded-md border px-3 transition-colors ${
+                  className={`flex h-control w-full items-center gap-toolbar rounded-md border px-inset-x transition-colors ${
                     highlight === key
                       ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-50))]'
                       : 'border-[rgb(var(--color-border-400))]'
@@ -154,7 +154,7 @@ export function CustomThemeEditor({
 
       {modeIssues.length > 0 && (
         <div
-          className="rounded-md border border-[rgb(var(--color-status-error))] bg-[rgb(var(--color-alert-destructive-bg))] p-3 text-sm"
+          className="rounded-md border border-[rgb(var(--color-status-error))] bg-[rgb(var(--color-alert-destructive-bg))] p-inset text-sm"
           data-automation-id="custom-theme-contrast-issues"
         >
           <p className="font-medium">
@@ -162,7 +162,7 @@ export function CustomThemeEditor({
               defaultValue: 'These colors are too close together to read. Fix them before saving:',
             })}
           </p>
-          <ul className="mt-1 list-inside list-disc">
+          <ul className="mt-fact list-inside list-disc">
             {modeIssues.map((issue) => (
               <li key={`${issue.mode}-${issue.pair}`}>
                 {t('appearance.custom.contrastIssue', {

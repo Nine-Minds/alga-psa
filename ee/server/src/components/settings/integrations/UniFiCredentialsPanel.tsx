@@ -254,7 +254,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
             <Button
               id={`unifi-key-actions-${item.credentialId}`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               disabled={disabled || isWorking}
             >
               <span className="sr-only">
@@ -312,12 +312,12 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
                 defaultValue: 'Some consoles are visible but none of your keys can access them.',
               })}
             </p>
-            <ul className="mt-1 list-disc pl-5">
+            <ul className="mt-fact list-disc pl-indent">
               {unreachableConsoles.map((console) => (
                 <li key={console.name}>{console.name}</li>
               ))}
             </ul>
-            <p className="mt-1">
+            <p className="mt-fact">
               {t('integrations.rmm.unifi.credentials.unreachableAction', {
                 defaultValue:
                   'If a console belongs to a fabric, add a key created under that fabric. Create it in UniFi Site Manager while that fabric is selected.',
@@ -507,7 +507,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
                   'These mapped sites use this key. They keep their client mapping and assets, but they stop syncing until another key can reach their console.',
               })}
             </p>
-            <ul className="list-disc pl-5">
+            <ul className="list-disc pl-indent">
               {(removing?.sites ?? []).map((site) => (
                 <li key={site}>{site}</li>
               ))}

@@ -185,7 +185,7 @@ export function ProviderCredentialsWorkbench({
               variant="outline"
               onClick={() => router.push('/msp/security-settings?tab=single-sign-on')}
             >
-              <ExternalLink className="mr-2 h-4 w-4" />
+              <ExternalLink className="h-4 w-4" />
               {t('integrations.sso.msp.moved.cta', { defaultValue: 'Open Single sign-on' })}
             </Button>
           }

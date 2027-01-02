@@ -199,10 +199,9 @@ export function XeroCsvClientSyncPanel() {
           onClick={handleExportClients}
           disabled={isExporting || !canExecuteExports}
           variant="outline"
-          className="gap-2"
         >
           {isExporting ? (
-            <LoadingIndicator spinnerProps={{ size: 'sm' }} />
+            <LoadingIndicator spinnerProps={{ size: 'button' }} />
           ) : (
             <Download className="h-4 w-4" />
           )}
@@ -224,7 +223,7 @@ export function XeroCsvClientSyncPanel() {
         {/* Import Options */}
         {importStep === 'idle' && (
           <div className="space-y-field">
-            <SettingsRow className="gap-x-6">
+            <SettingsRow className="gap-x-block">
               <Checkbox
                 id="update-existing"
                 checked={importOptions.updateExistingClients}
@@ -280,7 +279,6 @@ export function XeroCsvClientSyncPanel() {
                 id="xero-csv-client-sync-select-file-button"
                 onClick={() => fileInputRef.current?.click()}
                 variant="outline"
-                className="gap-2"
                 disabled={!canExecuteExports}
               >
                 <Upload className="h-4 w-4" />
@@ -292,7 +290,7 @@ export function XeroCsvClientSyncPanel() {
 
         {/* Uploading State */}
         {importStep === 'uploading' && (
-          <div className="flex items-center gap-3 p-4 bg-muted/40 rounded-lg">
+          <div className="flex items-center gap-toolbar p-tile bg-muted/40 rounded-lg">
             <LoadingIndicator spinnerProps={{ size: 'sm' }} />
             <span className="text-sm text-muted-foreground">
               {t('integrations.xero.csv.clientSync.processing', { defaultValue: 'Processing {{filename}}...', filename: csvFilename ?? '' })}
@@ -302,22 +300,22 @@ export function XeroCsvClientSyncPanel() {
 
         {/* Preview State */}
         {importStep === 'preview' && previewResult && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 p-3 bg-muted/40 rounded-lg">
+          <div className="space-y-block">
+            <div className="flex items-center gap-toolbar p-inset bg-muted/40 rounded-lg">
               <FileUp className="h-5 w-5 text-muted-foreground" />
               <span className="text-sm font-medium">{csvFilename}</span>
             </div>
 
-            <div className="grid grid-cols-3 gap-4 text-center">
-              <div className="p-3 bg-success/10 rounded-lg">
+            <div className="grid grid-cols-3 gap-block text-center">
+              <div className="p-inset bg-success/10 rounded-lg">
                 <div className="text-2xl font-bold text-success">{previewResult.toUpdate}</div>
                 <div className="text-xs text-success/80">{t('integrations.xero.csv.clientSync.preview.toUpdate', { defaultValue: 'To update' })}</div>
               </div>
-              <div className="p-3 bg-primary/10 rounded-lg">
+              <div className="p-inset bg-primary/10 rounded-lg">
                 <div className="text-2xl font-bold text-primary">{previewResult.toCreate}</div>
                 <div className="text-xs text-primary/80">{t('integrations.xero.csv.clientSync.preview.toCreate', { defaultValue: 'To create' })}</div>
               </div>
-              <div className="p-3 bg-muted rounded-lg">
+              <div className="p-inset bg-muted rounded-lg">
                 <div className="text-2xl font-bold text-muted-foreground">{previewResult.toSkip}</div>
                 <div className="text-xs text-muted-foreground">{t('integrations.xero.csv.clientSync.preview.toSkip', { defaultValue: 'To skip' })}</div>
               </div>
@@ -328,7 +326,7 @@ export function XeroCsvClientSyncPanel() {
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>{t('integrations.xero.csv.clientSync.preview.warnings', { defaultValue: 'Warnings' })}</AlertTitle>
                 <AlertDescription>
-                  <ul className="list-disc pl-4 mt-1 text-sm">
+                  <ul className="list-disc pl-indent mt-fact text-sm">
                     {previewResult.warnings.slice(0, 5).map((warning, i) => (
                       <li key={i}>{warning}</li>
                     ))}
@@ -347,18 +345,18 @@ export function XeroCsvClientSyncPanel() {
                   <table className="w-full text-sm">
                     <thead className="bg-muted/50 sticky top-0">
                       <tr>
-                        <th className="px-3 py-2 text-left font-medium">{t('integrations.xero.csv.clientSync.preview.columns.contactName', { defaultValue: 'Contact name' })}</th>
-                        <th className="px-3 py-2 text-left font-medium">{t('integrations.xero.csv.clientSync.preview.columns.email', { defaultValue: 'Email' })}</th>
-                        <th className="px-3 py-2 text-left font-medium">{t('integrations.xero.csv.clientSync.preview.columns.action', { defaultValue: 'Action' })}</th>
-                        <th className="px-3 py-2 text-left font-medium">{t('integrations.xero.csv.clientSync.preview.columns.matchedClient', { defaultValue: 'Matched client' })}</th>
+                        <th className="px-cell-x py-list-row text-left font-medium">{t('integrations.xero.csv.clientSync.preview.columns.contactName', { defaultValue: 'Contact name' })}</th>
+                        <th className="px-cell-x py-list-row text-left font-medium">{t('integrations.xero.csv.clientSync.preview.columns.email', { defaultValue: 'Email' })}</th>
+                        <th className="px-cell-x py-list-row text-left font-medium">{t('integrations.xero.csv.clientSync.preview.columns.action', { defaultValue: 'Action' })}</th>
+                        <th className="px-cell-x py-list-row text-left font-medium">{t('integrations.xero.csv.clientSync.preview.columns.matchedClient', { defaultValue: 'Matched client' })}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
                       {previewResult.rows.slice(0, 20).map((row) => (
                         <tr key={row.rowIndex} className="hover:bg-muted/30">
-                          <td className="px-3 py-2">{row.contactName}</td>
-                          <td className="px-3 py-2 text-muted-foreground">{row.email || '-'}</td>
-                          <td className="px-3 py-2">
+                          <td className="px-cell-x py-list-row">{row.contactName}</td>
+                          <td className="px-cell-x py-list-row text-muted-foreground">{row.email || '-'}</td>
+                          <td className="px-cell-x py-list-row">
                             <Badge
                               variant={
                                 row.action === 'create'
@@ -372,7 +370,7 @@ export function XeroCsvClientSyncPanel() {
                               {row.action}
                             </Badge>
                           </td>
-                          <td className="px-3 py-2 text-muted-foreground">
+                          <td className="px-cell-x py-list-row text-muted-foreground">
                             {row.matchedClientName || row.skipReason || '-'}
                           </td>
                         </tr>
@@ -381,7 +379,7 @@ export function XeroCsvClientSyncPanel() {
                   </table>
                 </div>
                 {previewResult.rows.length > 20 && (
-                  <div className="px-3 py-2 bg-muted/30 text-xs text-muted-foreground text-center">
+                  <div className="p-inset bg-muted/30 text-xs text-muted-foreground text-center">
                     {t('integrations.xero.csv.clientSync.preview.showing20of', { defaultValue: 'Showing 20 of {{count}} rows', count: previewResult.rows.length })}
                   </div>
                 )}
@@ -401,7 +399,7 @@ export function XeroCsvClientSyncPanel() {
 
         {/* Importing State */}
         {importStep === 'importing' && (
-          <div className="flex items-center gap-3 p-4 bg-muted/40 rounded-lg">
+          <div className="flex items-center gap-toolbar p-tile bg-muted/40 rounded-lg">
             <LoadingIndicator spinnerProps={{ size: 'sm' }} />
             <span className="text-sm text-muted-foreground">{t('integrations.xero.csv.clientSync.importing', { defaultValue: 'Importing contacts...' })}</span>
           </div>
@@ -409,7 +407,7 @@ export function XeroCsvClientSyncPanel() {
 
         {/* Complete State */}
         {importStep === 'complete' && importResult && (
-          <div className="space-y-4">
+          <div className="space-y-block">
             <Alert variant="success">
               <CheckCircle2 className="h-4 w-4" />
               <AlertTitle>{t('integrations.xero.csv.clientSync.importCompleteTitle', { defaultValue: 'Import complete' })}</AlertTitle>
@@ -418,20 +416,20 @@ export function XeroCsvClientSyncPanel() {
               </AlertDescription>
             </Alert>
 
-            <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
-              <div className="p-3 bg-success/10 rounded-lg">
+            <div className="grid grid-cols-2 gap-block text-center sm:grid-cols-4">
+              <div className="p-inset bg-success/10 rounded-lg">
                 <div className="text-xl font-bold text-success">{importResult.updated}</div>
                 <div className="text-xs text-success/80">{t('integrations.xero.csv.clientSync.result.updated', { defaultValue: 'Updated' })}</div>
               </div>
-              <div className="p-3 bg-primary/10 rounded-lg">
+              <div className="p-inset bg-primary/10 rounded-lg">
                 <div className="text-xl font-bold text-primary">{importResult.created}</div>
                 <div className="text-xs text-primary/80">{t('integrations.xero.csv.clientSync.result.created', { defaultValue: 'Created' })}</div>
               </div>
-              <div className="p-3 bg-muted rounded-lg">
+              <div className="p-inset bg-muted rounded-lg">
                 <div className="text-xl font-bold text-muted-foreground">{importResult.skipped}</div>
                 <div className="text-xs text-muted-foreground">{t('integrations.xero.csv.clientSync.result.skipped', { defaultValue: 'Skipped' })}</div>
               </div>
-              <div className="p-3 bg-purple-500/10 rounded-lg dark:bg-purple-400/10">
+              <div className="p-inset bg-purple-500/10 rounded-lg dark:bg-purple-400/10">
                 <div className="text-xl font-bold text-purple-700 dark:text-purple-400">{importResult.mappingsCreated}</div>
                 <div className="text-xs text-purple-600 dark:text-purple-400/80">{t('integrations.xero.csv.clientSync.result.mappings', { defaultValue: 'Mappings' })}</div>
               </div>
@@ -442,7 +440,7 @@ export function XeroCsvClientSyncPanel() {
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>{t('integrations.xero.csv.clientSync.errorsTitle', { defaultValue: 'Errors ({{count}})', count: importResult.errors.length })}</AlertTitle>
                 <AlertDescription>
-                  <ul className="list-disc pl-4 mt-1 text-sm">
+                  <ul className="list-disc pl-indent mt-fact text-sm">
                     {importResult.errors.slice(0, 5).map((err, i) => (
                       <li key={i}>
                         {t('integrations.xero.csv.clientSync.errorRow', { defaultValue: 'Row {{row}}: {{name}} - {{error}}', row: err.rowIndex, name: err.contactName, error: err.error })}
@@ -464,7 +462,7 @@ export function XeroCsvClientSyncPanel() {
       </SettingsPart>
 
       <SettingsPart title={t('integrations.xero.csv.clientSync.workflowTitle', { defaultValue: 'Client sync workflow' })}>
-        <ol className="list-decimal pl-5 text-sm text-muted-foreground space-y-1">
+        <ol className="list-decimal pl-indent text-sm text-muted-foreground space-y-fact">
           <li>{t('integrations.xero.csv.clientSync.workflow.s1', { defaultValue: 'Export clients from Alga to Xero Contacts CSV' })}</li>
           <li>{t('integrations.xero.csv.clientSync.workflow.s2', { defaultValue: 'Import the CSV into Xero (Contacts → Import)' })}</li>
           <li>{t('integrations.xero.csv.clientSync.workflow.s3', { defaultValue: 'After changes in Xero, export contacts from Xero' })}</li>

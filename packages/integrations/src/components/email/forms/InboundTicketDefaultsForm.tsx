@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -703,7 +704,7 @@ export function InboundTicketDefaultsForm({
         <Button id="submit-button" type="submit" disabled={loading}>
           {loading ? (
             <>
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+              <Spinner size="button" variant="inverted" />
               {defaults
                 ? t('inboundDefaultsForm.actions.updating', {
                   defaultValue: 'Updating...',

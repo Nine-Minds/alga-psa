@@ -226,7 +226,7 @@ export function AlgaPayBillingProfileAutopay({
   return (
     <>
       <Card className="mt-block border-border">
-        <CardHeader className="pb-2">
+        <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-toolbar">
             <CardTitle className="flex items-center gap-toolbar text-base">
               <ShieldCheck className="h-4 w-4 text-primary" />
@@ -346,7 +346,7 @@ export function AlgaPayBillingProfileAutopay({
                 disabled={busy}
                 onClick={() => void handleCopyHostedLink()}
               >
-                <Copy className="mr-toolbar h-4 w-4" />
+                <Copy className="h-4 w-4" />
                 {t('clientAlgaPayAutopay.actions.copyHostedLink', {
                   defaultValue: 'Copy hosted setup link',
                 })}
@@ -358,7 +358,7 @@ export function AlgaPayBillingProfileAutopay({
               disabled={busy}
               onClick={() => void handleSavePolicy()}
             >
-              <Save className="mr-toolbar h-4 w-4" />
+              <Save className="h-4 w-4" />
               {t('clientAlgaPayAutopay.actions.savePolicy', {
                 defaultValue: 'Save policy',
               })}
@@ -370,7 +370,7 @@ export function AlgaPayBillingProfileAutopay({
                 disabled={busy}
                 onClick={() => setRevokeDialogOpen(true)}
               >
-                <Ban className="mr-toolbar h-4 w-4" />
+                <Ban className="h-4 w-4" />
                 {t('clientAlgaPayAutopay.actions.revokeConsent', {
                   defaultValue: 'Revoke consent',
                 })}
@@ -416,7 +416,7 @@ export function AlgaPayBillingProfileAutopay({
               id={`msp-algapay-setup-open-${billingProfileId}`}
               onClick={() => window.open(setupUrl, '_blank', 'noopener,noreferrer')}
             >
-              <ExternalLink className="mr-toolbar h-4 w-4" />
+              <ExternalLink className="h-4 w-4" />
               {t('clientAlgaPayAutopay.setupDialog.open', { defaultValue: 'Open link' })}
             </Button>
           )}

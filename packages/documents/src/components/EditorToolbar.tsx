@@ -45,7 +45,7 @@ function ToolbarButton({
       id={id}
       type="button"
       onClick={onClick}
-      className={`p-1.5 rounded transition-colors ${
+      className={`p-fact rounded transition-colors ${
         isActive
           ? 'bg-[rgb(var(--color-text-500)/0.18)] text-[rgb(var(--color-text-900))]'
           : 'text-[rgb(var(--color-text-500))] hover:bg-[rgb(var(--color-text-500)/0.08)]'
@@ -121,7 +121,7 @@ export function EditorToolbar({ editor, onUploadImage, onUploadError }: EditorTo
   return (
     <BubbleMenu
       editor={editor}
-      className="flex items-center gap-0.5 p-1 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] shadow-md"
+      className="flex items-center gap-toolbar p-fact rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] shadow-md"
     >
       {/* Inline style buttons */}
       <ToolbarButton
@@ -161,7 +161,7 @@ export function EditorToolbar({ editor, onUploadImage, onUploadError }: EditorTo
       />
 
       {/* Separator */}
-      <div className="w-px h-5 bg-[rgb(var(--color-border-200))] mx-0.5" />
+      <div className="w-px h-5 bg-[rgb(var(--color-border-200))] mx-fact" />
 
       {/* Block type buttons */}
       <ToolbarButton
@@ -201,7 +201,7 @@ export function EditorToolbar({ editor, onUploadImage, onUploadError }: EditorTo
       />
 
       {/* Separator */}
-      <div className="w-px h-5 bg-[rgb(var(--color-border-200))] mx-0.5" />
+      <div className="w-px h-5 bg-[rgb(var(--color-border-200))] mx-fact" />
 
       {/* Link button */}
       <ToolbarButton

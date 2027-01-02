@@ -441,12 +441,12 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                 className="flex-shrink-0 ml-auto"
               >
                 {applyingTemplateId ? (
-                  <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                  <ClipboardList className="w-3.5 h-3.5 mr-1" />
+                  <ClipboardList className="w-3.5 h-3.5" />
                 )}
                 {t('checklist.applyTemplate', 'Apply template')}
-                <ChevronDown className="w-3 h-3 ml-1" />
+                <ChevronDown className="w-3 h-3" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="max-w-xs">
@@ -468,7 +468,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                   >
                     <span className="truncate">{template.name}</span>
                     {template.items && template.items.length > 0 ? (
-                      <span className="ml-2 text-xs text-[rgb(var(--color-text-400))]">
+                      <span className="ml-toolbar text-xs text-[rgb(var(--color-text-400))]">
                         {template.items.length}
                       </span>
                     ) : null}
@@ -514,7 +514,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
               return (
                 <div
                   key={itemKey}
-                  className="group flex items-start gap-toolbar px-2 py-1.5 rounded-md hover:bg-[rgb(var(--color-border-50))] transition-colors"
+                  className="group flex items-start gap-toolbar p-inset rounded-md hover:bg-[rgb(var(--color-border-50))] transition-colors"
                 >
                   <Checkbox
                     id={`${id}-item-${itemKey}-checkbox`}
@@ -522,7 +522,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                     disabled={disabled}
                     onChange={(event) => void handleToggleCompleted(itemKey, event.target.checked)}
                     size="sm"
-                    containerClassName="mt-1"
+                    containerClassName="mt-fact"
                     skipRegistration
                   />
                   <div className="flex-1 min-w-0">
@@ -543,7 +543,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                             cancelEditing();
                           }
                         }}
-                        className="h-7 text-sm"
+                        size="sm" className="text-sm"
                         containerClassName="mb-0"
                       />
                     ) : (
@@ -553,7 +553,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                         disabled={disabled}
                         onClick={() => startEditing(item)}
                         title={t('checklist.clickToRename', 'Click to rename')}
-                        className="flex items-center gap-1.5 flex-wrap text-left w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-sm"
+                        className="flex items-center gap-toolbar flex-wrap text-left w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-sm"
                       >
                         <span
                           className={`text-sm ${
@@ -576,7 +576,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                     ) : null}
                     {/* Accountability: permanently shows who checked the item, and when. */}
                     {item.completed && item.completed_at ? (
-                      <p className="mt-0.5 flex items-center gap-1 text-xs text-[rgb(var(--color-text-500))]">
+                      <p className="mt-title flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
                         <CheckCircle2 className="w-3.5 h-3.5 text-green-600 flex-shrink-0" />
                         {item.completed_by_name ? (
                           <span className="font-medium text-[rgb(var(--color-text-700))]">
@@ -587,12 +587,12 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                       </p>
                     ) : null}
                   </div>
-                  <div className="flex items-center gap-0.5 flex-shrink-0">
+                  <div className="flex items-center gap-toolbar flex-shrink-0">
                     <Button
                       id={`${id}-item-${itemKey}-move-up-btn`}
                       type="button"
                       variant="ghost"
-                      size="icon"
+                      size="icon-bare"
                       disabled={disabled || isReordering || index === 0}
                       onClick={() => void handleMoveItem(index, -1)}
                       aria-label={t('checklist.moveUp', 'Move up')}
@@ -605,7 +605,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                       id={`${id}-item-${itemKey}-move-down-btn`}
                       type="button"
                       variant="ghost"
-                      size="icon"
+                      size="icon-bare"
                       disabled={disabled || isReordering || index === items.length - 1}
                       onClick={() => void handleMoveItem(index, 1)}
                       aria-label={t('checklist.moveDown', 'Move down')}
@@ -620,7 +620,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                           id={`${id}-item-${itemKey}-menu-btn`}
                           type="button"
                           variant="ghost"
-                          size="icon"
+                          size="icon-bare"
                           disabled={disabled}
                           aria-label={t('checklist.itemMenu', 'Checklist item menu')}
                           title={t('checklist.itemMenu', 'Checklist item menu')}

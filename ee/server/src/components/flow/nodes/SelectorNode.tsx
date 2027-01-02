@@ -35,11 +35,11 @@ const SelectorNode = memo(({ data, id }: NodeProps<SelectorNodeData>) => {
   }, [id, data.inputs, setNodes]);
 
   return (
-    <div className="px-tile-x py-2 shadow-md rounded-md bg-[#2a2a3c] border-2 border-[#4a4a5e] text-white">
+    <div className="px-tile-x py-list-row shadow-md rounded-md bg-[#2a2a3c] border-2 border-[#4a4a5e] text-white">
       {isSelected && <DeleteButton nodeId={id} />}
       <div className="flex justify-between items-center mb-head">
         <div className="rounded-full w-3 h-3 bg-[#00ffff]" />
-        <div className="ml-2">
+        <div className="ml-toolbar">
           {/* i18n-literal: unused screen */}
           <div className="text-lg font-bold">Selector: {data.label}</div>
         </div>
@@ -60,13 +60,13 @@ const SelectorNode = memo(({ data, id }: NodeProps<SelectorNodeData>) => {
 
       <button
         onClick={addInput}
-        className="mt-2 px-2 py-1 bg-[#00ffff] text-[#2a2a3c] rounded"
+        className="mt-head px-inset-x py-fact bg-[#00ffff] text-[#2a2a3c] rounded"
       >
         {/* i18n-literal: unused screen */}
         Add Input
       </button>
 
-      <div className="mt-2 relative">
+      <div className="mt-head relative">
         <label className="block text-sm font-medium text-gray-300">{t('flow.nodes.selector.defaultInput')}</label>
         <input
           type="text"

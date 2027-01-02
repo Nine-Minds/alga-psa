@@ -6462,6 +6462,17 @@
   },
   {
     "edition": "CE",
+    "route_path": "/api/v1/projects/by-external-link",
+    "methods": [
+      "GET"
+    ],
+    "route_file": "server/src/app/api/v1/projects/by-external-link/route.ts",
+    "controller": "ApiProjectExternalLinkController",
+    "controller_import": "server/src/lib/api/controllers/ApiProjectExternalLinkController",
+    "controller_file": "server/src/lib/api/controllers/ApiProjectExternalLinkController.ts"
+  },
+  {
+    "edition": "CE",
     "route_path": "/api/v1/projects/export",
     "methods": [
       "GET"
@@ -6492,6 +6503,17 @@
     "controller": "ApiProjectController",
     "controller_import": "@/lib/api/controllers/ApiProjectController",
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/projects/tasks/by-external-link",
+    "methods": [
+      "GET"
+    ],
+    "route_file": "server/src/app/api/v1/projects/tasks/by-external-link/route.ts",
+    "controller": "ApiProjectExternalLinkController",
+    "controller_import": "server/src/lib/api/controllers/ApiProjectExternalLinkController",
+    "controller_file": "server/src/lib/api/controllers/ApiProjectExternalLinkController.ts"
   },
   {
     "edition": "CE",
@@ -6567,6 +6589,30 @@
   },
   {
     "edition": "CE",
+    "route_path": "/api/v1/projects/tasks/{taskId}/external-links",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "route_file": "server/src/app/api/v1/projects/tasks/[taskId]/external-links/route.ts",
+    "controller": "ApiProjectExternalLinkController",
+    "controller_import": "server/src/lib/api/controllers/ApiProjectExternalLinkController",
+    "controller_file": "server/src/lib/api/controllers/ApiProjectExternalLinkController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/projects/tasks/{taskId}/external-links/{linkId}",
+    "methods": [
+      "DELETE",
+      "PATCH"
+    ],
+    "route_file": "server/src/app/api/v1/projects/tasks/[taskId]/external-links/[linkId]/route.ts",
+    "controller": "ApiProjectExternalLinkController",
+    "controller_import": "server/src/lib/api/controllers/ApiProjectExternalLinkController",
+    "controller_file": "server/src/lib/api/controllers/ApiProjectExternalLinkController.ts"
+  },
+  {
+    "edition": "CE",
     "route_path": "/api/v1/projects/{id}",
     "methods": [
       "DELETE",
@@ -6577,6 +6623,30 @@
     "controller": "ApiProjectController",
     "controller_import": "@/lib/api/controllers/ApiProjectController",
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/projects/{id}/external-links",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "route_file": "server/src/app/api/v1/projects/[id]/external-links/route.ts",
+    "controller": "ApiProjectExternalLinkController",
+    "controller_import": "server/src/lib/api/controllers/ApiProjectExternalLinkController",
+    "controller_file": "server/src/lib/api/controllers/ApiProjectExternalLinkController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/projects/{id}/external-links/{linkId}",
+    "methods": [
+      "DELETE",
+      "PATCH"
+    ],
+    "route_file": "server/src/app/api/v1/projects/[id]/external-links/[linkId]/route.ts",
+    "controller": "ApiProjectExternalLinkController",
+    "controller_import": "server/src/lib/api/controllers/ApiProjectExternalLinkController",
+    "controller_file": "server/src/lib/api/controllers/ApiProjectExternalLinkController.ts"
   },
   {
     "edition": "CE",

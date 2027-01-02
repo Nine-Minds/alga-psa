@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Spinner from '../Spinner';
 import { User, Calendar, Tag, Link, ListChecks, Paperclip } from 'lucide-react';
 import { useTranslation } from '../../lib/i18n/client';
 
@@ -164,7 +165,7 @@ const TaskFormSkeleton = ({
         {/* Loading indicator */}
         <div className="flex items-center justify-center py-4">
           <div className="text-center">
-            <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-[rgb(var(--color-primary-600))] mb-2"></div>
+            <Spinner size="xs" className="mb-head" />
             <p className="text-gray-500 text-sm">{t('skeletons.taskForm.loading')}</p>
           </div>
         </div>

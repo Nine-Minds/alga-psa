@@ -1046,7 +1046,8 @@
         "invoice_finalized": "Sfinalizowana",
         "invoice_unfinalized": "Otwarta ponownie",
         "invoice_deleted": "Usunięta",
-        "invoice_tax_refreshed_external": "Zaktualizowano podatek"
+        "invoice_tax_refreshed_external": "Zaktualizowano podatek",
+        "invoice_auto_finalize_refused": "Nie zatwierdzono automatycznie"
       },
       "change": "{{from}} → {{to}}",
       "none": "brak",
