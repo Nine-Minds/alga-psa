@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import type { IClient, IContact, ISlaPolicy, ITag, SurveyClientSatisfactionSummary } from '@alga-psa/types';
+import type { ClientQuickViewContactOption, IClient, IClientLocation, ClientLocationView, IContact, ISlaPolicy, ITag, SurveyClientSatisfactionSummary } from '@alga-psa/types';
+import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { IUser } from '@shared/interfaces/user.interfaces';
 import { TagManager } from '@alga-psa/tags/components';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
@@ -22,6 +23,7 @@ import { FormFieldComponent } from '@alga-psa/ui/ui-reflection/types';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { isClientQuickViewFieldHidden, isClientTagFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
 import { clientSinceInputValue } from '../../lib/clientSince';
 import { ClientLanguagePreference } from './ClientLanguagePreference';
 import ClientDefaultContactGroupField from './contact-groups/ClientDefaultContactGroupField';
@@ -33,13 +35,14 @@ const QuickAddContact = dynamic(() => import('../contacts/QuickAddContact'));
 
 const SwitchDetailItem: React.FC<{
   value: boolean;
+  disabled?: boolean;
   onEdit: (value: boolean) => void;
   automationId?: string;
   statusLabel: string;
   helperLabel: string;
   activeLabel: string;
   inactiveLabel: string;
-}> = ({ value, onEdit, automationId, statusLabel, helperLabel, activeLabel, inactiveLabel }) => {
+}> = ({ value, disabled, onEdit, automationId, statusLabel, helperLabel, activeLabel, inactiveLabel }) => {
   const { automationIdProps } = useAutomationIdAndRegister<FormFieldComponent>({
     id: automationId,
     type: 'formField',
@@ -60,6 +63,7 @@ const SwitchDetailItem: React.FC<{
           {value ? activeLabel : inactiveLabel}
         </span>
         <Switch
+          disabled={disabled}
           checked={value}
           onCheckedChange={onEdit}
           className="data-[state=checked]:bg-primary-500"
@@ -70,6 +74,7 @@ const SwitchDetailItem: React.FC<{
 };
 
 const TextDetailItem: React.FC<{
+  disabled?: boolean;
   label: string;
   value: string;
   onEdit: (value: string) => void;
@@ -78,7 +83,7 @@ const TextDetailItem: React.FC<{
   /** Structural error blocks; the warnings it also returns never do. */
   validateField?: (value: string) => FieldValidation;
   warnings?: string[];
-}> = ({ label, value, onEdit, automationId, validate, validateField, warnings: externalWarnings }) => {
+}> = ({ disabled, label, value, onEdit, automationId, validate, validateField, warnings: externalWarnings }) => {
   const [localValue, setLocalValue] = useState(value);
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -123,6 +128,7 @@ const TextDetailItem: React.FC<{
       <Input
         id={automationId ? `${automationId}-input` : undefined}
         type="text"
+        disabled={disabled}
         value={localValue}
         onChange={(e) => {
           setLocalValue(e.target.value);
@@ -170,12 +176,15 @@ const FieldContainer: React.FC<{
 
 export interface ClientDetailsTabContentProps {
   id: string;
+  /** Enforce quick-view capabilities when this shared content is hosted by a secure drawer. */
+  enforceQuickViewAccess?: boolean;
   editedClient: IClient;
   tags: ITag[];
   internalUsers: IUser[];
   isLoadingUsers: boolean;
-  clientActiveContacts: IContact[];
-  setDefaultContactOptions: React.Dispatch<React.SetStateAction<IContact[]>>;
+  clientActiveContacts: ClientQuickViewContactOption[];
+  quickViewDefaultContactId?: string;
+  setDefaultContactOptions?: React.Dispatch<React.SetStateAction<IContact[]>>;
   fieldErrors: Record<string, string>;
   /** Plausibility warnings; rendered beneath fields and never gating the save. */
   fieldWarnings?: Record<string, string[]>;
@@ -184,6 +193,12 @@ export interface ClientDetailsTabContentProps {
   isLoadingSlaPolicies: boolean;
   isInDrawer: boolean;
   locationsRefreshKey: number;
+  sourceProjectId?: string;
+  loadQuickViewLocations?: () => Promise<ClientLocationView[] | null>;
+  updateQuickViewLocation?: (
+    locationId: string,
+    patch: Partial<Omit<IClientLocation, 'location_id' | 'tenant' | 'client_id' | 'created_at'>>,
+  ) => Promise<void | ActionMessageError | ActionPermissionError>;
   surveySummary: SurveyClientSatisfactionSummary | null;
   isAlgaDeskMode?: boolean;
   inboundDestinationOptions: SelectOption[];
@@ -200,12 +215,13 @@ export interface ClientDetailsTabContentProps {
   isSaving: boolean;
   onFieldChange: (field: string, value: string | boolean | null) => void | Promise<void>;
   onDefaultContactChange: (contactId: string) => void;
+  onQuickViewContactAdded?: (contactId: string) => Promise<void>;
   onAddInboundDomain: () => void | Promise<void>;
   onRemoveInboundDomain: (domainId: string) => void | Promise<void>;
   onToggleInboundDomainAutoCreate: (domainId: string, enabled: boolean) => void | Promise<void>;
   onAddClientNameAlias: () => void | Promise<void>;
   onRemoveClientNameAlias: (aliasId: string) => void | Promise<void>;
-  onTagsChange: (updatedTags: ITag[]) => void;
+  onTagsChange?: (updatedTags: ITag[]) => void;
   onManageLocations: () => void;
   onSave: () => void | Promise<void>;
   contactGroupsRevision?: number;
@@ -217,11 +233,13 @@ export interface ClientDetailsTabContentProps {
 
 export function ClientDetailsTabContent({
   id,
+  enforceQuickViewAccess = false,
   editedClient,
   tags,
   internalUsers,
   isLoadingUsers,
   clientActiveContacts,
+  quickViewDefaultContactId,
   setDefaultContactOptions,
   fieldErrors,
   fieldWarnings,
@@ -230,6 +248,9 @@ export function ClientDetailsTabContent({
   isLoadingSlaPolicies,
   isInDrawer,
   locationsRefreshKey,
+  sourceProjectId,
+  loadQuickViewLocations,
+  updateQuickViewLocation,
   surveySummary,
   isAlgaDeskMode = false,
   inboundDestinationOptions,
@@ -246,6 +267,7 @@ export function ClientDetailsTabContent({
   isSaving,
   onFieldChange,
   onDefaultContactChange,
+  onQuickViewContactAdded,
   onAddInboundDomain,
   onRemoveInboundDomain,
   onToggleInboundDomainAutoCreate,
@@ -264,16 +286,30 @@ export function ClientDetailsTabContent({
   const [hasOpenedQuickAddContact, setHasOpenedQuickAddContact] = useState(false);
   if (isQuickAddContactOpen && !hasOpenedQuickAddContact) setHasOpenedQuickAddContact(true);
   const { t } = useTranslation('msp/clients');
+  const loadContactEditorLocations = React.useCallback((clientId: string) => {
+    if (clientId !== editedClient.client_id || !loadQuickViewLocations) return Promise.resolve([]);
+    return loadQuickViewLocations();
+  }, [editedClient.client_id, loadQuickViewLocations]);
+  const quickViewCanUpdate = !enforceQuickViewAccess || editedClient.quickViewAccess?.canUpdate === true;
+  const readFields = editedClient.quickViewAccess?.redactedFields ?? [];
+  const showTags = !enforceQuickViewAccess || Boolean(editedClient.quickViewAccess && !isClientTagFieldHidden(readFields));
+  const writeFields = enforceQuickViewAccess ? editedClient.quickViewAccess?.writeRestrictedFields ?? [] : [];
+  const isFieldDisabled = (field: string) => isClientQuickViewFieldHidden(readFields, field)
+    || isClientQuickViewFieldHidden(writeFields, field);
+  const isDefaultContactDisabled = isFieldDisabled('properties.primary_contact_id')
+    || isFieldDisabled('properties.primary_contact_name');
+
 
   return (
     <div className="space-y-field">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
-        <div className="space-y-field">
+        <fieldset disabled={!quickViewCanUpdate || (enforceQuickViewAccess && isSaving)} className="space-y-field min-w-0">
           <TextDetailItem
             label={t('clientDetails.clientName', { defaultValue: 'Client name' })}
             value={editedClient.client_name}
             onEdit={(value) => onFieldChange('client_name', value)}
             automationId="client-name-field"
+            disabled={isFieldDisabled('client_name')}
             validateField={validateClientNameField}
             warnings={fieldWarnings?.client_name}
           />
@@ -293,7 +329,7 @@ export function ClientDetailsTabContent({
               onValueChange={(value) => onFieldChange('account_manager_id', value)}
               users={internalUsers}
               getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-              disabled={isLoadingUsers}
+              disabled={isLoadingUsers || isFieldDisabled('account_manager_id')}
               placeholder={isLoadingUsers
                 ? t('clientDetails.loadingUsers', { defaultValue: 'Loading users...' })
                 : t('quickAddClient.selectAccountManager', { defaultValue: 'Select account manager' })}
@@ -304,7 +340,7 @@ export function ClientDetailsTabContent({
           <FieldContainer
             label={t('clientDetails.defaultContact', { defaultValue: 'Default contact' })}
             fieldType="select"
-            value={editedClient.properties?.primary_contact_id || ''}
+            value={editedClient.properties?.primary_contact_id ?? quickViewDefaultContactId ?? ''}
             helperText={t('clientDetails.defaultContactMatchHelp', { defaultValue: 'Used when inbound email sender is not a known contact but matches this client by configured inbound email domain.' })}
             automationId="default-contact-field"
           >
@@ -314,21 +350,28 @@ export function ClientDetailsTabContent({
             <ContactPicker
               id="client-default-contact-select"
               contacts={clientActiveContacts}
-              value={editedClient.properties?.primary_contact_id || ''}
+              value={editedClient.properties?.primary_contact_id ?? quickViewDefaultContactId ?? ''}
               onValueChange={onDefaultContactChange}
-              clientId={editedClient.client_id}
+              disabled={isDefaultContactDisabled}
+              clientId={enforceQuickViewAccess ? undefined : editedClient.client_id}
               label={t('clientDetails.defaultContact', { defaultValue: 'Default contact' })}
               placeholder={clientActiveContacts.length
                 ? t('clientDetails.selectDefaultContact', { defaultValue: 'Select default contact' })
                 : t('clientDetails.noActiveContacts', { defaultValue: 'No active contacts' })}
-              onAddNew={() => setIsQuickAddContactOpen(true)}
+              onAddNew={isDefaultContactDisabled || (enforceQuickViewAccess && (!onQuickViewContactAdded || !loadQuickViewLocations))
+                ? undefined : () => setIsQuickAddContactOpen(true)}
             />
             {hasOpenedQuickAddContact && (
             <QuickAddContact
               isOpen={isQuickAddContactOpen}
               onClose={() => setIsQuickAddContactOpen(false)}
               onContactAdded={(newContact) => {
-                setDefaultContactOptions((prevContacts) => {
+                if (enforceQuickViewAccess) {
+                  void onQuickViewContactAdded?.(newContact.contact_name_id);
+                  setIsQuickAddContactOpen(false);
+                  return;
+                }
+                setDefaultContactOptions?.((prevContacts) => {
                   const existingIndex = prevContacts.findIndex((contact) => contact.contact_name_id === newContact.contact_name_id);
                   if (existingIndex >= 0) {
                     const nextContacts = [...prevContacts];
@@ -341,6 +384,7 @@ export function ClientDetailsTabContent({
                 setIsQuickAddContactOpen(false);
               }}
               selectedClientId={editedClient.client_id}
+              loadClientLocations={loadQuickViewLocations && loadContactEditorLocations}
             />
             )}
           </FieldContainer>
@@ -375,7 +419,7 @@ export function ClientDetailsTabContent({
                   ? t('clientDetails.loadingDestinations', { defaultValue: 'Loading destinations...' })
                   : t('clientDetails.providerDefault', { defaultValue: 'Provider default' })
               }
-              disabled={isInboundDestinationOptionsLoading}
+              disabled={isInboundDestinationOptionsLoading || isFieldDisabled('inbound_ticket_defaults_id')}
             />
             <span className="text-xs text-[rgb(var(--color-text-500))]">
               {t('clientDetails.inboundDestinationPrecedence', {
@@ -542,7 +586,7 @@ export function ClientDetailsTabContent({
                     : policy.policy_name
                 }))
               ]}
-              disabled={isLoadingSlaPolicies}
+              disabled={isLoadingSlaPolicies || isFieldDisabled('sla_policy_id')}
               placeholder={isLoadingSlaPolicies
                 ? t('clientDetails.loadingPolicies', { defaultValue: 'Loading policies...' })
                 : t('clientDetails.selectSlaPolicy', { defaultValue: 'Select SLA policy' })}
@@ -563,6 +607,7 @@ export function ClientDetailsTabContent({
             </label>
             <CustomSelect
               id="client-lifecycle-select"
+              disabled={isFieldDisabled('lifecycle_status')}
               value={editedClient.lifecycle_status ?? 'active'}
               onValueChange={(value) => onFieldChange('lifecycle_status', value)}
               options={[
@@ -587,6 +632,7 @@ export function ClientDetailsTabContent({
             </label>
             <DatePicker
               id="client-since-picker"
+              disabled={isFieldDisabled('client_since')}
               label={t('clientDetails.clientSince', { defaultValue: 'Client since' })}
               clearable
               className="w-full"
@@ -605,6 +651,7 @@ export function ClientDetailsTabContent({
             value={editedClient.properties?.website || ''}
             onEdit={(value) => onFieldChange('properties.website', value)}
             automationId="website-field"
+            disabled={isFieldDisabled('properties.website')}
             validateField={validateWebsiteUrlField}
           />
 
@@ -613,6 +660,7 @@ export function ClientDetailsTabContent({
             value={editedClient.properties?.industry || ''}
             onEdit={(value) => onFieldChange('properties.industry', value)}
             automationId="industry-field"
+            disabled={isFieldDisabled('properties.industry')}
             validateField={validateIndustryField}
           />
 
@@ -621,6 +669,7 @@ export function ClientDetailsTabContent({
             value={editedClient.properties?.company_size || ''}
             onEdit={(value) => onFieldChange('properties.company_size', value)}
             automationId="company-size-field"
+            disabled={isFieldDisabled('properties.company_size')}
             validateField={validateCompanySizeField}
           />
 
@@ -629,6 +678,7 @@ export function ClientDetailsTabContent({
             value={editedClient.properties?.annual_revenue || ''}
             onEdit={(value) => onFieldChange('properties.annual_revenue', value)}
             automationId="annual-revenue-field"
+            disabled={isFieldDisabled('properties.annual_revenue')}
             validateField={validateAnnualRevenueField}
           />
 
@@ -647,6 +697,7 @@ export function ClientDetailsTabContent({
               </label>
               <CustomSelect
                 id="client-type-select"
+                disabled={isFieldDisabled('client_type')}
                 value={editedClient.client_type || 'company'}
                 onValueChange={(value) => onFieldChange('client_type', value)}
                 options={[
@@ -660,6 +711,7 @@ export function ClientDetailsTabContent({
             <div className="col-span-3">
               <SwitchDetailItem
                 value={!editedClient.is_inactive || false}
+                disabled={isFieldDisabled('is_inactive')}
                 onEdit={(isActive) => onFieldChange('is_inactive', !isActive)}
                 automationId="client-status-field"
                 statusLabel={t('clientDetails.status.label', { defaultValue: 'Status' })}
@@ -672,7 +724,7 @@ export function ClientDetailsTabContent({
             </div>
           </div>
 
-          <div className="space-y-label">
+          {showTags && <div className="space-y-label">
             <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">{t('clientDetails.tags', {
               defaultValue: 'Tags',
             })}</label>
@@ -683,9 +735,10 @@ export function ClientDetailsTabContent({
               initialTags={tags}
               onTagsChange={onTagsChange}
               useInlineInput={isInDrawer}
+              readOnly={enforceQuickViewAccess && (!quickViewCanUpdate || isClientTagFieldHidden(writeFields))}
             />
-          </div>
-        </div>
+          </div>}
+        </fieldset>
 
         <div className="space-y-field">
           <div className="flex items-center justify-between">
@@ -694,6 +747,7 @@ export function ClientDetailsTabContent({
             </label>
             <Button
               id="locations-button"
+              disabled={editedClient.quickViewAccess?.canManageLocations === false}
               size="sm"
               variant="outline"
               onClick={onManageLocations}
@@ -707,6 +761,9 @@ export function ClientDetailsTabContent({
               key={locationsRefreshKey}
               clientId={editedClient.client_id}
               isEditing={false}
+              sourceProjectId={sourceProjectId}
+              loadLocations={loadQuickViewLocations}
+              updateLocation={updateQuickViewLocation}
             />
           </div>
           {!isAlgaDeskMode ? renderSurveySummaryCard({ summary: surveySummary }) : null}
@@ -725,9 +782,11 @@ export function ClientDetailsTabContent({
           mode="edit"
           isSaving={isSaving}
           onSave={onSave}
+          saveDisabled={!quickViewCanUpdate}
         />
         <CreateButton
           id="add-ticket-btn"
+          disabled={editedClient.quickViewAccess?.canCreateTicket === false}
           onClick={onAddTicket}
           variant="default"
           label={t('clientDetails.addTicket', { defaultValue: 'Add ticket' })}

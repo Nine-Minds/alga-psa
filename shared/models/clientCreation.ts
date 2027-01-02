@@ -27,6 +27,7 @@ import type { IClient as IClientInsertShape } from '../interfaces/client.interfa
 import { ensureClientDefaultBillingProfile } from '../billingClients/billingProfiles';
 import { ensureDefaultContractForClientIfBillingConfigured } from '../billingClients/defaultContract';
 import { initializeClientDefaultTax } from '../billingClients/defaultTaxRate';
+import { assertAssignableInvoiceTemplate } from '../billingClients/invoiceTemplates';
 
 export interface CreateClientWithDefaultsOptions {
   /** Duplicates inherit the tenant default if the source term cannot be assigned anew. */
@@ -64,6 +65,11 @@ export async function createClientWithDefaults(
   } catch (error) {
     if (!options.inheritIfPaymentTermUnavailable || !(error instanceof InvalidPaymentTermError)) throw error;
     clientData.payment_terms = null;
+  }
+  if (data.invoice_template_id) {
+    await assertAssignableInvoiceTemplate(trx, tenant, data.invoice_template_id);
+  } else if (data.invoice_template_id === '') {
+    clientData.invoice_template_id = null;
   }
 
   // url and properties.website are two views of one value; whichever side the

@@ -181,7 +181,8 @@ function Message({ id, message, parent, conversationId, readOnly, userNames, wri
         <ConversationMessageBody content={body} />
       )}
 
-      <ConversationFileList id={elementId} files={message.files} missing={message.missingFiles} />
+      <ConversationFileList id={elementId} files={message.files} missing={message.missingFiles}
+        refused={message.refusedFiles} />
 
       {writable ? (
         <ReactionDisplay id={elementId} reactions={reactions} userNames={userNames} onToggle={react} onAdd={react} />
