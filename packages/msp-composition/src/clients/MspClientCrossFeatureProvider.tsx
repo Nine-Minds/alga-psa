@@ -25,14 +25,24 @@ import { renderQuickAddAssetPicker } from '../tickets/renderQuickAddAssetPicker'
 import { getTicketFormOptions } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { useTicketDetailsDrawer } from './useTicketDetailsDrawer';
 import { useOpportunityDetailsDrawer } from './useOpportunityDetailsDrawer';
+import { loadClientSlaPolicies } from './loadClientSlaPolicies';
 import { previewClientCadenceChange } from '@alga-psa/billing/actions/billingScheduleActions';
-import { getSlaPolicies } from '@alga-psa/sla/actions/slaActions';
 import { ForceModalContext } from '@alga-psa/ui/components/ModalityContext';
 import { getTeamsMeetingCapability } from '@alga-psa/scheduling/actions/appointmentRequestManagementActions';
 import { scheduleTeamsMeeting as scheduleTeamsMeetingAction } from '@alga-psa/scheduling/actions/onlineMeetingSchedulingActions';
 import { refreshMeetingRecordings } from '@alga-psa/scheduling/actions/onlineMeetingArtifactActions';
 import { getClientSoftwareSummary } from '@alga-psa/assets/actions/softwareActions';
 import { hasAssetAuditReadAccess } from '@alga-psa/assets/actions/assetAuditActions';
+import QuickViewLocationEquipment from './MspQuickViewLocationEquipment';
+import {
+  getProjectClientQuickView,
+  getProjectClientQuickViewTags,
+  getProjectClientLocationsQuickView,
+  updateProjectClientQuickView,
+  updateProjectClientLocationQuickView,
+  mutateProjectClientLocationQuickView,
+} from '@alga-psa/projects/actions/projectActions';
+import { loadQuickViewContacts, loadQuickViewLocationContacts } from './quickViewContacts';
 import { hasClientServiceSummaryAccess as hasClientServiceSummaryAccessAction } from '@alga-psa/reporting/actions/clientServiceSummaryActions';
 
 export function MspClientCrossFeatureProvider({
@@ -246,6 +256,15 @@ export function MspClientCrossFeatureProvider({
 
   const value = useMemo<ClientCrossFeatureCallbacks>(
     () => ({
+      loadClientQuickView: getProjectClientQuickView,
+      loadClientQuickViewTags: getProjectClientQuickViewTags,
+      loadClientQuickViewContacts: loadQuickViewContacts,
+      loadClientQuickViewLocationContacts: loadQuickViewLocationContacts,
+      updateClientQuickView: updateProjectClientQuickView,
+      loadClientQuickViewLocations: getProjectClientLocationsQuickView,
+      renderQuickViewLocationEquipment: (props) => <QuickViewLocationEquipment {...props} />,
+      updateClientQuickViewLocation: updateProjectClientLocationQuickView,
+      mutateClientQuickViewLocation: mutateProjectClientLocationQuickView,
       renderQuickAddTicket,
       getTicketFormOptions,
       renderSurveySummaryCard,
@@ -270,7 +289,7 @@ export function MspClientCrossFeatureProvider({
       getTeamsMeetingCapability,
       scheduleTeamsMeeting,
       refreshMeetingRecordings,
-      getSlaPolicies,
+      getSlaPolicies: loadClientSlaPolicies,
       renderClientCoManagedIntegration: clientCoManagedIntegration,
       renderClientMarketplaceAllocations: clientMarketplaceAllocations,
     }),
@@ -298,7 +317,6 @@ export function MspClientCrossFeatureProvider({
       getTeamsMeetingCapability,
       scheduleTeamsMeeting,
       refreshMeetingRecordings,
-      getSlaPolicies,
       clientCoManagedIntegration,
       clientMarketplaceAllocations,
     ]

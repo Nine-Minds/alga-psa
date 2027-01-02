@@ -4,7 +4,7 @@ const h = vi.hoisted(() => ({
   state: { tables: {} as Record<string, any[]>, tenant: 'tenant-a' },
   permissions: new Set<string>(),
   assetAllowed: new Set<string>(),
-  documentAllowed: true,
+  documentActions: new Set<string>(),
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -47,7 +47,10 @@ vi.mock('../lib/assetReadAuthorization', () => ({
 }));
 
 vi.mock('@shared/lib/documentAuthorization', () => ({
-  authorizeAndRedactDocuments: async (_trx: any, _tenant: string, _user: any, documents: any[]) => h.documentAllowed ? documents : [],
+  authorizeAssetNoteDocumentCreate: async (_trx: unknown, tenant: string, _user: unknown, clientId: string) =>
+    tenant === h.state.tenant && clientId === 'client-a' && h.documentActions.has('create'),
+  authorizeAndRedactDocumentsForAction: async (_trx: unknown, _tenant: string, _user: unknown, documents: unknown[], action: string) =>
+    h.documentActions.has('read') && h.documentActions.has(action) ? documents : [],
 }));
 
 vi.mock('uuid', () => ({ v4: () => 'generated-id' }));
@@ -58,6 +61,11 @@ class MemoryQuery {
   where(key: string | Record<string, unknown>, value?: unknown) {
     if (typeof key === 'string') this.filters.push([key, value]);
     else Object.entries(key).forEach(([k, v]) => this.filters.push([k, v]));
+    return this;
+  }
+  forUpdate() { return this; }
+  modify<Args extends unknown[]>(callback: (query: MemoryQuery, ...args: Args) => void, ...args: Args) {
+    callback(this, ...args);
     return this;
   }
   select(..._columns: string[]) { return this; }
@@ -88,12 +96,12 @@ function seedNote() {
   };
   grant('asset:update', 'asset:delete', 'asset:read', 'document:read', 'document:update', 'document:create', 'document:delete');
   assetAccess('read'); assetAccess('update'); assetAccess('delete');
-  h.documentAllowed = true;
+  h.documentActions = new Set(['read', 'create', 'update', 'delete']);
 }
 
 describe('asset note action authorization', () => {
   beforeEach(() => {
-    h.permissions.clear(); h.assetAllowed.clear(); h.documentAllowed = true;
+    h.permissions.clear(); h.assetAllowed.clear();
     seedNote();
   });
 
@@ -116,7 +124,7 @@ describe('asset note action authorization', () => {
   });
 
   it('denies deleting when document authorization is missing and preserves records and associations', async () => {
-    h.documentAllowed = false;
+    h.documentActions.delete('delete');
     const before = structuredClone(h.state.tables);
     const { deleteAssetNote } = await import('./assetNoteActions');
     const result = await invokeAction(deleteAssetNote, user, { tenant: 'tenant-a' }, 'asset-a', true);
@@ -140,9 +148,10 @@ describe('asset note action authorization', () => {
     expect(result).toMatchObject({ permissionError: expect.any(String) });
   });
 
-  it('denies creating a note when document:create is missing without creating or linking records', async () => {
+  it.each(['permission', 'record policy'])('denies note creation without document create %s and preserves records', async (gate) => {
     h.state.tables.assets[0].notes_document_id = null;
-    h.permissions.delete('document:create');
+    if (gate === 'permission') h.permissions.delete('document:create');
+    else h.documentActions.delete('create');
     const before = structuredClone(h.state.tables);
     const { saveAssetNote } = await import('./assetNoteActions');
     const result = await invokeAction(saveAssetNote, user, { tenant: 'tenant-a' }, 'asset-a', { text: 'new note' });

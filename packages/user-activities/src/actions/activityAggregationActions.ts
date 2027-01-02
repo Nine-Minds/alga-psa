@@ -1052,7 +1052,7 @@ export async function fetchProjectActivities(
           queryBuilder.whereExists(
             tenantDb(trx, tenant).table("tag_mappings")
               .select(db.raw(1))
-              .whereRaw("tag_mappings.tagged_id = project_tasks.task_id::text")
+              .whereRaw("tag_mappings.tagged_id = project_tasks.task_id")
               .andWhere("tag_mappings.tagged_type", "project_task")
               .whereIn("tag_mappings.tag_id", filters.projectTaskTagIds!)
           );
@@ -1262,7 +1262,7 @@ export async function fetchTicketActivities(
           queryBuilder.whereExists(
             tenantDb(trx, tenant).table("tag_mappings")
               .select(db.raw(1))
-              .whereRaw("tag_mappings.tagged_id = tickets.ticket_id::text")
+              .whereRaw("tag_mappings.tagged_id = tickets.ticket_id")
               .andWhere("tag_mappings.tagged_type", "ticket")
               .whereIn("tag_mappings.tag_id", filters.ticketTagIds!)
           );

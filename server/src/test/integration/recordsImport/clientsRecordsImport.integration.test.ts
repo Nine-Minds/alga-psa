@@ -45,7 +45,7 @@ describe('clients CSV import', () => {
     tenant = await createTenant(db, 'CSV clients');
     userId = await createUser(db, tenant);
     await grantUserPermissions(db, tenant, userId, [
-      { resource: 'client', action: 'create' }, { resource: 'client', action: 'update' },
+      { resource: 'client', action: 'read' }, { resource: 'client', action: 'create' }, { resource: 'client', action: 'update' },
       { resource: 'tag', action: 'create' }, { resource: 'billing', action: 'update' },
     ]);
   }, HOOK_TIMEOUT);
@@ -75,6 +75,21 @@ describe('clients CSV import', () => {
       location_name: 'Main Office', is_default: true, phone: '+12125550107', phone_extension: '12', country_code: 'US', email: 'queen@wonderland.example',
     })]);
     expect(await tags('Wonderland')).toEqual(['Royal', 'VIP']);
+  });
+
+  it('refuses a tagged row for an actor without client read and rolls it back', async () => {
+    const actorId = await createUser(db, tenant);
+    await grantUserPermissions(db, tenant, actorId, [
+      { resource: 'client', action: 'create' }, { resource: 'client', action: 'update' },
+      { resource: 'tag', action: 'create' },
+    ]);
+    const result = await runImport(db, {
+      tenant, userId: actorId, recordType: 'clients',
+      rows: [{ client_name: 'Unreadable CSV client', tags: 'Unwritten tag' }],
+    });
+    expect(result.rows[0]).toMatchObject({ outcome: 'failed' });
+    expect(await client('Unreadable CSV client')).toBeUndefined();
+    expect(await db('tag_definitions').where({ tenant, tag_text: 'Unwritten tag' }).first()).toBeUndefined();
   });
 
   it('announces a new client once, after it is saved', async () => {

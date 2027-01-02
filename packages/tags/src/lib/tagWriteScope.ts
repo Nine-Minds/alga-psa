@@ -26,6 +26,7 @@ import {
   isResolverGovernedUser,
 } from '@alga-psa/authorization/recordCreateAuthorization';
 import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { assertClientTagsWritable } from './clientTagAuthorization';
 import { resolveTagReadScope } from './tagReadScope';
 
 export const TAG_DEFINITION_MANAGEMENT_RESTRICTED_MESSAGE = 'Permission denied: Tag definitions are managed by the MSP';
@@ -67,7 +68,10 @@ export async function assertTagTargetWritable(
   taggedType: TaggedEntityType,
   taggedId: string,
 ): Promise<boolean> {
-  if (!await isResolverGovernedUser(trx, { tenant, user })) return false;
+  if (!await isResolverGovernedUser(trx, { tenant, user })) {
+    if (taggedType === 'client') await assertClientTagsWritable(trx, tenant, user, taggedId);
+    return false;
+  }
   try {
     if (taggedType === 'ticket') {
       await authorizeTicketRecordAccess({ trx, tenant, user, ticketId: taggedId, action: 'update' });

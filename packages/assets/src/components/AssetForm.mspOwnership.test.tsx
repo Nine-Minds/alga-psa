@@ -280,4 +280,16 @@ describe('AssetForm MSP ownership binding (F087)', () => {
       expect(mockToastError).toHaveBeenCalled();
     });
   });
+
+  it.each([
+    ['a refusal', () => Promise.resolve({ permissionError: 'Permission denied: Cannot create assets' }), 'You do not have permission to create assets for this client.'],
+    ['another failure', () => Promise.reject(new Error('digest only')), 'The next tag could not be loaded.'],
+    ['a pending preview', () => new Promise(() => {}), 'Loading the next tag…'],
+  ])('explains the asset form tag preview for %s instead of asking for a client', async (_case, answer, message) => {
+    mockPreviewAssetNumber.mockImplementation(answer);
+    render(<AssetForm createMode />);
+    fireEvent.change(document.getElementById('asset-client-select')!, { target: { value: CUSTOMER_CLIENT_ID } });
+    expect(await screen.findByText(message, { exact: false })).toBeTruthy();
+    expect(screen.queryByText(/Select a client to preview/)).toBeNull();
+  });
 });

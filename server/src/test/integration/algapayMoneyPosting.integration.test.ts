@@ -676,8 +676,11 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     keepLineTax?: boolean;
     /** A catalogued service line, which keeps its tax rate. */
     serviceId?: string;
+    /** Publish and wire the payment so that a repayment of it can be dispatched. */
+    repayable?: boolean;
   } = {}) {
     const { submit = false, mode = 'refund', accounting, requestAmount = paid, keepLineTax = false, serviceId } = options;
+    const { repayable = mode === 'repayment' } = options;
     const tenant = await createTenant(db, 'AlgaPay adjustment refund');
     admission.tenant = tenant;
     if (accounting === 'qbo') accountingQbo.set(tenant, 'company-a');
@@ -702,7 +705,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     }).returning('item_id');
     const { requestId, delegationId } = await publishDelegatedInvoice({
       tenant, connectionId, accessToken, invoiceId, amount: requestAmount,
-      ...(mode === 'repayment' ? { repaymentProfile: { profileId, clientId } } : {}),
+      ...(repayable ? { repaymentProfile: { profileId, clientId } } : {}),
     });
     const checkout = await control<{ attempt: { attempt_id: string } }>('algapay/actions/start-guest-checkout', {
       connectionId: remoteConnectionId, requestId, method: 'card', amount: paid,
@@ -713,7 +716,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const registry = createAlgaPaySyncHandlerRegistry();
     registerAlgaPayMoneyPostingHandlers(registry);
     registerAlgaPayRefundHandlers(registry);
-    if (mode === 'repayment') {
+    if (repayable) {
       registerAlgaPayDelegationMutationHandlers(registry);
       registerAlgaPayDeliveryHandlers(registry);
       registerAlgaPayConfirmationHandlers(registry);
@@ -724,7 +727,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       create?: (remote: Awaited<ReturnType<AlgaPayClient['createPaymentRequest']>>) =>
         Awaited<ReturnType<AlgaPayClient['createPaymentRequest']>>;
     } = {};
-    const externalReferenceResolver = mode === 'repayment' ? createAlgaPayExternalReferenceResolver(CONFIG) : undefined;
+    const externalReferenceResolver = repayable ? createAlgaPayExternalReferenceResolver(CONFIG) : undefined;
     const engine = makeMoneyEngine({
       registry, isCollectionEnabled: async () => true, externalReferenceResolver,
       clientFactory: (token, options) => {
@@ -765,12 +768,14 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     prepareCharge?: (charge: { tenant: string; invoiceId: string; itemId: string }) =>
       Promise<void | { lineId: string; gross: number }[]>,
     serviceId?: string,
+    /** Publish and wire the payment so that a repayment of it can be dispatched. */
+    repayable = mode === 'repayment',
   ) {
     const {
       tenant, connectionId, remoteConnectionId, accessToken, invoiceId, clientId, actor, profileId, itemId,
       requestId, delegationId, payment, registry, engine, source, sourceAllocation, externalReferenceResolver, releaseFaults,
     } = await settledInvoice(paid, {
-      submit, mode, accounting, requestAmount, keepLineTax: Boolean(prepareCharge), serviceId,
+      submit, mode, accounting, requestAmount, keepLineTax: Boolean(prepareCharge), serviceId, repayable,
     });
     const ledger = algapayAdjustmentTables(db, tenant);
     const credit = mode === 'split' ? futureCreditMinor : 0;
@@ -788,14 +793,18 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
     if (submit) await grantRecovery();
 
-    async function submitAdjustment() {
-      const selected = await prepareCharge?.({ tenant, invoiceId, itemId }) ?? [{ lineId: itemId, gross }];
+    /** `another` is a further adjustment of the same payment, on the charge as it now stands. */
+    async function submitAdjustment(another?: { mode: 'refund' | 'repayment'; amount: number }) {
+      const next = another ?? { mode, amount };
+      const total = another?.amount ?? gross;
+      const selected = (!another && await prepareCharge?.({ tenant, invoiceId, itemId })) ||
+        [{ lineId: itemId, gross: total }];
       const common = {
         source: { invoiceId, connectionId, paymentId: source.payment_id, allocationId: payment.allocation_id },
-        gross, cash: amount, futureCredit: credit, reason: 'Synthetic adjustment',
+        gross: total, cash: next.amount, futureCredit: another ? 0 : credit, reason: 'Synthetic adjustment',
       };
-      const input = mode === 'repayment' ? { ...common, mode } : {
-        ...common, mode,
+      const input = next.mode === 'repayment' ? { ...common, mode: next.mode } : {
+        ...common, mode: next.mode,
         selection: { kind: 'lines' as const, lines: selected.map(line => ({ ...line, kind: 'gross' as const })) },
       };
       const quote = await db.transaction(trx => quoteAlgaPayAdjustmentForInput(trx, tenant, input, 'USD'));
@@ -966,7 +975,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       tenant, connectionId, invoiceId, clientId, profileId, delegationId, source, sourceAllocation, payment, engine, issuance,
       adjustment, creditLeg, creditAttempt, user, roleId, requestId, grantRecovery,
       ledger, leg, attempt, commandQuery, ack, providerRefund, deliver, payments, effects, invoice, cashCommands,
-      credits, originalCredit, seedAdjustment, actor, remoteConnectionId, accessToken, releaseFaults,
+      credits, originalCredit, seedAdjustment, submitAdjustment, actor, remoteConnectionId, accessToken, releaseFaults,
       processor: () => makeClientFactory()(accessToken, { writerGeneration: 1 }),
     };
   }
@@ -2581,6 +2590,15 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const migration = createRequire(import.meta.url);
     await migration('../../../../ee/server/migrations/20251124120000_create_payment_provider_tables.cjs').up(db);
     await migration('../../../../ee/server/migrations/20260926091000_create_autopay_tables.cjs').up(db);
+    // Collection checks also read the ACH and credit-recovery columns every migrated database has.
+    // The ACH migration adds a constraint, so apply the set once per suite database.
+    if (!await db.schema.hasColumn('invoice_autopay_attempts', 'submission_reservation')) {
+      for (const name of [
+        '20261222150000_track_legacy_checkout_credit_recovery', '20261228031312_stripe_ach_autopay',
+        '20261228035400_recover_stripe_ach_work', '20270101044055_mark_unsubmitted_recovered_autopay',
+        '20270101044057_reserve_recovered_autopay_submission',
+      ]) await migration(`../../../../ee/server/migrations/${name}.cjs`).up(db);
+    }
     const tenant = f.tenant;
     const [{ payment_method_id }] = await db('payment_methods').insert({
       tenant, client_id: f.clientId, billing_profile_id: f.profileId, type: 'credit_card',
@@ -11735,10 +11753,20 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       cash?: 'refunded' | 'failed';
       /** Bill the $500 as a 10% line, a 7.25% line and an exempt line. */
       mixedRates?: boolean;
+      /** Minor units a repayment returns out of the $500 paid. */
+      repaid?: number;
+      /** Link the original payment as production does; always so for a repayment. */
+      linkByPoll?: boolean;
+      /** Region tax mapping of the standard line; null leaves it unmapped. */
+      taxType?: string | null;
+      revenueAccount?: string;
+      /** A bank account in another currency that received the original payment. */
+      receivedIn?: { accountId: string; code: string; currency: string };
     };
 
     async function fixture(options: Options = {}) {
       const mode = options.mode ?? 'split';
+      const linkByPoll = options.linkByPoll || mode === 'repayment';
       let serviceId = '';
       const prepare = async ({ tenant, itemId }: { tenant: string; itemId: string }) => {
         serviceId = await createTestService({ db, tenantId: tenant } as never, { seedServicePrice: false });
@@ -11761,8 +11789,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         return [itemId, added[0].item_id, added[1].item_id]
           .map((lineId, index) => ({ lineId, gross: [5000, 5003, 4997][index] }));
       };
-      const f = await adjustmentFixture(50000, mode === 'split' ? 10000 : 7500, mode, mode === 'split', 'xero', 5000, 50000,
-        mode === 'split' ? prepare : undefined);
+      const f = await adjustmentFixture(50000, mode === 'split' ? 10000 : options.repaid ?? 7500, mode, mode === 'split', 'xero', 5000, 50000,
+        mode === 'split' ? prepare : undefined, undefined, options.linkByPoll || mode === 'repayment');
       if (options.cash === 'failed') {
         await failCash(f);
         await runAdjustmentCreditWorker(db, f.tenant);
@@ -11784,7 +11812,14 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       await act('set-tax-rate', { taxType: 'OUTPUT2', effectiveRate: 7.25 });
       const contact = await post('seed/contact', { name: 'Client', xeroTenantId: ORGANISATION });
       const originalId = await xeroInvoice(contact.ContactID, 450, 50);
-      const originalPayment = await act('record-payment', { invoiceId: originalId, amountCents: 50000 });
+      // Alga cannot push payments to Xero. The bookkeeper records one under the
+      // AlgaPay reference, and polling links it.
+      if (options.receivedIn) await act('add-bank-account', options.receivedIn);
+      const originalPayment = await act('record-payment', {
+        invoiceId: originalId, amountCents: 50000,
+        ...(linkByPoll ? { reference: f.source.reference_number } : {}),
+        ...(options.receivedIn ? { accountId: options.receivedIn.accountId } : {}),
+      });
 
       const ledger = new SyncMappingLedger(db, f.tenant, 'xero');
       const map = (type: string, id: string, remote: string, metadata?: Record<string, unknown>) => ledger.insert({
@@ -11792,20 +11827,29 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       });
       await map('client', f.clientId, contact.ContactID);
       await map('invoice', f.invoiceId, originalId);
+      const scope = { knex: db, tenantId: f.tenant, adapterType: 'xero', targetRealm: REALM };
+      const adapter = await XeroAdapter.create();
+      const poll = async () => {
+        await updateAccountingSyncSettings(db, f.tenant, { autoSyncEnabled: true });
+        return runAccountingSyncCycle({ ...scope, adapter, force: true });
+      };
+      // Linking runs before the export mappings exist, so it writes nothing.
+      if (linkByPoll) expect(await poll()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 0 } });
       // Carries the revision a pushed payment is saved with, so polling it is a no-op.
-      await map('invoice_payment', f.source.payment_id, originalPayment.PaymentID,
+      else await map('invoice_payment', f.source.payment_id, originalPayment.PaymentID,
         { sync_token: originalPayment.UpdatedDateUTC });
-      if (serviceId && options.serviceMapped !== false) await map('service', serviceId, 'CONSULT', { xeroTargetKind: 'item' });
+      if (serviceId && options.serviceMapped !== false) {
+        await map('service', serviceId, options.revenueAccount ?? 'CONSULT',
+          { xeroTargetKind: options.revenueAccount ? 'account' : 'item' });
+      }
       // A Xero tax type maps to one Alga region, so the fixtures never share one.
       if (options.mixedRates) {
         await map('tax_code', 'TESTA', 'OUTPUT');
         await map('tax_code', 'TESTB', 'OUTPUT2');
-      } else {
-        await map('tax_code', 'TEST', 'OUTPUT');
+      } else if (options.taxType !== null) {
+        await map('tax_code', 'TEST', options.taxType ?? 'OUTPUT');
       }
 
-      const scope = { knex: db, tenantId: f.tenant, adapterType: 'xero', targetRealm: REALM };
-      const adapter = await XeroAdapter.create();
       const provider = (await adapter.adjustmentAccounting(f.tenant, REALM))!;
       const operations = await adjustmentAccounting(f.tenant) as AccountingSyncOperation[];
       const run = (current: AdjustmentAccountingProvider = provider, conn = db) =>
@@ -11815,10 +11859,6 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       };
       const state = async (name: 'algapay_cash_correction' | 'algapay_spendable_credit' | 'algapay_repayment_reversal') =>
         readAdjustmentReconciliation(db, operations.find(op => op.operation === name)!, readAdjustmentAccountingConnections);
-      const poll = async () => {
-        await updateAccountingSyncSettings(db, f.tenant, { autoSyncEnabled: true });
-        return runAccountingSyncCycle({ ...scope, adapter, force: true });
-      };
       const cashNote = async () => (await notes()).find(note => Number(note.Total) === 100);
       const creditNote = async () => (await notes()).find(note => Number(note.Total) === 50);
       async function draw(amountMinor = 5000) {
@@ -12262,12 +12302,358 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(await accountingWrites()).toEqual([]);
     }, 90_000);
 
+    const REPAYMENT = 'algapay_repayment_reversal';
+    const untouched = { paymentsApplied: 0, paymentsReversed: 0 };
+
+    type Fixture = Awaited<ReturnType<typeof fixture>>;
+
+    /** What staff do to close one repayment exception, in Xero and in Alga. */
+    async function staffFor(f: Fixture, operation: AccountingSyncOperation) {
+      if (!await db('user_roles').where({ tenant: f.tenant, role_id: f.roleId }).first()) await f.grantRecovery();
+      if (!await db('permissions').where({ tenant: f.tenant, resource: 'accounting_integrations' }).first()) {
+        const [permission] = await db('permissions').insert({
+          tenant: f.tenant, resource: 'accounting_integrations', action: 'remote_mutate', msp: true,
+        }).returning('permission_id');
+        await db('role_permissions').insert({ tenant: f.tenant, role_id: f.roleId, permission_id: permission.permission_id });
+      }
+      const row = () => db('algapay_accounting_reconciliations').where({ tenant: f.tenant, op_id: operation.op_id }).first();
+      const state = () => readAdjustmentReconciliation(db, operation, readAdjustmentAccountingConnections);
+      /** The server action staff call, against the real adapter, client and provider. */
+      const close = async (reference: string) => (await runWithApiKeyUser(f.user, async () =>
+        manuallyReconcileAlgaPayAccountingAction({
+          operationId: operation.op_id, revision: (await row()).revision, reference,
+          reason: 'Corrected the payment in Xero with finance',
+        }))).status;
+      const tag = `algapay:${operation.alga_entity_id}`;
+      const removeOriginal = () => act('delete-payment', { paymentId: f.originalPayment.PaymentID });
+      const record = async (amountCents: number, extra: Record<string, unknown> = { reference: tag }) =>
+        (await act('record-payment', { invoiceId: f.originalId, amountCents, ...extra })).PaymentID as string;
+      return { operation, row, state, close, tag, removeOriginal, record,
+        removed: `${f.originalPayment.PaymentID}:removed` };
+    }
+
+    async function repaymentFixture(repaid = 7500) {
+      const f = await fixture({ mode: 'repayment', repaid });
+      const staff = await staffFor(f, f.operations[0]);
+      const invoice = async () => (await api('GET', `Invoices/${f.originalId}`)).Invoices[0];
+      const local = async () => ({
+        payments: await f.payments(),
+        invoice: await db('invoices').where({ tenant: f.tenant, invoice_id: f.invoiceId })
+          .first('status', 'total_amount', 'tax', 'credit_applied'),
+      });
+      /** The poller's own attempt to reverse the removed payment locally, which is refused. */
+      const refusedReversals = async () => (await db('workflow_tasks').where({ tenant: f.tenant })
+        .whereRaw("context_data->>'reason' = ?", ['linked_adjustment_payment'])).length;
+      return { ...f, ...staff, invoice, local, refusedReversals };
+    }
+
+    /** A further adjustment of the same payment: quoted, submitted, paid out and posted. */
+    async function adjustAgain(f: Fixture, mode: 'refund' | 'repayment', amount: number) {
+      if (!await db('user_roles').where({ tenant: f.tenant, role_id: f.roleId }).first()) await f.grantRecovery();
+      const known = (await adjustmentAccounting(f.tenant) as AccountingSyncOperation[]).map(op => op.op_id);
+      await f.submitAdjustment({ mode, amount });
+      // A repayment first withdraws the payment request, so its refund can take a second dispatch.
+      let added: AccountingSyncOperation[] = [];
+      for (let round = 0; round < 4 && !added.length; round++) {
+        await db('algapay_command_outbox').where({ tenant: f.tenant, status: 'pending' })
+          .update({ next_attempt_at: host.clock.now() });
+        await f.engine.dispatchOutbox(f.tenant, f.connectionId);
+        await f.engine.pollEvents(f.tenant, f.connectionId);
+        added = (await adjustmentAccounting(f.tenant) as AccountingSyncOperation[]).filter(op => !known.includes(op.op_id));
+      }
+      expect(added, JSON.stringify(await db('algapay_command_outbox').where({ tenant: f.tenant })
+        .select('operation', 'status', 'last_error_code'))).toHaveLength(1);
+      return added[0];
+    }
+
     it('leaves a repayment blocked as unsupported with nothing written', async () => {
-      const f = await fixture({ mode: 'repayment' });
+      const f = await repaymentFixture();
+      const blocked = { state: 'blocked', reason: 'xero_repayment_reversal_unsupported' };
       await f.settle(2);
-      expect(await f.state('algapay_repayment_reversal'))
-        .toMatchObject({ state: 'blocked', reason: 'xero_repayment_reversal_unsupported' });
+      expect(await f.state(REPAYMENT)).toMatchObject(blocked);
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: untouched });
+      await f.settle(3);
+      expect(await f.state(REPAYMENT)).toMatchObject(blocked);
       expect(await accountingWrites()).toEqual([]);
+      expect(await notes()).toEqual([]);
+      expect(await payments()).toHaveLength(1);
     }, 60_000);
+
+    it('closes a part repayment on the re-recorded payment, without a second local reversal, and reopens on drift', async () => {
+      const f = await repaymentFixture();
+      await f.settle(2);
+      const before = await f.local();
+      const sale = await f.invoice();
+      expect(sale).toMatchObject({ Total: 500, TotalTax: 50, AmountDue: 0 });
+
+      await f.removeOriginal();
+      const replacement = await f.record(42500);
+      // The poll sees the removal and the new payment. Neither touches local money.
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: untouched });
+      expect(await f.local()).toEqual(before);
+      expect(await f.refusedReversals()).toBe(1);
+      await f.settle(2);
+      expect(['blocked', 'review']).toContain((await f.state(REPAYMENT))?.state);
+      expect((await f.row()).pending_inbound).toEqual([expect.objectContaining({ id: replacement })]);
+
+      expect(await f.close(replacement)).toBe('manually_reconciled');
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'manually_reconciled',
+        manual_resolution: { operator: f.user.user_id, reference: replacement, verification: {
+          differences: [], observed: { economics: {
+            currency: 'USD', sourceInvoiceMinor: 50000, sourcePaymentMinor: 50000, effectMinor: 7500,
+            cashMovementMinor: -7500, taxReductionMinor: 0, revenueReductionMinor: 0, remainingCreditMinor: 0,
+            openReceivablesMinor: { [f.originalId]: 7500 },
+          } },
+        } } });
+      expect((await f.row()).pending_inbound).toEqual([]);
+      expect(await f.invoice()).toMatchObject({ Total: sale.Total, TotalTax: sale.TotalTax, AmountDue: 75 });
+
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: untouched });
+      await f.settle(3);
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'manually_reconciled' });
+      expect(await f.local()).toEqual(before);
+
+      // A payment that appears in Xero only: the receivable no longer matches.
+      const extra = await f.record(500, {});
+      await f.run();
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'review', reason: 'manual_reconciliation_diverged',
+        evidence: { differences: [{ field: `openReceivablesMinor.${f.originalId}`, expected: 7500, observed: 7000 }] } });
+      expect(await f.close(replacement)).toBe('rejected');
+      await act('delete-payment', { paymentId: extra });
+      await f.run();
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'manually_reconciled' });
+
+      await act('delete-payment', { paymentId: replacement });
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: untouched });
+      await f.run();
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'review' });
+      expect(await f.close(replacement)).toBe('rejected');
+      expect(await f.local()).toEqual(before);
+      expect(await accountingWrites()).toEqual([]);
+    }, 120_000);
+
+    it('closes a full repayment on the removed payment and stays closed when the removal is polled', async () => {
+      const f = await repaymentFixture(50000);
+      await f.settle(2);
+      const before = await f.local();
+      expect(await f.close(f.removed)).toBe('rejected');
+      await f.removeOriginal();
+      // A bare ID names no decision about the payment.
+      expect(await f.close(f.originalPayment.PaymentID)).toBe('rejected');
+      expect(await f.close(f.removed)).toBe('manually_reconciled');
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'manually_reconciled', manual_resolution: {
+        verification: { differences: [], observed: { economics: {
+          effectMinor: 50000, cashMovementMinor: -50000, openReceivablesMinor: { [f.originalId]: 50000 },
+        } } },
+      } });
+      expect(await f.invoice()).toMatchObject({ Total: 500, TotalTax: 50, AmountDue: 500 });
+
+      expect(await f.refusedReversals()).toBe(0);
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: untouched });
+      expect(await f.refusedReversals()).toBe(1);
+      await f.settle(3);
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'manually_reconciled' });
+      expect(await f.local()).toEqual(before);
+
+      // The client pays the restored receivable: once both ledgers hold it, the same evidence closes it again.
+      await f.record(50000, {});
+      await f.run();
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'review', reason: 'manual_reconciliation_diverged' });
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 1, paymentsReversed: 0 } });
+      await f.run();
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'review' });
+      expect(await f.close(f.removed)).toBe('manually_reconciled');
+      expect(await accountingWrites()).toEqual([]);
+    }, 120_000);
+
+    it('rejects repayment evidence that does not show the restored receivable', async () => {
+      const f = await repaymentFixture();
+      await f.settle(2);
+      const rejected = async (label: string, reference: string) =>
+        expect(await f.close(reference), label).toBe('rejected');
+
+      await rejected('invoice still paid, original payment named', f.originalPayment.PaymentID);
+      await rejected('invoice still paid, removal claimed', f.removed);
+      await f.removeOriginal();
+      await rejected('retained money not recorded again', f.removed);
+      await rejected('missing reference', ' ');
+      await rejected('unknown reference', 'no-such-payment');
+
+      // Each wrong record is removed before the next, so only one fault is live.
+      const wrong = async (label: string, amountCents: number, extra?: Record<string, unknown>) => {
+        const id = await f.record(amountCents, extra);
+        await rejected(label, id);
+        await act('delete-payment', { paymentId: id });
+      };
+      await wrong('no reference', 42500, {});
+      await wrong('another effect', 42500, { reference: `algapay:${randomUUID()}` });
+      await wrong('too little retained', 40000);
+      await wrong('too much retained', 45000);
+      await act('add-bank-account', { accountId: 'acct-other', code: '092', currency: 'USD' });
+      await wrong('another account', 42500, { reference: f.tag, accountId: 'acct-other' });
+      const elsewhere = await xeroInvoice(f.contact.ContactID, 450, 50);
+      const misplaced = await act('record-payment', { invoiceId: elsewhere, amountCents: 42500, reference: f.tag });
+      await rejected('another invoice', misplaced.PaymentID);
+      await act('delete-payment', { paymentId: misplaced.PaymentID });
+
+      const replacement = await f.record(42500);
+      // Facts the emulator cannot edit on a paid invoice are changed as they are read.
+      const readInvoice = XeroClientService.prototype.getInvoiceRecord;
+      for (const [label, change] of [
+        ['another contact', { Contact: { ContactID: 'someone-else' } }],
+        ['another currency', { CurrencyCode: 'EUR' }],
+        ['changed sale', { Total: 425 }],
+        ['changed tax', { TotalTax: 42.5 }],
+        ['voided invoice', { Status: 'VOIDED' }],
+        ['unreadable amount due', { AmountDue: undefined }],
+      ] as const) {
+        const spy = vi.spyOn(XeroClientService.prototype, 'getInvoiceRecord').mockImplementation(async function (id) {
+          const found = await readInvoice.call(this, id);
+          return found && { ...found, ...change };
+        });
+        await rejected(label, replacement);
+        spy.mockRestore();
+      }
+      for (const method of ['getInvoiceRecord', 'getPayment'] as const) {
+        const spy = vi.spyOn(XeroClientService.prototype, method).mockRejectedValue(new Error('unreadable'));
+        await rejected(`unreadable ${method}`, replacement);
+        spy.mockRestore();
+      }
+
+      expect((await f.state(REPAYMENT))?.state).not.toMatch(/synced|manually_reconciled/);
+      expect(await db('algapay_accounting_evidence').where({ tenant: f.tenant, kind: 'manual_resolution' })).toEqual([]);
+      expect(await accountingWrites()).toEqual([]);
+      // Nothing above spoiled the exception: the right record still closes it.
+      expect(await f.close(replacement)).toBe('manually_reconciled');
+    }, 120_000);
+
+    const siblingStates = async (f: Fixture) => Object.fromEntries(await Promise.all(
+      f.operations.map(async op => [op.operation,
+        await readAdjustmentReconciliation(db, op, readAdjustmentAccountingConnections)] as const)));
+    const settled = { state: 'synced', evidence: { differences: [] } };
+
+    it.each([
+      ['exported before the repayment', true],
+      ['still to be exported', false],
+    ])('keeps a split %s working once the repayment of the same payment is closed', async (_name, exported) => {
+      const f = await fixture({ linkByPoll: true });
+      if (exported) {
+        await f.settle();
+        expect(await siblingStates(f)).toMatchObject(
+          { algapay_cash_correction: settled, algapay_spendable_credit: settled });
+      }
+      const staff = await staffFor(f, await adjustAgain(f, 'repayment', 7500));
+      await staff.removeOriginal();
+      const replacement = await staff.record(42500);
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: untouched });
+      await f.settle();
+      // Nothing has verified the removal yet, so the sibling adjustments are held.
+      const held = await siblingStates(f);
+      expect(held.algapay_spendable_credit).toMatchObject({ state: 'review' });
+      expect(held.algapay_cash_correction).toMatchObject(exported
+        ? { state: 'review' } : { state: 'blocked', reason: 'xero_refund_account_unavailable' });
+      const written = await accountingWrites();
+
+      expect(await staff.close(replacement)).toBe('manually_reconciled');
+      await f.settle();
+      expect(await siblingStates(f)).toMatchObject(
+        { algapay_cash_correction: settled, algapay_spendable_credit: settled });
+      expect(await staff.state()).toMatchObject({ state: 'manually_reconciled' });
+      expect(await due(f.originalId)).toBe(75);
+      // An exported split gets nothing more; a held one writes only its outstanding refund.
+      if (exported) expect(await accountingWrites()).toEqual(written);
+      expect((await accountingWrites()).sort()).toEqual(['PUT CreditNotes', 'PUT CreditNotes', 'PUT Payments']);
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: untouched });
+    }, 120_000);
+
+    it('exports a refund made after a closed repayment from the removed payment\'s account', async () => {
+      const f = await repaymentFixture();
+      await f.settle(1);
+      await f.removeOriginal();
+      const replacement = await f.record(42500);
+      expect(await f.close(replacement)).toBe('manually_reconciled');
+
+      // Give the original charge the service and tax identity a refund exports.
+      const serviceId = await createTestService({ db, tenantId: f.tenant } as never, { seedServicePrice: false });
+      await db('invoice_charges').where({ tenant: f.tenant, invoice_id: f.invoiceId })
+        .update({ service_id: serviceId, tax_region: 'TEST', tax_rate: 11.11, is_taxable: true });
+      await f.map('service', serviceId, 'CONSULT', { xeroTargetKind: 'item' });
+      const refund = await adjustAgain(f, 'refund', 10000);
+      await f.settle();
+      expect(await readAdjustmentReconciliation(db, refund, readAdjustmentAccountingConnections)).toMatchObject(settled);
+      expect(await accountingWrites()).toEqual(['PUT CreditNotes', 'PUT Payments']);
+      expect((await payments()).find(payment => payment.Amount === 100)?.Account.AccountID).toBe('acct-bank');
+      expect(await due(f.originalId)).toBe(75);
+      expect(await f.state()).toMatchObject({ state: 'manually_reconciled' });
+    }, 120_000);
+
+    it('still holds sibling adjustments when the payment is removed with no repayment to explain it', async () => {
+      const f = await fixture({ linkByPoll: true });
+      await f.settle();
+      const written = await accountingWrites();
+      await act('delete-payment', { paymentId: f.originalPayment.PaymentID });
+      await act('record-payment', {
+        invoiceId: f.originalId, amountCents: 42500, reference: `algapay:${f.operations[0].alga_entity_id}`,
+      });
+      await f.settle();
+      const held = { state: 'review', reason: 'provider_evidence_unavailable_or_conflicting' };
+      expect(await siblingStates(f)).toMatchObject(
+        { algapay_cash_correction: held, algapay_spendable_credit: held });
+      expect(await accountingWrites()).toEqual(written);
+    }, 120_000);
+
+    it('closes only the later of two part repayments of one payment', async () => {
+      const f = await repaymentFixture();
+      await f.settle(1);
+      await f.removeOriginal();
+      const first = await f.record(42500);
+      expect(await f.close(first)).toBe('manually_reconciled');
+
+      const second = await staffFor(f, await adjustAgain(f, 'repayment', 2500));
+      await f.settle(2);
+      expect(await f.state()).toMatchObject({ state: 'review' });
+      await act('delete-payment', { paymentId: first });
+      const replacement = await second.record(40000);
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: untouched });
+      await f.settle(2);
+
+      expect(await second.close(replacement)).toBe('manually_reconciled');
+      expect(await second.state()).toMatchObject({ manual_resolution: { verification: {
+        differences: [], observed: { economics: {
+          effectMinor: 2500, openReceivablesMinor: { [f.originalId]: 10000 },
+        } },
+      } } });
+      expect(await due(f.originalId)).toBe(100);
+      await f.settle(3);
+      expect(await second.state()).toMatchObject({ state: 'manually_reconciled' });
+      expect(await f.state()).toMatchObject({ state: 'review' });
+      expect(await f.close(first)).toBe('rejected');
+      expect(await f.close(replacement)).toBe('rejected');
+      expect(await accountingWrites()).toEqual([]);
+    }, 120_000);
+
+    it.each([
+      ['an unmapped tax region', { taxType: null }, undefined, 'xero_tax_mapping_missing', true],
+      ['a tax type Xero does not have', { taxType: 'NOPE' }, undefined, 'xero_tax_mapping_missing', true],
+      ['a mapped tax type at another rate', {}, 15, 'xero_tax_rate_mismatch', true],
+      ['an archived revenue account', { revenueAccount: '299' }, undefined, 'xero_revenue_account_unavailable', true],
+      // Only the cash correction refunds from an account; the spendable note is still right.
+      ['a refund account in another currency', { receivedIn: { accountId: 'acct-eur', code: '093', currency: 'EUR' } },
+        undefined, 'xero_refund_account_currency_mismatch', false],
+    ] as const)('blocks export for %s before writing', async (_name, options, rate, reason, bothBlocked) => {
+      const f = await fixture(options);
+      if (rate !== undefined) await act('set-tax-rate', { taxType: 'OUTPUT', effectiveRate: rate });
+      await f.settle(3);
+      expect(await f.state('algapay_cash_correction')).toMatchObject({ state: 'blocked', reason });
+      expect(await f.cashNote()).toBeUndefined();
+      expect(await payments()).toHaveLength(1);
+      if (bothBlocked) {
+        expect(await f.state('algapay_spendable_credit')).toMatchObject({ state: 'blocked', reason });
+        expect(await accountingWrites()).toEqual([]);
+      } else {
+        expect(await accountingWrites()).toEqual(['PUT CreditNotes']);
+        expect((await notes()).map(note => Number(note.Total))).toEqual([50]);
+      }
+    }, 90_000);
   });
 });

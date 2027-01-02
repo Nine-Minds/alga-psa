@@ -6,6 +6,12 @@ import { v4 as uuidv4 } from 'uuid';
 import {
   WorkflowTaskModel,
   WorkflowTaskStatus,
+  assertWorkflowTaskOpen,
+  loadAuthorizedWorkflowTask,
+  resolveWorkflowTaskSubject,
+  updateAuthorizedWorkflowTask,
+  workflowTaskChangedError,
+  type IWorkflowTask,
   type TaskDetails,
   type TaskQueryParams,
   type TaskQueryResult,
@@ -21,7 +27,6 @@ import {
   claimTaskForApi,
   unclaimTaskForApi,
 } from './taskInboxCore';
-import { workflowTenantTable } from '../../lib/workflowTenantDb';
 
 //TODO: we need to fix withTransaction to work with passed knex instances
 
@@ -78,22 +83,11 @@ export const dismissTask = withAuth(async (user, { tenant }, taskId: string): Pr
       throw new Error('User not authenticated');
     }
     
-    // Get task
-    const task = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      return await WorkflowTaskModel.getTaskById(trx, tenant, taskId);
-    });
-    
-    if (!task) {
-      throw new Error(`Task with ID ${taskId} not found`);
-    }
-    
-    // Check if task can be dismissed (should be in pending or claimed state)
-    if (![WorkflowTaskStatus.PENDING, WorkflowTaskStatus.CLAIMED].includes(task.status)) {
-      throw new Error(`Task is in ${task.status} state and cannot be dismissed`);
-    }
-    
-    // Use transaction to complete task with dismiss resolution data
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const subject = await resolveWorkflowTaskSubject(trx, tenant, user);
+      const task = await loadAuthorizedWorkflowTask<IWorkflowTask>(trx, tenant, subject, taskId, { forUpdate: true });
+      assertWorkflowTaskOpen(task, 'dismissed');
+
       // Create dismiss resolution data
       const dismissResolutionData = {
         dismissed: true,
@@ -103,13 +97,17 @@ export const dismissTask = withAuth(async (user, { tenant }, taskId: string): Pr
       };
       
       // Complete task with dismiss resolution data
-      await WorkflowTaskModel.completeTask(
+      const completed = await WorkflowTaskModel.completeTask(
         trx,
         tenant,
         taskId,
         dismissResolutionData,
+        task.status,
         userId
       );
+      if (!completed) {
+        throw workflowTaskChangedError();
+      }
       
       // Add task history entry
       await WorkflowTaskModel.addTaskHistory(
@@ -155,15 +153,15 @@ export const hideTask = withAuth(async (user, { tenant }, taskId: string): Promi
     
     // Use transaction to update task and add history
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const subject = await resolveWorkflowTaskSubject(trx, tenant, user);
+      const task = await loadAuthorizedWorkflowTask<IWorkflowTask>(trx, tenant, subject, taskId, { forUpdate: true });
+
       // Update task to mark as hidden
-      await workflowTenantTable(trx, tenant, 'workflow_tasks')
-        .where('task_id', taskId)
-        .update({
-          is_hidden: true,
-          hidden_at: new Date(),
-          hidden_by: userId,
-          updated_at: new Date()
-        });
+      await updateAuthorizedWorkflowTask(trx, tenant, task, {
+        is_hidden: true,
+        hidden_at: new Date(),
+        hidden_by: userId
+      });
       
       // Add task history entry
       await WorkflowTaskModel.addTaskHistory(
@@ -204,15 +202,15 @@ export const unhideTask = withAuth(async (user, { tenant }, taskId: string): Pro
     
     // Use transaction to update task and add history
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const subject = await resolveWorkflowTaskSubject(trx, tenant, user);
+      const task = await loadAuthorizedWorkflowTask<IWorkflowTask>(trx, tenant, subject, taskId, { forUpdate: true });
+
       // Update task to mark as not hidden
-      await workflowTenantTable(trx, tenant, 'workflow_tasks')
-        .where('task_id', taskId)
-        .update({
-          is_hidden: false,
-          hidden_at: null,
-          hidden_by: null,
-          updated_at: new Date()
-        });
+      await updateAuthorizedWorkflowTask(trx, tenant, task, {
+        is_hidden: false,
+        hidden_at: null,
+        hidden_by: null
+      });
       
       // Add task history entry
       await WorkflowTaskModel.addTaskHistory(

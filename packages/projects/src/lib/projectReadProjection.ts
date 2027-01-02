@@ -1,4 +1,4 @@
-import { isReadFieldHidden, isRecordFieldHidden, projectReadableRecord, PROJECT_CLIENT_IDENTITY_FIELDS } from '@alga-psa/authorization/recordProjection';
+import { isReadFieldHidden, isResourceHidden, isRecordFieldHidden, projectReadableRecord, PROJECT_CLIENT_IDENTITY_FIELDS } from '@alga-psa/authorization/recordProjection';
 import type { IProject } from '@alga-psa/types';
 import type { ProjectAuthorizationFields } from '@alga-psa/authorization/projectReadAuthorization';
 
@@ -14,7 +14,7 @@ export type ProjectSearchIndexType = typeof PROJECT_SEARCH_INDEX_TYPES[number];
 
 /** Canonical sources for indexed project text, used to rebuild fields before matching. */
 const PROJECT_INDEX_FIELD_SOURCES = {
-  project: { title: ['projects.project_name'], subtitle: [], body: ['projects.description'] },
+  project: { title: ['projects.project_name'], subtitle: ['projects.client_name', 'projects.project_number'], body: ['projects.description'] },
   project_phase: { title: ['project_phases.phase_name'], subtitle: ['projects.project_name'], body: ['project_phases.description'] },
   project_task: { title: ['project_tasks.task_name'], subtitle: ['projects.project_name'], body: ['project_tasks.description'] },
   project_task_comment: { title: ['project_tasks.task_name'], subtitle: ['projects.project_name'], body: ['project_task_comments.body'] },
@@ -85,10 +85,11 @@ export function isProjectChildFieldRedacted(
 ): boolean {
   const childResource = canonicalProjectChildResource(resource);
   const candidates = [field, `${resource}.${field}`, `${childResource}.${field}`];
-  return redactedFields.some((redacted) =>
-    redacted === '*' || redacted === `${resource}.*` || redacted === `${childResource}.*` ||
-    candidates.some((candidate) => isProjectFieldRedacted([redacted], candidate)),
-  );
+  return isResourceHidden(redactedFields, [resource, childResource])
+    || isReadFieldHidden(redactedFields, [...candidates, ...candidates.map(candidate => `values.${candidate}`)])
+    || redactedFields.some((redacted) =>
+      candidates.some((candidate) => isProjectFieldRedacted([redacted], candidate)),
+    );
 }
 
 export function assertProjectFieldsWritable(redactedFields: readonly string[], fields: readonly string[]): void {

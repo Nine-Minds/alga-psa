@@ -94,6 +94,7 @@ vi.mock('@alga-psa/db/models/user', () => ({
     update: vi.fn(),
     getUserWithRoles: getUserWithRolesMock,
     getUserRoles: vi.fn(async () => []),
+    getUserRolesWithPermissions: vi.fn(async () => []),
     isInReportsToChain: vi.fn(async () => false),
   },
 }));
@@ -123,9 +124,17 @@ function buildRolesTrx(spies: { del: () => Promise<number>; insert: (rows: unkno
     if (table === 'users') return { where: () => ({ first: async () => INTERNAL_TARGET }) };
     if (table === 'user_roles') {
       return {
-        where: () => ({ del: spies.del }),
+        where: () => ({ del: spies.del, pluck: async () => ['role-admin'] }),
         insert: spies.insert,
       };
+    }
+    if (table === 'roles') {
+      return { whereIn: (_column: string, ids: string[]) => ({
+        select: async () => ids.filter(id => id === 'role-tech').map(role_id => ({ role_id, msp: true })),
+      }) };
+    }
+    if (table === 'role_permissions as rp') {
+      return { whereIn: () => ({ where: () => ({ select: async () => [] }) }) };
     }
     throw new Error(`Unexpected table ${table}`);
   };

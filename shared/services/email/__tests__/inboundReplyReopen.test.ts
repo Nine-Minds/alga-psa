@@ -35,7 +35,7 @@ function policy(overrides: Partial<InboundReplyReopenPolicyContext> = {}): Inbou
 type Params = Parameters<typeof decideInboundReplyReopen>[0];
 const decide = (overrides: Partial<Params> = {}) => decideInboundReplyReopen({
   tenantId: 'tenant', ticketId: 'ticket', policy: policy(), sideEnabled: true, receivedAt: insideCutoff,
-  automated: false, senderIsInternal: false, reply: { subject: 'Re: help', text: 'Still broken' }, ...overrides,
+  automaticMail: false, automated: false, senderIsInternal: false, reply: { subject: 'Re: help', text: 'Still broken' }, ...overrides,
 });
 
 beforeEach(() => {
@@ -68,11 +68,14 @@ describe('decideInboundReplyReopen', () => {
   });
 
   // Each row also trips every later rule, so the result shows which one is checked first.
-  const everything = { sideEnabled: false, receivedAt: pastCutoff, automated: true };
+  const everything = { sideEnabled: false, receivedAt: pastCutoff, automaticMail: true, automated: true };
   it.each<[string, Partial<Params>]>([
     ['ticket_open', { ...everything, policy: policy({ ticketIsClosed: false, inboundReplyReopenEnabled: false }) }],
     ['reopen_disabled', { ...everything, policy: policy({ inboundReplyReopenEnabled: false }) }],
     ['side_disabled', everything],
+    // Automatic mail is recorded however late it is.
+    ['automated', { receivedAt: pastCutoff, automaticMail: true, automated: true, senderIsInternal: true }],
+    // The broader signals (list, bulk) do not hold back a late reply a person may have sent.
     ['past_cutoff', { receivedAt: pastCutoff, automated: true }],
     ['automated', { automated: true, senderIsInternal: true }],
   ])('stops at %s without calling anything', async (result, overrides) => {

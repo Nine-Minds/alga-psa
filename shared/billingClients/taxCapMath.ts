@@ -52,7 +52,7 @@ function compareRational(a: Rational, b: Rational): number {
 }
 
 /** Ceiling of a rational with a positive denominator. */
-function ceilRational(value: Rational): number {
+export function ceilRational(value: Rational): number {
   const quotient = value.n / value.d;
   const remainder = value.n % value.d;
   return Number(remainder > 0n ? quotient + 1n : quotient);

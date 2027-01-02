@@ -41,7 +41,7 @@ import {
 } from '@alga-psa/scheduling/actions';
 import { IUser } from '@shared/interfaces/user.interfaces';
 import { getServices } from '@alga-psa/scheduling/actions';
-import { IService } from '@alga-psa/types';
+import type { CatalogChoice } from '@alga-psa/authorization/catalogQuery';
 import { ITeam } from '@alga-psa/types';
 import {
   buildDefaultUserHours,
@@ -113,7 +113,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
   const [configuredUsers, setConfiguredUsers] = useState<Set<string>>(new Set());
 
   // Service rules state
-  const [services, setServices] = useState<IService[]>([]);
+  const [services, setServices] = useState<CatalogChoice[]>([]);
   const [selectedServiceId, setSelectedServiceId] = useState<string>('');
   const [serviceSettings, setServiceSettings] = useState<Record<string, IAvailabilitySetting>>({});
 
@@ -137,7 +137,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
 
   // Delete confirmation state
   const [userToDelete, setUserToDelete] = useState<Omit<IUser, 'tenant'> | null>(null);
-  const [serviceToDelete, setServiceToDelete] = useState<IService | null>(null);
+  const [serviceToDelete, setServiceToDelete] = useState<CatalogChoice | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   // Refs for scrolling edit forms into view
@@ -723,7 +723,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
   ], [canDeleteSystemSettings, isManager, t]);
 
   // Column definitions for configured services table
-  const configuredServicesColumns: ColumnDefinition<IService>[] = useMemo(() => [
+  const configuredServicesColumns: ColumnDefinition<CatalogChoice>[] = useMemo(() => [
     {
       title: t('availabilitySettings.serviceRules.configuredServices.columns.serviceName', { defaultValue: 'Service name' }),
       dataIndex: 'service_name' as any,
@@ -734,7 +734,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       dataIndex: 'service_id' as any,
       kind: 'number',
       keep: 1,
-      render: (_, service: IService) => serviceSettings[service.service_id]?.config_json?.default_duration || '-'
+      render: (_, service: CatalogChoice) => serviceSettings[service.service_id]?.config_json?.default_duration || '-'
     },
     {
       title: t('availabilitySettings.serviceRules.configuredServices.columns.withoutContract', { defaultValue: 'Without contract' }),
@@ -743,7 +743,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       kind: 'status',
       keep: 2,
       sortable: false,
-      render: (_, service: IService) => serviceSettings[service.service_id]?.allow_without_contract ? t('availabilitySettings.common.yes', { defaultValue: 'Yes' }) : t('availabilitySettings.common.no', { defaultValue: 'No' })
+      render: (_, service: CatalogChoice) => serviceSettings[service.service_id]?.allow_without_contract ? t('availabilitySettings.common.yes', { defaultValue: 'Yes' }) : t('availabilitySettings.common.no', { defaultValue: 'No' })
     },
     {
       title: t('availabilitySettings.serviceRules.configuredServices.columns.maxPerDay', { defaultValue: 'Max per day' }),
@@ -752,7 +752,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       kind: 'number',
       keep: 3,
       sortable: false,
-      render: (_, service: IService) => serviceSettings[service.service_id]?.max_appointments_per_day || t('availabilitySettings.serviceRules.common.noLimit', { defaultValue: 'No limit' })
+      render: (_, service: CatalogChoice) => serviceSettings[service.service_id]?.max_appointments_per_day || t('availabilitySettings.serviceRules.common.noLimit', { defaultValue: 'No limit' })
     },
     {
       title: t('availabilitySettings.common.columns.action', { defaultValue: 'Action' }),
@@ -760,7 +760,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       dataIndex: 'service_id' as any,
       kind: 'actions',
       sortable: false,
-      render: (_, service: IService) => canManageSystemSettings ? (
+      render: (_, service: CatalogChoice) => canManageSystemSettings ? (
         <div className="flex items-center gap-1">
           <Button
             id={`edit-service-${service.service_id}`}

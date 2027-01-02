@@ -5,11 +5,6 @@ import { auditLog } from '@alga-psa/db';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
 import { retryAfterMinutes } from './retryAfter';
 
-const registrationLimiter = new RateLimiterMemory({
-  points: 5,
-  duration: 3600,
-});
-
 const authVerificationLimiter = new RateLimiterMemory({
   points: 5,
   duration: 60,
@@ -44,10 +39,6 @@ async function consume(limiter: RateLimiterMemory, key: string): Promise<RateLim
     const msBeforeNext = (rejection as { msBeforeNext?: unknown } | null)?.msBeforeNext;
     return { success: false, msBeforeNext: typeof msBeforeNext === 'number' ? msBeforeNext : undefined };
   }
-}
-
-export async function checkRegistrationLimit(email: string): Promise<RateLimitResult> {
-  return consume(registrationLimiter, email);
 }
 
 export async function checkAuthVerificationLimit(identifier: string): Promise<RateLimitResult> {
