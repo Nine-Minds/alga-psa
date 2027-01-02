@@ -164,7 +164,7 @@ function CannedResponseEditorBody({ cannedResponseId }: CannedResponseEditorProp
   const issueMessages = (error: { issues: Array<{ message: string; path: ReadonlyArray<PropertyKey>; params?: unknown }> }) =>
     error.issues.map((issue) => {
       const params = issue.params as { messageKey?: string; messageParams?: Record<string, unknown> } | undefined;
-      if (params?.messageKey) return t(params.messageKey.replace(MESSAGE_KEY_PREFIX, ''), issue.message, params.messageParams);
+      if (params?.messageKey) return t(params.messageKey.replace(MESSAGE_KEY_PREFIX, ''), issue.message, params.messageParams ?? {});
       const field = issue.path.length > 0 ? `${String(issue.path[0])}: ` : '';
       return `${field}${issue.message}`;
     });

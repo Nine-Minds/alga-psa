@@ -519,7 +519,7 @@ export function formatEntries(
       // a correction never rewrites the row of the alert it explains.
       const sla = describeSlaTimelineEvent(
         entry.slaEvent,
-        (key, fallback, values) => t(key, { defaultValue: fallback, ...(values ?? {}) }),
+        (key, ...[fallback, values]) => t(key, { defaultValue: fallback, ...(values ?? {}) }),
         formatInstant,
       );
       const reason = sla.reason
