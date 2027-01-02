@@ -1761,6 +1761,8 @@ export const searchProjectListIds = withAuth(async (
           bindings.push(redactedSourceIds[source]);
           return `CASE WHEN p.project_id = ANY(?::uuid[]) THEN NULL ELSE ${expression} END`;
         });
+        // Outside keys have no source column; visibleIndex has already withheld them from those who may not see links.
+        if (type === 'project' && field === 'subtitle') projected.push("si.metadata->>'externalIdentifier'");
         const value = projected.length > 1
           ? `concat_ws(' | ', ${projected.map((expression) => `nullif(btrim(${expression}), '')`).join(', ')})`
           : projected[0];
