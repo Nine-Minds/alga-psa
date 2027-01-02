@@ -43,8 +43,11 @@ function checkoutState(session: Stripe.Checkout.Session): LicenseCheckoutState {
 
 export async function retrieveLicenseCheckout(
   stripe: Stripe,
-  sessionId: string
+  sessionId: string,
+  requestOptions?: Stripe.RequestOptions
 ): Promise<{ session: Stripe.Checkout.Session; state: LicenseCheckoutState }> {
-  const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: EXPAND_PAYMENT });
+  const session = requestOptions
+    ? await stripe.checkout.sessions.retrieve(sessionId, { expand: EXPAND_PAYMENT }, requestOptions)
+    : await stripe.checkout.sessions.retrieve(sessionId, { expand: EXPAND_PAYMENT });
   return { session, state: checkoutState(session) };
 }
