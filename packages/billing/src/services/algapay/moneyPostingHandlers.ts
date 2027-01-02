@@ -160,6 +160,7 @@ interface MoneyExecutionContext {
   /** Event id when invoked from an event handler; null when invoked from snapshot repair. */
   eventId: string | null;
   eventSequence?: number;
+  replayingAwaitingFlag?: boolean;
   replayRefundCommandId?: string;
   replayedRefundObservations?: {
     observations: DeferredRefundSuccessObservation[];
@@ -3814,21 +3815,22 @@ async function applyRefundEvidence(
       deferred: true,
       deferredRefund: revisitsArchivedSnapshot,
       reconcileBySnapshotReversal: true,
-      reopenResolvedRefundIdentity: Boolean(flagDeferred),
+      reopenResolvedRefundIdentity: Boolean(ctx.replayingAwaitingFlag),
     });
   }
   const conflict = (
     defer = false, scopes?: Awaited<ReturnType<typeof findConflictingRefundScopes>>,
     holdReason?: RefundHoldReason,
+    reopenResolvedRefundIdentity = Boolean(ctx.replayingAwaitingFlag),
   ) =>
     recordRefundConflict(incomingContext, incoming, {
       deferred: defer || revisitsArchivedSnapshot, scopes, holdReason, fallbackEventId: deferred?.eventId,
       deferredRefund: revisitsArchivedSnapshot,
       reconcileBySnapshotReversal: revisitsArchivedSnapshot || undefined,
-      reopenResolvedRefundIdentity: Boolean(flagDeferred),
+      reopenResolvedRefundIdentity,
     });
   const effectiveIncoming = flagDeferred ? mergeRefundEvidence(flagDeferred.evidence, incoming) : incoming;
-  if (!effectiveIncoming) return conflict();
+  if (!effectiveIncoming) return conflict(false, undefined, undefined, true);
   const persisted = identityDeferred ? deferredRefundObservations(identityDeferred) : [];
   const incomingObservation: DeferredRefundSuccessObservation = {
     evidence: {
@@ -3947,7 +3949,7 @@ async function applyRefundEvidence(
         return recordRefundConflict(ctx, incoming, {
           posting: unaccounted, scopes, deferred: true, reconcileBySnapshotReversal: true,
           holdReason: reused ? REUSED_REVERSAL_HOLD : UNACCOUNTED_REFUND_HOLD,
-          reopenResolvedRefundIdentity: Boolean(flagDeferred),
+          reopenResolvedRefundIdentity: Boolean(ctx.replayingAwaitingFlag),
         });
       }
     }
@@ -4788,6 +4790,7 @@ export async function replayRefundsAwaitingFlag(
           connectionId,
           collectionEnabled,
           collectionUnknown: false,
+          replayingAwaitingFlag: true,
           tx,
           trx: tx.knexTx,
           rootKnex: store.rootKnex,

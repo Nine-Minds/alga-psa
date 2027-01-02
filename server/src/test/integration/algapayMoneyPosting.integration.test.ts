@@ -3513,6 +3513,143 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         expect(await externalReviews(s3b2.f)).toEqual([]);
         expect(await refundIdentityReviews(s3b2.f)().where({ status: 'open' })).toHaveLength(1);
       }, 90_000);
+
+      it('does not reopen a resolved identity review on stale snapshot replay or resolved event redelivery while awaiting flag, while still reopening on a changed-row contradiction', async () => {
+        // 1. Stale/older incomplete snapshot replay (cut before S2, omitting the failed Alga refund) while awaiting:'flag'.
+        const sStale = await failedThenOutsideFixture(10000);
+        const s1Cut = await sStale.repair([sStale.outside]);
+        expect(await refundIdentityReviews(sStale.f)().where({ status: 'open' })).toHaveLength(1);
+
+        let flagStale: boolean | 'unknown' = 'unknown';
+        const repairStale = completeSnapshotRepair(sStale.f, async () => flagStale);
+        await repairStale([sStale.failed, sStale.outside]);
+        const resolvedBeforeStaleReplay = await refundIdentityReviews(sStale.f)();
+        expect(resolvedBeforeStaleReplay).toHaveLength(1);
+        expect(resolvedBeforeStaleReplay[0].status).toBe('resolved');
+        expect(resolvedBeforeStaleReplay[0].history.map((e: { action: string }) => e.action))
+          .toEqual(['detected', 'refund_identity_verified']);
+
+        // Replay the older/stale incomplete snapshot S1 during the flag outage.
+        await repairStale([sStale.outside], s1Cut);
+        const reviewsAfterStaleReplay = await refundIdentityReviews(sStale.f)();
+        expect(reviewsAfterStaleReplay).toHaveLength(1);
+        expect(reviewsAfterStaleReplay[0].status).toBe('resolved');
+        expect(reviewsAfterStaleReplay[0].history.map((e: { action: string }) => e.action))
+          .toEqual(['detected', 'refund_identity_verified']);
+        expect(await paymentAmounts(sStale.f)).toEqual([50000]);
+
+        // Flag recovery must still post the outside refund once with S17's hold (not demote back to awaiting:'identity').
+        flagStale = true;
+        const recoveryStale = makeMoneyEngine({
+          registry: sStale.f.engine.registry,
+          isCollectionEnabled: async () => flagStale,
+        });
+        await recoveryStale.runConnectionSync(sStale.f.tenant, sStale.f.connectionId, { skipPoll: true, skipOutbox: true });
+
+        const postedStale = await db('algapay_transaction_identities')
+          .where({ tenant: sStale.f.tenant, connection_id: sStale.f.connectionId, transaction_id: sStale.outside.transaction_id })
+          .first();
+        expect(postedStale.transaction_kind).toBe('refund');
+        expect(postedStale.applied_at).not.toBeNull();
+        expect(await paymentAmounts(sStale.f)).toEqual([-10000, 50000]);
+        expect(await externalReviews(sStale.f)).toEqual([
+          expect.objectContaining({ dedupe_key: `external_refund:${sStale.outside.transaction_id}`, status: 'open' }),
+        ]);
+        expect(await hasAlgaPayExternalRefundHold(db, sStale.f.tenant, sStale.f.invoiceId)).toBe(true);
+        expect(await refundIdentityReviews(sStale.f)().where({ status: 'open' })).toEqual([]);
+
+        // 2. Redelivering the already-resolved quarantined event while awaiting:'flag'.
+        const sEvent = await failedThenOutsideFixture(10000);
+        const eventIdentity = { event_id: randomUUID(), sequence: ++syntheticSequence };
+        const eventOccurredAt = host.clock.now().toISOString();
+        const outsidePayload = {
+          ...sEvent.original,
+          refund_id: 'external_refund',
+          transaction_id: sEvent.outside.transaction_id,
+          allocation_id: sEvent.outside.allocation_id,
+          amount: 10000,
+        };
+        expect(await sEvent.f.deliver(outsidePayload, 'succeeded', undefined, false, eventOccurredAt, eventIdentity))
+          .toMatchObject({ status: 'quarantined', discrepancyCode: 'refund_identity_conflict' });
+        expect(await refundIdentityReviews(sEvent.f)().where({ status: 'open' })).toHaveLength(1);
+
+        let flagEvent: boolean | 'unknown' = 'unknown';
+        await completeSnapshotRepair(sEvent.f, async () => flagEvent)([sEvent.failed, sEvent.outside]);
+        const resolvedBeforeEventReplay = await refundIdentityReviews(sEvent.f)();
+        expect(resolvedBeforeEventReplay).toHaveLength(1);
+        expect(resolvedBeforeEventReplay[0].status).toBe('resolved');
+        expect(resolvedBeforeEventReplay[0].history.map((e: { action: string }) => e.action))
+          .toEqual(['detected', 'refund_identity_verified']);
+
+        // Redeliver the exact same quarantined event while the row is awaiting:'flag' during the outage.
+        const redeliverOutcome = await syncStore.connectionTransaction(sEvent.f.tenant, sEvent.f.connectionId, async tx =>
+          sEvent.f.engine.registry.resolveEventHandler('refund.succeeded')!({
+            tenant: sEvent.f.tenant,
+            connectionId: sEvent.f.connectionId,
+            tx,
+            clock: () => host.clock.now(),
+            collectionEnabled: false,
+            collectionUnknown: true,
+            onAfterCommit: () => undefined,
+            event: {
+              ...eventIdentity,
+              schema_version: ALGAPAY_SCHEMA_VERSION,
+              revision: 1,
+              occurred_at: eventOccurredAt,
+              type: 'refund.succeeded',
+              request_id: outsidePayload.request_id,
+              external_reference: outsidePayload.external_reference,
+              payload: {
+                refund_id: outsidePayload.refund_id,
+                transaction_id: outsidePayload.transaction_id,
+                allocation_id: outsidePayload.allocation_id,
+                original_transaction_id: outsidePayload.original_transaction_id,
+                payment_id: outsidePayload.payment_id,
+                amount: outsidePayload.amount,
+                currency: outsidePayload.currency,
+                reason: outsidePayload.reason,
+                status: 'succeeded',
+              },
+            },
+          }),
+        );
+        expect(redeliverOutcome).toEqual({ status: 'ignored' });
+        const reviewsAfterEventReplay = await refundIdentityReviews(sEvent.f)();
+        expect(reviewsAfterEventReplay).toHaveLength(1);
+        expect(reviewsAfterEventReplay[0].status).toBe('resolved');
+        expect(reviewsAfterEventReplay[0].history.map((e: { action: string }) => e.action))
+          .toEqual(['detected', 'refund_identity_verified']);
+
+        // Flag recovery must post the outside refund once with S17's hold and mark the inbox event applied.
+        flagEvent = true;
+        const recoveryEvent = makeMoneyEngine({
+          registry: sEvent.f.engine.registry,
+          isCollectionEnabled: async () => flagEvent,
+        });
+        await recoveryEvent.runConnectionSync(sEvent.f.tenant, sEvent.f.connectionId, { skipPoll: true, skipOutbox: true });
+
+        expect(await paymentAmounts(sEvent.f)).toEqual([-10000, 50000]);
+        expect(await db('algapay_event_inbox')
+          .where({ tenant: sEvent.f.tenant, connection_id: sEvent.f.connectionId, event_id: eventIdentity.event_id })
+          .first('status')).toEqual({ status: 'applied' });
+        expect(await externalReviews(sEvent.f)).toEqual([
+          expect.objectContaining({ dedupe_key: `external_refund:${sEvent.outside.transaction_id}`, status: 'open' }),
+        ]);
+        expect(await hasAlgaPayExternalRefundHold(db, sEvent.f.tenant, sEvent.f.invoiceId)).toBe(true);
+        expect(await refundIdentityReviews(sEvent.f)().where({ status: 'open' })).toEqual([]);
+
+        // 3. Negative control: a changed-row contradiction (!effectiveIncoming) while awaiting:'flag'
+        // MUST still reopen the resolved identity review and prevent posting on recovery.
+        const sChanged = await failedThenOutsideFixture(10000);
+        await sChanged.repair([sChanged.outside]);
+        let flagChanged: boolean | 'unknown' = 'unknown';
+        const repairChanged = completeSnapshotRepair(sChanged.f, async () => flagChanged);
+        await repairChanged([sChanged.failed, sChanged.outside]);
+        expect((await refundIdentityReviews(sChanged.f)())[0].status).toBe('resolved');
+
+        await repairChanged([sChanged.failed, { ...sChanged.outside, amount: 8000 }]);
+        expect(await refundIdentityReviews(sChanged.f)().where({ status: 'open' })).toHaveLength(1);
+      }, 90_000);
     });
   });
 
