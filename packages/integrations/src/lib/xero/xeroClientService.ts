@@ -1231,15 +1231,31 @@ export class XeroClientService {
           ? capXeroErrorSummary(sanitizeProviderMessage(rawTopLevelMessage))
           : undefined;
 
+        const submittedInvoiceNumbers = new Set(
+          (payloads ?? [])
+            .map((payload) => firstNonEmptyString(payload?.invoiceNumber))
+            .filter((value): value is string => Boolean(value))
+        );
         const rawElements = Array.isArray(data.Elements) ? data.Elements : [];
         const elements = rawElements.map((element: unknown, index: number) => {
           const entry =
             element && typeof element === 'object' && !Array.isArray(element)
               ? (element as Record<string, any>)
               : {};
-          const resolvedDocumentId = firstNonEmptyString(
+          const providerInvoiceNumber = firstNonEmptyString(
             entry?.Invoice?.InvoiceNumber,
-            entry?.InvoiceNumber,
+            entry?.InvoiceNumber
+          );
+          // When payloads carry submitted invoice numbers, only trust a provider-echoed
+          // InvoiceNumber that matches a submitted invoice; otherwise fall back to our own
+          // payload invoiceId so untrusted/unexpected provider identifiers never leak.
+          const trustedInvoiceNumber =
+            providerInvoiceNumber &&
+            (submittedInvoiceNumbers.size === 0 || submittedInvoiceNumbers.has(providerInvoiceNumber))
+              ? providerInvoiceNumber
+              : undefined;
+          const resolvedDocumentId = firstNonEmptyString(
+            trustedInvoiceNumber,
             payloads?.[index]?.invoiceId,
             entry?.Invoice?.InvoiceID,
             entry?.InvoiceID

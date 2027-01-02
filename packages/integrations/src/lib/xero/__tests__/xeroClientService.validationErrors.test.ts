@@ -206,4 +206,38 @@ describe('XeroClientService.normalizeError validation error surfacing (T001, T00
     );
     expectNoSentinels(JSON.stringify(warnSpy.mock.calls));
   });
+
+  it('T002: falls back to payload invoiceId when provider echoes an unsubmitted InvoiceNumber', () => {
+    vi.spyOn(logger, 'warn').mockImplementation(() => logger as any);
+
+    const payloads = [
+      { invoiceId: 'doc-1', invoiceNumber: 'INV-1' },
+      { invoiceId: 'doc-2', invoiceNumber: 'INV-2' }
+    ] as unknown as XeroInvoicePayload[];
+
+    const error = makeAxiosError(
+      {
+        ErrorNumber: 10,
+        Type: 'ValidationException',
+        Message: 'A validation exception occurred',
+        Elements: [
+          {
+            InvoiceNumber: 'INV-UNEXPECTED-9999',
+            ValidationErrors: [{ Message: 'Account code is required' }]
+          },
+          {
+            InvoiceNumber: 'INV-2',
+            ValidationErrors: [{ Message: 'TaxType is invalid' }]
+          }
+        ]
+      },
+      400,
+      { 'xero-correlation-id': 'corr-unsubmitted-num' }
+    );
+
+    const appError = normalize(error, payloads);
+    const details = appError.details as Record<string, any>;
+    expect(details.errors.map((item: any) => item.documentId)).toEqual(['doc-1', 'INV-2']);
+    expect(JSON.stringify(details)).not.toContain('INV-UNEXPECTED-9999');
+  });
 });
