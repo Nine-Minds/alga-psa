@@ -10,7 +10,7 @@ A caller whose authorization bundle limits `billing` to certain clients now gets
 
 ## 2027-01-02 — License orders have payment states and return the payment link
 
-**Affected endpoints:** `POST /api/v1/service-requests` and its replays with the same `clientSubmissionKey`
+**Affected endpoints:** `POST /api/v1/service-requests/{definitionId}/submissions` and its replays with the same `clientSubmissionKey`
 
 - **New `executionStatus` values.** `awaiting_payment` after the checkout is created, and `unpaid` when it ends without payment. A license order is `succeeded` only once the license has been issued. It used to be `succeeded` as soon as the checkout existed.
 - **`paymentLink`.** While the order is `awaiting_payment`, `data.paymentLink` holds `url` and `expiresAt`. Anyone who has the link can open it, so pass it only to the buyer. Repeating the call with the same `clientSubmissionKey` returns the current link while the checkout is open. Otherwise it is `null`.
