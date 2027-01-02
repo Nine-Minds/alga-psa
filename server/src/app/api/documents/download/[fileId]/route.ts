@@ -189,11 +189,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ file
       logger.info(`Standard file download requested for document ID: ${lookupId}`);
       try {
         // Same kernel-backed gate as the export branches (lookup by document_id or file_id).
+        // downloadDocument() reads with this option, so the original-file branch must too; without it a
+        // service-request comment attachment that canReadDocument allowed would answer 404.
+        const readOptions = { allowServiceRequestCommentAttachments: true };
         const { knex } = await createTenantKnex();
         const document = await withTransaction(knex, async (trx: Knex.Transaction) => {
-          const byDocumentId = await getAuthorizedDocumentById(trx, tenant, currentUser, lookupId);
+          const byDocumentId = await getAuthorizedDocumentById(trx, tenant, currentUser, lookupId, readOptions);
           if (byDocumentId) return byDocumentId;
-          return getAuthorizedDocumentByFileId(trx, tenant, currentUser, lookupId);
+          return getAuthorizedDocumentByFileId(trx, tenant, currentUser, lookupId, readOptions);
         });
 
         if (!document) {
