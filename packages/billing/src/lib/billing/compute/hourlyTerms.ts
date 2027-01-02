@@ -66,3 +66,19 @@ export const resolveLineHourlyMinutes = (
   const resolved = new Set(serviceValues.map((value) => resolveHourlyMinutes(null, value)));
   return resolved.size === 1 ? [...resolved][0] : null;
 };
+
+const positiveOrUndefined = (value: unknown): number | undefined => {
+  if (value == null) return undefined;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) && numeric > 0 ? numeric : undefined;
+};
+
+/**
+ * A zero or unset contract rate leaves pricing to the next source. Lives here,
+ * not in computeTimeBasedCharges, because the simulator's client bundle uses it.
+ */
+export function resolveConfiguredHourlyRate(
+  config?: { hourly_rate?: number | null; custom_rate?: number | null },
+): number | undefined {
+  return positiveOrUndefined(config?.hourly_rate) ?? positiveOrUndefined(config?.custom_rate);
+}
