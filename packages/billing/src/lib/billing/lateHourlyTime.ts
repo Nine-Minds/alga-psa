@@ -1,3 +1,7 @@
+import {
+  ENDED_CONTRACT_PERIOD_HELD,
+  ENDED_CONTRACT_PERIOD_LEFT_UNBILLED,
+} from '@alga-psa/shared/billingClients/endedContractHoldReasons';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { toISODate, toPlainDate } from '@alga-psa/core';
@@ -67,11 +71,16 @@ export function lookbackCutoff(periodEndExclusive: ISO8601String): ISO8601String
   return toISODate(toPlainDate(periodEndExclusive).subtract({ days: LATE_TIME_LOOKBACK_DAYS }));
 }
 
+const NEVER_CARRIED_REASONS: readonly unknown[] = [ENDED_CONTRACT_PERIOD_HELD, ENDED_CONTRACT_PERIOD_LEFT_UNBILLED];
+
 /**
- * Windows claimed by an invoice, keyed by contract-line obligation id. One
- * window per live recurring service period: a period has exactly one invoice
- * claim, so a period that was voided and re-issued contributes only the live
- * invoice. Superseded/archived periods are ignored.
+ * Windows claimed by an invoice or closed via an explicit skip, keyed by
+ * contract-line obligation id. One window per live recurring service period:
+ * a period has at most one live invoice claim or skip, so a period that was
+ * voided and re-issued contributes only the live invoice, and a live `skipped`
+ * period is treated as closed (`closed: true`, `closedByInvoiceId: null`) so
+ * late time approved inside it rides the contract line's next invoice.
+ * Superseded/archived periods are ignored.
  */
 export async function loadInvoiceClaimedWindows(
   knex: Knex,
@@ -82,12 +91,13 @@ export async function loadInvoiceClaimedWindows(
   if (obligationIds.length === 0) return windows;
   const db = tenantDb(knex, tenant);
   const query = db.table('recurring_service_periods as rsp');
-  db.tenantJoin(query, 'invoices as i', 'i.invoice_id', 'rsp.invoice_id');
+  db.tenantJoin(query, 'invoices as i', 'i.invoice_id', 'rsp.invoice_id', { type: 'left' });
   const rows = await query
     .whereIn('rsp.obligation_id', obligationIds)
     .select(
       'rsp.obligation_id',
       'rsp.lifecycle_state',
+      'rsp.reason_code',
       'rsp.service_period_start',
       'rsp.service_period_end',
       'rsp.activity_window_start',
@@ -98,20 +108,25 @@ export async function loadInvoiceClaimedWindows(
     );
   for (const row of rows as any[]) {
     if (row.lifecycle_state === 'superseded' || row.lifecycle_state === 'archived') continue;
+    const isSkipped = row.lifecycle_state === 'skipped';
+    // A held or left-unbilled final period is not closed: nothing in it may ride
+    // another invoice without a person releasing it.
+    if (isSkipped && NEVER_CARRIED_REASONS.includes(row.reason_code)) continue;
+    if (!isSkipped && !row.invoice_id) continue;
     const start = day(row.activity_window_start ?? row.service_period_start);
     const endExclusive = day(row.activity_window_end ?? row.service_period_end);
     const list = windows.get(row.obligation_id) ?? [];
     list.push({
       startInclusive: start,
       endExclusive,
-      closed: isClosedInvoiceStatus(row.status),
+      closed: isSkipped || isClosedInvoiceStatus(row.status),
       source: {
         servicePeriodStart: start,
         servicePeriodEnd: toISODate(toPlainDate(endExclusive).subtract({ days: 1 })),
-        closedByInvoiceId: row.invoice_id ?? null,
+        closedByInvoiceId: isSkipped ? null : (row.invoice_id ?? null),
       },
-      invoiceNumber: row.invoice_number ?? null,
-      invoiceStatus: row.status ?? null,
+      invoiceNumber: isSkipped ? null : (row.invoice_number ?? null),
+      invoiceStatus: isSkipped ? null : (row.status ?? null),
     });
     windows.set(row.obligation_id, list);
   }
@@ -231,7 +246,7 @@ export async function findLateApprovedHourlyTime(
   const pending = await db
     .table('recurring_service_periods')
     .whereIn('obligation_id', lineIds)
-    .whereNotIn('lifecycle_state', ['superseded', 'archived'])
+    .whereNotIn('lifecycle_state', ['superseded', 'archived', 'skipped'])
     .whereNull('invoice_id')
     .select('obligation_id', 'service_period_start', 'service_period_end', 'activity_window_end');
   const pendingByLine = new Map<string, Array<{ start: ISO8601String; endExclusive: ISO8601String }>>();

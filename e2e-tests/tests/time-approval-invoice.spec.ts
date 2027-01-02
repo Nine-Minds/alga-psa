@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { test as authenticatedTest, expect, signIn } from '../fixtures/auth';
 import { createTimeBillingFixture } from '../fixtures/time-billing';
@@ -41,9 +42,32 @@ test('ticket time requires submission and approval before invoicing and cannot b
   const managerContext = await sessions.create('manager');
   const finance = await financeContext.newPage();
   await signIn(finance, { email: operator.email, password: credentials.password });
-  // Keep a previously eligible selection open while another user submits time.
-  // This exercises the server guard even when the browser has stale eligibility.
+  // Seed one approved entry in the window so the Automatic Invoices row starts Ready
+  // (rather than "No billable activity"), select it to keep a previously eligible
+  // selection open, then remove that temporary seed entry while another user submits
+  // time. This exercises the server approval guard when the browser has stale eligibility.
+  const staleSeedEntryId = randomUUID();
+  const seedStart = new Date(`${billing.period.start}T12:00:00.000Z`);
+  const seedEnd = new Date(`${billing.period.start}T13:00:00.000Z`);
+  await database('time_entries').insert({
+    entry_id: staleSeedEntryId,
+    tenant: tenant.tenantId,
+    work_item_id: ticket.id,
+    work_item_type: 'ticket',
+    service_id: service.id,
+    user_id: tenant.technician.userId,
+    contract_line_id: line.id,
+    start_time: seedStart,
+    end_time: seedEnd,
+    work_date: billing.period.start,
+    work_timezone: 'UTC',
+    billable_duration: 60,
+    notes: `Pre-existing approved seed ${billing.actors.runId}`,
+    approval_status: 'APPROVED',
+    invoiced: false,
+  });
   await selectDuePeriod(finance, billing);
+  await database('time_entries').where({ ...scope, entry_id: staleSeedEntryId }).del();
   await signIn(page, { email: tenant.technician.email, password: credentials.password });
   await page.goto(`/msp/time-entry/timesheet/${sheet.id}`);
   await page.locator('#add-work-item-button').click();

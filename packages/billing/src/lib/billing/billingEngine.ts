@@ -1,3 +1,4 @@
+import { ENDED_CONTRACT_PERIOD_HELD } from "@alga-psa/shared/billingClients/endedContractHoldReasons";
 import { loadClientBillingBusinessHoursSchedule } from "@alga-psa/shared/billingClients/bucketUsageService";
 import { blockOwnerAtDate } from "@alga-psa/shared/billingClients/hourBlockService";
 import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
@@ -49,6 +50,7 @@ import {
   IRecurringServicePeriod,
   IRecurringServicePeriodRecord,
   IUsageServicePeriodStatus,
+  IBillingResultEmptyReason,
   IMarketplaceBillingHold,
   FixedLineBlockerCode,
   BillingCycleType,
@@ -197,6 +199,12 @@ import {
 import { joinPriceBookCreatedCatalogItems } from "../catalog/publishedPriceBookRows";
 import { resolveContractLineBillingWindow } from "./contractLineWindow";
 import { findWindow, loadCarriedForwardWindows } from "./lateHourlyTime";
+import {
+  applyAdditiveUsageBillableFilters,
+  applyHourlyBillableTimeEligibilityFilters,
+  applyHourlyBillableTimeWindowFilters,
+  applyPeriodTotalUsageBillableFilters,
+} from "./recurringBillableActivityProbe";
 import {
   contractAdjustmentDateOnly,
   reconcileContractChangeAdjustmentsForInvoice,
@@ -456,7 +464,11 @@ const selectActivePricingSchedule = (
     })[0];
 };
 
-type InvoiceContractLine = IClientContractLine & {
+/** A contract line as loaded for one invoice window. */
+type LoadedContractLine = IClientContractLine & {
+  /** Its assignment ended before the window; see getClientContractLinesForBillingPeriod. */
+  loaded_for_final_arrears?: boolean;
+  assignment_end_date?: string;
   configuredServices?: ConfiguredService[];
   coverage_start_date?: ISO8601String;
   coverage_end_date?: ISO8601String;
@@ -1470,6 +1482,7 @@ export class BillingEngine {
         await this.getClientContractLinesForBillingPeriod(
           clientId,
           billingPeriod,
+          { includeEndedWithDueArrears: true },
         );
       const persistedSelections =
         await this.loadPersistedRecurringTimingSelections(
@@ -1487,9 +1500,23 @@ export class BillingEngine {
     });
   }
 
+  /** Restricts a period query to the rows that are due, or (to estimate them) held. */
+  private whereDuePeriods<TQuery extends Knex.QueryBuilder>(query: TQuery, held: boolean): TQuery {
+    if (held) {
+      return query.where({
+        lifecycle_state: "skipped",
+        reason_code: ENDED_CONTRACT_PERIOD_HELD,
+      }) as TQuery;
+    }
+    return query.whereIn("lifecycle_state", [
+      ...DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES,
+    ]) as TQuery;
+  }
+
   private async loadPersistedRecurringTimingSelections(
     billingPeriod: IBillingPeriod,
     clientContractLines: IClientContractLine[],
+    options: { heldPeriods?: boolean } = {},
   ): Promise<RecurringChargeTimingSelections | null> {
     await this.initKnex();
     if (!this.tenant) {
@@ -1507,12 +1534,11 @@ export class BillingEngine {
     }
 
     const db = tenantDb(this.knex, this.tenant);
-    const dueRows = await db
-      .table("recurring_service_periods")
+    const dueRows = await this.whereDuePeriods(
+      db.table("recurring_service_periods"),
+      options.heldPeriods === true,
+    )
       .whereIn("obligation_id", eligibleLineIds)
-      .whereIn("lifecycle_state", [
-        ...DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES,
-      ])
       .where("invoice_window_start", billingPeriod.startDate)
       .where("invoice_window_end", billingPeriod.endDate)
       .whereNull("invoice_charge_detail_id")
@@ -1532,7 +1558,18 @@ export class BillingEngine {
         "timing_metadata",
       );
 
-    if (dueRows.length === 0) {
+    // A line loaded only for its final arrears period owes that and nothing
+    // else: an advance row still standing after the end date is not billable.
+    const endedLineIds = new Set(
+      clientContractLines
+        .filter((line) => (line as LoadedContractLine).loaded_for_final_arrears)
+        .map((line) => line.client_contract_line_id),
+    );
+    const billableRows = dueRows.filter(
+      (row) => row.due_position === "arrears" || !endedLineIds.has(row.obligation_id),
+    );
+
+    if (billableRows.length === 0) {
       const existingMaterializedRow = await db
         .table("recurring_service_periods")
         .whereIn("obligation_id", eligibleLineIds)
@@ -1543,7 +1580,7 @@ export class BillingEngine {
     }
 
     return this.buildRecurringTimingSelectionsFromPersistedRecords(
-      dueRows.map((row) => ({
+      billableRows.map((row) => ({
         recordId: row.record_id,
         timingMetadata: row.timing_metadata ?? undefined,
         sourceObligation: {
@@ -1628,6 +1665,7 @@ export class BillingEngine {
           adjustments: [],
           finalAmount: 0,
           currency_code: await this.resolveFallbackCurrency(client),
+          emptyReason: { code: "ALREADY_INVOICED" },
         };
       }
 
@@ -1739,20 +1777,20 @@ export class BillingEngine {
     }
 
     let totalCharges: IBillingCharge[] = [];
-    let clientContractLines: InvoiceContractLine[] = [];
+    let clientContractLines: LoadedContractLine[] = [];
     let cycle: string | undefined;
 
     if (options.projectTarget) {
       clientContractLines = await this.getClientContractLinesForBillingPeriod(
         clientId,
         billingPeriod,
-        true,
+        { includeServiceConfigurations: true },
       );
     } else if (options.recurringTimingSelectionSource === "persisted") {
       clientContractLines = await this.getClientContractLinesForBillingPeriod(
         clientId,
         billingPeriod,
-        true,
+        { includeEndedWithDueArrears: true, includeServiceConfigurations: true },
       );
     } else {
       const plansResult = await this.getClientContractLinesAndCycle(
@@ -1765,7 +1803,7 @@ export class BillingEngine {
         billingCycle,
         error: plansError,
       } = plansResult as {
-        clientContractLines: InvoiceContractLine[];
+        clientContractLines: LoadedContractLine[];
         billingCycle: string;
         error?: string;
       };
@@ -1784,6 +1822,33 @@ export class BillingEngine {
 
       clientContractLines = loadedContractLines;
       cycle = billingCycle;
+    }
+
+    // An ended line takes part in this invoice only if its period was selected.
+    // Filtered before the currency guard, so that an old contract can neither
+    // block nor add to another contract's invoice. Pending mid-period true-ups
+    // still see every line whose assignment reaches this window.
+    let adjustmentLines = clientContractLines;
+    if (
+      !options.projectTarget &&
+      options.recurringTimingSelectionSource === "persisted"
+    ) {
+      const selectedLineIds = new Set(
+        Object.keys(options.recurringTimingSelections ?? {}),
+      );
+      const loadedLines = clientContractLines as LoadedContractLine[];
+      // `end_date` is the last covered day of assignment and line together.
+      clientContractLines = loadedLines.filter(
+        (line) =>
+          !line.end_date ||
+          line.end_date >= billingPeriod.startDate ||
+          selectedLineIds.has(line.client_contract_line_id),
+      );
+      adjustmentLines = loadedLines.filter(
+        (line) =>
+          !line.loaded_for_final_arrears ||
+          selectedLineIds.has(line.client_contract_line_id),
+      );
     }
 
     // The mixed-currency guard applies **per invoice**, and once profiles bill
@@ -1927,7 +1992,7 @@ export class BillingEngine {
     const prepaidBlockIssuanceIds =
       options.prepaidBlockSelection?.issuanceIds ?? [];
     if (
-      clientContractLines.length === 0 &&
+      adjustmentLines.length === 0 &&
       !nonContractSelection?.include &&
       prepaidBlockIssuanceIds.length === 0
     ) {
@@ -1942,6 +2007,11 @@ export class BillingEngine {
           warnings: runWarnings,
           error:
             "No active contract lines found for this client in the selected billing period.",
+          emptyReason: {
+            code: "NO_ACTIVE_CONTRACT_LINES",
+            periodStart: billingPeriod.startDate,
+            periodEnd: billingPeriod.endDate,
+          },
         };
       }
 
@@ -1963,6 +2033,7 @@ export class BillingEngine {
     const contractTaxContexts: Record<string, ChargeComputeTaxContext> = {};
     const resolvedContractCharges: ResolvedLineCharge[] = [];
     const usageServicePeriodStatuses: IUsageServicePeriodStatus[] = [];
+    let hasBucketPool = false;
     for (const clientContractLine of clientContractLines) {
       const timings = recurringTimingSelections[clientContractLine.client_contract_line_id];
       // Persisted selections are scoped to the invoice. Other active lines
@@ -2004,6 +2075,7 @@ export class BillingEngine {
       });
       resolvedContractCharges.push(...resolved.charges);
       usageServicePeriodStatuses.push(...resolved.usageStatuses);
+      if (resolved.hasPools) hasBucketPool = true;
     }
 
     // The selected prepaid-block issuances are the client's, not a line's: a
@@ -2113,7 +2185,7 @@ export class BillingEngine {
         billingPeriod,
         client,
         billingCurrency,
-        clientContractLines,
+        adjustmentLines,
       );
       totalCharges = totalCharges.concat(contractChangeCharges);
     }
@@ -2237,11 +2309,72 @@ export class BillingEngine {
             ]
           : [],
     );
+    let emptyReason: IBillingResultEmptyReason | undefined;
+    if (canonicalFinalCharges.charges.length === 0) {
+      if (fixedLineBlockers.length > 0) {
+        emptyReason = {
+          code: fixedLineBlockers[0].code,
+          message: fixedLineBlockers[0].message,
+        };
+      } else if (
+        usageServicePeriodStatuses.some(
+          (status) => status.status === "calculation_error",
+        )
+      ) {
+        emptyReason = { code: "USAGE_CALCULATION_ERROR" };
+      } else if (
+        usageServicePeriodStatuses.some(
+          (status) =>
+            status.status === "missing_usage" || status.status === "unreported",
+        )
+      ) {
+        emptyReason = { code: "USAGE_RECORDS_MISSING" };
+      } else if (usageServicePeriodStatuses.length === 0) {
+        const hasNonActivityObligation = eligibleContractObligations.some(
+          (obligation) =>
+            (obligation.chargeFamily === "fixed" &&
+              obligation.facts.line.contractLineType === "Fixed") ||
+            obligation.chargeFamily === "bucket" ||
+            obligation.chargeFamily === "prepaidBlock" ||
+            obligation.chargeFamily === "cadencePrepaidBlock" ||
+            obligation.chargeFamily === "product" ||
+            obligation.chargeFamily === "license",
+        );
+        if (!hasNonActivityObligation && !hasBucketPool) {
+          const selectedTimings = Object.values(recurringTimingSelections).flatMap(
+            (streamMap) =>
+              Object.values(streamMap).filter(
+                (timing): timing is ResolvedRecurringChargeTiming => Boolean(timing),
+              ),
+          );
+          const periodStart =
+            selectedTimings.length > 0
+              ? selectedTimings
+                  .map((timing) => timing.servicePeriodStart)
+                  .sort()[0]
+              : billingPeriod.startDate;
+          const periodEnd =
+            selectedTimings.length > 0
+              ? selectedTimings
+                  .map((timing) => timing.servicePeriodEnd)
+                  .sort()
+                  .slice(-1)[0]
+              : toISODate(toPlainDate(billingPeriod.endDate).subtract({ days: 1 }));
+          emptyReason = {
+            code: "NO_BILLABLE_ACTIVITY",
+            periodStart,
+            periodEnd,
+          };
+        }
+      }
+    }
+
     const usageStatusField = {
       ...(usageServicePeriodStatuses.length > 0
         ? { usageServicePeriodStatuses }
         : {}),
       ...(fixedLineBlockers.length > 0 ? { fixedLineBlockers } : {}),
+      ...(emptyReason ? { emptyReason } : {}),
       ...(activeMarketplaceDerivedHolds.length > 0
         ? { marketplaceBillingHolds: activeMarketplaceDerivedHolds }
         : {}),
@@ -3932,7 +4065,7 @@ export class BillingEngine {
     const { clientId, tenant } = input;
     const asOf = toISOTimestamp(toPlainDate(new Date().toISOString()));
     const lines = await this.getClientContractLinesForBillingPeriod(
-      clientId, { startDate: asOf }, false, [...input.affectedPeriods.keys()],
+      clientId, { startDate: asOf }, { affectedObligationIds: [...input.affectedPeriods.keys()] },
     );
     const transitionsByLine = new Map<string, IRecurringServicePeriodRecord[]>();
     for (const record of input.transitionRecords) {
@@ -4025,12 +4158,29 @@ export class BillingEngine {
     return result;
   }
 
+  /**
+   * Contract lines of the client that are in force during `billingPeriod`.
+   *
+   * `includeEndedWithDueArrears` is for callers working from persisted service
+   * periods, where `billingPeriod` is an invoice window. An arrears period is
+   * invoiced in the window after it, so the last period of an ended contract
+   * comes due in a window the contract no longer reaches. Such a line is loaded
+   * too, marked `loaded_for_final_arrears`, if it has a due, uninvoiced arrears
+   * period for exactly this window.
+   *
+   * Without an `endDate` the call previews upcoming lines, and
+   * `affectedObligationIds` also loads those client-cadence lines after they ended.
+   */
   private async getClientContractLinesForBillingPeriod(
     clientId: string,
     billingPeriod: { startDate: ISO8601String; endDate?: ISO8601String },
-    includeServiceConfigurations = false,
-    affectedObligationIds: string[] = [],
-  ): Promise<InvoiceContractLine[]> {
+    options: {
+      affectedObligationIds?: string[];
+      includeEndedWithDueArrears?: boolean;
+      heldPeriods?: boolean;
+      includeServiceConfigurations?: boolean;
+    } = {},
+  ): Promise<LoadedContractLine[]> {
     await this.initKnex();
     if (!this.tenant) {
       throw new Error("tenant context not found");
@@ -4056,6 +4206,28 @@ export class BillingEngine {
       `[BillingEngine] Loading contract lines for client ${clientId}, period: ${billingPeriod.startDate} to ${billingPeriod.endDate}`,
     );
 
+    // First service day of each line's due arrears period in this window.
+    const dueArrearsStarts = new Map<string, string>();
+    if (options.includeEndedWithDueArrears) {
+      // Only lines on this client's contracts: a billing run does this per client.
+      const clientLineIds = db.table("client_contracts as cc");
+      db.tenantJoin(clientLineIds, "contract_lines as cl", "cl.contract_id", "cc.contract_id");
+      clientLineIds.where("cc.client_id", clientId).select("cl.contract_line_id");
+      const rows = await this.whereDuePeriods(
+        db.table("recurring_service_periods"),
+        options.heldPeriods === true,
+      )
+        .whereIn("obligation_id", clientLineIds)
+        .where({ due_position: "arrears" })
+        .where("invoice_window_start", billingPeriod.startDate)
+        .where("invoice_window_end", billingPeriod.endDate!)
+        .whereNull("invoice_charge_detail_id")
+        .select("obligation_id", "service_period_start");
+      for (const row of rows) {
+        dueArrearsStarts.set(row.obligation_id, toISODate(toPlainDate(row.service_period_start)));
+      }
+    }
+
     // Query contract lines via client-owned client_contracts -> contracts -> contract_lines.
     // template_contract_id is provenance for draft/review flows only; live billing must
     // read the cloned lines from cc.contract_id.
@@ -4077,14 +4249,22 @@ export class BillingEngine {
     // materialization guard (cc + contract + line all active). The engine
     // includes default contracts to bill ad-hoc time.
     const previewUpcomingLines = billingPeriod.endDate === undefined;
+    const affectedObligationIds = options.affectedObligationIds ?? [];
+    const dueArrearsLineIds = [...dueArrearsStarts.keys()];
     whereLiveRecurringContractLine(clientContractLinesQuery, { excludeSystemManagedDefault: previewUpcomingLines }, { cc: "cc", ct: "c", cl: "cl" });
-    const assignmentOverlapsStart = (builder: Knex.QueryBuilder) =>
+    const assignmentOverlapsStart = (builder: Knex.QueryBuilder) => {
       builder.where("cc.end_date", ">=", billingPeriod.startDate).orWhereNull("cc.end_date");
+    };
     if (billingPeriod.endDate) {
       // A contract starting exactly at the window end is outside the window.
       clientContractLinesQuery
         .where("cc.start_date", "<", billingPeriod.endDate)
-        .where(assignmentOverlapsStart);
+        .where((builder) => {
+          assignmentOverlapsStart(builder);
+          if (dueArrearsLineIds.length > 0) {
+            builder.orWhereIn("cl.contract_line_id", dueArrearsLineIds);
+          }
+        });
     } else {
       clientContractLinesQuery
         .whereNotNull("cl.billing_timing")
@@ -4103,7 +4283,7 @@ export class BillingEngine {
         .orderBy(["c.contract_name", "cl.contract_line_name", "cc.client_contract_id"]);
     }
 
-    const clientContractLines: InvoiceContractLine[] = await clientContractLinesQuery
+    const clientContractLines: LoadedContractLine[] = await clientContractLinesQuery
       .where({
         "cc.client_id": clientId,
         "cc.tenant": this.tenant,
@@ -4166,6 +4346,11 @@ export class BillingEngine {
         { start_date: plan.start_date, end_date: plan.end_date },
         { start_date: plan.line_start_date, end_date: plan.line_end_date },
       );
+      // An assignment that ended before the window, loaded for its final arrears.
+      if (options.includeEndedWithDueArrears && plan.end_date && toISODate(toPlainDate(plan.end_date)) < billingPeriod.startDate) {
+        plan.loaded_for_final_arrears = true;
+        plan.assignment_end_date = toISODate(toPlainDate(plan.end_date));
+      }
       plan.start_date = billingWindow.anchorStart;
       plan.end_date = billingWindow.inclusiveEnd;
       plan.coverage_start_date = billingWindow.coverageStart;
@@ -4198,33 +4383,60 @@ export class BillingEngine {
       plan.enable_proration = plan.enable_proration ?? false;
     });
 
-    if (includeServiceConfigurations) {
+    const result = !previewUpcomingLines
+      ? this.dedupeFinalArrearsLines(clientContractLines, dueArrearsStarts)
+      : clientContractLines.filter((line) =>
+          !line.coverage_start_date || !line.coverage_end_date
+          || line.coverage_start_date < line.coverage_end_date);
+    if (options.includeServiceConfigurations) {
       const configsByLine = await loadConfiguredServicesByLine(
-        knex, this.tenant, clientContractLines.map((line) => line.contract_line_id),
+        knex, this.tenant, result.map((line) => line.contract_line_id),
       );
-      for (const line of clientContractLines) {
+      for (const line of result) {
         line.configuredServices = configsByLine.get(line.contract_line_id) ?? [];
       }
     }
-    return previewUpcomingLines
-      ? clientContractLines.filter((line) =>
-          !line.coverage_start_date || !line.coverage_end_date
-          || line.coverage_start_date < line.coverage_end_date)
-      : clientContractLines;
+    return result;
+  }
+
+  /**
+   * A contract line is billed once per window. An ended assignment of a line
+   * that is also loaded through a current one adds nothing, of several ended
+   * ones the latest is kept, and none may bill a period that starts after it ended.
+   */
+  private dedupeFinalArrearsLines(
+    lines: LoadedContractLine[],
+    dueArrearsStarts: ReadonlyMap<string, string>,
+  ): LoadedContractLine[] {
+    const current = lines.filter((line) => !line.loaded_for_final_arrears);
+    const taken = new Set(current.map((line) => line.client_contract_line_id));
+    const ended = lines
+      .filter((line) => line.loaded_for_final_arrears)
+      .sort((a, b) => b.assignment_end_date!.localeCompare(a.assignment_end_date!))
+      .filter((line) => {
+        const lineId = line.client_contract_line_id;
+        const dueStart = dueArrearsStarts.get(lineId);
+        if (taken.has(lineId) || !dueStart || !line.end_date || dueStart > line.end_date) {
+          return false;
+        }
+        taken.add(lineId);
+        return true;
+      });
+    return [...current, ...ended];
   }
 
   private async getClientContractLinesAndCycle(
     clientId: string,
     billingPeriod: IBillingPeriod,
   ): Promise<{
-    clientContractLines: InvoiceContractLine[];
+    clientContractLines: LoadedContractLine[];
     billingCycle: string;
   }> {
     const clientContractLines =
       await this.getClientContractLinesForBillingPeriod(
         clientId,
         billingPeriod,
-        true,
+        { includeServiceConfigurations: true },
       );
     const billingCycle = await this.getBillingCycle(
       clientId,
@@ -4415,6 +4627,8 @@ export class BillingEngine {
     invoiceWindowStart: ISO8601String,
     invoiceWindowEnd: ISO8601String,
     session?: FixedChargePreviewSession,
+    /** `heldPeriods`: price the held final periods of ended contracts instead of the due ones. */
+    options: { heldPeriods?: boolean } = {},
   ): Promise<Map<string, number>> {
     const result = new Map<string, number>();
     const warnPreviewFailure = (
@@ -4447,6 +4661,7 @@ export class BillingEngine {
       lines = await this.getClientContractLinesForBillingPeriod(
         clientId,
         billingPeriod,
+        { includeEndedWithDueArrears: true, heldPeriods: options.heldPeriods },
       );
     } catch (error) {
       warnPreviewFailure("contract-line load", error);
@@ -4457,6 +4672,7 @@ export class BillingEngine {
       persistedSelections = await this.loadPersistedRecurringTimingSelections(
         billingPeriod,
         lines,
+        { heldPeriods: options.heldPeriods },
       );
     } catch (error) {
       warnPreviewFailure("persisted-timing load", error);
@@ -5147,6 +5363,7 @@ export class BillingEngine {
   }): Promise<{
     charges: ResolvedLineCharge[];
     usageStatuses: IUsageServicePeriodStatus[];
+    hasPools: boolean;
   }> {
     await this.initKnex();
     if (!this.tenant) throw new Error("tenant context not found");
@@ -5237,7 +5454,7 @@ export class BillingEngine {
         },
       },
     );
-    const { charges, diagnostics } = await resolveContractLineChargesWithDiagnostics(source, {
+    const { charges, diagnostics, hasPools = false } = await resolveContractLineChargesWithDiagnostics(source, {
       families: input.families,
       pools: input.pools,
     });
@@ -5250,6 +5467,7 @@ export class BillingEngine {
     return {
       charges,
       usageStatuses: source.usageStatuses as IUsageServicePeriodStatus[],
+      hasPools,
     };
   }
 
@@ -6570,109 +6788,32 @@ export class BillingEngine {
     const contributed = joinContributedTimeEntryWork(
       this.knex, client.tenant, query, contributors,
     );
-    query
-      .where({
-        "time_entries.tenant": client.tenant,
-      })
-      .where("time_entries.invoiced", false)
-      .whereRaw(commercialTimeEntrySql("time_entries"))
-      .whereIn("time_entries.service_id", configuredServiceIds)
-      .where("time_entries.billable_duration", ">", 0)
-      .where(function (this: Knex.QueryBuilder) {
-        // Either the time entry has the specific contract line ID (use contract_line_id for contract associations)
-        this.where(
-          "time_entries.contract_line_id",
-          clientContractLine.contract_line_id,
-        );
-        if (uniquelyAssignableServiceIds.length > 0) {
-          // Unassigned time is allocatable only when service-to-line matching is unique.
-          this.orWhere(function (this: Knex.QueryBuilder) {
-            this.whereNull("time_entries.contract_line_id").whereIn(
-              "time_entries.service_id",
-              uniquelyAssignableServiceIds,
-            );
-          });
-        }
-      })
-      .where(function (this: Knex.QueryBuilder) {
-        this.where(function (this: Knex.QueryBuilder) {
-          this.where(
-            "time_entries.work_item_type",
-            "=",
-            "project_task",
-          ).whereNotNull("project_tasks.task_id");
-        }).orWhere(function (this: Knex.QueryBuilder) {
-          this.where("time_entries.work_item_type", "=", "ticket").whereNotNull(
-            "tickets.ticket_id",
-          );
-        });
-        // L6a1/T0-2 seam stand-in: work owned by a serving contributor.
-        if (contributed) {
-          this.orWhere(function (this: Knex.QueryBuilder) {
-            this.whereIn(
-              "time_entries.work_item_type",
-              contributors.flatMap((c) => [...c.workItemTypes]),
-            ).whereNotNull(`${CONTRIBUTED_WORK_ALIAS}.entry_id`);
-          });
-        }
-      })
-      .where(function (this: Knex.QueryBuilder) {
-        this.where("projects.client_id", clientId).orWhere(
-          "tickets.client_id",
-          clientId,
-        );
-        // L6a1/T0-2 seam stand-in
-        if (contributed) this.orWhere(`${CONTRIBUTED_WORK_ALIAS}.client_id`, clientId);
-      })
-      .where("time_entries.approval_status", "APPROVED");
-
-    if (pooledTimeExclusion && pooledTimeExclusion.serviceIds.length > 0) {
-      // Explicitly attributed pooled work is priced once by the pool's
-      // overage obligation. Unassigned rows have not drawn from that pool;
-      // retain their existing attribution path instead of hiding them.
-      // Which services a pool absorbs is decided by the shared resolver
-      // (chargeResolution), not here.
-      query.where(function (this: Knex.QueryBuilder) {
-        this.whereNull("time_entries.contract_line_id")
-          .orWhereNotIn("time_entries.service_id", pooledTimeExclusion.serviceIds);
-      });
-    }
-
-    if (projectTarget) {
-      query.where("projects.project_id", projectTarget.projectId);
-    } else {
-      query.where(function (this: Knex.QueryBuilder) {
-        this.where(function (this: Knex.QueryBuilder) {
-          this.where(
-            "time_entries.start_time",
-            ">=",
-            servicePeriodStartExclusive,
-          ).where("time_entries.end_time", "<", servicePeriodEndExclusive);
-        });
-        for (const window of carriedWindows) {
-          // Carried time is only the line's own assigned time.
-          this.orWhere(function (this: Knex.QueryBuilder) {
-            this.where(
-              "time_entries.contract_line_id",
-              clientContractLine.contract_line_id,
-            )
-              .where("time_entries.start_time", ">=", window.startInclusive)
-              .where("time_entries.start_time", "<", window.endExclusive);
-          });
-        }
-      });
-    }
-
     const fixedPriceProjectIds =
       projectBillingContext?.configs
         .filter((config) => config.billing_model === "fixed_price")
         .map((config) => config.project_id) ?? [];
-    if (fixedPriceProjectIds.length > 0) {
-      query.where(function (this: Knex.QueryBuilder) {
-        this.whereNull("projects.project_id").orWhereNotIn(
-          "projects.project_id",
-          fixedPriceProjectIds,
-        );
+
+    applyHourlyBillableTimeEligibilityFilters(query, {
+      tenant: client.tenant,
+      clientId,
+      contractLineId: clientContractLine.contract_line_id,
+      configuredServiceIds,
+      uniquelyAssignableServiceIds,
+      fixedPriceProjectIds,
+      pooledTimeExclusionServiceIds: pooledTimeExclusion?.serviceIds,
+      contributed,
+      contributedWorkItemTypes: contributors.flatMap((c) => [...c.workItemTypes]),
+      contributedWorkAlias: CONTRIBUTED_WORK_ALIAS,
+    });
+
+    if (projectTarget) {
+      query.where("projects.project_id", projectTarget.projectId);
+    } else {
+      applyHourlyBillableTimeWindowFilters(query, {
+        contractLineId: clientContractLine.contract_line_id,
+        servicePeriodStartExclusive,
+        servicePeriodEndExclusive,
+        carriedWindows,
       });
     }
 
@@ -6859,7 +7000,7 @@ export class BillingEngine {
       .select('*');
     for (const period of periods) {
       const billingPeriod = { tenant: this.tenant!, startDate: toISODate(toPlainDate(period.invoice_window_start)), endDate: toISODate(toPlainDate(period.invoice_window_end)) };
-      const lines = await this.getClientContractLinesForBillingPeriod(clientId, billingPeriod);
+      const lines = await this.getClientContractLinesForBillingPeriod(clientId, billingPeriod, { includeEndedWithDueArrears: true });
       if (!lines.some(line => line.contract_line_id === lineId && line.is_active)) continue;
       const coveredStart = toISODate(toPlainDate(period.activity_window_start ?? period.service_period_start));
       const coveredEnd = toISODate(toPlainDate(period.activity_window_end ?? period.service_period_end).subtract({days: 1}));
@@ -7078,18 +7219,17 @@ export class BillingEngine {
         currency: contractCurrency,
         alias: "sp",
       });
-      const fetchedTotals = await totalQuery
-        .where({
-          "upt.tenant": this.tenant,
-          "upt.client_id": clientId,
-          "upt.client_contract_line_id":
-            clientContractLine.contract_line_id,
-          "upt.lifecycle_state": "recorded",
-        })
-        .whereIn("upt.service_id", periodTotalServiceIds)
-        .where("upt.period_start", "=", servicePeriodStart)
-        .where("upt.period_end", "=", servicePeriodEnd)
-        .select(
+      const fetchedTotals = await applyPeriodTotalUsageBillableFilters(
+        totalQuery,
+        {
+          tenant: this.tenant,
+          clientId,
+          contractLineId: clientContractLine.contract_line_id,
+          periodTotalServiceIds,
+          servicePeriodStart,
+          servicePeriodEnd,
+        },
+      ).select(
           "upt.*",
           "service_catalog.service_name",
           "service_catalog.default_rate",
@@ -7133,32 +7273,15 @@ export class BillingEngine {
       alias: "sp",
     });
 
-    usageRecordQuery
-      .where({
-        "usage_tracking.client_id": clientId,
-        "usage_tracking.tenant": this.tenant,
-        "usage_tracking.invoiced": false,
-      })
-      .whereIn("usage_tracking.service_id", additiveServiceIds)
-      .where("usage_tracking.usage_date", ">=", servicePeriodStartExclusive)
-      .where("usage_tracking.usage_date", "<", servicePeriodEndExclusive)
-      .where(function (this: Knex.QueryBuilder) {
-        // Either the usage record has the specific contract line ID (use contract_line_id for contract associations)
-        this.where(
-          "usage_tracking.contract_line_id",
-          clientContractLine.contract_line_id,
-        );
-        if (uniquelyAssignableServiceIds.length > 0) {
-          // Unassigned usage is allocatable only when service-to-line matching is unique.
-          this.orWhere(function (this: Knex.QueryBuilder) {
-            this.whereNull("usage_tracking.contract_line_id").whereIn(
-              "usage_tracking.service_id",
-              uniquelyAssignableServiceIds,
-            );
-          });
-        }
-      })
-      .select(
+    applyAdditiveUsageBillableFilters(usageRecordQuery, {
+      tenant: this.tenant,
+      clientId,
+      contractLineId: clientContractLine.contract_line_id,
+      additiveServiceIds,
+      uniquelyAssignableServiceIds,
+      servicePeriodStartExclusive,
+      servicePeriodEndExclusive,
+    }).select(
         "usage_tracking.*",
         "service_catalog.service_name",
         "service_catalog.default_rate",

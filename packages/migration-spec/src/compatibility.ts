@@ -11,7 +11,7 @@ export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
   supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 19,
+  supportedMinor: 20,
 } as const;
 
 /**
@@ -35,6 +35,13 @@ export const AMP_QUOTE_DESCRIPTION_EDITED_VERSION = '2.17.0';
 export const AMP_QUOTE_SNAPSHOT_VERSION = '2.18.0';
 /** Stamped on a package in which a time sheet holds the audit of its reversal, and on no other. */
 export const AMP_TIME_SHEET_REVERSAL_VERSION = '2.19.0';
+/**
+ * Stamped on a package in which a contract assignment has an end date or an arrears hold cutoff.
+ * The end date counts too, although it is no new column: an importer holds the past final periods
+ * of the assignments a package older than this says had ended, and must not do so for a package
+ * from a producer that knows the cutoff, where an end date without one means "bill as usual".
+ */
+export const AMP_ARREARS_HOLD_VERSION = '2.20.0';
 
 /** Columns 2.1 to 2.7 added to tables of an earlier minor. */
 const EARLIER_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
@@ -160,7 +167,11 @@ export const AMP_218_COLUMNS: Readonly<Record<string, readonly string[]>> = {
 export const AMP_219_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   time_sheets: ['reversal_reason', 'reversed_at', 'reversed_by_package_record_id'],
 };
-const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS, AMP_211_COLUMNS, AMP_212_COLUMNS, AMP_213_COLUMNS, AMP_215_COLUMNS, AMP_216_COLUMNS, AMP_217_COLUMNS, AMP_218_COLUMNS, AMP_219_COLUMNS];
+/** Columns 2.20 added to tables of an earlier minor: the cutoff up to which an ended contract's final periods are held. */
+export const AMP_220_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  client_contracts: ['arrears_hold_through'],
+};
+const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS, AMP_211_COLUMNS, AMP_212_COLUMNS, AMP_213_COLUMNS, AMP_215_COLUMNS, AMP_216_COLUMNS, AMP_217_COLUMNS, AMP_218_COLUMNS, AMP_219_COLUMNS, AMP_220_COLUMNS];
 
 /**
  * Columns added by a minor version after the one that introduced their table.
@@ -290,14 +301,26 @@ export function columnsRequiringAmp219(version: string, table: string): readonly
   return parsed?.major === 2 && parsed.minor < 19 ? AMP_219_COLUMNS[table] ?? [] : [];
 }
 
+export function columnsRequiringAmp220(version: string, table: string): readonly string[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 20 ? AMP_220_COLUMNS[table] ?? [] : [];
+}
+
+/** Whether a package of this version was written by a producer that knows the arrears hold cutoff, or held nothing it applies to. */
+export function carriesArrearsHold(version: string): boolean {
+  return columnsRequiringAmp220(version, 'client_contracts').length === 0;
+}
+
 /** The version a producer stamps on these rows. */
 export function packageFormatVersion(rows: { protected_files?: readonly unknown[]; documents?: readonly object[]; document_folders?: readonly object[];
   workspaces?: readonly object[]; services?: readonly object[]; client_tax_settings?: readonly object[]; invoices?: readonly object[]; quote_items?: readonly object[];
-  quote_decisions?: readonly object[]; time_sheets?: readonly object[] }): string {
+  quote_decisions?: readonly object[]; time_sheets?: readonly object[]; client_contracts?: readonly object[] }): string {
   const tables = rows as Readonly<Record<string, readonly object[] | undefined>>;
   const holdsValue = (additions: Readonly<Record<string, readonly string[]>>) => Object.entries(additions).some(([table, columns]) =>
     tables[table]?.some(row => columns.some(column => (row as Record<string, unknown>)[column] != null)));
-  // The highest minor wins: a 2.19 reader also reads everything below it.
+  // The highest minor wins: a 2.20 reader also reads everything below it.
+  const ended = (row: { ends_on?: unknown; arrears_hold_through?: unknown }) => row.ends_on != null || row.arrears_hold_through != null;
+  if (rows.client_contracts?.some(row => ended(row as { ends_on?: unknown; arrears_hold_through?: unknown }))) return AMP_ARREARS_HOLD_VERSION;
   if (holdsValue(AMP_219_COLUMNS)) return AMP_TIME_SHEET_REVERSAL_VERSION;
   if (holdsValue(AMP_218_COLUMNS)) return AMP_QUOTE_SNAPSHOT_VERSION;
   // The flag is NOT NULL, so `false` is the ordinary value and only a line that was edited needs a destination that carries it.

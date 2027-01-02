@@ -1,5 +1,8 @@
 import type { Knex } from 'knex';
 import { getUserWithRoles, tenantDb } from '@alga-psa/db';
+import { carriesArrearsHold } from '@alga-psa/migration-spec';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { holdPastEndedContractPeriods } from '@alga-psa/shared/billingClients/endedContractHold';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { ApplierContext } from './apply/context';
 import { MigrationLedger } from './apply/MigrationLedger';
@@ -253,16 +256,46 @@ export async function resumeTenantImport(knex: Knex, input: { tenant: string; us
   });
 }
 
-/** Contracts are restored inactive, so nothing bills while an import is under review. */
+/**
+ * Contracts are restored inactive, so nothing bills while an import is under review. Call this once the restored rows have
+ * been reconciled with the package: it makes them active and holds what must not be billed by itself.
+ */
 export async function restoreActiveAssignments(trx: Knex.Transaction, tenant: string, jobId: string): Promise<void> {
   const own = tenantDb(trx, tenant);
-  const assignments = own.table('migration_identity_mappings as m')
+  const restored = (entityType: string) => own.table('migration_identity_mappings as m')
+    .where({ 'm.migration_job_id': jobId, 'm.entity_type': entityType }).select('m.target_entity_id');
+  const assignments = restored('client_contracts')
     .join('migration_staged_records as s', function () {
       this.on('s.tenant', 'm.tenant').andOn('s.migration_job_id', 'm.migration_job_id')
         .andOn('s.entity_type', 'm.entity_type').andOn('s.namespace', 'm.namespace').andOn('s.source_record_id', 'm.source_record_id');
-    }).where({ 'm.migration_job_id': jobId, 'm.entity_type': 'client_contracts' })
-    .whereRaw("s.payload->>'active' = '1'").select('m.target_entity_id');
+    })
+    .whereRaw("s.payload->>'active' = '1'");
   await own.table('client_contracts').whereIn('client_contract_id', assignments).update({ is_active: true });
+  await holdPeriodsOfOlderPackage(trx, tenant, jobId, restored);
+}
+
+/**
+ * A package written before the arrears hold cutoff existed says nothing about which final periods of ended contracts were
+ * already owed, and billing them now takes none of anyone's say-so. So they are held as the upgrade migration holds them:
+ * the assignments that have ended by the day of the import get that day as their cutoff, and the restored periods that
+ * match it are held. A newer package carries the source's own cutoffs, and an end date without one bills as usual.
+ */
+async function holdPeriodsOfOlderPackage(trx: Knex.Transaction, tenant: string, jobId: string,
+  restored: (entityType: string) => Knex.QueryBuilder): Promise<void> {
+  const own = tenantDb(trx, tenant);
+  const job = await own.table('migration_jobs').where({ migration_job_id: jobId }).first('manifest');
+  const version = job?.manifest?.format_version;
+  if (typeof version !== 'string') throw new Error(`Migration job ${jobId} has no package version`);
+  if (carriesArrearsHold(version)) return;
+  await lockTenantBilling(trx, tenant);
+  const today = new Date().toISOString().slice(0, 10);
+  await own.table('client_contracts').whereIn('client_contract_id', restored('client_contracts'))
+    .where('end_date', '<', today).whereNull('arrears_hold_through').update({ arrears_hold_through: today });
+  const periods = (await restored('recurring_periods')).map((row: { target_entity_id: string }) => row.target_entity_id);
+  // One bind parameter per record, and a statement takes only so many.
+  for (let from = 0; from < periods.length; from += 5_000) {
+    await holdPastEndedContractPeriods(trx, tenant, periods.slice(from, from + 5_000));
+  }
 }
 
 /** A one-time workflow start that came due during the hold was skipped and never fires again, so it says so instead of staying scheduled. */

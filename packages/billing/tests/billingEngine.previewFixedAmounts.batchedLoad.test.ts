@@ -87,6 +87,10 @@ function createBuilder(rows: Row[]) {
         clauses.push({ type: 'or', predicate: (row) => applyOperator(row, column, operator, value) });
         return nested;
       },
+      orWhereIn: (column: string, values: any[]) => {
+        clauses.push({ type: 'or', predicate: (row) => values.includes(row[normalizeColumn(column)]) });
+        return nested;
+      },
       whereNull: (column: string) => {
         clauses.push({ type: 'and', predicate: (row) => row[normalizeColumn(column)] == null });
         return nested;
@@ -145,6 +149,8 @@ function createBuilder(rows: Row[]) {
       return builder;
     },
     whereIn: (column: string, values: any[]) => {
+      // A subquery restricts like the joins: passthrough in this fixture.
+      if (!Array.isArray(values)) return builder;
       const normalized = normalizeColumn(column);
       resultRows = resultRows.filter((row) => values.includes(row[normalized]));
       return builder;

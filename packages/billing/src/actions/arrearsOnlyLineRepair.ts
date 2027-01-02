@@ -3,6 +3,7 @@ import { tenantDb } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
 import type { IRecurringServicePeriodRecord, ISO8601String } from '@alga-psa/types';
 import { commercialTimeEntrySql } from '@alga-psa/types';
+import { holdPastEndedContractPeriods } from '@alga-psa/shared/billingClients/endedContractHold';
 import { getLineBillingCycleAnchor } from '@shared/billingClients/billingSchedule';
 import { materializeClientCadenceServicePeriods } from '@shared/billingClients/materializeClientCadenceServicePeriods';
 import { materializeContractCadenceServicePeriods } from '@shared/billingClients/materializeContractCadenceServicePeriods';
@@ -274,8 +275,9 @@ async function insertCatchUpRow(
   candidate: IRecurringServicePeriodRecord,
   nowIso: string,
 ): Promise<void> {
+  const recordId = uuidv4();
   await tenantDb(trx, tenant).table('recurring_service_periods').insert({
-    record_id: uuidv4(),
+    record_id: recordId,
     tenant,
     schedule_key: candidate.scheduleKey,
     period_key: candidate.periodKey,
@@ -300,6 +302,7 @@ async function insertCatchUpRow(
     created_at: nowIso,
     updated_at: nowIso,
   });
+  await holdPastEndedContractPeriods(trx, tenant, [recordId]);
 }
 
 export async function repairArrearsOnlyLineSchedulesForTenant(
@@ -411,9 +414,10 @@ export async function repairArrearsOnlyLineSchedulesForTenant(
         await db.table('recurring_service_periods')
           .where({ record_id: counterpart.record_id })
           .update({ lifecycle_state: 'superseded', updated_at: nowIso });
+        const rehomedId = uuidv4();
         await db.table('recurring_service_periods').insert({
           ...carried,
-          record_id: uuidv4(),
+          record_id: rehomedId,
           revision: Number(counterpart.revision) + 1,
           lifecycle_state: edited.lifecycle_state,
           timing_metadata: edited.timing_metadata ?? counterpart.timing_metadata ?? null,
@@ -423,6 +427,7 @@ export async function repairArrearsOnlyLineSchedulesForTenant(
           created_at: nowIso,
           updated_at: nowIso,
         });
+        await holdPastEndedContractPeriods(trx, tenant, [rehomedId]);
         summary.rowsRehomed += 1;
       } else if (edited.lifecycle_state === 'edited') {
         summary.manualReview.push({

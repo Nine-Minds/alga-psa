@@ -16,6 +16,13 @@ import { normalizeCadenceBillingCycle } from '../lib/cadenceVocabulary';
 import { materializeContractCadenceServicePeriods } from '@shared/billingClients/materializeContractCadenceServicePeriods';
 import { whereLiveRecurringContractLine } from '@shared/billingClients/liveClientCadenceRecurringLine';
 import { backfillRecurringServicePeriods } from '@shared/billingClients/backfillRecurringServicePeriods';
+import {
+  ENDED_CONTRACT_PERIOD_HELD,
+  ENDED_CONTRACT_PERIOD_LEFT_UNBILLED,
+  ENDED_CONTRACT_PERIOD_RELEASED,
+  NOT_AN_ENDED_CONTRACT_HOLD_SQL,
+} from '@alga-psa/shared/billingClients/endedContractHoldReasons';
+import { holdPastEndedContractRecords } from '@alga-psa/shared/billingClients/endedContractHold';
 import { clipRecurringCandidatesToObligationBounds } from '@shared/billingClients/clipRecurringCandidatesToObligationBounds';
 import {
   buildRecurringServicePeriodCoverageIndex,
@@ -307,8 +314,15 @@ async function persistRecurringServicePeriodRegeneration(
     // protection on the write so a concurrent state change rolls back this line.
     const updated = await db.table('recurring_service_periods')
       .where({ record_id: record.recordId })
-      .where('lifecycle_state', 'generated')
-      .whereNotIn('provenance_kind', ['user_edited', 'repair'])
+      // The one protected row a rebuild may replace: a held or released final
+      // period of an ended contract that has since been extended through it.
+      .where((builder) => builder
+        .where((open) => open
+          .where('lifecycle_state', 'generated')
+          .whereNotIn('provenance_kind', ['user_edited', 'repair']))
+        .orWhere((hold) => hold
+          .whereIn('lifecycle_state', ['generated', 'edited', 'skipped'])
+          .whereIn('reason_code', [ENDED_CONTRACT_PERIOD_HELD, ENDED_CONTRACT_PERIOD_RELEASED])))
       .whereNull('invoice_id')
       .whereNull('invoice_charge_id')
       .whereNull('invoice_charge_detail_id')
@@ -326,6 +340,7 @@ async function persistRecurringServicePeriodRegeneration(
     await db.table('recurring_service_periods').insert(
       params.recordsToInsert.map(serializeRecurringServicePeriodRecord),
     );
+    await holdPastEndedContractRecords(trx, params.tenant, params.recordsToInsert);
   }
 }
 
@@ -339,7 +354,8 @@ async function retireFutureContractCadenceRowsForLine(
       obligation_id: params.contractLineId,
       cadence_owner: 'contract',
     })
-    .whereNotIn('lifecycle_state', ['archived', 'superseded', 'billed']);
+    .whereNotIn('lifecycle_state', ['archived', 'superseded', 'billed'])
+    .whereRaw(NOT_AN_ENDED_CONTRACT_HOLD_SQL, [ENDED_CONTRACT_PERIOD_HELD, ENDED_CONTRACT_PERIOD_LEFT_UNBILLED]);
   if (params.chargeFamily) {
     query.where('charge_family', params.chargeFamily);
   }

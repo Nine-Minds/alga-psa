@@ -537,12 +537,13 @@ describe('client merge into a billing profile (TM010, TM011, TM012, TM016)', () 
     const sourceDefault = await ensureDefaultBillingProfile({ db, tenantId }, source);
     await ensureDefaultBillingProfile({ db, tenantId }, target);
 
-    // The parent's line ends with January, so it is active for the January
-    // cycle below and has nothing left for the February one. Per-profile
+    // The parent's line ends with December. It bills in arrears, so its final
+    // period lands on the January cycle below and nothing is left for the
+    // February one. Per-profile
     // invoicing is off by default, so a parent charge leaking into the moved
     // cycle's invoice would surface both as a projection diff and as a charge
     // carrying the parent's profile.
-    await seedFixedLine(target, 'Group Oversight', { endDate: '2025-01-31' });
+    await seedFixedLine(target, 'Group Oversight', { endDate: '2024-12-31' });
     await seedFixedLine(source, 'North Monitoring');
 
     const parentCycle = await seedCycle(target, JANUARY_START, FEBRUARY_START);

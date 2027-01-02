@@ -61,6 +61,15 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   }),
 }));
 
+// One shared result: the t() mock below is new on every render, so the panel
+// reloads after each one, and a fresh rows array would re-render it forever.
+const noHeldPeriods = vi.hoisted(() => ({ rows: [], canDecide: false }));
+vi.mock('../src/actions/endedContractHoldActions', () => ({
+  getHeldEndedContractPeriods: vi.fn(async () => noHeldPeriods),
+  releaseHeldEndedContractPeriodAction: vi.fn(),
+  leaveHeldEndedContractPeriodUnbilledAction: vi.fn(),
+}));
+
 vi.mock('@alga-psa/billing/actions/billingAndTax', () => ({
   getAvailableRecurringDueWork: mockGetAvailableRecurringDueWork,
   getLateApprovedHourlyTime: vi.fn(async () => []),
@@ -163,6 +172,7 @@ vi.mock('@alga-psa/ui/components/DatePicker', () => ({
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ variant: _variant, ...props }: any) => <div {...props}>{props.children}</div>,
   AlertDescription: ({ children }: any) => <div>{children}</div>,
+  AlertTitle: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ children, footer, isOpen }: any) => isOpen ? <div>{children}{footer}</div> : null,

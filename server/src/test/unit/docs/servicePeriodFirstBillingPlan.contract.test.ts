@@ -201,6 +201,19 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
+  // alga-2027-0003958: the held final periods of ended contracts, their hold
+  // migration, and the DB suites that prove when a final period is billed.
+  'server/migrations/20270102040000_hold_ended_contract_final_periods.cjs',
+  'shared/billingClients/endedContractHold.ts',
+  'packages/billing/src/lib/billing/restoreSkippedServicePeriod.ts',
+  // The same work's probe for empty windows, and its suites.
+  'packages/billing/src/lib/billing/recurringBillableActivityProbe.ts',
+  'server/src/test/integration/billing/emptyRecurringWindowResolution.integration.test.ts',
+  'server/src/test/unit/billing/automaticInvoices.emptyRecurringWindows.ui.test.tsx',
+  'server/src/test/unit/billing/recurringBillableActivityProbe.test.ts',
+  // Transfer suites that seed held and due periods to prove what an import leaves billable.
+  'server/src/lib/migrations/ampWorkspaceBillingDetail.db.test.ts',
+  'server/src/lib/migrations/tenantImport.db.test.ts',
   // Exported-invoice deletion coverage seeds a billed period to verify it survives refusal.
   'server/src/test/integration/exportedInvoiceDeletion.integration.test.ts',
   // alga-2026-0003874: the mixed fixed line suite supplies a service period so the

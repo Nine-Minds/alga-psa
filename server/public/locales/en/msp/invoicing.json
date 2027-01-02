@@ -286,7 +286,8 @@
       "separate": "Separate",
       "notYetDue": "Not yet due",
       "approval": "Approval",
-      "blocked": "Blocked"
+      "blocked": "Blocked",
+      "noBillableActivity": "No billable activity"
     },
     "chargeTags": {
       "fixed": "FIX",
@@ -306,7 +307,8 @@
     },
     "amount": {
       "atGeneration": "Calculated at generation",
-      "plusAtGeneration": "+ {{count}} at generation"
+      "plusAtGeneration": "+ {{count}} at generation",
+      "nothingToBill": "Nothing to bill"
     },
     "window": {
       "open": "Open",
@@ -364,6 +366,56 @@
     },
     "labels": {
       "recurringInvoiceWindow": "Recurring invoice window"
+    },
+    "endedContractHold": {
+      "title": "On hold: final periods of ended contracts",
+      "description": "These contracts ended before their last period was invoiced. Release a period to include it in normal invoice generation, or leave it unbilled.",
+      "columns": {
+        "client": "Client",
+        "contract": "Contract",
+        "period": "Period",
+        "estimate": "Estimate before tax",
+        "actions": "Actions"
+      },
+      "calculatedAtGeneration": "Calculated at generation",
+      "release": "Release",
+      "leaveUnbilled": "Leave unbilled",
+      "confirm": {
+        "title": "Leave this period unbilled?",
+        "message": "{{client}}, {{period}} will not be invoiced. You cannot undo this here."
+      },
+      "errors": {
+        "load": "Failed to load the held periods of ended contracts. Please refresh the page.",
+        "save": "Failed to save the decision. Please try again.",
+        "notHeld": "This period is no longer on hold. Refresh the list.",
+        "inactive": "This contract or contract line is switched off, so the period cannot be invoiced. Activate it first."
+      }
+    },
+    "noBillableActivity": {
+      "detail": "No approved time or usage is dated in this period."
+    },
+    "skip": {
+      "action": "Skip period",
+      "confirming": "Skipping…",
+      "dialogTitle": "Skip service period",
+      "dialogDescription": "No invoice will be created for this period. Only approved time assigned to this contract line within the 90-day lookback will bill on the next invoice; otherwise, restore the skipped period.",
+      "labels": {
+        "client": "Client",
+        "contractLine": "Contract line",
+        "period": "Service period"
+      },
+      "confirmAction": "Skip period",
+      "errors": {
+        "failed": "Could not skip this service period. Please try again.",
+        "hasBillableActivity": "This service period now has approved billable activity and cannot be skipped. Refresh and review the period before invoicing.",
+        "usageRecordsMissing": "This usage service period has unreported services and cannot be skipped as empty. Record usage (or an explicit zero-usage entry) for this period instead.",
+        "usageAttributionExcluded": "This usage service period has unassigned usage shared across multiple contract lines and cannot be skipped. Resolve contract-line attribution for those usage records instead.",
+        "usageAlreadyInvoiced": "This usage service period already has invoiced usage records and cannot be skipped. Refresh and review the period.",
+        "unsupportedChargeFamily": "Only hourly and usage-based service periods can be skipped as empty.",
+        "periodNotEnded": "This service period has not ended yet and cannot be skipped until after the period ends.",
+        "hasUnapprovedBillableTime": "This service period has unapproved billable time and cannot be skipped. Approve or review the pending time entries first.",
+        "clientUnresolved": "The client for this service period could not be resolved, so billable activity cannot be verified."
+      }
     }
   },
   "manualInvoices": {
@@ -453,7 +505,7 @@
       "USAGE_CALCULATION_ERROR": "Usage for {{services}} in the service period {{periodStart}} to {{periodEnd}} is recorded but could not be priced. Fix the service pricing (catalog price in the contract currency, a custom rate, or rate tiers), then try again. Do not record replacement usage.",
       "RECURRING_PERIODS_NOT_MATERIALIZED": "Service periods haven't been generated for this billing window yet. Use Fix all on the Automatic invoices page, or regenerate them under Billing > Service periods, then preview again.",
       "NO_ACTIVE_CONTRACT_LINES": "No contract line is active for this billing period. Check the contract's start and end dates and make sure the contract is active.",
-      "NOTHING_TO_BILL": "Nothing is ready to invoice for this window. Arrears lines can only be invoiced after their service period ends, so check the billing timing and the dates.",
+      "NOTHING_TO_BILL": "Nothing is ready to invoice for this window. No billable charges apply to this period.",
       "FIXED_LINE_RATE_UNRESOLVED": "Fixed fee line {{lines}} has no rate. Set a rate on the contract line (or a price for its services in the contract currency), then try again.",
       "FIXED_LINE_NO_SERVICES": "Fixed fee line {{lines}} has a rate but no service to bill it on. Add a service to the contract line, then try again.",
       "SOURCE_ALREADY_BILLED": "Some selected items are no longer billable (already invoiced, not approved, or removed). Refresh and try again.",
@@ -469,7 +521,8 @@
       "TAX_RATE_NOT_FOUND": "The selected tax treatment was not found for this tenant.",
       "STALE_ADJUSTMENT_REVISION": "This invoice changed since it was loaded. Reload it before saving your adjustments.",
       "TAX_RATE_COVERAGE_GAP": "No active tax rate covers {{startDate}} to {{endDate}}",
-      "TAX_RATE_COVERAGE_GAP_REGION": "No active tax rate covers {{startDate}} to {{endDate}} for region {{region}}"
+      "TAX_RATE_COVERAGE_GAP_REGION": "No active tax rate covers {{startDate}} to {{endDate}} for region {{region}}",
+      "NO_BILLABLE_ACTIVITY": "No approved billable time or usage falls in the service period {{periodStart}} to {{periodEnd}}. You can skip this period without creating an invoice; only approved time assigned to this contract line within the 90-day lookback will bill on the next invoice (otherwise, restore the skipped period)."
     },
     "warnings": {
       "noBillingEmail": "This client has no billing email. The invoice can be generated, but it cannot be emailed or paid online until you set a billing contact, a client billing email, or an email on the billing or default location."
@@ -699,14 +752,20 @@
       "repairMissing": "Repair missing service periods",
       "repairing": "Repairing…",
       "previewRegeneration": "Preview regeneration",
-      "previewing": "Previewing…"
+      "previewing": "Previewing…",
+      "skip": "Skip",
+      "skipping": "Skipping…",
+      "restore": "Restore",
+      "restoring": "Restoring…"
     },
     "errors": {
       "enterScheduleKey": "Enter a schedule key to inspect recurring service periods.",
       "loadFailed": "Failed to load recurring service periods.",
       "candidateRecordsArray": "Candidate records JSON must be an array.",
       "previewFailed": "Failed to preview recurring service-period regeneration.",
-      "repairFailed": "Failed to repair recurring service-period materialization."
+      "repairFailed": "Failed to repair recurring service-period materialization.",
+      "skipFailed": "Failed to skip this service period.",
+      "restoreFailed": "Failed to restore this service period."
     },
     "labels": {
       "recurringObligation": "Recurring obligation",
@@ -780,7 +839,11 @@
       "initial_materialization": "Generated from source cadence",
       "backfill_materialization": "Generated during backfill",
       "hourly_usage_arrears_repair": "Moved to arrears billing (hourly and usage lines bill in arrears)",
-      "stranded_advance_catch_up": "Catch-up for time logged after an advance invoice was issued"
+      "stranded_advance_catch_up": "Catch-up for time logged after an advance invoice was issued",
+      "ended_contract_period_held": "Held: contract had ended",
+      "ended_contract_period_released": "Released after hold",
+      "ended_contract_period_left_unbilled": "Left unbilled after contract ended",
+      "restore": "Restored to due by billing staff"
     },
     "governanceActions": {
       "view": "view",

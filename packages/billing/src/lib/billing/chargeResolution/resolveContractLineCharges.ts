@@ -79,7 +79,7 @@ export async function resolveContractLineChargesWithDiagnostics(
   const entries = CHARGE_FAMILY_REGISTRY.filter(
     (entry) => !options.families || options.families.has(entry.family),
   );
-  if (entries.length === 0) return { charges: [], diagnostics: NO_DIAGNOSTICS };
+  if (entries.length === 0) return { charges: [], diagnostics: NO_DIAGNOSTICS, hasPools: false };
 
   const applyPools = (options.pools ?? "apply") === "apply";
   const pools = applyPools ? await source.pools() : [];
@@ -135,7 +135,7 @@ export async function resolveContractLineChargesWithDiagnostics(
   );
   // Registry order, regardless of which source query finished first.
   const charges = collected.flat();
-  return { charges, diagnostics };
+  return { charges, diagnostics, hasPools: pools.length > 0 };
 }
 
 /** Match stored types to the registry before any charge family collects work. */

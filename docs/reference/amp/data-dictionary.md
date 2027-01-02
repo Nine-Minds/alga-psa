@@ -1083,6 +1083,15 @@ rewrites; the hash of the restored content differs from `snapshot_hash`.
 | `reversed_at` | When it was reversed |
 | `reversed_by_package_record_id` | The person who reversed it; a reference to `people` |
 
+### Arrears hold cutoff (AMP 2.20)
+
+| Entity | Field | Type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `client_contracts` | `arrears_hold_through` | date | empty | Final arrears periods that had started by this day, of an assignment that had then ended, are billed only if a person releases them |
+
+A package in which an assignment has this field or `ends_on` declares `2.20.0`. The [spec](spec.md#compatibility-and-validation)
+says what an importer does with a package of an earlier version.
+
 ### Price book, cadence and work item fields
 
 | Entity | AMP fields |

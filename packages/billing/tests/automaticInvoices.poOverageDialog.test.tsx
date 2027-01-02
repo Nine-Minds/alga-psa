@@ -55,9 +55,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
         if (key === 'manualInvoices.errors.NO_BILLING_EMAIL') {
           return interpolate(NO_BILLING_EMAIL_COPY, opts ?? {});
         }
-        const explainedCode = key.match(/^manualInvoices\.errors\.(RECURRING_PERIODS_NOT_MATERIALIZED|NO_ACTIVE_CONTRACT_LINES|NOTHING_TO_BILL)$/)?.[1];
+        const explainedCode = key.match(/^manualInvoices\.errors\.(RECURRING_PERIODS_NOT_MATERIALIZED|NO_ACTIVE_CONTRACT_LINES|NO_BILLABLE_ACTIVITY|NOTHING_TO_BILL)$/)?.[1];
         if (explainedCode) {
-          return invoicingLocale.manualInvoices.errors[explainedCode];
+          return interpolate(invoicingLocale.manualInvoices.errors[explainedCode], opts ?? {});
         }
         return (opts && typeof opts.defaultValue === 'string' ? opts.defaultValue : key);
       },
@@ -68,6 +68,15 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
     }),
   };
 });
+
+// One shared result: the t() mock below is new on every render, so the panel
+// reloads after each one, and a fresh rows array would re-render it forever.
+const noHeldPeriods = vi.hoisted(() => ({ rows: [], canDecide: false }));
+vi.mock('../src/actions/endedContractHoldActions', () => ({
+  getHeldEndedContractPeriods: vi.fn(async () => noHeldPeriods),
+  releaseHeldEndedContractPeriodAction: vi.fn(),
+  leaveHeldEndedContractPeriodUnbilledAction: vi.fn(),
+}));
 
 vi.mock('@alga-psa/billing/actions/billingAndTax', () => ({
   getAvailableRecurringDueWork: mockGetAvailableRecurringDueWork,
@@ -137,6 +146,7 @@ vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ variant: _variant, ...props }: any) => <div {...props}>{props.children}</div>,
   AlertDescription: ({ children }: any) => <div>{children}</div>,
+  AlertTitle: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ children, footer }: any) => <div>{children}{footer}</div>,
@@ -535,15 +545,18 @@ describe('AutomaticInvoices PO overage dialog', () => {
         /No contract line is active for this billing period\. Check the contract's start and end dates/,
       ],
       [
-        'NOTHING_TO_BILL',
+        'NO_BILLABLE_ACTIVITY',
         'Nothing to bill',
-        /Nothing is ready to invoice for this window\. Arrears lines can only be invoiced after their service period ends/,
+        /No approved billable time or usage falls in the service period 2026-01-01 to 2026-01-31/,
       ],
     ])('renders the localized, actionable message for the coded %s preview failure', async (code, rawMessage, expected) => {
       mockPreviewGroupedInvoicesForSelectionInputs.mockResolvedValue({
         success: false,
         error: 'Server fallback wording that the locale copy must override',
         code,
+        ...(code === 'NO_BILLABLE_ACTIVITY'
+          ? { params: { periodStart: '2026-01-01', periodEnd: '2026-01-31' } }
+          : {}),
       });
 
       await selectParentAndClickPreview();

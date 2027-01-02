@@ -5,8 +5,8 @@ import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
-import { AMP_BILLING_TABLES } from '@alga-psa/migration-spec';
-import { AmpSqliteReader } from '@alga-psa/migration-sdk';
+import { AMP_ALLOWLISTED_TABLES, AMP_BILLING_TABLES, type AmpTable } from '@alga-psa/migration-spec';
+import { AmpPackageBuilder, AmpSqliteReader } from '@alga-psa/migration-sdk';
 
 let storage: LocalStorageProvider, db: Knex, directory: string;
 vi.mock('@alga-psa/storage/StorageProviderFactory', async original => ({
@@ -17,7 +17,8 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn((
 vi.mock('@alga-psa/db', async original => ({
   ...await original<typeof import('@alga-psa/db')>(),
   getConnection: async () => db,
-  createTenantKnex: async (tenant: string) => ({ knex: db, tenant }),
+  // The billing engine names no tenant: it takes the one it runs under.
+  createTenantKnex: async (tenant?: string) => ({ knex: db, tenant: tenant ?? await (await original<typeof import('@alga-psa/db')>()).getTenantContext() }),
 }));
 
 import { ampTestDatabaseName, openAmpTestDatabase } from '../../../test-utils/ampTestDatabase';
@@ -29,7 +30,10 @@ import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/worksp
 import { BILLING_DETAIL_OF, uncarriedBillingColumns, UNCARRIED_DETAILS } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
 import { WORKSPACE_MAPPING } from '@alga-psa/jobs/lib/migrations/apply/workspaceMapping';
 import type { WorkspaceExclusionNote } from '@alga-psa/jobs/lib/migrations/workspaceExport';
-import { tenantDb } from '@alga-psa/db';
+import { runWithTenant, tenantDb } from '@alga-psa/db';
+import { BillingEngine } from '@alga-psa/billing/lib/billing/billingEngine';
+import { restoreSkippedServicePeriod } from '@alga-psa/billing/lib/billing/restoreSkippedServicePeriod';
+import { recurringSchedule } from '@alga-psa/jobs/lib/migrations/workspaceBillingSupport';
 import { ownRows } from '@alga-psa/jobs/lib/migrations/ownRows';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
 
@@ -182,6 +186,147 @@ async function transfer(path: string) {
   return { target, activate: () => installer.activate(target, migrationJobId, digest) };
 }
 
+/** The package as a producer of an earlier minor would have sealed it. */
+async function asVersion(path: string, formatVersion: string): Promise<string> {
+  const rewritten = join(directory, `${randomUUID()}.amp`), reader = new AmpSqliteReader(path);
+  try {
+    const { content_sha256: _content, ...manifest } = reader.manifestRows()[0], rows: Record<string, Record<string, unknown>[]> = {};
+    for (const table of AMP_ALLOWLISTED_TABLES) if (table !== 'amp_manifest') rows[table] = reader.allRows(table as AmpTable).map(row => ({ ...row }));
+    for (const row of rows.client_contracts) delete row.arrears_hold_through;
+    const files = await Promise.all(reader.attachmentDigests().map(async sha256 => {
+      const filePath = join(directory, sha256);
+      await copyFile(reader.attachmentPath(sha256)!, filePath);
+      return { sha256, size: reader.attachmentSize(sha256)!, filePath };
+    }));
+    new AmpPackageBuilder(rewritten).write({ ...manifest, format_version: formatVersion } as never, rows, files);
+    return rewritten;
+  } finally { reader.close(); }
+}
+
+function assignmentOf(path: string): { version: string; row: Record<string, unknown>; columns: string[] } {
+  const reader = new AmpSqliteReader(path);
+  try {
+    return { version: String(reader.manifestRows()[0].format_version), row: reader.allRows('client_contracts')[0], columns: reader.columnNames('client_contracts') };
+  } finally { reader.close(); }
+}
+
+type PeriodState = 'due' | 'held' | 'released' | 'left';
+
+/**
+ * A Fixed arrears line of 100.00 a month under the seeded contract, with its period for June 2026 in the given state.
+ * The assignment is set to end on the 15th of that month, so half of the period is owed.
+ */
+async function endedLine(tenant: string, id: Ids, name: string, state: PeriodState) {
+  const insert = (table: string, row: Record<string, unknown>) => db(table).insert({ ...row, tenant });
+  const line = randomUUID(), config = randomUUID();
+  await db('client_contracts').where({ tenant, client_contract_id: id.assignment }).update({ end_date: '2026-06-15' });
+  await insert('contract_lines', { contract_line_id: line, contract_id: id.contract, contract_line_name: name, contract_line_type: 'Fixed',
+    billing_timing: 'arrears', billing_frequency: 'monthly', custom_rate: 10000, rate_provenance: 'custom', enable_proration: true });
+  await insert('contract_line_services', { contract_line_id: line, service_id: id.otherService, quantity: 1 });
+  await insert('contract_line_service_configuration', { config_id: config, contract_line_id: line, service_id: id.otherService, configuration_type: 'Fixed' });
+  await insert('contract_line_service_fixed_config', { config_id: config });
+  const period = {
+    schedule_key: recurringSchedule(tenant, { obligation_id: line, cadence_owner: 'client', due_position: 'arrears' }),
+    period_key: 'period:2026-06-01:2026-07-01', obligation_id: line, charge_family: 'fixed', cadence_owner: 'client', due_position: 'arrears',
+    service_period_start: '2026-06-01', service_period_end: '2026-07-01', invoice_window_start: '2026-07-01', invoice_window_end: '2026-08-01',
+    activity_window_start: '2026-06-01', activity_window_end: '2026-06-16', source_rule_version: 'test',
+  };
+  const row = (values: Record<string, unknown>) => insert('recurring_service_periods', { ...period, record_id: randomUUID(), ...values });
+  const repair = { provenance_kind: 'repair' };
+  if (state === 'due') await row({ revision: 1, lifecycle_state: 'generated', provenance_kind: 'generated' });
+  if (state === 'held') await row({ revision: 1, lifecycle_state: 'skipped', reason_code: 'ended_contract_period_held', ...repair });
+  if (state === 'left') await row({ revision: 1, lifecycle_state: 'skipped', reason_code: 'ended_contract_period_left_unbilled', ...repair });
+  if (state === 'released') {
+    const held = randomUUID();
+    await insert('recurring_service_periods', { ...period, record_id: held, revision: 1, lifecycle_state: 'superseded', reason_code: 'ended_contract_period_held', ...repair });
+    await row({ revision: 2, lifecycle_state: 'edited', reason_code: 'ended_contract_period_released', supersedes_record_id: held, ...repair });
+  }
+  return line;
+}
+
+/** Every period of the named lines, by line and revision. */
+const periodsOf = async (tenant: string) => (await db('recurring_service_periods as p')
+  .join('contract_lines as l', function () { this.on('l.tenant', 'p.tenant').andOn('l.contract_line_id', 'p.obligation_id'); })
+  .where('p.tenant', tenant).orderBy(['l.contract_line_name', 'p.revision'])
+  .select('l.contract_line_name as line', 'p.revision', 'p.lifecycle_state as state', 'p.provenance_kind as provenance', 'p.reason_code as reason'));
+
+/** What invoicing June's arrears would charge, by line name. */
+async function billableInJuly(tenant: string): Promise<Record<string, number>> {
+  const { client_id } = await db('client_contracts').where({ tenant }).first('client_id');
+  const amounts = await runWithTenant(tenant, () => new BillingEngine().previewFixedChargeAmountsForInvoiceWindow(client_id, '2026-07-01', '2026-08-01'));
+  const names = new Map((await db('contract_lines').where({ tenant })).map(line => [line.contract_line_id, line.contract_line_name]));
+  return Object.fromEntries([...amounts].map(([line, amount]) => [names.get(line), amount]));
+}
+
+const cutoffOf = async (tenant: string) => (await db('client_contracts').where({ tenant })
+  .select(db.raw('arrears_hold_through::text as cutoff'), 'is_active'))[0];
+
+describe('final periods of ended contracts in a full transfer', () => {
+  it('carries the cutoff, and held, released and left-unbilled periods as they stand', async () => {
+    const source = randomUUID(), id = await seed(source);
+    for (const state of ['held', 'released', 'left'] as const) await endedLine(source, id, state, state);
+    await db('client_contracts').where({ tenant: source }).update({ arrears_hold_through: '2026-08-01' });
+    const { path, notes } = await exportPackage(source, 'with-cutoff');
+    expect(blocking(notes)).toEqual([]);
+    expect(assignmentOf(path)).toMatchObject({ version: '2.20.0', row: { arrears_hold_through: '2026-08-01' } });
+
+    const { target, activate } = await transfer(path);
+    expect((await activate()).state).toBe('activated');
+    expect(await cutoffOf(target)).toEqual({ cutoff: '2026-08-01', is_active: true });
+    expect(await periodsOf(target)).toEqual(await periodsOf(source));
+    expect((await periodsOf(target)).map(row => [row.line, row.revision, row.state, row.reason])).toEqual([
+      ['held', 1, 'skipped', 'ended_contract_period_held'],
+      ['left', 1, 'skipped', 'ended_contract_period_left_unbilled'],
+      ['released', 1, 'superseded', 'ended_contract_period_held'],
+      ['released', 2, 'edited', 'ended_contract_period_released'],
+    ]);
+    expect(await billableInJuly(target)).toEqual({ released: 5000 });
+  }, 240_000);
+
+  it('holds the past final periods of a package written before the cutoff existed', async () => {
+    const source = randomUUID(), id = await seed(source);
+    await endedLine(source, id, 'support', 'due');
+    const { path } = await exportPackage(source, 'before-cutoff');
+    const older = await asVersion(path, '2.18.0');
+    expect(assignmentOf(older).version).toBe('2.18.0');
+    expect(assignmentOf(older).columns).not.toContain('arrears_hold_through');
+
+    const { target, activate } = await transfer(older);
+    expect((await activate()).state).toBe('activated');
+    const today = new Date().toISOString().slice(0, 10);
+    expect(await cutoffOf(target)).toEqual({ cutoff: today, is_active: true });
+    expect((await periodsOf(target)).map(row => [row.state, row.provenance, row.reason])).toEqual([['skipped', 'repair', 'ended_contract_period_held']]);
+    expect(await billableInJuly(target)).toEqual({});
+
+    const held = await db('recurring_service_periods').where({ tenant: target }).first('record_id');
+    await db.transaction(trx => restoreSkippedServicePeriod(trx, target, held.record_id, { may: { ordinary: false, endedContract: true }, onlyHeld: true }));
+    expect(await billableInJuly(target)).toEqual({ support: 5000 });
+  }, 240_000);
+
+  it('leaves an older package\'s running contract alone', async () => {
+    const source = randomUUID(), id = await seed(source);
+    await endedLine(source, id, 'support', 'due');
+    await db('client_contracts').where({ tenant: source }).update({ end_date: '2099-12-31' });
+    const { path } = await exportPackage(source, 'running');
+    const { target, activate } = await transfer(await asVersion(path, '2.18.0'));
+    expect((await activate()).state).toBe('activated');
+    expect(await cutoffOf(target)).toEqual({ cutoff: null, is_active: true });
+    expect((await periodsOf(target)).map(row => row.state)).toEqual(['generated']);
+  }, 240_000);
+
+  it('bills a contract of a new package that ended without a cutoff', async () => {
+    const source = randomUUID(), id = await seed(source);
+    await endedLine(source, id, 'support', 'due');
+    const { path } = await exportPackage(source, 'ended-after-upgrade');
+    expect(assignmentOf(path)).toMatchObject({ version: '2.20.0', row: { arrears_hold_through: null } });
+    const { target, activate } = await transfer(path);
+    expect((await activate()).state).toBe('activated');
+    expect(await cutoffOf(target)).toEqual({ cutoff: null, is_active: true });
+    expect((await periodsOf(target)).map(row => [row.state, row.reason])).toEqual([['generated', null]]);
+    expect(await billableInJuly(target)).toEqual({ support: 5000 });
+  }, 240_000);
+});
+
 describe('billing details of a full transfer', () => {
   it('restores prepaid hours, schedules, project billing and every carried column', async () => {
     const source = randomUUID(), id = await seed(source);
@@ -246,7 +391,8 @@ describe('billing details of a full transfer', () => {
     const quoteItem = await own('quote_items').where({ description: 'Support' }).first(), decision = await own('quote_decisions').first();
     expect(quoteItem).toMatchObject({ service_name: 'Support hour', phase: 'Year one', cost: '4200', cost_currency: 'CAD', catalog_description: 'On-site', catalog_description_edited: true, tax_unresolved: true, location_id: (await own('client_locations').first()).location_id });
     expect(await own('quote_items').where({ description: 'Setup' }).first()).toMatchObject({ catalog_description: 'Per the catalog', catalog_description_edited: false });
-    expect(String(new AmpSqliteReader(path).manifestRows()[0].format_version)).toBe('2.17.0');
+    // The assignment has an end date, so the package needs the minor that says what an end date without a cutoff means.
+    expect(String(new AmpSqliteReader(path).manifestRows()[0].format_version)).toBe('2.20.0');
     expect(decision).toMatchObject({ signer_name: 'Casey Buyer', link_id: null, selections: { selected_optional_quote_item_ids: [quoteItem.quote_item_id], deselected_optional_quote_item_ids: [] } });
     expect((await own('quote_activities').first()).metadata).toEqual({ decision_id: decision.decision_id, link_id: null, method: 'email_link' });
 
@@ -285,8 +431,9 @@ describe('billing details of a full transfer', () => {
   it('restores a package that lacks the quote line flag with every line not edited', async () => {
     const source = randomUUID();
     await seed(source);
-    // Nothing was edited, so the package is stamped before 2.17 and has no such column.
+    // Nothing was edited and no assignment ends, so the package is stamped before 2.17 and has no such column.
     await db('quote_items').where({ tenant: source }).update({ catalog_description_edited: false });
+    await db('client_contracts').where({ tenant: source }).update({ end_date: null });
     const { path } = await exportPackage(source, 'before-2-17');
     const reader = new AmpSqliteReader(path);
     try {

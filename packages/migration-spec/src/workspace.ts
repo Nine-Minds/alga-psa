@@ -1029,6 +1029,8 @@ export const AMP_WORKSPACE_FIELDS = {
     template_package_record_id: { kind: 'reference', target: 'contract_templates' },
     contract_package_record_id: { kind: 'reference', target: 'billing_contracts', required: true },
     organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },
+    /** Final arrears periods that had started by this day, of an assignment that had then ended, are billed only by hand. */
+    arrears_hold_through: { kind: 'date' },
     starts_on: { kind: 'timestamp' },
     ends_on: { kind: 'timestamp' },
     active: { kind: 'flag' },

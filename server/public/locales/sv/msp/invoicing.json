@@ -286,7 +286,8 @@
       "separate": "Separata",
       "notYetDue": "Ännu inte dags att fakturera",
       "approval": "Godkännande",
-      "blocked": "Blockerad"
+      "blocked": "Blockerad",
+      "noBillableActivity": "Ingen fakturerbar aktivitet"
     },
     "chargeTags": {
       "fixed": "Fast",
@@ -306,7 +307,8 @@
     },
     "amount": {
       "atGeneration": "Beräknas när fakturan skapas",
-      "plusAtGeneration": "+ {{count}} när fakturan skapas"
+      "plusAtGeneration": "+ {{count}} när fakturan skapas",
+      "nothingToBill": "Inget att fakturera"
     },
     "window": {
       "open": "Öppet",
@@ -364,6 +366,56 @@
     },
     "labels": {
       "recurringInvoiceWindow": "Period för återkommande faktura"
+    },
+    "endedContractHold": {
+      "title": "Pausade: sista perioderna för avslutade avtal",
+      "description": "Dessa avtal upphörde innan den sista perioden hade fakturerats. Släpp en period för att ta med den i den vanliga faktureringen, eller lämna den ofakturerad.",
+      "columns": {
+        "client": "Kund",
+        "contract": "Avtal",
+        "period": "Period",
+        "estimate": "Uppskattning före moms",
+        "actions": "Åtgärder"
+      },
+      "calculatedAtGeneration": "Beräknas vid fakturering",
+      "release": "Släpp",
+      "leaveUnbilled": "Fakturera inte",
+      "confirm": {
+        "title": "Lämna perioden ofakturerad?",
+        "message": "{{client}}, {{period}} kommer inte att faktureras. Du kan inte ångra detta här."
+      },
+      "errors": {
+        "load": "Det gick inte att läsa in de pausade perioderna för avslutade avtal. Uppdatera sidan.",
+        "save": "Det gick inte att spara beslutet. Försök igen.",
+        "notHeld": "Perioden är inte längre pausad. Uppdatera listan.",
+        "inactive": "Avtalet eller avtalsraden är avstängd, så perioden kan inte faktureras. Aktivera den först."
+      }
+    },
+    "noBillableActivity": {
+      "detail": "Ingen godkänd tid eller förbrukning är daterad i denna period."
+    },
+    "skip": {
+      "action": "Hoppa över period",
+      "confirming": "Hoppar över…",
+      "dialogTitle": "Hoppa över tjänsteperiod",
+      "dialogDescription": "Ingen faktura skapas för denna period. Endast godkänd tid som tilldelats denna avtalsrad inom 90-dagarsperioden bakåt faktureras på nästa faktura; i annat fall måste den överhoppade perioden återställas.",
+      "labels": {
+        "client": "Kund",
+        "contractLine": "Avtalsrad",
+        "period": "Tjänsteperiod"
+      },
+      "confirmAction": "Hoppa över period",
+      "errors": {
+        "failed": "Kunde inte hoppa över denna tjänsteperiod. Försök igen.",
+        "hasBillableActivity": "Denna tjänsteperiod har nu godkänd fakturerbar aktivitet och kan inte hoppas över. Uppdatera och granska perioden före fakturering.",
+        "usageRecordsMissing": "Denna förbrukningsbaserade tjänsteperiod har orapporterade tjänster och kan inte hoppas över som tom. Registrera i stället förbrukning (eller en uttrycklig nollförbrukningspost) för perioden.",
+        "usageAttributionExcluded": "Denna förbrukningsbaserade tjänsteperiod har otilldelad förbrukning som delas mellan flera avtalsrader och kan inte hoppas över. Lös i stället tilldelningen till avtalsrad för dessa förbrukningsposter.",
+        "usageAlreadyInvoiced": "Denna förbrukningsbaserade tjänsteperiod har redan fakturerade förbrukningsposter och kan inte hoppas över. Uppdatera och granska perioden.",
+        "unsupportedChargeFamily": "Endast timbaserade och förbrukningsbaserade tjänsteperioder kan hoppas över som tomma.",
+        "periodNotEnded": "Denna tjänsteperiod har inte avslutats än och kan inte hoppas över förrän efter att perioden har slutat.",
+        "hasUnapprovedBillableTime": "Denna tjänsteperiod innehåller icke godkänd fakturerbar tid och kan inte hoppas över. Godkänn eller granska de väntande tidposterna först.",
+        "clientUnresolved": "Kunden för denna tjänsteperiod kunde inte identifieras, så fakturerbar aktivitet kan inte verifieras."
+      }
     }
   },
   "manualInvoices": {
@@ -453,7 +505,7 @@
       "USAGE_CALCULATION_ERROR": "Förbrukning för {{services}} under tjänsteperioden {{periodStart}} till {{periodEnd}} är registrerad men kunde inte prissättas. Rätta tjänstens prissättning (katalogpris i avtalsvalutan, en anpassad taxa eller prisnivåer) och försök igen. Registrera inte ersättande förbrukning.",
       "RECURRING_PERIODS_NOT_MATERIALIZED": "Tjänsteperioder har ännu inte skapats för den här faktureringsperioden. Använd Åtgärda alla på sidan Automatiska fakturor eller skapa om dem under Fakturering > Tjänsteperioder och förhandsgranska sedan igen.",
       "NO_ACTIVE_CONTRACT_LINES": "Ingen avtalsrad är aktiv för den här faktureringsperioden. Kontrollera avtalets start- och slutdatum och att avtalet är aktivt.",
-      "NOTHING_TO_BILL": "Det finns inget att fakturera för den här perioden. Rader som faktureras i efterskott kan bara faktureras efter att deras tjänsteperiod har avslutats, så kontrollera faktureringstidpunkten och datumen.",
+      "NOTHING_TO_BILL": "Det finns inget redo att fakturera för den här perioden. Inga fakturerbara avgifter gäller för denna period.",
       "FIXED_LINE_RATE_UNRESOLVED": "Avtalsraden med fast avgift {{lines}} saknar avgift. Ange en avgift på avtalsraden (eller ett pris för dess tjänster i avtalsvalutan) och försök igen.",
       "FIXED_LINE_NO_SERVICES": "Avtalsraden med fast avgift {{lines}} har en avgift men ingen tjänst att debitera den på. Lägg till en tjänst på avtalsraden och försök igen.",
       "SOURCE_ALREADY_BILLED": "Vissa valda poster kan inte längre faktureras (redan fakturerade, inte godkända eller borttagna). Ladda om sidan och försök igen.",
@@ -469,7 +521,8 @@
       "TAX_RATE_NOT_FOUND": "Den valda skattebehandlingen hittades inte för den här organisationen.",
       "STALE_ADJUSTMENT_REVISION": "Fakturan har ändrats sedan den lästes in. Ladda om den innan du sparar justeringarna.",
       "TAX_RATE_COVERAGE_GAP": "Ingen aktiv skattesats täcker {{startDate}} till {{endDate}}",
-      "TAX_RATE_COVERAGE_GAP_REGION": "Ingen aktiv skattesats täcker {{startDate}} till {{endDate}} för regionen {{region}}"
+      "TAX_RATE_COVERAGE_GAP_REGION": "Ingen aktiv skattesats täcker {{startDate}} till {{endDate}} för regionen {{region}}",
+      "NO_BILLABLE_ACTIVITY": "Ingen godkänd fakturerbar tid eller förbrukning faller inom tjänsteperioden {{periodStart}} till {{periodEnd}}. Du kan hoppa över denna period utan att skapa en faktura; endast godkänd tid som tilldelats denna avtalsrad inom 90-dagarsperioden bakåt faktureras på nästa faktura (i annat fall måste den överhoppade perioden återställas)."
     },
     "warnings": {
       "noBillingEmail": "Den här kunden saknar faktura-e-post. Fakturan kan skapas, men den kan inte skickas via e-post eller betalas online förrän du anger en fakturakontakt, en faktura-e-postadress för kunden eller en e-postadress på fakturerings- eller standardplatsen."
@@ -699,14 +752,20 @@
       "repairMissing": "Reparera saknade tjänsteperioder",
       "repairing": "Reparerar…",
       "previewRegeneration": "Förhandsgranska återskapande",
-      "previewing": "Förhandsgranskar…"
+      "previewing": "Förhandsgranskar…",
+      "skip": "Hoppa över",
+      "skipping": "Hoppar över…",
+      "restore": "Återställ",
+      "restoring": "Återställer…"
     },
     "errors": {
       "enterScheduleKey": "Ange en schemanyckel för att granska återkommande tjänsteperioder.",
       "loadFailed": "Det gick inte att läsa in återkommande tjänsteperioder.",
       "candidateRecordsArray": "Kandidatposterna i JSON måste vara en array.",
       "previewFailed": "Det gick inte att förhandsgranska återskapandet av återkommande tjänsteperioder.",
-      "repairFailed": "Det gick inte att reparera materialiseringen av återkommande tjänsteperioder."
+      "repairFailed": "Det gick inte att reparera materialiseringen av återkommande tjänsteperioder.",
+      "skipFailed": "Kunde inte hoppa över denna tjänsteperiod.",
+      "restoreFailed": "Kunde inte återställa denna tjänsteperiod."
     },
     "labels": {
       "recurringObligation": "Återkommande åtagande",
@@ -780,7 +839,11 @@
       "initial_materialization": "Skapad utifrån källans intervall",
       "backfill_materialization": "Skapad vid efterhandskomplettering",
       "hourly_usage_arrears_repair": "Flyttad till efterskottsfakturering (tim- och förbrukningsrader faktureras i efterskott)",
-      "stranded_advance_catch_up": "Komplettering för tid som registrerats efter att en förskottsfaktura utfärdats"
+      "stranded_advance_catch_up": "Komplettering för tid som registrerats efter att en förskottsfaktura utfärdats",
+      "ended_contract_period_held": "Pausad: avtalet hade upphört",
+      "ended_contract_period_released": "Släppt efter paus",
+      "ended_contract_period_left_unbilled": "Ofakturerad efter att avtalet upphört",
+      "restore": "Återställd som förfallen av faktureringspersonal"
     },
     "governanceActions": {
       "view": "visa",

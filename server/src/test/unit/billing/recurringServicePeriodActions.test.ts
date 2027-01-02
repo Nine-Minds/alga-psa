@@ -142,23 +142,31 @@ const mocks = vi.hoisted(() => {
   const rowsByTable: Record<string, Row[]> = {};
   const missingTables = new Set<string>();
   const raw = vi.fn((sql: string) => sql);
-  const knex = vi.fn((tableName: string) => {
-    const normalizedTableName = normalizeTableName(tableName);
-    if (missingTables.has(normalizedTableName)) {
-      throw new Error(`relation "${normalizedTableName}" does not exist`);
-    }
+  const createMockConnection = () => {
+    const conn = vi.fn((tableName: string) => {
+      const normalizedTableName = normalizeTableName(tableName);
+      if (missingTables.has(normalizedTableName)) {
+        throw new Error(`relation "${normalizedTableName}" does not exist`);
+      }
 
-    return createQueryBuilder(normalizedTableName, rowsByTable, raw);
-  }) as any;
-  knex.raw = raw;
+      return createQueryBuilder(normalizedTableName, rowsByTable, raw);
+    }) as any;
+    conn.raw = raw;
+    return conn;
+  };
+  const knex = createMockConnection();
+  const trx = createMockConnection();
 
   return {
     hasPermission: vi.fn(),
+    probeRecurringBillableActivity: vi.fn(),
     rowsByTable,
     missingTables,
+    knex,
+    trx,
     createTenantKnex: vi.fn(async () => ({ knex })),
     withTransaction: vi.fn(async (_knex: unknown, callback: (trx: any) => Promise<unknown>) =>
-      callback(knex),
+      callback(trx),
     ),
   };
 });
@@ -191,12 +199,17 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 
+vi.mock('../../../../../packages/billing/src/lib/billing/recurringBillableActivityProbe', () => ({
+  probeRecurringBillableActivity: mocks.probeRecurringBillableActivity,
+}));
+
 const {
   getRecurringServicePeriodManagementView,
   listRecurringServicePeriodScheduleSummaries,
   previewRecurringServicePeriodInvoiceLinkageRepair,
   previewRecurringServicePeriodRegeneration,
   repairMissingRecurringServicePeriods,
+  skipRecurringServicePeriod,
 } = await import('../../../../../packages/billing/src/actions/recurringServicePeriodActions');
 
 describe('recurring service period actions', () => {
@@ -437,6 +450,90 @@ describe('recurring service period actions', () => {
     });
   });
 
+  it('passes the active transaction to manage_future and correct_history checks for a manage_future-only user', async () => {
+    mocks.hasPermission.mockImplementation(async (_user, _resource, action) =>
+      action === 'view' || action === 'manage_future',
+    );
+
+    const result = await getRecurringServicePeriodManagementView(
+      'schedule:tenant-1:line-1:client:arrears',
+    );
+
+    expect(result).toMatchObject({
+      status: 'ready',
+      canManageFuture: true,
+      canCorrectHistory: false,
+      tenantToday: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
+    expect(mocks.hasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 'user-1' }),
+      'billing.recurring_service_periods',
+      'manage_future',
+      mocks.trx,
+    );
+    expect(mocks.hasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 'user-1' }),
+      'billing.recurring_service_periods',
+      'correct_history',
+      mocks.trx,
+    );
+  });
+
+  it('passes the active transaction to manage_future and correct_history checks for a correct_history-only user', async () => {
+    mocks.hasPermission.mockImplementation(async (_user, _resource, action) =>
+      action === 'view' || action === 'correct_history',
+    );
+
+    const result = await getRecurringServicePeriodManagementView(
+      'schedule:tenant-1:line-1:client:arrears',
+    );
+
+    expect(result).toMatchObject({
+      status: 'ready',
+      canManageFuture: false,
+      canCorrectHistory: true,
+      tenantToday: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
+    expect(mocks.hasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 'user-1' }),
+      'billing.recurring_service_periods',
+      'manage_future',
+      mocks.trx,
+    );
+    expect(mocks.hasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 'user-1' }),
+      'billing.recurring_service_periods',
+      'correct_history',
+      mocks.trx,
+    );
+  });
+
+  it('passes the active transaction to manage_future and correct_history checks for a view-only user', async () => {
+    mocks.hasPermission.mockImplementation(async (_user, _resource, action) => action === 'view');
+
+    const result = await getRecurringServicePeriodManagementView(
+      'schedule:tenant-1:line-1:client:arrears',
+    );
+
+    expect(result).toMatchObject({
+      status: 'ready',
+      canManageFuture: false,
+      canCorrectHistory: false,
+    });
+    expect(mocks.hasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 'user-1' }),
+      'billing.recurring_service_periods',
+      'manage_future',
+      mocks.trx,
+    );
+    expect(mocks.hasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 'user-1' }),
+      'billing.recurring_service_periods',
+      'correct_history',
+      mocks.trx,
+    );
+  });
+
   it('T304: zero-row schedule management loads a repairable state instead of crashing when the live obligation still exists', async () => {
     mocks.rowsByTable.recurring_service_periods = [];
 
@@ -583,5 +680,50 @@ describe('recurring service period actions', () => {
         contractLineName: 'Managed Router',
       }),
     ]);
+  });
+
+  it('refuses skipRecurringServicePeriod and inserts no skipped row when probeRecurringBillableActivity returns no outcome', async () => {
+    mocks.rowsByTable.recurring_service_periods = [
+      {
+        ...mocks.rowsByTable.recurring_service_periods[0],
+        record_id: 'rsp-hourly-1',
+        schedule_key: 'schedule:tenant-1:line-1:client:arrears',
+        charge_family: 'hourly',
+        lifecycle_state: 'generated',
+        service_period_start: '2025-01-01',
+        service_period_end: '2025-02-01',
+      },
+    ];
+    mocks.rowsByTable.contract_lines = [
+      {
+        ...mocks.rowsByTable.contract_lines[0],
+        contract_line_type: 'hourly',
+      },
+    ];
+    mocks.probeRecurringBillableActivity.mockResolvedValueOnce(new Map());
+
+    const result = await skipRecurringServicePeriod('rsp-hourly-1');
+
+    expect(mocks.probeRecurringBillableActivity).toHaveBeenCalledWith(
+      mocks.trx,
+      'tenant-1',
+      [
+        expect.objectContaining({
+          targetKey: 'rsp-hourly-1',
+          clientId: 'client-1',
+          contractLineId: 'line-1',
+          probeHourly: true,
+          probeUsage: true,
+        }),
+      ],
+      { checkUnapprovedHourlyTime: true },
+    );
+    expect(result).toEqual({
+      actionError:
+        'Billable activity for this service period could not be verified, so it cannot be skipped. Refresh and try again.',
+      messageKey: 'msp/invoicing:automaticInvoices.skip.errors.failed',
+    });
+    expect(mocks.rowsByTable.recurring_service_periods).toHaveLength(1);
+    expect(mocks.rowsByTable.recurring_service_periods[0].lifecycle_state).toBe('generated');
   });
 });

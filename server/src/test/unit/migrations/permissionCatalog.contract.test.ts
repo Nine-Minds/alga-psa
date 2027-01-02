@@ -254,6 +254,19 @@ describe('permission catalog contract', () => {
     expect(audit.defaultGrants.psa).toEqual(['msp:Admin', 'msp:Manager']);
   });
 
+  it('declares billing.recurring_service_periods:manage_future for skip/restore actions', () => {
+    const manageFuture = ACTIVE_PERMISSIONS.find(
+      (permission: { resource: string; action: string }) =>
+        permission.resource === 'billing.recurring_service_periods' && permission.action === 'manage_future',
+    );
+    expect(manageFuture).toBeDefined();
+    expect(manageFuture.msp).toBe(true);
+    expect(manageFuture.client).toBe(false);
+    expect(manageFuture.products).toEqual(expect.arrayContaining(['algadesk', 'psa']));
+    expect(manageFuture.defaultGrants.algadesk).toEqual(['msp:Admin']);
+    expect(manageFuture.defaultGrants.psa).toEqual(['msp:Admin', 'msp:Manager']);
+  });
+
   it('grants PSA ticket_attachment:create to Admin and Dispatcher only without widening Dispatcher document grants or changing co-managed grants', () => {
     const mspCreate = ACTIVE_PERMISSIONS.find(
       (permission: { resource: string; action: string; msp: boolean; client: boolean }) =>

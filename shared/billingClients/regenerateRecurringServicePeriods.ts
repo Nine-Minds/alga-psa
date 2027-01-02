@@ -3,6 +3,10 @@ import type {
   RegeneratedRecurringServicePeriodReasonCode,
   ISO8601String,
 } from '@alga-psa/types';
+import {
+  ENDED_CONTRACT_PERIOD_HELD,
+  ENDED_CONTRACT_PERIOD_RELEASED,
+} from './endedContractHoldReasons';
 
 export type RecurringServicePeriodRegenerationConflictKind =
   | 'missing_candidate'
@@ -129,7 +133,29 @@ export function isPreservedRecurringServicePeriodRecord(
   );
 }
 
-const isPreservedOverrideRecord = isPreservedRecurringServicePeriodRecord;
+/**
+ * A held (or released) final period of an ended contract that the contract has
+ * since been extended through. Its clipped coverage is stale and must be rebuilt;
+ * every other rebuild leaves it alone.
+ */
+function isOutgrownEndedContractRecord(
+  record: IRecurringServicePeriodRecord,
+  candidates: IRecurringServicePeriodRecord[],
+): boolean {
+  const reason: string = record.provenance.reasonCode;
+  if (
+    (reason !== ENDED_CONTRACT_PERIOD_HELD && reason !== ENDED_CONTRACT_PERIOD_RELEASED)
+    || record.lifecycleState === 'billed'
+    || record.invoiceLinkage != null
+  ) {
+    return false;
+  }
+  const coveredThrough = (period: IRecurringServicePeriodRecord) =>
+    toDateOnly(period.activityWindow?.end ?? period.servicePeriod.end);
+  return candidates.some((candidate) =>
+    buildSchedulePeriodKey(candidate) === buildSchedulePeriodKey(record)
+    && coveredThrough(candidate) > coveredThrough(record));
+}
 
 /** A protected slot or range excludes regenerated charges on either side of an edit. */
 export function findRecurringServicePeriodCandidateProtection(
@@ -324,6 +350,9 @@ export function regenerateRecurringServicePeriods(
   const newRecords: IRecurringServicePeriodRecord[] = [];
   const activeRecords: IRecurringServicePeriodRecord[] = [];
   const conflicts: IRecurringServicePeriodRegenerationConflict[] = [];
+  const isPreservedOverrideRecord = (record: IRecurringServicePeriodRecord) =>
+    isPreservedRecurringServicePeriodRecord(record)
+    && !isOutgrownEndedContractRecord(record, candidateRecords);
   const protectedRecords = existingRecords.filter(isPreservedOverrideRecord);
 
   const isProtectedCandidate = (candidate: IRecurringServicePeriodRecord) => {
