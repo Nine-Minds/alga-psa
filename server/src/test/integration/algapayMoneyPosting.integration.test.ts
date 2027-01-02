@@ -11666,6 +11666,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     let base: string;
     let admin: string;
     let token: string;
+    const UNLIMITED = { minute: 100_000, day: 1_000_000, appMinute: 1_000_000 };
 
     beforeAll(async () => {
       for (const key of ENDPOINTS) previousEnv[key] = process.env[key];
@@ -11704,6 +11705,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
     async function connect(tenant: string, scope: string, storedScope: string | null = scope) {
       await post('reset', {});
+      // These journeys make more than Xero's 60 calls a minute. The limits have their own emulator tests.
+      await post('actions/set-rate-limits', UNLIMITED);
       await post('seed/application', {
         type: 'confidential', clientId: APP, clientSecret: 'secret', redirectUris: ['http://localhost/callback'],
       });
@@ -11834,10 +11837,15 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         return runAccountingSyncCycle({ ...scope, adapter, force: true });
       };
       // Linking runs before the export mappings exist, so it writes nothing.
-      if (linkByPoll) expect(await poll()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 0 } });
-      // Carries the revision a pushed payment is saved with, so polling it is a no-op.
-      else await map('invoice_payment', f.source.payment_id, originalPayment.PaymentID,
-        { sync_token: originalPayment.UpdatedDateUTC });
+      if (linkByPoll) {
+        expect(await poll()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 0 } });
+      } else {
+        // Carries the revision a pushed payment is saved with, so polling it is a no-op.
+        // A push saves the date as the accounting API writes it (/Date()/), not as the control API does.
+        const [pushed] = (await api('GET', `Payments/${originalPayment.PaymentID}`)).Payments;
+        await map('invoice_payment', f.source.payment_id, originalPayment.PaymentID,
+          { sync_token: pushed.UpdatedDateUTC });
+      }
       if (serviceId && options.serviceMapped !== false) {
         await map('service', serviceId, options.revenueAccount ?? 'CONSULT',
           { xeroTargetKind: options.revenueAccount ? 'account' : 'item' });
@@ -12655,5 +12663,30 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         expect((await notes()).map(note => Number(note.Total))).toEqual([50]);
       }
     }, 90_000);
+
+    it.each([
+      ['for that call only', false],
+      ['until the worker run ends', true],
+    ])('delivers a refund payment that Xero refused with 429 %s', async (_label, stays) => {
+      const f = await fixture();
+      const send = XeroClientService.prototype.createPayment;
+      const limited = vi.spyOn(XeroClientService.prototype, 'createPayment')
+        .mockImplementationOnce(async function (this: XeroClientService, ...args: Parameters<typeof send>) {
+          await post('actions/set-rate-limits', { minute: 0 });
+          try {
+            return await send.apply(this, args);
+          } finally {
+            if (!stays) await post('actions/set-rate-limits', UNLIMITED);
+          }
+        });
+      await f.run();
+      await post('actions/set-rate-limits', UNLIMITED);
+      limited.mockRestore();
+      const journal = (await (await fetch(`${admin}/requests`)).json()).result.requests as Array<{ status: number }>;
+      expect(journal.some(request => request.status === 429)).toBe(true);
+      await f.settle(3);
+      expect(await payments()).toHaveLength(2);
+      expect(await f.state('algapay_cash_correction')).toMatchObject({ state: 'synced' });
+    }, 120_000);
   });
 });
