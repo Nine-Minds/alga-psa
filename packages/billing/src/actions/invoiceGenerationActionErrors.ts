@@ -11,6 +11,7 @@ import {
   unusableDefaultRateMessage,
   unusableRateParams,
 } from '@alga-psa/shared/billingClients/defaultTaxRate';
+import { ContractConfigurationError } from '../lib/billing/chargeResolution/contractConfigurationError';
 import { UnresolvedCatalogPricingError } from '../lib/billing/billingEngine';
 import {
   ManualInvoiceError,
@@ -169,7 +170,7 @@ export function invoiceGenerationActionErrorFrom(error: unknown): InvoiceGenerat
     // An expected, actionable refusal, not a failure: a contract covers these
     // items but more than one line matched, so they may not be billed at
     // catalog rate until someone decides (F139). The message names them.
-    if (error instanceof UnresolvedCatalogPricingError) {
+    if (error instanceof UnresolvedCatalogPricingError || error instanceof ContractConfigurationError) {
       return actionError(error.message);
     }
 

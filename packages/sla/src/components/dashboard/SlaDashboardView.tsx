@@ -110,14 +110,15 @@ export function SlaDashboardView({
     const days = Math.max(1, inclusiveDayCount(window.from, window.to));
     const filters: ISlaReportingFilters = { dateFrom: window.from, dateTo: window.to, timeZone };
 
+    const asOf = new Date().toISOString();
     setLoading(true);
     try {
       const results = await Promise.all([
-        getSlaOverview(filters),
+        getSlaOverview(filters, asOf),
         getSlaTrend(filters, days),
         getBreachRateByPriority(filters),
         getRecentBreaches(filters, 10),
-        getTicketsAtRisk(10),
+        getTicketsAtRisk(10, filters, asOf),
       ]);
       // The reporting actions *return* their refusal (a thrown message would not survive the server-action
       // boundary), so the catalogued sentence is in the resolved value, not in a caught error.
@@ -213,7 +214,6 @@ export function SlaDashboardView({
           variant="outline"
           onClick={() => void fetchData()}
           disabled={loading}
-          className="gap-1"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           {t('reportsPage.actions.refresh', { defaultValue: 'Refresh' })}
@@ -228,6 +228,9 @@ export function SlaDashboardView({
           overallRate={data?.overview?.compliance?.overallRate ?? 0}
           responseRate={data?.overview?.compliance?.responseRate ?? 0}
           resolutionRate={data?.overview?.compliance?.resolutionRate ?? 0}
+          overallHref={data?.overview?.links?.tracked}
+          responseHref={data?.overview?.links?.responseMeasured}
+          resolutionHref={data?.overview?.links?.resolutionMeasured}
           loading={loading}
         />
       </div>

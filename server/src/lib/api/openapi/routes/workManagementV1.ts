@@ -10,7 +10,9 @@ import {
   calendarResponseSchema,
   createScheduleEntrySchema,
   createTimePeriodSchema,
+  bulkApproveTimeSheetSchema,
   createTimeSheetCommentSchema,
+  rejectTimeSheetSchema,
   createTimeSheetSchema,
   submitTimeSheetSchema,
   timeSheetCommentResponseSchema,
@@ -47,8 +49,8 @@ import {
   timePeriodSettingsResponseSchema,
   updateTimePeriodSettingsSchema,
 } from '../../schemas/timeSheet';
-
-const EXTERNAL_LINK_REALM_DESCRIPTION = 'Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent.';
+import { EXTERNAL_LINK_REALM_DESCRIPTION } from '../../schemas/externalLink';
+import { projectTaskListQuerySchema } from '../../schemas/project';
 
 export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   const tag = 'Work Management v1';
@@ -113,6 +115,11 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       search: zOpenApi.string().optional(),
       query: zOpenApi.string().optional(),
     }),
+  );
+
+  const ProjectListQuery = registry.registerSchema(
+    'WorkV1ProjectListQuery',
+    ListQuery.extend(projectTaskListQuerySchema.shape),
   );
 
   // GET /api/v1/tickets validates `sort` against an allowlist (TicketService
@@ -579,18 +586,18 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
 
     { method: 'get', path: '/api/v1/time-sheets', summary: 'List time sheets', description: 'Lists time sheets via ApiTimeSheetController.list().', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets', summary: 'Create time sheet', description: `Creates a time sheet. A time sheet is unique per tenant, effective owner (\`user_id\`, defaulting to the caller) and \`period_id\`, in every approval status. The first request returns 201 with a DRAFT sheet. A request for a user and period that already has a sheet returns 409 CONFLICT ("A time sheet already exists for this user and period"). To recover, GET /api/v1/time-sheets filtered by \`user_id\` and \`period_id\`. ${scalarNotesDescription} The \`notes\` array in the detailed response contains lifecycle history.`, family: 'time_sheet' },
-    { method: 'post', path: '/api/v1/time-sheets/bulk', summary: 'Bulk time sheet operation', description: 'Current route delegates to ApiTimeSheetController.list() (read path) instead of bulk approval/update logic.', family: 'time_sheet' },
+    { method: 'post', path: '/api/v1/time-sheets/bulk', summary: 'Bulk approve time sheets', description: 'Approves up to 50 submitted time sheets via ApiTimeSheetController.bulkApprove(). Requires `time_sheet:approve`, else 403. Each sheet is approved independently through the locked lifecycle engine and the response is HTTP 200 with a per-sheet `results` array of {success, time_sheet_id, data | error}: a sheet that is refused or not SUBMITTED reports success false with its error and does not affect the others. The caller\'s own sheet is approved only when no other active internal user can approve that user\'s time (the sole approver, recorded in the sheet history as self-approved); otherwise it comes back as success false with \'Permission denied: Cannot act on this time sheet\' and stays untouched. Another user\'s sheet also needs `time_sheet:read_all` or being that user\'s manager, and must pass the approval policy; otherwise it is refused the same way.', family: 'time_sheet' },
     { method: 'get', path: '/api/v1/time-sheets/export', summary: 'Export time sheets', description: 'Exports every time sheet matching the filters (not one page) using ApiTimeSheetController.export(). Array filters approval_statuses, user_ids, period_ids and fields accept repeated keys or comma-separated values.', family: 'time_sheet' },
     { method: 'get', path: '/api/v1/time-sheets/search', summary: 'Search time sheets', description: 'Searches time sheets via ApiTimeSheetController.search(). `query` is required and is matched against the owner name and time_sheet_notes text. Array filters accept repeated keys or comma-separated values.', family: 'time_sheet' },
     { method: 'delete', path: '/api/v1/time-sheets/{id}', summary: 'Delete time sheet', description: 'Deletes time sheet UUID via ApiBase delete path.', family: 'time_sheet' },
     { method: 'get', path: '/api/v1/time-sheets/{id}', summary: 'Get time sheet', description: 'Gets time sheet UUID with details via getWithDetails().', family: 'time_sheet' },
-    { method: 'put', path: '/api/v1/time-sheets/{id}', summary: 'Update time sheet', description: `Requests a time sheet approval status transition. Requesting CHANGES_REQUESTED requires \`change_reason\` and accepts \`detailed_feedback\`. An empty update returns the current sheet if the caller can update it. ${scalarNotesDescription}`, family: 'time_sheet' },
+    { method: 'put', path: '/api/v1/time-sheets/{id}', summary: 'Update time sheet', description: `Requests a time sheet approval status transition (SUBMITTED, APPROVED or CHANGES_REQUESTED); it is never a direct column write. The request runs through the same locked lifecycle engine as the submit, approve and request-changes routes, with the same permission, subject and self-approval checks, and an unchanged status is a no-op. Requesting CHANGES_REQUESTED requires \`change_reason\` and accepts \`detailed_feedback\`. An empty update returns the current sheet if the caller can update it. ${scalarNotesDescription}`, family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/add-entry', summary: 'Add time sheet entry', description: 'Current route delegates to ApiTimeSheetController.create() (time sheet create path), not entry-add-specific logic.', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/approve', summary: 'Approve time sheet', description: 'Approves time sheet UUID via approve().', family: 'time_sheet' },
-    { method: 'get', path: '/api/v1/time-sheets/{id}/comments', summary: 'List time sheet comments', description: 'Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user\'s sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403.', family: 'time_sheet' },
-    { method: 'post', path: '/api/v1/time-sheets/{id}/comments', summary: 'Add time sheet comment', description: 'Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user\'s sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user\'s manager, else 403.', family: 'time_sheet' },
+    { method: 'get', path: '/api/v1/time-sheets/{id}/comments', summary: 'List time sheet comments', description: 'Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user\'s sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager). A sheet outside the caller\'s read scope answers 404 (never 403, so its existence is not disclosed); a sheet the caller can read but not act for answers 403.', family: 'time_sheet' },
+    { method: 'post', path: '/api/v1/time-sheets/{id}/comments', summary: 'Add time sheet comment', description: 'Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user\'s sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user\'s manager. A sheet outside the caller\'s read scope answers 404 (never 403, so its existence is not disclosed); a sheet the caller can read but not comment on answers 403.', family: 'time_sheet' },
     { method: 'get', path: '/api/v1/time-sheets/{id}/entries', summary: 'List time sheet entries', description: 'Returns the time_entries of the time sheet in the path (ordered by start_time) via ApiTimeSheetController.getEntries(). 404 when the sheet does not exist in the caller\'s tenant.', family: 'time_sheet' },
-    { method: 'post', path: '/api/v1/time-sheets/{id}/reject', summary: 'Reject time sheet', description: 'Current route delegates to ApiTimeSheetController.update() instead of reject-specific flow.', family: 'time_sheet' },
+    { method: 'post', path: '/api/v1/time-sheets/{id}/reject', summary: 'Reject time sheet', description: 'Sends a SUBMITTED time sheet back to its owner (CHANGES_REQUESTED) via ApiTimeSheetController.reject() and TimeSheetService.rejectTimeSheet(). The body accepts only `notes` (required, non-empty); any other field is a 400. Requires `time_sheet:approve`, else 403. For another user\'s sheet the approver must also hold `time_sheet:read_all` or be that user\'s manager and pass the approval policy; the approver\'s own sheet is refused, all with 403. 404 when the sheet does not exist in the caller\'s tenant; 409 when the sheet is not SUBMITTED. The note is recorded as a sheet comment prefixed "Rejected: ".', family: 'time_sheet' },
     { method: 'delete', path: '/api/v1/time-sheets/{id}/remove-entry', summary: 'Remove time sheet entry', description: 'Current route delegates to ApiTimeSheetController.delete() instead of entry-remove-specific flow.', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/request-changes', summary: 'Request time sheet changes', description: 'Requests changes via requestChanges().', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/reverse-approval', summary: 'Reverse time sheet approval', description: 'Reverses approval via reverseApproval().', family: 'time_sheet' },
@@ -601,9 +608,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   const mismatchOps = new Set([
     'get /api/v1/schedules/{id}',
     'get /api/v1/schedules/{id}/conflicts',
-    'post /api/v1/time-sheets/bulk',
     'post /api/v1/time-sheets/{id}/add-entry',
-    'post /api/v1/time-sheets/{id}/reject',
     'delete /api/v1/time-sheets/{id}/remove-entry',
   ]);
 
@@ -677,6 +682,8 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     'put /api/v1/time-sheets/{id}': UpdateTimeSheetBody,
     'post /api/v1/time-sheets/{id}/comments': registry.registerSchema('WorkV1CreateTimeSheetCommentBody', createTimeSheetCommentSchema),
     'post /api/v1/time-sheets/{id}/submit': registry.registerSchema('WorkV1SubmitTimeSheetBody', submitTimeSheetSchema),
+    'post /api/v1/time-sheets/{id}/reject': registry.registerSchema('WorkV1RejectTimeSheetBody', rejectTimeSheetSchema),
+    'post /api/v1/time-sheets/bulk': registry.registerSchema('WorkV1BulkApproveTimeSheetsBody', bulkApproveTimeSheetSchema),
   };
   // Query strings are all strings on the wire; the controller's timeSheetSearchSchema
   // parses them (a contract test keeps this in step with it).
@@ -734,6 +741,9 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       req.query = ListQuery;
     }
 
+    if (def.method === 'get' && def.path === '/api/v1/projects') {
+      req.query = ProjectListQuery;
+    }
     if (def.method === 'get' && def.path === '/api/v1/tickets') {
       req.query = TicketListQuery;
     }
@@ -2034,7 +2044,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'post', path: '/api/v1/tickets/{id}/documents',
     summary: 'Upload a ticket document',
-    description: 'Uploads a file as a document attachment to a ticket. Send multipart/form-data with a `file` field and, optionally, `is_client_visible` (`true` or `false`, default `false`: internal only). Client-visible needs document:update in addition to the ticket update permission, and the returned document shows `is_client_visible`. Returns the created document. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.',
+    description: 'Uploads a file as a document attachment to a ticket. Requires the ticket update permission and a document create permission (`document:create`, or `ticket_attachment:create`); without one the request is refused with 403 before the file is read, and a request acting for a user needs both identities to qualify. Send multipart/form-data with a `file` field and, optionally, `is_client_visible` (`true` or `false`, default `false`: internal only). Client-visible needs document:update in addition to the ticket update permission, and the returned document shows `is_client_visible`. Returns the created document. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam },
     responses: ticketStdResponses({ code: 201, description: 'Document uploaded.' }),

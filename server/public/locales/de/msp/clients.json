@@ -934,7 +934,7 @@
       "increase": "{{amount}} mehr pro Monat",
       "transition": "Teilzeitraum ({{start}} bis {{end}}, Enddatum nicht einbezogen) · {{amount}}",
       "acknowledge": "Ich verstehe, dass diese Änderung wiederkehrende Gebühren beeinflussen kann."
-      },
+    },
     "profileCycles": {
       "default": "Das Standard-Abrechnungsprofil wird in seinem eigenen Abrechnungszyklus abgerechnet ({{cycle}}). Dieser Abrechnungsplan gilt für Abrechnungsprofile ohne eigenen Zyklus.",
       "separate": "Buchungen auf der Rechnung des Abrechnungsprofils „{{name}}“ folgen dem Zyklus dieses Profils ({{cycle}}).",
@@ -1237,6 +1237,7 @@
     "thisClient": "Kunde"
   },
   "clientQuickView": {
+    "saveRetry": "Die Kundendaten konnten nicht gespeichert werden. Versuchen Sie es erneut.",
     "notFound": "Kunde nicht gefunden",
     "loadError": "Kundendetails konnten nicht geladen werden",
     "contactsLoadError": "Kundenkontakte konnten nicht geladen werden",
@@ -2009,6 +2010,7 @@
   },
   "clientDrawer": {
     "loadFailed": "Kundendetails konnten nicht geladen werden.",
+    "permissionDenied": "Sie haben keine Berechtigung, diesen Kunden anzuzeigen.",
     "loading": "Laden...",
     "notFound": "Kunde nicht gefunden."
   },
@@ -2322,7 +2324,20 @@
       "invalidData": "Ungültige Kundendaten übermittelt. Bitte prüfen Sie alle Felder und versuchen Sie es erneut.",
       "missingField": "Erforderliches Kundenfeld fehlt.",
       "missingFieldNamed": "Erforderliches Kundenfeld fehlt: {{field}}.",
-      "hasSeatArrangement": "Dieser Kunde hat eine Co-Managed-IT-Platzvereinbarung. Beenden Sie die Vereinbarung, bevor Sie den Kunden deaktivieren."
+      "hasSeatArrangement": "Dieser Kunde hat eine Co-Managed-IT-Platzvereinbarung. Beenden Sie die Vereinbarung, bevor Sie den Kunden deaktivieren.",
+      "billingValuesNotSaved": "Der Kunde wurde mit den Standard-Abrechnungseinstellungen angelegt. Sie haben keine Berechtigung, Folgendes festzulegen: {{fields}}.",
+      "billingFields": {
+        "billing_type": "Abrechnungsart",
+        "payment_terms": "Zahlungsbedingungen",
+        "billing_cycle": "Abrechnungszyklus",
+        "credit_limit": "Kreditlimit",
+        "preferred_payment_method": "bevorzugte Zahlungsmethode",
+        "auto_invoice": "automatische Rechnungsstellung",
+        "invoice_delivery_method": "Rechnungsversandart",
+        "invoice_template_id": "Rechnungsvorlage",
+        "billing_contact_id": "Rechnungskontakt",
+        "billing_email": "Rechnungs-E-Mail"
+      }
     },
     "permissions": {
       "readClients": "Berechtigung verweigert: Kunden können nicht gelesen werden",

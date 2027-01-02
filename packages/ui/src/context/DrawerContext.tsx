@@ -1,6 +1,7 @@
 'use client';
 
 import Drawer from '../components/Drawer';
+import Spinner from '../components/Spinner';
 import { guardActiveDismiss } from '../components/DismissGuard';
 import React, { createContext, useContext, useEffect, useRef, useState, ReactNode, useCallback, useReducer } from 'react';
 import type { Activity, ActivityType } from '@alga-psa/types';
@@ -399,7 +400,7 @@ export const DrawerOutlet: React.FC<{
           id="drawer-forward-button"
           variant="ghost"
           onClick={() => guardActiveDismiss(goForward)}
-          className="w-control px-0"
+          size="icon"
           aria-label={t('drawer.actions.goForward', { defaultValue: 'Go forward' })}
         >
           <ChevronRight className="h-4 w-4" />
@@ -422,7 +423,7 @@ const DrawerContent: React.FC<DrawerContentProps> = ({ content, onMount }) => {
 
   if (isLoading) {
     return <div className="flex items-center justify-center py-empty">
-      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
+      <Spinner size="sm" />
     </div>;
   }
 

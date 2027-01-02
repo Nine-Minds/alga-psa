@@ -42,7 +42,7 @@ describe('clientActions tenant-scoped query contract', () => {
 
     // Creation is delegated to the shared seam, which owns the tenant scoping
     // for the clients insert and the default_billing_settings lookup.
-    expect(createSection).toContain('createClientWithDefaults(trx, tenant, clientData as CreateClientWithDefaultsData)');
+    expect(createSection).toContain('createClientWithDefaults(trx, tenant, gated.data as CreateClientWithDefaultsData)');
     expect(createSection).not.toContain("tenantScopedTable(trx, 'clients', tenant)");
     expect(createSection).not.toContain("knex('default_billing_settings')");
     expect(createSection).not.toContain("trx<IClient>('clients')");

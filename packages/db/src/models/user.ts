@@ -5,7 +5,6 @@ import logger from '@alga-psa/core/logger';
 import type {
   IUser,
   IRole,
-  IUserWithRoles,
   AllowlistedUserField,
   PublicUserWithRoles,
   PublicUser,
@@ -17,14 +16,13 @@ import { tenantDb } from '../lib/tenantDb';
 import { requireTenantId } from '../lib/tenantId';
 import { assertUserRoleFloor, isUserRoleFloorRejected, UserRoleFloorError } from '../lib/userRoleFloor';
 import { assertSeatTechnicianWrite } from '../lib/seatTechnicianGuard';
-import { addUserRoles, setUserRoles } from '../lib/userRoleWrites';
+import { setUserRoles } from '../lib/userRoleWrites';
 import { verifyPassword } from '@alga-psa/core/encryption';
 
 const USER_MODEL_DISCOVERY_TENANT = '__user_model_discovery__';
 const USER_DISCOVERY_BY_EMAIL_REASON = 'user discovery by email before tenant context exists';
 const USER_DISCOVERY_BY_EMAIL_AND_TYPE_REASON = 'user discovery by email and type before tenant context exists';
 const USER_PASSWORD_VERIFY_REASON = 'password verification by user id before tenant context exists';
-const USER_REGISTRATION_LOOKUP_REASON = 'registration lookup by user id before tenant context exists';
 const INTERNAL_EMAIL_CLAIM_REASON = 'internal user emails are unique across tenants, including pending co-managed administrators';
 
 export type InternalEmailClaim =
@@ -249,20 +247,6 @@ const User = {
     }
   },
 
-  findUserByUsername: async (knexOrTrx: Knex | Knex.Transaction, username: string): Promise<IUser | undefined> => {
-    const tenant = await requireTenantId(knexOrTrx);
-    try {
-      const user = await tenantDb(knexOrTrx, tenant).table<IUser>('users')
-        .select('*')
-        .where('username', username.toLowerCase())
-        .first();
-      return user;
-    } catch (error) {
-      logger.error(`Error finding user with username ${username}:`, error);
-      throw error;
-    }
-  },
-
   findOldestUser: async (knexOrTrx: Knex | Knex.Transaction): Promise<IUser | undefined> => {
     const tenant = await requireTenantId(knexOrTrx);
     try {
@@ -287,49 +271,6 @@ const User = {
       return user;
     } catch (error) {
       logger.error(`Error getting user with id ${user_id}:`, error);
-      throw error;
-    }
-  },
-
-  insert: async (
-    knexOrTrx: Knex | Knex.Transaction,
-    user: Omit<IUserWithRoles, 'tenant'>
-  ): Promise<Pick<IUserWithRoles, 'user_id'>> => {
-    const tenant = await requireTenantId(knexOrTrx);
-    try {
-      logger.info('Inserting user:', user);
-      const { roles, ...userData } = user;
-
-      if (!roles || roles.length === 0) {
-        throw new Error('User must have at least one role');
-      }
-
-      return await knexOrTrx.transaction(async (trx) => {
-        await assertClientPortalContactAvailable(trx, tenant, userData.user_type, userData.contact_id);
-        const [insertedUser] = await tenantDb(trx, tenant).table<IUser>('users')
-          .insert({
-            ...userData,
-            is_inactive: false,
-            tenant,
-          })
-          .returning('user_id');
-
-        const roleIds = roles.map((role: IRole): string => {
-          if (!role.role_id) {
-            throw new Error('Invalid role: role_id is missing');
-          }
-          return role.role_id;
-        });
-
-        // Re-derives contacts.is_client_admin from the roles the account is
-        // created with (client users only).
-        // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
-        await addUserRoles(trx, tenant, insertedUser.user_id, roleIds);
-
-        return insertedUser;
-      });
-    } catch (error) {
-      logger.error('Error inserting user:', error);
       throw error;
     }
   },
@@ -615,9 +556,10 @@ const User = {
 
   getUserRolesWithPermissions: async (
     knexOrTrx: Knex | Knex.Transaction,
-    user_id: string
+    user_id: string,
+    explicitTenant?: string,
   ): Promise<IRoleWithPermissions[]> => {
-    const tenant = await requireTenantId(knexOrTrx);
+    const tenant = explicitTenant ?? await requireTenantId(knexOrTrx);
     try {
       const db = tenantDb(knexOrTrx, tenant);
       // One round trip on one connection. The previous per-role fan-out held
@@ -672,21 +614,6 @@ const User = {
       await setUserRoles(knexOrTrx, tenant, user_id, roles.map((role) => role.role_id));
     } catch (error) {
       logger.error(`Error updating roles for user with id ${user_id}:`, error);
-      throw error;
-    }
-  },
-
-  getForRegistration: async (user_id: string): Promise<IUser | undefined> => {
-    const db = await getAdminConnection();
-    try {
-      const user = await tenantDb(db, USER_MODEL_DISCOVERY_TENANT)
-        .unscoped<IUser>('users', USER_REGISTRATION_LOOKUP_REASON)
-        .select('*')
-        .where('user_id', user_id)
-        .first();
-      return user;
-    } catch (error) {
-      logger.error(`Error getting user for registration with id ${user_id}:`, error);
       throw error;
     }
   },

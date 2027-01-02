@@ -339,7 +339,9 @@
         "pending": "In behandeling",
         "succeeded": "Geslaagd",
         "failed": "Mislukt",
-        "cancelled": "Geannuleerd"
+        "cancelled": "Geannuleerd",
+        "awaiting_payment": "Wacht op betaling",
+        "unpaid": "Niet betaald"
       },
       "requesterUser": "Aanvragende gebruiker",
       "client": "Klant",
@@ -371,7 +373,9 @@
         "service_request_submission_cancelled": "Inzending geannuleerd",
         "service_request_submission_mapping_applied": "Antwoordtoewijzing toegepast",
         "service_request_submission_mapping_field_applied": "Toegewezen veld bijgewerkt",
-        "service_request_submission_mapping_field_failed": "Toegewezen veld mislukt"
+        "service_request_submission_mapping_field_failed": "Toegewezen veld mislukt",
+        "service_request_submission_awaiting_payment": "Wacht op betaling",
+        "service_request_submission_payment_not_completed": "Betaling is niet voltooid"
       },
       "mapping": {
         "title": "Antwoordtoewijzing",
@@ -420,7 +424,12 @@
       "answersTitle": "Ingediende antwoorden",
       "noResponse": "Geen antwoord",
       "unnamedAttachment": "Bijlage",
-      "lookupUnavailable": "(niet meer beschikbaar)"
+      "lookupUnavailable": "(niet meer beschikbaar)",
+      "paymentLink": "Betaallink",
+      "getPaymentLink": "Betaallink ophalen",
+      "loadingPaymentLink": "Betaallink laden…",
+      "retryPaymentLink": "Opnieuw proberen",
+      "paymentLinkUnavailable": "De betaallink is niet beschikbaar. Het afrekenen is mogelijk verlopen of al betaald, of Stripe kon niet worden bereikt."
     },
     "answerMapping": {
       "title": "Antwoordtoewijzing",
@@ -1024,6 +1033,21 @@
     "failedTitle": "Aanvraag opgeslagen, maar verwerking mislukt",
     "failedBody": "De aanvraag is opgeslagen, maar de verwerking is mislukt. Zie de indieningsdetails van de aanvraag voor de reden.",
     "pendingTitle": "Aanvraag opgeslagen",
-    "pendingBody": "De aanvraag is opgeslagen en wordt nog verwerkt."
+    "pendingBody": "De aanvraag is opgeslagen en wordt nog verwerkt.",
+    "awaitingPaymentTitle": "Verzoek opgeslagen, wacht op betaling",
+    "awaitingPaymentBody": "De bestelling is pas voltooid als de klant heeft betaald en de licentie is uitgegeven.",
+    "unpaidTitle": "Verzoek opgeslagen, niet betaald",
+    "unpaidBody": "Het afrekenen is zonder betaling beëindigd. Het verzoek kan opnieuw worden ingediend.",
+    "cancelledTitle": "Dit verzoek is geannuleerd",
+    "paymentLinkUnavailable": "De betaallink kon niet worden geladen. Open de inzending van het verzoek om het opnieuw te proberen."
+  },
+  "paymentLink": {
+    "instructionsWithExpiry": "Stuur deze link naar de klant. Deze kan worden gebruikt tot {{date}}.",
+    "instructions": "Stuur deze link naar de klant.",
+    "urlLabel": "Betaallink",
+    "copy": "Betaallink kopiëren",
+    "open": "Betaalpagina openen",
+    "copied": "Betaallink gekopieerd.",
+    "copyFailed": "De betaallink kon niet worden gekopieerd. Selecteer de link hierboven en kopieer deze handmatig."
   }
 }

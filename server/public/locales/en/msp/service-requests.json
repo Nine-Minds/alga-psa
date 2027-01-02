@@ -339,7 +339,9 @@
         "pending": "Pending",
         "succeeded": "Succeeded",
         "failed": "Failed",
-        "cancelled": "Cancelled"
+        "cancelled": "Cancelled",
+        "awaiting_payment": "Waiting for payment",
+        "unpaid": "Not paid"
       },
       "requesterUser": "Requester user",
       "client": "Client",
@@ -371,7 +373,9 @@
         "service_request_submission_cancelled": "Submission cancelled",
         "service_request_submission_mapping_applied": "Answer mapping applied",
         "service_request_submission_mapping_field_applied": "Mapped field updated",
-        "service_request_submission_mapping_field_failed": "Mapped field failed"
+        "service_request_submission_mapping_field_failed": "Mapped field failed",
+        "service_request_submission_awaiting_payment": "Waiting for payment",
+        "service_request_submission_payment_not_completed": "Payment was not completed"
       },
       "mapping": {
         "title": "Answer mapping",
@@ -420,7 +424,12 @@
       "answersTitle": "Submitted answers",
       "noResponse": "No response",
       "unnamedAttachment": "Attachment",
-      "lookupUnavailable": "(no longer available)"
+      "lookupUnavailable": "(no longer available)",
+      "paymentLink": "Payment link",
+      "getPaymentLink": "Get payment link",
+      "loadingPaymentLink": "Loading payment link…",
+      "retryPaymentLink": "Try again",
+      "paymentLinkUnavailable": "The payment link is unavailable. The checkout may have expired or been paid, or Stripe could not be reached."
     },
     "answerMapping": {
       "title": "Answer mapping",
@@ -1024,6 +1033,21 @@
     "failedTitle": "Request saved, but processing failed",
     "failedBody": "The request was saved, but processing it failed. See the request's submission details for the reason.",
     "pendingTitle": "Request saved",
-    "pendingBody": "The request was saved and is still being processed."
+    "pendingBody": "The request was saved and is still being processed.",
+    "awaitingPaymentTitle": "Request saved, waiting for payment",
+    "awaitingPaymentBody": "The order is not complete until the customer pays and the license is issued.",
+    "unpaidTitle": "Request saved, not paid",
+    "unpaidBody": "The checkout ended without payment. The request can be submitted again.",
+    "cancelledTitle": "This request was cancelled",
+    "paymentLinkUnavailable": "The payment link could not be loaded. Open the request's submission to try again."
+  },
+  "paymentLink": {
+    "instructionsWithExpiry": "Send this link to the customer. It can be used until {{date}}.",
+    "instructions": "Send this link to the customer.",
+    "urlLabel": "Payment link",
+    "copy": "Copy payment link",
+    "open": "Open payment page",
+    "copied": "Payment link copied.",
+    "copyFailed": "Could not copy the payment link. Select the link above and copy it manually."
   }
 }

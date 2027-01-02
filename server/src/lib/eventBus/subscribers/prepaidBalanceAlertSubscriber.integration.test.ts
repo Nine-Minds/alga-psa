@@ -9,7 +9,7 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
-import { tenantDb } from '@alga-psa/db';
+import { listInvoiceAuditHistory, tenantDb } from '@alga-psa/db';
 import { registerFeatureFlagChecker, registerJobEnqueuer } from '@alga-psa/core';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 import { currentUserRef } from '../../../../test-utils/authModuleMock';
@@ -25,6 +25,8 @@ import {
   planAndDrainDeliveriesForTenant,
 } from './prepaidBalanceAlertDelivery';
 import { replenishOpenPrepaidBalanceAlerts } from './prepaidAutoReplenishment';
+import { createFakeTaxProvider } from '@alga-psa/billing/test-utils/fakeTaxProvider';
+import { registerTaxProvider } from '@alga-psa/billing/lib/tax-provider/registry';
 import { clearPrepaidReplenishmentForInvoice } from '@alga-psa/billing/lib/prepaidAutoReplenishment';
 import { createPrepaidReplenishmentInvoice } from '@alga-psa/billing/lib/prepaidAutoReplenishment';
 import { getAvailableHourBlockMinutesForSubjects } from '@alga-psa/shared/billingClients/hourBlockService';
@@ -387,6 +389,9 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantDb(db, tenantId).table('contacts').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('client_billing_profiles').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('clients').where({ tenant: tenantId }).del();
+  await tenantDb(db, tenantId).table('tax_provider_operations').where({ tenant: tenantId }).del();
+  await tenantDb(db, tenantId).table('tax_provider_documents').where({ tenant: tenantId }).del();
+  await tenantDb(db, tenantId).table('tenant_settings').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('next_number').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('tenants').where({ tenant: tenantId }).del();
 }
@@ -2191,6 +2196,91 @@ describe('prepaid balance alert scan (DB-backed)', () => {
       expect(await replenishOpenPrepaidBalanceAlerts(db, tenantId, clientId)).toMatchObject({ created: 1 });
       expect(await alert()).toMatchObject({ replenishment_status: 'pending', replenishment_error: null });
     });
+
+    it.each(['up', 'down', 'timing out'] as const)(
+      'auto-issues a provider top-up with the provider %s',
+      async (provider) => {
+        const fake = createFakeTaxProvider();
+        const unregister = registerTaxProvider({
+          id: 'fake',
+          async forTenant(forTenant) {
+            const bound = await fake.definition.forTenant(forTenant);
+            return {
+              ...bound,
+              async calculate(input) {
+                // Past the 5 seconds a save waits; the late answer is still written.
+                if (provider === 'timing out') await new Promise((resolve) => setTimeout(resolve, 7_000));
+                return bound.calculate(input);
+              },
+            };
+          },
+        });
+        if (provider === 'down') fake.setFault('down');
+        try {
+          const tenantId = await createTenant('replenishment-provider');
+          createdTenants.push(tenantId);
+          await db('tenant_settings').insert({ tenant: tenantId, default_tax_provider: 'fake' });
+          const clientId = await createClient(tenantId);
+          await createBillingSettings(tenantId, clientId, {
+            percent: 80, replenishmentTier: 'auto_issue', bucketReplenishmentMinutes: 300,
+          });
+          const today = new Date();
+          const fixture = await createBucketFixture(tenantId, clientId, {
+            totalMinutes: 1000,
+            minutesUsed: 900,
+            periodStart: today.toISOString().slice(0, 10),
+            periodEnd: new Date(today.getTime() + 30 * 86400_000).toISOString().slice(0, 10),
+          });
+          const serviceTypeId = randomUUID();
+          await db('service_types').insert({
+            id: serviceTypeId, tenant: tenantId, name: 'Provider service type', is_active: true, order_number: 0,
+          });
+          await db('service_catalog').insert({
+            tenant: tenantId, service_id: fixture.serviceId, service_name: 'Provider hours',
+            billing_method: 'hourly', custom_service_type_id: serviceTypeId, default_rate: 15000,
+          });
+          await evaluatePrepaidBalanceAlertsForTenant(db, tenantId, clientId);
+
+          const summary = await replenishOpenPrepaidBalanceAlerts(db, tenantId, clientId);
+
+          const invoice = await db('invoices').where({ tenant: tenantId, client_id: clientId }).first();
+          const alert = await db('prepaid_balance_alerts').where({ tenant: tenantId, client_id: clientId }).first();
+          const commits = await db('tax_provider_operations')
+            .where({ tenant: tenantId, invoice_id: invoice.invoice_id, operation: 'commit' });
+          expect(invoice.tax_provider).toBe('fake');
+          if (provider === 'up') {
+            expect(summary).toMatchObject({ created: 1, failed: 0 });
+            expect(invoice.finalized_at).not.toBeNull();
+            expect(commits).toHaveLength(1);
+            expect(alert.replenishment_status).toBe('issued');
+          } else {
+            expect(summary).toMatchObject({ failed: 1 });
+            expect([invoice.status, invoice.finalized_at]).toEqual(['draft', null]);
+            expect(commits).toEqual([]);
+            expect(alert).toMatchObject({
+              replenishment_status: 'failed',
+              replenishment_invoice_id: invoice.invoice_id,
+              replenishment_error: 'Cannot finalize: tax has not been calculated for this invoice yet.',
+            });
+            expect(await listInvoiceAuditHistory(db, tenantId, invoice.invoice_id)).toEqual([
+              expect.objectContaining({
+                operation: 'invoice_auto_finalize_refused',
+                reason: 'Cannot finalize: tax has not been calculated for this invoice yet.',
+              }),
+            ]);
+          }
+          if (provider === 'timing out') {
+            // Let the abandoned attempt finish before the provider goes away.
+            await vi.waitFor(async () => expect(await db('tax_provider_documents')
+              .where({ tenant: tenantId, invoice_id: invoice.invoice_id }).first('status'))
+              .toEqual({ status: 'calculated' }), { timeout: 20_000, interval: 200 });
+          }
+        } finally {
+          unregister();
+        }
+      },
+      60_000,
+    );
 
     it('isolates an invoice/delivery failure and continues the tenant scan', async () => {
       const tenantId = await createTenant('replenishment-failure-isolation');

@@ -114,13 +114,13 @@ export function TimeSheetHeader({
                 <div className="mb-head flex flex-wrap items-center justify-between gap-toolbar">
                     {dateNavigator?.dateRangeDisplay ? (
                         <div className="flex items-center">
-                            <div className="inline-flex h-control items-center rounded-lg border border-gray-200 bg-white px-1 shadow-sm">
+                            <div className="inline-flex h-control items-center rounded-lg border border-gray-200 bg-white px-fact shadow-sm">
                                 {/* Only show pagination controls in grid view */}
                                 {viewMode === 'grid' && (
                                     <button
                                         onClick={dateNavigator.goToPreviousPage}
                                         disabled={!dateNavigator.canGoBack || dateNavigator.isAnimating}
-                                        className={`p-1 rounded-md transition-colors ${
+                                        className={`p-fact rounded-md transition-colors ${
                                             dateNavigator.canGoBack && !dateNavigator.isAnimating
                                                 ? 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-100'
                                                 : 'text-gray-300 cursor-not-allowed'
@@ -131,7 +131,7 @@ export function TimeSheetHeader({
                                     </button>
                                 )}
 
-                                <div className="flex items-center px-3 min-w-[200px] justify-center">
+                                <div className="flex items-center px-inset-x min-w-[200px] justify-center">
                                     <Calendar className="w-4 h-4 text-gray-400 mr-toolbar" />
                                     <span className="text-sm font-medium text-gray-900">
                                         {dateNavigator.dateRangeDisplay}
@@ -143,7 +143,7 @@ export function TimeSheetHeader({
                                     <button
                                         onClick={dateNavigator.goToNextPage}
                                         disabled={!dateNavigator.canGoForward || dateNavigator.isAnimating}
-                                        className={`p-1 rounded-md transition-colors ${
+                                        className={`p-fact rounded-md transition-colors ${
                                             dateNavigator.canGoForward && !dateNavigator.isAnimating
                                                 ? 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-100'
                                                 : 'text-gray-300 cursor-not-allowed'
@@ -178,10 +178,10 @@ export function TimeSheetHeader({
                                     data-automation-type="switch"
                                 />
                                 <Label htmlFor="show-suggestions-toggle" className="flex items-center">
-                                    <Lightbulb className="h-4 w-4 mr-1" />
+                                    <Lightbulb className="h-4 w-4 mr-toolbar" />
                                     {t('timeSheetHeader.labels.showSuggestions', { defaultValue: 'Suggestions' })}
                                     {suggestionCount > 0 && (
-                                        <Badge variant="info" className="ml-2">{suggestionCount}</Badge>
+                                        <Badge variant="info" className="ml-toolbar">{suggestionCount}</Badge>
                                     )}
                                 </Label>
                             </div>

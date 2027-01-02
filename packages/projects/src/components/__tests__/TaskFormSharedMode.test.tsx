@@ -222,6 +222,7 @@ describe('TaskForm in shared mode', () => {
     expect(container.querySelector('[data-frozen-field="estimated_hours"]')).toBeNull();
     expect(container.querySelector('#task-priority-select, [id*="priority"]')).toBeNull();
     expect(container.querySelector('#task-form-readonly-note')).not.toBeNull();
+    expect(container.querySelector('#task-external-links')).toBeNull();
   });
 
   it('shows the refused-fields alert and sends the non-admitted field to editTask, never dropping it', async () => {

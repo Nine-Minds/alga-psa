@@ -10,20 +10,11 @@ import { Button, type ButtonProps } from './Button';
 import Spinner from './Spinner';
 import { Tooltip } from './Tooltip';
 
-// Literal strings, so Tailwind generates them. A collapsed button is as wide as its size step is tall.
-const COLLAPSED_WIDTH = {
-  default: 'data-[create-collapsed]:w-control',
-  xs: 'data-[create-collapsed]:w-control-xs',
-  sm: 'data-[create-collapsed]:w-control-sm',
-  lg: 'data-[create-collapsed]:w-control-lg',
-  icon: '',
-} as const;
-
 /** The variants with white text on a solid fill, which need the white spinner. */
 const SOLID = ['default', 'destructive', 'accent', 'secondary'];
 
 /** `variant="link"`: a small text link inside a tile or a panel, in the text size around it. */
-const LINK = 'min-h-0 gap-1 rounded-none p-0 [&_svg]:h-3 [&_svg]:w-3';
+const LINK = 'rounded-none [&_svg]:h-3 [&_svg]:w-3';
 
 export interface CreateButtonProps extends Omit<ButtonProps, 'children' | 'asChild' | 'label' | 'tooltip' | 'tooltipText'> {
   /** The full translated text: "New ticket", "Add line". Never put together from "New" and a name. */
@@ -48,7 +39,7 @@ export function CreateButton({
   collapse = 'auto',
   busy = false,
   variant,
-  size,
+  size: ownSize = 'default',
   className,
   disabled,
   onFocus,
@@ -58,6 +49,7 @@ export function CreateButton({
   const { ref: rowRef, collapsed: noRoom } = useCollapseToIcon(label, collapse === 'auto');
   const [tooltipOpen, setTooltipOpen] = React.useState(false);
   const collapsed = collapse === 'always' || noRoom;
+  const size = variant === 'link' ? 'inline' : ownSize ?? 'default';
 
   const ref = React.useCallback((node: HTMLButtonElement | null) => {
     rowRef.current = node;
@@ -88,7 +80,7 @@ export function CreateButton({
           onFocus?.(event);
           if (!event.currentTarget.matches(':focus-visible')) event.preventDefault();
         }}
-        className={cn('gap-2 data-[create-collapsed]:px-0', COLLAPSED_WIDTH[size ?? 'default'], variant === 'link' && LINK, className)}
+        className={cn(variant === 'link' && LINK, className)}
         {...(collapse === 'always' ? { 'data-create-collapsed': '' } : null)}
       >
         {href ? <Link href={href}>{content}</Link> : content}

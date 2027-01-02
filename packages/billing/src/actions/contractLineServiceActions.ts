@@ -1,5 +1,7 @@
 'use server';
 
+import { isSupportedServiceConfigurationType } from '../lib/billing/chargeResolution/registry';
+import { repairServiceConfigurationInTransaction } from '../lib/billing/repairServiceConfiguration';
 import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
@@ -514,6 +516,33 @@ export const applyContractLineServiceMembershipChanges = withAuth(async (
  * Get all services in a plan with their configurations, service type name, and user type rates (for hourly).
  * Bucket configurations are merged into their parent Hourly/Usage configurations as a nested property.
  */
+export const repairContractLineServiceConfiguration = withAuth(async (
+  user,
+  { tenant },
+  contractLineId: string,
+  configId: string,
+): Promise<{ repaired: true } | ContractLineServiceActionError> => {
+  const { knex } = await createTenantKnex();
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      if (!await hasPermission(user, 'billing', 'update', trx)) {
+        return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
+      }
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
+      await assertLiveContractLineIsAuthorable(trx, tenant, contractLineId);
+      const repaired = await repairServiceConfigurationInTransaction(trx, tenant, contractLineId, configId);
+      return repaired ? { repaired: true as const } : actionError(
+        'Reload the line. If it still shows an unsupported type, remove the service, save the line, then add the service again with the correct billing type and rates, or contact support if the line cannot be edited.',
+        'msp/contracts:contractLines.services.configurationRepairNeedsReview',
+      );
+    });
+  } catch (error) {
+    const expected = contractLineServiceActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
 export const getContractLineServicesWithConfigurations = withAuth(async (
   user,
   { tenant },
@@ -626,7 +655,8 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
 
   for (const [serviceId, serviceConfigs] of configsByService.entries()) {
     // Find primary config (Hourly, Usage, or Fixed) and bucket config
-    const primaryConfig = serviceConfigs.find(c => c.configuration_type !== 'Bucket');
+    const primaryConfig = serviceConfigs.find(c => !isSupportedServiceConfigurationType(c.configuration_type))
+      ?? serviceConfigs.find(c => c.configuration_type !== 'Bucket');
     const bucketConfigRecord = serviceConfigs.find(c => c.configuration_type === 'Bucket');
 
     // If no primary config exists, use bucket as primary (standalone bucket service)

@@ -9,6 +9,9 @@
  *   - the v1 REST API, which resolves the user from an API key and calls these `*ForApi`
  *     functions directly under `runWithTenant` (through the EE user-activities seam).
  *
+ * Every operation applies the shared task access rule (`workflowTaskAccess`). API callers
+ * pass `viaPrincipalUserId` when a principal acts as the user.
+ *
  * IMPORTANT: this module deliberately has NO `'use server'` directive. These functions are
  * unauthenticated by design (the caller supplies the already-resolved identity), so they
  * must never be registered as client-callable server actions.
@@ -21,6 +24,13 @@ import { getFormRegistry } from '@shared/task-inbox';
 import {
   WorkflowTaskModel,
   WorkflowTaskStatus,
+  WorkflowTaskConflictError,
+  applyWorkflowTaskAccess,
+  assertWorkflowTaskOpen,
+  loadAuthorizedWorkflowTask,
+  resolveWorkflowTaskSubject,
+  workflowTaskChangedError,
+  type IWorkflowTask,
   type TaskDetails,
   type TaskQueryParams,
   type TaskQueryResult,
@@ -52,6 +62,7 @@ export async function submitTaskFormForApi(
   user: IUserWithRoles,
   tenant: string,
   params: TaskSubmissionParams,
+  viaPrincipalUserId?: string | null,
 ): Promise<{ success: boolean }> {
   const { taskId, formData, comments } = params;
 
@@ -62,12 +73,10 @@ export async function submitTaskFormForApi(
 
     // Use a transaction to ensure all operations succeed or fail together
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      // Get task details
-      const task = await WorkflowTaskModel.getTaskById(trx, tenant, taskId);
-
-      if (!task) {
-        throw new Error(`Task with ID ${taskId} not found`);
-      }
+      const subject = await resolveWorkflowTaskSubject(trx, tenant, user, viaPrincipalUserId);
+      // Locked until commit, so a concurrent submit sees the completed task.
+      const task = await loadAuthorizedWorkflowTask<IWorkflowTask>(trx, tenant, subject, taskId, { forUpdate: true });
+      assertWorkflowTaskOpen(task, 'completed');
 
       // Get task definition to find the form schema
       let taskDefinition: any;
@@ -123,7 +132,9 @@ export async function submitTaskFormForApi(
       const finalFormData = comments ? { ...formData, __comments: comments } : formData;
 
       // 1. Update task status to completed
-      await WorkflowTaskModel.completeTask(trx, tenant, taskId, finalFormData, userId);
+      if (!(await WorkflowTaskModel.completeTask(trx, tenant, taskId, finalFormData, task.status, userId))) {
+        throw workflowTaskChangedError();
+      }
 
       // 2. Add task history entry
       await WorkflowTaskModel.addTaskHistory(trx, tenant, {
@@ -155,6 +166,7 @@ export async function getUserTasksForApi(
   user: IUserWithRoles,
   tenant: string,
   params?: TaskQueryParams,
+  viaPrincipalUserId?: string | null,
 ): Promise<TaskQueryResult> {
   try {
     const { knex } = await createTenantKnex(tenant);
@@ -170,40 +182,15 @@ export async function getUserTasksForApi(
       params || {};
 
     const statusList = Array.isArray(status) ? status : [status];
-    const userRoles = user.roles || [];
-    const roleIds = userRoles.map((role) => role.role_id).filter(Boolean);
 
-    // A user's inbox is every active (non-hidden) task they can act on:
-    //   - assigned directly to them (assigned_users contains their id),
-    //   - assigned to one of their roles (assigned_roles intersects their role ids),
-    //   - the open claimable pool — PENDING tasks with no user/role assignment. Workflow
-    //     `human.task` nodes create tasks unassigned, and claimTaskForApi lets any user
-    //     claim any PENDING task, so these belong in everyone's inbox as claimable.
-    //   - tasks they have already claimed, so a pool task stays in their inbox after they
-    //     claim it (it is no longer PENDING and was never in assigned_users).
-    // jsonb `@>` is bound as a JSON string + ::jsonb cast — a raw JS-array bind is sent to
-    // Postgres as an array and rejected with "invalid input syntax for type json".
+    // The inbox is every active (non-hidden) task the access rule lets the user open.
     const allTasks = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      return await workflowTenantTable<Record<string, any>>(trx, tenant, 'workflow_tasks')
+      const subject = await resolveWorkflowTaskSubject(trx, tenant, user, viaPrincipalUserId);
+      const query = workflowTenantTable<Record<string, any>>(trx, tenant, 'workflow_tasks')
         .where('is_hidden', false)
         .whereIn('status', statusList)
-        .where(function () {
-          this.whereRaw('assigned_users @> ?::jsonb', [JSON.stringify([userId])]);
-          for (const roleId of roleIds) {
-            this.orWhereRaw('assigned_roles @> ?::jsonb', [JSON.stringify([roleId])]);
-          }
-          this.orWhere(function () {
-            this.where('status', WorkflowTaskStatus.PENDING)
-              .where(function () {
-                this.whereNull('assigned_users').orWhereRaw("assigned_users = '[]'::jsonb");
-              })
-              .where(function () {
-                this.whereNull('assigned_roles').orWhereRaw("assigned_roles = '[]'::jsonb");
-              });
-          });
-          this.orWhere('claimed_by', userId);
-        })
         .orderBy('due_date', 'asc');
+      return await applyWorkflowTaskAccess(query, subject);
     });
 
     // Sort by due date (ascending) and created date (descending)
@@ -264,21 +251,18 @@ export async function getUserTasksForApi(
  * `defaultValues`) so the client can classify the form (simple vs complex) and render it.
  */
 export async function getTaskDetailsForApi(
-  _user: IUserWithRoles,
+  user: IUserWithRoles,
   tenant: string,
   taskId: string,
+  viaPrincipalUserId?: string | null,
 ): Promise<TaskDetails> {
   try {
     const { knex } = await createTenantKnex(tenant);
 
-    // Get task
     const task = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      return await WorkflowTaskModel.getTaskById(trx, tenant, taskId);
+      const subject = await resolveWorkflowTaskSubject(trx, tenant, user, viaPrincipalUserId);
+      return await loadAuthorizedWorkflowTask<IWorkflowTask>(trx, tenant, subject, taskId);
     });
-
-    if (!task) {
-      throw new Error(`Task with ID ${taskId} not found`);
-    }
 
     // Get task definition
     let taskDefinition: any;
@@ -361,6 +345,7 @@ export async function claimTaskForApi(
   user: IUserWithRoles,
   tenant: string,
   taskId: string,
+  viaPrincipalUserId?: string | null,
 ): Promise<{ success: boolean }> {
   try {
     const { knex } = await createTenantKnex(tenant);
@@ -371,33 +356,26 @@ export async function claimTaskForApi(
       throw new Error('User not authenticated');
     }
 
-    // Get task
-    const task = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      return await WorkflowTaskModel.getTaskById(trx, tenant, taskId);
-    });
-
-    if (!task) {
-      throw new Error(`Task with ID ${taskId} not found`);
-    }
-
-    // Check if task is already claimed
-    if (task.status === WorkflowTaskStatus.CLAIMED) {
-      if (task.claimed_by === userId) {
-        return { success: true }; // Already claimed by this user
-      } else {
-        throw new Error('Task is already claimed by another user');
-      }
-    }
-
-    // Check if task is in a claimable state
-    if (task.status !== WorkflowTaskStatus.PENDING) {
-      throw new Error(`Task is in ${task.status} state and cannot be claimed`);
-    }
-
-    // Use transaction to update task and add history
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      // Update task status
-      await WorkflowTaskModel.updateTaskStatus(trx, tenant, taskId, WorkflowTaskStatus.CLAIMED, userId);
+      const subject = await resolveWorkflowTaskSubject(trx, tenant, user, viaPrincipalUserId);
+      const task = await loadAuthorizedWorkflowTask<IWorkflowTask>(trx, tenant, subject, taskId, { forUpdate: true });
+
+      // Check if task is already claimed
+      if (task.status === WorkflowTaskStatus.CLAIMED) {
+        if (task.claimed_by === userId) {
+          return { success: true }; // Already claimed by this user
+        }
+        throw new WorkflowTaskConflictError('Task is already claimed by another user');
+      }
+
+      // Check if task is in a claimable state
+      if (task.status !== WorkflowTaskStatus.PENDING) {
+        throw new WorkflowTaskConflictError(`Task is in ${task.status} state and cannot be claimed`);
+      }
+
+      if (!(await WorkflowTaskModel.updateTaskStatus(trx, tenant, taskId, WorkflowTaskStatus.CLAIMED, task.status, userId))) {
+        throw workflowTaskChangedError();
+      }
 
       // Add task history entry
       await WorkflowTaskModel.addTaskHistory(trx, tenant, {
@@ -424,6 +402,7 @@ export async function unclaimTaskForApi(
   user: IUserWithRoles,
   tenant: string,
   taskId: string,
+  viaPrincipalUserId?: string | null,
 ): Promise<{ success: boolean }> {
   try {
     const { knex } = await createTenantKnex(tenant);
@@ -434,28 +413,22 @@ export async function unclaimTaskForApi(
       throw new Error('User not authenticated');
     }
 
-    // Get task
-    const task = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      return await WorkflowTaskModel.getTaskById(trx, tenant, taskId);
-    });
-
-    if (!task) {
-      throw new Error(`Task with ID ${taskId} not found`);
-    }
-
-    // Check if task is claimed by this user
-    if (task.status !== WorkflowTaskStatus.CLAIMED) {
-      throw new Error('Task is not in claimed state');
-    }
-
-    if (task.claimed_by !== userId) {
-      throw new Error('Task is claimed by another user');
-    }
-
-    // Use transaction to update task and add history
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      // Update task status
-      await WorkflowTaskModel.updateTaskStatus(trx, tenant, taskId, WorkflowTaskStatus.PENDING, userId);
+      const subject = await resolveWorkflowTaskSubject(trx, tenant, user, viaPrincipalUserId);
+      const task = await loadAuthorizedWorkflowTask<IWorkflowTask>(trx, tenant, subject, taskId, { forUpdate: true });
+
+      // Check if task is claimed by this user
+      if (task.status !== WorkflowTaskStatus.CLAIMED) {
+        throw new WorkflowTaskConflictError('Task is not in claimed state');
+      }
+
+      if (task.claimed_by !== userId) {
+        throw new WorkflowTaskConflictError('Task is claimed by another user');
+      }
+
+      if (!(await WorkflowTaskModel.updateTaskStatus(trx, tenant, taskId, WorkflowTaskStatus.PENDING, task.status, userId))) {
+        throw workflowTaskChangedError();
+      }
 
       // Add task history entry
       await WorkflowTaskModel.addTaskHistory(trx, tenant, {

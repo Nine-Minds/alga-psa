@@ -136,19 +136,12 @@ validate_environment() {
         "LOG_LEVEL"
         "LOG_IS_FORMAT_JSON"
         "LOG_IS_FULL_DETAILS"
-        "EMAIL_ENABLE"
         "NEXTAUTH_URL"
         "NEXTAUTH_SESSION_EXPIRES"
     )
 
-    # Email vars only required when email is enabled
-    if [ "${EMAIL_ENABLE}" != "false" ]; then
-        required_vars+=(
-            "EMAIL_FROM"
-            "EMAIL_PORT"
-            "EMAIL_USERNAME"
-        )
-    fi
+    # Email settings are optional. EMAIL_ENABLE=false is an off switch only;
+    # application startup validates any mail configuration and only warns.
 
     local missing_vars=()
     for var in "${required_vars[@]}"; do
@@ -173,10 +166,6 @@ validate_environment() {
     esac
 
     # Validate numeric values
-    if [ "${EMAIL_ENABLE}" != "false" ] && ! [[ "$EMAIL_PORT" =~ ^[1-9][0-9]*$ ]]; then
-        log "Error: EMAIL_PORT must be a number greater than 0"
-        return 1
-    fi
     if ! [[ "$NEXTAUTH_SESSION_EXPIRES" =~ ^[1-9][0-9]*$ ]]; then
         log "Error: NEXTAUTH_SESSION_EXPIRES must be a number greater than 0"
         return 1
@@ -255,6 +244,43 @@ wait_for_hocuspocus() {
     fi
 }
 
+# Production only. Bash is PID 1 in the production containers, so a stop signal
+# reaches the server only if this script passes it on.
+server_pid=""
+signal_received=false
+stop_requested=false
+
+forward_signal() {
+    local signal=$1
+    signal_received=true
+    stop_requested=true
+
+    if [ -z "$server_pid" ]; then
+        log "Received SIG$signal before the server started, exiting"
+        exit $((128 + $(kill -l "$signal")))
+    fi
+
+    log "Received SIG$signal, forwarding it to the server"
+    kill -s "$signal" "$server_pid" 2>/dev/null || true
+}
+
+# Run the server and return its exit status once it has really exited. Bash stays
+# PID 1 rather than exec'ing npm so that orphaned Chromium processes are reaped.
+run_server() {
+    local status
+
+    npm start &
+    server_pid=$!
+
+    while true; do
+        signal_received=false
+        status=0
+        wait "$server_pid" || status=$?
+        # A trapped signal interrupts wait, so wait again for the server's own status
+        [ "$signal_received" = true ] || return "$status"
+    done
+}
+
 # Function to start the application
 start_app() {
     # Set up application database connection using app_user
@@ -284,14 +310,21 @@ start_app() {
         cd /app/server
         log "About to run npm start in directory: $(pwd)"
         
-        # Try to start, but don't exit on failure - keep container running for debug
-        if ! npm start; then
-            log "ERROR: npm start failed, but keeping container alive for debugging"
-            log "Sleeping indefinitely - you can exec into the container to troubleshoot"
-            while true; do
-                sleep 3600
-            done
+        local status=0
+        run_server || status=$?
+
+        if [ "$status" -ne 0 ]; then
+            log "ERROR: server exited with status $status"
+            if [ "${DEBUG_HANG_ON_FAILURE:-false}" = "true" ] && [ "$stop_requested" = false ]; then
+                log "DEBUG_HANG_ON_FAILURE=true - sleeping to keep the container running for debugging"
+                trap "exit $status" TERM INT
+                while true; do
+                    sleep 3600 &
+                    wait $!
+                done
+            fi
         fi
+        return "$status"
     fi
 }
 
@@ -310,14 +343,19 @@ main() {
     # Wait for dependencies
     wait_for_postgres
     wait_for_redis
-    wait_for_hocuspocus
+    # An unreachable Hocuspocus is logged but does not block startup. The Helm chart
+    # sets REQUIRE_HOCUSPOCUS=true, so failing here would crash-loop the server.
+    wait_for_hocuspocus || log "Starting without Hocuspocus"
     
     # Start the application
     start_app
 }
 
-# Execute main function with error handling
-if ! main; then
-    log "Error: Server failed to start properly"
-    exit 1
+# Development keeps bash's default signal handling
+if [ "$NODE_ENV" != "development" ]; then
+    trap 'forward_signal TERM' TERM
+    trap 'forward_signal INT' INT
 fi
+
+# Called directly so that set -e stays on and the exit status is preserved
+main

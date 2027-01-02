@@ -48,6 +48,7 @@ import { deriveServiceTaxTreatment } from '../../../../billingClients/serviceTax
 import { getEffectiveTaxSourceForClient } from '../../../../billingClients/taxSettings';
 import { isTaxCalculatedOutsideAlga } from '../../../../billingClients/isTaxCalculatedOutsideAlga';
 import { markInvoiceTaxPending, providerQuoteLineTaxResolver } from '../../../../billingClients/taxProvider/invoiceTaxPending';
+import { calculateWorkflowInvoiceTaxAfterCommit } from '../../registries/workflowInvoiceTaxRegistry';
 import { resolveTaxProviderStamp } from '../../../../billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { calculateTaxForAmount } from '../../../../billingClients/taxEngine';
 import { toQuoteTaxDate } from '../../../../billingClients/quoteTaxResolution';
@@ -1394,6 +1395,7 @@ async function convertQuoteToDraftInvoiceRecords(
       invoiceId,
       provider: taxProviderStamp.tax_provider,
     });
+    calculateWorkflowInvoiceTaxAfterCommit(knexOrTrx as Knex.Transaction, tenant, invoiceId);
   }
 
   const invoiceSubtotal = invoiceChargeRows.reduce((sum, row) => sum + Number(row.net_amount), 0);

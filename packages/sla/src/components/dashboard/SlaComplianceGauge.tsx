@@ -8,12 +8,16 @@
 
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SlaReportTicketLink } from '../SlaReportTicketLink';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface SlaComplianceGaugeProps {
   overallRate: number;
   responseRate: number;
   resolutionRate: number;
+  overallHref?: string;
+  responseHref?: string;
+  resolutionHref?: string;
   loading?: boolean;
 }
 
@@ -21,6 +25,9 @@ export const SlaComplianceGauge: React.FC<SlaComplianceGaugeProps> = ({
   overallRate,
   responseRate,
   resolutionRate,
+  overallHref,
+  responseHref,
+  resolutionHref,
   loading
 }) => {
   const { t } = useTranslation('msp/settings');
@@ -91,23 +98,23 @@ export const SlaComplianceGauge: React.FC<SlaComplianceGaugeProps> = ({
             {/* Center text */}
             <div className="absolute inset-0 flex items-center justify-center">
               <span className={`text-2xl font-bold ${getTextColor(overallRate)}`}>
-                {overallRate}%
+                <SlaReportTicketLink href={overallHref}>{overallRate}%</SlaReportTicketLink>
               </span>
             </div>
           </div>
 
           {/* Legend */}
-          <div className="mt-block w-full space-y-2">
+          <div className="mt-block w-full space-y-head">
             <div className="flex justify-between items-center">
               <span className="text-sm text-gray-600">{t('sla.dashboard.labels.responseSla', { defaultValue: 'Response SLA' })}</span>
               <span className={`text-sm font-medium ${getTextColor(responseRate)}`}>
-                {responseRate}%
+                <SlaReportTicketLink href={responseHref}>{responseRate}%</SlaReportTicketLink>
               </span>
             </div>
             <div className="flex justify-between items-center">
               <span className="text-sm text-gray-600">{t('sla.dashboard.labels.resolutionSla', { defaultValue: 'Resolution SLA' })}</span>
               <span className={`text-sm font-medium ${getTextColor(resolutionRate)}`}>
-                {resolutionRate}%
+                <SlaReportTicketLink href={resolutionHref}>{resolutionRate}%</SlaReportTicketLink>
               </span>
             </div>
           </div>

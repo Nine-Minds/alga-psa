@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
+import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { tenantDb } from '@alga-psa/db';
+import { publishServiceRequestSubmissionSearchEvent } from '@alga-psa/shared/lib/serviceRequests/submissionSearchEvents';
+import { transitionSubmission } from '@alga-psa/shared/lib/serviceRequests/transitionSubmission';
 import type { WebhookProcessingResult } from '@alga-psa/types';
 import {
   extractTenantId,
@@ -11,6 +14,7 @@ import {
   verifyStripeSignature,
   type WebhookSecretSource,
 } from './paymentsSignature';
+import { isCheckoutPaymentConfirmed, readLicenseCheckoutOrder } from '../../lib/licenseCheckoutSession';
 import { findEnabledStripeConnection, listEnabledStripeConnections } from './paymentsTenants';
 
 // One shared dynamic import for the dispatch path and the background migration trigger.
@@ -70,6 +74,10 @@ function scheduleEndpointMigration(tenantId: string): void {
  * - payment_intent.succeeded: Payment intent succeeded
  * - payment_intent.payment_failed: Payment failed
  * - checkout.session.expired: Checkout session expired
+ * - checkout.session.async_payment_succeeded / async_payment_failed: later payment outcomes
+ *
+ * License orders (platform account) need all four checkout.session events enabled on the
+ * platform endpoint.
  *
  * Legacy shared endpoint. New endpoints are registered per tenant at
  * /api/webhooks/stripe/payments/[tenantId]; this route stays live through migration.
@@ -232,13 +240,17 @@ export async function handlePaymentsWebhookDelivery(
       if (isLicenseOrderEvent(event)) {
         const licenseResult = await handleLicenseOrderWebhook(event);
         logDelivery({ route, tenantId: null, secretSource, outcome: 'license_order', eventId, eventType });
-        return NextResponse.json({
-          received: true,
-          processed: licenseResult.success,
-          purpose: 'license_order',
-          processingTimeMs: Date.now() - startTime,
-          ...(licenseResult.error ? { error: licenseResult.error } : {}),
-        });
+        return NextResponse.json(
+          {
+            received: true,
+            processed: licenseResult.success,
+            purpose: 'license_order',
+            processingTimeMs: Date.now() - startTime,
+            ...(licenseResult.error ? { error: licenseResult.error } : {}),
+          },
+          // Not recorded as processed, so Stripe must deliver it again.
+          licenseResult.retry ? { status: 503 } : undefined,
+        );
       }
       logDelivery({ route, tenantId: null, secretSource, outcome: 'ignored_platform_event', eventId, eventType });
       return NextResponse.json({
@@ -288,12 +300,13 @@ export async function handlePaymentsWebhookDelivery(
     logDelivery({ route, tenantId, secretSource, outcome: 'dispatch_failed', eventId, eventType }, 'error');
     // Ask Stripe to redeliver evidence needed to resolve a collection hold or a bank debit.
     const object = event.data.object as { payment_method_types?: string[]; payment_method_details?: { type?: string } };
-    const retry = processed.retryable || eventType === 'checkout.session.async_payment_failed'
+    const retry = processed.retryDelivery || processed.retryable || eventType === 'checkout.session.async_payment_failed'
       || object.payment_method_types?.includes('us_bank_account')
       || object.payment_method_details?.type === 'us_bank_account'
       || eventType === 'charge.dispute.created' || eventType === 'charge.dispute.closed';
     if (retry) {
-      return NextResponse.json({ received: true, processed: false }, { status: 503 });
+      return NextResponse.json({ received: true, processed: false,
+        ...(processed.retryDelivery && { error: 'Processing failed (logged)' }) }, { status: 503 });
     }
     // Preserve acknowledgement for the other failure paths.
     return NextResponse.json({ received: true, processed: false, error: 'Processing failed (logged)' });
@@ -330,50 +343,62 @@ async function processStripePaymentWebhookEvent(
 
 // ── License-order webhook handling ───────────────────────────────────────────
 
+const LICENSE_ORDER_EVENT_TYPES = new Set<string>([
+  'checkout.session.completed',
+  'checkout.session.async_payment_succeeded',
+  'checkout.session.async_payment_failed',
+  'checkout.session.expired',
+]);
+
+/** How soon the recovery sweep looks at an order whose issuance has just started. */
+const ISSUANCE_CHECK_DELAY_MS = 10 * 60_000;
+
 function isLicenseOrderEvent(event: Stripe.Event): boolean {
-  if (event.type !== 'checkout.session.completed') return false;
+  if (!LICENSE_ORDER_EVENT_TYPES.has(event.type)) return false;
   const session = event.data.object as Stripe.Checkout.Session;
   return session.metadata?.is_license_order === 'true';
 }
 
+interface LicenseOrderSubmissionRow {
+  tenant: string;
+  client_id: string | null;
+  workflow_execution_id?: string | null;
+  definition_id?: string;
+}
+
 async function handleLicenseOrderWebhook(
   event: Stripe.Event
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; retry?: boolean }> {
   try {
     const session = event.data.object as Stripe.Checkout.Session;
     const metadata = session.metadata ?? {};
 
-    const submissionId = metadata.service_request_submission_id;
-    // Preserve orders created before Premium was retired without allowing the
-    // legacy value into the active appliance-license model.
-    const tier = metadata.tier === 'premium' ? 'pro' : metadata.tier;
-    const seats = metadata.seats ? parseInt(metadata.seats, 10) : undefined;
-    const transport = metadata.transport;
-    const stripeSubId = (session.subscription as string) || session.id;
-    const paymentIntentId = (session.payment_intent as string) || session.id;
-
-    if (!submissionId || tier !== 'pro' || !transport) {
+    const order = readLicenseCheckoutOrder(session);
+    if (!order) {
       logger.error('[License Order Webhook] Missing required metadata', { eventId: event.id, metadata });
       return { success: false, error: 'missing_metadata' };
     }
+    const { submissionId } = order;
 
     const { getAdminConnection } = await import('@alga-psa/db/admin');
     const knex = await getAdminConnection();
 
     // Intentional admin lookup: tenant is derived from the submission.
-    const submission = await tenantDb(knex, '__license_order_submission_discovery__')
+    const submission = (await tenantDb(knex, '__license_order_submission_discovery__')
       .unscoped(
         'service_request_submissions',
         'tenant discovery from license order submission webhook'
       )
       .where({ submission_id: submissionId })
-      .first('submitted_payload', 'tenant', 'client_id');
+      .first('tenant', 'client_id', 'workflow_execution_id', 'definition_id')) as unknown as
+      | LicenseOrderSubmissionRow
+      | undefined;
 
     // The submission row is the primary source, but a paid order must still be issued when
     // that row is gone (an MSP user can delete a submission), so we fall back to the tenant
     // and client this very checkout session was created with.
-    const tenant = (submission?.tenant as string | undefined) ?? metadata.tenant;
-    const clientId = (submission?.client_id as string | undefined) ?? metadata.client_id;
+    const tenant = submission?.tenant ?? metadata.tenant;
+    const clientId = submission?.client_id ?? metadata.client_id;
     if (!tenant || !clientId) {
       logger.error('[License Order Webhook] Submission not found', { submissionId });
       return { success: false, error: 'submission_not_found' };
@@ -385,10 +410,56 @@ async function handleLicenseOrderWebhook(
       });
     }
 
-    // Idempotency via payment_webhook_events (unique on tenant+provider+external id).
-    // Temporal's workflow id (license-issue:{paymentIntentId}) is the exactly-once
-    // backstop; this insert prevents redundant pre-workflow work.
-    const inserted = await tenantDb(knex, tenant).table('payment_webhook_events')
+    // Idempotency via payment_webhook_events (unique on tenant+provider+external id). The
+    // event is recorded only after its work is done, so a delivery that failed part-way is
+    // repeated; every step before the record is safe to run twice.
+    const events = () => tenantDb(knex, tenant).table('payment_webhook_events');
+    const recorded = await events()
+      .where({ provider_type: 'stripe', external_event_id: event.id })
+      .first('external_event_id');
+    if (recorded) {
+      logger.info('[License Order Webhook] Already processed (idempotent)', { eventId: event.id });
+      return { success: true };
+    }
+
+    if (event.type === 'checkout.session.expired' || event.type === 'checkout.session.async_payment_failed') {
+      await markLicenseOrderUnpaid(knex, tenant, submissionId, session.id, event.type);
+    } else if (isCheckoutPaymentConfirmed(session)) {
+      if (submission?.workflow_execution_id?.startsWith('license-issued-')) {
+        logger.info('[License Order Webhook] License already issued', { eventId: event.id, submissionId });
+      } else {
+        // Client name → license customer (table is `clients`, PK client_id).
+        const client = await tenantDb(knex, tenant).table('clients').where({ client_id: clientId }).first('client_name');
+        const customer = (client?.client_name as string | undefined) ?? 'Unknown';
+
+        // Start the issuance Temporal workflow (idempotent via workflow id)
+        const { startApplianceLicenseIssuance } = await import('@enterprise/lib/workflows/applianceLicenseIssuanceTemporal');
+        await startApplianceLicenseIssuance(order.paymentIntentId, {
+          tenant,
+          submissionId,
+          clientId,
+          customer,
+          tier: order.tier,
+          seats: order.seats,
+          transport: order.transport,
+          stripeSubId: order.stripeSubId,
+        });
+        logger.info('[License Order Webhook] Issuance workflow started', {
+          eventId: event.id,
+          workflowId: `license-issue:${order.paymentIntentId}`,
+          submissionId,
+        });
+
+        // Bring the next check forward so a run that ends in error is reported soon.
+        if (submission) {
+          await tenantDb(knex, tenant).table('service_request_submissions')
+            .where({ submission_id: submissionId, execution_status: 'awaiting_payment' })
+            .update({ execution_next_retry_at: new Date(Date.now() + ISSUANCE_CHECK_DELAY_MS) });
+        }
+      }
+    }
+
+    await events()
       .insert({
         tenant,
         provider_type: 'stripe',
@@ -400,42 +471,42 @@ async function handleLicenseOrderWebhook(
         processed_at: knex.fn.now(),
       })
       .onConflict(['tenant', 'provider_type', 'external_event_id'])
-      .ignore()
-      .returning('event_id');
-
-    if (!inserted || inserted.length === 0) {
-      logger.info('[License Order Webhook] Already processed (idempotent)', { eventId: event.id });
-      return { success: true };
-    }
-
-    // Client name → license customer (table is `clients`, PK client_id).
-    const client = await tenantDb(knex, tenant).table('clients').where({ client_id: clientId }).first('client_name');
-    const customer = (client?.client_name as string | undefined) ?? 'Unknown';
-
-    // Start the issuance Temporal workflow (idempotent via workflow id)
-    const { startApplianceLicenseIssuance } = await import('@enterprise/lib/workflows/applianceLicenseIssuanceTemporal');
-    await startApplianceLicenseIssuance(paymentIntentId, {
-      tenant,
-      submissionId,
-      clientId,
-      customer,
-      tier,
-      seats,
-      transport,
-      stripeSubId,
-    });
-
-    logger.info('[License Order Webhook] Issuance workflow started', {
-      eventId: event.id,
-      workflowId: `license-issue:${paymentIntentId}`,
-      submissionId,
-    });
+      .ignore();
 
     return { success: true };
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    logger.error('[License Order Webhook] Failed', { error: msg });
-    return { success: false, error: msg };
+    logger.error('[License Order Webhook] Failed', { eventId: event.id, error: msg });
+    return { success: false, error: msg, retry: true };
+  }
+}
+
+/** Only an order still waiting on this very checkout is affected. */
+async function markLicenseOrderUnpaid(
+  knex: Knex,
+  tenant: string,
+  submissionId: string,
+  checkoutSessionId: string,
+  eventType: string
+): Promise<void> {
+  const { row } = await transitionSubmission(knex, tenant, {
+    submissionId,
+    from: ['awaiting_payment'],
+    to: 'unpaid',
+    requireExecutionReference: `stripe_session_${checkoutSessionId}`,
+    audit: {
+      operation: 'service_request_submission_payment_not_completed',
+      details: { stripe_event_type: eventType },
+    },
+  });
+  // Published again on a repeated delivery, in case an earlier one stopped after its commit.
+  if (row?.execution_status === 'unpaid') {
+    await publishServiceRequestSubmissionSearchEvent('SERVICE_REQUEST_SUBMISSION_UPDATED', tenant, submissionId, {
+      definitionId: row.definition_id,
+      clientId: row.client_id,
+      executionStatus: 'unpaid',
+      changedFields: ['execution_status'],
+    });
   }
 }
 

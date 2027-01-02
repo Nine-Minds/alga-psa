@@ -585,9 +585,10 @@ export class QuoteService extends BaseService<IQuote> {
     authorizer: OrderedQuoteImportAuthorizer
   ): Promise<OrderedQuoteImportResult> {
     const { knex } = await this.getKnex();
+    const includeStockCounts = await hasApiContextPermission(context, 'inventory', 'read', knex);
 
     return importOrderedQuote(
-      { tenant: context.tenant, actingUserId: context.userId, authorizer, knex },
+      { tenant: context.tenant, actingUserId: context.userId, authorizer, knex, includeStockCounts },
       data
     ).catch(throwOrderedQuoteImportError);
   }

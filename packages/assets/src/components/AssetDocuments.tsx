@@ -47,7 +47,6 @@ const AssetDocuments: React.FC<AssetDocumentsProps> = ({
             {renderDocuments({
                 id: 'documents',
                 documents,
-                gridColumns: 3,
                 userId: tenant,
                 entityId: assetId,
                 entityType: 'asset',

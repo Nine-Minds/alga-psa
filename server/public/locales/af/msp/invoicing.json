@@ -961,7 +961,8 @@
         "invoice_finalized": "Gefinaliseer",
         "invoice_unfinalized": "Heropen",
         "invoice_deleted": "Geskrap",
-        "invoice_tax_refreshed_external": "Belasting bygewerk"
+        "invoice_tax_refreshed_external": "Belasting bygewerk",
+        "invoice_auto_finalize_refused": "Nie outomaties gefinaliseer nie"
       },
       "change": "{{from}} → {{to}}",
       "none": "geen",
@@ -4040,6 +4041,7 @@
       "clientScopeDenied": "Toegang geweier. U het nie toegang tot hierdie kliënt nie.",
       "withdrawPermissionDenied": "Toegang geweier. U het algapay:withdraw nodig om invordering aan AlgaPay te onttrek.",
       "notFound": "Die faktuur is nie gevind nie.",
+      "externalRefundReviewRequired": "Los die terugbetaling wat buite Alga gedoen is in die AlgaPay-hersieningsry op voordat jy hierdie faktuur versoen.",
       "notDelegated": "Hierdie faktuur is nie aan AlgaPay gedelegeer nie.",
       "loadFailed": "Die AlgaPay-delegering kon nie gelaai word nie.",
       "alreadyWithdrawn": "Hierdie faktuur is reeds aan AlgaPay onttrek.",

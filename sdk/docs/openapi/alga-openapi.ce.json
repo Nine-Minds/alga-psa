@@ -411,6 +411,9 @@
           "ticket.unassigned",
           "ticket.reopened",
           "ticket.sla_stage_breached",
+          "ticket.external_link.added",
+          "ticket.external_link.updated",
+          "ticket.external_link.removed",
           "project.created",
           "project.updated",
           "project.status_changed",
@@ -428,6 +431,12 @@
           "project.task.comment.added",
           "project.task.comment.updated",
           "project.task.comment.deleted",
+          "project.external_link.added",
+          "project.external_link.updated",
+          "project.external_link.removed",
+          "project.task.external_link.added",
+          "project.task.external_link.updated",
+          "project.task.external_link.removed",
           "client.created",
           "client.updated",
           "client.deactivated",
@@ -867,6 +876,9 @@
               "$ref": "#/components/schemas/TicketWebhookCommentsEntryV1"
             },
             "description": "Full comment thread, oldest first. Only included when the webhook subscription opted into the `comments` field."
+          },
+          "external_link": {
+            "$ref": "#/components/schemas/WebhookExternalLinkBlockV1"
           }
         },
         "required": [
@@ -987,6 +999,101 @@
           "created_at",
           "updated_at"
         ]
+      },
+      "WebhookExternalLinkBlockV1": {
+        "type": "object",
+        "properties": {
+          "link_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entity_type": {
+            "type": "string",
+            "enum": [
+              "ticket",
+              "comment",
+              "project",
+              "project_task",
+              "project_task_comment"
+            ],
+            "description": "What the link is on."
+          },
+          "entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "system": {
+            "type": "string",
+            "description": "System key, for example `jira`, `github` or `custom:<slug>`."
+          },
+          "external_id": {
+            "type": "string",
+            "description": "ID of the record in the external system."
+          },
+          "external_parent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "realm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Site the external record belongs to; part of its identity."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Address of the external record, when known."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relationship": {
+            "type": "string",
+            "enum": [
+              "origin",
+              "mirror",
+              "reference"
+            ]
+          },
+          "external_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Status last reported by the external system."
+          },
+          "external_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "link_id",
+          "entity_type",
+          "entity_id",
+          "system",
+          "external_id",
+          "external_parent_id",
+          "realm",
+          "url",
+          "title",
+          "relationship",
+          "external_status",
+          "external_updated_at"
+        ],
+        "description": "Only on ticket.external_link.*."
       },
       "TicketUpdatedDeliveryV1": {
         "type": "object",
@@ -1318,6 +1425,105 @@
           "data"
         ]
       },
+      "TicketExternalLinkAddedDeliveryV1": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "ticket.external_link.added"
+            ]
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TicketWebhookDataV1"
+          }
+        },
+        "required": [
+          "event_id",
+          "event_type",
+          "occurred_at",
+          "tenant_id",
+          "data"
+        ]
+      },
+      "TicketExternalLinkUpdatedDeliveryV1": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "ticket.external_link.updated"
+            ]
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TicketWebhookDataV1"
+          }
+        },
+        "required": [
+          "event_id",
+          "event_type",
+          "occurred_at",
+          "tenant_id",
+          "data"
+        ]
+      },
+      "TicketExternalLinkRemovedDeliveryV1": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "ticket.external_link.removed"
+            ]
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TicketWebhookDataV1"
+          }
+        },
+        "required": [
+          "event_id",
+          "event_type",
+          "occurred_at",
+          "tenant_id",
+          "data"
+        ]
+      },
       "ErrorResponse": {
         "type": "object",
         "properties": {
@@ -1360,7 +1566,7 @@
           },
           "state": {
             "type": "string",
-            "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback."
+            "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes."
           },
           "error": {
             "type": "string",
@@ -9580,7 +9786,7 @@
         "properties": {
           "provider": {
             "type": "string",
-            "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+            "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
           }
         },
         "required": [
@@ -9614,7 +9820,7 @@
               "string",
               "null"
             ],
-            "description": "Failure detail from the last run, when it failed."
+            "description": "Failure or warning detail from the last run."
           },
           "connectedAt": {
             "type": [
@@ -9637,7 +9843,7 @@
               "null"
             ],
             "format": "date-time",
-            "description": "Only the recurring device sync writes this. Use it, not lastSyncAt, to answer whether the schedule is actually running: an integration can show a recent lastSyncAt from one manual sync while nothing recurring has ever run."
+            "description": "Last successful device sync recorded by the shared sync strategy, whether scheduled or triggered through this API. UniFi still runs a full scan."
           },
           "deviceCount": {
             "type": "integer",
@@ -9677,7 +9883,7 @@
             "type": "integer",
             "minimum": 15,
             "maximum": 1440,
-            "description": "Cadence in minutes. Defaults to 60. Values outside 15 to 1440 are rejected rather than clamped, so the stored cadence is always the one requested. Every run spends provider API quota, and on some providers an incremental run still reads the whole device list."
+            "description": "Cadence in minutes. If omitted, the saved cadence is set to 60 minutes."
           }
         },
         "required": [
@@ -9693,7 +9899,8 @@
               "full",
               "incremental"
             ],
-            "description": "Defaults to incremental, which resumes from the same cursor the schedule uses. 'full' re-reads every device regardless of when it was last seen."
+            "default": "incremental",
+            "description": "Defaults to incremental. For providers with a cursor, full reads the entire inventory. UniFi scans every mapped site for either value."
           }
         }
       },
@@ -9708,7 +9915,8 @@
             "enum": [
               "full",
               "incremental"
-            ]
+            ],
+            "description": "Requested sync type. UniFi scans every mapped site for either value."
           },
           "devicesProcessed": {
             "type": "integer"
@@ -12035,6 +12243,317 @@
                 "items": {
                   "type": "string"
                 }
+              }
+            },
+            "required": [
+              "client_id",
+              "client_name",
+              "phone_no",
+              "credit_balance",
+              "email",
+              "url",
+              "address",
+              "created_at",
+              "updated_at",
+              "is_inactive",
+              "client_type",
+              "tax_id_number",
+              "notes",
+              "payment_terms",
+              "billing_cycle",
+              "credit_limit",
+              "preferred_payment_method",
+              "auto_invoice",
+              "invoice_delivery_method",
+              "region_code",
+              "is_tax_exempt",
+              "tax_exemption_certificate",
+              "timezone",
+              "invoice_template_id",
+              "billing_contact_id",
+              "billing_email",
+              "account_manager_id",
+              "tenant"
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ClientCreateEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "client_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "client_name": {
+                "type": "string"
+              },
+              "phone_no": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "credit_balance": {
+                "type": "number"
+              },
+              "email": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "is_inactive": {
+                "type": "boolean"
+              },
+              "client_type": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "company",
+                  "individual",
+                  null
+                ]
+              },
+              "tax_id_number": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "notes": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "properties": {
+                "type": "object",
+                "properties": {
+                  "industry": {
+                    "type": "string"
+                  },
+                  "company_size": {
+                    "type": "string"
+                  },
+                  "annual_revenue": {
+                    "type": "string"
+                  },
+                  "primary_contact_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "primary_contact_name": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "billing_address": {
+                    "type": "string"
+                  },
+                  "notes": {
+                    "type": "string"
+                  },
+                  "payment_terms": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "parent_client_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "parent_client_name": {
+                    "type": "string"
+                  },
+                  "last_contact_date": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "logo": {
+                    "type": "string"
+                  },
+                  "defaultLocale": {
+                    "type": "string"
+                  }
+                }
+              },
+              "payment_terms": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "billing_cycle": {
+                "type": "string",
+                "enum": [
+                  "weekly",
+                  "bi-weekly",
+                  "monthly",
+                  "quarterly",
+                  "semi-annually",
+                  "annually"
+                ]
+              },
+              "credit_limit": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "preferred_payment_method": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "auto_invoice": {
+                "type": "boolean"
+              },
+              "invoice_delivery_method": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "region_code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "is_tax_exempt": {
+                "type": "boolean"
+              },
+              "tax_exemption_certificate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "timezone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "invoice_template_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "billing_contact_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "billing_email": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "default_contact_group_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "The contact group new tickets of this client are shared with, or null. Read-only here: set it with is_client_default on the contact group."
+              },
+              "account_manager_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "account_manager_full_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "client_since": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lifecycle_status": {
+                "type": "string",
+                "enum": [
+                  "prospect",
+                  "active",
+                  "former"
+                ]
+              },
+              "logoUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tenant": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Fields that were supplied but not saved. Absent when everything was saved."
               }
             },
             "required": [
@@ -16981,12 +17500,12 @@
           "redirectUri": {
             "type": "string",
             "format": "uri",
-            "description": "Optional OAuth callback URI. If omitted, the server builds /api/auth/{provider}/callback from the configured base URL."
+            "description": "Optional OAuth callback URI. For Google it must be this deployment's own /api/auth/google/callback, which is also the default."
           },
           "providerId": {
             "type": "string",
             "format": "uuid",
-            "description": "Email provider configuration ID to carry through OAuth state and use during callback token persistence."
+            "description": "Email provider configuration ID. Required for Google, and must be a Google provider in the caller's tenant."
           }
         },
         "required": [
@@ -17018,7 +17537,7 @@
           },
           "state": {
             "type": "string",
-            "description": "Base64-encoded OAuth state containing tenant, userId, providerId, redirectUri, timestamp, nonce, and hosted flag."
+            "description": "Opaque signed OAuth state. Single-use and expires after 10 minutes. Clients must not decode or modify it."
           }
         },
         "required": [
@@ -17026,46 +17545,6 @@
           "authUrl",
           "provider",
           "state"
-        ]
-      },
-      "EmailOAuthState": {
-        "type": "object",
-        "properties": {
-          "tenant": {
-            "type": "string",
-            "description": "Tenant identifier from the authenticated user session."
-          },
-          "userId": {
-            "type": "string",
-            "description": "User UUID from the authenticated session."
-          },
-          "providerId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Email provider configuration UUID from the initiate request."
-          },
-          "redirectUri": {
-            "type": "string",
-            "description": "OAuth redirect URI included in the authorization request."
-          },
-          "timestamp": {
-            "type": "number",
-            "description": "Epoch milliseconds when state was generated."
-          },
-          "nonce": {
-            "type": "string",
-            "description": "Random hex nonce for CSRF correlation."
-          },
-          "hosted": {
-            "type": "boolean",
-            "description": "Whether hosted credentials are used for the flow."
-          }
-        },
-        "required": [
-          "tenant",
-          "redirectUri",
-          "timestamp",
-          "nonce"
         ]
       },
       "EmailRefreshWatchRequest": {
@@ -23953,6 +24432,29 @@
           "data"
         ]
       },
+      "ServiceRequestPaymentLink": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Hosted checkout URL. Treat as a bearer link and pass it only to the buyer."
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "ISO 8601 timestamp when the checkout link expires, or null if unknown."
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt"
+        ],
+        "description": "Active checkout link for an awaiting_payment order. This is a bearer link to pass only to the buyer; it expires, and repeating the call with the same clientSubmissionKey returns the current link while the checkout remains open."
+      },
       "ServiceRequestSubmissionEnvelope": {
         "type": "object",
         "properties": {
@@ -23967,8 +24469,10 @@
                 "type": "string",
                 "enum": [
                   "pending",
+                  "awaiting_payment",
                   "succeeded",
                   "failed",
+                  "unpaid",
                   "cancelled"
                 ]
               },
@@ -23978,12 +24482,27 @@
                   "null"
                 ],
                 "format": "uuid"
+              },
+              "paymentLink": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ServiceRequestPaymentLink"
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "description": "Hosted payment link when executionStatus is awaiting_payment, or null when there is nothing to pay or no active link can be read. Treat as a bearer link to pass only to the buyer; it expires, and repeating the call with the same clientSubmissionKey returns the current link while open."
+                  }
+                ]
               }
             },
             "required": [
               "submissionId",
               "executionStatus",
-              "ticketId"
+              "ticketId",
+              "paymentLink"
             ]
           }
         },
@@ -26574,7 +27093,10 @@
           "ticket.priority_changed",
           "ticket.unassigned",
           "ticket.reopened",
-          "ticket.sla_stage_breached"
+          "ticket.sla_stage_breached",
+          "ticket.external_link.added",
+          "ticket.external_link.updated",
+          "ticket.external_link.removed"
         ],
         "description": "Ticket-domain webhook events emitted by the eventBus subscriber."
       },
@@ -26771,7 +27293,8 @@
                     "tags",
                     "comment",
                     "changes",
-                    "comments"
+                    "comments",
+                    "external_link"
                   ]
                 }
               },
@@ -26819,7 +27342,8 @@
                     "due_date",
                     "priority_id",
                     "priority_name",
-                    "tags"
+                    "tags",
+                    "external_link"
                   ]
                 }
               },
@@ -27004,7 +27528,7 @@
                 }
               }
             },
-            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, checklist, checklist_items, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
+            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments, external_link; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, checklist, checklist_items, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags, external_link; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
           },
           "payload_transformation": {
             "type": "object",
@@ -27352,7 +27876,8 @@
                     "tags",
                     "comment",
                     "changes",
-                    "comments"
+                    "comments",
+                    "external_link"
                   ]
                 }
               },
@@ -27400,7 +27925,8 @@
                     "due_date",
                     "priority_id",
                     "priority_name",
-                    "tags"
+                    "tags",
+                    "external_link"
                   ]
                 }
               },
@@ -27585,7 +28111,7 @@
                 }
               }
             },
-            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, checklist, checklist_items, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
+            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments, external_link; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, checklist, checklist_items, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags, external_link; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
           },
           "payload_transformation": {
             "type": [
@@ -30166,6 +30692,23 @@
           "taskId"
         ]
       },
+      "ProjectTaskListQuery": {
+        "type": "object",
+        "properties": {
+          "external_system": {
+            "type": "string",
+            "description": "Only records linked to this external system (registry key). With external_id or external_realm, one link has to match them all."
+          },
+          "external_id": {
+            "type": "string",
+            "description": "Only records linked to this external id."
+          },
+          "external_realm": {
+            "type": "string",
+            "description": "Only records with a link stored with this site. An empty value is ignored."
+          }
+        }
+      },
       "ProjectTaskApiResponse": {
         "type": "object",
         "properties": {
@@ -30523,13 +31066,123 @@
             "items": {
               "type": "string"
             }
+          },
+          "external_links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "system": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Built-in system key or custom:<slug>."
+                },
+                "external_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "external_parent_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "realm": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent."
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uri"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 500
+                },
+                "relationship": {
+                  "type": "string",
+                  "enum": [
+                    "origin",
+                    "mirror",
+                    "reference"
+                  ]
+                },
+                "actor": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "handle": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "display_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    }
+                  }
+                },
+                "external_status": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "external_updated_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "metadata": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "additionalProperties": {}
+                }
+              },
+              "required": [
+                "system",
+                "external_id"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
           "task_name",
           "project_status_mapping_id"
         ],
-        "description": "Payload for creating a project task within a phase. Provide project_status_mapping_id as a UUID from the project task status mappings endpoint. The phaseId path parameter selects which phase will receive the task."
+        "description": "Payload for creating a project task within a phase. Provide project_status_mapping_id as a UUID from the project task status mappings endpoint. The phaseId path parameter selects which phase will receive the task. external_links creates links to records in other systems together with the task."
       },
       "ProjectMaterialParams": {
         "type": "object",
@@ -31207,6 +31860,647 @@
           "data"
         ]
       },
+      "ProjectExternalLinkResource": {
+        "type": "object",
+        "properties": {
+          "link_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entity_type": {
+            "type": "string",
+            "enum": [
+              "project",
+              "project_task",
+              "project_task_comment"
+            ]
+          },
+          "entity_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The project, task or task comment the link is on."
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "task_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "system": {
+            "type": "string"
+          },
+          "external_id": {
+            "type": "string"
+          },
+          "external_parent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "realm": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Stored address; display.href is the one to open."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relationship": {
+            "type": "string",
+            "enum": [
+              "origin",
+              "mirror",
+              "reference"
+            ]
+          },
+          "actor": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {}
+          },
+          "external_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_synced_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metadata": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {}
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "href": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "realmLabel": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "label",
+              "icon",
+              "href",
+              "realmLabel"
+            ]
+          }
+        },
+        "required": [
+          "link_id",
+          "entity_type",
+          "entity_id",
+          "project_id",
+          "task_id",
+          "system",
+          "external_id",
+          "external_parent_id",
+          "realm",
+          "url",
+          "title",
+          "relationship",
+          "actor",
+          "external_status",
+          "external_updated_at",
+          "last_synced_at",
+          "metadata",
+          "created_at",
+          "updated_at",
+          "display"
+        ]
+      },
+      "ProjectExternalLinkEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProjectExternalLinkResource"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ProjectExternalLinkListEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectExternalLinkResource"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ProjectExternalLinkDeletedEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "link_id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "link_id"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ProjectExternalLinkUpdateBody": {
+        "type": "object",
+        "properties": {
+          "relationship": {
+            "type": "string",
+            "enum": [
+              "origin",
+              "mirror",
+              "reference"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "actor": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "handle": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "display_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              }
+            }
+          },
+          "external_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_synced_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "metadata": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProjectExternalLinkLookupQuery": {
+        "type": "object",
+        "properties": {
+          "system": {
+            "type": "string",
+            "minLength": 1
+          },
+          "external_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "external_parent_id": {
+            "type": "string",
+            "description": "External id of the parent record, for links on comments."
+          },
+          "realm": {
+            "type": "string",
+            "description": "Site the record lives on, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names."
+          }
+        },
+        "required": [
+          "system",
+          "external_id"
+        ]
+      },
+      "ProjectExternalLinkParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Project UUID."
+          },
+          "linkId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "External link UUID."
+          }
+        },
+        "required": [
+          "id",
+          "linkId"
+        ]
+      },
+      "ProjectExternalLinkCreateBody": {
+        "type": "object",
+        "properties": {
+          "system": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Built-in system key or custom:<slug>."
+          },
+          "external_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "external_parent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "realm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "relationship": {
+            "type": "string",
+            "enum": [
+              "origin",
+              "mirror",
+              "reference"
+            ]
+          },
+          "actor": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "handle": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "display_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              }
+            }
+          },
+          "external_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "metadata": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "system",
+          "external_id"
+        ],
+        "additionalProperties": false
+      },
+      "ProjectExternalLinkMatchEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "project_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "link": {
+                "$ref": "#/components/schemas/ProjectExternalLinkResource"
+              }
+            },
+            "required": [
+              "project_id",
+              "link"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ProjectTaskExternalLinkParams": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Project task UUID."
+          },
+          "linkId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "External link UUID."
+          }
+        },
+        "required": [
+          "taskId",
+          "linkId"
+        ]
+      },
+      "ProjectTaskExternalLinkCreateBody": {
+        "type": "object",
+        "properties": {
+          "system": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Built-in system key or custom:<slug>."
+          },
+          "external_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "external_parent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "realm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "relationship": {
+            "type": "string",
+            "enum": [
+              "origin",
+              "mirror",
+              "reference"
+            ]
+          },
+          "actor": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "handle": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "display_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              }
+            }
+          },
+          "external_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "metadata": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {}
+          },
+          "entity_type": {
+            "type": "string",
+            "enum": [
+              "project_task",
+              "project_task_comment"
+            ]
+          },
+          "comment_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "system",
+          "external_id"
+        ],
+        "additionalProperties": false
+      },
+      "ProjectTaskExternalLinkMatchEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "project_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "task_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "link": {
+                "$ref": "#/components/schemas/ProjectExternalLinkResource"
+              }
+            },
+            "required": [
+              "project_id",
+              "task_id",
+              "link"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "WorkV1IdParam": {
         "type": "object",
         "properties": {
@@ -31366,6 +32660,30 @@
             "type": "string"
           }
         }
+      },
+      "WorkV1ProjectListQuery": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WorkV1ListQuery"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "external_system": {
+                "type": "string",
+                "description": "Only records linked to this external system (registry key). With external_id or external_realm, one link has to match them all."
+              },
+              "external_id": {
+                "type": "string",
+                "description": "Only records linked to this external id."
+              },
+              "external_realm": {
+                "type": "string",
+                "description": "Only records with a link stored with this site. An empty value is ignored."
+              }
+            }
+          }
+        ]
       },
       "WorkV1TicketListQuery": {
         "type": "object",
@@ -32249,6 +33567,16 @@
           "is_billable": {
             "type": "boolean",
             "default": true
+          },
+          "approval_status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED",
+              "APPROVED",
+              "CHANGES_REQUESTED"
+            ],
+            "description": "Accepted and ignored: DRAFT on create, the entry's current status on update. Any other value is rejected; an entry's status is managed by the time-sheet lifecycle and can never be set by a save."
           }
         },
         "required": [
@@ -32313,6 +33641,16 @@
           },
           "is_billable": {
             "type": "boolean"
+          },
+          "approval_status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED",
+              "APPROVED",
+              "CHANGES_REQUESTED"
+            ],
+            "description": "Accepted and ignored: DRAFT on create, the entry's current status on update. Any other value is rejected; an entry's status is managed by the time-sheet lifecycle and can never be set by a save."
           }
         }
       },
@@ -32377,6 +33715,16 @@
                 "is_billable": {
                   "type": "boolean",
                   "default": true
+                },
+                "approval_status": {
+                  "type": "string",
+                  "enum": [
+                    "DRAFT",
+                    "SUBMITTED",
+                    "APPROVED",
+                    "CHANGES_REQUESTED"
+                  ],
+                  "description": "Accepted and ignored: DRAFT on create, the entry's current status on update. Any other value is rejected; an entry's status is managed by the time-sheet lifecycle and can never be set by a save."
                 }
               },
               "required": [
@@ -32461,6 +33809,16 @@
                     },
                     "is_billable": {
                       "type": "boolean"
+                    },
+                    "approval_status": {
+                      "type": "string",
+                      "enum": [
+                        "DRAFT",
+                        "SUBMITTED",
+                        "APPROVED",
+                        "CHANGES_REQUESTED"
+                      ],
+                      "description": "Accepted and ignored: DRAFT on create, the entry's current status on update. Any other value is rejected; an entry's status is managed by the time-sheet lifecycle and can never be set by a save."
                     }
                   }
                 }
@@ -32774,6 +34132,26 @@
                 ],
                 "format": "uuid"
               },
+              "reversal_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reversed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "reversed_by": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
               "approved_via_principal_id": {
                 "type": [
                   "string",
@@ -32879,6 +34257,26 @@
                 "format": "date-time"
               },
               "approved_by": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "reversal_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reversed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "reversed_by": {
                 "type": [
                   "string",
                   "null"
@@ -33923,6 +35321,39 @@
           }
         }
       },
+      "WorkV1RejectTimeSheetBody": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "notes"
+        ],
+        "additionalProperties": false
+      },
+      "WorkV1BulkApproveTimeSheetsBody": {
+        "type": "object",
+        "properties": {
+          "time_sheet_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "approval_notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_sheet_ids"
+        ]
+      },
       "WorkV1TimeSheetSearchQuery": {
         "type": "object",
         "properties": {
@@ -34020,6 +35451,26 @@
                   "format": "date-time"
                 },
                 "approved_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "reversal_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reversed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "reversed_by": {
                   "type": [
                     "string",
                     "null"
@@ -45997,7 +47448,7 @@
     "/api/auth/google/callback": {
       "get": {
         "summary": "Handle Google OAuth callback",
-        "description": "Browser popup callback for the Gmail email-provider OAuth flow. Google redirects here with an authorization code and state. The handler decodes the state to find the tenant and email provider, exchanges the code for Google access and refresh tokens, stores them on the provider configuration, marks the provider connected, and may provision Gmail watch/Pub/Sub resources. This endpoint is public and protected by the OAuth state parameter; it always responds with text/html that posts the success or error payload to the opener window rather than returning JSON.",
+        "description": "Browser popup callback for the Gmail email-provider OAuth flow. Google redirects here with an authorization code and state. The handler verifies the signed state, consumes its nonce, requires the same signed-in user who started the flow with ticket_settings:update, checks the provider, OAuth client and redirect URI, exchanges the code for Google access and refresh tokens, stores them on the provider configuration, marks the provider connected, and may provision Gmail watch/Pub/Sub resources. The route is reachable without authentication middleware but checks the session itself; it always responds with text/html that posts a status-only message to the opener at the application origin rather than returning JSON.",
         "tags": [
           "Auth"
         ],
@@ -46019,10 +47470,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback."
+              "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes."
             },
             "required": false,
-            "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback.",
+            "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes.",
             "name": "state",
             "in": "query"
           },
@@ -46049,7 +47500,7 @@
         ],
         "responses": {
           "200": {
-            "description": "HTML popup callback page. The embedded postMessage payload reports success, provider=google, token expiry, and echoed code/state, or an OAuth/configuration/token-exchange error.",
+            "description": "HTML popup callback page. The embedded postMessage payload carries status only: success, provider=google and providerId, or an error code and description. Tokens, code and state are never included.",
             "content": {
               "text/html": {
                 "schema": {
@@ -46064,7 +47515,7 @@
     "/api/auth/microsoft/callback": {
       "get": {
         "summary": "Handle Microsoft OAuth callback",
-        "description": "Browser popup callback for the Microsoft Graph email-provider OAuth flow. Microsoft redirects here with an authorization code and state. The handler decodes tenant/provider context from state, resolves the tenant Microsoft profile credentials, exchanges the code for Microsoft Graph tokens, stores them on the email provider, marks the provider connected, and best-effort registers a Graph webhook subscription. This endpoint is public and protected by the OAuth state parameter; it always responds with text/html that posts the success or error payload to the opener window rather than returning JSON.",
+        "description": "Browser popup callback for the Microsoft Graph email-provider OAuth flow. Microsoft redirects here with an authorization code and state. The handler verifies the signed state, consumes its nonce, requires the same signed-in user who started the flow with ticket_settings:update, resolves the tenant Microsoft profile credentials, exchanges the code for Microsoft Graph tokens, stores them on the email provider, marks the provider connected, and best-effort registers a Graph webhook subscription. The route is reachable without authentication middleware but checks the session itself; it always responds with text/html that posts a status-only message to the opener at the application origin rather than returning JSON.",
         "tags": [
           "Auth"
         ],
@@ -46086,10 +47537,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback."
+              "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes."
             },
             "required": false,
-            "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback.",
+            "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes.",
             "name": "state",
             "in": "query"
           },
@@ -46116,7 +47567,7 @@
         ],
         "responses": {
           "200": {
-            "description": "HTML popup callback page. The embedded postMessage payload reports the Microsoft mailbox connection result, with the token expiry on success or guidance on failure.",
+            "description": "HTML popup callback page. The embedded postMessage payload carries status only: success, provider=microsoft and providerId on success, or an error code and guidance on failure. Tokens, token expiry, code and state are never included.",
             "content": {
               "text/html": {
                 "schema": {
@@ -62002,10 +63453,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/RmmIntegrationStatus"
-                  }
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RmmIntegrationStatus"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             }
@@ -62047,10 +63506,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+              "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
             },
             "required": true,
-            "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing.",
+            "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider.",
             "name": "provider",
             "in": "path"
           }
@@ -62061,7 +63520,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RmmIntegrationStatus"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RmmIntegrationStatus"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             }
@@ -62103,10 +63570,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+              "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
             },
             "required": true,
-            "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing.",
+            "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider.",
             "name": "provider",
             "in": "path"
           }
@@ -62127,7 +63594,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RmmIntegrationStatus"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RmmIntegrationStatus"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             }
@@ -62150,7 +63625,7 @@
     "/api/v1/integrations/rmm/{provider}/sync": {
       "post": {
         "summary": "Run a device sync now",
-        "description": "Runs a device sync immediately, through the same code path as the scheduled job. Synchronous: the response is sent when the sync finishes, which on a large estate can take minutes. A provider failure returns an error and leaves the sync cursor untouched, so the unread window is retried rather than skipped.",
+        "description": "Runs a device sync immediately, through the same code path as the scheduled job. Synchronous: the response is sent when the sync finishes, which on a large estate can take minutes. A provider failure returns an error and leaves the shared sync cursor untouched. UniFi always scans every mapped site, including when syncType is omitted or set to incremental.",
         "tags": [
           "RMM Integrations"
         ],
@@ -62169,16 +63644,16 @@
           {
             "schema": {
               "type": "string",
-              "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+              "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
             },
             "required": true,
-            "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing.",
+            "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider.",
             "name": "provider",
             "in": "path"
           }
         ],
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
@@ -62193,7 +63668,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RmmSyncTriggerResponse"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RmmSyncTriggerResponse"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             }
@@ -62202,13 +63685,103 @@
             "description": "Invalid request body, provider without a device sync, or an inactive integration."
           },
           "401": {
-            "description": "Missing or invalid API key."
+            "description": "The PSA API key is missing or invalid, or UniFi rejected the credentials configured for the integration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "UNAUTHORIZED for PSA API key authentication. UNKNOWN_ERROR when UniFi rejects its configured credentials."
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
           },
           "403": {
-            "description": "API key lacks the system_settings permission."
+            "description": "The PSA caller is forbidden from triggering sync, or the UniFi Cloud Connector denied access to every mapped site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "FORBIDDEN for missing PSA permissions. UNKNOWN_ERROR when the UniFi Cloud Connector denies every mapped site. Other PSA access policies may supply their own codes."
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
           },
           "404": {
             "description": "No integration configured for this provider."
+          },
+          "500": {
+            "description": "An unexpected error, an incomplete device scan, or a missing stored UniFi API key for every mapped site. A partial UniFi scan can reconcile accessible sites and still return an error. The shared sync cursor advances only after a successful scan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "INTERNAL_ERROR when the sync strategy reports a partial scan as a failure. UNKNOWN_ERROR when the stored UniFi API key is missing for every mapped site and must be replaced."
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -62894,7 +64467,7 @@
       },
       "post": {
         "summary": "Create client",
-        "description": "Inherited ApiBaseController create route for clients. Requires API-key auth and client:create permission.",
+        "description": "Inherited ApiBaseController create route for clients. Requires API-key auth and client:create permission. Billing values other than the new-client defaults (billing_cycle monthly, auto_invoice false) also need billing:update; without it the client is created with default billing settings and data.warnings names the fields that were not saved.",
         "tags": [
           "Clients"
         ],
@@ -62924,11 +64497,11 @@
         },
         "responses": {
           "201": {
-            "description": "Client created.",
+            "description": "Client created. data.warnings is present only when supplied values were not saved.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ClientEnvelope"
+                  "$ref": "#/components/schemas/ClientCreateEnvelope"
                 }
               }
             }
@@ -73156,7 +74729,7 @@
     "/api/email/oauth/initiate": {
       "post": {
         "summary": "Initiate email OAuth flow",
-        "description": "Starts the OAuth 2.0 authorization flow for a Google email provider. Requires a valid Auth.js session cookie. The handler builds secure OAuth state containing tenant, user, providerId, redirect URI, timestamp, and nonce, resolves the provider client ID from configured secrets, and returns the authorization URL for the browser to visit. Microsoft mailbox OAuth is not served by this unsigned route: it must be initiated from the mailbox form with an explicit application selection so the callback receives a signed state token.",
+        "description": "Starts the OAuth 2.0 authorization flow for a Google email provider. Requires a valid Auth.js session cookie for an internal user with ticket_settings:update, and a providerId. The handler issues signed, single-use state bound to the tenant, user, provider, OAuth client and redirect URI, resolves the provider client ID from configured secrets, and returns the authorization URL for the browser to visit. Microsoft mailbox OAuth is not served by this unsigned route: it must be initiated from the mailbox form with an explicit application selection so the callback receives a signed state token.",
         "tags": [
           "Email"
         ],
@@ -73196,7 +74769,7 @@
             }
           },
           "400": {
-            "description": "Provider is missing or not supported.",
+            "description": "Provider is missing or not supported, providerId is missing or is not a Google provider in the tenant, or redirectUri is not the deployment callback.",
             "content": {
               "application/json": {
                 "schema": {
@@ -73215,8 +74788,28 @@
               }
             }
           },
+          "403": {
+            "description": "The user may not configure email providers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Google OAuth client ID is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailErrorResponse"
+                }
+              }
+            }
+          },
           "500": {
-            "description": "OAuth client ID was not configured or initiation failed unexpectedly.",
+            "description": "Initiation failed unexpectedly, including when no state signing secret is configured.",
             "content": {
               "application/json": {
                 "schema": {
@@ -82444,7 +84037,7 @@
     "/api/v1/invoices/{id}/history": {
       "get": {
         "summary": "Get invoice lifecycle history",
-        "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted, invoice_tax_refreshed_external) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at; an invoice_tax_refreshed_external entry also has tax_change (adapterType, fromTax, toTax in minor units, currencyCode, source).",
+        "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted, invoice_tax_refreshed_external, invoice_auto_finalize_refused) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at; an invoice_tax_refreshed_external entry also has tax_change (adapterType, fromTax, toTax in minor units, currencyCode, source); an invoice_auto_finalize_refused entry also has reason (why the invoice was not finalized automatically and stayed a draft).",
         "tags": [
           "Invoices"
         ],
@@ -101459,7 +103052,7 @@
     "/api/v1/service-requests/{definitionId}/submissions": {
       "post": {
         "summary": "Submit a service request on behalf of a client contact",
-        "description": "Files a published service request for a client contact. The contact is the requester (their active portal user, when one exists) and the API-key user is recorded as the submitter; the ticket is entered by the API-key user with origin internal/source msp. Send clientSubmissionKey to make retries idempotent: a repeated key returns the original submission with 200. Requires ticket:create, client:read and contact:read (not service:*, which controls catalog authoring).",
+        "description": "Files a published service request for a client contact. The contact is the requester (their active portal user, when one exists) and the API-key user is recorded as the submitter; the ticket is entered by the API-key user with origin internal/source msp. Send clientSubmissionKey to make retries idempotent: a repeated key returns the original submission with 200. When executionStatus is awaiting_payment, data.paymentLink holds a bearer checkout link (url and expiresAt) to pass only to the buyer; the link expires, and repeating the call with the same clientSubmissionKey returns the current link while the checkout remains open. Requires ticket:create, client:read and contact:read (not service:*, which controls catalog authoring).",
         "tags": [
           "Service Requests"
         ],
@@ -108424,7 +110017,8 @@
                             "tags",
                             "comment",
                             "changes",
-                            "comments"
+                            "comments",
+                            "external_link"
                           ]
                         }
                       },
@@ -108472,7 +110066,8 @@
                             "due_date",
                             "priority_id",
                             "priority_name",
-                            "tags"
+                            "tags",
+                            "external_link"
                           ]
                         }
                       },
@@ -108657,7 +110252,7 @@
                         }
                       }
                     },
-                    "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, checklist, checklist_items, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
+                    "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments, external_link; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, checklist, checklist_items, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags, external_link; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
                   },
                   "payload_transformation": {
                     "type": "object",
@@ -110782,7 +112377,7 @@
       },
       "get": {
         "summary": "List workflow tasks",
-        "description": "Returns the authenticated caller's workflow task inbox (tasks assigned to them directly or via a role), paginated. Items are summary rows without `formSchema`; fetch a single task to obtain its form schema. EE-only — on the Community build this returns an empty page.",
+        "description": "Returns the authenticated caller's workflow task inbox (tasks assigned to them directly or via a role, plus unassigned tasks they may claim), paginated. Client users get an empty page. Items are summary rows without `formSchema`; fetch a single task to obtain its form schema. EE-only — on the Community build this returns an empty page.",
         "tags": [
           "Workflow Tasks v1"
         ],
@@ -111018,7 +112613,7 @@
             }
           },
           "404": {
-            "description": "Task not found (or workflow tasks unavailable on this build).",
+            "description": "Task not found or not accessible to the caller (or workflow tasks unavailable on this build).",
             "content": {
               "application/json": {
                 "schema": {
@@ -111436,7 +113031,7 @@
             }
           },
           "404": {
-            "description": "Task not found (or workflow tasks unavailable on this build).",
+            "description": "Task not found or not accessible to the caller (or workflow tasks unavailable on this build).",
             "content": {
               "application/json": {
                 "schema": {
@@ -111522,7 +113117,7 @@
             }
           },
           "404": {
-            "description": "Task not found (or workflow tasks unavailable on this build).",
+            "description": "Task not found or not accessible to the caller (or workflow tasks unavailable on this build).",
             "content": {
               "application/json": {
                 "schema": {
@@ -111532,7 +113127,7 @@
             }
           },
           "409": {
-            "description": "Task is not claimed by the caller.",
+            "description": "Task is not claimed, or is claimed by another user.",
             "content": {
               "application/json": {
                 "schema": {
@@ -111628,7 +113223,7 @@
             }
           },
           "404": {
-            "description": "Task not found (or workflow tasks unavailable on this build).",
+            "description": "Task not found or not accessible to the caller (or workflow tasks unavailable on this build).",
             "content": {
               "application/json": {
                 "schema": {
@@ -111638,7 +113233,7 @@
             }
           },
           "409": {
-            "description": "Task is not in a completable state for the caller.",
+            "description": "Task is already completed or otherwise closed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -112712,7 +114307,7 @@
     "/api/v1/projects/{id}/tasks": {
       "get": {
         "summary": "List project tasks",
-        "description": "Returns all tasks for the specified project UUID. Use this endpoint to identify a task by task_name before fetching or updating it.",
+        "description": "Returns all tasks for the specified project UUID. Use this endpoint to identify a task by task_name before fetching or updating it. external_system, external_id and external_realm keep only tasks linked to that external record.",
         "tags": [
           "Projects"
         ],
@@ -112743,6 +114338,36 @@
             "description": "Project UUID.",
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only records linked to this external system (registry key). With external_id or external_realm, one link has to match them all."
+            },
+            "required": false,
+            "description": "Only records linked to this external system (registry key). With external_id or external_realm, one link has to match them all.",
+            "name": "external_system",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only records linked to this external id."
+            },
+            "required": false,
+            "description": "Only records linked to this external id.",
+            "name": "external_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only records with a link stored with this site. An empty value is ignored."
+            },
+            "required": false,
+            "description": "Only records with a link stored with this site. An empty value is ignored.",
+            "name": "external_realm",
+            "in": "query"
           }
         ],
         "responses": {
@@ -112792,7 +114417,7 @@
     "/api/v1/projects/{id}/phases/{phaseId}/tasks": {
       "post": {
         "summary": "Create project phase task",
-        "description": "Creates a new task in the specified project phase. Resolve phaseId from the project phases and project_status_mapping_id from the project task status mappings before calling this endpoint.",
+        "description": "Creates a new task in the specified project phase. Resolve phaseId from the project phases and project_status_mapping_id from the project task status mappings before calling this endpoint. Links in external_links are created in the same transaction: if one is refused, no task is created. Callers who may not see project links get 403 when they send any.",
         "tags": [
           "Projects"
         ],
@@ -112898,12 +114523,22 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "duplicate_external_link (that external record is already linked) or origin_exists (the project, task or comment already has an origin link).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       },
       "get": {
         "summary": "List project phase tasks",
-        "description": "Returns all tasks for the specified project phase. Both id and phaseId must be UUID path parameters.",
+        "description": "Returns all tasks for the specified project phase. Both id and phaseId must be UUID path parameters. external_system, external_id and external_realm keep only tasks linked to that external record.",
         "tags": [
           "Projects"
         ],
@@ -112945,6 +114580,36 @@
             "description": "Project phase UUID.",
             "name": "phaseId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only records linked to this external system (registry key). With external_id or external_realm, one link has to match them all."
+            },
+            "required": false,
+            "description": "Only records linked to this external system (registry key). With external_id or external_realm, one link has to match them all.",
+            "name": "external_system",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only records linked to this external id."
+            },
+            "required": false,
+            "description": "Only records linked to this external id.",
+            "name": "external_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only records with a link stored with this site. An empty value is ignored."
+            },
+            "required": false,
+            "description": "Only records with a link stored with this site. An empty value is ignored.",
+            "name": "external_realm",
+            "in": "query"
           }
         ],
         "responses": {
@@ -114511,6 +116176,1106 @@
         }
       }
     },
+    "/api/v1/projects/{id}/external-links": {
+      "get": {
+        "summary": "List project external links",
+        "description": "Returns the links from the project to records in other systems, each with a display label, icon and address to open. Links on its tasks are listed per task. The list is empty when the caller's read policy hides project links. Requires project:read.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "project",
+          "x-rbac-action": "read",
+          "x-chat-callable": true,
+          "x-chat-display-name": "List Project External Links",
+          "x-chat-rbac-resource": "project",
+          "x-chat-approval-required": false
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Project UUID."
+            },
+            "required": true,
+            "description": "Project UUID.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "External links returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectExternalLinkListEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifiers or request payload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is a client user, lacks the required project permission, or may not see project links.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a project external link",
+        "description": "Links the project to a record in another system. A record is identified by system, realm (the site) and external_id together. As origin or mirror it can be linked to one project only; a reference may cite it from many, once each. A project has at most one origin link. Requires project:update.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "project",
+          "x-rbac-action": "update",
+          "x-chat-callable": true,
+          "x-chat-display-name": "Add Project External Link",
+          "x-chat-rbac-resource": "project",
+          "x-chat-approval-required": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Project UUID."
+            },
+            "required": true,
+            "description": "Project UUID.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectExternalLinkCreateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "External link created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectExternalLinkEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifiers or request payload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is a client user, lacks the required project permission, or may not see project links.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "duplicate_external_link (that external record is already linked) or origin_exists (the project, task or comment already has an origin link).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{id}/external-links/{linkId}": {
+      "patch": {
+        "summary": "Update a project external link",
+        "description": "Changes relationship, url, title, actor, external_status, external_updated_at, last_synced_at or metadata. The system, realm and external_id of a link are fixed. Requires project:update.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "project",
+          "x-rbac-action": "update",
+          "x-chat-callable": true,
+          "x-chat-display-name": "Update Project External Link",
+          "x-chat-rbac-resource": "project",
+          "x-chat-approval-required": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Project UUID."
+            },
+            "required": true,
+            "description": "Project UUID.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "External link UUID."
+            },
+            "required": true,
+            "description": "External link UUID.",
+            "name": "linkId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectExternalLinkUpdateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "External link updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectExternalLinkEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifiers or request payload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is a client user, lacks the required project permission, or may not see project links.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found, or the link is not on it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "duplicate_external_link (that external record is already linked) or origin_exists (the project, task or comment already has an origin link).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove a project external link",
+        "description": "Removes the link. The record in the other system is not changed. Requires project:update.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "project",
+          "x-rbac-action": "update",
+          "x-chat-callable": true,
+          "x-chat-display-name": "Remove Project External Link",
+          "x-chat-rbac-resource": "project",
+          "x-chat-approval-required": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Project UUID."
+            },
+            "required": true,
+            "description": "Project UUID.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "External link UUID."
+            },
+            "required": true,
+            "description": "External link UUID.",
+            "name": "linkId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "External link removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectExternalLinkDeletedEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifiers or request payload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is a client user, lacks the required project permission, or may not see project links.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found, or the link is not on it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/by-external-link": {
+      "get": {
+        "summary": "Find a project by external link",
+        "description": "Returns the project linked to an external record, with the link. The same id can exist on several sites: pass realm to choose one. Requires project:read.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "project",
+          "x-rbac-action": "read",
+          "x-chat-callable": true,
+          "x-chat-display-name": "Find Project By External Link",
+          "x-chat-rbac-resource": "project",
+          "x-chat-approval-required": false
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "system",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "external_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "External id of the parent record, for links on comments."
+            },
+            "required": false,
+            "description": "External id of the parent record, for links on comments.",
+            "name": "external_parent_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Site the record lives on, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names."
+            },
+            "required": false,
+            "description": "Site the record lives on, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names.",
+            "name": "realm",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching project and link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectExternalLinkMatchEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifiers or request payload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is a client user, lacks the required project permission, or may not see project links.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No project the caller may see carries the record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ambiguous_external_link: the record exists on more than one site; pass realm.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/tasks/{taskId}/external-links": {
+      "get": {
+        "summary": "List project task external links",
+        "description": "Returns the links from the project task to records in other systems, each with a display label, icon and address to open. Links on the task's comments are included when the caller may read the comment. The list is empty when the caller's read policy hides project links. Requires project:read.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "project",
+          "x-rbac-action": "read",
+          "x-chat-callable": true,
+          "x-chat-display-name": "List Project Task External Links",
+          "x-chat-rbac-resource": "project",
+          "x-chat-approval-required": false
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Project task UUID."
+            },
+            "required": true,
+            "description": "Project task UUID.",
+            "name": "taskId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "External links returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectExternalLinkListEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifiers or request payload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is a client user, lacks the required project permission, or may not see project links.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project Task not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a project task external link",
+        "description": "Links the project task to a record in another system. A record is identified by system, realm (the site) and external_id together. As origin or mirror it can be linked to one project task only; a reference may cite it from many, once each. A project task has at most one origin link. To link one of the task's comments, send entity_type project_task_comment with comment_id. Requires project:update.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "project",
+          "x-rbac-action": "update",
+          "x-chat-callable": true,
+          "x-chat-display-name": "Add Project Task External Link",
+          "x-chat-rbac-resource": "project",
+          "x-chat-approval-required": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Project task UUID."
+            },
+            "required": true,
+            "description": "Project task UUID.",
+            "name": "taskId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectTaskExternalLinkCreateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "External link created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectExternalLinkEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifiers or request payload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is a client user, lacks the required project permission, or may not see project links.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project Task not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "duplicate_external_link (that external record is already linked) or origin_exists (the project, task or comment already has an origin link).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/tasks/{taskId}/external-links/{linkId}": {
+      "patch": {
+        "summary": "Update a project task external link",
+        "description": "Changes relationship, url, title, actor, external_status, external_updated_at, last_synced_at or metadata. The system, realm and external_id of a link are fixed. Requires project:update.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "project",
+          "x-rbac-action": "update",
+          "x-chat-callable": true,
+          "x-chat-display-name": "Update Project Task External Link",
+          "x-chat-rbac-resource": "project",
+          "x-chat-approval-required": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Project task UUID."
+            },
+            "required": true,
+            "description": "Project task UUID.",
+            "name": "taskId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "External link UUID."
+            },
+            "required": true,
+            "description": "External link UUID.",
+            "name": "linkId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectExternalLinkUpdateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "External link updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectExternalLinkEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifiers or request payload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is a client user, lacks the required project permission, or may not see project links.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project Task not found, or the link is not on it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "duplicate_external_link (that external record is already linked) or origin_exists (the project, task or comment already has an origin link).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove a project task external link",
+        "description": "Removes the link. The record in the other system is not changed. Requires project:update.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "project",
+          "x-rbac-action": "update",
+          "x-chat-callable": true,
+          "x-chat-display-name": "Remove Project Task External Link",
+          "x-chat-rbac-resource": "project",
+          "x-chat-approval-required": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Project task UUID."
+            },
+            "required": true,
+            "description": "Project task UUID.",
+            "name": "taskId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "External link UUID."
+            },
+            "required": true,
+            "description": "External link UUID.",
+            "name": "linkId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "External link removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectExternalLinkDeletedEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifiers or request payload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is a client user, lacks the required project permission, or may not see project links.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project Task not found, or the link is not on it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/tasks/by-external-link": {
+      "get": {
+        "summary": "Find a project task by external link",
+        "description": "Returns the project task linked to an external record, with the link. The same id can exist on several sites: pass realm to choose one. Requires project:read.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "project",
+          "x-rbac-action": "read",
+          "x-chat-callable": true,
+          "x-chat-display-name": "Find Project Task By External Link",
+          "x-chat-rbac-resource": "project",
+          "x-chat-approval-required": false
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "system",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "external_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "External id of the parent record, for links on comments."
+            },
+            "required": false,
+            "description": "External id of the parent record, for links on comments.",
+            "name": "external_parent_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Site the record lives on, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names."
+            },
+            "required": false,
+            "description": "Site the record lives on, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names.",
+            "name": "realm",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching project task and link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectTaskExternalLinkMatchEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifiers or request payload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is a client user, lacks the required project permission, or may not see project links.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No project task the caller may see carries the record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ambiguous_external_link: the record exists on more than one site; pass realm.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects": {
       "get": {
         "summary": "List projects",
@@ -114591,6 +117356,36 @@
             },
             "required": false,
             "name": "query",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only records linked to this external system (registry key). With external_id or external_realm, one link has to match them all."
+            },
+            "required": false,
+            "description": "Only records linked to this external system (registry key). With external_id or external_realm, one link has to match them all.",
+            "name": "external_system",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only records linked to this external id."
+            },
+            "required": false,
+            "description": "Only records linked to this external id.",
+            "name": "external_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only records with a link stored with this site. An empty value is ignored."
+            },
+            "required": false,
+            "description": "Only records with a link stored with this site. An empty value is ignored.",
+            "name": "external_realm",
             "in": "query"
           }
         ],
@@ -125638,8 +128433,8 @@
     },
     "/api/v1/time-sheets/bulk": {
       "post": {
-        "summary": "Bulk time sheet operation",
-        "description": "Current route delegates to ApiTimeSheetController.list() (read path) instead of bulk approval/update logic.",
+        "summary": "Bulk approve time sheets",
+        "description": "Approves up to 50 submitted time sheets via ApiTimeSheetController.bulkApprove(). Requires `time_sheet:approve`, else 403. Each sheet is approved independently through the locked lifecycle engine and the response is HTTP 200 with a per-sheet `results` array of {success, time_sheet_id, data | error}: a sheet that is refused or not SUBMITTED reports success false with its error and does not affect the others. The caller's own sheet is approved only when no other active internal user can approve that user's time (the sole approver, recorded in the sheet history as self-approved); otherwise it comes back as success false with 'Permission denied: Cannot act on this time sheet' and stays untouched. Another user's sheet also needs `time_sheet:read_all` or being that user's manager, and must pass the approval policy; otherwise it is refused the same way.",
         "tags": [
           "Work Management v1"
         ],
@@ -125652,8 +128447,7 @@
           "x-tenant-scoped": true,
           "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or controller-specific equivalent",
           "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
-          "x-rbac-resource": "time_sheet",
-          "x-route-controller-mismatch": true
+          "x-rbac-resource": "time_sheet"
         },
         "x-alga-products": [
           "psa"
@@ -125663,7 +128457,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkV1GenericBody"
+                "$ref": "#/components/schemas/WorkV1BulkApproveTimeSheetsBody"
               }
             }
           }
@@ -126249,7 +129043,7 @@
       },
       "put": {
         "summary": "Update time sheet",
-        "description": "Requests a time sheet approval status transition. Requesting CHANGES_REQUESTED requires `change_reason` and accepts `detailed_feedback`. An empty update returns the current sheet if the caller can update it. Scalar `notes` is unsupported. The API ignores it when supplied and never stores or returns it. Use the comments endpoint for free-form comments and `approval_notes` on the approval endpoint.",
+        "description": "Requests a time sheet approval status transition (SUBMITTED, APPROVED or CHANGES_REQUESTED); it is never a direct column write. The request runs through the same locked lifecycle engine as the submit, approve and request-changes routes, with the same permission, subject and self-approval checks, and an unchanged status is a no-op. Requesting CHANGES_REQUESTED requires `change_reason` and accepts `detailed_feedback`. An empty update returns the current sheet if the caller can update it. Scalar `notes` is unsupported. The API ignores it when supplied and never stores or returns it. Use the comments endpoint for free-form comments and `approval_notes` on the approval endpoint.",
         "tags": [
           "Work Management v1"
         ],
@@ -126594,7 +129388,7 @@
     "/api/v1/time-sheets/{id}/comments": {
       "get": {
         "summary": "List time sheet comments",
-        "description": "Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user's sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403.",
+        "description": "Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user's sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager). A sheet outside the caller's read scope answers 404 (never 403, so its existence is not disclosed); a sheet the caller can read but not act for answers 403.",
         "tags": [
           "Work Management v1"
         ],
@@ -126690,7 +129484,7 @@
       },
       "post": {
         "summary": "Add time sheet comment",
-        "description": "Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user's sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user's manager, else 403.",
+        "description": "Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user's sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user's manager. A sheet outside the caller's read scope answers 404 (never 403, so its existence is not disclosed); a sheet the caller can read but not comment on answers 403.",
         "tags": [
           "Work Management v1"
         ],
@@ -126906,7 +129700,7 @@
     "/api/v1/time-sheets/{id}/reject": {
       "post": {
         "summary": "Reject time sheet",
-        "description": "Current route delegates to ApiTimeSheetController.update() instead of reject-specific flow.",
+        "description": "Sends a SUBMITTED time sheet back to its owner (CHANGES_REQUESTED) via ApiTimeSheetController.reject() and TimeSheetService.rejectTimeSheet(). The body accepts only `notes` (required, non-empty); any other field is a 400. Requires `time_sheet:approve`, else 403. For another user's sheet the approver must also hold `time_sheet:read_all` or be that user's manager and pass the approval policy; the approver's own sheet is refused, all with 403. 404 when the sheet does not exist in the caller's tenant; 409 when the sheet is not SUBMITTED. The note is recorded as a sheet comment prefixed \"Rejected: \".",
         "tags": [
           "Work Management v1"
         ],
@@ -126919,8 +129713,7 @@
           "x-tenant-scoped": true,
           "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or controller-specific equivalent",
           "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
-          "x-rbac-resource": "time_sheet",
-          "x-route-controller-mismatch": true
+          "x-rbac-resource": "time_sheet"
         },
         "x-alga-products": [
           "psa"
@@ -126943,7 +129736,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkV1GenericBody"
+                "$ref": "#/components/schemas/WorkV1RejectTimeSheetBody"
               }
             }
           }
@@ -129618,7 +132411,7 @@
       },
       "post": {
         "summary": "Upload a ticket document",
-        "description": "Uploads a file as a document attachment to a ticket. Send multipart/form-data with a `file` field and, optionally, `is_client_visible` (`true` or `false`, default `false`: internal only). Client-visible needs document:update in addition to the ticket update permission, and the returned document shows `is_client_visible`. Returns the created document. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.",
+        "description": "Uploads a file as a document attachment to a ticket. Requires the ticket update permission and a document create permission (`document:create`, or `ticket_attachment:create`); without one the request is refused with 403 before the file is read, and a request acting for a user needs both identities to qualify. Send multipart/form-data with a `file` field and, optionally, `is_client_visible` (`true` or `false`, default `false`: internal only). Client-visible needs document:update in addition to the ticket update permission, and the returned document shows `is_client_visible`. Returns the created document. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.",
         "tags": [
           "Work Management v1"
         ],
@@ -174881,6 +177674,288 @@
               "description": "Signed JSON envelope.",
               "schema": {
                 "$ref": "#/components/schemas/TicketSlaStageBreachedDeliveryV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Endpoint accepted the delivery (any 2xx is treated as success)."
+          },
+          "410": {
+            "description": "Endpoint indicates the resource is permanently gone; webhook will be auto-disabled."
+          }
+        }
+      }
+    },
+    "ticket.external_link.added": {
+      "post": {
+        "summary": "Outbound delivery: ticket.external_link.added",
+        "description": "Emitted when a ticket or one of its comments is linked to a record in another system. `data.external_link` describes the link. Delivered with HMAC-SHA256 signature header X-Alga-Signature, and the X-Alga-* metadata headers. Retried with backoff (1m, 5m, 30m, 2h, 12h) before being abandoned.",
+        "tags": [
+          "Webhooks"
+        ],
+        "extensions": {
+          "x-alga-event-type": "ticket.external_link.added",
+          "x-rbac-resource": "webhook"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "`t=<unix-seconds>,v1=<hex-hmac-sha256>` over `${timestamp}.${raw_body}`."
+            },
+            "required": true,
+            "description": "`t=<unix-seconds>,v1=<hex-hmac-sha256>` over `${timestamp}.${raw_body}`.",
+            "name": "x-alga-signature",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-webhook-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-event-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/WebhookEventTypeV1"
+            },
+            "required": true,
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*, checkout.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "name": "x-alga-event-type",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-delivery-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Stringified attempt count, starts at 1."
+            },
+            "required": true,
+            "description": "Stringified attempt count, starts at 1.",
+            "name": "x-alga-delivery-attempt",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "description": "Signed JSON envelope.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "description": "Signed JSON envelope.",
+              "schema": {
+                "$ref": "#/components/schemas/TicketExternalLinkAddedDeliveryV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Endpoint accepted the delivery (any 2xx is treated as success)."
+          },
+          "410": {
+            "description": "Endpoint indicates the resource is permanently gone; webhook will be auto-disabled."
+          }
+        }
+      }
+    },
+    "ticket.external_link.updated": {
+      "post": {
+        "summary": "Outbound delivery: ticket.external_link.updated",
+        "description": "Emitted when a link changes, including a status reported by the outside system. `data.external_link` describes the link after the change. Delivered with HMAC-SHA256 signature header X-Alga-Signature, and the X-Alga-* metadata headers. Retried with backoff (1m, 5m, 30m, 2h, 12h) before being abandoned.",
+        "tags": [
+          "Webhooks"
+        ],
+        "extensions": {
+          "x-alga-event-type": "ticket.external_link.updated",
+          "x-rbac-resource": "webhook"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "`t=<unix-seconds>,v1=<hex-hmac-sha256>` over `${timestamp}.${raw_body}`."
+            },
+            "required": true,
+            "description": "`t=<unix-seconds>,v1=<hex-hmac-sha256>` over `${timestamp}.${raw_body}`.",
+            "name": "x-alga-signature",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-webhook-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-event-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/WebhookEventTypeV1"
+            },
+            "required": true,
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*, checkout.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "name": "x-alga-event-type",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-delivery-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Stringified attempt count, starts at 1."
+            },
+            "required": true,
+            "description": "Stringified attempt count, starts at 1.",
+            "name": "x-alga-delivery-attempt",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "description": "Signed JSON envelope.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "description": "Signed JSON envelope.",
+              "schema": {
+                "$ref": "#/components/schemas/TicketExternalLinkUpdatedDeliveryV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Endpoint accepted the delivery (any 2xx is treated as success)."
+          },
+          "410": {
+            "description": "Endpoint indicates the resource is permanently gone; webhook will be auto-disabled."
+          }
+        }
+      }
+    },
+    "ticket.external_link.removed": {
+      "post": {
+        "summary": "Outbound delivery: ticket.external_link.removed",
+        "description": "Emitted when a link is removed. `data.external_link` describes the link as it was. Not sent when the ticket itself is deleted. Delivered with HMAC-SHA256 signature header X-Alga-Signature, and the X-Alga-* metadata headers. Retried with backoff (1m, 5m, 30m, 2h, 12h) before being abandoned.",
+        "tags": [
+          "Webhooks"
+        ],
+        "extensions": {
+          "x-alga-event-type": "ticket.external_link.removed",
+          "x-rbac-resource": "webhook"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "`t=<unix-seconds>,v1=<hex-hmac-sha256>` over `${timestamp}.${raw_body}`."
+            },
+            "required": true,
+            "description": "`t=<unix-seconds>,v1=<hex-hmac-sha256>` over `${timestamp}.${raw_body}`.",
+            "name": "x-alga-signature",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-webhook-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-event-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/WebhookEventTypeV1"
+            },
+            "required": true,
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*, checkout.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "name": "x-alga-event-type",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-delivery-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Stringified attempt count, starts at 1."
+            },
+            "required": true,
+            "description": "Stringified attempt count, starts at 1.",
+            "name": "x-alga-delivery-attempt",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "description": "Signed JSON envelope.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "description": "Signed JSON envelope.",
+              "schema": {
+                "$ref": "#/components/schemas/TicketExternalLinkRemovedDeliveryV1"
               }
             }
           }

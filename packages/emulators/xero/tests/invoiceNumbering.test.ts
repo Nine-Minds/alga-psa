@@ -71,7 +71,9 @@ describe('xero emulator: organisation-assigned invoice numbers', () => {
   });
 
   it('rejects a where clause outside the modelled subset instead of matching everything', () => {
-    expect(() => parseWhere('Total > 5')).toThrow(/cannot parse/);
+    // `>` was refused here until the documented range operators were modelled:
+    // https://developer.xero.com/documentation/api/accounting/invoices (Range Operators in Where clauses)
+    expect(() => parseWhere('Total + 5')).toThrow(/cannot parse/);
     expect(() => parseWhere('Reference=="unterminated')).toThrow(/unterminated/);
     expect(parseWhere('Contact.ContactID!="x"')({ Contact: { ContactID: 'y' } })).toBe(true);
   });

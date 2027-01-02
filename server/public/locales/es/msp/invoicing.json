@@ -1029,7 +1029,8 @@
         "invoice_finalized": "Finalizada",
         "invoice_unfinalized": "Reabierta",
         "invoice_deleted": "Eliminada",
-        "invoice_tax_refreshed_external": "Impuesto actualizado"
+        "invoice_tax_refreshed_external": "Impuesto actualizado",
+        "invoice_auto_finalize_refused": "No finalizada automáticamente"
       },
       "change": "{{from}} → {{to}}",
       "none": "ninguno",
@@ -4040,6 +4041,7 @@
       "clientScopeDenied": "Permiso denegado: no tiene acceso a este cliente.",
       "withdrawPermissionDenied": "Permiso denegado: se requiere algapay:withdraw para retirar el cobro de AlgaPay.",
       "notFound": "No se encontró la factura.",
+      "externalRefundReviewRequired": "Resuelva el reembolso realizado fuera de Alga en la cola de revisión de AlgaPay antes de conciliar esta factura.",
       "notDelegated": "Esta factura no está delegada a AlgaPay.",
       "loadFailed": "No se pudo cargar la delegación de AlgaPay.",
       "alreadyWithdrawn": "Esta factura ya se ha retirado de AlgaPay.",

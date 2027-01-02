@@ -284,7 +284,9 @@
           "pending": "Tjänsteförfrågan inskickad: {{name}}",
           "succeeded": "Tjänsteförfrågan uppfylld: {{name}}",
           "failed": "Tjänsteförfrågan misslyckades: {{name}}",
-          "cancelled": "Tjänsteförfrågan har avbrutits: {{name}}"
+          "cancelled": "Tjänsteförfrågan har avbrutits: {{name}}",
+          "awaiting_payment": "Tjänsteförfrågan väntar på betalning: {{name}}",
+          "unpaid": "Tjänsteförfrågan inte betald: {{name}}"
         },
         "appointment": {
           "_default": "Bokning: {{name}}",
@@ -497,25 +499,6 @@
         "tryAnother": "Prova en annan e-postadress"
       }
     },
-    "register": {
-      "emailLabel": "E-postadress",
-      "checkingEmail": "Kontrollerar e-postadressen…",
-      "existingContactsOnly": "Registrering är endast tillgänglig för befintliga kontakter. Kontakta din administratör.",
-      "contactVerified": "Kontakten är verifierad. Skapa ditt lösenord.",
-      "passwordPlaceholder": "Skapa ett lösenord",
-      "passwordMustContain": "Lösenordet måste innehålla:",
-      "completeRequiredFields": "Fyll i de obligatoriska fälten:",
-      "creatingAccount": "Skapar konto…",
-      "createAccount": "Skapa konto",
-      "failed": "Registreringen misslyckades",
-      "unexpectedError": "Ett oväntat fel uppstod vid registreringen.",
-      "missing": {
-        "email": "E-post",
-        "validEmail": "Giltig e-postadress",
-        "verifiedContact": "Verifierad e-postadress för kontakten",
-        "validPassword": "Giltigt lösenord"
-      }
-    },
     "ssoNoMatchTitle": "SSO-inloggningen misslyckades",
     "ssoNoMatch": {
       "no_matching_user": "Inget kundportalskonto matchar {{providerEmail}}. Logga in med ditt lösenord eller kontakta din tjänsteleverantör.",
@@ -528,22 +511,10 @@
     "configurationTitle": "Inloggningen misslyckades",
     "configurationMessage": "Inloggningen misslyckades. Försök igen eller kontakta din tjänsteleverantör.",
     "registration": {
-      "messages": {
-        "verified": "Användaren har verifierats och registrerats"
-      },
-      "errors": {
-        "verifyFailed": "Det gick inte att verifiera och registrera användaren",
-        "invalidToken": "Ogiltig token",
-        "tokenExpired": "Token har gått ut",
-        "tokenNotActive": "Token är inte aktiv än",
-        "unknown": "Okänt fel"
-      },
       "user": "Användare",
       "clientPortalUser": "Kundportalanvändare",
       "mspUser": "MSP-användare",
-      "resetExpiration": "1 timme",
-      "verificationExpiration": "24 timmar",
-      "superadminRole": "Superadministratörsroll"
+      "resetExpiration": "1 timme"
     },
     "clientLogoAlt": "Kundlogotyp",
     "logoAlt": "Logotyp",
@@ -1454,7 +1425,8 @@
       "jobNotFound": "Bakgrundsjobbet hittades inte",
       "quoteInvalidState": "Offertens status är inte giltig för den här åtgärden",
       "rejectionCommentRequired": "En kommentar krävs när du avböjer",
-      "emailSendFailed": "Det gick inte att starta e-postutskicket"
+      "emailSendFailed": "Det gick inte att starta e-postutskicket",
+      "creditRequestInvalid": "Begäran är ogiltig."
     },
     "tickets": {
       "notFoundOrDenied": "Ärendet hittades inte eller åtkomst nekades",
@@ -1637,6 +1609,17 @@
       "completedInPeriod": "Slutfört under perioden",
       "periodUsageNote": "Förbrukningen gäller den valda perioden. Tilldelningar baseras på aktuell avtalskonfiguration; återstående timmar beräknas vid periodens slut.",
       "completionHistoryNote": "Slutföranden baseras på registrerade statusändringar. Äldre projekt utan historik ingår inte i antalet slutförda projekt."
+    }
+  },
+  "notices": {
+    "dismiss": "Stäng meddelande",
+    "showMore": "+{{remaining}} till",
+    "showFewer": "Visa färre",
+    "defaultLinkLabel": "Läs mer",
+    "severity": {
+      "info": "Information",
+      "warning": "Varning",
+      "critical": "Kritisk"
     }
   }
 }

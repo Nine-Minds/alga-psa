@@ -5,7 +5,7 @@ import useSWR, { unstable_serialize, useSWRConfig } from 'swr';
 import type { Asset, AssetAssociation, AssetListResponse } from '@alga-psa/types';
 import { listEntityAssets, createAssetAssociation, removeAssetAssociation, listAssets, getAssetSurfaceAccess, linkAssetToTicket } from '../actions/assetActions';
 import { entityAssetsCacheKey } from '../lib/assetCacheKeys';
-import { unwrapAssetActionResult } from '../actions/assetActionErrors';
+import { isAssetActionError, unwrapAssetActionResult } from '../actions/assetActionErrors';
 import { loadAssetDetailDrawerData } from '../actions/assetDrawerActions';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -338,7 +338,12 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
 
     const handleRemoveAsset = async (assetId: string) => {
         try {
-            unwrapAssetActionResult(await removeAssetAssociation(assetId, entityId, entityType));
+            const result = await removeAssetAssociation(assetId, entityId, entityType);
+            // Pass the returned error itself: rethrown, handleError would show only the fallback.
+            if (isAssetActionError(result)) {
+                handleError(result);
+                return;
+            }
             toast.success(t('associatedAssets.success.removed', {
                 defaultValue: 'Asset association removed'
             }));
@@ -499,7 +504,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                         })}
                     </div>
                 ) : (
-                    <div className="space-y-2">
+                    <div className="space-y-head">
                         {visibleAssets.map((association): React.JSX.Element => (
                             <div
                                 key={`${association.asset_id}-${association.entity_id}`}
@@ -515,10 +520,10 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                         <Button
                                             id={`asset-name-${association.asset_id}`}
                                             variant="link"
-                                            size="sm"
+                                            size="inline"
                                             onClick={() => openDrawerForAsset(asset)}
                                             title={asset.name}
-                                            className="h-auto min-w-0 flex-1 max-w-full p-0 text-sm font-medium truncate text-left justify-start"
+                                            className="min-w-0 flex-1 max-w-full text-sm font-medium truncate text-left justify-start"
                                         >
                                             {asset.name}
                                         </Button>
@@ -552,7 +557,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                 {/* Meta row: status badge, custody chip and remote-access icon wrap together beneath the name so the
                                     name keeps the full row-1 width. The panel is ~230px wide at every desktop viewport, so viewport
                                     breakpoints cannot decide what fits; wrapping does. Collapses when it has no content. */}
-                                <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden" data-testid={`associated-asset-custody-row-${association.asset_id}`}>
+                                <div className="mt-fact flex min-w-0 flex-wrap items-center gap-toolbar empty:hidden" data-testid={`associated-asset-custody-row-${association.asset_id}`}>
                                     {association.asset && (
                                         <Badge variant={
                                             association.asset.status === 'active' ? 'success' :
@@ -601,7 +606,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                 id="expand-assets-button"
                                 variant="outline"
                                 onClick={() => setIsExpanded(!isExpanded)}
-                                className="flex items-center gap-1 px-tile-x py-list-row w-full text-left text-primary-600 hover:text-primary-700 justify-start"
+                                size="row" className="flex items-center text-primary-600 hover:text-primary-700"
                             >
                                 <span className="text-lg">+</span>
                                 <span className="underline">
@@ -613,7 +618,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                         })}
                                 </span>
                                 <svg
-                                    className={`w-4 h-4 ml-1 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                                    className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
                                     fill="none"
                                     stroke="currentColor"
                                     viewBox="0 0 24 24"

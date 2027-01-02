@@ -45,18 +45,74 @@ own styles.
 | `lg` | `h-control-lg` | 40 | 44 |
 | Button side padding | `px-control-x` | 12 | 12 |
 
-**A screen picks a step, never a number.** Use the control's `size` prop. Don't set
-`h-*`, `min-h-*`, `p-*` or `text-*` on a shared control to change its size. If no step
-fits, change the shared control or add a step. A field or a read-only value drawn by hand
-beside shared controls takes `h-control` and no vertical padding. An icon button in a row of
-controls is square: `h-control w-control p-0`. A loading placeholder of a control takes the
-same step as the control.
+**A screen picks a name, never a number.** Use the control's own prop. Don't set `h-*`,
+`min-h-*`, `p-*` or `text-*` on a shared control to change its size: lint reports it in every
+file. If no name fits, change the shared control or add a step. A field or a read-only value
+drawn by hand beside shared controls takes `h-control` and no vertical padding. A loading
+placeholder of a control takes the same step as the control.
+
+**Shapes of the shared controls:**
+
+| Control | Write | For |
+|---|---|---|
+| `Button` with an icon alone | `size="icon"`, 34 square | A row of controls |
+| | `size="icon-xs"`, 24 square | A table row, a card or tile heading |
+| | `size="icon-bare"`, 16 | Inside a chip or a line of text |
+| `Button` in a sentence | `size="inline"` | No height or padding, text size of the sentence |
+| `Button` that is a whole row | `size="row"` | A list to choose from: full width, text at the left |
+| `Input` | `leadingAdornment`, `trailingAdornment` | An icon, a unit, a "show password" button, a spinner. The field keeps room for it |
+| `TextArea` | `minLines="few"` or `"many"` | 4 or 6 lines, 96 or 144 |
+| `CardContent` | `flush` | A table or a map from edge to edge |
+| `Card` without parts | `p-card`, `p-tile` or `p-empty` | The only classes a card takes for its padding |
+| `Dialog` | `tall` | 85% of the window height, for content that scrolls inside |
+| `Checkbox` | `help` | A sentence under the label, read out with it |
+
+`CardContent` has its own padding at the top when no `CardHeader` stands above it. `Button` sets
+the gap between its icon and its text, so the icon has no margin. A chip is a `Badge`.
+A `Badge` without a `variant` has a gray border. One that brings its own fill takes `border-transparent`
+outside the condition that picks the fill, so every state looks the same. Text without a fill is not a chip.
+The spinner of a busy button is `<Spinner size="button" />`, so the button keeps its height. On a
+filled button (the default, `secondary`, `accent` and `destructive`) it also takes
+`variant="inverted"`: the normal ring has the colour of the button and does not show.
 
 **No label is cut.** A button's height is a minimum: a label that wraps makes it taller.
 A row of tabs (`CustomTabs`) goes to a second line in a narrow window. The options of a
 `ViewSwitcher` stand all under each other when their row does not fit.
 Let a row of buttons wrap (`flex-wrap`), so that a narrow window or a longer language
 moves a button to the next line before its label breaks.
+
+### Building a new page
+
+Each part of a page has one shared component that brings its sizes and distances. Put them together
+in this order and the page needs almost no class of its own.
+
+| Part | Use | It gives |
+|---|---|---|
+| Page edge | Nothing in the page: the shell, or `SectionPageEdge` in the area's `layout.tsx`. A page that stands alone: `PublicPage` | `page-edge`, `page-top` |
+| Heading row | `PageHeader` with `title`, `subtitle`, `badges`, `actions`; `RecordHeading` on a record | `page-head` under it |
+| Toolbar | `ListFilterToolbar` above a list; `SettingsRow` in a settings group; elsewhere `flex flex-wrap items-center gap-toolbar` | Controls 8 apart on one line |
+| Settings | `SettingsSections` with a `SettingsSection` per subject | `block` between groups, `field` between fields |
+| List | `ListPage` with a `DataTable`, or `CardColumns` for cards | The bottom edge, the card, the pagination |
+| Record | `RecordPage` with a `BentoBoard` | The two columns, `block` between tiles |
+| Form in an overlay | `Dialog` or `Drawer` with `FormActions` in its `footer` | The frame and the row of buttons |
+| Anything else | `Card` with `CardHeader` and `CardContent`, in a `space-y-block` | `p-card`, `card-head` |
+
+A `page.tsx` or `layout.tsx` sets no padding and no `container` on its outermost box. Lint reports it.
+The distances that remain are between the things you put inside a card:
+
+```tsx
+<CardContent className="space-y-field">   {/* field to field */}
+  <FormField label={t('name')}>…</FormField>
+  <div className="flex flex-wrap gap-toolbar">   {/* control to control */}
+    <Button id="contract-add">{t('add')}</Button>
+    <Button id="contract-import" variant="outline">{t('import')}</Button>
+  </div>
+</CardContent>
+```
+
+Name the relation first ("these two are fields of one form"), then take its step from
+[Spacing rules](#spacing-rules). Don't look for the step that is nearest to a number you have in mind.
+The assembled sample is at `/msp/test/ui-kit`, "Building a new page".
 
 ### Spacing rules
 
@@ -89,12 +145,16 @@ factor: find the relation in this table and use its step.
 | Card to card in a board column, and small cards stacked as a list | `board-card` | 8 |
 | Paragraph to paragraph in running text | `text` | 12 |
 | A heading in running text to the paragraph above it | `text-head` | 16 |
+| A level of a tree, a bullet list, a sub-field under its parent | `indent` | 20 |
+| Padding of a small box inside a card or a field: a callout, a chosen item, a code sample; sides / top and bottom | `p-inset` (`inset-x`, `inset-y`) | 12 / 8 |
+| Table cell, sides | `cell-x` | 12 |
 | Room round an "empty" message, and round what stands alone in its place: loading, an outcome, a file drop area | `p-empty` | 24 |
 | Top bar height | `min-h-topbar` | 55 |
 | Side menu, one entry to the next: entry 36 and 4 between | `h-nav-item` | 40 |
 
 The side menu values were set on 2026-12-24, the top bar and control heights on
-2026-12-26, the overlay padding and the last four rows on 2026-12-31. The MSP app and the client portal
+2026-12-26, the overlay padding, the running text, `p-empty`, `indent`, `inset` and `cell-x` on
+2026-12-31. The MSP app and the client portal
 have the same top bar height, and the logo row is as tall as the bar beside it. The search
 field and the collapsed menu follow the entry height.
 
@@ -113,6 +173,16 @@ A screen that replaces the whole shell, such as the acceptance of a co-managed a
 **Rows of controls.** Buttons beside each other, a picker with its button, and a switch or checkbox
 with its label all take `toolbar`. `field` is for fields that each have a label of their own.
 
+**Room for an icon, marker or button is not a step.** Do not place it absolutely and pad the text to
+make room: no step is as wide as an icon, so the two meet. Put both in one flex row with `gap-toolbar`,
+as `SearchPalette` and `AssetTimeline` do.
+
+**The ground of an icon** has the same step on all four sides: `p-toolbar` (8), or `p-field` (12) when it
+stands over a message. `p-inset` is for text; round an icon it makes an oval.
+
+**Glyphs that read as one thing** stand `title` (2) apart: the stars of a rating, the dots of a day in
+a calendar, the segments of one switch inside their track.
+
 **Full height.** A view that scrolls inside itself (folder view, task list, layout designer) ends
 where the page ends. Let it grow with flex, or measure the room with `useFitToAvailableHeight` from
 `@alga-psa/ui/hooks/useFitToAvailableHeight`. Never subtract a guessed number from `100vh`. A
@@ -124,8 +194,8 @@ row, footer, collapse button and loading rows. Both take them from `sideMenu` in
 `packages/ui/src/components/sideMenu.tsx`. Change a measure there, never in one menu.
 
 A step is a normal Tailwind spacing name: `gap-block`, `space-y-field`, `mb-page-head`,
-`px-page-edge`. `p-card`, `p-card-header` and `p-tile` set a whole box and work with `p-` only; one
-side takes `card-x`, `card-y`, `tile-x` or `tile-y`.
+`px-page-edge`. `p-card`, `p-card-header`, `p-tile` and `p-inset` set a whole box and work with `p-`
+only; one side takes `card-x`, `card-y`, `tile-x`, `tile-y`, `inset-x` or `inset-y`.
 
 - Named classes come after the numbered ones in the stylesheet. In a component that
   joins its classes as text, `h-control` therefore beats a caller's `h-8`.
@@ -214,8 +284,9 @@ subject inside a section, under a line; directly at the top of a section it has 
 **Cards of different heights** stand in `CardColumns` (`@alga-psa/ui/components/CardColumns`),
 not in a grid, so a short card leaves no hole under it. It gives 1 to 4 columns by window
 width, one `block` apart; card *i* stands in column *i* mod *N*, and the cards stay in list
-order for Tab and screen readers. Offer page sizes that fill whole rows at every width: 12,
-24, 36, 48. In Firefox, which can't break a column on demand, each row is as tall as its
+order for Tab and screen readers. Cards that hold a chart or rows of their own take `wide`: never
+more than 2 columns. Offer the page sizes of `@alga-psa/ui/lib/cardPageSizes`, which fill whole rows
+at every width: 12, 24, 36, 48. In Firefox, which can't break a column on demand, each row is as tall as its
 tallest card.
 
 **Pagination** with `variant="clients"` has no background or padding. Under cards it stands on
@@ -289,9 +360,9 @@ Legal text uses `text` between paragraphs and `text-head` above a heading.
 | Meta / secondary | `text-xs text-[rgb(var(--color-text-500))]` (or `-400` for the quietest tier, right-aligned via `ml-auto flex-shrink-0`) | Dates, file sizes, "· done" |
 | Empty state | `text-sm text-[rgb(var(--color-text-400))]` | "Nothing scheduled" |
 | Inline action / link | `text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline`, optional `h-3 w-3` icon | "View all 7", "+ Schedule a visit" |
-| Chip / pill | `text-[10px] font-semibold rounded-full bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-500))] px-2 py-0.5` | Board name chip, timeline event kind |
+| Chip / pill | `Badge` (`size="sm"` beside small text); it brings its own text size and padding | Board name chip, timeline event kind |
 | Micro badge | `text-[9px] font-semibold tracking-wide` in a bordered `rounded` box (`border-border-200`, `bg-border-50`) | "PDF" / "DOC" extension badges |
-| Timer / duration numerals | `tabular-nums text-xl text-[rgb(var(--color-text-900))]` on a `rounded-md bg-[rgb(var(--color-border-100))] px-3 py-2` field | `00:02:48` session timer |
+| Timer / duration numerals | `tabular-nums text-xl text-[rgb(var(--color-text-900))]` on a `rounded-md bg-[rgb(var(--color-border-100))] p-inset` field | `00:02:48` session timer |
 
 Notes:
 - Two meta tiers exist on purpose: `text-500` for labels the user reads,
@@ -337,7 +408,7 @@ a `CodeBlock` that fills a dialog or has a frame already.
 Header = icon + title + optional right-edge action slot (`ml-auto`), `mb-tile-head`.
 
 **Header action slot.** Exactly one compact control: a count chip, a
-`h-6 w-6 p-0` ghost icon button (`＋`), or a "View all" text link. Full-size
+ghost icon button (`＋`, `size="icon-xs"`), or a "View all" text link. Full-size
 buttons ("Add document", "Upload file") never live in a tile header — put the
 rich management UI in a `Dialog` opened from the slot (see
 `DocumentsTile.tsx`).
@@ -349,11 +420,11 @@ rich management UI in a `Dialog` opened from the slot (see
   <span className="font-medium text-[rgb(var(--color-text-800))]">2h 15m</span>
 </div>
 ```
-Stack with `space-y-1.5`, `text-sm` on the container.
+Stack with `space-y-fact`, `text-sm` on the container.
 
 **Item lists** (see `CallsEmailsTile`, `DocumentsTile`):
 `ul.divide-y divide-[rgb(var(--color-border-100))]`, rows
-`py-1.5 first:pt-0 last:pb-0 flex items-center gap-2`. Subject truncates;
+`py-line first:pt-0 last:pb-0 flex items-center gap-toolbar`. Subject truncates;
 meta hugs the right edge. Cap visible rows (~5) and add a "View all N" link
 instead of scrolling.
 
@@ -901,12 +972,14 @@ fall but never rise. The same check runs the rules' own tests.
 | `custom-rules/ui-typeface` | The classes `font-mono`, `font-serif` and `font-[…]` with a typeface; a `fontFamily` in an object, unless it is `inherit`; `<code>`, `<pre>`, `<kbd>` and `<samp>` | `Code`, `CodeBlock`, `KeyCap`, `font-code`, `font-identifier` or `tabular-nums`, see [Typeface](#typeface) | same file, no entries |
 | `custom-rules/ui-settings-group` | On settings, profile and account screens, and in any file that uses `SettingsSection` or another part of the settings layout ("Settings pages" above): `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` to `<h6>`, and a `SettingsSection` without a `description`. Headings and card headers inside a dialog, drawer or alert belong to `ui-dialog-heading` | `SettingsSection` with a `description`, and `SettingsPart` for a sub-heading | same file |
 | `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
-| `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
-| `custom-rules/ui-record-spacing` | In a file that renders `<RecordPage>`, `<RecordHeading>` or `<BentoBoard>`: the same classes. Not inside a dialog, drawer or alert | The named steps, see [Record pages](#record-pages) | same file |
-| `custom-rules/ui-overlay-spacing` | Inside a dialog, wizard, drawer or alert, on every page: the same classes | The frame gives the sides, see [Dialogs and drawers](#dialogs-and-drawers); the gaps inside take the named steps | same file |
-| `custom-rules/ui-page-spacing` | The same classes in every other file. A class is counted by one rule only | The named steps, see [Spacing rules](#spacing-rules) | same file |
-| `custom-rules/ui-padding-name` | A whole-box name (`card`, `card-header`, `tile`) with anything but `p-`: `pt-card`, `py-tile`, `gap-card`. Such a class sets nothing | The step of that side, see [Spacing rules](#spacing-rules) | none: every occurrence is an error; `packages/ui` is checked too |
-| `custom-rules/ui-settings-spacing` | Inside a `SettingsSection`, its `className` and `actions` included: the same classes. Not inside a dialog, drawer or alert | The named steps, or no class where the group already gives the distance, see [Spacing rules](#spacing-rules) | same file |
+| `custom-rules/ui-control-size` | On a shared button, field, select, picker, card or overlay: a height or padding class, and `height`, `minHeight` or `padding` in its `style`. Also through a condition, a constant, a lookup, a helper or spread props of the same file | The prop that the message names, see [Sizes and spacing](#sizes-and-spacing) | none: every occurrence is an error; `packages/ui` is checked too |
+| `custom-rules/ui-route-page-edge` | On the outermost box of a `page.tsx` or `layout.tsx`: padding with a number, and `container`, also through a constant of the same file | The shell's edge, see [Building a new page](#building-a-new-page) | none: every occurrence is an error, test pages included |
+| `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`, any height in px, and one in rem or em up to `3rem`) | The named steps, see [List pages](#list-pages) | none: every occurrence is an error |
+| `custom-rules/ui-record-spacing` | In a file that renders `<RecordPage>`, `<RecordHeading>` or `<BentoBoard>`: the same classes. Not inside a dialog, drawer or alert | The named steps, see [Record pages](#record-pages) | none: every occurrence is an error |
+| `custom-rules/ui-overlay-spacing` | Inside a dialog, wizard, drawer or alert, on every page: the same classes | The frame gives the sides, see [Dialogs and drawers](#dialogs-and-drawers); the gaps inside take the named steps | same file, no entries; a ceiling never rises |
+| `custom-rules/ui-page-spacing` | The same classes in every other file. A class is counted by one rule only, also when it stands in a constant that a `className` takes. The height of a picture is not counted, nor is that of a pane, a box taller than a control, which is written in rem (`h-[30rem]`) | The named steps, see [Spacing rules](#spacing-rules) | same file; a ceiling never rises |
+| `custom-rules/ui-padding-name` | A whole-box name (`card`, `card-header`, `tile`, `inset`) with anything but `p-`: `pt-card`, `py-tile`, `gap-card`. Such a class sets nothing | The step of that side, see [Spacing rules](#spacing-rules) | none: every occurrence is an error; `packages/ui` is checked too |
+| `custom-rules/ui-settings-spacing` | Inside a `SettingsSection`, its `className` and `actions` included: the same classes. Not inside a dialog, drawer or alert | The named steps, or no class where the group already gives the distance, see [Spacing rules](#spacing-rules) | none: every occurrence is an error |
 | `custom-rules/ui-create-button` | A button holding a plain plus icon (`Plus`, `PlusCircle`, …) or text that starts with "+ ". Icons like `UserPlus` don't count | `CreateButton`, see [Create buttons](#create-buttons) | same file |
 | `custom-rules/ui-error-text` | A `<p>`, `<span>`, `<div>`, `<small>`, `<ul>` or `<li>` with a red text class that speaks of an error: `role="alert"`, or the word error, invalid or validation in its `id`, in its condition or in its content | `error` of `FormField`, `error` of `Form` or `Alert`; see [Dialogs and forms](#dialogs-and-forms) | same file |
 | `custom-rules/ui-required-mark` | A `*` typed as text in JSX | `required` of `FormField` | same file |
@@ -939,6 +1012,10 @@ miss a heading or a footer that a dialog takes from another file.
   title. Raise that file's ceiling with the same command and say why in the pull
   request, where the reviewer sees it. Comments that switch these rules off are
   rejected by `npm run lint:ui-chrome:check`.
+- **The spacing ceilings have no exception.** `ui-page-spacing` and `ui-overlay-spacing` refuse
+  `--allow-raise`. A moved file takes the named steps in the same change. The rest of
+  `ui-page-spacing` is the three calendars, the canvas of the invoice designer and the workflow
+  graph, which are drawings with measures of their own.
 
 ## List filters
 

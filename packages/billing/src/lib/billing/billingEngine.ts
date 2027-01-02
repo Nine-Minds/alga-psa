@@ -1,3 +1,4 @@
+import { loadClientBillingBusinessHoursSchedule } from "@alga-psa/shared/billingClients/bucketUsageService";
 import { blockOwnerAtDate } from "@alga-psa/shared/billingClients/hourBlockService";
 import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
 import { applyProjectCapAdjustments } from './domain/projectCapAdjustments';
@@ -108,6 +109,7 @@ import {
   reconcileInvoiceAdjustmentTransaction,
   getClientDetails,
 } from "../../services/invoiceService";
+import { calculateTaxAfterCommit } from "../tax-provider/calculateAfterCommit";
 import { v4 as uuidv4 } from "uuid";
 import ContractLineFixedConfig from "../../models/contractLineFixedConfig"; // Added import for new model
 import contractLine from "../../models/contractLine";
@@ -121,11 +123,13 @@ import {
   hasUnitPricedFixedMembers,
   buildChargeComputeTaxContext,
   buildTimeEntryWorkItemSnapshot,
+  resolveAfterHoursTerms,
   type ChargeComputeClient,
   type ChargeComputeTaxContext,
   type LoadedChargeTaxRate,
   type LoadedProfileTaxIdentity,
   type UsageServiceConfigEntry,
+  type HourlyServiceConfigEntry,
 } from "./compute";
 import {
   resolveChargeProfile,
@@ -134,6 +138,8 @@ import {
 } from "./billingProfileResolution";
 import {
   DatabaseChargeSource,
+  loadConfiguredServicesByLine,
+  type ConfiguredService,
   orderChargesForInvoice,
   resolveContractLineChargesWithDiagnostics,
   type ChargeFamily,
@@ -451,6 +457,12 @@ const selectActivePricingSchedule = (
       const bDate = normalizeScheduleDate(b.effective_date) ?? "";
       return bDate < aDate ? -1 : bDate > aDate ? 1 : 0;
     })[0];
+};
+
+type InvoiceContractLine = IClientContractLine & {
+  configuredServices?: ConfiguredService[];
+  coverage_start_date?: ISO8601String;
+  coverage_end_date?: ISO8601String;
 };
 
 export class BillingEngine {
@@ -1763,18 +1775,20 @@ export class BillingEngine {
     }
 
     let totalCharges: IBillingCharge[] = [];
-    let clientContractLines: IClientContractLine[] = [];
+    let clientContractLines: InvoiceContractLine[] = [];
     let cycle: string | undefined;
 
     if (options.projectTarget) {
       clientContractLines = await this.getClientContractLinesForBillingPeriod(
         clientId,
         billingPeriod,
+        true,
       );
     } else if (options.recurringTimingSelectionSource === "persisted") {
       clientContractLines = await this.getClientContractLinesForBillingPeriod(
         clientId,
         billingPeriod,
+        true,
       );
     } else {
       const plansResult = await this.getClientContractLinesAndCycle(
@@ -1787,7 +1801,7 @@ export class BillingEngine {
         billingCycle,
         error: plansError,
       } = plansResult as {
-        clientContractLines: IClientContractLine[];
+        clientContractLines: InvoiceContractLine[];
         billingCycle: string;
         error?: string;
       };
@@ -1986,6 +2000,11 @@ export class BillingEngine {
     const resolvedContractCharges: ResolvedLineCharge[] = [];
     const usageServicePeriodStatuses: IUsageServicePeriodStatus[] = [];
     for (const clientContractLine of clientContractLines) {
+      const timings = recurringTimingSelections[clientContractLine.client_contract_line_id];
+      // Persisted selections are scoped to the invoice. Other active lines
+      // remain available for attribution, but have no charges on this invoice.
+      if (!options.projectTarget && options.recurringTimingSelectionSource === "persisted" &&
+          !timings?.line && !timings?.prepaid_block) continue;
       console.log(
         `Processing contract line: ${clientContractLine.contract_line_name}`,
       );
@@ -2011,13 +2030,13 @@ export class BillingEngine {
         billingPeriod,
         line: clientContractLine,
         cycle,
-        timings:
-          recurringTimingSelections[clientContractLine.client_contract_line_id],
+        timings,
         timingSource: options.recurringTimingSelectionSource,
         projectContext: projectBillingContext,
         projectTarget: options.projectTarget,
         families,
         pools: options.projectTarget ? "ignore" : "apply",
+        configuredServices: clientContractLine.configuredServices,
       });
       resolvedContractCharges.push(...resolved.charges);
       usageServicePeriodStatuses.push(...resolved.usageStatuses);
@@ -3948,7 +3967,7 @@ export class BillingEngine {
     const { clientId, tenant } = input;
     const asOf = toISOTimestamp(toPlainDate(new Date().toISOString()));
     const lines = await this.getClientContractLinesForBillingPeriod(
-      clientId, { startDate: asOf }, [...input.affectedPeriods.keys()],
+      clientId, { startDate: asOf }, false, [...input.affectedPeriods.keys()],
     );
     const transitionsByLine = new Map<string, IRecurringServicePeriodRecord[]>();
     for (const record of input.transitionRecords) {
@@ -4044,8 +4063,9 @@ export class BillingEngine {
   private async getClientContractLinesForBillingPeriod(
     clientId: string,
     billingPeriod: { startDate: ISO8601String; endDate?: ISO8601String },
+    includeServiceConfigurations = false,
     affectedObligationIds: string[] = [],
-  ): Promise<Array<IClientContractLine & { coverage_start_date?: ISO8601String; coverage_end_date?: ISO8601String }>> {
+  ): Promise<InvoiceContractLine[]> {
     await this.initKnex();
     if (!this.tenant) {
       throw new Error("tenant context not found");
@@ -4118,7 +4138,7 @@ export class BillingEngine {
         .orderBy(["c.contract_name", "cl.contract_line_name", "cc.client_contract_id"]);
     }
 
-    const clientContractLines = await clientContractLinesQuery
+    const clientContractLines: InvoiceContractLine[] = await clientContractLinesQuery
       .where({
         "cc.client_id": clientId,
         "cc.tenant": this.tenant,
@@ -4213,8 +4233,16 @@ export class BillingEngine {
       plan.enable_proration = plan.enable_proration ?? false;
     });
 
+    if (includeServiceConfigurations) {
+      const configsByLine = await loadConfiguredServicesByLine(
+        knex, this.tenant, clientContractLines.map((line) => line.contract_line_id),
+      );
+      for (const line of clientContractLines) {
+        line.configuredServices = configsByLine.get(line.contract_line_id) ?? [];
+      }
+    }
     return previewUpcomingLines
-      ? clientContractLines.filter((line: { coverage_start_date?: string; coverage_end_date?: string }) =>
+      ? clientContractLines.filter((line) =>
           !line.coverage_start_date || !line.coverage_end_date
           || line.coverage_start_date < line.coverage_end_date)
       : clientContractLines;
@@ -4224,13 +4252,14 @@ export class BillingEngine {
     clientId: string,
     billingPeriod: IBillingPeriod,
   ): Promise<{
-    clientContractLines: IClientContractLine[];
+    clientContractLines: InvoiceContractLine[];
     billingCycle: string;
   }> {
     const clientContractLines =
       await this.getClientContractLinesForBillingPeriod(
         clientId,
         billingPeriod,
+        true,
       );
     const billingCycle = await this.getBillingCycle(
       clientId,
@@ -5145,6 +5174,7 @@ export class BillingEngine {
     families: ReadonlySet<ChargeFamily>;
     pools?: "apply" | "ignore";
     untimedWithoutCadence?: boolean;
+    configuredServices?: ConfiguredService[];
     /** Issuances to invoice; only the document-scope source is given them. */
     prepaidBlockIssuanceIds?: string[];
     /** Supplies hypothetical block cadence and disables invoice-only side effects. */
@@ -5181,6 +5211,7 @@ export class BillingEngine {
         untimedWithoutCadence: input.untimedWithoutCadence,
         prepaidBlockIssuanceIds: input.prepaidBlockIssuanceIds,
         documentScope: input.prepaidBlockIssuanceIds !== undefined,
+        configuredServices: input.configuredServices,
         loaders: {
           cadencePrepaidBlock: () => periodValueProjection
             ? Promise.resolve(periodValueProjection.cadenceBlock)
@@ -5245,9 +5276,7 @@ export class BillingEngine {
       families: input.families,
       pools: input.pools,
     });
-    if (diagnostics.unhandledLineType || diagnostics.unhandledServices.length > 0) {
-      // The engine prices the line as it always has; this only reports what no
-      // charge family handles. (The simulator throws for the same input.)
+    if (diagnostics.unhandledLineType) {
       console.warn(
         `[BillingEngine] Contract line ${source.line.clientContractLineId} has configuration no charge family handles`,
         diagnostics,
@@ -6445,21 +6474,18 @@ export class BillingEngine {
       timingResolution.servicePeriodEndExclusive;
 
     // Create a map of service IDs to their hourly configurations
-    const serviceConfigMap = new Map<
-      string,
-      {
-        config: IContractLineServiceConfiguration &
-          IContractLineServiceHourlyConfig;
-        userTypeRates: Map<string, number>;
-      }
-    >();
+    const serviceConfigMap = new Map<string, HourlyServiceConfigEntry>();
 
     for (const configDetails of clientServiceConfigs) {
       if (configDetails.baseConfig.configuration_type !== "Hourly") {
         continue;
       }
       const hourlyDetails = configDetails.typeConfig as
-        | (IContractLineServiceHourlyConfig & { hourly_rate?: number | null })
+        | (IContractLineServiceHourlyConfig & {
+            hourly_rate?: number | null;
+            enable_after_hours_rate?: boolean | null;
+            after_hours_multiplier?: number | null;
+          })
         | null;
       if (!hourlyDetails) {
         continue;
@@ -6471,12 +6497,9 @@ export class BillingEngine {
         userRateMap.set(rate.user_type, rate.rate);
       }
 
+      const afterHours = resolveAfterHoursTerms(hourlyDetails, plan);
       const combinedConfig = {
         config_id: configDetails.baseConfig.config_id,
-        contract_line_id: clientContractLine.contract_line_id,
-        service_id: configDetails.serviceId,
-        configuration_type: "Hourly",
-        quantity: configDetails.baseConfig.quantity ?? null,
         custom_rate: configDetails.baseConfig.custom_rate ?? null,
         // A stored 0 or unset rate is "no contract rate": null lets it fall
         // through to the catalog price instead of billing at zero.
@@ -6486,7 +6509,9 @@ export class BillingEngine {
             : null,
         minimum_billable_time: hourlyDetails.minimum_billable_time ?? 0,
         round_up_to_nearest: hourlyDetails.round_up_to_nearest ?? 0,
-      } as IContractLineServiceConfiguration & IContractLineServiceHourlyConfig;
+        enable_after_hours_rate: afterHours.enabled,
+        after_hours_multiplier: afterHours.multiplier,
+      } as const;
 
       serviceConfigMap.set(configDetails.serviceId, {
         config: combinedConfig,
@@ -6739,6 +6764,10 @@ export class BillingEngine {
     // block, the block valid on a late entry's work date) is decided by the
     // charge resolver from loadPrepaidCoverageRows, never here.
     const timeEntries = loadedTimeEntries;
+    const afterHoursSchedule = !clientContractLine.is_system_managed_default &&
+      timeEntries.some((entry) => serviceConfigMap.get(entry.service_id)?.config.enable_after_hours_rate)
+      ? await loadClientBillingBusinessHoursSchedule(this.knex, tenant, client)
+      : null;
 
     const obligation = {
       kind: "hourly",
@@ -6756,6 +6785,7 @@ export class BillingEngine {
           round_up_to_nearest: plan.round_up_to_nearest,
         },
         serviceConfigMap,
+        afterHoursSchedule,
         timeEntries,
         contractCurrency,
         billingProfile: await this.loadChargeProfileAssignments(
@@ -8710,6 +8740,8 @@ export class BillingEngine {
         taxService,
         tenant,
       ); // Pass client object and taxService instance
+      // Deferred to whichever transaction owns `trx`.
+      await calculateTaxAfterCommit(trx, tenant, invoiceId);
       console.log(
         `[recalculateInvoice] Finished calculateAndDistributeTax for invoice ${invoiceId}`,
       );

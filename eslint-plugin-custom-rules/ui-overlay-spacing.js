@@ -11,6 +11,7 @@ export const isInDialogOrDrawer = (context, node) =>
 
 export default createRatchetRule({
   name: "ui-overlay-spacing",
+  closed: true,
   description: "Disallow new raw spacing and control heights in dialogs and drawers",
   pattern: "Raw spacing or control height class in a dialog or drawer",
   sharedControl: "a named step (docs/ui/design_guidelines.md#dialogs-and-drawers), or no class where the shared Dialog or Drawer gives the distance",

@@ -30,11 +30,8 @@ export interface SelectOption {
 
 type SelectSize = 'sm' | 'md' | 'lg';
 
-const sizeClasses: Record<SelectSize, string> = {
-  sm: 'h-control-sm text-xs px-2',
-  md: 'h-control text-sm px-3',
-  lg: 'h-control-lg text-base px-4',
-};
+const BUTTON_SIZE = { sm: 'sm', md: 'default', lg: 'lg' } as const;
+const TEXT_SIZE: Record<SelectSize, string> = { sm: 'text-xs', md: 'text-sm', lg: 'text-base' };
 
 interface SearchableSelectProps {
   options: SelectOption[];
@@ -559,6 +556,7 @@ export function SearchableSelect({
           ref={triggerRef}
           type="button"
           variant="outline"
+          size={BUTTON_SIZE[size]}
           role="combobox"
           aria-controls={open ? listboxId : undefined}
           aria-haspopup="listbox"
@@ -567,7 +565,7 @@ export function SearchableSelect({
           aria-required={required}
           className={cn(
             "w-full justify-between",
-            sizeClasses[size],
+            TEXT_SIZE[size],
             disabled && "opacity-50 cursor-not-allowed",
             className
           )}
@@ -591,7 +589,7 @@ export function SearchableSelect({
           <span className={cn("truncate", !selectedOption && "text-muted-foreground")}>
             {selectedOption ? selectedOption.triggerLabel ?? selectedOption.label : value || resolvedPlaceholder}
           </span>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
         </Button>
         
         {open && !disabled && dropdownMode === 'inline' && (

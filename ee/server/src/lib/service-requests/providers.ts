@@ -29,6 +29,11 @@ import {
   type ApplianceLicenseTier,
   type ApplianceLicenseTransport,
 } from '../actions/applianceLicenseActions';
+import {
+  checkLicenseOrderPayment,
+  getLicenseOrderPaymentLink,
+  nextCheckAfterExpiry,
+} from '../licensing/licenseOrderPayment';
 
 interface WorkflowExecutionConfig {
   workflowId?: string;
@@ -400,8 +405,9 @@ const licenseOrderTemplateProvider: ServiceRequestTemplateProvider = {
  * context (tier/seats/transport in the payload) and returns the checkout URL as
  * `redirectUrl`, so the portal submit action redirects the customer to payment.
  * The `stripe_session_<id>` value is returned as `workflowExecutionId` so the
- * submit service persists it on the submission; the `checkout.session.completed`
- * webhook then correlates (by metadata) and fires issuance.
+ * submit service persists it on the submission; the checkout webhooks then
+ * correlate (by metadata) and fire issuance once payment is confirmed. The order
+ * stays `awaiting_payment` until the license is issued.
  */
 const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
   key: 'license-order-stripe',
@@ -414,7 +420,7 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
       const seats = Number.parseInt(String(context.payload.seats ?? ''), 10);
       const transport = String(context.payload.transport ?? '') as ApplianceLicenseTransport;
 
-      const { checkoutUrl, checkoutSessionId } = await createApplianceLicenseCheckout({
+      const { checkoutUrl, checkoutSessionId, expiresAt } = await createApplianceLicenseCheckout({
         knex: context.knex,
         tenant: context.tenant,
         submissionId: context.submissionId,
@@ -424,10 +430,13 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
         transport,
       });
 
+      // Succeeded only once the license is issued; until then the order waits for payment.
       return {
-        status: 'succeeded',
+        status: 'awaiting_payment',
         workflowExecutionId: `stripe_session_${checkoutSessionId}`,
         redirectUrl: checkoutUrl,
+        redirectUrlExpiresAt: typeof expiresAt === 'number' ? new Date(expiresAt * 1000) : undefined,
+        nextCheckAt: nextCheckAfterExpiry(expiresAt),
       };
     } catch (error) {
       return {
@@ -438,11 +447,14 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
   },
   /**
    * Never run again: the checkout URL is not stored, so a second run could not send the
-   * customer to pay. Only an issued license makes an interrupted order a success.
+   * customer to pay. A recorded checkout may still be paid, so Stripe is asked about it.
    */
   settleInterrupted({ workflowExecutionId }) {
     if (workflowExecutionId?.startsWith('license-issued-')) {
       return { status: 'succeeded' };
+    }
+    if (workflowExecutionId?.startsWith('stripe_session_')) {
+      return { status: 'awaiting_payment' };
     }
     return {
       status: 'failed',
@@ -451,6 +463,8 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
         + 'Check Stripe for this request. If it was not paid, the customer can order again.',
     };
   },
+  checkAwaitingPayment: checkLicenseOrderPayment,
+  getPaymentLink: getLicenseOrderPaymentLink,
   /**
    * A license order is the only in-app record of money and of the license it bought: the
    * `checkout.session.completed` webhook correlates on this submission, and once issuance

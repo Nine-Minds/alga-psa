@@ -46,7 +46,15 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
     succeeded: t('myRequests.statuses.succeeded'),
     failed: t('myRequests.statuses.failed'),
     cancelled: t('myRequests.statuses.cancelled'),
+    awaiting_payment: t('myRequests.statuses.awaiting_payment'),
+    unpaid: t('myRequests.statuses.unpaid'),
   }, t('myRequests.unknownTicketStatus'));
+  // What an unfinished order means for the customer; the badge alone does not say.
+  const paymentNote = submission.execution_status === 'awaiting_payment'
+    ? t('submittedBanner.awaitingPaymentBody')
+    : submission.execution_status === 'unpaid'
+      ? t('submittedBanner.unpaidBody')
+      : null;
   const updatedAt = submission.ticket_updated_at ?? submission.submitted_at;
   const canViewTicket = linkedTicket?.can_view_ticket_link === true && linkedTicket.ticket.ticket_id === submission.created_ticket_id;
   const unnamedAttachmentLabel = t('submissionDetail.unnamedAttachment');
@@ -90,6 +98,7 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
             <Badge variant={status.tone}>{status.label}</Badge>
           </p>
         )}
+        {paymentNote && <p className="text-sm">{paymentNote}</p>}
         {submission.created_ticket_id && (canViewTicket || submission.ticket_number) && (
           <p className="text-sm">
             {t('ticketReference.label')}{' '}
@@ -125,7 +134,7 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
           ) : (
             <ul className="space-y-board-card">
               {submission.attachments.map((attachment) => (
-                <li key={attachment.submission_attachment_id} className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2">
+                <li key={attachment.submission_attachment_id} className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-inset">
                   <p className="text-sm font-medium">{attachment.file_name ?? unnamedAttachmentLabel}</p>
                   {attachment.mime_type && (
                     <p className="text-xs text-[rgb(var(--color-text-600))]">
@@ -164,7 +173,7 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
           ) : (
             <ol className="space-y-board-card">
               {submission.audit_events.map((event) => (
-                <li key={event.audit_id} className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2">
+                <li key={event.audit_id} className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-inset">
                   <p className="text-sm font-medium">
                     {t(`submissionDetail.historyOperations.${event.operation}`)}
                   </p>

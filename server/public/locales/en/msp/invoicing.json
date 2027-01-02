@@ -961,7 +961,8 @@
         "invoice_finalized": "Finalized",
         "invoice_unfinalized": "Unfinalized",
         "invoice_deleted": "Deleted",
-        "invoice_tax_refreshed_external": "Tax updated"
+        "invoice_tax_refreshed_external": "Tax updated",
+        "invoice_auto_finalize_refused": "Not finalized automatically"
       },
       "change": "{{from}} → {{to}}",
       "none": "none",
@@ -4040,6 +4041,7 @@
       "clientScopeDenied": "Permission denied: you do not have access to this client.",
       "withdrawPermissionDenied": "Permission denied: algapay:withdraw is required to withdraw collection from AlgaPay.",
       "notFound": "Invoice not found.",
+      "externalRefundReviewRequired": "Resolve the refund made outside Alga in the AlgaPay review queue before reconciling this invoice.",
       "notDelegated": "This invoice is not delegated to AlgaPay.",
       "loadFailed": "AlgaPay delegation could not be loaded.",
       "alreadyWithdrawn": "This invoice has already been withdrawn from AlgaPay.",

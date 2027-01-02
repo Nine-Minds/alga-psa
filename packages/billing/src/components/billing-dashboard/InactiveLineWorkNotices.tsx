@@ -22,7 +22,7 @@ export function InactiveLineWorkNotices({ notices }: InactiveLineWorkNoticesProp
     <Alert variant="warning" className="mb-block" data-testid="inactive-line-work-notices">
       <AlertDescription>
         <div className="flex items-start gap-toolbar">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <AlertTriangle className="mt-title h-4 w-4 shrink-0" />
           <div className="w-full space-y-block">
             <h4 className="font-semibold">
               {t('automaticInvoices.inactiveLineWork.title', { defaultValue: 'Not billed: work on inactive contract lines' })}

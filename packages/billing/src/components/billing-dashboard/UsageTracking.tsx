@@ -7,6 +7,7 @@ import { UsagePeriodTotalQuickEntry } from './UsagePeriodTotalQuickEntry';
 import type { IUsagePeriodTotal } from '@alga-psa/types';
 import React, { useState, useEffect, useMemo } from 'react';
 import { v4 as uuidv4 } from 'uuid';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
@@ -585,7 +586,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               id={`usage-actions-menu-${record.usage_id}`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -663,11 +664,11 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
             </CardHeader>
             <CardContent>
               {loadingBuckets ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-block">
+                <CardColumns wide>
                   {[1, 2, 3].map(i => (
                     <Skeleton key={i} className="h-40 w-full" />
                   ))}
-                </div>
+                </CardColumns>
               ) : bucketLoadFailed ? (
                 <Alert variant="destructive" role="alert">
                   <AlertDescription>
@@ -679,14 +680,14 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                   </Button>
                 </Alert>
               ) : bucketData.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-block">
+                <CardColumns wide>
                   {bucketData.map((bucket) => (
                     <BucketUsageChart
                       key={`${bucket.plan_id}-${bucket.service_id}`}
                       bucketData={bucket}
                     />
                   ))}
-                </div>
+                </CardColumns>
               ) : (
                 <p className="text-sm text-muted-foreground">{t('usage.states.noActiveBucketPlans', { defaultValue: 'No active bucket plans found.' })}</p>
               )}
@@ -824,7 +825,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
               {showContractLineSelector && (
                 <div>
                   {eligibleContractLines.length > 1 && (
-                    <Alert variant="info" className="mb-2">
+                    <Alert variant="info" className="mb-head">
                       <Info className="h-4 w-4" />
                       <AlertDescription>
                         {t('usage.contractLineGuidance.multipleLines', { defaultValue: 'This service appears in multiple contract lines. Please select which contract line to bill against.' })}
@@ -832,7 +833,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                     </Alert>
                   )}
 
-                  <div className="flex items-center space-x-1">
+                  <div className="flex items-center space-x-toolbar">
                     <label className={`block text-sm font-medium ${eligibleContractLines.length > 1 ? 'text-blue-700' : 'text-[rgb(var(--color-text-700))]'}`}>
                       {t('usage.dialog.fields.contractLine', { defaultValue: 'Contract line' })} <span className="text-red-500">*</span>
                     </label>
@@ -874,7 +875,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                   {eligibleContractLines.length > 1 && (
                     <div className="mt-help text-xs text-muted-foreground">
                       <span className="flex items-center">
-                        <AlertTriangle className="h-3 w-3 text-amber-500 mr-1" />
+                        <AlertTriangle className="h-3 w-3 text-amber-500 mr-toolbar" />
                         {t('usage.contractLineGuidance.wrongContractLineWarning', { defaultValue: 'Selecting the wrong contract line may result in incorrect billing' })}
                       </span>
                     </div>

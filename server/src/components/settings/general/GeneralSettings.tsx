@@ -303,7 +303,7 @@ const GeneralSettings = () => {
                 {clients.map((client) => (
                   <TableRow key={client.id}>
                     <TableCell>
-                      <label htmlFor={`default-client-radio-${client.id}`} className="cursor-pointer inline-flex items-center gap-2">
+                      <label htmlFor={`default-client-radio-${client.id}`} className="cursor-pointer inline-flex items-center gap-toolbar">
                         {client.name}
                         {client.isDefault && (
                           <Badge variant="success" size="sm">{t('general.clients.yourCompanyBadge')}</Badge>
@@ -322,7 +322,7 @@ const GeneralSettings = () => {
                       <Button
                         id={`remove-client-button-${client.id}`}
                         variant="ghost"
-                        size="sm"
+                        size="icon"
                         onClick={() => handleRemoveClient(client.id)}
                       >
                         <Trash className="h-4 w-4" />
@@ -358,21 +358,21 @@ const GeneralSettings = () => {
             <Alert variant="info" id="tenant-company-defaults-alert" data-automation-id="tenant-company-defaults-alert">
               <AlertDescription>
                 <p className="font-medium">{t('general.clients.defaults.title')}</p>
-                <p className="mt-1">{t('general.clients.defaults.intro', { name: defaultClient.name })}</p>
-                <ul className="mt-2 list-disc space-y-1 pl-5">
+                <p className="mt-title">{t('general.clients.defaults.intro', { name: defaultClient.name })}</p>
+                <ul className="mt-head list-disc space-y-fact pl-indent">
                   <li>{currentDefaults.country}</li>
                   <li>{currentDefaults.phoneCode}</li>
                   <li>{currentDefaults.dateFormat}</li>
                 </ul>
                 {!currentDefaults.hasCountry && (
-                  <p className="mt-2">
+                  <p className="mt-head">
                     {t('general.clients.defaults.noCountry', {
                       name: defaultClient.name,
                       pattern: currentDefaults.pattern,
                     })}
                   </p>
                 )}
-                <p className="mt-2">{t('general.clients.defaults.portalNote')}</p>
+                <p className="mt-head">{t('general.clients.defaults.portalNote')}</p>
               </AlertDescription>
             </Alert>
           )}
@@ -406,7 +406,7 @@ const GeneralSettings = () => {
                 <p className="font-medium">
                   {t('general.clients.defaults.changeIntro', { name: pendingDefaultClient.name })}
                 </p>
-                <ul className="mt-fact list-disc space-y-fact pl-5">
+                <ul className="mt-fact list-disc space-y-fact pl-indent">
                   <li>{pendingDefaults.country}</li>
                   <li>{pendingDefaults.phoneCode}</li>
                   <li>{pendingDefaults.dateFormat}</li>

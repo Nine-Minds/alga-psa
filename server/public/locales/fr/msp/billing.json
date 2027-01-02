@@ -813,7 +813,9 @@
       "lineNotFound": "Ligne de contrat introuvable ou il s’agit d’un modèle.",
       "linePreviewFailed": "Impossible de vérifier le tarif de la ligne. Veuillez réessayer.",
       "applyFailed": "Impossible d’appliquer la révision des tarifs. Aucune modification n’a été effectuée.",
-      "resetFailed": "Impossible de réinitialiser le tarif de la ligne. Aucune modification n’a été effectuée."
+      "resetFailed": "Impossible de réinitialiser le tarif de la ligne. Aucune modification n’a été effectuée.",
+      "ignoredRatesChanged": "Les prix de services ignorés ont changé depuis leur affichage. Vérifiez-les à nouveau.",
+      "clearIgnoredRatesFailed": "Impossible d'effacer les prix de services ignorés. Aucune modification n'a été effectuée."
     },
     "rollout": {
       "usageFailed": "Impossible de charger l’utilisation du service. Veuillez réessayer.",

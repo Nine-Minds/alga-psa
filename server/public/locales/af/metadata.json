@@ -51,11 +51,6 @@
         }
       }
     },
-    "register": {
-      "layout": {
-        "title": "Registreer"
-      }
-    },
     "signin": {
       "title": "Meld aan"
     },
@@ -69,11 +64,6 @@
     "verify": {
       "layout": {
         "description": "Verifieer u e-posadres om registrasie te voltooi.",
-        "title": "Verifieer u e-posadres"
-      }
-    },
-    "verifyEmail": {
-      "layout": {
         "title": "Verifieer u e-posadres"
       }
     },

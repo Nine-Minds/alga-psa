@@ -23,16 +23,6 @@ export interface AuthEmailProvider {
     clientName: string;
   }): Promise<boolean>;
 
-  getSystemEmailService(): Promise<{
-    isConfigured(): Promise<boolean>;
-    sendEmailVerification(params: {
-      email: string;
-      verificationUrl: string;
-      clientName: string;
-      expirationTime: string;
-    }): Promise<{ success: boolean; error?: string }>;
-  }>;
-
   getTenantEmailService(tenant: string): Promise<{
     isConfigured(): Promise<boolean>;
   }>;
@@ -41,10 +31,6 @@ export interface AuthEmailProvider {
 const defaultRegistry: AuthEmailProvider = {
   sendPasswordResetEmail: async () => {
     throw new Error('Email provider not configured: sendPasswordResetEmail not registered');
-  },
-
-  getSystemEmailService: async () => {
-    throw new Error('Email provider not configured: getSystemEmailService not registered');
   },
 
   getTenantEmailService: async () => {
@@ -65,7 +51,7 @@ function getOrCreateRegistry(): AuthEmailProvider {
 }
 
 /**
- * Register email provider implementations (called at app startup)
+ * Register email provider implementations (called at app startup).
  */
 export function registerAuthEmailProvider(impl: Partial<AuthEmailProvider>): void {
   const current = getOrCreateRegistry();

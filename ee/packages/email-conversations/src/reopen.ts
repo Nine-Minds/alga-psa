@@ -32,7 +32,9 @@ export async function prepareConversationReplyReopen(
     const board = await db.table('boards').where({ board_id: policy.boardId }).first(BOARD_SWITCH);
     const internalUser = await findInternalUserByEmail(db, sender);
     return {
-      policy, sideEnabled: Boolean(board?.[BOARD_SWITCH]), receivedAt: emailData.receivedAt, automated,
+      policy, sideEnabled: Boolean(board?.[BOARD_SWITCH]), receivedAt: emailData.receivedAt,
+      // A conversation reply is only ever automated in the narrow sense.
+      automaticMail: automated, automated,
       senderIsInternal: Boolean(internalUser), internalUserId: internalUser?.user_id as string | undefined,
     };
   };
@@ -74,6 +76,7 @@ export async function prepareConversationReplyReopen(
     const publishers = options.durableExecution?.eventPublishers;
     return { pastCutoff: false, apply: () => applyInboundReplyReopenTransition({
       tenantId, ticketId, statusId: target.status_id, updatedByUserId: facts.internalUserId,
+      acknowledgement: decision.acknowledgement,
       existingConnection: connection, eventPublisher: publishers?.comment ?? publishers?.ticket,
     }) } as const;
   };

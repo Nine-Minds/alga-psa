@@ -9,10 +9,8 @@
  */
 
 import type { Knex } from 'knex';
-import { v5 as uuidv5 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
-import { publishWorkflowEvent, type WorkflowActor } from '@alga-psa/event-bus/publishers';
-import { buildServiceRequestSubmittedPayload } from '@alga-psa/workflow-streams';
+import { publishServiceRequestSubmittedWorkflowEvent } from '@alga-psa/shared/lib/serviceRequests/submittedEvent';
 import { getServiceRequestExecutionProvider } from './providers/registry';
 import {
   ServiceRequestExecutionRetryLaterError,
@@ -21,8 +19,6 @@ import {
 import { publishServiceRequestSubmissionSearchEvent } from './searchEvents';
 import { recordServiceRequestSubmissionAudit } from './submissionAudit';
 import type { SubmitPortalServiceRequestResult } from './submissionService';
-
-const SERVICE_REQUEST_SUBMITTED_EVENT_NAMESPACE = '9e3f5b2a-7c4d-5e1a-8b9f-4a2c6d8e0f1b';
 
 /** How long one attempt holds a submission before the recovery sweep may take it over. */
 export const EXECUTION_LEASE_MS = 2 * 60_000;
@@ -55,83 +51,11 @@ export interface ExecutableSubmission {
   payload: Record<string, unknown>;
 }
 
-function resolveServiceRequestSubmissionWorkflowActor(input: {
-  submittedByUserId: string | null;
-  requesterUserId: string | null;
-  contactId: string | null;
-}): WorkflowActor {
-  if (input.submittedByUserId) {
-    return { actorType: 'USER', actorUserId: input.submittedByUserId };
-  }
-  if (input.requesterUserId) {
-    return { actorType: 'USER', actorUserId: input.requesterUserId };
-  }
-  if (input.contactId) {
-    return { actorType: 'CONTACT', actorContactId: input.contactId };
-  }
-  return { actorType: 'SYSTEM' };
-}
-
-async function publishServiceRequestSubmittedWorkflowEvent(
-  submission: ExecutableSubmission,
-  executionStatus: 'succeeded' | 'failed',
-  createdTicketId: string | null
-): Promise<void> {
-  const { tenant, submissionId, definition } = submission;
-  const idempotencyKey = `service_request_submitted:${submissionId}`;
-  const eventId = uuidv5(
-    JSON.stringify([tenant, idempotencyKey]),
-    SERVICE_REQUEST_SUBMITTED_EVENT_NAMESPACE,
-  );
-  const actor = resolveServiceRequestSubmissionWorkflowActor(submission);
-  const payload = buildServiceRequestSubmittedPayload({
-    submissionId,
-    definitionId: definition.definitionId,
-    definitionName: definition.title,
-    definitionVersionId: definition.versionId,
-    definitionVersionNumber: definition.versionNumber,
-    clientId: submission.clientId,
-    requester: {
-      contactId: submission.contactId,
-      userId: submission.requesterUserId,
-    },
-    submittedBy: {
-      userId: submission.submittedByUserId,
-    },
-    createdTicketId,
-    executionStatus,
-    answers: submission.payload,
-  });
-
-  try {
-    await publishWorkflowEvent(
-      {
-        eventType: 'SERVICE_REQUEST_SUBMITTED',
-        payload,
-        ctx: {
-          tenantId: tenant,
-          occurredAt: new Date().toISOString(),
-          actor,
-        },
-        idempotencyKey,
-      },
-      { eventId },
-    );
-  } catch (eventError) {
-    // Best-effort post-settlement publish: the submission outcome and its audit row are
-    // already committed, so a transient event-bus failure must not misreport the submission.
-    console.error(
-      `[service-request-submission] Failed to publish SERVICE_REQUEST_SUBMITTED for submission ${submissionId}:`,
-      eventError,
-    );
-  }
-}
-
 /** The search and workflow events that follow a committed outcome. Never throws. */
 export async function publishSettlementEvents(
   submission: ExecutableSubmission,
   outcome: {
-    executionStatus: 'succeeded' | 'failed';
+    executionStatus: 'succeeded' | 'failed' | 'awaiting_payment';
     createdTicketId?: string | null;
     workflowExecutionId?: string | null;
   }
@@ -146,7 +70,7 @@ export async function publishSettlementEvents(
       requesterUserId: submission.submittedByUserId ?? submission.requesterUserId ?? undefined,
       executionStatus: outcome.executionStatus,
       changedFields:
-        outcome.executionStatus === 'succeeded'
+        outcome.executionStatus !== 'failed'
           ? ['execution_status', 'created_ticket_id', 'workflow_execution_id', 'execution_error_summary']
           : [
               'execution_status',
@@ -156,6 +80,8 @@ export async function publishSettlementEvents(
             ],
     },
   );
+  // Not submitted in the workflow sense until it is paid for and fulfilled.
+  if (outcome.executionStatus === 'awaiting_payment') return;
   await publishServiceRequestSubmittedWorkflowEvent(
     submission,
     outcome.executionStatus,
@@ -212,6 +138,7 @@ export async function recordSubmissionExecutionOutcome(
   } & (
     | { executionStatus: 'succeeded' }
     | { executionStatus: 'failed'; errorSummary: string }
+    | { executionStatus: 'awaiting_payment'; nextCheckAt?: Date }
   )
 ): Promise<boolean> {
   return knex.transaction(async (trx) => {
@@ -225,19 +152,22 @@ export async function recordSubmissionExecutionOutcome(
         execution_status: args.executionStatus,
         execution_error_summary: args.executionStatus === 'failed' ? args.errorSummary : null,
         execution_lease_until: null,
-        execution_next_retry_at: null,
+        execution_next_retry_at:
+          args.executionStatus === 'awaiting_payment' ? args.nextCheckAt ?? trx.fn.now() : null,
         updated_at: trx.fn.now(),
       });
 
     await keepExecutionReferences(trx, tenant, args.submissionId, args);
     if (!settled) return false;
 
-    if (args.executionStatus === 'succeeded') {
-      await recordServiceRequestSubmissionAudit(trx, tenant, 'service_request_submission_execution_succeeded', {
+    if (args.executionStatus !== 'failed') {
+      await recordServiceRequestSubmissionAudit(trx, tenant, args.executionStatus === 'succeeded'
+        ? 'service_request_submission_execution_succeeded'
+        : 'service_request_submission_awaiting_payment', {
         submissionId: args.submissionId,
         userId: args.actorUserId,
         changedData: {
-          execution_status: 'succeeded',
+          execution_status: args.executionStatus,
           created_ticket_id: args.createdTicketId ?? null,
           workflow_execution_id: args.workflowExecutionId ?? null,
         },
@@ -369,7 +299,9 @@ export async function executeAndSettleSubmission(
     tenant,
     result.status === 'succeeded'
       ? { ...outcome, executionStatus: 'succeeded' }
-      : { ...outcome, executionStatus: 'failed', errorSummary: result.errorSummary ?? 'Execution failed.' }
+      : result.status === 'awaiting_payment'
+        ? { ...outcome, executionStatus: 'awaiting_payment', nextCheckAt: result.nextCheckAt }
+        : { ...outcome, executionStatus: 'failed', errorSummary: result.errorSummary ?? 'Execution failed.' }
   );
   if (!settled) {
     return readSettledSubmission(knex, tenant, submissionId);
@@ -386,6 +318,11 @@ export async function executeAndSettleSubmission(
     executionStatus: result.status,
     createdTicketId: result.createdTicketId,
     workflowExecutionId: result.workflowExecutionId,
-    ...(result.status === 'succeeded' ? { redirectUrl: result.redirectUrl } : {}),
+    ...(result.status !== 'failed'
+      ? {
+          redirectUrl: result.redirectUrl,
+          redirectUrlExpiresAt: result.redirectUrlExpiresAt,
+        }
+      : {}),
   };
 }
