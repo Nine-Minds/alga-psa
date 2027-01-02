@@ -9,6 +9,7 @@ import { RequestDateTime } from './RequestDateTime';
 import { ServiceRequestConversation } from './ServiceRequestConversation';
 import { ServiceRequestTicketLink } from '../../ServiceRequestTicketLink';
 import { getRequestStatusPresentation } from '../../submissionStatusPresentation';
+import { isRequestUpdatedAfterSubmission, resolveRequestLastUpdated } from '../../submissionLastUpdated';
 import { SubmissionAnswerList } from '../../../../../components/service-requests/SubmissionAnswerList';
 import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
 
@@ -55,7 +56,10 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
     : submission.execution_status === 'unpaid'
       ? t('submittedBanner.unpaidBody')
       : null;
-  const updatedAt = submission.ticket_updated_at ?? submission.submitted_at;
+  const updatedAt = resolveRequestLastUpdated(submission);
+  const showLastUpdated =
+    Boolean(updatedAt) &&
+    (Boolean(submission.created_ticket_id) || isRequestUpdatedAfterSubmission(updatedAt, submission.submitted_at));
   const canViewTicket = linkedTicket?.can_view_ticket_link === true && linkedTicket.ticket.ticket_id === submission.created_ticket_id;
   const unnamedAttachmentLabel = t('submissionDetail.unnamedAttachment');
   // Answers read back in the client's own language, the way the ticket this request created
@@ -88,7 +92,7 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
         {submission.requester_name && (
           <p className="text-sm">{t('submissionDetail.requester', { name: submission.requester_name })}</p>
         )}
-        {submission.created_ticket_id && updatedAt && (
+        {showLastUpdated && updatedAt && (
           <p className="text-sm">
             <RequestDateTime sentence="lastUpdated" value={updatedAt} unknownLabel={unknownLabel} />
           </p>

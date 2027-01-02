@@ -15,6 +15,7 @@ import type { SqlFragment } from './sql';
 export const SERVICE_REQUEST_SEARCH_TYPE = 'service_request_submission';
 
 export interface ServiceRequestSearchSource extends ServiceRequestAuthorizationRow {
+  definition_id?: string;
   source_updated_at: Date;
   request_name?: string | null;
   submitted_payload?: unknown;
@@ -32,12 +33,12 @@ export function serviceRequestSearchSource(knex: Knex, tenant: string, clientIds
 
 export function selectServiceRequestSearchContent(knex: Knex, query: Knex.QueryBuilder<ServiceRequestSearchSource>) {
   return query.select<ServiceRequestSearchSource[]>(
-    'submission.tenant', 'submission.submission_id', 'submission.client_id', 'submission.contact_id',
+    'submission.tenant', 'submission.submission_id', 'submission.definition_id', 'submission.client_id', 'submission.contact_id',
     'submission.updated_at', 'submission.created_at',
     'submission.submitted_by_user_id', 'submission.requester_user_id',
     'submission.request_name', 'submission.submitted_payload',
     knex.raw(`${sourceUpdatedAt} AS source_updated_at`),
-    knex.raw("'/msp/service-requests/' || submission.submission_id::text AS url"),
+    knex.raw("'/msp/service-requests/' || submission.definition_id::text || '?submissionId=' || submission.submission_id::text AS url"),
   );
 }
 

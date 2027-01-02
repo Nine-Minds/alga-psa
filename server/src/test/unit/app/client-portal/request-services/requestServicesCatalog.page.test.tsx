@@ -169,7 +169,9 @@ describe('/client-portal/request-services catalog', () => {
         })
       );
 
-      expect(screen.getByText('Access Request, submitted formatted:2026-09-02T12:00:00.000Z')).toBeInTheDocument();
+      expect(screen.getByText(/Access Request, submitted/)).toBeInTheDocument();
+      // Date formatting runs on the client in the viewer's timezone, not via server DB preference lookup.
+      expect(getDateFormatPreferenceMock).not.toHaveBeenCalled();
       const link = screen.getByRole('link', { name: '#100150' });
       expect(link).toHaveAttribute('href', '/client-portal/tickets/ticket-guid-1');
       expect(screen.queryByText(/submission-guid-1/)).not.toBeInTheDocument();

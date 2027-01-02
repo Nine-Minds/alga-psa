@@ -53,6 +53,7 @@ export interface ServiceRequestClientSubmissionListRow extends ServiceRequestCli
   request_name?: string;
   execution_status?: ServiceRequestSubmissionExecutionStatus;
   submitted_at?: Date | string;
+  updated_at?: Date | string | null;
   /** Null when no ticket was created, omitted when the reference is redacted. */
   created_ticket_id?: string | null;
   /** Display number of the linked ticket (joined from tickets table). */
@@ -78,6 +79,7 @@ export interface ServiceRequestClientSubmissionDetail extends ServiceRequestClie
   /** Display number of the linked ticket (joined from tickets table). */
   ticket_number?: string | null;
   submitted_at?: Date | string;
+  updated_at?: Date | string | null;
   form_schema_snapshot?: Record<string, unknown>;
   /** Live display labels for lookup answers, keyed by field key; the payload itself holds ids. */
   lookup_labels?: Record<string, string>;
@@ -289,6 +291,8 @@ export async function getServiceRequestSubmissionDetailForDefinition(
   definitionId: string,
   submissionId: string
 ): Promise<ServiceRequestAdminDefinitionSubmissionDetail | null> {
+  if (!UUID_PATTERN.test(submissionId)) return null;
+
   const db = tenantDb(knex, tenant);
   const query = db.table('service_request_submissions as submission');
   db.tenantJoin(query, 'users as requester', 'requester.user_id', 'submission.requester_user_id', {
@@ -330,6 +334,7 @@ export async function getServiceRequestSubmissionDetailForDefinition(
       'submission.created_ticket_id',
       'submission.workflow_execution_id',
       'submission.created_at as submitted_at',
+      'submission.updated_at',
       'version.form_schema_snapshot',
       'client.client_name as client_name',
       'contact.full_name as contact_name',
@@ -428,6 +433,7 @@ export async function listClientServiceRequestSubmissions(
       'submission.request_name',
       'submission.execution_status',
       'submission.created_at as submitted_at',
+      'submission.updated_at',
       ...linkedTicketColumns,
       'submission.client_id',
       'submission.contact_id',
@@ -573,7 +579,7 @@ export async function getClientServiceRequestSubmissionDetail(
   query.where({
     'submission.submission_id': submissionId,
   });
-  type DetailRow = ServiceRequestAuthorizationRow & Pick<ServiceRequestClientSubmissionDetail, 'execution_status' | 'submitted_at'> & {
+  type DetailRow = ServiceRequestAuthorizationRow & Pick<ServiceRequestClientSubmissionDetail, 'execution_status' | 'submitted_at' | 'updated_at'> & {
     audit_actor_name?: boolean;
     audit_events?: boolean;
     lookup_labels?: boolean;
@@ -599,6 +605,7 @@ export async function getClientServiceRequestSubmissionDetail(
       'requester.first_name as requester_first_name',
       'requester.last_name as requester_last_name',
       'submission.created_at as submitted_at',
+      'submission.updated_at',
       'version.form_schema_snapshot',
     ],
     limit: 1,

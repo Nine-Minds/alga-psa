@@ -29,7 +29,7 @@ import {
   type ApplianceLicenseTier,
   type ApplianceLicenseTransport,
 } from '../actions/applianceLicenseActions';
-import { checkLicenseOrderPayment, nextCheckAfterExpiry } from '../licensing/licenseOrderPayment';
+import { checkLicenseOrderPayment, nextCheckForOpenCheckout } from '../licensing/licenseOrderPayment';
 
 interface WorkflowExecutionConfig {
   workflowId?: string;
@@ -416,7 +416,7 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
       const seats = Number.parseInt(String(context.payload.seats ?? ''), 10);
       const transport = String(context.payload.transport ?? '') as ApplianceLicenseTransport;
 
-      const { checkoutUrl, checkoutSessionId, expiresAt } = await createApplianceLicenseCheckout({
+      const { checkoutUrl, checkoutSessionId, createdAt, expiresAt } = await createApplianceLicenseCheckout({
         knex: context.knex,
         tenant: context.tenant,
         submissionId: context.submissionId,
@@ -431,7 +431,9 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
         status: 'awaiting_payment',
         workflowExecutionId: `stripe_session_${checkoutSessionId}`,
         redirectUrl: checkoutUrl,
-        nextCheckAt: nextCheckAfterExpiry(expiresAt),
+        nextCheckAt: nextCheckForOpenCheckout(expiresAt, {
+          createdAt: createdAt ?? Math.floor(Date.now() / 1000),
+        }),
       };
     } catch (error) {
       return {

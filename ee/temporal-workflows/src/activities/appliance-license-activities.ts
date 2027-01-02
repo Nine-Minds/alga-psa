@@ -144,6 +144,7 @@ export async function upsertLicenseContract(
       .update({
         end_date: endDate,
         renewal_mode: renewalMode,
+        use_tenant_renewal_defaults: false,
         is_active: true,
         updated_at: knex.fn.now(),
       });
@@ -179,6 +180,7 @@ export async function upsertLicenseContract(
     end_date: endDate,
     is_active: true,
     renewal_mode: renewalMode,
+    use_tenant_renewal_defaults: false,
     renewal_term_months: isAirgap ? 12 : 1,
     created_at: knex.fn.now(),
     updated_at: knex.fn.now(),

@@ -1071,6 +1071,7 @@ describe('search entity indexers', () => {
   it('T048 service-request-submission indexer flattens payload and excludes secrets', async () => {
     const { knex } = createFirstRowKnex({
       submission_id: 'submission-1',
+      definition_id: 'definition-1',
       client_id: 'client-1',
       request_name: 'New firewall request',
       submitted_payload: {
@@ -1092,7 +1093,7 @@ describe('search entity indexers', () => {
       objectId: 'submission-1',
       title: 'New firewall request',
       body: 'Need managed firewall Ada Lovelace',
-      url: '/msp/service-requests/submission-1',
+      url: '/msp/service-requests/definition-1?submissionId=submission-1',
       acl: {
         requiredPermission: 'service_request:read',
         clientScopeId: 'client-1',
@@ -1101,9 +1102,41 @@ describe('search entity indexers', () => {
     expect(doc?.body).not.toContain('do-not-index');
   });
 
+  it('service-request-submission indexer loadBatch emits definition editor deep-link URLs', async () => {
+    const rows = [
+      {
+        submission_id: 'submission-1',
+        definition_id: 'definition-1',
+        client_id: 'client-1',
+        request_name: 'New firewall request',
+        submitted_payload: { summary: 'Need managed firewall' },
+        updated_at: '2026-05-13T10:00:00.000Z',
+      },
+    ];
+    const query: Record<string, unknown> = {};
+    query.where = vi.fn(() => query);
+    query.andWhere = vi.fn(() => query);
+    query.select = vi.fn(() => query);
+    query.orderBy = vi.fn(() => query);
+    query.limit = vi.fn(() => query);
+    query.then = (resolve: (value: unknown) => void) => Promise.resolve(rows).then(resolve);
+    const knex = vi.fn(() => query);
+
+    const docs = await serviceRequestSubmissionIndexer.loadBatch(
+      knex as never,
+      '11111111-1111-4111-8111-111111111111',
+      null,
+      50,
+    );
+
+    expect(docs).toHaveLength(1);
+    expect(docs[0]?.url).toBe('/msp/service-requests/definition-1?submissionId=submission-1');
+  });
+
   it('T182 service-request-submission indexer excludes password payload values', async () => {
     const { knex } = createFirstRowKnex({
       submission_id: 'submission-secret',
+      definition_id: 'definition-1',
       client_id: 'client-1',
       request_name: 'Credentialed onboarding request',
       submitted_payload: {

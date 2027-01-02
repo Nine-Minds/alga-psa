@@ -13,6 +13,7 @@ import type { ServiceRequestSubmissionAuditOperation } from '@alga-psa/shared/li
 import { publishServiceRequestSubmissionSearchEvent } from '@alga-psa/shared/lib/serviceRequests/submissionSearchEvents';
 import { transitionSubmission } from '@alga-psa/shared/lib/serviceRequests/transitionSubmission';
 import { retrieveLicenseCheckout, type LicenseCheckoutState } from '../src/lib/licensing/licenseCheckout';
+import { nextCheckForOpenCheckout } from '../src/lib/licensing/licenseOrderPayment';
 import { recordLicenseOrderIssued } from '../../temporal-workflows/src/db/license-order-operations';
 
 export const CORRECTION_NAME = 'reconcile-license-orders';
@@ -71,13 +72,15 @@ async function readCheckout(
       };
     }
     // Still payable, or not yet confirmed: the sweep takes it from here.
-    const expiresAt = state === 'open' && session.expires_at ? session.expires_at * 1000 : 0;
+    const nextCheckAt = state === 'open'
+      ? nextCheckForOpenCheckout(session.expires_at, { createdAt: session.created })
+      : new Date();
     return {
       stripeState: state,
       correction: {
         to: 'awaiting_payment',
         operation: 'service_request_submission_awaiting_payment',
-        nextCheckAt: new Date(Math.max(expiresAt, Date.now())),
+        nextCheckAt,
       },
     };
   } catch (error) {
@@ -168,4 +171,36 @@ export async function reconcileLicenseOrders(input: {
     }
   }
   return findings;
+}
+
+export interface ReconciliationSummary {
+  wrongState: number;
+  unreadable: number;
+  corrected: number;
+}
+
+export function summarizeReconciliationFindings(
+  findings: readonly LicenseOrderFinding[]
+): ReconciliationSummary {
+  let wrongState = 0;
+  let unreadable = 0;
+  let corrected = 0;
+  for (const finding of findings) {
+    if (finding.correctTo !== null) wrongState += 1;
+    if (finding.stripeState === 'unreadable') unreadable += 1;
+    if (finding.applied) corrected += 1;
+  }
+  return { wrongState, unreadable, corrected };
+}
+
+export function formatReconciliationSummary(
+  findings: readonly LicenseOrderFinding[],
+  apply: boolean
+): string[] {
+  const { wrongState, unreadable, corrected } = summarizeReconciliationFindings(findings);
+  const mode = apply ? 'APPLY' : 'REPORT ONLY';
+  const headline = unreadable > 0
+    ? `${mode}: ${wrongState} license order(s) in the wrong state; ${unreadable} unreadable (could not read checkout from Stripe, skipped)`
+    : `${mode}: ${wrongState} license order(s) in the wrong state`;
+  return apply ? [headline, `Corrected: ${corrected}`] : [headline];
 }

@@ -13,6 +13,12 @@ import { retrieveLicenseCheckout } from './licenseCheckout';
 const MINUTE = 60_000;
 /** Stripe marks a session expired a little after its deadline. */
 const EXPIRY_GRACE_MS = 5 * MINUTE;
+const OPEN_CHECK_EARLY_MS = 5 * MINUTE;
+const OPEN_CHECK_MID_MS = 15 * MINUTE;
+const OPEN_CHECK_LATE_MS = 60 * MINUTE;
+const OPEN_EARLY_WINDOW_MS = 30 * MINUTE;
+const OPEN_MID_WINDOW_MS = 120 * MINUTE;
+const DEFAULT_EXPIRY_MS = 24 * 60 * MINUTE;
 const RETRY_UNREACHABLE_MS = 15 * MINUTE;
 const RETRY_PROCESSING_MS = 60 * MINUTE;
 const RETRY_ISSUING_MS = 10 * MINUTE;
@@ -25,10 +31,36 @@ function checkAgainIn(ms: number): ServiceRequestAwaitingPaymentOutcome {
   return { status: 'awaiting_payment', nextCheckAt: new Date(Date.now() + ms) };
 }
 
-/** When a checkout that is still open should be looked at again. */
-export function nextCheckAfterExpiry(expiresAt: number | null | undefined): Date {
-  const expiry = expiresAt ? expiresAt * 1000 : Date.now() + 24 * 60 * MINUTE;
-  return new Date(Math.max(expiry + EXPIRY_GRACE_MS, Date.now() + RETRY_UNREACHABLE_MS));
+/**
+ * When a checkout that is still open should be looked at again.
+ * Steps from 5m (< 30m old) -> 15m (< 2h) -> 60m (>= 2h), capped at expiry + 5m,
+ * with a 15m floor once past expiry + 5m so Stripe lag never causes tight loops.
+ */
+export function nextCheckForOpenCheckout(
+  expiresAt: number | null | undefined,
+  options?: { createdAt?: number | null; nowMs?: number }
+): Date {
+  const nowMs = options?.nowMs ?? Date.now();
+  const expiryMs = expiresAt ? expiresAt * 1000 : nowMs + DEFAULT_EXPIRY_MS;
+  const expiryCheck = expiryMs + EXPIRY_GRACE_MS;
+
+  if (nowMs >= expiryCheck) {
+    return new Date(nowMs + RETRY_UNREACHABLE_MS);
+  }
+
+  let stepMs = OPEN_CHECK_MID_MS;
+  if (typeof options?.createdAt === 'number' && Number.isFinite(options.createdAt)) {
+    const ageMs = Math.max(0, nowMs - options.createdAt * 1000);
+    if (ageMs < OPEN_EARLY_WINDOW_MS) {
+      stepMs = OPEN_CHECK_EARLY_MS;
+    } else if (ageMs < OPEN_MID_WINDOW_MS) {
+      stepMs = OPEN_CHECK_MID_MS;
+    } else {
+      stepMs = OPEN_CHECK_LATE_MS;
+    }
+  }
+
+  return new Date(Math.min(nowMs + stepMs, expiryCheck));
 }
 
 export async function checkLicenseOrderPayment(input: {
@@ -48,7 +80,10 @@ export async function checkLicenseOrderPayment(input: {
 
     if (checkout === 'expired' || checkout === 'payment_failed') return { status: 'unpaid' };
     if (checkout === 'open') {
-      return { status: 'awaiting_payment', nextCheckAt: nextCheckAfterExpiry(session.expires_at) };
+      return {
+        status: 'awaiting_payment',
+        nextCheckAt: nextCheckForOpenCheckout(session.expires_at, { createdAt: session.created }),
+      };
     }
     // Not confirmed yet: leave the order waiting and look again later.
     if (checkout === 'processing') return checkAgainIn(RETRY_PROCESSING_MS);

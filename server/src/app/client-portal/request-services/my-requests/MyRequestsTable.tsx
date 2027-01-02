@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { ServiceRequestTicketLink } from '../ServiceRequestTicketLink';
 import { getRequestStatusPresentation, type ServiceRequestStatusLabels } from '../submissionStatusPresentation';
+import { resolveRequestLastUpdated } from '../submissionLastUpdated';
 import type { ServiceRequestSubmissionExecutionStatus } from '@alga-psa/shared/lib/serviceRequests/executionStatus';
 import { useRequestDateTime } from './useRequestDateTime';
 
@@ -15,6 +16,7 @@ export interface MyRequestsTableRow {
   request_name?: string;
   execution_status?: ServiceRequestSubmissionExecutionStatus;
   submitted_at?: string;
+  updated_at?: string | null;
   created_ticket_id?: string | null;
   ticket_number?: string | null;
   ticket_status_name?: string | null;
@@ -45,8 +47,11 @@ interface MyRequestsTableProps {
   labels: MyRequestsTableLabels;
 }
 
+const subscribeToNothing = () => () => {};
+
 export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
   const formatDateTime = useRequestDateTime();
+  const isClient = useSyncExternalStore(subscribeToNothing, () => true, () => false);
   const columns = useMemo<ColumnDefinition<MyRequestsTableRow>[]>(
     () => [
       {
@@ -60,7 +65,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
         dataIndex: 'submitted_at',
         kind: 'date',
         keep: 2,
-        render: (value) => typeof value === 'string' ? formatDateTime(value, labels.unknownDate) : null,
+        render: (value) => (isClient && typeof value === 'string' ? formatDateTime(value, labels.unknownDate) : null),
       },
       {
         title: labels.status,
@@ -79,7 +84,8 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
         kind: 'date',
         sortable: false,
         render: (_value, row) => {
-          const updatedAt = row.ticket_updated_at ?? row.submitted_at;
+          if (!isClient) return null;
+          const updatedAt = resolveRequestLastUpdated(row);
           return updatedAt ? formatDateTime(updatedAt, labels.unknownDate) : null;
         },
       },
@@ -120,7 +126,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
         ),
       },
     ],
-    [labels, formatDateTime]
+    [labels, formatDateTime, isClient]
   );
 
   return (
