@@ -105,10 +105,16 @@ export async function assignTicketToUser(
     await assertActorMayAssign(trx, tenant, user, [assigneeUserId]);
   }
 
+  const previousAssigneeId = ticket.assigned_to ?? null;
+  // Every check above still applies to a repeat; only the write is skipped.
+  if (previousAssigneeId === assigneeUserId) {
+    return { previousAssigneeId, assigneeId: assigneeUserId };
+  }
+
   await TicketModel.updateTicket(ticketId, {
     assigned_to: assigneeUserId,
     updated_by: user.user_id,
   }, tenant, trx, { actor: { actorType, userId: user.user_id }, source, details });
 
-  return { previousAssigneeId: ticket.assigned_to ?? null, assigneeId: assigneeUserId };
+  return { previousAssigneeId, assigneeId: assigneeUserId };
 }

@@ -31,8 +31,9 @@ vi.mock('@alga-psa/db', async importOriginal => {
 vi.mock('@alga-psa/auth', async importOriginal => {
   const real = await importOriginal<typeof import('@alga-psa/auth')>();
   const { runWithTenant } = await import('@alga-psa/db');
-  return { ...real, withAuth: (handler: any) => (...args: any[]) =>
-    runWithTenant(actor.user.tenant, () => handler(actor.user, { tenant: actor.user.tenant }, ...args)),
+  const wrap = (handler: any) => (...args: any[]) =>
+    runWithTenant(actor.user.tenant, () => handler(actor.user, { tenant: actor.user.tenant }, ...args));
+  return { ...real, withAuth: wrap, withOptionalAuth: wrap,
   getSession: async () => ({ user: { id: actor.user.user_id, tenant: actor.user.tenant, user_type: actor.user.user_type } }),
   getApiKeyUserOverride: () => null };
 });
@@ -142,6 +143,27 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     const after = await stored();
     expect(Number(after.credit_limit)).toBe(750);
     expect(after.payment_terms).toBe('net_15');
+  });
+
+  it('checks billing permission at the Quick View save boundary and preserves omitted values', async () => {
+    const { updateProjectClientQuickView } = await import('@alga-psa/projects/actions/projectActions');
+    const before = await stored();
+    actor.user = editor;
+    expect(isRefused(await updateProjectClientQuickView(clientId, {
+      client_name: 'Refused Quick View rename', billing_email: 'denied@bw.example',
+    }))).toBe(true);
+    expect(await stored()).toEqual(before);
+
+    const renamed = await updateProjectClientQuickView(clientId, { client_name: 'Quick View rename' });
+    expect(renamed).toMatchObject({ client_id: clientId, client_name: 'Quick View rename' });
+    expect(renamed).not.toMatchObject({ billing_email: before.billing_email });
+    expect(await stored()).toMatchObject({ client_name: 'Quick View rename', billing_email: before.billing_email });
+
+    actor.user = billingEditor;
+    const changed = await updateProjectClientQuickView(clientId, { billing_email: 'quick-view@bw.example' });
+    expect(changed).toMatchObject({ client_id: clientId, billing_email: 'quick-view@bw.example' });
+    expect(await stored()).toMatchObject({ billing_email: 'quick-view@bw.example', payment_terms: before.payment_terms });
+    await updateProjectClientQuickView(clientId, { billing_email: before.billing_email });
   });
 
   it('REST ClientService.update refuses a billing change without billing:update and allows it with', async () => {

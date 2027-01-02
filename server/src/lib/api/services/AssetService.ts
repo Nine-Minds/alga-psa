@@ -1,3 +1,4 @@
+import type { AuthorizationRecord } from '@alga-psa/authorization/kernel';
 /**
  * Asset API Service
  * Handles all asset-related database operations for the REST API
@@ -501,7 +502,11 @@ export class AssetService extends BaseService<any> {
     };
   }
 
-  async create(data: CreateAssetWithExtensionData, context: ServiceContext): Promise<any> {
+  async create(
+    data: CreateAssetWithExtensionData,
+    context: ServiceContext,
+    authorize?: (trx: Knex.Transaction, clientId: string) => Promise<void>,
+  ): Promise<any> {
     // LEVERAGE: friction rest-asset-write-path — converge REST writes with createAssetRecord/updateAssetRecord for shared history and workflow behavior.
     const { extension_data, attributes, asset_number_reservation_id: reservationId, ...assetData } = data;
     const knex = await this.getDbForContext(context);
@@ -547,11 +552,13 @@ export class AssetService extends BaseService<any> {
     // without the contact the caller asked for, and a failed extension write
     // must not leave a committed asset with no extension row.
     const asset = await withTransaction(knex, async (trx) => {
+      await authorize?.(trx, assetColumns.client_id);
       const identity = await prepareAssetIdentity(trx, {
         tenant: context.tenant,
         clientId: assetColumns.client_id,
         assetTag: assetColumns.asset_tag,
         reservationId,
+        authorizeReservation: authorize && (clientId => authorize(trx, clientId)),
       });
       const [created] = await scopedTable(trx, context.tenant, this.tableName)
         .insert({ ...assetRecord, ...identity })
@@ -588,7 +595,12 @@ export class AssetService extends BaseService<any> {
     return this.getWithDetails(asset.asset_id, context);
   }
 
-  async update(id: string, data: UpdateAssetData, context: ServiceContext): Promise<any> {
+  async update(
+    id: string,
+    data: UpdateAssetData,
+    context: ServiceContext,
+    authorize?: (trx: Knex.Transaction, current: AuthorizationRecord, proposed?: Partial<AuthorizationRecord>) => Promise<void>,
+  ): Promise<any> {
     // LEVERAGE: friction rest-asset-write-path — converge REST writes with createAssetRecord/updateAssetRecord for shared history and workflow behavior.
     const knex = await this.getDbForContext(context);
     const updateData: Record<string, unknown> = { ...data };
@@ -710,6 +722,11 @@ export class AssetService extends BaseService<any> {
     // committed without its FR-E5 group removal (or the other way round), and a
     // failed extension write left the rest of the same PUT committed.
     const after = await withTransaction(knex, async (trx) => {
+      if (authorize) {
+        const currentRecord = await this.loadAuthorizationRecord(trx, context.tenant, id, true);
+        if (!currentRecord) throw new NotFoundError('Asset not found');
+        await authorize(trx, currentRecord, data.client_id === undefined ? undefined : { clientId: data.client_id });
+      }
       if (Object.prototype.hasOwnProperty.call(updateData, 'asset_tag')) {
         const physicalTag = String(updateData.asset_tag ?? '');
         const normalizedTag = normalizeAssetTag(physicalTag);

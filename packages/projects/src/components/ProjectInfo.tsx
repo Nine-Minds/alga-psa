@@ -128,7 +128,7 @@ export default function ProjectInfo({
       if (metricsResult.status === 'fulfilled') {
         const metrics = metricsResult.value;
         // The budget section renders only with a budget: a seat technician's metrics carry none (the keys are absent).
-        setProjectMetrics(metrics.budgetedHours === undefined ? null : {
+        setProjectMetrics(metrics.budgetedHours == null ? null : {
           taskCompletionPercentage: metrics.taskCompletionPercentage,
           hoursCompletionPercentage: metrics.hoursCompletionPercentage || 0,
           budgetedHours: metrics.budgetedHours || 0,

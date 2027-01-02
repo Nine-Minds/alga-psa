@@ -49,8 +49,12 @@ import {
   ASSET_RELATIONSHIP_SOURCE,
   ASSET_TICKETS_RESPONSE_SOURCE,
 } from '@alga-psa/authorization/recordProjectionDescriptors';
-import { resolveAssetAuthorizationRecords } from '@alga-psa/assets/lib/assetReadAuthorization';
+import { authorizeAssetCreate, authorizeAssetTransition, resolveAssetAuthorizationRecords, resolveAuthorizationSubjectForUser } from '@alga-psa/assets/lib/assetReadAuthorization';
 import { buildProjectedPage } from '@alga-psa/authorization/pagination';
+import { getAuthorizationKernel } from 'server/src/lib/authorization/kernel';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
+import { NotFoundError } from '../middleware/apiErrors';
+import type { Knex } from 'knex';
 import type { AuthorizationRecord } from '@alga-psa/authorization/kernel/contracts';
 
 type AssetAction = { resource: 'asset' | 'ticket' | 'document'; action: 'read' | 'create' | 'update' | 'delete' };
@@ -122,18 +126,19 @@ export class ApiAssetController {
     context: ApiContext,
     assetId: string,
     action: 'read' | 'update' | 'delete',
-    proposedChanges?: AuthorizationRecord,
   ): Promise<NextResponse | null> {
     const record = await this.resolveAuthorizationRecord(context, assetId);
     if (!record) return createErrorResponse('Asset not found', 404, 'NOT_FOUND');
-    // A transition must be allowed at both ends. Retain relationships when
-    // projecting changes so ownership/team rules still apply to the destination.
-    const records = proposedChanges ? [record, { ...record, ...proposedChanges }] : [record];
-    for (const recordContext of records) {
-      const denied = await this.authorizeRecordContext(context, action, recordContext);
-      if (denied) return denied;
-    }
-    return null;
+    return this.authorizeRecordContext(context, action, record);
+  }
+
+  private async assetAuthorizationContext(knex: Knex, context: ApiContext) {
+    const requestCache = new RequestLocalAuthorizationCache();
+    return {
+      subject: await resolveAuthorizationSubjectForUser(knex, context.tenant, context.user!, context.apiKeyId, requestCache),
+      authorizationKernel: await getAuthorizationKernel(),
+      requestCache,
+    };
   }
 
   private async resolveAuthorizationRecord(
@@ -148,15 +153,15 @@ export class ApiAssetController {
     action: AssetAction['action'],
     recordContext: AuthorizationRecord,
   ): Promise<NextResponse | null> {
-    const allowed = await authorizeApiResource({
-      knex: await getConnection(context.tenant),
-      tenant: context.tenant,
-      user: context.user,
-      apiKeyId: context.apiKeyId,
-      resource: 'asset',
-      action,
-      recordContext,
-    });
+    const knex = await getConnection(context.tenant);
+    const authorization = await this.assetAuthorizationContext(knex, context);
+    const allowed = action === 'create'
+      ? await authorizeAssetCreate(knex, authorization, recordContext)
+      : action === 'read'
+        ? (await authorization.authorizationKernel.authorizeResource({
+          ...authorization, resource: { type: 'asset', action }, record: recordContext, knex,
+        })).allowed
+        : await authorizeAssetTransition(knex, authorization, { current: recordContext }, action);
     return allowed ? null : createErrorResponse('Asset not found', 404, 'NOT_FOUND');
   }
 
@@ -308,7 +313,10 @@ export class ApiAssetController {
 
     const recordDenied = await this.authorizeRecordContext(context, 'create', { clientId: validation.data.client_id });
     if (recordDenied) return recordDenied;
-    const asset = await this.assetService.create(validation.data, context);
+    const asset = await this.assetService.create(validation.data, context, async (trx, clientId) => {
+      const authorization = await this.assetAuthorizationContext(trx, context);
+      if (!await authorizeAssetCreate(trx, authorization, { clientId })) throw new NotFoundError('Asset not found');
+    });
 
     return createApiResponse({
       ...asset,
@@ -467,14 +475,11 @@ export class ApiAssetController {
     }
 
     const byId = new Map(uniqueIds.map((id, index) => [id, records[index]!]));
+    const authorization = await this.assetAuthorizationContext(knex, context);
     for (const { assetId, data } of updates) {
-      const current = byId.get(assetId)!;
-      // Check every transition before any single/bulk write. Read access cannot
-      // stand in for update scope, including at a proposed destination client.
-      const contexts = data.client_id === undefined ? [current] : [current, { ...current, clientId: data.client_id }];
-      for (const record of contexts) {
-        const denied = await this.authorizeRecordContext(context, 'update', record);
-        if (denied) return { denied, gates: new Map() };
+      const proposed = data.client_id === undefined ? undefined : { clientId: data.client_id };
+      if (!await authorizeAssetTransition(knex, authorization, { current: byId.get(assetId)!, proposed })) {
+        return { denied: createErrorResponse('Asset not found', 404, 'NOT_FOUND'), gates: new Map() };
       }
     }
 
@@ -515,7 +520,12 @@ export class ApiAssetController {
     if (authorization.denied) return { denied: authorization.denied, assets: [] };
 
     const updatedRows = await Promise.all(updates.map(({ assetId, data }) =>
-      this.assetService.update(assetId, data, context)));
+      this.assetService.update(assetId, data, context, async (trx, current, proposed) => {
+        const authorization = await this.assetAuthorizationContext(trx, context);
+        if (!await authorizeAssetTransition(trx, authorization, { current, proposed })) {
+          throw new NotFoundError('Asset not found');
+        }
+      })));
     if (updatedRows.some((row) => row === null)) {
       return { denied: createErrorResponse('Asset not found', 404, 'NOT_FOUND'), assets: [] };
     }

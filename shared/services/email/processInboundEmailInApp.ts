@@ -49,7 +49,7 @@ import { getTicketOneOffRecipients } from '../../lib/tickets/commentEmailRecipie
 import { evaluateInboundEmailRules } from './inboundEmailRules';
 import { normalizeRfc822MessageId, rfcMessageIdLookupForms } from './inboundEmailIdentity';
 import { withTenantAdminTransaction } from './tenantAdminTransaction';
-import { commitInboundConversationQuarantine, QUARANTINE_REASONS, surfaceInboundQuarantine, type QuarantineReason } from './inboundQuarantine';
+import { commitInboundConversationQuarantine, QUARANTINE_REASONS, surfaceInboundQuarantine, type InboundQuarantineHold, type QuarantineReason } from './inboundQuarantine';
 import {
   admitTicketConversationInbound,
   isTicketConversationReplyToken,
@@ -125,8 +125,8 @@ export interface ProcessInboundEmailInAppOptions {
   /** Legacy path: the caller can run an accepted conversation reply again for missing files. */
   mayRetryConversationFiles?: boolean;
   collectDiagnostics?: boolean;
-  /** Legacy Gmail loads raw MIME only when conversation admission needs a digest. */
-  loadSourceSha256?: () => Promise<string>;
+  /** Legacy Gmail downloads raw MIME only when conversation admission needs it. */
+  loadSourceMime?: () => Promise<Buffer>;
   /**
    * Durable pipeline execution. When present, all ticket/comment/watch-list/
    * reopen writes execute inside the provided transaction with the injected
@@ -1112,6 +1112,8 @@ async function processInboundEmail(
   const quarantined = async (params: {
     reason: QuarantineReason;
     conversationAdmission?: boolean;
+    /** Commits with a conversation-admission record; see InboundQuarantineHold. */
+    hold?: InboundQuarantineHold;
     ticketId?: string | null;
     matchedBy?: 'thread_headers' | 'reply_token' | null;
     /** Overrides the generic security log line for sites that already had a specific one. */
@@ -1138,7 +1140,7 @@ async function processInboundEmail(
       ticketId: params.ticketId ?? null,
     };
     if (params.conversationAdmission) {
-      await commitInboundConversationQuarantine(quarantine, durableExecution?.trx).catch(() => {
+      await commitInboundConversationQuarantine(quarantine, durableExecution?.trx, params.hold).catch(() => {
         throw new InboundRetryLaterError('could not record conversation quarantine');
       });
     } else {
@@ -1157,7 +1159,7 @@ async function processInboundEmail(
   });
   if (admission.outcome !== 'not_ours') {
     if (admission.outcome === 'quarantined') {
-      return quarantined({ reason: admission.reason, conversationAdmission: true });
+      return quarantined({ reason: admission.reason, conversationAdmission: true, hold: admission.hold });
     }
     // Durable execution imports through the artifact ledger after its commit.
     if (!durableExecution && await importConversationReplyFiles(

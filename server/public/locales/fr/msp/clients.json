@@ -1242,6 +1242,7 @@
     "thisClient": "client"
   },
   "clientQuickView": {
+    "saveRetry": "Impossible d’enregistrer les détails du client. Réessayez de les enregistrer.",
     "notFound": "Client introuvable",
     "loadError": "Échec du chargement des détails du client",
     "contactsLoadError": "Échec du chargement des contacts du client",
@@ -1962,6 +1963,7 @@
   },
   "clientDrawer": {
     "loadFailed": "Échec du chargement des détails du client.",
+    "permissionDenied": "Vous n’avez pas l’autorisation d’afficher ce client.",
     "loading": "Chargement...",
     "notFound": "Client introuvable."
   },

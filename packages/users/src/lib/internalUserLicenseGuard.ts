@@ -18,7 +18,7 @@ export type InternalUserLicenseLimitResult =
       coManaged?: boolean;
       /** Admitted against a seat arrangement's allocation: the MSP's licensed seat limit was not consulted. */
       seatTechnician?: boolean;
-      invitation?: { invitation_id: string; role_id: string; email: string };
+      invitation?: { invitation_id: string; role_id: string; email: string; email_normalized: string; initialAdministrator: boolean };
     }
   | { ok: false; code: InternalUserLicenseLimitCode; error: string };
 

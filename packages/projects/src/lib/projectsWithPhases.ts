@@ -5,7 +5,9 @@ import type { IProject, IUser, IUserWithRoles, ProjectPhaseStatus, ProjectWithPh
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { createProjectReadAuthorizer } from './projectReadAuthorization';
-import { authorizeAndProjectProjectRecords, isProjectChildFieldRedacted, isWholeProjectRedacted, projectRecord, type ProjectReadDecision } from './projectReadProjection';
+import { authorizeAndProjectProjectRecords, isProjectChildFieldRedacted } from './projectReadProjection';
+import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
+import { projectReadProjection } from './projectListProjection';
 import { tenantScopedTable } from './tenantScopedTable';
 
 // Plain (non-'use server') helpers behind the project read actions. They are not server actions
@@ -96,7 +98,21 @@ export async function loadProjectsWithPhases(
 
   return await withTransaction(knex, async (trx: Knex.Transaction) => {
     const db = tenantDb(trx, tenant);
-    const statusMappingsQuery = tenantScopedTable(trx, 'project_status_mappings as psm', tenant);
+    const projectRows: IProject[] = await tenantScopedTable(trx, 'projects', tenant)
+      .select('project_id', 'project_name', 'is_inactive', 'client_id', 'assigned_to')
+      .orderBy('project_name');
+    const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user);
+    const projectDecisions = await Promise.all(projectRows.map((project) => authorizeProjectRead(project)));
+    const authorizedProjects = projectRows.flatMap((project, index) => {
+      const decision = projectDecisions[index];
+      const projected = decision.allowed ? projectReadProjection(project, decision.redactedFields) : null;
+      return projected ? [{ project: projected, decision }] : [];
+    });
+    const projectIds = authorizedProjects.map(({ project }) => project.project_id);
+    if (projectIds.length === 0) return [];
+
+    const statusMappingsQuery = tenantScopedTable(trx, 'project_status_mappings as psm', tenant)
+      .whereIn('psm.project_id', projectIds);
     db.tenantJoin(statusMappingsQuery, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });
     db.tenantJoin(statusMappingsQuery, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
     statusMappingsQuery
@@ -110,14 +126,11 @@ export async function loadProjectsWithPhases(
       )
       .orderBy('psm.display_order');
 
-    const [projects, phases, statusMappings] = await Promise.all([
-      tenantScopedTable(trx, 'projects', tenant)
-        .select('project_id', 'project_name', 'is_inactive', 'client_id', 'assigned_to')
-        .orderBy('project_name'),
+    const [phases, statusMappings] = await Promise.all([
       tenantScopedTable(trx, 'project_phases', tenant)
         .select('phase_id', 'project_id', 'phase_name', 'wbs_code')
+        .whereIn('project_id', projectIds)
         .orderBy('wbs_code'),
-      // Fetch all project status mappings with resolved names
       statusMappingsQuery,
     ]);
 
@@ -153,36 +166,24 @@ export async function loadProjectsWithPhases(
       phasesByProject.set(phase.project_id, list);
     }
 
-    const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);
-    const projectRows = projects as Array<Partial<IProject>>;
-    const projectDecisions = await Promise.all(projectRows.map((project) => authorizeProjectRead(project)));
-    const authorizedProjects = projectRows.flatMap((project, index) => {
-      const decision = projectDecisions[index];
-      return decision?.allowed && !isWholeProjectRedacted(decision.redactedFields ?? [])
-        ? [{ ...projectRecord(project, decision.redactedFields ?? []), __decision: decision }]
-        : [];
-    }) as Array<{
-      project_id: string;
-      project_name: string;
-      is_inactive: boolean;
-      __decision: ProjectReadDecision;
-    }>;
-
-    return authorizedProjects.map((p) => ({
-      project_id: p.project_id,
-      project_name: p.project_name ?? '',
-      is_inactive: p.is_inactive,
-      phases: (phasesByProject.get(p.project_id) || []).flatMap((phase) => {
-        if (isProjectChildFieldRedacted(p.__decision.redactedFields, 'project_phases', 'phase_name')) return [];
+    return authorizedProjects.map(({ project, decision }) => ({
+      project_id: project.project_id,
+      project_name: project.project_name ?? '',
+      is_inactive: project.is_inactive,
+      phases: (phasesByProject.get(project.project_id) || []).flatMap((phase) => {
+        const projected = projectReadableRecord('phase', phase, decision.redactedFields);
+        if (!projected || isProjectChildFieldRedacted(decision.redactedFields, 'project_phases', 'phase_name')) return [];
         return [{
-          ...phase,
-          wbs_code: isProjectChildFieldRedacted(p.__decision.redactedFields, 'project_phases', 'wbs_code') ? '' : phase.wbs_code,
-          statuses: isProjectChildFieldRedacted(p.__decision.redactedFields, 'project_status_mappings', 'custom_name')
-            || isProjectChildFieldRedacted(p.__decision.redactedFields, 'statuses', 'name')
-            || isProjectChildFieldRedacted(p.__decision.redactedFields, 'standard_statuses', 'name')
+          ...projected,
+          phase_name: projected.phase_name ?? '',
+          wbs_code: isProjectChildFieldRedacted(decision.redactedFields, 'project_phases', 'wbs_code') ? '' : projected.wbs_code ?? '',
+          statuses: isProjectChildFieldRedacted(decision.redactedFields, 'project_status_mappings', 'project_status_mapping_id')
+            || isProjectChildFieldRedacted(decision.redactedFields, 'project_status_mappings', 'custom_name')
+            || isProjectChildFieldRedacted(decision.redactedFields, 'statuses', 'name')
+            || isProjectChildFieldRedacted(decision.redactedFields, 'standard_statuses', 'name')
             ? [] : phase.statuses.map((status) =>
-              isProjectChildFieldRedacted(p.__decision.redactedFields, 'statuses', 'is_closed')
-                || isProjectChildFieldRedacted(p.__decision.redactedFields, 'standard_statuses', 'is_closed')
+              isProjectChildFieldRedacted(decision.redactedFields, 'statuses', 'is_closed')
+                || isProjectChildFieldRedacted(decision.redactedFields, 'standard_statuses', 'is_closed')
                 ? { ...status, is_closed: false } : status
             ),
         }];

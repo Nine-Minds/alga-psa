@@ -13,7 +13,7 @@ import { ClientPicker, type PickerClientOption } from '@alga-psa/ui/components/C
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { getContactFormContext, type ContactFormContext } from '@alga-psa/clients/actions/contactFormContextActions';
 import { findContactByEmailAddress } from '@alga-psa/clients/actions/queryActions';
-import type { ContactLocationInput, ContactPhoneNumberInput, ContactWorkArrangement, CreateContactInput, IClient } from '@alga-psa/types';
+import type { ClientLocationView, ContactLocationInput, ContactPhoneNumberInput, ContactWorkArrangement, CreateContactInput, IClient } from '@alga-psa/types';
 import QuickAddClient from '../clients/QuickAddClient';
 import { IContact } from '@alga-psa/types';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -59,6 +59,7 @@ interface QuickAddContactProps {
   /** @deprecated No longer used: the client picker searches on the server. Callers may drop this prop. */
   clients?: IClient[];
   selectedClientId?: string | null;
+  loadClientLocations?: (clientId: string) => Promise<ClientLocationView[] | null>;
   /** Pre-resolved client rows (e.g. current client on detail page) so ClientPicker skips its `ids` lookup POST. */
   knownClients?: readonly PickerClientOption[];
   /** Seeds the first phone row (e.g. the caller ID of an unmatched incoming call). */
@@ -97,6 +98,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
   onClose,
   onContactAdded,
   selectedClientId = null,
+  loadClientLocations,
   knownClients,
   initialPhoneNumber = null,
 }) => {
@@ -887,6 +889,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                   onWorkArrangementChange={setWorkArrangement}
                   value={locationLinks}
                   onChange={setLocationLinks}
+                  loadLocations={loadClientLocations}
                   disabled={isSubmitting}
                 />
               )}

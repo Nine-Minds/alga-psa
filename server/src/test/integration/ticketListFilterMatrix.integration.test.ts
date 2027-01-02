@@ -1253,13 +1253,13 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
       await withClientOneRestriction([resource], async () => {
         const dashboard = await getInventoryDashboardData();
         if (!('ghost_week' in dashboard)) throw new Error(JSON.stringify(dashboard));
-        const closedFrom = new URL(dashboard.ghost_week.href!, 'http://inventory.test').searchParams.get('closedFrom');
+        const closedFrom = new URL(dashboard.ghost_week!.href!, 'http://inventory.test').searchParams.get('closedFrom');
         expect(closedFrom).toBeTruthy();
         const report = await getGhostUsageReport({ closedFrom });
         if (!('funnel' in report)) throw new Error(JSON.stringify(report));
-        expect(dashboard.ghost_week.count).toBe(1);
-        expect(dashboard.attention.find(item => item.kind === 'ghost_tech')?.href).toBe(dashboard.ghost_week.href);
-        expect(dashboard.unbilled.ghost.count).toBe(report.funnel.candidates);
+        expect(dashboard.ghost_week!.count).toBe(1);
+        expect(dashboard.attention.find(item => item.kind === 'ghost_tech')?.href).toBe(dashboard.ghost_week!.href);
+        expect(dashboard.unbilled!.ghost!.count).toBe(report.funnel.candidates);
         expect(report.funnel.candidates).toBe(1);
         expect((await drill(report.funnelLinks!.candidates!)).tickets.map(row => row.ticket_id)).toEqual([ids[0]]);
 
@@ -1267,9 +1267,8 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
         expect(await getGhostUsageReport({ closedFrom })).toHaveProperty('permissionError');
         const denied = await getInventoryDashboardData();
         if (!('ghost_week' in denied)) throw new Error(JSON.stringify(denied));
-        expect(denied.ghost_week).toMatchObject({ count: 0, est_total: null, techs: [] });
-        expect(denied.ghost_week.href).toBeUndefined();
-        expect(denied.unbilled.ghost).toEqual({ count: 0, amount: null });
+        expect(denied.ghost_week).toBeNull();
+        expect(denied.unbilled!.ghost).toBeNull();
         expect(denied.attention.some(item => item.kind === 'ghost_tech')).toBe(false);
       });
     } finally {

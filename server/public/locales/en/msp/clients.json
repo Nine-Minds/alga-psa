@@ -1242,6 +1242,7 @@
     "thisClient": "client"
   },
   "clientQuickView": {
+    "saveRetry": "Could not save client details. Try saving again.",
     "notFound": "Client not found",
     "loadError": "Failed to load client details",
     "contactsLoadError": "Failed to load client contacts",
@@ -2014,6 +2015,7 @@
   },
   "clientDrawer": {
     "loadFailed": "Failed to load client details.",
+    "permissionDenied": "You do not have permission to view this client.",
     "loading": "Loading...",
     "notFound": "Client not found."
   },

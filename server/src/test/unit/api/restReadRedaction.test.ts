@@ -113,7 +113,8 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
           select: async () => name === 'documents'
             ? documentIds.map((document_id) => ({ document_id }))
             : name === 'statuses' ? state.statuses : state.clients,
-          first: async () => null,
+          forUpdate: () => chain,
+          first: async () => name === 'tickets' ? state.tickets[0] ?? null : null,
         };
         return chain;
       },
@@ -180,7 +181,17 @@ vi.mock('@alga-psa/tickets/actions/externalLinks/externalLinkActions', () => ({
   removeExternalLink: vi.fn(),
   updateExternalLink: vi.fn(),
 }));
-vi.mock('@alga-psa/assets/lib/assetReadAuthorization', () => ({
+vi.mock('@alga-psa/assets/lib/assetReadAuthorization', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/assets/lib/assetReadAuthorization')>(),
+  resolveAuthorizationSubjectForUser: async (
+    knex: Parameters<typeof import('@alga-psa/authorization/subject').resolveAuthorizationSubject>[0],
+    tenant: string,
+    user: Parameters<typeof import('@alga-psa/authorization/subject').resolveAuthorizationSubject>[1]['user'],
+    apiKeyId?: string,
+  ) => {
+    const { resolveAuthorizationSubject } = await import('@alga-psa/authorization/subject');
+    return resolveAuthorizationSubject(knex, { tenant, user, apiKeyId });
+  },
   resolveAssetAuthorizationRecords: vi.fn(async (_knex: unknown, _tenant: string, rows: { asset_id: string }[]) =>
     new Map(rows.map((row) => [row.asset_id, state.assetAuthorizationRecords.get(row.asset_id) ?? { id: row.asset_id }]))),
 }));
@@ -2773,13 +2784,19 @@ describe('ticket mutation response projection boundaries', () => {
 
   it('projects joined material values and suppresses a hidden created material', async () => {
     const c = new ApiTicketController();
-    (c as any).ticketService.addTicketMaterial = vi.fn(async () => ({
-      ticket_material_id: P2,
-      ticket_id: P1,
-      service_id: P3,
-      service_name: 'Private product',
-      rate: 4938,
-    }));
+    // The service runs the controller's record authorization inside its insert transaction.
+    (c as any).ticketService.addTicketMaterial = vi.fn(
+      async (_id: string, _data: unknown, _context: unknown, authorize: (trx: unknown) => Promise<void>) => {
+        await authorize({});
+        return {
+          ticket_material_id: P2,
+          ticket_id: P1,
+          service_id: P3,
+          service_name: 'Private product',
+          rate: 4938,
+        };
+      }
+    );
     const invoke = () =>
       c.addMaterial()(
         ticketMutationRequest('/materials', { service_id: P3, quantity: 1, rate: 4938, currency_code: 'USD' })
