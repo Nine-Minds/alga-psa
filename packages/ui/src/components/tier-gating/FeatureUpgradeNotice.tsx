@@ -34,7 +34,7 @@ export function FeatureUpgradeNotice({
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[400px] p-empty text-center">
-      <div className="rounded-full bg-muted p-tile mb-block">
+      <div className="rounded-full bg-muted p-field mb-block">
         <Lock className="w-8 h-8 text-muted-foreground" />
       </div>
 

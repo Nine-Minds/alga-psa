@@ -99,7 +99,7 @@ export default function TimeUtilizationView({ range, onWindowLoaded }: { range: 
                 <p className="p-card text-sm text-[rgb(var(--color-text-500))]">{emptyText}</p>
               ) : (
                 report.byUser.map((user) => (
-                  <div key={user.userId} className="grid gap-2 p-card text-sm md:grid-cols-[1fr_110px_110px_80px]">
+                  <div key={user.userId} className="grid gap-toolbar p-card text-sm md:grid-cols-[1fr_110px_110px_80px]">
                     <span className="font-medium text-[rgb(var(--color-text-900))]">{reportPersonName(user, t)}</span>
                     <span className="text-[rgb(var(--color-text-700))]">{formatHours(user.totalHours)}</span>
                     <span className="text-[rgb(var(--color-text-700))]">{formatHours(user.billableHours)}</span>
@@ -111,7 +111,14 @@ export default function TimeUtilizationView({ range, onWindowLoaded }: { range: 
           </div>
           <div className="space-y-block">
             <BucketList title={t('reportsPage.sections.billableHoursByService', { defaultValue: 'Billable hours by service' })} buckets={serviceBuckets} emptyText={emptyText} />
-            <BucketList title={t('reportsPage.sections.entriesByWorkType', { defaultValue: 'Entries by work type' })} buckets={byWorkType} emptyText={emptyText} />
+            <BucketList
+              title={t('reportsPage.sections.entriesByWorkType', { defaultValue: 'Entries by work type' })}
+              buckets={byWorkType}
+              emptyText={emptyText}
+              description={byWorkType.some(bucket => bucket.href) ? t('reportsPage.sections.ticketEntriesDrillDown', {
+                defaultValue: 'The Ticket count shows time entries. Open it to see each readable ticket once.',
+              }) : undefined}
+            />
           </div>
         </div>
       </div>

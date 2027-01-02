@@ -915,6 +915,26 @@
     "reviewing": "Kontrollerar påverkan…",
     "confirmSave": "Bekräfta och spara",
     "reviewChanges": "Granska ändringar",
+    "financialImpact": {
+      "unavailable": "Ej tillgängligt",
+      "affected": "Berörda rader som följer kundens cykel",
+      "contractCadence": "Oförändrade rader som följer avtalets cykel",
+      "clientCadenceUnchanged": "Oförändrade rader som följer kundens cykel",
+      "basis": "Varje återkommande avgift debiteras en gång per tjänsteperiod. Beräkningarna är före skatt och fakturajusteringar.",
+      "line": "Avtalsrad",
+      "current": "Nuvarande",
+      "proposed": "Föreslagen",
+      "perPeriod": "{{amount}} per hel period",
+      "perMonth": "{{amount}} effektivt per månad",
+      "unnamedLine": "Namnlös rad",
+      "block": "{{hours}} timmar per tjänsteperiod",
+      "rollover_one": "Oanvända timmar kan användas under ytterligare {{count}} tjänsteperiod. Frekvensen för den perioden ändras från {{from}} till {{to}}.",
+      "rollover_other": "Oanvända timmar kan användas under ytterligare {{count}} tjänsteperioder. Frekvensen för de perioderna ändras från {{from}} till {{to}}.",
+      "decrease": "{{amount}} mindre per månad",
+      "increase": "{{amount}} mer per månad",
+      "transition": "Delperiod ({{start}} till {{end}}, exklusive slutdatum) · {{amount}}",
+      "acknowledge": "Jag förstår att ändringen kan påverka återkommande avgifter."
+    },
     "profileCycles": {
       "default": "Standardfaktureringsprofilen faktureras enligt sin egen cykel ({{cycle}}). Det här schemat gäller faktureringsprofiler utan egen cykel.",
       "separate": "Debiteringar på fakturan för faktureringsprofilen ”{{name}}” följer den profilens cykel ({{cycle}}).",
@@ -1217,6 +1237,7 @@
     "thisClient": "kunden"
   },
   "clientQuickView": {
+    "saveRetry": "Det gick inte att spara kunduppgifterna. Försök spara igen.",
     "notFound": "Kunden hittades inte",
     "loadError": "Det gick inte att läsa in kunduppgifterna",
     "contactsLoadError": "Det gick inte att läsa in kundens kontakter",
@@ -1980,6 +2001,7 @@
   },
   "clientDrawer": {
     "loadFailed": "Det gick inte att läsa in kunduppgifterna.",
+    "permissionDenied": "Du har inte behörighet att visa den här kunden.",
     "loading": "Läser in…",
     "notFound": "Kunden hittades inte."
   },
@@ -2293,7 +2315,20 @@
       "invalidData": "Ogiltiga kunddata har angetts. Kontrollera alla fält och försök igen.",
       "missingField": "Ett obligatoriskt kundfält saknas.",
       "missingFieldNamed": "Ett obligatoriskt kundfält saknas: {{field}}.",
-      "hasSeatArrangement": "Den här kunden har ett platsavtal för samförvaltad IT. Avsluta avtalet innan du inaktiverar kunden."
+      "hasSeatArrangement": "Den här kunden har ett platsavtal för samförvaltad IT. Avsluta avtalet innan du inaktiverar kunden.",
+      "billingValuesNotSaved": "Kunden skapades med standardinställningarna för fakturering. Du har inte behörighet att ange: {{fields}}.",
+      "billingFields": {
+        "billing_type": "faktureringstyp",
+        "payment_terms": "betalningsvillkor",
+        "billing_cycle": "faktureringscykel",
+        "credit_limit": "kreditgräns",
+        "preferred_payment_method": "önskad betalningsmetod",
+        "auto_invoice": "automatisk fakturering",
+        "invoice_delivery_method": "leveranssätt för fakturor",
+        "invoice_template_id": "fakturamall",
+        "billing_contact_id": "faktureringskontakt",
+        "billing_email": "e-postadress för fakturering"
+      }
     },
     "permissions": {
       "readClients": "Åtkomst nekad: Det går inte att läsa kunder",

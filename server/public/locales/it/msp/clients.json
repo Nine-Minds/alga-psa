@@ -915,6 +915,26 @@
     "reviewing": "Verifica dell’impatto…",
     "confirmSave": "Conferma e salva",
     "reviewChanges": "Esamina le modifiche",
+    "financialImpact": {
+      "unavailable": "Non disponibile",
+      "affected": "Righe interessate che seguono il ciclo del cliente",
+      "contractCadence": "Righe invariate che seguono il ciclo del contratto",
+      "clientCadenceUnchanged": "Righe invariate che seguono il ciclo del cliente",
+      "basis": "Ogni addebito ricorrente si applica una volta per periodo di servizio. Le stime escludono imposte e rettifiche di fattura.",
+      "line": "Riga contrattuale",
+      "current": "Attuale",
+      "proposed": "Proposto",
+      "perPeriod": "{{amount}} per periodo completo",
+      "perMonth": "{{amount}} effettivi al mese",
+      "unnamedLine": "Riga senza nome",
+      "block": "{{hours}} ore per periodo di servizio",
+      "rollover_one": "Le ore inutilizzate restano disponibili per un altro periodo di servizio ({{count}}). La frequenza di questo periodo passa da {{from}} a {{to}}.",
+      "rollover_other": "Le ore inutilizzate restano disponibili per altri {{count}} periodi di servizio. La frequenza di questi periodi passa da {{from}} a {{to}}.",
+      "decrease": "{{amount}} in meno al mese",
+      "increase": "{{amount}} in più al mese",
+      "transition": "Periodo parziale (dal {{start}} al {{end}}, data finale esclusa) · {{amount}}",
+      "acknowledge": "Comprendo che questa modifica del ciclo può incidere sugli addebiti ricorrenti."
+    },
     "profileCycles": {
       "default": "Il profilo di fatturazione predefinito viene fatturato con il proprio ciclo ({{cycle}}). Questo programma si applica ai profili di fatturazione senza un ciclo proprio.",
       "separate": "Gli addebiti sulla fattura del profilo di fatturazione «{{name}}» seguono il ciclo di quel profilo ({{cycle}}).",
@@ -1217,6 +1237,7 @@
     "thisClient": "cliente"
   },
   "clientQuickView": {
+    "saveRetry": "Impossibile salvare i dati del cliente. Riprova a salvare.",
     "notFound": "Cliente non trovato",
     "loadError": "Impossibile caricare i dettagli del cliente",
     "contactsLoadError": "Impossibile caricare i contatti del cliente",
@@ -1937,6 +1958,7 @@
   },
   "clientDrawer": {
     "loadFailed": "Impossibile caricare i dettagli del cliente.",
+    "permissionDenied": "Non hai l’autorizzazione per visualizzare questo cliente.",
     "loading": "Caricamento...",
     "notFound": "Cliente non trovato."
   },
@@ -2250,7 +2272,20 @@
       "invalidData": "Dati cliente non validi. Controllare tutti i campi e riprovare.",
       "missingField": "Manca un campo obbligatorio del cliente.",
       "missingFieldNamed": "Manca un campo obbligatorio del cliente: {{field}}.",
-      "hasSeatArrangement": "Questo cliente ha un accordo di postazioni IT in co-gestione. Termina l’accordo prima di disattivare il cliente."
+      "hasSeatArrangement": "Questo cliente ha un accordo di postazioni IT in co-gestione. Termina l’accordo prima di disattivare il cliente.",
+      "billingValuesNotSaved": "Il cliente è stato creato con le impostazioni di fatturazione predefinite. Non hai l’autorizzazione per impostare: {{fields}}.",
+      "billingFields": {
+        "billing_type": "tipo di fatturazione",
+        "payment_terms": "termini di pagamento",
+        "billing_cycle": "ciclo di fatturazione",
+        "credit_limit": "limite di credito",
+        "preferred_payment_method": "metodo di pagamento preferito",
+        "auto_invoice": "fatturazione automatica",
+        "invoice_delivery_method": "metodo di invio delle fatture",
+        "invoice_template_id": "modello di fattura",
+        "billing_contact_id": "contatto di fatturazione",
+        "billing_email": "e-mail di fatturazione"
+      }
     },
     "permissions": {
       "readClients": "Autorizzazione negata: impossibile leggere i clienti",

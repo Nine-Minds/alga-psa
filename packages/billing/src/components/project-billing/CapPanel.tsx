@@ -130,7 +130,7 @@ export default function CapPanel({ config, canManage, invoiceCurrency, onChanged
             onChange={(cap) => setCapText(numberToText(cap))}
           />
         </div>
-        <div className="rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2">
+        <div className="rounded-md border border-[rgb(var(--color-border-200))] p-inset">
           <p className="text-xs font-semibold text-[rgb(var(--color-text-700))]">
             {t('billing.cap.hard', 'Hard cap (write down)')}
           </p>

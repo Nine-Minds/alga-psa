@@ -164,7 +164,7 @@ function CannedResponseEditorBody({ cannedResponseId }: CannedResponseEditorProp
   const issueMessages = (error: { issues: Array<{ message: string; path: ReadonlyArray<PropertyKey>; params?: unknown }> }) =>
     error.issues.map((issue) => {
       const params = issue.params as { messageKey?: string; messageParams?: Record<string, unknown> } | undefined;
-      if (params?.messageKey) return t(params.messageKey.replace(MESSAGE_KEY_PREFIX, ''), issue.message, params.messageParams);
+      if (params?.messageKey) return t(params.messageKey.replace(MESSAGE_KEY_PREFIX, ''), issue.message, params.messageParams ?? {});
       const field = issue.path.length > 0 ? `${String(issue.path[0])}: ` : '';
       return `${field}${issue.message}`;
     });
@@ -245,7 +245,7 @@ function CannedResponseEditorBody({ cannedResponseId }: CannedResponseEditorProp
         {errors.length > 0 && (
           <Alert id={`${ID}-errors`} variant="destructive">
             <AlertDescription>
-              <ul className="list-disc pl-5">{errors.map((message, index) => <li key={`${message}-${index}`}>{message}</li>)}</ul>
+              <ul className="list-disc pl-indent">{errors.map((message, index) => <li key={`${message}-${index}`}>{message}</li>)}</ul>
             </AlertDescription>
           </Alert>
         )}
@@ -268,7 +268,7 @@ function CannedResponseEditorBody({ cannedResponseId }: CannedResponseEditorProp
               <datalist id={`${ID}-category-options`}>
                 {categories.map((name) => <option key={name} value={name} />)}
               </datalist>
-              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{t('cannedResponses.fields.categoryHelp', 'Groups responses in the picker. Optional.')}</p>
+              <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">{t('cannedResponses.fields.categoryHelp', 'Groups responses in the picker. Optional.')}</p>
             </div>
             <div>
               <Label htmlFor={`${ID}-scope`}>{t('cannedResponses.fields.scope', 'Available to')}</Label>
@@ -317,7 +317,7 @@ function CannedResponseEditorBody({ cannedResponseId }: CannedResponseEditorProp
               <p className="text-xs text-[rgb(var(--color-text-500))]">
                 {t('cannedResponses.mergeFields.help', 'Filled in when the response is inserted into a reply. A field with no value becomes empty; an unrecognized field is left as written.')}
               </p>
-              <div className="flex flex-wrap gap-toolbar pt-1">
+              <div className="flex flex-wrap gap-toolbar pt-fact">
                 {MERGE_FIELD_KEYS.map((key) => (
                   <Button
                     key={key}

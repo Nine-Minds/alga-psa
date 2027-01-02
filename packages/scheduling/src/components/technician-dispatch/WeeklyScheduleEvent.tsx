@@ -229,7 +229,7 @@ const WeeklyScheduleEvent: React.FC<WeeklyScheduleEventProps> = ({
               <Button
                 id={`view-details-${event.entry_id}`}
                 variant="icon"
-                size="icon"
+                size="icon-bare"
                 className={`${compactClasses.button} details-button`}
                 onClick={handleViewDetails}
                 title={t('events.actions.viewDetails', { defaultValue: 'View details' })}
@@ -241,7 +241,7 @@ const WeeklyScheduleEvent: React.FC<WeeklyScheduleEventProps> = ({
               <Button
                 id={`delete-entry-${event.entry_id}`}
                 variant="icon"
-                size="icon"
+                size="icon-bare"
                 className={`${compactClasses.button} delete-button`}
                 onClick={handleDeleteClick}
                 title={t('events.actions.deleteScheduleEntry', { defaultValue: 'Delete schedule entry' })}
@@ -260,7 +260,7 @@ const WeeklyScheduleEvent: React.FC<WeeklyScheduleEventProps> = ({
                   <Button
                     id={`more-options-${event.entry_id}`}
                     variant="icon"
-                    size="icon"
+                    size="icon-bare"
                     className={`${compactClasses.button} dropdown-trigger`}
                     onMouseDown={(e) => {
                       e.stopPropagation();

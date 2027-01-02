@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { describeMaintenanceCadence } from '../../lib/maintenanceCadence';
 import useSWR from 'swr';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CalendarPlus, CheckCircle2, Pause, Pencil, Trash2 } from 'lucide-react';
@@ -75,7 +76,7 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
   };
 
   if (isLoading) {
-    return <Card className="h-64 animate-pulse skeleton-fill" />;
+    return <Skeleton className="h-64" />;
   }
   
   return (
@@ -117,7 +118,7 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
             <Button 
               id="schedule-maintenance-btn" 
               size="xs" 
-              className="flex items-center gap-toolbar"
+              className="flex items-center"
               onClick={() => setShowDialog(true)}
             >
               <CalendarPlus size={16} />
@@ -174,23 +175,22 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-toolbar">
-                            {schedule.is_active && <Button id={`complete-maintenance-schedule-${schedule.schedule_id}`} variant="ghost" size="xs" onClick={() => handleComplete(schedule)} className="h-control w-control p-0" title={t('maintenanceCommandCenter.actions.complete', { defaultValue: 'Complete maintenance' })}><CheckCircle2 size={16} /></Button>}
-                            <Button id={`pause-maintenance-schedule-${schedule.schedule_id}`} variant="ghost" size="xs" onClick={async () => { await unwrapAssetActionResult(await setSchedulePaused(schedule.schedule_id, schedule.is_active)); mutate(); mutateSchedules(); }} className="h-control w-control p-0" title={schedule.is_active ? t('maintenanceSchedulesTab.actions.pause', { defaultValue: 'Pause maintenance plan' }) : t('maintenanceSchedulesTab.actions.reactivate', { defaultValue: 'Reactivate maintenance plan' })}><Pause size={16} /></Button>
+                            {schedule.is_active && <Button id={`complete-maintenance-schedule-${schedule.schedule_id}`} variant="ghost" size="icon" onClick={() => handleComplete(schedule)} title={t('maintenanceCommandCenter.actions.complete', { defaultValue: 'Complete maintenance' })}><CheckCircle2 size={16} /></Button>}
+                            <Button id={`pause-maintenance-schedule-${schedule.schedule_id}`} variant="ghost" size="icon" onClick={async () => { await unwrapAssetActionResult(await setSchedulePaused(schedule.schedule_id, schedule.is_active)); mutate(); mutateSchedules(); }} title={schedule.is_active ? t('maintenanceSchedulesTab.actions.pause', { defaultValue: 'Pause maintenance plan' }) : t('maintenanceSchedulesTab.actions.reactivate', { defaultValue: 'Reactivate maintenance plan' })}><Pause size={16} /></Button>
                             <Button
                               id={`edit-maintenance-schedule-${schedule.schedule_id}`}
                               variant="ghost"
-                              size="xs"
+                              size="icon"
                               onClick={() => setEditingSchedule(schedule)}
-                              className="h-control w-control p-0"
                             >
                               <Pencil size={16} />
                             </Button>
                             <Button
                               id={`delete-maintenance-schedule-${schedule.schedule_id}`}
                               variant="ghost"
-                              size="xs"
+                              size="icon"
                               onClick={() => setDeletingSchedule(schedule)}
-                              className="h-control w-control p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
+                              className="text-destructive hover:text-destructive hover:bg-destructive/10"
                             >
                               <Trash2 size={16} />
                             </Button>

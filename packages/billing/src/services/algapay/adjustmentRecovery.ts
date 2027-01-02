@@ -8,6 +8,7 @@ import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAut
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { type AdjustmentRetryInput } from './adjustmentActionInput';
+import { recordAdjustmentNotices } from './adjustmentNoticeIntents';
 import {
   authorizeAlgaPayAdjustmentOperation, hasAlgaPayAdjustmentScope, isAlgaPayAdjustmentAdmissionEnabled,
   isAlgaPayAdjustmentStaff, readAlgaPayAdjustmentInvoice, readCurrentAlgaPayAdjustmentStaff,
@@ -18,6 +19,7 @@ import { minor, sumMinor } from './adjustmentQuoteCalculation';
 import { cashEligibilityError, cashRefundPayload } from './adjustmentQuoteForInput';
 import { algaPayPaymentDisplayReference } from './paymentDisplayReference';
 import { ALGAPAY_OPERATION_REFUND_CREATE } from './refundHandlers';
+import { pickRepaymentWait, readRepaymentWaits } from './repaymentWait';
 import { createKnexAlgaPaySyncTx, lockAlgaPayConnectionSync } from './syncStore';
 
 export type AdjustmentOutcome = 'pending' | 'partially_complete' | 'complete' | 'failed_action_required';
@@ -102,6 +104,16 @@ export async function readAlgaPayAdjustment(
       }
     }
 
+    const delegation = adjustment.mode === 'repayment'
+      ? await algapayTables(trx, tenant).invoiceDelegations().where({
+        invoice_id: adjustment.source_invoice_id, connection_id: adjustment.connection_id,
+      }).first()
+      : undefined;
+    const repaymentWait = pickRepaymentWait(delegation
+      ? (await readRepaymentWaits(trx, tenant, delegation, adjustment.client_id))
+        .filter(wait => wait.adjustmentId === adjustmentId)
+      : []);
+
     return {
       kind: 'adjustment' as const,
       adjustmentId,
@@ -130,6 +142,7 @@ export async function readAlgaPayAdjustment(
         return {
           legId: leg.leg_id, replacesLegId: leg.replaces_leg_id, kind: leg.kind, state: leg.state, amount: minor(leg.reserved_minor, 'entitlement', 1),
           retry: canRetry && latest ? { failedAttemptId: latest.attempt_id } : null,
+          repaymentWait: leg.kind === 'cash' ? repaymentWait : null,
           attempts: history.map(attempt => ({
             attemptId: attempt.attempt_id, attemptNumber: attempt.attempt_number,
             supersedesAttemptNumber: attempt.supersedes_attempt_number, state: attempt.state, failureCode: safeFailure(attempt),
@@ -283,7 +296,7 @@ async function recoverAlgaPayAdjustmentLeg(
       let commandId: string | null = null;
       if (leg.kind === 'cash') {
         const route = { source, amounts: { cash: amount } };
-        if (await cashEligibilityError(trx, tenant, route, adjustment.reason, true)) {
+        if (await cashEligibilityError(trx, tenant, route, adjustment.reason, true, adjustment.mode)) {
           throw new RecoveryRejected('source_unavailable');
         }
         const { command, created } = await createKnexAlgaPaySyncTx(trx).insertCommand(tenant, {
@@ -300,6 +313,12 @@ async function recoverAlgaPayAdjustmentLeg(
         command_id: commandId, state: 'reserved',
       });
       await ledger.legs().update(ids, { state: 'reserved', updated_at: new Date(), resolved_at: null });
+      // A credit retry issues within a minute, so only its result is announced.
+      if (leg.kind === 'cash') {
+        await recordAdjustmentNotices(trx, tenant, [{
+          adjustmentId, kind: 'refund_pending', subjectId: attemptId, legId, attemptId, amountMinor: amount,
+        }]);
+      }
       if (!await authorized()) throw new RecoveryRejected('permission_denied');
       return receipt(attemptId, attemptNumber);
     }, { isolationLevel: 'read committed', readOnly: false });

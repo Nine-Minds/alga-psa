@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { effectiveBillingCadence } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Package, FileText, AlertCircle, ScrollText } from 'lucide-react';
@@ -11,7 +12,7 @@ import type { InvoiceViewModel } from '@alga-psa/types';
 import type { ClientBucketUsageResult, ClientQuoteListItem } from '@alga-psa/client-portal/actions';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import PlanDetailsDialog from './PlanDetailsDialog';
-import CreditsSummaryCard from './CreditsSummaryCard';
+import PortalCreditCard from './PortalCreditCard';
 import HourBlocksCard from './HourBlocksCard';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getRecurringServicePeriodSummary } from './recurringServicePeriodSummary';
@@ -83,8 +84,8 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
             <p className="mt-fact text-lg text-muted-foreground">{tCommon('common.noData')}</p>
           ) : (
             <>
-              <Skeleton className="mt-2 h-8 w-3/4" />
-              <Skeleton className="mt-1 h-4 w-1/2" />
+              <Skeleton className="mt-head h-control w-3/4" />
+              <Skeleton className="mt-fact h-4 w-1/2" />
             </>
           )}
         </div>
@@ -170,8 +171,8 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
             <p className="mt-fact text-lg text-gray-500">{t('invoice.allPaid')}</p>
           ) : (
             <>
-              <Skeleton className="mt-2 h-8 w-3/4" />
-              <Skeleton className="mt-1 h-4 w-1/2" />
+              <Skeleton className="mt-head h-control w-3/4" />
+              <Skeleton className="mt-fact h-4 w-1/2" />
             </>
           )}
         </div>
@@ -200,16 +201,16 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
   const quotesCard = useMemo(() => (
     <Card className="p-card">
       <div className="flex items-start justify-between">
-        <div>
+        <div className="min-w-0">
           <p className="text-sm font-medium text-gray-500">{t('quotes.pendingQuotes', 'Pending quotes')}</p>
           {isLoading ? (
             <>
-              <Skeleton className="mt-2 h-8 w-3/4" />
-              <Skeleton className="mt-1 h-4 w-1/2" />
+              <Skeleton className="mt-head h-control w-3/4" />
+              <Skeleton className="mt-fact h-4 w-1/2" />
             </>
           ) : pendingQuotes.length > 0 ? (
             <>
-              <p className="mt-2 text-3xl font-semibold">{pendingQuotes.length}</p>
+              <p className="mt-head text-3xl font-semibold">{pendingQuotes.length}</p>
               <p className="mt-title text-sm text-gray-500">
                 {t('quotes.awaitingResponse', {
                   count: pendingQuotes.length,
@@ -249,11 +250,11 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
   return (
     <>
       <div id="billing-overview-content" className="space-y-block">
-        <div className="grid gap-block md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-block md:grid-cols-2 lg:grid-cols-3">
           {planCard}
           {invoiceCard}
           {quotesCard}
-          <CreditsSummaryCard formatCurrency={formatCurrency} formatDate={formatDate} />
+          <PortalCreditCard formatCurrency={formatCurrency} formatDate={formatDate} />
           <HourBlocksCard />
         </div>
 
@@ -263,26 +264,26 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
           <h3 className="text-lg font-semibold mb-head">{t('bucket.usage')}</h3>
           {isBucketUsageLoading || isLoading ? (
             // Client-side loading state with skeleton
-            <div className="grid gap-block md:grid-cols-2">
+            <CardColumns wide>
               {[...Array(2)].map((_, i) => (
                 <div key={i} className="animate-pulse">
                   <Skeleton className="h-6 w-1/2 mb-head" />
                   <Skeleton className="h-4 w-1/3 mb-head" />
                   <Skeleton className="h-4 w-full mb-head" />
-                  <Skeleton className="h-2 w-full mb-1" />
+                  <Skeleton className="h-2 w-full mb-fact" />
                   <div className="flex justify-between">
                     <Skeleton className="h-3 w-1/4" />
                     <Skeleton className="h-3 w-1/4" />
                   </div>
                 </div>
               ))}
-            </div>
+            </CardColumns>
           ) : bucketUsage.length === 0 ? (
             // Empty state
             <div className="flex items-center justify-center py-empty">
               <div className="text-center">
                 <AlertCircle className="mx-auto h-12 w-12 text-gray-400" />
-                <h3 className="mt-2 text-lg font-medium text-gray-900">{t('bucket.noContractLineTitle')}</h3>
+                <h3 className="mt-head text-lg font-medium text-gray-900">{t('bucket.noContractLineTitle')}</h3>
                 <p className="mt-title text-sm text-gray-500">
                   {t('bucket.noContractLineDescription')}
                 </p>
@@ -290,11 +291,11 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
             </div>
           ) : (
             // Bucket usage charts - only rendered client-side
-            <div className="grid gap-block md:grid-cols-2">
+            <CardColumns wide>
               {bucketUsage.map((bucket, index) => (
                 <BucketUsageChart key={`${bucket.contract_line_id}-${bucket.service_id}-${index}`} bucketData={bucket} />
               ))}
-            </div>
+            </CardColumns>
           )}
         </Card>
         )}

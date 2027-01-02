@@ -1404,7 +1404,7 @@
     },
     "externalSystems": {
       "title": "Externe Systeme",
-      "subtitle": "Fügen Sie benutzerdefinierte externe Systeme hinzu, damit Tickets auf Datensätze außerhalb des integrierten Katalogs verweisen können.",
+      "subtitle": "Fügen Sie benutzerdefinierte externe Systeme hinzu, damit Tickets auf Datensätze außerhalb des integrierten Katalogs verweisen können. Tickets und Projekte verwenden dieselbe Liste.",
       "addButton": "System hinzufügen",
       "builtInTitle": "Integrierte Systeme",
       "builtInSubtitle": "Für jeden Mandanten verfügbar; URLs werden aus der Systemvorlage erzeugt.",
@@ -1850,7 +1850,24 @@
     },
     "yourCompanyName": "Name Ihres Unternehmens",
     "brandingPreviewMode": "Branding-Vorschau-Themenmodus",
-    "brandingUpdated": "Branding-Einstellungen aktualisiert"
+    "brandingUpdated": "Branding-Einstellungen aktualisiert",
+    "notices": {
+      "severity": {
+        "info": "Information",
+        "warning": "Warnung",
+        "critical": "Kritisch"
+      },
+      "status": {
+        "live": "Aktiv",
+        "scheduled": "Geplant",
+        "expired": "Abgelaufen"
+      },
+      "audience": {
+        "all": "Alle Kunden",
+        "clients": "Bestimmte Kunden",
+        "tags": "Kunden mit Tags"
+      }
+    }
   },
   "appearance": {
     "title": "Design",
@@ -5420,6 +5437,7 @@
         "title": "Gefährdete Tickets"
       },
       "breachChart": {
+        "measured": "{{count}} gemessen",
         "breachRate": "Verstoßquote",
         "empty": "Keine Daten zu SLA-Verstößen verfügbar",
         "title": "Verstöße nach Priorität"
@@ -5445,6 +5463,8 @@
         "responseSla": "Reaktions-SLA"
       },
       "metrics": {
+        "responseMet": "{{count}} eingehalten",
+        "responseBreached": "{{count}} verletzt",
         "approachingBreach": "Tickets kurz vor einem SLA-Verstoß",
         "atRisk": "Gefährdet",
         "currentlyPaused": "Derzeit pausiert",
@@ -5462,6 +5482,9 @@
         "unassigned": "Nicht zugewiesen"
       },
       "trendChart": {
+        "ticketsByDay": "Tickets pro Tag",
+        "ticketCount_one": "{{count}} Ticket",
+        "ticketCount_other": "{{count}} Tickets",
         "breaches": "SLA-Verstöße",
         "compliance": "Einhaltung",
         "compliancePercent": "Einhaltung in %",

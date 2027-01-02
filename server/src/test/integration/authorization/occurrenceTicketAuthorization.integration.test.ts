@@ -62,6 +62,8 @@ const OPERATOR: Grant[] = ['asset:read', 'asset:update', 'ticket:read', 'ticket:
 
 const TICKET_NOT_FOUND = { actionError: expect.any(String), messageKey: 'msp/assets:errors.asset.ticketNotFound' };
 const DENIED = { permissionError: expect.stringContaining('Permission denied') };
+// A ticket the caller can read but not update is not concealed from them.
+const UPDATE_DENIED = { permissionError: expect.any(String), messageKey: 'msp/assets:errors.asset.ticketUpdateDenied' };
 
 describeDb('maintenance occurrence ticket authorization', () => {
   let actions: typeof import('@alga-psa/assets/actions/assetActions');
@@ -218,14 +220,14 @@ describeDb('maintenance occurrence ticket authorization', () => {
       const w = await world();
       const readOnly = await ticket(w, { assigned_to: w.other });
       await updateOwnTicketsOnly(w);
-      await refused(w.tenant, () => link(w, readOnly), TICKET_NOT_FOUND);
+      await refused(w.tenant, () => link(w, readOnly), UPDATE_DENIED);
     });
 
     it('5: refuses to reassign a ticket the update rule excludes', async () => {
       const w = await world();
       await linked(w, { assigned_to: w.other });
       await updateOwnTicketsOnly(w);
-      await refused(w.tenant, () => assign(w, w.operator), TICKET_NOT_FOUND);
+      await refused(w.tenant, () => assign(w, w.operator), UPDATE_DENIED);
     });
 
     it('7: answers hidden, missing, other-tenant and malformed ticket ids alike', async () => {
@@ -258,6 +260,11 @@ describeDb('maintenance occurrence ticket authorization', () => {
       await db.transaction((trx) => assignTeamToTicketCore(trx, w.tenant, w.operator, ticketId, teamId));
       expect(await assign(w, next)).toBeUndefined();
       expect(await ticketRow(w.tenant, ticketId)).toMatchObject({ assigned_to: next, assigned_team_id: teamId, updated_by: w.operator });
+      // One assignment, one timeline entry, stamped at the same instant as Last Updated, by the acting user from the UI.
+      const stamped = await ticketRow(w.tenant, ticketId);
+      const entries = await table(w.tenant, 'ticket_audit_logs').where({ ticket_id: ticketId }).whereRaw('occurred_at = ?', [stamped.updated_at]);
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toMatchObject({ actor_type: 'user', actor_user_id: w.operator, source: 'ui' });
       expect(await table(w.tenant, 'ticket_resources').where({ ticket_id: ticketId })).toEqual([
         expect.objectContaining({ assigned_to: next, additional_user_id: member, role: 'team_member' }),
       ]);

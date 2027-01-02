@@ -21,8 +21,10 @@ export type DraftFile = { fileName: string; size: number } | null;
 
 export interface DraftState {
   phase: 'loading' | 'ready' | 'loadFailed';
-  /** Serialized editor blocks. Empty when the editor holds nothing. */
+  /** Serialized editor blocks, or the text itself in a plain-text session. Empty when there is nothing. */
   content: string;
+  /** Fields a kind adds to its drafts, such as email recipients. */
+  extensionFields: ConversationDraftPayload['extensionFields'];
   parentCommentId: string | null;
   fileIds: string[];
   /** Names and sizes of selected files. Null: the file is gone. Absent: not known. */
@@ -54,18 +56,25 @@ export interface DraftListeners {
   onMessagesChanged?: () => void;
 }
 
-type Local = Pick<DraftState, 'content' | 'parentCommentId' | 'fileIds'> & {
-  extensionFields: ConversationDraftPayload['extensionFields'];
-};
+type Local = Pick<DraftState, 'content' | 'parentCommentId' | 'fileIds' | 'extensionFields'>;
+
+export interface DraftSessionOptions {
+  /** The body is text, never rich-text blocks: what an email sends. */
+  plainText?: boolean;
+}
 
 const EMPTY: Local = { content: '', parentCommentId: null, fileIds: [], extensionFields: {} };
-const isEmpty = (local: Local) => !local.content && !local.parentCommentId && local.fileIds.length === 0;
+const isEmpty = (local: Local) => !local.content && !local.parentCommentId && local.fileIds.length === 0 &&
+  Object.keys(local.extensionFields).length === 0;
+// The server returns object keys in its own order, so compare them sorted.
+const sortedKeys = (_key: string, value: unknown) => value && typeof value === 'object' && !Array.isArray(value)
+  ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value;
 const serialize = (local: Local) =>
-  JSON.stringify([local.content, local.parentCommentId, local.fileIds, local.extensionFields]);
+  JSON.stringify([local.content, local.parentCommentId, local.fileIds, local.extensionFields], sortedKeys);
 
-function fromDraft({ payload, contentFormat }: ConversationDraft): Local {
+function fromDraft({ payload, contentFormat }: ConversationDraft, plainText: boolean): Local {
   if (!payload) return EMPTY;
-  const content = contentFormat === 'plain-text' && payload.content
+  const content = !plainText && contentFormat === 'plain-text' && payload.content
     ? JSON.stringify(payload.content.split(/\r?\n/).flatMap(createTicketRichTextParagraph))
     : payload.content;
   return {
@@ -85,11 +94,10 @@ function parseBlocks(content: string): PartialBlock[] | null {
 
 export class DraftSession {
   private state: DraftState = {
-    phase: 'loading', content: '', parentCommentId: null, fileIds: [], files: new Map(), conflict: null,
+    phase: 'loading', content: '', extensionFields: {}, parentCommentId: null, fileIds: [], files: new Map(), conflict: null,
     saveFailed: false, posting: false, discarding: false, uploading: 0, error: null, uploadErrors: [], notice: null,
     editorVersion: 0,
   };
-  private extensionFields: Local['extensionFields'] = {};
   private revision = 0;
   private stored = false;
   private saved = serialize(EMPTY);
@@ -109,6 +117,7 @@ export class DraftSession {
     private readonly ticketId: string,
     private readonly conversationId: string,
     private readonly register: (session: DraftSession) => () => void,
+    private readonly plainText = false,
   ) {
     this.hold();
     void this.load();
@@ -184,6 +193,38 @@ export class DraftSession {
     const content = hasEditorContent(blocks) ? JSON.stringify(blocks) : '';
     if (content === this.state.content) return;
     this.edit({ content });
+  }
+
+  /** The body of a plain-text session. */
+  setText(content: string) {
+    if (this.state.phase !== 'ready' || this.state.discarding || content === this.state.content) return;
+    this.edit({ content });
+  }
+
+  setExtensionField(name: string, value: ConversationDraftPayload['extensionFields'][string] | undefined) {
+    if (this.state.phase !== 'ready' || this.state.discarding) return;
+    const extensionFields = { ...this.state.extensionFields };
+    if (value === undefined) delete extensionFields[name];
+    else extensionFields[name] = value;
+    if (serialize({ ...this.local(), extensionFields }) !== serialize(this.local())) this.edit({ extensionFields });
+  }
+
+  /** Saves, then names the stored revision that holds exactly what is shown. Null when there is none. */
+  async saveNow(): Promise<number | null> {
+    await this.flush();
+    const { phase, conflict, saveFailed, uploading } = this.state;
+    return phase === 'ready' && !conflict && !saveFailed && uploading === 0 && this.stored && !this.isUnsaved()
+      ? this.revision : null;
+  }
+
+  /** A send of `revision` consumed the stored draft. */
+  markPublished(revision: number) {
+    if (this.revision !== revision) return;
+    this.clearTimer();
+    // Publishing clears the row and advances it once.
+    this.revision = revision + 1;
+    this.setStored(false);
+    this.replace(EMPTY);
   }
 
   setReplyTarget(parentCommentId: string | null) {
@@ -289,7 +330,7 @@ export class DraftSession {
     const remote = this.state.conflict;
     if (!remote) return Promise.resolve();
     this.revision = remote.revision;
-    this.saved = serialize(fromDraft(remote));
+    this.saved = serialize(fromDraft(remote, this.plainText));
     this.operation = null;
     this.setStored(remote.payload !== null);
     this.update({ conflict: null, error: null });
@@ -306,8 +347,8 @@ export class DraftSession {
   }
 
   private local(): Local {
-    const { content, parentCommentId, fileIds } = this.state;
-    return { content, parentCommentId, fileIds, extensionFields: this.extensionFields };
+    const { content, parentCommentId, fileIds, extensionFields } = this.state;
+    return { content, parentCommentId, fileIds, extensionFields };
   }
 
   /** What the server holds at `revision`. */
@@ -322,7 +363,7 @@ export class DraftSession {
   }
 
   private async adopt(draft: ConversationDraft, phase: DraftState['phase']) {
-    const local = fromDraft(draft);
+    const local = fromDraft(draft, this.plainText);
     let files = new Map(this.state.files);
     if (local.fileIds.length > 0) {
       try {
@@ -337,12 +378,12 @@ export class DraftSession {
     }
     this.revision = draft.revision;
     this.saved = serialize(local);
-    this.extensionFields = local.extensionFields;
     // The first load only learns what the list already shows.
     if (this.state.phase === 'loading') this.stored = draft.payload !== null;
     else this.setStored(draft.payload !== null);
     this.update({
-      phase, content: local.content, parentCommentId: local.parentCommentId, fileIds: local.fileIds, files,
+      phase, content: local.content, extensionFields: local.extensionFields,
+      parentCommentId: local.parentCommentId, fileIds: local.fileIds, files,
       conflict: null, saveFailed: false, error: null, editorVersion: this.state.editorVersion + 1,
     });
   }
@@ -350,9 +391,8 @@ export class DraftSession {
   /** Shows `local`, which the server already agrees with, in a fresh editor. */
   private replace(local: Local) {
     this.saved = serialize(local);
-    this.extensionFields = local.extensionFields;
     this.update({
-      content: local.content, parentCommentId: local.parentCommentId, fileIds: local.fileIds,
+      content: local.content, extensionFields: local.extensionFields, parentCommentId: local.parentCommentId, fileIds: local.fileIds,
       conflict: null, saveFailed: false, editorVersion: this.state.editorVersion + 1,
     });
   }
@@ -408,7 +448,7 @@ export class DraftSession {
         : await this.api.saveTicketConversationDraft(this.ticketId, this.conversationId, {
           expectedRevision: this.revision,
           payload: {
-            content: local.content || EMPTY_CONVERSATION_EDITOR_CONTENT, parentCommentId: local.parentCommentId,
+            content: local.content || (this.plainText ? '' : EMPTY_CONVERSATION_EDITOR_CONTENT), parentCommentId: local.parentCommentId,
             selectedFileIds: local.fileIds, extensionFields: local.extensionFields,
           },
         });
@@ -441,7 +481,7 @@ export class DraftSession {
     const remote = response.result;
     const matches = remote.payload === null
       ? clearing
-      : !isEmpty(attempted) && serialize(fromDraft(remote)) === serialize(attempted);
+      : !isEmpty(attempted) && serialize(fromDraft(remote, this.plainText)) === serialize(attempted);
     if (matches) {
       this.revision = remote.revision;
       this.saved = serialize(attempted);
@@ -568,12 +608,14 @@ export async function observeOpenDraftSession(ticketId: string, conversationId: 
 }
 
 /** The live session for this conversation, or a new one that loads the stored draft. */
-export function draftSession(api: DraftApi, ticketId: string, conversationId: string): DraftSession {
+export function draftSession(
+  api: DraftApi, ticketId: string, conversationId: string, options?: DraftSessionOptions,
+): DraftSession {
   const key = `${ticketId}:${conversationId}`;
   const existing = sessions.get(key);
   if (existing) return existing;
   return new DraftSession(api, ticketId, conversationId, (self) => {
     if (!sessions.has(key)) sessions.set(key, self);
     return () => { if (sessions.get(key) === self) sessions.delete(key); };
-  });
+  }, options?.plainText);
 }

@@ -8,7 +8,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ListViewSummary } from '@alga-psa/types';
 import type { ListViewsController } from '../hooks/useListViews';
-import { MENU_SURFACE, MENU_MUTED, MENU_ROW_BUTTON } from './listViewMenuClasses';
+import { MENU_SURFACE, MENU_MUTED } from './listViewMenuClasses';
 import { ListViewMenuHeading } from './ListViewMenuHeading';
 
 /** Sections get a search box once they hold more than this many views. */
@@ -79,7 +79,7 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
     return (
       <li
         key={view.view_id}
-        className="group flex items-center gap-1 rounded-md pr-1 hover:bg-[rgb(var(--color-border-100))] focus-within:bg-[rgb(var(--color-border-100))]"
+        className="group flex items-center gap-toolbar rounded-md pr-fact hover:bg-[rgb(var(--color-border-100))] focus-within:bg-[rgb(var(--color-border-100))]"
         data-automation-id={`${id}-${section}-row`}
         data-view-id={view.view_id}
       >
@@ -88,20 +88,20 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
           data-view-id={view.view_id}
           type="button"
           variant="ghost"
-          size="sm"
-          className={`${MENU_ROW_BUTTON} min-w-0 flex-1 hover:bg-transparent`}
+          size="row"
+          className="min-w-0 flex-1 hover:bg-transparent font-normal"
           onClick={closeAnd(() => controller.applyView(view.view_id))}
         >
           <Check className={`h-4 w-4 shrink-0 ${activeView?.view_id === view.view_id ? '' : 'opacity-0'}`} aria-hidden />
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-toolbar">
               <span className="truncate">{view.name}</span>
               {section === 'shared' && view.isOwner && (
                 <Share2 className={`h-3.5 w-3.5 shrink-0 ${MENU_MUTED}`} aria-label={t('listViews.labels.sharedByYou', 'Shared by you')} />
               )}
             </span>
             {under && (
-              <span className={`flex items-center gap-1 text-xs ${MENU_MUTED}`}>
+              <span className={`flex items-center gap-toolbar text-xs ${MENU_MUTED}`}>
                 {isStart && <Star className="h-3 w-3 shrink-0 fill-current text-[rgb(var(--color-primary-500))]" aria-hidden />}
                 <span className="truncate">{under}</span>
               </span>
@@ -145,7 +145,7 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
         <div className={`sticky top-0 z-10 ${MENU_SURFACE}`}>
           <ListViewMenuHeading>{title}</ListViewMenuHeading>
           {all.length > SEARCH_THRESHOLD && (
-            <div className="px-2 pb-1">
+            <div className="px-inset-x pb-fact">
               <Input
                 id={`${id}-${section}-search-input`}
                 value={queries[section]}
@@ -157,11 +157,11 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
           )}
         </div>
         {visible.length === 0 ? (
-          <p className={`px-3 pb-1 text-sm ${MENU_MUTED}`}>
+          <p className={`px-inset-x pb-fact text-sm ${MENU_MUTED}`}>
             {all.length === 0 ? emptyLabel : t('listViews.noMatches', 'No matching views')}
           </p>
         ) : (
-          <ul className="px-1">{visible.map((view) => renderView(view, section))}</ul>
+          <ul className="px-fact">{visible.map((view) => renderView(view, section))}</ul>
         )}
       </div>
     );
@@ -169,13 +169,13 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
 
   const manage = defaults?.manage;
   const defaultView = (
-    <div className="px-1 pt-1">
+    <div className="px-fact pt-fact">
       <Button
         id={`${id}-apply-default-view-button`}
         type="button"
         variant="ghost"
-        size="sm"
-        className={MENU_ROW_BUTTON}
+        size="row"
+        className="font-normal"
         onClick={closeAnd(() => controller.applyView(null))}
       >
         <Check className={`h-4 w-4 shrink-0 ${activeView ? 'opacity-0' : ''}`} aria-hidden />
@@ -191,8 +191,8 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
         </span>
       </Button>
       {manage && (
-        <div className="pl-6">
-          <Button id={`${id}-save-default`} type="button" variant="ghost" size="sm" className={MENU_ROW_BUTTON} disabled={manage.isSaving} onClick={manage.onSave}>
+        <div className="pl-indent">
+          <Button id={`${id}-save-default`} type="button" variant="ghost" size="row" className="font-normal" disabled={manage.isSaving} onClick={manage.onSave}>
             <Save className="h-3.5 w-3.5 shrink-0" aria-hidden />
             {manage.scope === 'board'
               ? t('listViews.defaults.saveBoard', "Save as this board's default")
@@ -200,7 +200,7 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
           </Button>
           {/* The default for everyone is the last layer, so it has nothing to go back to. */}
           {manage.scope === 'board' && (
-            <Button id={`${id}-reset-default`} type="button" variant="ghost" size="sm" className={MENU_ROW_BUTTON} disabled={manage.isSaving || !manage.canReset} onClick={manage.onReset}>
+            <Button id={`${id}-reset-default`} type="button" variant="ghost" size="row" className="font-normal" disabled={manage.isSaving || !manage.canReset} onClick={manage.onReset}>
               <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden />
               {t('listViews.defaults.resetBoard', 'Reset this board to the default for everyone')}
             </Button>

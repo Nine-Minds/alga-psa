@@ -6,6 +6,7 @@ import {
 } from '@alga-psa/shared/lib/algapay';
 import { algapayAdjustmentTables, algapayTables } from '@alga-psa/db';
 import { hasUnresolvedDirectCollection } from '../directCollectionState';
+import { recordAdjustmentNotices } from './adjustmentNoticeIntents';
 import { readOutstandingRepaymentAmount } from './adjustmentQuoteLedger';
 import { hasUnresolvedOutsideSettlementMismatch } from './delegationMutationGuard';
 import {
@@ -15,8 +16,10 @@ import {
 import type { AlgaPayCommandHandler, AlgaPayCommandHandlerContext } from './syncRegistryCore';
 import type { AlgaPaySyncTx } from './syncStore';
 import { hasOpenAlgaPayCollectionMutation } from './hostedLinkResolver';
+import { ALGAPAY_REPAYMENT_RELEASE, hasUnresolvedRepaymentRefund } from './repaymentRefundState';
 
-export const ALGAPAY_REPAYMENT_RELEASE = 'payment_request.release_repayment';
+export { ALGAPAY_REPAYMENT_RELEASE };
+
 export const ALGAPAY_WITHDRAW_RETIRED_REPAYMENT = 'payment_request.withdraw_retired_repayment';
 export const repaymentReleaseKey = (adjustmentId: string, previousCommandId?: string) =>
   previousCommandId ? `repayment-release:${adjustmentId}:${previousCommandId}` : `repayment-release:${adjustmentId}`;
@@ -201,6 +204,8 @@ export function createAlgaPayRepaymentReleaseHandler(): AlgaPayCommandHandler {
             hasUnresolvedOutsideSettlementMismatch(coord) ||
             (await tx.listActiveAttemptReservationsByDelegation(ctx.tenant, ctx.connectionId, delegationId)).length ||
             await hasOpenAlgaPayCollectionMutation(tx.knexTx, ctx.tenant, delegation) ||
+            // A refund accepted after this release was queued owns the request.
+            await hasUnresolvedRepaymentRefund(tx.knexTx, ctx.tenant, invoice.invoice_id) ||
             await hasUnresolvedDirectCollection(tx.knexTx, ctx.tenant, invoice.invoice_id, { includeReplaced: true })) return null;
         const tables = algapayTables(tx.knexTx, ctx.tenant);
         const key = { connection_id: ctx.connectionId, delegation_id: delegationId };
@@ -352,6 +357,10 @@ export function createAlgaPayRepaymentReleaseHandler(): AlgaPayCommandHandler {
             remote_amount_remaining_minor: fresh.amount_remaining,
           },
         });
+        await recordAdjustmentNotices(locked.trx, ctx.tenant, [{
+          adjustmentId: payload.adjustment_id, kind: 'repayment_requested',
+          subjectId: ctx.command.command_id, amountMinor: fresh.amount_remaining,
+        }]);
         return true;
       });
       if (activated) return { outcome: 'succeeded' };

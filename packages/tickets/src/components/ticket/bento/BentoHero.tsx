@@ -92,7 +92,7 @@ interface BentoHeroProps {
   /** Batch avatar loaders threaded to the assignee picker. */
   getUserAvatarUrlsBatch?: GetUserAvatarUrlsBatch;
   getTeamAvatarUrlsBatch?: GetTeamAvatarUrlsBatch;
-  onSelectChange: (field: keyof ITicket, newValue: string | null) => Promise<void> | void;
+  onSelectChange: (field: keyof ITicket, newValue: string | null) => Promise<unknown> | void;
   /**
    * Coalesced multi-field save. Hero edits are buffered as a pending diff and
    * flushed here on explicit Save as ONE combined update (one server write +
@@ -908,7 +908,7 @@ export function BentoHero({
                 <h1 className="min-h-control text-lg font-bold text-[rgb(var(--color-text-900))] flex items-center gap-toolbar min-w-0">
                   <span className="break-words">
                     {ticket.ticket_number ? (
-                      <span className="mr-2 font-semibold text-[rgb(var(--color-text-400))]">#{ticket.ticket_number}</span>
+                      <span className="mr-toolbar font-semibold text-[rgb(var(--color-text-400))]">#{ticket.ticket_number}</span>
                     ) : null}
                     <span>{displayedTitle}</span>
                   </span>
@@ -926,7 +926,7 @@ export function BentoHero({
               )}
             </div>
             {editingCaption('title') ? (
-              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{editingCaption('title')}</p>
+              <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">{editingCaption('title')}</p>
             ) : null}
             {liveFieldConflicts?.['title'] ? (
               <FieldConflictBanner
@@ -941,13 +941,13 @@ export function BentoHero({
 
           <div className="ml-auto flex flex-wrap items-center justify-end gap-toolbar">
             {ticket.escalated ? (
-              <span
+              <Badge
                 id={`${id}-escalated-chip`}
-                className="inline-flex items-center gap-1 rounded-full bg-red-100 dark:bg-red-500/20 px-2.5 py-0.5 text-xs font-semibold text-red-800 dark:text-red-300"
+                className="bg-red-100 dark:bg-red-500/20 text-red-800 dark:text-red-300 border-transparent"
               >
                 <Flame className="h-3 w-3" />
                 {t('bento.hero.escalated', 'Escalated')}{typeof ticket.escalation_level === 'number' && ticket.escalation_level > 0 ? ` · L${ticket.escalation_level}` : ''}
-              </span>
+              </Badge>
             ) : null}
             {!hideSlaStatus && slaClocks.policyApplied ? (
               <span
@@ -977,7 +977,7 @@ export function BentoHero({
                 size="sm"
                 onClick={onResolveAndClose}
                 disabled={workflowLocked || isFrozen('status_id') || resolveAndCloseDisabled}
-                className="flex items-center gap-1.5"
+                className="flex items-center"
               >
                 <CheckCircle className="h-3.5 w-3.5" />
                 {t('info.resolveAndClose', 'Resolve and close')}
@@ -988,7 +988,7 @@ export function BentoHero({
               variant="outline"
               size="sm"
               onClick={onOpenAllFields}
-              className="flex items-center gap-1.5"
+              className="flex items-center"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               {t('bento.hero.allFields', 'All fields')}
@@ -999,8 +999,8 @@ export function BentoHero({
 
         {/* Metadata and the personal "My group" control span the full hero
             width under the title row. */}
-        <div className="mt-fact flex flex-wrap items-center gap-x-toolbar gap-y-1.5">
-          <div id={`${id}-meta-line`} className="flex flex-wrap items-center gap-x-toolbar gap-y-0.5 text-xs text-[rgb(var(--color-text-500))]">
+        <div className="mt-fact flex flex-wrap items-center gap-x-toolbar gap-y-fact">
+          <div id={`${id}-meta-line`} className="flex flex-wrap items-center gap-x-toolbar gap-y-title text-xs text-[rgb(var(--color-text-500))]">
             <p>
               {openedByName
                 ? t('bento.tiles.openedBy', 'Opened by {{name}}', { name: openedByName })
@@ -1014,7 +1014,7 @@ export function BentoHero({
             ) : null}
             {heroMeta}
             {ticket.ticket_id && onTagsChange ? (
-              <div id={`${id}-tags-row`} className="flex items-center gap-1 flex-wrap">
+              <div id={`${id}-tags-row`} className="flex items-center gap-toolbar flex-wrap">
                 <Tag className="h-3 w-3" aria-hidden="true" />
                 <TagManager
                   entityId={ticket.ticket_id}
@@ -1110,7 +1110,7 @@ export function BentoHero({
               />
               {assignedTeam ? (
                 <Tooltip content={assignedTeam.team_name}>
-                  <Badge variant="info" size="sm" className="gap-1 cursor-help">
+                  <Badge variant="info" size="sm" className="cursor-help">
                     <TeamAvatar
                       teamId={assignedTeam.team_id}
                       teamName={assignedTeam.team_name}
@@ -1270,7 +1270,7 @@ export function BentoHero({
               <div
                 ref={descriptionBodyRef}
                 // The editor keeps 54px each side for its drag handles, which a reader never sees.
-                className={`text-sm [&_.bn-editor]:!px-0 ${descriptionExpanded ? 'max-h-[60vh] overflow-y-auto overscroll-contain pr-1' : 'max-h-40 overflow-hidden'}`}
+                className={`text-sm [&_.bn-editor]:!px-0 ${descriptionExpanded ? 'max-h-[60vh] overflow-y-auto overscroll-contain pr-fact' : 'max-h-40 overflow-hidden'}`}
               >
                 {emailView.body(
                   <RichTextViewer id={`${id}-description-view`} content={descriptionContent} />,
@@ -1281,7 +1281,7 @@ export function BentoHero({
                   id={`${id}-description-expand`}
                   type="button"
                   aria-expanded={descriptionExpanded}
-                  className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-1"
+                  className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-fact"
                   onClick={() => setDescriptionExpanded((value) => !value)}
                 >
                   {descriptionExpanded ? t('bento.tiles.showLess', 'Show less') : t('bento.tiles.showMore', 'Show more')}
@@ -1292,7 +1292,7 @@ export function BentoHero({
             <button
               id={`${id}-description-empty`}
               type="button"
-              className="flex w-full items-center gap-toolbar rounded-md border border-dashed border-[rgb(var(--color-border-300))] px-3 py-1.5 text-left text-sm text-[rgb(var(--color-text-500))] hover:border-[rgb(var(--color-primary-400))] hover:text-[rgb(var(--color-text-700))]"
+              className="flex w-full items-center gap-toolbar rounded-md border border-dashed border-[rgb(var(--color-border-300))] px-inset-x py-list-row text-left text-sm text-[rgb(var(--color-text-500))] hover:border-[rgb(var(--color-primary-400))] hover:text-[rgb(var(--color-text-700))]"
               onClick={() => {
                 originalDescriptionRef.current = descriptionContent;
                 setHasDescriptionContentChanged(false);
@@ -1344,12 +1344,12 @@ export function BentoHero({
                   ? t('common:actions.saving')
                   : `${t('common:actions.saveChanges')} *`}
               </span>
-              {!isSaving ? <Save className="ml-toolbar h-4 w-4" /> : null}
+              {!isSaving ? <Save className="h-4 w-4" /> : null}
             </Button>
           </div>
         ) : null}
         {hasActiveLiveConflict ? (
-          <p className="mt-2 text-sm text-amber-700">
+          <p className="mt-head text-sm text-amber-700">
             {t('info.resolveLiveConflict', 'Resolve live update conflicts before saving your changes.')}
           </p>
         ) : null}

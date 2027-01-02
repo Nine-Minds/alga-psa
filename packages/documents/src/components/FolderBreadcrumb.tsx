@@ -35,7 +35,7 @@ export default function FolderBreadcrumb({
       <button
         id="breadcrumb-home"
         onClick={() => onNavigate(null)}
-        className="flex items-center gap-1 text-gray-600 hover:text-gray-900"
+        className="flex items-center gap-toolbar text-gray-600 hover:text-gray-900"
       >
         <Home className="w-4 h-4" />
       </button>

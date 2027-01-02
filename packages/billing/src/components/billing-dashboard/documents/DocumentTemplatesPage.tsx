@@ -242,7 +242,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
               })}
             </>
           ) : (
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-toolbar">
               <Settings className="w-4 h-4 shrink-0" />
               {value}
             </div>
@@ -299,7 +299,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
             <Button
               id="document-template-actions-menu"
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('templates.actions.openMenu', { defaultValue: 'Open menu' })}</span>

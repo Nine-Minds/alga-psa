@@ -163,13 +163,13 @@ export function ConditionalFormExample() {
         <p className="mb-head">
           This form uses conditional display logic to show/hide fields based on the values of other fields:
         </p>
-        <ul className="list-disc pl-5 space-y-fact">
+        <ul className="list-disc pl-indent space-y-fact">
           <li>The <strong>Email Address</strong> field is only shown when "Email" is selected as the contact method</li>
           <li>The <strong>Phone Number</strong> field is only shown when "Phone" is selected as the contact method</li>
           <li>The <strong>Mailing Address</strong> fields are only shown when "Mail" is selected as the contact method</li>
           <li>The <strong>Update Frequency</strong> field is only shown when "Send me updates" is checked</li>
         </ul>
-        <p className="mt-2">
+        <p className="mt-head">
           This is implemented using the <Code>ui:displayIf</Code> property in the UI schema, which is processed by
           the <Code>applyConditionalLogic</Code> function.
         </p>

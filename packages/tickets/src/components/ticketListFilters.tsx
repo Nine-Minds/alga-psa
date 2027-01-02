@@ -23,6 +23,7 @@ import {
   splitAssignees,
   type ListFilter,
   type ListFilterControlProps,
+  linkFilter,
 } from '@alga-psa/ui/components/ListFilters';
 import type { MultiUserAndTeamPickerUser } from '@alga-psa/ui/components/MultiUserAndTeamPicker';
 import { TagFilter } from '@alga-psa/ui/components/tags/TagFilter';
@@ -472,7 +473,7 @@ export function useTicketListFilters({ id, filterValues, ...source }: {
     texts: [...dueDateOptions({ mode: 'all', date: '' }).map((option) => option.label), ...(dateIsShown ? ['0'.repeat(36)] : [])],
     wholeText: dateIsShown,
     render: ({ value, onChange }) => (
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-toolbar">
         <CustomSelect
           data-automation-id={`${id}-due-date-filter`}
           options={dueDateOptions(value)}
@@ -578,7 +579,17 @@ export function useTicketListFilters({ id, filterValues, ...source }: {
     write: (value) => ({ tags: orUndefined(value) }),
   });
 
+  // Set by a report link alone: its chip says so, and removing it (or Reset) shows the whole list.
+  const reportLink: TicketListFilter<string> = {
+    ...linkFilter({ key: 'reportLink', text: t('dashboard.stats.reportFilter', 'Report filter applied') }),
+    read: (filters) => (filters.reportScope ? 'report' : ''),
+    write: (value, filters) => (value
+      ? { reportScope: filters.reportScope, reportWhere: filters.reportWhere }
+      : { reportScope: undefined, reportWhere: undefined }),
+  };
+
   return [
+    reportLink,
     board,
     ...whereFiltersFor('primary').map(whereFilter),
     contact,

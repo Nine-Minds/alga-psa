@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Ignoriert",
           "mapped": "Zugeordnet",
+          "connectionLost": "Die Verbindung wurde unterbrochen oder hat das Zeitlimit überschritten, bevor diese Zeile bestätigt wurde. Warten Sie eine Minute und speichern Sie dann erneut. Bereits gespeicherte Zeilen werden als zugeordnet angezeigt.",
           "noResult": "Für diese Zeile wurde kein Ergebnis zurückgegeben.",
           "pending": "Ausstehend",
           "saved": "Gespeichert",
@@ -3264,7 +3265,12 @@
           "sourceTypes": "Quelltypen",
           "titleTemplate": "Vorlage für den Tickettitel",
           "titleTemplatePlaceholder": "z. B. [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Nicht zugewiesen"
+          "unassigned": "Nicht zugewiesen",
+          "patternSkipped": {
+            "invalid": "Regel übersprungen: ungültiges Nachrichtenmuster",
+            "unsupported": "Regel übersprungen: nicht unterstütztes Nachrichtenmuster",
+            "too_complex": "Regel übersprungen: Nachrichtenmuster zu komplex"
+          }
         },
         "schedule": {
           "crossesMidnight": "Die Endzeit liegt vor der Startzeit — das Fenster reicht über Mitternacht.",
@@ -3387,7 +3393,8 @@
           "organizations": "{{count}} Organisationen",
           "devices": "{{count}} Geräte",
           "activeAlerts": "{{count}} aktive Warnungen",
-          "lastSynced": "Zuletzt synchronisiert: {{time}}"
+          "lastSynced": "Zuletzt synchronisiert: {{time}}",
+          "webhookSetupRequired": "Die Webhook-Einrichtung ist unvollständig, daher werden keine Echtzeit-Updates von NinjaOne empfangen. Verbinden Sie erneut, um das Problem zu beheben. Ihre gespeicherten API-Zugangsdaten und Organisationszuordnungen bleiben erhalten."
         },
         "setup": {
           "title": "Einrichtungsanweisungen",
@@ -3431,7 +3438,8 @@
           "syncDevices": "Geräte synchronisieren",
           "disconnecting": "Wird getrennt...",
           "disconnect": "Trennen",
-          "connect": "Mit NinjaOne verbinden"
+          "connect": "Mit NinjaOne verbinden",
+          "reconnect": "Erneut verbinden"
         },
         "disconnectModal": {
           "title": "NinjaOne trennen",
@@ -3455,7 +3463,10 @@
           "disconnect": "NinjaOne konnte nicht getrennt werden.",
           "disconnectUnexpected": "Beim Trennen ist ein unerwarteter Fehler aufgetreten.",
           "orgSyncFailed": "Organisationssynchronisation fehlgeschlagen.",
-          "deviceSyncFailed": "Gerätesynchronisation fehlgeschlagen."
+          "deviceSyncFailed": "Gerätesynchronisation fehlgeschlagen.",
+          "reconnectUnknownRegion": "Die gespeicherte NinjaOne-Instanz-URL gehört zu keiner bekannten Region, daher kann die Verbindung nicht erneut hergestellt werden. Trennen Sie die Verbindung und verbinden Sie dann neu.",
+          "webhookNotSystemAdministrator": "NinjaOne ist verbunden, aber die Webhook-Einrichtung ist fehlgeschlagen, weil nur ein NinjaOne-Systemadministrator Webhooks konfigurieren kann. Ein NinjaOne-Systemadministrator muss die Verbindung erneut herstellen.",
+          "webhookRegistration": "NinjaOne ist verbunden, aber die Webhook-Einrichtung ist fehlgeschlagen. Stellen Sie die Verbindung erneut her, um es noch einmal zu versuchen."
         },
         "compliance": {
           "actions": {
@@ -5294,7 +5305,8 @@
             "s4": "Die Xero-Kontakte-CSV zurück in Alga importieren, um Aktualisierungen zu synchronisieren"
           },
           "workflowTitle": "Workflow zur Kundensynchronisation",
-          "permissionNotice": "Zum Exportieren und Importieren von Kunden ist die Berechtigung execute-exports erforderlich. Bitten Sie einen Administrator, sie zu erteilen."
+          "permissionNotice": "Zum Exportieren und Importieren von Kunden ist die Berechtigung execute-exports erforderlich. Bitten Sie einen Administrator, sie zu erteilen.",
+          "warningsTitle": "Warnungen ({{count}})"
         },
         "settings": {
           "dateFormat": "Datumsformat",
@@ -6297,7 +6309,9 @@
         "startBeforeEnd": "Die Startzeit muss vor der Endzeit liegen.",
         "timesMustDiffer": "Start- und Endzeit müssen unterschiedlich sein. Verwenden Sie mehrere Tage für ein Zeitfenster, das einen ganzen Tag umfasst.",
         "unknownTimezone": "Unbekannte Zeitzone: {{timezone}}.",
-        "messagePatternInvalid": "Das Nachrichtenmuster ist kein gültiger regulärer Ausdruck."
+        "messagePatternInvalid": "Das Nachrichtenmuster ist kein gültiger regulärer Ausdruck.",
+        "messagePatternUnsupported": "Das Nachrichtenmuster verwendet nicht unterstützte Syntax, z. B. Lookarounds oder Rückverweise. Entfernen Sie es und verwenden Sie stattdessen „enthält“-Bedingungen.",
+        "messagePatternTooComplex": "Das Nachrichtenmuster ist zu lang oder zu komplex. Entfernen Sie es und verwenden Sie stattdessen „enthält“-Bedingungen."
       }
     },
     "mappings": {

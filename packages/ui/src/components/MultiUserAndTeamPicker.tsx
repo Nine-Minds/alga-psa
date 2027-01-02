@@ -700,10 +700,10 @@ const MultiUserAndTeamPicker = ({
                 placeholder={t('pickers.searchUsers', { defaultValue: 'Search users...' })}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full px-3 py-2 pl-9 text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
+                leadingAdornment={<Search className="h-4 w-4" />}
+                className="w-full text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
                 autoComplete="off"
               />
-              <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             </div>
           </div>
         )}
@@ -878,7 +878,7 @@ const MultiUserAndTeamPicker = ({
               id={`${id || 'multi-user-picker'}-clear-all`}
               variant="ghost"
               onClick={handleClearAll}
-              className="w-full text-sm text-gray-600 hover:text-gray-900 py-1"
+              className="w-full text-gray-600 hover:text-gray-900"
             >
               {t('pickers.clearAll', { defaultValue: 'Clear all' })}
             </Button>
@@ -902,10 +902,10 @@ const MultiUserAndTeamPicker = ({
         variant="outline"
         onClick={toggleDropdown}
         disabled={disabled}
-        className={`inline-flex items-center justify-between h-auto min-h-control w-full py-[3px] ${compactDisplay ? 'min-w-[150px]' : ''}`}
+        className={`w-full justify-between ${compactDisplay ? 'min-w-[150px]' : ''}`}
       >
         {renderTriggerContent()}
-        <ChevronDown className="w-4 h-4 text-gray-500 ml-2 flex-shrink-0" />
+        <ChevronDown className="w-4 h-4 text-gray-500 flex-shrink-0" />
       </Button>
 
       {isOpen && typeof document !== 'undefined' && (

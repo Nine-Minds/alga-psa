@@ -1,4 +1,5 @@
 import { quickBooksTermRule, type QuickBooksTermFields } from '@alga-psa/shared/billingClients/paymentTermMapping';
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { mappedInvoiceTerm } from './invoicePaymentTerm';
 import type { InvoiceTermSnapshot } from '@alga-psa/types';
 import { expandAccountingExportCharges } from '../../services/accountingExportChargeExpansion';
@@ -17,6 +18,7 @@ import {
   AccountingExportDocument,
   AccountingExternalChange,
   AccountingProviderOperations,
+  AdjustmentAccountingProvider,
   ExternalInvoiceFetchResult,
   ExternalInvoiceData,
   ExternalInvoiceChargeTax,
@@ -26,6 +28,7 @@ import {
   PendingTaxImportRecord
 } from '@alga-psa/types';
 import { createQboProviderOperations } from './qboProviderOperations';
+import { attributeQboAdjustmentChanges, createQboAdjustmentAccounting } from './qboAdjustmentAccounting';
 import { allocateDiscountsBeforeTax, type DiscountPool } from '../../lib/discountAllocationBeforeTax';
 import { discountPoolFromInvoiceRow, discountTaxDonorItemId } from '../../lib/billing/invoiceDiscountPools';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -92,6 +95,8 @@ type DbInvoice = InvoiceTermSnapshot & {
   exchange_rate_basis_points?: number | null;
   invoice_type?: string | null;
   billing_profile_id?: string | null;
+  tax_source?: string | null;
+  tax_provider?: string | null;
 };
 
 type DbCharge = {
@@ -289,6 +294,10 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
     return createQboProviderOperations(tenantId, targetRealm);
   }
 
+  async adjustmentAccounting(tenantId: string, targetRealm: string): Promise<AdjustmentAccountingProvider> {
+    return createQboAdjustmentAccounting(tenantId, targetRealm);
+  }
+
   async fetchChanges(tenantId: string, since: string, targetRealm?: string | null): Promise<AccountingChangeSet> {
     // Conservative pre-poll watermark mirrors the Xero adapter: next cycle
     // re-fetches anything written after this instant, so a long fetch cannot
@@ -296,7 +305,10 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
     const watermark = new Date().toISOString();
     const qboClient = await QboClientService.create(tenantId, targetRealm ?? null);
     const changeSet = await qboClient.fetchChanges(since);
-    const changes = changeSet.changes.map((change) => normalizeQboChange(change));
+    const changes = await attributeQboAdjustmentChanges(
+      changeSet.changes.map((change) => normalizeQboChange(change)),
+      { tenantId, targetRealm, read: (entityType, id) => qboClient.read<Record<string, any>>(entityType, id) }
+    );
 
     // No nextCursor: QBO's CDC cap is per-entity and the shared timestamp
     // cannot describe which entity feed is unfinished. A truncated poll keeps
@@ -366,6 +378,20 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
     const documents: AccountingExportDocument[] = [];
     const copiesOmitted: BillEmailCcOmission[] = [];
     const taxCodeCache = new Map<string, string | null>();
+    let providerTaxCodeResolved = false;
+    let providerTaxCodeRef: string | null = null;
+    const resolveProviderTaxCode = async (): Promise<string | null> => {
+      if (!providerTaxCodeResolved) {
+        const taxMapping = await resolver.resolveProviderTaxCodeMapping({
+          tenantId: context.batch.tenant,
+          adapterType: this.type,
+          targetRealm: context.batch.target_realm
+        });
+        providerTaxCodeRef = taxMapping?.external_entity_id ?? null;
+        providerTaxCodeResolved = true;
+      }
+      return providerTaxCodeRef;
+    };
     let termClient: QboClientService | undefined;
     const getTerm = mappedInvoiceTerm(resolver, {
       tenantId, adapterType: this.type, targetRealm: context.batch.target_realm,
@@ -500,6 +526,7 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
       const invoiceCurrency = invoice.currency_code ?? 'USD';
       const shouldIncludeAuthoritativeTax =
         !context.excludeTaxFromExport && context.taxDelegationMode !== 'delegate';
+      const isProviderInvoice = isTaxProviderInvoice(invoice);
       const allChargeRows = [...chargesById.values()].filter((row: any) => row.invoice_id === invoiceId || row.invoice_id === undefined);
       let exportsDiscountLine = false;
       for (const line of exportLines) {
@@ -582,21 +609,28 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
           automatedSalesTaxEnabled && context.taxDelegationMode === 'delegate';
 
         if (!shouldExcludeTax || shouldSendAstTaxCode) {
-          const taxRegion = charge.tax_region ?? discountDonor?.tax_region;
           let taxCodeRef: string | null = null;
-          if (taxRegion) {
-            const cached = taxCodeCache.get(taxRegion);
-            if (cached === undefined) {
-              const taxMapping = await resolver.resolveTaxCodeMapping({
-                tenantId: context.batch.tenant,
-                adapterType: this.type,
-                taxRegionId: taxRegion,
-                targetRealm: context.batch.target_realm
-              });
-              taxCodeRef = taxMapping?.external_entity_id ?? null;
-              taxCodeCache.set(taxRegion, taxCodeRef);
-            } else {
-              taxCodeRef = cached;
+          const providerLineHasTax = (coerceChargeCents(charge.tax_amount) ?? 0) !== 0;
+          if (isProviderInvoice && !shouldExcludeTax) {
+            if (!lineIsExempt || providerLineHasTax) {
+              taxCodeRef = await resolveProviderTaxCode();
+            }
+          } else {
+            const taxRegion = charge.tax_region ?? discountDonor?.tax_region;
+            if (taxRegion) {
+              const cached = taxCodeCache.get(taxRegion);
+              if (cached === undefined) {
+                const taxMapping = await resolver.resolveTaxCodeMapping({
+                  tenantId: context.batch.tenant,
+                  adapterType: this.type,
+                  taxRegionId: taxRegion,
+                  targetRealm: context.batch.target_realm
+                });
+                taxCodeRef = taxMapping?.external_entity_id ?? null;
+                taxCodeCache.set(taxRegion, taxCodeRef);
+              } else {
+                taxCodeRef = cached;
+              }
             }
           }
 
@@ -614,7 +648,7 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
                   ? QBO_PSEUDO_TAX_CODE_NON_TAXABLE
                   : taxCodeRef ?? QBO_PSEUDO_TAX_CODE_TAXABLE
             };
-          } else if (astPseudoCodesApply && lineIsExempt) {
+          } else if (astPseudoCodesApply && lineIsExempt && !(isProviderInvoice && providerLineHasTax)) {
             // Alga owns the tax total here, but the line still carries a code,
             // and on a US AST company Intuit accepts only TAX/NON — a mapped
             // catalog code faults the whole invoice with "Invalid Line
@@ -1415,7 +1449,9 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
         'currency_code',
         'exchange_rate_basis_points',
         'invoice_type',
-        'billing_profile_id'
+        'billing_profile_id',
+        'tax_source',
+        'tax_provider'
       )
       .whereIn('invoice_id', invoiceIds);
 
@@ -1962,7 +1998,7 @@ function mappingFromResolution(
   };
 }
 
-function normalizeQboChange(change: AccountingExternalChange): AccountingExternalChange {
+export function normalizeQboChange(change: AccountingExternalChange): AccountingExternalChange {
   const payload = change.payload as Record<string, any> | undefined;
 
   if (change.entityType === 'Payment') {

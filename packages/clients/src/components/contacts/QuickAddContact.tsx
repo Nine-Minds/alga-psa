@@ -13,7 +13,7 @@ import { ClientPicker, type PickerClientOption } from '@alga-psa/ui/components/C
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { getContactFormContext, type ContactFormContext } from '@alga-psa/clients/actions/contactFormContextActions';
 import { findContactByEmailAddress } from '@alga-psa/clients/actions/queryActions';
-import type { ContactLocationInput, ContactPhoneNumberInput, ContactWorkArrangement, CreateContactInput, IClient } from '@alga-psa/types';
+import type { ClientLocationView, ContactLocationInput, ContactPhoneNumberInput, ContactWorkArrangement, CreateContactInput, IClient } from '@alga-psa/types';
 import QuickAddClient from '../clients/QuickAddClient';
 import { IContact } from '@alga-psa/types';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -59,6 +59,7 @@ interface QuickAddContactProps {
   /** @deprecated No longer used: the client picker searches on the server. Callers may drop this prop. */
   clients?: IClient[];
   selectedClientId?: string | null;
+  loadClientLocations?: (clientId: string) => Promise<ClientLocationView[] | null>;
   /** Pre-resolved client rows (e.g. current client on detail page) so ClientPicker skips its `ids` lookup POST. */
   knownClients?: readonly PickerClientOption[];
   /** Seeds the first phone row (e.g. the caller ID of an unmatched incoming call). */
@@ -97,6 +98,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
   onClose,
   onContactAdded,
   selectedClientId = null,
+  loadClientLocations,
   knownClients,
   initialPhoneNumber = null,
 }) => {
@@ -640,7 +642,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           <Alert variant="destructive" className="mb-block">
             <AlertDescription>
               {t('quickAddContact.validation.alertIntro', { defaultValue: 'Please fix the following errors:' })}
-              <ul className="list-disc pl-5 mt-1 text-sm">
+              <ul className="list-disc pl-indent mt-fact text-sm">
                 {validationErrors.map((err, index) => (
                   <li key={index}>{err}</li>
                 ))}
@@ -679,13 +681,16 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         )}
         {error && (
           <Alert variant="destructive" className="mb-block relative" role="alert">
-            <button
+            <Button
+              id="quick-add-contact-dismiss-error"
               onClick={() => setError(null)}
-              className="absolute top-2 right-2 p-1 hover:bg-destructive/20 rounded-full transition-colors"
+              variant="ghost"
+              size="icon-xs"
+              className="absolute top-2 right-2"
               aria-label={t('quickAddContact.errors.closeMessage', { defaultValue: 'Close error message' })}
             >
               <X className="h-5 w-5" />
-            </button>
+            </Button>
             <AlertDescription>
               <h4 className="font-semibold mb-head">
                 {t('quickAddContact.errors.createContactHeading', { defaultValue: 'Error creating contact:' })}
@@ -702,7 +707,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                         : code === 'SYSTEM_ERROR'
                           ? t('quickAddContact.errors.systemPrefix', { defaultValue: 'System error:' })
                           : null;
-                  return <p key={index} className="mb-1">{prefix ? `${prefix} ${detail}` : detail}</p>;
+                  return <p key={index} className="mb-fact">{prefix ? `${prefix} ${detail}` : detail}</p>;
                 })}
               </div>
             </AlertDescription>
@@ -887,6 +892,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                   onWorkArrangementChange={setWorkArrangement}
                   value={locationLinks}
                   onChange={setLocationLinks}
+                  loadLocations={loadClientLocations}
                   disabled={isSubmitting}
                 />
               )}
@@ -900,11 +906,11 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
               skipAutoLoad={isBootstrapLoading}
               disabled={isSubmitting}
             />
-            <div className="flex items-center py-2">
-              <Label htmlFor="quick-add-contact-status" className="mr-2">
+            <div className="flex items-center py-list-row">
+              <Label htmlFor="quick-add-contact-status" className="mr-toolbar">
                 {t('quickAddContact.status.label', { defaultValue: 'Status' })}
               </Label>
-              <span className="text-sm text-gray-500 mr-2">
+              <span className="text-sm text-gray-500 mr-toolbar">
                 {isInactive
                   ? t('quickAddContact.status.inactive', { defaultValue: 'Inactive' })
                   : t('quickAddContact.status.active', { defaultValue: 'Active' })}

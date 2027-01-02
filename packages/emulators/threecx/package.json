@@ -21,7 +21,7 @@
     "@alga-psa/ee-threecx": "*",
     "@alga-psa/emulator-host": "*",
     "express": "^5.1.0",
-    "ws": "^8.21.0",
+    "ws": "^8.23.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {

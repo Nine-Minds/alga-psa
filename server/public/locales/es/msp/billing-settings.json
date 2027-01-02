@@ -1564,6 +1564,7 @@
         "duplicate-customer-in-input": "El mismo cliente de Stripe aparece en más de una fila",
         "duplicate-profile-in-input": "El mismo perfil de facturación aparece con más de un cliente de Stripe",
         "customer-claimed-by-other": "El cliente de Stripe ya está asignado a otro cliente o perfil de facturación",
+        "customer-import-in-progress": "Otra persona está importando este cliente de Stripe en este momento. Inténtelo de nuevo en unos instantes.",
         "customer-metadata-owned-by-other": "Los metadatos del cliente de Stripe indican otro inquilino, cliente o perfil de facturación",
         "profile-mapped-to-other-customer": "Este perfil de facturación ya usa un cliente de Stripe diferente",
         "client-not-found": "Cliente no encontrado",
@@ -1900,6 +1901,11 @@
       "exact": "Coincidencia exacta",
       "differs": "Difiere del catálogo",
       "needsDecision": "Necesita una decisión"
+    },
+    "ignoredRates": {
+      "intro": "{{contract}}: cuando esta línea siga el catálogo, la facturación ignorará estos precios personalizados de los servicios del paquete. Borrarlos no cambia la factura.",
+      "alsoClear": "Borrar también estos precios",
+      "changed": "Se rechazaron {{refused}} fila(s) porque sus precios de servicios ignorados cambiaron desde la vista previa. No se cambió nada en ellas."
     }
   },
   "priceBooks": {

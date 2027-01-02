@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Genegeerd",
           "mapped": "Gekoppeld",
+          "connectionLost": "De verbinding is verbroken of er is een time-out opgetreden voordat deze rij werd bevestigd. Wacht een minuut en sla dan opnieuw op. Rijen die al zijn opgeslagen, worden als gekoppeld weergegeven.",
           "noResult": "Voor deze rij is geen resultaat teruggegeven.",
           "pending": "In afwachting",
           "saved": "Opgeslagen",
@@ -3264,7 +3265,12 @@
           "sourceTypes": "Brontypen",
           "titleTemplate": "Sjabloon voor tickettitel",
           "titleTemplatePlaceholder": "bijv. [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Niet toegewezen"
+          "unassigned": "Niet toegewezen",
+          "patternSkipped": {
+            "invalid": "Regel overgeslagen: ongeldig berichtpatroon",
+            "unsupported": "Regel overgeslagen: niet-ondersteund berichtpatroon",
+            "too_complex": "Regel overgeslagen: berichtpatroon te complex"
+          }
         },
         "schedule": {
           "crossesMidnight": "De eindtijd ligt vóór de starttijd — het venster loopt door na middernacht.",
@@ -3387,7 +3393,8 @@
           "organizations": "{{count}} organisaties",
           "devices": "{{count}} apparaten",
           "activeAlerts": "{{count}} actieve waarschuwingen",
-          "lastSynced": "Laatst gesynchroniseerd: {{time}}"
+          "lastSynced": "Laatst gesynchroniseerd: {{time}}",
+          "webhookSetupRequired": "De webhookconfiguratie is onvolledig, waardoor realtime updates van NinjaOne niet worden ontvangen. Maak opnieuw verbinding om dit te herstellen. Uw opgeslagen API-gegevens en organisatiekoppelingen blijven behouden."
         },
         "setup": {
           "title": "Installatie-instructies",
@@ -3431,7 +3438,8 @@
           "syncDevices": "Apparaten synchroniseren",
           "disconnecting": "Verbinding verbreken...",
           "disconnect": "Verbinding verbreken",
-          "connect": "Verbinden met NinjaOne"
+          "connect": "Verbinden met NinjaOne",
+          "reconnect": "Opnieuw verbinden"
         },
         "disconnectModal": {
           "title": "NinjaOne loskoppelen",
@@ -3455,7 +3463,10 @@
           "disconnect": "Kan NinjaOne niet loskoppelen.",
           "disconnectUnexpected": "Er is een onverwachte fout opgetreden tijdens het loskoppelen.",
           "orgSyncFailed": "Organisatiesynchronisatie mislukt.",
-          "deviceSyncFailed": "Apparaatsynchronisatie mislukt."
+          "deviceSyncFailed": "Apparaatsynchronisatie mislukt.",
+          "reconnectUnknownRegion": "De opgeslagen NinjaOne-instantie-URL hoort bij geen bekende regio, waardoor opnieuw verbinden niet kan starten. Verbreek de verbinding en maak daarna opnieuw verbinding.",
+          "webhookNotSystemAdministrator": "NinjaOne is verbonden, maar het instellen van de webhook is mislukt omdat alleen een NinjaOne-systeembeheerder webhooks kan configureren. Een NinjaOne-systeembeheerder moet opnieuw verbinden.",
+          "webhookRegistration": "NinjaOne is verbonden, maar het instellen van de webhook is mislukt. Maak opnieuw verbinding om het nogmaals te proberen."
         },
         "compliance": {
           "actions": {
@@ -5294,7 +5305,8 @@
             "s4": "De Xero-contacten-CSV terugimporteren in Alga om updates te synchroniseren"
           },
           "workflowTitle": "Klantsynchronisatie-workflow",
-          "permissionNotice": "Het exporteren en importeren van klanten vereist de mogelijkheid execute-exports. Vraag een beheerder om deze te verlenen."
+          "permissionNotice": "Het exporteren en importeren van klanten vereist de mogelijkheid execute-exports. Vraag een beheerder om deze te verlenen.",
+          "warningsTitle": "Waarschuwingen ({{count}})"
         },
         "settings": {
           "dateFormat": "Datumnotatie",
@@ -6297,7 +6309,9 @@
         "startBeforeEnd": "De begintijd moet vóór de eindtijd liggen.",
         "timesMustDiffer": "De begin- en eindtijd moeten verschillen. Gebruik meerdere dagen voor een venster dat een volledige dag beslaat.",
         "unknownTimezone": "Onbekende tijdzone: {{timezone}}.",
-        "messagePatternInvalid": "Het berichtpatroon is geen geldige reguliere expressie."
+        "messagePatternInvalid": "Het berichtpatroon is geen geldige reguliere expressie.",
+        "messagePatternUnsupported": "Het berichtpatroon gebruikt niet-ondersteunde syntaxis, zoals lookarounds of terugverwijzingen. Verwijder het en gebruik in plaats daarvan \"bevat\"-voorwaarden.",
+        "messagePatternTooComplex": "Het berichtpatroon is te lang of te complex. Verwijder het en gebruik in plaats daarvan \"bevat\"-voorwaarden."
       }
     },
     "mappings": {

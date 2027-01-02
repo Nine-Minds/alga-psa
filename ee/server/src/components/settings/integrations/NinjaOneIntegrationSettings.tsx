@@ -39,7 +39,12 @@ import { getRmmIntegrationIdByProvider } from '@alga-psa/integrations/actions';
 import { RmmAlertAutomationSettings } from '@alga-psa/integrations/components/settings/integrations/RmmAlertAutomationSettings';
 import { RmmDeviceSyncSettings } from '@alga-psa/integrations/components/settings/integrations/RmmDeviceSyncSettings';
 import { RmmConnectionStatus } from '../../../interfaces/rmm.interfaces';
-import { NinjaOneRegion, NINJAONE_REGIONS } from '../../../interfaces/ninjaone.interfaces';
+import {
+  NinjaOneRegion,
+  NinjaOneWebhookFailureReason,
+  NINJAONE_REGIONS,
+  NINJAONE_WEBHOOK_ERROR_PARAM,
+} from '../../../interfaces/ninjaone.interfaces';
 
 const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }> = ({ onConnectionChange }) => {
   const { t } = useTranslation('msp/integrations');
@@ -47,6 +52,9 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
   const [selectedRegion, setSelectedRegion] = useState<NinjaOneRegion>('US');
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  // Both separate from `error`, which a successful status refresh clears.
+  const [authorizationFailure, setAuthorizationFailure] = useState<string | null>(null);
+  const [webhookFailure, setWebhookFailure] = useState<NinjaOneWebhookFailureReason | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, startRefresh] = useTransition();
   const [isDisconnecting, startDisconnectTransition] = useTransition();
@@ -139,13 +147,17 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
       const ninjaStatus = params.get('ninjaone_status');
       const ninjaError = params.get('error');
       const ninjaMessage = params.get('message');
+      const webhookError = params.get(NINJAONE_WEBHOOK_ERROR_PARAM);
 
-      if (ninjaStatus === 'success') {
+      if (ninjaStatus === 'success' && webhookError) {
+        setWebhookFailure(webhookError === 'not_system_administrator' ? webhookError : 'registration_failed');
+        setError(null);
+      } else if (ninjaStatus === 'success') {
         setSuccessMessage(t('integrations.rmm.ninjaOne.toasts.connectSuccess', { defaultValue: 'Successfully connected to NinjaOne.' }));
         setError(null);
       } else if (ninjaStatus === 'failure' || ninjaError) {
         const detail = ninjaMessage ?? ninjaError ?? '';
-        setError(
+        setAuthorizationFailure(
           detail
             ? t('integrations.rmm.ninjaOne.toasts.connectFailedWithDetail', { defaultValue: 'NinjaOne connection failed: {{detail}}', detail })
             : t('integrations.rmm.ninjaOne.toasts.connectFailed', { defaultValue: 'NinjaOne connection failed.' })
@@ -158,6 +170,7 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
         params.delete('ninjaone_status');
         params.delete('error');
         params.delete('message');
+        params.delete(NINJAONE_WEBHOOK_ERROR_PARAM);
         const remaining = params.toString();
         const cleanUrl =
           window.location.pathname +
@@ -175,11 +188,12 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
     loadCredentialsStatus();
   }, [loadCredentialsStatus]);
 
-  const handleConnect = async () => {
+  const startAuthorization = async (region: NinjaOneRegion) => {
     setSuccessMessage(null);
+    setAuthorizationFailure(null);
     setError(null);
     try {
-      const connectUrl = await getNinjaOneConnectUrl(selectedRegion);
+      const connectUrl = await getNinjaOneConnectUrl(region);
       if (!connectUrl.success || !connectUrl.url) {
         setError(connectUrl.error ?? t('integrations.rmm.ninjaOne.errors.connect', { defaultValue: 'Failed to initiate NinjaOne connection.' }));
         return;
@@ -194,6 +208,22 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
     }
   };
 
+  const handleConnect = () => startAuthorization(selectedRegion);
+
+  // Re-runs OAuth, which registers the webhook again, without disconnecting.
+  // The region comes from the integration's own instance URL: the selector is
+  // hidden while connected, and `settings.region` can outlive a region change.
+  const handleReconnect = () => {
+    const region = (Object.keys(NINJAONE_REGIONS) as NinjaOneRegion[])
+      .find((key) => NINJAONE_REGIONS[key] === status?.instance_url);
+    if (!region) {
+      setSuccessMessage(null);
+      setError(t('integrations.rmm.ninjaOne.errors.reconnectUnknownRegion', { defaultValue: 'The saved NinjaOne instance URL does not match a known region, so reconnecting cannot start. Disconnect, then connect again.' }));
+      return;
+    }
+    return startAuthorization(region);
+  };
+
   const handleDisconnect = () => {
     setShowDisconnectConfirm(false);
     startDisconnectTransition(async () => {
@@ -202,6 +232,8 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
       try {
         const result = await disconnectNinjaOneIntegration();
         if (result.success) {
+          setWebhookFailure(null);
+          setAuthorizationFailure(null);
           setSuccessMessage(t('integrations.rmm.ninjaOne.toasts.disconnectSuccess', { defaultValue: 'NinjaOne connection successfully disconnected.' }));
         } else {
           console.error('NinjaOne disconnect failed:', result.error);
@@ -276,6 +308,9 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
   const isConnected = status?.is_connected;
   const isActive = status?.is_active;
   const reconnectRequired = status?.reconnect_required;
+  const webhookSetupRequired = isConnected && status?.webhook_setup_required;
+  // A failed re-registration keeps the earlier one, so the setup flag alone can miss it.
+  const reconnectEmphasized = Boolean(reconnectRequired || webhookSetupRequired || webhookFailure);
 
   // The line above the settings says whether NinjaOne is connected. This says what follows from it.
   const renderStatusPanel = () => {
@@ -305,6 +340,13 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
             </AlertDescription>
           </Alert>
         ) : null}
+        {webhookSetupRequired && (
+          <Alert variant="warning" id="ninjaone-webhook-setup-alert">
+            <AlertDescription>
+              {t('integrations.rmm.ninjaOne.status.webhookSetupRequired', { defaultValue: 'Webhook setup is incomplete, so real-time updates from NinjaOne are not being received. Reconnect to repair it. Your saved API credentials and organization mappings are kept.' })}
+            </AlertDescription>
+          </Alert>
+        )}
         <div className="space-y-fact text-sm text-muted-foreground">
           {status?.instance_url && (
             <p>
@@ -355,9 +397,19 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
               </Alert>
             )}
 
-            {error && (
+            {(error ?? authorizationFailure) && (
               <Alert variant="destructive" id="ninjaone-error-alert">
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription>{error ?? authorizationFailure}</AlertDescription>
+              </Alert>
+            )}
+
+            {webhookFailure && (
+              <Alert variant="destructive" id="ninjaone-webhook-failure-alert">
+                <AlertDescription>
+                  {webhookFailure === 'not_system_administrator'
+                    ? t('integrations.rmm.ninjaOne.errors.webhookNotSystemAdministrator', { defaultValue: 'NinjaOne is connected, but webhook setup failed because only a NinjaOne system administrator can configure webhooks. A NinjaOne system administrator must reconnect.' })
+                    : t('integrations.rmm.ninjaOne.errors.webhookRegistration', { defaultValue: 'NinjaOne is connected, but webhook setup failed. Reconnect to try again.' })}
+                </AlertDescription>
               </Alert>
             )}
 
@@ -366,7 +418,7 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
             {!isConnected && (
               <>
                 <SettingsPart title={t('integrations.rmm.ninjaOne.setup.title', { defaultValue: 'Setup instructions' })}>
-                  <ol className="list-decimal list-inside space-y-1 text-sm text-muted-foreground">
+                  <ol className="list-decimal list-inside space-y-fact text-sm text-muted-foreground">
                     <li>{t('integrations.rmm.ninjaOne.setup.steps.login', { defaultValue: 'Log into your NinjaOne dashboard' })}</li>
                     <li>{t('integrations.rmm.ninjaOne.setup.steps.navigate', { defaultValue: 'Navigate to Administration → Apps → API' })}</li>
                     <li>{t('integrations.rmm.ninjaOne.setup.steps.addClient', { defaultValue: 'Click "+ Add client app" to create a new API application' })}</li>
@@ -399,11 +451,10 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                   <Button
                     id="ninjaone-open-api-settings"
                     variant="link"
-                    size="sm"
-                    className="h-auto p-0"
+                    size="inline"
                     onClick={() => window.open('https://www.ninjaone.com/login/', '_blank')}
                   >
-                    <ExternalLink className="mr-1 h-3 w-3" />
+                    <ExternalLink className="h-3 w-3" />
                     {t('integrations.rmm.ninjaOne.setup.openApiSettings', { defaultValue: 'Open NinjaOne API Settings' })}
                   </Button>
                 </SettingsPart>
@@ -412,11 +463,11 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                   {credentialsStatus.hasCredentials && (
                     <Alert variant="success" showIcon={false}>
                       <AlertDescription>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-toolbar">
                           <CheckCircle className="h-4 w-4" />
                           <span>{t('integrations.rmm.ninjaOne.credentials.saved', { defaultValue: 'Credentials saved' })}</span>
                         </div>
-                        <p className="mt-1 text-xs">
+                        <p className="mt-fact text-xs">
                           {t('integrations.rmm.ninjaOne.credentials.clientIdLabel', { defaultValue: 'Client ID' })}: {credentialsStatus.clientId}
                           {credentialsStatus.clientSecretMasked && (
                             <> • {t('integrations.rmm.ninjaOne.credentials.secretMaskedLabel', { defaultValue: 'Secret' })}: ****{credentialsStatus.clientSecretMasked}</>
@@ -441,28 +492,26 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                     label={t('integrations.rmm.ninjaOne.credentials.clientSecretLabel', { defaultValue: 'Client secret' })}
                     htmlFor="ninjaone-client-secret"
                   >
-                    <div className="relative">
-                      <Input
-                        id="ninjaone-client-secret"
-                        type={showSecret ? 'text' : 'password'}
-                        placeholder={credentialsStatus.hasCredentials
-                          ? t('integrations.rmm.ninjaOne.credentials.clientSecretUpdatePlaceholder', { defaultValue: 'Enter new secret to update' })
-                          : t('integrations.rmm.ninjaOne.credentials.clientSecretPlaceholder', { defaultValue: 'Enter your NinjaOne client secret' })}
-                        value={clientSecret}
-                        onChange={(e) => setClientSecret(e.target.value)}
-                        className="pr-10"
-                      />
-                      <Button
-                        id="ninjaone-toggle-secret-visibility"
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 p-0"
-                        onClick={() => setShowSecret(!showSecret)}
-                      >
-                        {showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </Button>
-                    </div>
+                    <Input
+                      id="ninjaone-client-secret"
+                      type={showSecret ? 'text' : 'password'}
+                      placeholder={credentialsStatus.hasCredentials
+                        ? t('integrations.rmm.ninjaOne.credentials.clientSecretUpdatePlaceholder', { defaultValue: 'Enter new secret to update' })
+                        : t('integrations.rmm.ninjaOne.credentials.clientSecretPlaceholder', { defaultValue: 'Enter your NinjaOne client secret' })}
+                      value={clientSecret}
+                      onChange={(e) => setClientSecret(e.target.value)}
+                      trailingAdornment={
+                        <Button
+                          id="ninjaone-toggle-secret-visibility"
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => setShowSecret(!showSecret)}
+                        >
+                          {showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </Button>
+                      }
+                    />
                   </SettingsField>
                   <SettingsRow>
                     <Button
@@ -473,12 +522,12 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                     >
                       {isSavingCredentials ? (
                         <>
-                          <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                          <RefreshCw className="h-4 w-4 animate-spin" />
                           {t('common:actions.saving')}
                         </>
                       ) : (
                         <>
-                          <Save className="mr-2 h-4 w-4" />
+                          <Save className="h-4 w-4" />
                           {t('integrations.rmm.ninjaOne.credentials.save', { defaultValue: 'Save credentials' })}
                         </>
                       )}
@@ -506,6 +555,15 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
             <SettingsRow>
               {isConnected ? (
                 <>
+                  {/* Always offered while connected: saved credentials and mappings are kept. */}
+                  <Button
+                    id="ninjaone-reconnect-button"
+                    variant={reconnectEmphasized ? 'default' : 'secondary'}
+                    onClick={handleReconnect}
+                  >
+                    <Link className="mr-toolbar h-4 w-4" />
+                    {t('integrations.rmm.ninjaOne.actions.reconnect', { defaultValue: 'Reconnect' })}
+                  </Button>
                   <Button
                     id="ninjaone-refresh-status"
                     variant="outline"
@@ -524,12 +582,12 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                   >
                     {isSyncing ? (
                       <>
-                        <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                        <RefreshCw className="h-4 w-4 animate-spin" />
                         {t('integrations.rmm.ninjaOne.actions.syncing', { defaultValue: 'Syncing...' })}
                       </>
                     ) : (
                       <>
-                        <RefreshCw className="mr-2 h-4 w-4" />
+                        <RefreshCw className="h-4 w-4" />
                         {t('integrations.rmm.ninjaOne.actions.syncOrganizations', { defaultValue: 'Sync organizations' })}
                       </>
                     )}
@@ -542,12 +600,12 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                   >
                     {isSyncingDevices ? (
                       <>
-                        <Monitor className="mr-2 h-4 w-4 animate-spin" />
+                        <Monitor className="h-4 w-4 animate-spin" />
                         {t('integrations.rmm.ninjaOne.actions.syncingDevices', { defaultValue: 'Syncing devices...' })}
                       </>
                     ) : (
                       <>
-                        <Monitor className="mr-2 h-4 w-4" />
+                        <Monitor className="h-4 w-4" />
                         {t('integrations.rmm.ninjaOne.actions.syncDevices', { defaultValue: 'Sync devices' })}
                       </>
                     )}
@@ -559,10 +617,10 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                     disabled={isDisconnecting}
                   >
                     {isDisconnecting ? (
-                      <LoadingIndicator spinnerProps={{ size: 'sm' }} text={t('integrations.rmm.ninjaOne.actions.disconnecting', { defaultValue: 'Disconnecting...' })} />
+                      <LoadingIndicator spinnerProps={{ size: 'button', variant: 'inverted' }} textClassName="" text={t('integrations.rmm.ninjaOne.actions.disconnecting', { defaultValue: 'Disconnecting...' })} />
                     ) : (
                       <>
-                        <Unlink className="mr-2 h-4 w-4" /> {t('integrations.rmm.ninjaOne.actions.disconnect', { defaultValue: 'Disconnect' })}
+                        <Unlink className="h-4 w-4" /> {t('integrations.rmm.ninjaOne.actions.disconnect', { defaultValue: 'Disconnect' })}
                       </>
                     )}
                   </Button>
@@ -573,7 +631,7 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                   onClick={handleConnect}
                   disabled={!credentialsStatus.hasCredentials || isLoadingCredentials}
                 >
-                  <Link className="mr-2 h-4 w-4" />
+                  <Link className="h-4 w-4" />
                   {t('integrations.rmm.ninjaOne.actions.connect', { defaultValue: 'Connect to NinjaOne' })}
                 </Button>
               )}

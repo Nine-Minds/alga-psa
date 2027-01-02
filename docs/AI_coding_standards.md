@@ -40,6 +40,8 @@ Prefer radix components over other libraries
 
 For the product typography scale, tile/card composition patterns, and microcopy voice — derived from the ticket bento layout — see [UI Design Guidelines](ui/design_guidelines.md). New panels, tiles, and cards must follow it.
 
+Start a new screen from [Building a new page](ui/design_guidelines.md#building-a-new-page): which shared component gives the page edge, the heading, the toolbar and the card. Sizes and distances are named steps (`size="icon"`, `gap-toolbar`, `space-y-field`); a number on a shared control fails lint.
+
 ### Theme & Dark Mode
 
 For full theming guidelines, CSS variable usage, and provider architecture, see [Theming Documentation](ui/theming.md).
@@ -252,7 +254,7 @@ When implementing action menus in DataTable components, follow these guidelines:
      <Button
        id="contract-line-actions-menu"  // Follow pattern: {object}-actions-menu
        variant="ghost"
-       className="h-8 w-8 p-0"
+       size="icon-xs"
        onClick={(e) => e.stopPropagation()}
      >
        <span className="sr-only">Open menu</span>

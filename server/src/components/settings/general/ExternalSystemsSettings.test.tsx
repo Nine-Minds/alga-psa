@@ -52,7 +52,7 @@ function system(overrides: Partial<ExternalSystemOption> = {}): ExternalSystemOp
     key: 'custom:one',
     label: 'One',
     icon: 'Link',
-    originCategory: 'reference',
+    originCategory: 'other',
     isCustom: true,
     url_template: 'https://one.example/{external_id}',
     ...overrides,

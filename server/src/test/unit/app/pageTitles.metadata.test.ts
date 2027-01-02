@@ -303,8 +303,6 @@ describe('route title metadata coverage', () => {
   it('T010: auth routes export the expected titles', () => {
     const authRoutes = [
       ['server/src/app/auth/signin/page.tsx', 'Sign in'],
-      ['server/src/app/auth/register/layout.tsx', 'Register'],
-      ['server/src/app/auth/verify-email/layout.tsx', 'Verify email'],
       ['server/src/app/auth/check-email/layout.tsx', 'Check email'],
       ['server/src/app/auth/portal/setup/layout.tsx', 'Portal setup'],
       ['server/src/app/auth/msp/signin/page.tsx', 'MSP sign in'],

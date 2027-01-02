@@ -285,6 +285,7 @@
     "matchMode": "Match",
     "excludingLabel": "Excluding {{label}}",
     "droppedFromLink": "Some filters in this link are not valid and were ignored.",
+    "invalidReportLink": "This report link is invalid. Open the report to get a new link.",
     "clearFilters": "Clear filters",
     "location": "Location",
     "requesterLocation": "Requester location"
@@ -726,6 +727,19 @@
   },
   "dashboard": {
     "title": "Ticketing dashboard",
+    "stats": {
+      "title": "Ticket stats",
+      "open": "Open",
+      "unassigned": "Unassigned",
+      "slaAtRisk": "SLA at risk",
+      "slaBreached": "SLA breached",
+      "awaitingCustomer": "Awaiting customer",
+      "clear": "Clear {{filter}} filter",
+      "loading": "Loading ticket counts…",
+      "unavailable": "Ticket counts are unavailable for this view.",
+      "reports": "Reports",
+      "reportFilter": "Report filter applied"
+    },
     "addTicket": "New ticket",
     "shareTooltip": "Print, import and export",
     "exportCsv": "Export CSV",
@@ -1684,9 +1698,12 @@
     "availableByLocation": "Free stock by location",
     "freeOfOnHand": "{{free}} free of {{onHand}}",
     "stockHeld": "Only {{free}} available. {{held}} on hand is on hard hold for sales orders or projects and can't be used here.",
+    "stockHeldRedacted": "Not enough free stock is available. Stock is on hard hold for sales orders or projects and can't be used here.",
     "stockInsufficient": "Only {{onHand}} on hand, {{requested}} requested.",
+    "stockInsufficientRedacted": "Not enough stock is available.",
     "reservedStockTitle": "Stock is reserved for a sales order or project",
     "reservedStockMessage": "Only {{free}} of this product is free. {{reserved}} on hand is reserved for sales orders or projects, and you asked for {{requested}}. Adding it anyway takes stock a sales order or project is counting on and may leave it short.",
+    "reservedStockMessageRedacted": "Not enough free stock is available because stock is reserved for sales orders or projects. Adding it anyway takes stock a sales order or project is counting on and may leave it short.",
     "reservedStockConfirm": "Add anyway"
   },
   "watchList": {
@@ -2488,7 +2505,7 @@
     },
     "timeline": {
       "subtitle": "Replies, time, and system changes in one place",
-      "fieldCleared": "cleared {{field}}",
+      "fieldCleared": "{{actor}} cleared {{field}}",
       "field": {
         "title": "title",
         "status": "status",
@@ -2506,7 +2523,12 @@
         "response_state": "response state",
         "closed_at": "closed date",
         "closed_by": "closed by",
-        "url": "URL"
+        "url": "URL",
+        "location": "location",
+        "itil_impact": "ITIL impact",
+        "itil_urgency": "ITIL urgency",
+        "description": "description",
+        "master_ticket": "bundle master"
       },
       "event": {
         "created": "created",
@@ -2534,7 +2556,12 @@
         "close_rules_overridden": "close rules overridden",
         "close_rules_bypassed": "close rules bypassed",
         "auto_close_warning_sent": "auto-close warning sent",
-        "bundle_child_added": "bundle child added"
+        "bundle_child_added": "bundle child added",
+        "watcher_added": "watcher added",
+        "watcher_paused": "watcher paused",
+        "watcher_resumed": "watcher resumed",
+        "watcher_removed": "watcher removed",
+        "bundle_membership_changed": "bundle membership changed"
       },
       "filterEverything": "Everything",
       "filterReplies": "Replies",
@@ -2552,7 +2579,7 @@
       "someone": "Someone",
       "ticketUpdated": "Ticket updated",
       "fieldChanged": "{{actor}} changed {{field}}: {{from}} → {{to}}",
-      "fieldSet": "{{field}} set to {{to}}",
+      "fieldSet": "{{actor}} set {{field}} to {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} changed the bundle master status (children not updated)",
       "bundleStatusClosed": "{{actor}} closed the bundle master and {{count}} child ticket(s)",
@@ -2581,7 +2608,19 @@
       "showAllActivity": "Show all activity",
       "collapseActivity": "Collapse older activity",
       "replyingToComment": "Replying to {{name}}",
-      "createdFromTemplate": "{{actor}} created this ticket from template \"{{name}}\""
+      "createdFromTemplate": "{{actor}} created this ticket from template \"{{name}}\"",
+      "watcherAdded": "{{actor}} added {{watcher}} to the watch list",
+      "watcherPaused": "{{actor}} paused {{watcher}} on the watch list",
+      "watcherResumed": "{{actor}} resumed {{watcher}} on the watch list",
+      "watcherRemoved": "{{actor}} removed {{watcher}} from the watch list",
+      "watcherFallback": "a watcher",
+      "descriptionEdited": "{{actor}} edited the description",
+      "fieldChangedPlain": "{{actor}} changed {{field}}",
+      "bundleJoined": "{{actor}} added this ticket to the bundle under {{master}}",
+      "bundleLeft": "{{actor}} removed this ticket from the bundle (was under {{master}})",
+      "bundlePromoted": "{{actor}} made this ticket the bundle master (was under {{master}})",
+      "bundleMasterChanged": "{{actor}} changed the bundle master from {{from}} to {{to}}",
+      "bundleMasterFallback": "another ticket"
     },
     "board": {
       "conversation": "Conversation",
@@ -2636,6 +2675,8 @@
       "externalIdPlaceholder": "e.g. 42 or 1234567890",
       "realm": "Realm",
       "sourceSystem": "Source system",
+      "workspace": "Workspace",
+      "organization": "Organization",
       "url": "URL",
       "urlOptional": "Optional override",
       "urlRequired": "https://...",
@@ -2655,6 +2696,9 @@
     "errors": {
       "ticketNotFound": "Ticket not found",
       "commentNotFound": "Comment not found on this ticket",
+      "projectNotFound": "Project not found",
+      "taskNotFound": "Task not found",
+      "taskCommentNotFound": "Comment not found on this task",
       "linkNotFound": "External link not found",
       "systemNotFound": "Unknown external system",
       "externalIdRequired": "External ID is required",
@@ -3502,7 +3546,11 @@
       "closedAt": "closed-at",
       "closedBy": "closed-by",
       "title": "title",
-      "url": "URL"
+      "url": "URL",
+      "itilImpact": "ITIL impact",
+      "itilUrgency": "ITIL urgency",
+      "description": "description",
+      "bundleMaster": "bundle master"
     },
     "externalSystemFallback": "an external system",
     "annotation": {
@@ -3552,6 +3600,17 @@
       "externalLinkUpdated": "{{actor}} updated the {{reference}} link",
       "externalLinkRemoved": "{{actor}} unlinked {{reference}}",
       "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} edited the description",
+      "watcherFallback": "a watcher",
+      "watcherAdded": "{{actor}} added {{watcher}} to the watch list",
+      "watcherPaused": "{{actor}} paused {{watcher}} on the watch list",
+      "watcherResumed": "{{actor}} resumed {{watcher}} on the watch list",
+      "watcherRemoved": "{{actor}} removed {{watcher}} from the watch list",
+      "bundleJoined": "{{actor}} added this ticket to the bundle under {{master}}",
+      "bundleLeft": "{{actor}} removed this ticket from the bundle (was under {{master}})",
+      "bundlePromoted": "{{actor}} made this ticket the bundle master (was under {{master}})",
+      "bundleMasterChanged": "{{actor}} changed the bundle master from {{from}} to {{to}}",
+      "bundleMasterFallback": "another ticket",
       "contactGroupNotified_one": "Contact group {{group}} notified: {{count}} member",
       "contactGroupNotified_few": "Contact group {{group}} notified: {{count}} members",
       "contactGroupNotified_many": "Contact group {{group}} notified: {{count}} members",
@@ -3596,6 +3655,7 @@
         "duplicatedTo": "Duplicated to",
         "bundleReopened": "Bundle reopened",
         "bundleStatusPropagated": "Bundle status propagated",
+        "bundleMembershipChanged": "Bundle membership changed",
         "contactGroupNotified": "Contact group notified"
       },
       "sources": {
@@ -3646,7 +3706,9 @@
     "boardFieldAdjusted": {
       "none": "none",
       "unknownValue": "a value that no longer exists"
-    }
+    },
+    "fieldCleared": "cleared {{field}}",
+    "fieldChangedPlain": "changed {{field}}"
   },
   "bundle": {
     "toggleChildren": "Toggle bundle children",
@@ -3868,6 +3930,16 @@
     "messages": {
       "aiAuthor": "AI",
       "unknownAuthor": "Unknown user",
+      "filesMissing": "Not saved: {{names}}. Ask the sender to send it again.",
+      "filesRefused": {
+        "title": "Files not accepted:",
+        "tooLarge": "{{name}}: the file is too large.",
+        "tooMany": "{{name}}: the reply had too many files.",
+        "type": "{{name}}: this file type is not allowed.",
+        "security": "{{name}}: could not be kept for security reasons.",
+        "invalid": "{{name}}: the file name or type is not valid."
+      },
+      "unnamedFile": "Unnamed file",
       "reply": "Reply",
       "replyingTo": "Replying to {{name}}",
       "replyParentUnavailable": "Replying to a message that is no longer available.",
@@ -3879,6 +3951,74 @@
       "reactFailed": "Could not update the reaction.",
       "deleteTitle": "Delete this message?",
       "deleteMessage": "The message and its files will be removed."
+    },
+    "email": {
+      "type": "Type",
+      "mailbox": "Send from mailbox",
+      "subject": "Subject",
+      "noMailbox": "No mailbox can receive replies, so an email conversation cannot be created. Connect a mailbox for inbound email first.",
+      "from": "From",
+      "to": "To",
+      "cc": "Cc",
+      "body": "Message",
+      "files": "Files",
+      "none": "None",
+      "sendsEmail": "This sends an email to the recipients below. It is also kept in this conversation, visible to {{audience}}.",
+      "envelopeLine": "From {{from}} · Subject: {{subject}}",
+      "newAddress": "New",
+      "newAddressHint": "Addresses marked “New” have not been on a sent email in this conversation.",
+      "invalidAddress": "Not a valid email address: {{addresses}}",
+      "needsRecipient": "Add at least one “To” address.",
+      "contextFailed": "Could not load the suggested recipients.",
+      "review": "Review",
+      "preparing": "Preparing review…",
+      "reviewTitle": "Review email",
+      "replyTracking": "A reply-tracking line is added to the end of the message so that replies return to this conversation.",
+      "send": "Send",
+      "sending": "Sending…",
+      "newReview": "Something changed since this review, so nothing was sent. Your draft is kept. Review it again.",
+      "unconfirmed": "Could not confirm the send. Choose “Send” again; it will not be sent twice.",
+      "accepted": "Your email was accepted for sending.",
+      "status": {
+        "queued": "Waiting to send",
+        "held": "Waiting to send. An earlier email in this conversation has an unknown outcome.",
+        "sending": "Sending…",
+        "sent": "Email sent",
+        "failed": "Email not sent",
+        "failedBecause": "Email not sent. {{reason}}",
+        "unknown": "Delivery unknown. The email may have been delivered.",
+        "closed": "Delivery unknown. The email may have been delivered. Marked as not to be sent again.",
+        "failedAfterUnknown": "The latest attempt failed. An earlier attempt may have been delivered."
+      },
+      "reasons": {
+        "tenant_suspended": "Sending is suspended for your organization.",
+        "rate_limited": "The sending limit was reached.",
+        "transport_unavailable": "The mail service was not available.",
+        "transport_rejected": "The mail service refused it.",
+        "review_integrity": "The reviewed content could not be verified.",
+        "published_files_unavailable": "An attached file could not be read.",
+        "mailbox_changed": "The mailbox settings changed after it was reviewed."
+      },
+      "retry": "Send again",
+      "retryTitle": "Send this email again?",
+      "duplicateWarning": "An earlier attempt may have been delivered. Recipients may get this email twice.",
+      "close": "Don't send again",
+      "closeTitle": "Don’t send this email again?",
+      "closeMessage": "The message stays marked as unknown. Later emails in this conversation will then be sent.",
+      "decisionFailed": "Could not record your decision. Try again.",
+      "errors": {
+        "EMAIL_RECIPIENTS_INVALID": "Add at least one “To” address and check every address.",
+        "EMAIL_BODY_INVALID": "Write a message before reviewing.",
+        "EMAIL_SUBJECT_INVALID": "Enter a subject on one line.",
+        "EMAIL_MAILBOX_UNAVAILABLE": "The selected mailbox is unavailable.",
+        "EMAIL_MAILBOX_CANNOT_SEND": "The selected mailbox cannot send email.",
+        "EMAIL_MAILBOX_CANNOT_RECEIVE": "The selected mailbox cannot receive replies. Connect it for inbound email.",
+        "EMAIL_MAILBOX_RECEIVE_ADDRESS_MISMATCH": "Inbound email for this mailbox receives a different address.",
+        "EMAIL_REPLY_MATCHER_UNAVAILABLE": "Replies cannot be received right now, so an email conversation cannot be created.",
+        "EMAIL_SEND_NOT_RETRYABLE": "This email is no longer waiting for a decision.",
+        "EMAIL_DUPLICATE_WARNING_REQUIRED": "The email may have been delivered. Open it again to confirm a second send.",
+        "EMAIL_MAILBOX_CHANGED": "The mailbox settings changed since this email was reviewed, so it cannot be sent again. Write a new email."
+      }
     }
   },
   "slaHistory": {

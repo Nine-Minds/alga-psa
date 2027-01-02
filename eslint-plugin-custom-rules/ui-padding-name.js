@@ -1,5 +1,5 @@
 /** The names of UI_PADDINGS in packages/ui/src/lib/uiSizes.ts. A test compares the two. */
-export const PADDING_NAMES = ["card", "card-header", "tile"];
+export const PADDING_NAMES = ["card", "card-header", "tile", "inset"];
 
 // `sm:`, `[&>div]:`, `!` and `-` may stand before the class. `pt-card-y` does not match: its name is a step.
 const NOT_A_BOX = new RegExp(
@@ -14,7 +14,7 @@ export default {
     schema: [],
     messages: {
       found:
-        "`{{className}}` sets nothing: `card`, `card-header` and `tile` hold the padding of a whole box and work with `p-` only. " +
+        "`{{className}}` sets nothing: `card`, `card-header`, `tile` and `inset` hold the padding of a whole box and work with `p-` only. " +
         "Use the step of that side (`pt-card-y`, `px-tile-x`). See docs/ui/design_guidelines.md#spacing-rules.",
     },
   },

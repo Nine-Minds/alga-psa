@@ -813,7 +813,9 @@
       "lineNotFound": "Linha de contrato não encontrada ou é um modelo.",
       "linePreviewFailed": "Não foi possível verificar a tarifa da linha. Tente novamente.",
       "applyFailed": "Não foi possível aplicar a revisão de tarifas. Nenhuma alteração foi feita.",
-      "resetFailed": "Não foi possível redefinir a tarifa da linha. Nenhuma alteração foi feita."
+      "resetFailed": "Não foi possível redefinir a tarifa da linha. Nenhuma alteração foi feita.",
+      "ignoredRatesChanged": "Os preços de serviços ignorados mudaram desde que foram exibidos. Revise-os novamente.",
+      "clearIgnoredRatesFailed": "Não foi possível limpar os preços de serviços ignorados. Nenhuma alteração foi feita."
     },
     "rollout": {
       "usageFailed": "Não foi possível carregar o uso do serviço. Tente novamente.",
@@ -1240,7 +1242,20 @@
       "lastKnownOutcome": "Último resultado conhecido: {{outcome}}.",
       "savedReceiptsFailed": "Não foi possível carregar alguns comprovantes salvos.",
       "retrySavedReceipts": "Tentar carregar os comprovantes salvos novamente",
-      "repaymentConfirmation": "Confirmar em {{currency}}: devolver {{cash}} para o método de pagamento original e solicitar o pagamento do saldo resultante de {{due}}."
+      "repaymentConfirmation": "Confirmar em {{currency}}: devolver {{cash}} para o método de pagamento original e solicitar o pagamento do saldo resultante de {{due}}.",
+      "repaymentWait": {
+        "queued": "Um reembolso de {{amount}} está a aguardar. A Alga colocou-o em fila e irá enviá-lo em breve.",
+        "closing_request": "Um reembolso de {{amount}} está a aguardar. A Alga está a fechar o pedido de pagamento antigo e enviará o reembolso quando o AlgaPay confirmar o fecho.",
+        "active_payment": "Um reembolso de {{amount}} está a aguardar. Um pagamento no pedido antigo ainda está em curso. A Alga fechará o pedido e enviará o reembolso quando esse pagamento terminar.",
+        "request_mismatch": "Um reembolso de {{amount}} está a aguardar. O pedido de pagamento no AlgaPay não corresponde a esta fatura, pelo que o reembolso não foi enviado. Verifique o pedido no AlgaPay.",
+        "close_not_permitted": "Um reembolso de {{amount}} está a aguardar. A Alga não tem permissão para fechar o pedido de pagamento antigo. Volte a autorizar a ligação AlgaPay com permissões de pedidos de pagamento.",
+        "connection_unavailable": "Um reembolso de {{amount}} está a aguardar. Não é possível aceder ao AlgaPay através desta ligação. Verifique a ligação AlgaPay se isto persistir.",
+        "refund_failed": "Um reembolso de {{amount}} falhou. Repita o reembolso ou liberte a cobrança do saldo inalterado.",
+        "needs_review": "Um reembolso de {{amount}} está retido e não continuará por si só. Analise o pagamento antes de tomar outras medidas.",
+        "actionRequired": "É necessária a intervenção da equipa.",
+        "noAction": "Não é necessária qualquer ação."
+      },
+      "missingRequestGrant": "Volte a autorizar a ligação AlgaPay com permissões de pedidos de pagamento antes de pedir um reembolso de devolução."
     },
     "alerts": {
       "openReviewQueue": "Abrir fila de revisão",

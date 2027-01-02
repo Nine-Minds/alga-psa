@@ -285,6 +285,7 @@
     "matchMode": "Passing",
     "excludingLabel": "Sluit {{label}} uit",
     "droppedFromLink": "Sommige filters in hierdie skakel is ongeldig en is geïgnoreer.",
+    "invalidReportLink": "Hierdie verslagskakel is ongeldig. Maak die verslag oop om ’n nuwe skakel te kry.",
     "clearFilters": "Vee filters uit",
     "location": "Ligging",
     "requesterLocation": "Versoeker se ligging"
@@ -725,6 +726,19 @@
     "uploadFile": "Laai lêer op"
   },
   "dashboard": {
+    "stats": {
+      "title": "Kaartjiestatistiek",
+      "open": "Oop",
+      "unassigned": "Ontoegewys",
+      "slaAtRisk": "SLA in gevaar",
+      "slaBreached": "SLA oorskry",
+      "awaitingCustomer": "Wag op kliënt",
+      "clear": "Verwyder filter {{filter}}",
+      "loading": "Laai kaartjietellings…",
+      "unavailable": "Kaartjietellings is nie vir hierdie aansig beskikbaar nie.",
+      "reports": "Verslae",
+      "reportFilter": "Verslagfilter toegepas"
+    },
     "title": "Kontrolepaneel vir ondersteuningskaartjies",
     "addTicket": "Nuwe ondersteuningskaartjie",
     "shareTooltip": "Druk, voer in en voer uit",
@@ -1684,9 +1698,12 @@
     "availableByLocation": "Beskikbare voorraad per ligging",
     "freeOfOnHand": "{{free}} van {{onHand}} beskikbaar",
     "stockHeld": "Net {{free}} beskikbaar. Van die voorraad voorhande is {{held}} uitsluitlik vir verkoopsbestellings of projekte gereserveer en kan nie hier gebruik word nie.",
+    "stockHeldRedacted": "Daar is nie genoeg beskikbare voorraad nie. Voorraad is uitsluitlik vir verkoopsbestellings of projekte gereserveer en kan nie hier gebruik word nie.",
     "stockInsufficient": "Net {{onHand}} voorhande, {{requested}} aangevra.",
+    "stockInsufficientRedacted": "Daar is nie genoeg voorraad beskikbaar nie.",
     "reservedStockTitle": "Voorraad is vir ’n verkoopsbestelling of projek gereserveer.",
     "reservedStockMessage": "Net {{free}} van hierdie produk is vrylik beskikbaar. Van die voorraad voorhande is {{reserved}} vir verkoopsbestellings of projekte gereserveer. U het {{requested}} aangevra. As u dit tog byvoeg, kan daar te min voorraad vir ’n verkoopsbestelling of projek oorbly.",
+    "reservedStockMessageRedacted": "Daar is nie genoeg beskikbare voorraad nie omdat voorraad vir verkoopsbestellings of projekte gereserveer is. As u dit tog byvoeg, gebruik u voorraad waarop ’n verkoopsbestelling of projek staatmaak. Dit kan tot ’n tekort lei.",
     "reservedStockConfirm": "Voeg tog by"
   },
   "watchList": {
@@ -2488,7 +2505,7 @@
     },
     "timeline": {
       "subtitle": "Antwoorde, tyd en stelselwysigings op een plek",
-      "fieldCleared": "{{field}} leeggemaak",
+      "fieldCleared": "{{actor}} het {{field}} leeggemaak",
       "field": {
         "title": "titel",
         "status": "status",
@@ -2506,7 +2523,12 @@
         "response_state": "antwoordstatus",
         "closed_at": "sluitingsdatum",
         "closed_by": "gesluit deur",
-        "url": "URL"
+        "url": "URL",
+        "location": "ligging",
+        "itil_impact": "ITIL-impak",
+        "itil_urgency": "ITIL-dringendheid",
+        "description": "beskrywing",
+        "master_ticket": "bundel-hoofkaartjie"
       },
       "event": {
         "created": "geskep",
@@ -2534,7 +2556,12 @@
         "close_rules_overridden": "sluitingsreëls tersyde gestel",
         "close_rules_bypassed": "sluitingsreëls omseil",
         "auto_close_warning_sent": "waarskuwing oor outomatiese sluiting gestuur",
-        "bundle_child_added": "ondergeskikte ondersteuningskaartjie by bundel gevoeg"
+        "bundle_child_added": "ondergeskikte ondersteuningskaartjie by bundel gevoeg",
+        "watcher_added": "dopgehouer bygevoeg",
+        "watcher_paused": "dopgehouer gestaak",
+        "watcher_resumed": "dopgehouer hervat",
+        "watcher_removed": "dopgehouer verwyder",
+        "bundle_membership_changed": "bundellidmaatskap verander"
       },
       "filterEverything": "Alles",
       "filterReplies": "Antwoorde",
@@ -2552,7 +2579,7 @@
       "someone": "Iemand",
       "ticketUpdated": "Ondersteuningskaartjie bygewerk",
       "fieldChanged": "{{actor}} het {{field}} verander: {{from}} → {{to}}",
-      "fieldSet": "{{field}} ingestel op {{to}}",
+      "fieldSet": "{{actor}} het {{field}} op {{to}} gestel",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} het die hoofondersteuningskaartjie se status verander (ondergeskikte ondersteuningskaartjies nie bygewerk nie)",
       "bundleStatusClosed": "{{actor}} het die hoofondersteuningskaartjie en die ondergeskikte ondersteuningskaartjies ({{count}}) gesluit.",
@@ -2581,7 +2608,19 @@
       "showAllActivity": "Wys alle aktiwiteit",
       "collapseActivity": "Vou ouer aktiwiteit in",
       "replyingToComment": "Antwoord aan {{name}}",
-      "createdFromTemplate": "{{actor}} het hierdie ondersteuningskaartjie uit die sjabloon “{{name}}” geskep."
+      "createdFromTemplate": "{{actor}} het hierdie ondersteuningskaartjie uit die sjabloon “{{name}}” geskep.",
+      "watcherAdded": "{{actor}} het {{watcher}} by die dopgehoulys gevoeg",
+      "watcherPaused": "{{actor}} het {{watcher}} op die dopgehoulys gestaak",
+      "watcherResumed": "{{actor}} het {{watcher}} op die dopgehoulys hervat",
+      "watcherRemoved": "{{actor}} het {{watcher}} van die dopgehoulys verwyder",
+      "watcherFallback": "'n dopgehouer",
+      "descriptionEdited": "{{actor}} het die beskrywing gewysig",
+      "fieldChangedPlain": "{{actor}} het {{field}} gewysig",
+      "bundleJoined": "{{actor}} het hierdie kaartjie onder {{master}} by die bundel gevoeg",
+      "bundleLeft": "{{actor}} het hierdie kaartjie uit die bundel verwyder (was onder {{master}})",
+      "bundlePromoted": "{{actor}} het hierdie kaartjie die hoofkaartjie van die bundel gemaak (was onder {{master}})",
+      "bundleMasterChanged": "{{actor}} het die bundel se hoofkaartjie van {{from}} na {{to}} verander",
+      "bundleMasterFallback": "nog 'n kaartjie"
     },
     "board": {
       "conversation": "Gesprek",
@@ -2636,6 +2675,8 @@
       "externalIdPlaceholder": "bv. 42 of 1234567890",
       "realm": "Domein",
       "sourceSystem": "Bronstelsel",
+      "workspace": "Werkruimte",
+      "organization": "Organisasie",
       "url": "URL",
       "urlOptional": "Opsionele vervangingswaarde",
       "urlRequired": "https://...",
@@ -2655,6 +2696,9 @@
     "errors": {
       "ticketNotFound": "Ondersteuningskaartjie nie gevind nie.",
       "commentNotFound": "Die opmerking is nie op hierdie ondersteuningskaartjie gevind nie.",
+      "projectNotFound": "Projek nie gevind nie.",
+      "taskNotFound": "Taak nie gevind nie.",
+      "taskCommentNotFound": "Die opmerking is nie op hierdie taak gevind nie.",
       "linkNotFound": "Eksterne skakel nie gevind nie.",
       "systemNotFound": "Onbekende eksterne stelsel",
       "externalIdRequired": "’n Eksterne ID word vereis.",
@@ -3502,7 +3546,11 @@
       "closedAt": "sluitingstyd",
       "closedBy": "gesluit deur",
       "title": "titel",
-      "url": "URL"
+      "url": "URL",
+      "itilImpact": "ITIL-impak",
+      "itilUrgency": "ITIL-dringendheid",
+      "description": "beskrywing",
+      "bundleMaster": "bundel-hoofkaartjie"
     },
     "externalSystemFallback": "’n eksterne stelsel",
     "annotation": {
@@ -3552,6 +3600,17 @@
       "externalLinkUpdated": "{{actor}} het die skakel na {{reference}} bygewerk.",
       "externalLinkRemoved": "{{actor}} het {{reference}} ontkoppel.",
       "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} het die beskrywing gewysig",
+      "watcherFallback": "'n dopgehouer",
+      "watcherAdded": "{{actor}} het {{watcher}} by die dopgehoulys gevoeg",
+      "watcherPaused": "{{actor}} het {{watcher}} op die dopgehoulys gestaak",
+      "watcherResumed": "{{actor}} het {{watcher}} op die dopgehoulys hervat",
+      "watcherRemoved": "{{actor}} het {{watcher}} van die dopgehoulys verwyder",
+      "bundleJoined": "{{actor}} het hierdie kaartjie onder {{master}} by die bundel gevoeg",
+      "bundleLeft": "{{actor}} het hierdie kaartjie uit die bundel verwyder (was onder {{master}})",
+      "bundlePromoted": "{{actor}} het hierdie kaartjie die hoofkaartjie van die bundel gemaak (was onder {{master}})",
+      "bundleMasterChanged": "{{actor}} het die bundel se hoofkaartjie van {{from}} na {{to}} verander",
+      "bundleMasterFallback": "nog 'n kaartjie",
       "contactGroupNotified_one": "Kontakgroep {{group}} in kennis gestel: {{count}} lid",
       "contactGroupNotified_few": "Kontakgroep {{group}} in kennis gestel: {{count}} lede",
       "contactGroupNotified_many": "Kontakgroep {{group}} in kennis gestel: {{count}} lede",
@@ -3596,6 +3655,7 @@
         "duplicatedTo": "Gedupliseer na",
         "bundleReopened": "Bundel heropen",
         "bundleStatusPropagated": "Bundelstatus op ondergeskikte ondersteuningskaartjies toegepas",
+        "bundleMembershipChanged": "Bundellidmaatskap verander",
         "contactGroupNotified": "Kontakgroep in kennis gestel"
       },
       "sources": {
@@ -3646,7 +3706,9 @@
     "boardFieldAdjusted": {
       "none": "Geen",
       "unknownValue": "’n waarde wat nie meer bestaan nie"
-    }
+    },
+    "fieldCleared": "het {{field}} uitgevee",
+    "fieldChangedPlain": "het {{field}} gewysig"
   },
   "bundle": {
     "toggleChildren": "Wys of versteek ondergeskikte ondersteuningskaartjies",
@@ -3868,6 +3930,16 @@
     "messages": {
       "aiAuthor": "KI",
       "unknownAuthor": "Onbekende gebruiker",
+      "filesMissing": "Nie gestoor nie: {{names}}. Vra die sender om dit weer te stuur.",
+      "filesRefused": {
+        "title": "Lêers nie aanvaar nie:",
+        "tooLarge": "{{name}}: die lêer is te groot.",
+        "tooMany": "{{name}}: die antwoord het te veel lêers gehad.",
+        "type": "{{name}}: hierdie lêertipe word nie toegelaat nie.",
+        "security": "{{name}}: kon om sekuriteitsredes nie gehou word nie.",
+        "invalid": "{{name}}: die lêernaam of lêertipe is nie geldig nie."
+      },
+      "unnamedFile": "Naamlose lêer",
       "reply": "Antwoord",
       "replyingTo": "Antwoord aan {{name}}",
       "replyParentUnavailable": "Antwoord op 'n boodskap wat nie meer beskikbaar is nie.",
@@ -3879,6 +3951,74 @@
       "reactFailed": "Kon nie die reaksie opdateer nie.",
       "deleteTitle": "Skrap hierdie boodskap?",
       "deleteMessage": "Die boodskap en sy lêers sal verwyder word."
+    },
+    "email": {
+      "type": "Tipe",
+      "mailbox": "Stuur vanaf posbus",
+      "subject": "Onderwerp",
+      "noMailbox": "Geen posbus kan antwoorde ontvang nie, daarom kan ’n e-posgesprek nie geskep word nie. Koppel eers ’n posbus vir inkomende e-pos.",
+      "from": "Van",
+      "to": "Aan",
+      "cc": "Cc",
+      "body": "Boodskap",
+      "files": "Lêers",
+      "none": "Geen",
+      "sendsEmail": "Dit stuur ’n e-pos aan die ontvangers hieronder. Dit word ook in hierdie gesprek gehou, sigbaar vir {{audience}}.",
+      "envelopeLine": "Van {{from}} · Onderwerp: {{subject}}",
+      "newAddress": "Nuut",
+      "newAddressHint": "Adresse wat as “Nuut” gemerk is, was nog nie op ’n gestuurde e-pos in hierdie gesprek nie.",
+      "invalidAddress": "Nie ’n geldige e-posadres nie: {{addresses}}",
+      "needsRecipient": "Voeg ten minste een adres by “Aan”.",
+      "contextFailed": "Die voorgestelde ontvangers kon nie gelaai word nie.",
+      "review": "Hersien",
+      "preparing": "Hersiening word voorberei…",
+      "reviewTitle": "Hersien e-pos",
+      "replyTracking": "’n Reël vir antwoordnasporing word aan die einde van die boodskap bygevoeg sodat antwoorde na hierdie gesprek terugkom.",
+      "send": "Stuur",
+      "sending": "Stuur tans…",
+      "newReview": "Iets het sedert hierdie hersiening verander, daarom is niks gestuur nie. U konsep word behou. Hersien dit weer.",
+      "unconfirmed": "Die versending kon nie bevestig word nie. Kies weer “Stuur”; dit sal nie twee keer gestuur word nie.",
+      "accepted": "U e-pos is vir versending aanvaar.",
+      "status": {
+        "queued": "Wag om gestuur te word",
+        "held": "Wag om gestuur te word. ’n Vroeër e-pos in hierdie gesprek se uitkoms is onbekend.",
+        "sending": "Stuur tans…",
+        "sent": "E-pos gestuur",
+        "failed": "E-pos nie gestuur nie",
+        "failedBecause": "E-pos nie gestuur nie. {{reason}}",
+        "unknown": "Aflewering onbekend. Die e-pos is moontlik afgelewer.",
+        "closed": "Aflewering onbekend. Die e-pos is moontlik afgelewer. Gemerk om nie weer gestuur te word nie.",
+        "failedAfterUnknown": "Die jongste poging het misluk. ’n Vroeër poging is moontlik afgelewer."
+      },
+      "reasons": {
+        "tenant_suspended": "Versending is vir u organisasie opgeskort.",
+        "rate_limited": "Die versendingslimiet is bereik.",
+        "transport_unavailable": "Die posdiens was nie beskikbaar nie.",
+        "transport_rejected": "Die posdiens het dit geweier.",
+        "review_integrity": "Die hersiene inhoud kon nie geverifieer word nie.",
+        "published_files_unavailable": "’n Aangehegte lêer kon nie gelees word nie.",
+        "mailbox_changed": "Die posbusinstellings het ná die hersiening verander."
+      },
+      "retry": "Stuur weer",
+      "retryTitle": "Stuur hierdie e-pos weer?",
+      "duplicateWarning": "’n Vroeër poging is moontlik afgelewer. Ontvangers kan hierdie e-pos twee keer kry.",
+      "close": "Moenie weer stuur nie",
+      "closeTitle": "Moenie hierdie e-pos weer stuur nie?",
+      "closeMessage": "Die boodskap bly as onbekend gemerk. Latere e-posse in hierdie gesprek sal dan gestuur word.",
+      "decisionFailed": "U besluit kon nie aangeteken word nie. Probeer weer.",
+      "errors": {
+        "EMAIL_RECIPIENTS_INVALID": "Voeg ten minste een adres by “Aan” en kontroleer elke adres.",
+        "EMAIL_BODY_INVALID": "Skryf ’n boodskap voordat u hersien.",
+        "EMAIL_SUBJECT_INVALID": "Voer ’n onderwerp van een reël in.",
+        "EMAIL_MAILBOX_UNAVAILABLE": "Die gekose posbus is nie beskikbaar nie.",
+        "EMAIL_MAILBOX_CANNOT_SEND": "Die gekose posbus kan nie e-pos stuur nie.",
+        "EMAIL_MAILBOX_CANNOT_RECEIVE": "Die gekose posbus kan nie antwoorde ontvang nie. Koppel dit vir inkomende e-pos.",
+        "EMAIL_MAILBOX_RECEIVE_ADDRESS_MISMATCH": "Die inkomende e-pos van hierdie posbus ontvang ’n ander adres.",
+        "EMAIL_REPLY_MATCHER_UNAVAILABLE": "Antwoorde kan nie nou ontvang word nie, daarom kan ’n e-posgesprek nie geskep word nie.",
+        "EMAIL_SEND_NOT_RETRYABLE": "Hierdie e-pos wag nie meer vir ’n besluit nie.",
+        "EMAIL_DUPLICATE_WARNING_REQUIRED": "Die e-pos is moontlik afgelewer. Maak dit weer oop om ’n tweede versending te bevestig.",
+        "EMAIL_MAILBOX_CHANGED": "Die posbusinstellings het sedert die hersiening verander, daarom kan dit nie weer gestuur word nie. Skryf ’n nuwe e-pos."
+      }
     }
   },
   "slaHistory": {

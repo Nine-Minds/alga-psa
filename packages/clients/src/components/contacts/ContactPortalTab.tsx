@@ -715,7 +715,7 @@ export function ContactPortalTab({
                     id="send-invite-button"
                     onClick={handleSendInvitation}
                     disabled={!currentUserPermissions.canInvite || isSendingInvitation}
-                    className="flex items-center gap-toolbar"
+                    className="flex items-center"
                     >
                       <Mail className="h-4 w-4" />
                     {isSendingInvitation
@@ -743,7 +743,7 @@ export function ContactPortalTab({
                   <Label>{t('contactPortalTab.roles.label', { defaultValue: 'Portal roles' })}</Label>
 
                   {/* Display current roles */}
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     {userRoles.length > 0 ? (
                       userRoles.map((role) => {
                         // The server refuses to leave a user with no role; don't offer it.
@@ -769,7 +769,7 @@ export function ContactPortalTab({
                           </Button>
                         );
                         return (
-                          <div key={role.role_id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+                          <div key={role.role_id} className="flex items-center justify-between p-inset bg-gray-50 rounded">
                             <span className="text-sm">{role.role_name}</span>
                             {isOnlyRole
                               ? (
@@ -982,7 +982,7 @@ export function ContactPortalTab({
                   size="sm"
                   onClick={handleRefreshInvitationHistory}
                   disabled={isRefreshingInvitationHistory}
-                  className="flex items-center gap-toolbar"
+                  className="flex items-center"
                   >
                   <RefreshCw className={`h-4 w-4 ${isRefreshingInvitationHistory ? 'animate-spin' : ''}`} />
                   {isRefreshingInvitationHistory
@@ -1039,7 +1039,7 @@ export function ContactPortalTab({
                                 defaultValue: 'This contact is inactive, so the link cannot be used. Reactivate the contact, then send a new invitation.',
                               })
                               : t('contactPortalTab.history.unusable.emailChanged', {
-                                defaultValue: 'This invitation was sent to an address the contact no longer has, so the link no longer works. Resend it to mail a new link to the contact\'s current address.',
+                                defaultValue: 'This link expired because it was sent to a previous main email. Resend the invitation to send a new link to the current main email.',
                               })}
                           </div>
                         )}

@@ -7,14 +7,14 @@
  */
 
 import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
-import { Temporal } from '@js-temporal/polyfill'
-import { tenantDb } from '@alga-psa/db'
+import { resolveTenantToday, tenantDb } from '@alga-psa/db'
 import type { Knex } from 'knex'
 import { v4 as uuidv4 } from 'uuid'
 
 import { getConnection } from '@/lib/db/db'
 
 import { TaxService } from '@alga-psa/billing/services/taxService'
+import { calculateTaxAfterCommit, rereadAfterTaxAttempt } from '@alga-psa/billing/lib/tax-provider/calculateAfterCommit'
 import { NumberingService } from '@shared/services/numberingService'
 import {
   calculateAndDistributeTax,
@@ -71,10 +71,6 @@ async function resolveAttributionUserId(trx: Knex.Transaction, tenantId: string)
   return user.user_id
 }
 
-function todayIsoDate(): string {
-  return Temporal.Now.plainDateISO().toString()
-}
-
 export async function createManualInvoice(
   ctx: InstallContext,
   input: CreateManualInvoiceInput
@@ -86,9 +82,6 @@ export async function createManualInvoice(
   try {
     const invoiceId = uuidv4()
 
-    const invoiceDate = input.invoiceDate ?? todayIsoDate()
-    const dueDate = input.dueDate ?? invoiceDate
-
     const invoiceNumber = await numberingService.getNextNumber('INVOICE')
     const taxProviderStamp = await resolveTaxProviderStamp(knex, ctx.tenantId, input.clientId)
 
@@ -98,6 +91,9 @@ export async function createManualInvoice(
       const sessionLike = { user: { id: createdByUserId } } as any
 
       const client = await getClientDetails(trx, ctx.tenantId, input.clientId)
+
+      const invoiceDate = input.invoiceDate ?? (await resolveTenantToday(trx, ctx.tenantId)).toString()
+      const dueDate = input.dueDate ?? invoiceDate
 
       await db.table('invoices').insert({
         ...taxProviderStamp,
@@ -160,7 +156,20 @@ export async function createManualInvoice(
       }
     })
 
-    return { success: true, invoice: result }
+    const taxAttempt = await calculateTaxAfterCommit(knex, ctx.tenantId, invoiceId)
+    const invoice = await rereadAfterTaxAttempt(taxAttempt, result, async () => {
+      const saved = await tenantDb(knex, ctx.tenantId).table('invoices')
+        .where({ invoice_id: invoiceId })
+        .first(['subtotal', 'tax', 'total_amount'])
+      return {
+        ...result,
+        subtotal: Number(saved.subtotal ?? 0),
+        tax: Number(saved.tax ?? 0),
+        total: Number(saved.total_amount ?? 0),
+      }
+    })
+
+    return { success: true, invoice }
   } catch (error: any) {
     const message = error?.message ? String(error.message) : 'Internal error'
 

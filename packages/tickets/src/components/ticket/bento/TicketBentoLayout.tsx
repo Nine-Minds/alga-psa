@@ -85,7 +85,7 @@ export interface TicketBentoLayoutProps {
   agentOptions: { value: string; label: string }[];
   /** Seat technicians of the ticket's own client (MSP viewer, live arrangement): the assignee picker's Client IT group. */
   clientItUserIds?: readonly string[];
-  onSelectChange: (field: keyof ITicket, newValue: string | null) => Promise<void> | void;
+  onSelectChange: (field: keyof ITicket, newValue: string | null) => Promise<unknown> | void;
   /** Coalesced multi-field hero save; forwarded to BentoHero. */
   onBatchSelectChange?: (
     changes: Record<string, unknown>,
@@ -447,7 +447,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
         fallback={
           <div
             id={`${id}-time-summary-loading`}
-            className="animate-pulse bg-[rgb(var(--color-border-100))] h-8 rounded-md mb-block"
+            className="animate-pulse bg-[rgb(var(--color-border-100))] h-control rounded-md mb-block"
           />
         }
       >
@@ -504,7 +504,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
           <h4 className="text-xs font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-fact">
             {t('bento.tiles.billing', 'Billing')}
           </h4>
-          <Suspense fallback={<div id={`${id}-billing-loading`} className="animate-pulse bg-[rgb(var(--color-border-100))] h-8 rounded-md" />}>
+          <Suspense fallback={<div id={`${id}-billing-loading`} className="animate-pulse bg-[rgb(var(--color-border-100))] h-control rounded-md" />}>
             <BillingSummary
               id={`${id}-billing`}
               ticketId={ticketId}
@@ -743,7 +743,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               <div className="text-[rgb(var(--color-text-600))] truncate">
                 {/* Whose number it is, because the contact's direct line and the
                     client's switchboard are not interchangeable. */}
-                <span id={`${id}-contact-phone-label`} className="mr-1 text-xs text-[rgb(var(--color-text-400))]">
+                <span id={`${id}-contact-phone-label`} className="mr-toolbar text-xs text-[rgb(var(--color-text-400))]">
                   {resolvedCallPhone?.source === 'contact'
                     ? t('bento.tiles.contactPhone', 'Contact phone')
                     : t('bento.tiles.clientPhone', 'Client phone')}
@@ -804,7 +804,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                   ) : null}
                 </div>
                 {clientPickerOpen ? (
-                  <div className="mt-1.5 space-y-toolbar">
+                  <div className="mt-fact space-y-toolbar">
                     <ClientPicker
                       id={`${id}-client-picker`}
                       searchClients={searchClientsForPicker}
@@ -935,7 +935,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             ) : null}
           </div>
         ) : (
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <BentoTileEmptyScope><BentoTileEmpty id={`${id}-contact-empty`}>{t('bento.tiles.noContactOnTicket', 'No contact on this ticket')}</BentoTileEmpty></BentoTileEmptyScope>
             {props.onChangeContact && !effectiveClientId ? (
               <p className="text-xs text-[rgb(var(--color-text-400))]">

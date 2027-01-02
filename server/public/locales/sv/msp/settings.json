@@ -1404,7 +1404,7 @@
     },
     "externalSystems": {
       "title": "Externa system",
-      "subtitle": "Lägg till egna externa system så att ärenden kan länka till poster utanför den inbyggda katalogen.",
+      "subtitle": "Lägg till egna externa system så att ärenden kan länka till poster utanför den inbyggda katalogen. Ärenden och projekt delar den här listan.",
       "addButton": "Lägg till system",
       "builtInTitle": "Inbyggda system",
       "builtInSubtitle": "Tillgängliga för alla organisationer. Deras URL:er skapas utifrån systemmallen.",
@@ -1850,7 +1850,24 @@
     },
     "yourCompanyName": "Ditt företagsnamn",
     "brandingPreviewMode": "Temaläge för förhandsgranskning av varumärkesprofil",
-    "brandingUpdated": "Varumärkesinställningarna har uppdaterats"
+    "brandingUpdated": "Varumärkesinställningarna har uppdaterats",
+    "notices": {
+      "severity": {
+        "info": "Information",
+        "warning": "Varning",
+        "critical": "Kritisk"
+      },
+      "status": {
+        "live": "Aktiv",
+        "scheduled": "Schemalagd",
+        "expired": "Utgången"
+      },
+      "audience": {
+        "all": "Alla kunder",
+        "clients": "Specifika kunder",
+        "tags": "Kunder med taggar"
+      }
+    }
   },
   "appearance": {
     "title": "Tema",
@@ -5420,6 +5437,7 @@
         "title": "Ärenden i riskzonen"
       },
       "breachChart": {
+        "measured": "{{count}} uppmätta",
         "breachRate": "Andel SLA-brott",
         "empty": "Inga uppgifter om SLA-brott är tillgängliga",
         "title": "SLA-brott per prioritet"
@@ -5445,6 +5463,8 @@
         "responseSla": "SLA för svar"
       },
       "metrics": {
+        "responseMet": "{{count}} uppfyllda",
+        "responseBreached": "{{count}} överskridna",
         "approachingBreach": "ärenden som närmar sig SLA-brott",
         "atRisk": "I riskzonen",
         "currentlyPaused": "Pausade just nu",
@@ -5462,6 +5482,9 @@
         "unassigned": "Ej tilldelad"
       },
       "trendChart": {
+        "ticketsByDay": "Ärenden per dag",
+        "ticketCount_one": "{{count}} ärende",
+        "ticketCount_other": "{{count}} ärenden",
         "breaches": "SLA-brott",
         "compliance": "Efterlevnad",
         "compliancePercent": "Efterlevnad %",

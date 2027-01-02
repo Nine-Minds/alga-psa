@@ -915,6 +915,26 @@
     "reviewing": "Comprobando impacto…",
     "confirmSave": "Confirmar y guardar",
     "reviewChanges": "Revisar cambios",
+    "financialImpact": {
+      "unavailable": "No disponible",
+      "affected": "Líneas afectadas que siguen el ciclo del cliente",
+      "contractCadence": "Líneas sin cambios que siguen el ciclo del contrato",
+      "clientCadenceUnchanged": "Líneas sin cambios que siguen el ciclo del cliente",
+      "basis": "Cada cargo recurrente se aplica una vez por período de servicio. Los importes estimados excluyen impuestos y ajustes de factura.",
+      "line": "Línea de contrato",
+      "current": "Actual",
+      "proposed": "Propuesto",
+      "perPeriod": "{{amount}} por período completo",
+      "perMonth": "{{amount}} efectivos al mes",
+      "unnamedLine": "Línea sin nombre",
+      "block": "{{hours}} horas por período de servicio",
+      "rollover_one": "Las horas no utilizadas se conservan durante {{count}} período de servicio adicional. La frecuencia de ese período cambia de {{from}} a {{to}}.",
+      "rollover_other": "Las horas no utilizadas se conservan durante {{count}} períodos de servicio adicionales. La frecuencia de esos períodos cambia de {{from}} a {{to}}.",
+      "decrease": "{{amount}} menos al mes",
+      "increase": "{{amount}} más al mes",
+      "transition": "Período parcial (del {{start}} al {{end}}, sin incluir la fecha final) · {{amount}}",
+      "acknowledge": "Entiendo que este cambio de ciclo puede afectar a los cargos recurrentes."
+    },
     "profileCycles": {
       "default": "El perfil de facturación predeterminado se factura en su propio ciclo ({{cycle}}). Este calendario se aplica a los perfiles de facturación sin ciclo propio.",
       "separate": "Los cargos de la factura del perfil de facturación «{{name}}» siguen el ciclo de ese perfil ({{cycle}}).",
@@ -1217,6 +1237,7 @@
     "thisClient": "cliente"
   },
   "clientQuickView": {
+    "saveRetry": "No se pudieron guardar los detalles del cliente. Intente guardarlos de nuevo.",
     "notFound": "Cliente no encontrado",
     "loadError": "No se pudieron cargar los detalles del cliente",
     "contactsLoadError": "Error al cargar los contactos del cliente",
@@ -1937,6 +1958,7 @@
   },
   "clientDrawer": {
     "loadFailed": "No se pudieron cargar los detalles del cliente.",
+    "permissionDenied": "No tiene permiso para ver este cliente.",
     "loading": "Cargando...",
     "notFound": "Cliente no encontrado."
   },
@@ -2250,7 +2272,20 @@
       "invalidData": "Se proporcionaron datos de cliente no válidos. Compruebe todos los campos e inténtelo de nuevo.",
       "missingField": "Falta un campo obligatorio del cliente.",
       "missingFieldNamed": "Falta un campo obligatorio del cliente: {{field}}.",
-      "hasSeatArrangement": "Este cliente tiene un acuerdo de puestos de TI cogestionada. Finalice el acuerdo antes de desactivar el cliente."
+      "hasSeatArrangement": "Este cliente tiene un acuerdo de puestos de TI cogestionada. Finalice el acuerdo antes de desactivar el cliente.",
+      "billingValuesNotSaved": "El cliente se creó con la configuración de facturación predeterminada. No tiene permiso para establecer: {{fields}}.",
+      "billingFields": {
+        "billing_type": "tipo de facturación",
+        "payment_terms": "condiciones de pago",
+        "billing_cycle": "ciclo de facturación",
+        "credit_limit": "límite de crédito",
+        "preferred_payment_method": "método de pago preferido",
+        "auto_invoice": "facturación automática",
+        "invoice_delivery_method": "método de envío de facturas",
+        "invoice_template_id": "plantilla de factura",
+        "billing_contact_id": "contacto de facturación",
+        "billing_email": "correo de facturación"
+      }
     },
     "permissions": {
       "readClients": "Permiso denegado: no se pueden leer clientes",

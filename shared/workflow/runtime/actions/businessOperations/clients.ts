@@ -15,6 +15,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { isEnterprise } from '@alga-psa/core';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { assertClientPatchKeepsSeatArrangement, ClientSeatArrangementError } from '@alga-psa/core/config/deletion';
+import { gateClientBillingOnCreate } from '@alga-psa/authorization/clientBillingColumns';
 import { tenantDb } from '@alga-psa/db';
 import { releaseSeatTicketOnMove } from '@alga-psa/db';
 import {
@@ -37,19 +38,18 @@ import {
 import type { BuiltWorkflowPayload, WorkflowCatalogEventType } from '@alga-psa/event-schemas';
 import { buildContactArchivedPayload } from '../../../streams/domainEventBuilders/contactEventBuilders';
 import { buildInteractionLoggedPayload, buildNoteCreatedPayload } from '../../../streams/domainEventBuilders/crmInteractionNoteEventBuilders';
-import { ticketUpdateStamp } from '../../../../lib/tickets/ticketUpdateStamp';
+import { applyTicketPatch, TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
 import {
   prepareTicketContactGroupPatch,
-  recordTicketContactGroupChange,
   type TicketContactGroupState,
 } from '../../../../lib/tickets/ticketContactGroup';
-import { TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
 import {
   uuidSchema,
   isoDateTimeSchema,
   actionProvidedKey,
   withTenantTransaction,
   requirePermission,
+  hasPermissionByUserId,
   writeRunAudit,
   throwActionError,
   validateInteractionTypeId,
@@ -1081,6 +1081,11 @@ async function publishNonCatalogDomainEvent(params: {
   }
 }
 
+/** billing:update for the run's actor, without failing the step when it is missing. */
+function publisherCanWriteBilling(tx: TenantTxContext): Promise<boolean> {
+  return hasPermissionByUserId(tx.trx, tx.tenantId, tx.actorUserId, 'billing', 'update');
+}
+
 export function registerClientActions(): void {
   const registry = getActionRegistryV2();
 
@@ -1361,6 +1366,7 @@ export function registerClientActions(): void {
     outputSchema: z.object({
       client: clientSummarySchema,
       tags: z.array(tagResultSchema),
+      warnings: z.array(z.string()).optional(),
     }),
     sideEffectful: true,
     idempotency: { mode: 'actionProvided', key: actionProvidedKey },
@@ -1401,13 +1407,15 @@ export function registerClientActions(): void {
           clientColumns,
           new Set([...CLIENT_TABLE_ALLOWED_FIELDS, 'client_id'])
         );
+        // The step does not fail without billing:update: `email` always fills billing_email.
+        const gated = await gateClientBillingOnCreate(createRow, () => publisherCanWriteBilling(tx));
         try {
           // The shared seam owns the row plus its prerequisites: default billing
           // profile, gated default contract, default tax, tenant currency.
           await createClientWithDefaults(
             tx.trx,
             tx.tenantId,
-            createRow as CreateClientWithDefaultsData
+            gated.data as CreateClientWithDefaultsData
           );
         } catch (error) {
           rethrowAsStandardError(ctx, error);
@@ -1475,6 +1483,13 @@ export function registerClientActions(): void {
         return {
           client: clientToSummary(after),
           tags: [...tagResult.added, ...tagResult.existing],
+          ...(gated.refused.length > 0
+            ? {
+                warnings: [
+                  `The client was created with default billing settings. The workflow publisher does not have permission to set: ${gated.refused.join(', ')}.`,
+                ],
+              }
+            : {}),
         };
       }),
   });
@@ -1552,6 +1567,15 @@ export function registerClientActions(): void {
 
         for (const key of Object.keys(clientPatch)) {
           if (key !== 'updated_at') changedFields.push(key);
+        }
+
+        // The billing columns this action can write. Asked only when one of them would actually change,
+        // so automations that leave billing alone do not need billing:update.
+        const changesBilling = (['billing_email', 'payment_terms'] as const).some(
+          (column) => column in clientPatch && (clientPatch[column] || null) !== (before[column] || null)
+        );
+        if (changesBilling) {
+          await requirePermission(ctx, tx, { resource: 'billing', action: 'update' });
         }
 
         if (Object.keys(clientPatch).length > 0) {
@@ -1855,6 +1879,7 @@ export function registerClientActions(): void {
       duplicate_client: clientSummarySchema,
       copied_tags: z.number().int(),
       copied_locations: z.number().int(),
+      warnings: z.array(z.string()).optional(),
     }),
     sideEffectful: true,
     idempotency: { mode: 'actionProvided', key: actionProvidedKey },
@@ -1904,13 +1929,14 @@ export function registerClientActions(): void {
           new Set([...CLIENT_TABLE_ALLOWED_FIELDS, 'client_id', 'notes_document_id'])
         );
 
+        const gated = await gateClientBillingOnCreate(duplicateRow, () => publisherCanWriteBilling(tx));
         try {
           // A duplicate is a new client, so it earns the same prerequisites as
           // one created from scratch rather than only the source's columns.
           await createClientWithDefaults(
             tx.trx,
             tx.tenantId,
-            duplicateRow as CreateClientWithDefaultsData,
+            gated.data as CreateClientWithDefaultsData,
             { inheritIfPaymentTermUnavailable: true }
           );
         } catch (error) {
@@ -2009,6 +2035,14 @@ export function registerClientActions(): void {
           duplicate_client: clientToSummary(duplicateClient),
           copied_tags: copiedTags,
           copied_locations: copiedLocations,
+          // No field names: they would describe the source client's billing settings.
+          ...(gated.refused.length > 0
+            ? {
+                warnings: [
+                  'The client was created with default billing settings. The workflow publisher does not have permission to copy billing settings.',
+                ],
+              }
+            : {}),
         };
       }),
   });
@@ -2217,7 +2251,6 @@ export function registerClientActions(): void {
 
         const patch: Record<string, unknown> & TicketContactGroupState = {
           client_id: input.client_id,
-          ...ticketUpdateStamp(tx.trx, tx.actorUserId),
         };
         await prepareTicketContactGroupPatch(tx.trx, tx.tenantId, ticket, patch);
 
@@ -2229,19 +2262,25 @@ export function registerClientActions(): void {
           patch.location_id = input.location_id ?? null;
         }
 
-        await tenantScopedTable(tx, 'tickets').where('ticket_id', input.ticket_id).update(patch);
-        // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-        await releaseSeatTicketOnMove(tx.trx, tx.tenantId, input.ticket_id, ticket, { ...ticket, client_id: input.client_id });
+        await applyTicketPatch(tx.trx, {
+          tenant: tx.tenantId,
+          ticketId: input.ticket_id,
+          patch,
+          actor: { actorType: TICKET_ACTIVITY_ACTOR.WORKFLOW, userId: tx.actorUserId ?? null },
+          source: TICKET_ACTIVITY_SOURCE.WORKFLOW,
+          stampUserId: tx.actorUserId ?? null,
+          // A client move can strand a seat technician. The release clears the assignee and team on
+          // the same ticket; `settle` hands that back so the client change and the cleared assignee
+          // read as one entry at the one stamp. A no-op (same client) skips this and writes nothing.
+          // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
+          settle: async (trx) => {
+            const released = await releaseSeatTicketOnMove(trx, tx.tenantId, input.ticket_id, ticket, { ...ticket, client_id: input.client_id });
+            return released.assigneeCleared ? { assigned_to: null, assigned_team_id: null } : undefined;
+          },
+        });
 
-        if ('contact_group_id' in patch) {
-          await recordTicketContactGroupChange(tx.trx, tx.tenantId, {
-            ticketId: input.ticket_id,
-            from: ticket.contact_group_id ?? null,
-            to: patch.contact_group_id ?? null,
-            source: TICKET_ACTIVITY_SOURCE.WORKFLOW,
-            userId: tx.actorUserId,
-          });
-        }
+        // A contact group dropped by the client move is in `patch`, and contact_group_id is a curated
+        // field, so the entry applyTicketPatch wrote above already carries it. No second entry.
 
         const after = await ensureTicketExists(ctx, tx, input.ticket_id);
 

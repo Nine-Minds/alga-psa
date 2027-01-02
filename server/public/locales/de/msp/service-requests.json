@@ -339,7 +339,9 @@
         "pending": "Ausstehend",
         "succeeded": "Erfolgreich",
         "failed": "Fehlgeschlagen",
-        "cancelled": "Abgebrochen"
+        "cancelled": "Abgebrochen",
+        "awaiting_payment": "Warten auf Zahlung",
+        "unpaid": "Nicht bezahlt"
       },
       "requesterUser": "Anfragender Benutzer",
       "client": "Kunde",
@@ -371,7 +373,9 @@
         "service_request_submission_cancelled": "Einreichung abgebrochen",
         "service_request_submission_mapping_applied": "Antwortzuordnung angewendet",
         "service_request_submission_mapping_field_applied": "Zugeordnetes Feld aktualisiert",
-        "service_request_submission_mapping_field_failed": "Zugeordnetes Feld fehlgeschlagen"
+        "service_request_submission_mapping_field_failed": "Zugeordnetes Feld fehlgeschlagen",
+        "service_request_submission_awaiting_payment": "Warten auf Zahlung",
+        "service_request_submission_payment_not_completed": "Zahlung wurde nicht abgeschlossen"
       },
       "mapping": {
         "title": "Antwortzuordnung",
@@ -420,7 +424,12 @@
       "answersTitle": "Eingereichte Antworten",
       "noResponse": "Keine Antwort",
       "unnamedAttachment": "Anhang",
-      "lookupUnavailable": "(nicht mehr verfügbar)"
+      "lookupUnavailable": "(nicht mehr verfügbar)",
+      "paymentLink": "Zahlungslink",
+      "getPaymentLink": "Zahlungslink abrufen",
+      "loadingPaymentLink": "Zahlungslink wird geladen…",
+      "retryPaymentLink": "Erneut versuchen",
+      "paymentLinkUnavailable": "Der Zahlungslink ist nicht verfügbar. Der Bezahlvorgang ist möglicherweise abgelaufen oder bereits bezahlt, oder Stripe war nicht erreichbar."
     },
     "answerMapping": {
       "title": "Antwortzuordnung",
@@ -1024,6 +1033,21 @@
     "failedTitle": "Anfrage gespeichert, Verarbeitung fehlgeschlagen",
     "failedBody": "Die Anfrage wurde gespeichert, aber die Verarbeitung ist fehlgeschlagen. Den Grund finden Sie in den Übermittlungsdetails der Anfrage.",
     "pendingTitle": "Anfrage gespeichert",
-    "pendingBody": "Die Anfrage wurde gespeichert und wird noch verarbeitet."
+    "pendingBody": "Die Anfrage wurde gespeichert und wird noch verarbeitet.",
+    "awaitingPaymentTitle": "Anfrage gespeichert, wartet auf Zahlung",
+    "awaitingPaymentBody": "Die Bestellung ist erst abgeschlossen, wenn der Kunde bezahlt hat und die Lizenz ausgestellt wurde.",
+    "unpaidTitle": "Anfrage gespeichert, nicht bezahlt",
+    "unpaidBody": "Der Bezahlvorgang wurde ohne Zahlung beendet. Die Anfrage kann erneut eingereicht werden.",
+    "cancelledTitle": "Diese Anfrage wurde abgebrochen",
+    "paymentLinkUnavailable": "Der Zahlungslink konnte nicht geladen werden. Öffnen Sie die Einreichung der Anfrage, um es erneut zu versuchen."
+  },
+  "paymentLink": {
+    "instructionsWithExpiry": "Senden Sie diesen Link an den Kunden. Er kann bis {{date}} verwendet werden.",
+    "instructions": "Senden Sie diesen Link an den Kunden.",
+    "urlLabel": "Zahlungslink",
+    "copy": "Zahlungslink kopieren",
+    "open": "Zahlungsseite öffnen",
+    "copied": "Zahlungslink kopiert.",
+    "copyFailed": "Der Zahlungslink konnte nicht kopiert werden. Markieren Sie den Link oben und kopieren Sie ihn manuell."
   }
 }

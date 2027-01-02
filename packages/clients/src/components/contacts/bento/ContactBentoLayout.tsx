@@ -290,16 +290,18 @@ export function ContactBentoLayout({
     setPortalSummary(initialPortalSummary);
   }, [initialPortalSummary]);
 
-  const handleInvitationChanged = async () => {
-    onChangesSaved?.();
-    // Full server-rendered contact pages cannot supply a refresh callback.
-    // Refresh our own tile and hero as well as notifying the quick-view opener.
+  const refreshPortalSummary = async () => {
     try {
       const summary = await getContactPortalSummary(contact.contact_name_id);
       if (!isReturnedActionError(summary)) setPortalSummary(summary);
     } catch (error) {
       console.error('Failed to refresh contact portal summary:', error);
     }
+  };
+
+  const handleInvitationChanged = async () => {
+    onChangesSaved?.();
+    await refreshPortalSummary();
   };
 
   // The interactions tile owns its refresh after edits. Full-page callers can
@@ -461,6 +463,9 @@ export function ContactBentoLayout({
           closeDrawer();
           onChangesSaved?.();
           void onContactUpdated?.();
+          if (updated.email?.trim().toLowerCase() !== contact.email?.trim().toLowerCase()) {
+            void refreshPortalSummary();
+          }
         }}
         onCancel={closeDrawer}
       />,
@@ -544,7 +549,7 @@ export function ContactBentoLayout({
             }] : []}
             primary={canUpdateContact ? (
               <Button id={`${id}-edit-contact`} type="button" onClick={openEditDrawer}>
-                <Pencil className="mr-toolbar h-4 w-4" aria-hidden="true" />
+                <Pencil className="h-4 w-4" aria-hidden="true" />
                 {t('contactBento.editContact', { defaultValue: 'Edit contact' })}
               </Button>
             ) : null}
@@ -569,7 +574,7 @@ export function ContactBentoLayout({
               }}
               disabled={isSavingField === 'role'}
               placeholder={t('contactBento.role.add', { defaultValue: 'Add role' })}
-              className="w-40 rounded-sm border border-[rgb(var(--color-border-200))] bg-transparent px-1 py-0 text-sm focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-400))]"
+              className="w-40 rounded-sm border border-[rgb(var(--color-border-200))] bg-transparent px-fact py-0 text-sm focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-400))]"
             />
           ) : (
             contact.role ? (
@@ -782,7 +787,7 @@ export function ContactBentoLayout({
         title={t('contactBento.tickets.title', { defaultValue: 'Tickets' })}
         icon={<Ticket className="h-4 w-4" />}
         action={
-          <div className="flex items-center gap-label">
+          <div className="flex items-center gap-toolbar">
             <Button id={`${id}-tickets-view-all`} size="xs" variant="ghost" asChild><Link href={`/msp/tickets?contactId=${contact.contact_name_id}`}>{t('contactBento.viewAllCount', { defaultValue: 'View all {{count}}', count: ticketsSummary?.totalCount ?? 0 })}</Link></Button>
             {newTicketHref ? <BentoTileAddButton id={`${id}-tickets-add`} label={t('contactBento.tickets.create', { defaultValue: 'Add ticket' })} href={newTicketHref} /> : null}
           </div>
@@ -798,7 +803,7 @@ export function ContactBentoLayout({
                   {...(openTicketDetails
                     ? { onClick: () => void openTicketDetails(ticket.ticket_id) }
                     : { href: `/msp/tickets/${ticket.ticket_id}` })}
-                  leading={<span className={`max-w-[50%] shrink-0 truncate rounded-full px-2 py-0.5 text-[10px] font-semibold ${pill.className}`}>{pill.label}</span>}
+                  leading={<Badge size="sm" className={`border-transparent max-w-[50%] shrink-0 truncate ${pill.className}`}>{pill.label}</Badge>}
                   primary={ticket.title || t('contactBento.tickets.fallbackTitle', { defaultValue: 'Ticket {{number}}', number: ticket.ticket_number ?? '' })}
                   meta={`#${ticket.ticket_number ?? '—'} · ${formatDate(ticket.entered_at)}`}
                 />
@@ -822,7 +827,7 @@ export function ContactBentoLayout({
         title={t('contactBento.interactions.title', { defaultValue: 'Interactions' })}
         icon={<MessageSquarePlus className="h-4 w-4" />}
         action={
-          <div className="flex items-center gap-label">
+          <div className="flex items-center gap-toolbar">
             <Button id={`${id}-interactions-view-all`} size="xs" variant="ghost" asChild><Link href={`/msp/contacts/${contact.contact_name_id}/activity`}>{t('contactBento.viewAll', { defaultValue: 'View all' })}</Link></Button>
             <BentoTileAddButton id={`${id}-interactions-log`} label={t('contactBento.interactions.log', { defaultValue: 'Log interaction' })} onClick={() => setIsInteractionOpen(true)} />
           </div>
@@ -861,7 +866,7 @@ export function ContactBentoLayout({
         title={t('contactBento.documents.title', { defaultValue: 'Documents' })}
         icon={<FileText className="h-4 w-4" />}
         action={
-          <div className="flex items-center gap-label">
+          <div className="flex items-center gap-toolbar">
             <Button id={`${id}-documents-view-all`} size="xs" variant="ghost" onClick={() => setIsDocumentsOpen(true)}>{t('contactBento.viewAllCount', { defaultValue: 'View all {{count}}', count: documents.length })}</Button>
             <BentoTileAddButton id={`${id}-documents-add`} label={t('contactBento.documents.add', { defaultValue: 'Add document' })} onClick={() => setIsDocumentsOpen(true)} />
           </div>
@@ -873,9 +878,9 @@ export function ContactBentoLayout({
               <TileRow
                 key={document.document_id}
                 leading={
-                  <span className="shrink-0 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-1 py-px text-[9px] font-semibold tracking-wide text-[rgb(var(--color-text-500))]">
+                  <Badge variant="default-muted" size="sm" className="shrink-0 tracking-wide">
                     {documentBadge(document)}
-                  </span>
+                  </Badge>
                 }
                 primary={document.document_name || (document as any).file_name || t('contactBento.documents.fallbackTitle', { defaultValue: 'Document' })}
                 meta={formatDate((document as any).updated_at || (document as any).created_at)}
@@ -1020,7 +1025,7 @@ export function ContactBentoLayout({
         }
       >
         {contact.notes_document_id ? (
-          <Link className="inline-flex items-center gap-1 text-sm font-medium text-[rgb(var(--color-primary-600))]" href={`/msp/documents/${contact.notes_document_id}`}>
+          <Link className="inline-flex items-center gap-toolbar text-sm font-medium text-[rgb(var(--color-primary-600))]" href={`/msp/documents/${contact.notes_document_id}`}>
             {t('contactBento.notes.openDocument', { defaultValue: 'Open note document' })} <ExternalLink className="h-3 w-3" />
           </Link>
         ) : canUpdateContact && isEditingNotes ? (

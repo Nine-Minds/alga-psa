@@ -1,5 +1,9 @@
 'use client'
 
+import Link from 'next/link';
+import type { TicketStats } from '@alga-psa/types';
+import { writeTicketPopulationParams } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
+import { TicketStatsStrip } from './TicketStatsStrip';
 import { encodeTicketWhere } from '../lib/ticketWhereUrl';
 import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { useDefaultNotificationSuppression } from '../lib/notificationSuppressionDefaults';
@@ -64,6 +68,7 @@ import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { ShareActionsMenu, type ShareAction } from '@alga-psa/ui/components/ShareActionsMenu';
 import {
   LIST_FILTER_DENSITY_PRESETS,
+  LIST_ROW_DENSITY_CLASSES,
   ListCard,
   ListPage,
   ListPageActions,
@@ -209,13 +214,16 @@ interface TicketingDashboardProps {
   onPageSizeChange: (pageSize: number) => void;
   onFilterChange: (update: Partial<ITicketListFilters>, options?: TicketFilterChangeOptions) => void;
   filterValues: Partial<ITicketListFilters>;
+  showTicketStats?: boolean;
+  ticketStats?: TicketStats;
+  canOpenReports?: boolean;
   isLoadingMore: boolean;
-  user?: IUser;
+  user?: Pick<IUser, 'user_id' | 'tenant'>;
   displaySettings?: TicketingDisplaySettings;
   sortBy?: string;
   sortDirection?: 'asc' | 'desc';
   onSortChange: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
-  renderClientDetails?: (args: { id: string; client: IClient }) => React.ReactNode;
+  renderClientDetails?: (args: { id: string; clientId: string }) => React.ReactNode;
   renderContactDetails?: (args: { id: string; contact: IContact; clients: IClient[]; userId?: string }) => React.ReactNode;
   initialAgentAvatarUrls?: Record<string, string | null>;
   initialTeamAvatarUrls?: Record<string, string | null>;
@@ -289,29 +297,10 @@ const normalizeTicketListDensityLevel = (value: number): number => {
   return Math.round(clamped / TICKET_LIST_DENSITY_STEP) * TICKET_LIST_DENSITY_STEP;
 };
 
-// Indexed by zoom/10; `[&>td_*]:!text-[Xpx]` forces descendant elements to follow the row font-size.
-// `tagSize` scales tag padding/gap/icons (font already tracks the row override); sm for the compact
-// half, md for the spacious half — md matches the look tags have at the spacious end today.
-// These MUST be literal strings so Tailwind's scanner generates the arbitrary utilities — do not
-// build them via interpolation.
-// The filter band's padding, gap and control size per density step live with the shared list toolbar
-// (LIST_FILTER_DENSITY_PRESETS); this table keeps the ticket-specific body and row sizing, same index.
-const TICKET_LIST_DENSITY_PRESETS: ReadonlyArray<{
-  tableRowDensity: string;
-  tagSize: TagSize;
-}> = [
-  { tableRowDensity: '[&>td]:!py-[max(1px,calc(var(--ui-space-list-row)-10px))] [&>td]:!text-[11px] [&>td_*]:!text-[11px]', tagSize: 'sm' },
-  { tableRowDensity: '[&>td]:!py-[max(2px,calc(var(--ui-space-list-row)-8px))] [&>td]:!text-[12px] [&>td_*]:!text-[12px]', tagSize: 'sm' },
-  { tableRowDensity: '[&>td]:!py-[max(3px,calc(var(--ui-space-list-row)-6px))] [&>td]:!text-[12px] [&>td_*]:!text-[12px]', tagSize: 'sm' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)-4px)] [&>td]:!text-[13px] [&>td_*]:!text-[13px]', tagSize: 'sm' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)-2px)] [&>td]:!text-[13px] [&>td_*]:!text-[13px]', tagSize: 'sm' },
-  { tableRowDensity: '[&>td]:!py-list-row [&>td]:!text-[14px] [&>td_*]:!text-[14px]', tagSize: 'md' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+2px)] [&>td]:!text-[14px] [&>td_*]:!text-[14px]', tagSize: 'md' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+4px)] [&>td]:!text-[15px] [&>td_*]:!text-[15px]', tagSize: 'md' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+8px)] [&>td]:!text-[15px] [&>td_*]:!text-[15px]', tagSize: 'md' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+12px)] [&>td]:!text-[16px] [&>td_*]:!text-[16px]', tagSize: 'md' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+16px)] [&>td]:!text-[17px] [&>td_*]:!text-[17px]', tagSize: 'md' },
-];
+// Indexed by zoom/10. `tagSize` scales tag padding/gap/icons (the font already tracks the row's); sm for
+// the compact half, md for the spacious half — md matches the look tags have at the spacious end today.
+// The row's own sizes, and the filter band's, live with the shared list toolbar, same index.
+const TICKET_LIST_TAG_SIZES: ReadonlyArray<TagSize> = ['sm', 'sm', 'sm', 'sm', 'sm', 'md', 'md', 'md', 'md', 'md', 'md'];
 
 // Module scope has no hook to read the app locale from, so the printing helpers
 // take it as an argument rather than defaulting to the browser's.
@@ -387,6 +376,9 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   onPageSizeChange,
   onFilterChange,
   filterValues,
+  showTicketStats,
+  ticketStats,
+  canOpenReports,
   isLoadingMore,
   user,
   displaySettings,
@@ -847,10 +839,14 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
   const densityClasses = useMemo(() => {
     const index = Math.min(
-      TICKET_LIST_DENSITY_PRESETS.length - 1,
+      TICKET_LIST_TAG_SIZES.length - 1,
       Math.max(0, Math.round(ticketListDensityLevel / TICKET_LIST_DENSITY_STEP))
     );
-    return { ...LIST_FILTER_DENSITY_PRESETS[index], ...TICKET_LIST_DENSITY_PRESETS[index] };
+    return {
+      ...LIST_FILTER_DENSITY_PRESETS[index],
+      tableRowDensity: LIST_ROW_DENSITY_CLASSES[index],
+      tagSize: TICKET_LIST_TAG_SIZES[index],
+    };
   }, [ticketListDensityLevel]);
 
 
@@ -912,6 +908,9 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     const nextBoardId = 'boardIds' in update ? resolveActiveBoardId(update.boardIds ?? []) : null;
     if (nextBoardId !== null && nextBoardId !== selectedBoard) {
       onFilterChange(update, { activeBoardTab: nextBoardId });
+    } else if ('reportScope' in update) {
+      // Taking a report link off is a history step, so Back brings the report's tickets back.
+      onFilterChange(update, { pushHistory: true });
     } else {
       onFilterChange(update);
     }
@@ -1106,6 +1105,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const getCurrentFiltersQuery = useCallback(() => {
     const params = new URLSearchParams();
     const f = filterValues;
+    writeTicketPopulationParams(params, f);
 
     // Only add non-default/non-empty values to URL
     if (f.boardIds && f.boardIds.length > 0) {
@@ -1184,19 +1184,9 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       '900px'
     );
     try {
-      const client = await getClientById(clientId);
-      if (!client) {
-        replaceDrawer(
-          <div className="text-sm text-gray-600">
-            {t('dashboard.drawer.clientNotFound', 'Client not found.')}
-          </div>
-        );
-        return;
-      }
-
       replaceDrawer(
         renderClientDetails
-          ? renderClientDetails({ id: `${id}-client-details`, client })
+          ? renderClientDetails({ id: `${id}-client-details`, clientId })
           : (
             <div className="text-sm text-gray-600">
               {t('dashboard.drawer.clientRendererMissing', 'Client details are unavailable in this context.')}
@@ -1475,6 +1465,10 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   }, []);
 
   const listFilters = useMemo((): ITicketListFilters => ({
+    reportScope: filterValues.reportScope,
+    reportWhere: filterValues.reportWhere,
+    quickStat: filterValues.quickStat,
+    listView: filterValues.listView,
     boardIds: selectedBoards.length > 0 ? selectedBoards : undefined,
     excludeBoardIds: excludedBoards.length > 0 ? excludedBoards : undefined,
     statusId: selectedStatus,
@@ -1502,14 +1496,19 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     selectedBoards, excludedBoards, selectedStatus, selectedPriority, selectedCategories, excludedCategories,
     selectedContact, debouncedSearchQuery, boardFilterState, selectedTags,
     selectedAssignees, selectedTeams, includeUnassigned, selectedDueDateFilter,
+    filterValues.reportScope, filterValues.reportWhere, filterValues.quickStat, filterValues.listView,
     filterValues.dueDateFrom, filterValues.dueDateTo, selectedResponseState,
     allowSlaStatusFilter, selectedSlaStatus, sortBy, sortDirection, bundleView, selectedWhere,
   ]);
   // Select-all-matching, bulk actions and export act on what is shown, so while the live-change overlay is
   // up they use its request instead of the list's own filters.
   const exportFilters = useMemo((): ITicketListFilters => (
-    focus ? buildFocusedListFilters(focus, { sortBy, sortDirection }) : listFilters
-  ), [focus, listFilters, sortBy, sortDirection]);
+    focus
+      ? buildFocusedListFilters(focus, {
+          sortBy, sortDirection, reportScope: filterValues.reportScope, reportWhere: filterValues.reportWhere,
+        })
+      : listFilters
+  ), [focus, listFilters, sortBy, sortDirection, filterValues.reportScope, filterValues.reportWhere]);
 
   // Smart search runs over the chips alone; the typed text is the Jev query.
   const smartSearchFilters = useMemo((): ITicketListFilters => ({ ...listFilters, searchQuery: '' }), [listFilters]);
@@ -1925,7 +1924,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
-                className="flex items-center p-0 ml-0.5 text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))] focus:outline-none"
+                className="flex items-center p-0 ml-toolbar text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))] focus:outline-none"
                 onClick={(event) => event.stopPropagation()}
               >
                 <ChevronDown className="h-3 w-3" />
@@ -2432,6 +2431,9 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       ...ticketFilterReset(filters, filterValues),
       searchQuery: '',
       boardFilterState: 'active',
+      quickStat: undefined,
+      reportScope: undefined,
+      reportWhere: undefined,
       bundleView: 'bundled',
     });
   };
@@ -2441,7 +2443,19 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     <ReflectionContainer id={id} label="Ticketing dashboard">
       <ListPageHeading
         title={t('dashboard.title', 'Ticketing dashboard')}
-        actions={<ListPageActions id={id} controls={
+        actions={<ListPageActions id={id} controls={<>
+            {canOpenReports && (
+              <Link
+                id="tickets-open-reports"
+                href="/msp/reports"
+                onClick={event => {
+                  if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onNavigateAway?.();
+                }}
+                className="inline-flex h-control items-center rounded px-control-x-sm text-sm font-medium text-[rgb(var(--color-primary-600))] underline underline-offset-4"
+              >
+                {t('dashboard.stats.reports', 'Reports')}
+              </Link>
+            )}
           <ShareActionsMenu
             id={`${id}-share-actions`}
             disabled={isLoadingMore && !hasSelection}
@@ -2486,7 +2500,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
               }]),
             ] satisfies ShareAction[]}
           />
-        } primary={!workspaceReadOnly && (
+        </>} primary={!workspaceReadOnly && (
           <CreateButton id="add-ticket-button" onClick={openQuickAddTicket} label={t('dashboard.addTicket', 'New ticket')} />
         )} />}
       />
@@ -2519,9 +2533,20 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         </>
       )}
       {listCallout ? <React.Fragment key="list-callout">{listCallout}</React.Fragment> : null}
+      {showTicketStats && (
+        <TicketStatsStrip
+          stats={ticketStats}
+          active={filterValues.quickStat?.key}
+          allowSla={allowSlaStatusFilter}
+          loading={Boolean(isLoadingMore || smartSearch.active)}
+          onSelect={key => onFilterChange({
+            quickStat: key && ticketStats ? { key, asOf: ticketStats.asOf } : undefined,
+          }, { pushHistory: true })}
+        />
+      )}
       <ListCard>
         {(changeCounts.newCount > 0 || changeCounts.updatedCount > 0) && (
-          <div id="ticket-list-changes" className="chip-primary mb-block flex w-full flex-wrap items-center gap-x-block gap-y-fact rounded-md px-3 py-1 text-sm font-medium"
+          <div id="ticket-list-changes" className="chip-primary mb-block flex w-full flex-wrap items-center gap-x-block gap-y-fact rounded-md px-inset-x py-fact text-sm font-medium"
             aria-live="polite">
             {changeCounts.newCount > 0 && (
               <Button id="ticket-list-changes-new" type="button" variant="link" size="xs" onClick={() => void focusChangedTickets('new')} disabled={isLoadingMore}>
@@ -2577,7 +2602,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                   variant={smartSearch.active ? 'soft' : 'outline'}
                   onClick={() => runSmartSearch(searchDraft)}
                   disabled={searchDraft.trim().length === 0}
-                  className="shrink-0 flex items-center gap-1.5"
+                  className="shrink-0 flex items-center"
                   title={t('smartSearch.runTitle', 'Score the filtered tickets against this query')}
                 >
                   <Sparkles className="h-4 w-4" />
@@ -2596,7 +2621,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                     size={densityClasses.tagSize}
                   />
                 </div>
-                <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
+                <div className="h-6 w-px bg-gray-200 mx-fact shrink-0" />
                 {listViews && viewPresentation && onViewPresentationChange && (
                   <ListViewMenu
                     id="tickets-view-picker"
@@ -2931,15 +2956,15 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
             {selectedTicketDetails.length > 0 ? (
               <ul>
                 {selectedTicketDetails.map(detail => (
-                  <li key={detail.ticket_id} className="border-b border-gray-200 px-tile-x py-2 last:border-b-0">
+                  <li key={detail.ticket_id} className="border-b border-gray-200 px-tile-x py-list-row last:border-b-0">
                     <span className="font-medium text-gray-700">
                       {detail.ticket_number || detail.title || detail.ticket_id}
                     </span>
                     {detail.title && detail.ticket_number && (
-                      <span className="ml-2 text-sm text-gray-500">{detail.title}</span>
+                      <span className="ml-toolbar text-sm text-gray-500">{detail.title}</span>
                     )}
                     {detail.client_name && (
-                      <span className="ml-2 text-sm text-gray-400">· {detail.client_name}</span>
+                      <span className="ml-toolbar text-sm text-gray-400">· {detail.client_name}</span>
                     )}
                   </li>
                 ))}
@@ -3020,15 +3045,15 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
             {selectedTicketDetails.length > 0 ? (
               <ul>
                 {selectedTicketDetails.map(detail => (
-                  <li key={detail.ticket_id} className="border-b border-gray-200 px-tile-x py-2 last:border-b-0">
+                  <li key={detail.ticket_id} className="border-b border-gray-200 px-tile-x py-list-row last:border-b-0">
                     <span className="font-medium text-gray-700">
                       {detail.ticket_number || detail.title || detail.ticket_id}
                     </span>
                     {detail.title && detail.ticket_number && (
-                      <span className="ml-2 text-sm text-gray-500">{detail.title}</span>
+                      <span className="ml-toolbar text-sm text-gray-500">{detail.title}</span>
                     )}
                     {detail.client_name && (
-                      <span className="ml-2 text-sm text-gray-400">· {detail.client_name}</span>
+                      <span className="ml-toolbar text-sm text-gray-400">· {detail.client_name}</span>
                     )}
                   </li>
                 ))}

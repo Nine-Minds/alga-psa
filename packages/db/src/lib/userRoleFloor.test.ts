@@ -24,7 +24,13 @@ vi.mock('./tenantDb', () => ({
   }),
 }));
 
-import { assertUserRoleFloor, LAST_MSP_ADMIN_MESSAGE, LAST_ROLE_MESSAGE, MSP_ADMIN_SYSTEM_ROLE_KEY } from './userRoleFloor';
+import {
+  assertUserRoleFloor,
+  LAST_MSP_ADMIN_MESSAGE,
+  LAST_ROLE_MESSAGE,
+  MSP_ADMIN_SYSTEM_ROLE_KEY,
+  resolveMspAdminRoleId,
+} from './userRoleFloor';
 
 /**
  * A tiny knex-shaped builder over the arrays above: enough of where / whereIn /
@@ -381,5 +387,35 @@ describe('spoofed Admin role (alga-2026-0003730)', () => {
     world.user_roles.push({ user_id: 'user-1', role_id: 'role-tech' });
     const result = await assertUserRoleFloor(trx(), 'tenant-1', { kind: 'remove_roles', userId: 'user-1', roleIds: ['role-admin'] });
     expect(result).toEqual({ ok: true });
+  });
+});
+
+describe('resolveMspAdminRoleId', () => {
+  it('resolves the keyed MSP Admin role even when renamed and preceded by look-alike Admin roles', async () => {
+    world.roles = [
+      { role_id: 'role-portal-admin', role_name: 'Admin', msp: false, client: true, system_role_key: null },
+      FAKE_ADMIN_ROLE,
+      { role_id: 'role-renamed-admin', role_name: 'Platform Owners', msp: true, client: false, system_role_key: MSP_ADMIN_SYSTEM_ROLE_KEY },
+    ];
+
+    const resolved = await resolveMspAdminRoleId({} as any, 'tenant-1');
+    expect(resolved).toBe('role-renamed-admin');
+  });
+
+  it('returns null when no role has system_role_key=msp_admin, ignoring Admin look-alikes', async () => {
+    world.roles = [
+      { role_id: 'role-portal-admin', role_name: 'Admin', msp: false, client: true, system_role_key: null },
+      FAKE_ADMIN_ROLE,
+      TECH_ROLE,
+    ];
+
+    const resolved = await resolveMspAdminRoleId(trx(), 'tenant-1');
+    expect(resolved).toBeNull();
+  });
+
+  it('returns null when the tenant has no roles', async () => {
+    world.roles = [];
+    const resolved = await resolveMspAdminRoleId({} as any, 'tenant-1');
+    expect(resolved).toBeNull();
   });
 });

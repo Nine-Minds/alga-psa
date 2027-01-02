@@ -285,9 +285,9 @@ export function ClientAuditReportDetail({
         tabs={SECTIONS.map((key) => ({
           id: key,
           label: (
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-toolbar">
               {sectionLabel(key)}
-              <span className="rounded-full bg-[rgb(var(--color-border-100))] px-1.5 text-xs">
+              <span className="rounded-full bg-[rgb(var(--color-border-100))] px-fact text-xs">
                 {audit[key].length}
               </span>
             </span>

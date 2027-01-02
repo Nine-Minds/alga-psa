@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { algapayAdjustmentTables } from '@alga-psa/db';
 import type { Knex } from 'knex';
+import { recordAdjustmentNotices } from './adjustmentNoticeIntents';
 import { creditWorkTime, issueRefundCredit, ownsCreditWork, RefundCreditClaimLost } from './issueRefundCredit';
 
 const LEASE_MS = 120_000;
@@ -56,6 +57,10 @@ export async function fulfillAdjustmentCreditWork(knex: Knex, claim: CreditClaim
         failure_code: 'credit_issuance_failed', outcome_evidence: { status: 'failed', kind: 'local_rollback' },
       });
       await ledger.legs().update(ids, resolved);
+      await recordAdjustmentNotices(trx, claim.tenant, [{
+        adjustmentId: claim.adjustmentId, kind: 'credit_failed', subjectId: claim.attemptId,
+        legId: claim.legId, attemptId: claim.attemptId, amountMinor: Number(leg.reserved_minor),
+      }]);
       return 'failed';
     });
   }

@@ -14,6 +14,7 @@ import { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { unparseCSV, parseCSV } from '@alga-psa/core';
+import { canWriteClientBilling, gateClientBillingOnCreate, type ClientBillingColumn, partitionClientBillingWrite } from '@alga-psa/auth/lib/clientBillingProjection';
 import { withTransaction } from '@alga-psa/db';
 import { resolveProductCode, type IClient, type IClientLocation } from '@alga-psa/types';
 import {
@@ -146,6 +147,8 @@ export interface ClientImportResult {
     error: string;
   }>;
   mappingsCreated: number;
+  /** Values that were not saved on clients the import did create. Present only when non-empty. */
+  warnings?: string[];
 }
 
 /**
@@ -596,6 +599,16 @@ export class XeroCsvClientSyncService {
         mappingByAlgaId.set(mapping.alga_entity_id, mapping);
       }
 
+      // Billing columns (billing_email) change only for a subject holding billing:update. Resolved once, lazily.
+      let billingWriteAllowed: boolean | undefined;
+      const canWriteBilling = async (): Promise<boolean> => {
+        if (billingWriteAllowed === undefined) {
+          const importer = await db.table('users').where({ user_id: userId }).first();
+          billingWriteAllowed = importer ? await canWriteClientBilling(importer, trx) : false;
+        }
+        return billingWriteAllowed;
+      };
+
       let created = 0;
       let updated = 0;
       let skipped = 0;
@@ -604,6 +617,7 @@ export class XeroCsvClientSyncService {
       // CLIENT_CREATED is published after the transaction commits, as the client
       // actions do, so a subscriber cannot read a rolled-back client.
       const createdClients: CreatedXeroClient[] = [];
+      const warnings: string[] = [];
 
       for (let i = 0; i < parsedContacts.length; i++) {
         const contact = parsedContacts[i];
@@ -633,6 +647,14 @@ export class XeroCsvClientSyncService {
                 updateData.tax_id_number = contact.taxNumber;
               }
 
+              const { changedBillingFields } = partitionClientBillingWrite(
+                updateData as Record<string, unknown>,
+                matchedClient as unknown as Record<string, unknown>
+              );
+              if (changedBillingFields.length > 0 && !(await canWriteBilling())) {
+                throw new Error('Permission denied: Cannot update client billing settings');
+              }
+
               if (Object.keys(updateData).length > 0) {
                 updateData.updated_at = new Date().toISOString();
                 await db.table('clients')
@@ -658,8 +680,13 @@ export class XeroCsvClientSyncService {
           } else {
             // Create new client
             if (mergedOptions.createNewClients) {
-              const newClient = await this.createClient(trx, tenant, contact, userId, creationDefaults);
+              const newClient = await this.createClient(trx, tenant, contact, userId, creationDefaults, canWriteBilling);
               createdClients.push(newClient);
+              if (newClient.refused.length > 0) {
+                warnings.push(
+                  `Row ${rowIndex}: ${contact.contactName} was created with default billing settings. You do not have permission to set: ${newClient.refused.join(', ')}.`
+                );
+              }
 
               // Create mapping
               await this.createClientMapping(trx, tenant, newClient.clientId, contact.contactName);
@@ -693,6 +720,7 @@ export class XeroCsvClientSyncService {
         skipped,
         errors,
         mappingsCreated,
+        ...(warnings.length > 0 ? { warnings } : {}),
         createdClients
       };
     });
@@ -796,8 +824,9 @@ export class XeroCsvClientSyncService {
     tenant: string,
     contact: ParsedXeroContact,
     userId: string,
-    defaults: { defaultCurrencyCode: string; skipTaxSettings: boolean }
-  ): Promise<CreatedXeroClient> {
+    defaults: { defaultCurrencyCode: string; skipTaxSettings: boolean },
+    canWriteBilling: () => Promise<boolean>
+  ): Promise<CreatedXeroClient & { refused: ClientBillingColumn[] }> {
     const now = new Date().toISOString();
     const clientId = await trx.raw('SELECT gen_random_uuid() as id').then(r => r.rows[0].id);
     const db = tenantDb(trx, tenant);
@@ -806,9 +835,7 @@ export class XeroCsvClientSyncService {
     // profile, the default contract and default tax settings to every row. The
     // import resolved the currency and product code once, so neither is
     // re-read per contact.
-    const created = await createClientWithDefaults(
-      trx,
-      tenant,
+    const { data, refused } = await gateClientBillingOnCreate(
       {
         client_id: clientId,
         client_name: contact.contactName,
@@ -819,9 +846,11 @@ export class XeroCsvClientSyncService {
         is_tax_exempt: false,
         url: '',
         billing_cycle: 'monthly',
-      } as CreateClientWithDefaultsData,
-      defaults
+      },
+      canWriteBilling
     );
+    // The email still reaches the default location below when it is not a billing setting.
+    const created = await createClientWithDefaults(trx, tenant, data as CreateClientWithDefaultsData, defaults);
 
     registerAfterCommit(trx, () => publishWorkflowEvent({
       eventType: 'CLIENT_CREATED',
@@ -864,6 +893,7 @@ export class XeroCsvClientSyncService {
     }
 
     return {
+      refused,
       clientId,
       clientName: created.client_name,
       // The event contract requires an ISO-8601 string; `returning('*')` hands

@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Ignorado",
           "mapped": "Asignado",
+          "connectionLost": "La conexión se perdió o se agotó el tiempo de espera antes de confirmar esta fila. Espere un minuto y vuelva a guardar. Las filas ya guardadas aparecerán como asignadas.",
           "noResult": "No se devolvió ningún resultado para esta fila.",
           "pending": "Pendiente",
           "saved": "Guardado",
@@ -3264,7 +3265,12 @@
           "sourceTypes": "Tipos de origen",
           "titleTemplate": "Plantilla de título del ticket",
           "titleTemplatePlaceholder": "p. ej., [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Sin asignar"
+          "unassigned": "Sin asignar",
+          "patternSkipped": {
+            "invalid": "Regla omitida: patrón de mensaje no válido",
+            "unsupported": "Regla omitida: patrón de mensaje no admitido",
+            "too_complex": "Regla omitida: patrón de mensaje demasiado complejo"
+          }
         },
         "schedule": {
           "crossesMidnight": "La hora de finalización es anterior a la de inicio; la ventana cruza la medianoche.",
@@ -3387,7 +3393,8 @@
           "organizations": "{{count}} organizaciones",
           "devices": "{{count}} dispositivos",
           "activeAlerts": "{{count}} alertas activas",
-          "lastSynced": "Última sincronización: {{time}}"
+          "lastSynced": "Última sincronización: {{time}}",
+          "webhookSetupRequired": "La configuración del webhook está incompleta, por lo que no se reciben actualizaciones en tiempo real de NinjaOne. Vuelva a conectar para repararlo. Se conservan las credenciales de API guardadas y las asignaciones de organizaciones."
         },
         "setup": {
           "title": "Instrucciones de configuración",
@@ -3431,7 +3438,8 @@
           "syncDevices": "Sincronizar dispositivos",
           "disconnecting": "Desconectando...",
           "disconnect": "Desconectar",
-          "connect": "Conectar con NinjaOne"
+          "connect": "Conectar con NinjaOne",
+          "reconnect": "Volver a conectar"
         },
         "disconnectModal": {
           "title": "Desconectar NinjaOne",
@@ -3455,7 +3463,10 @@
           "disconnect": "No se pudo desconectar NinjaOne.",
           "disconnectUnexpected": "Se produjo un error inesperado al desconectar.",
           "orgSyncFailed": "No se pudo sincronizar la organización.",
-          "deviceSyncFailed": "No se pudo sincronizar el dispositivo."
+          "deviceSyncFailed": "No se pudo sincronizar el dispositivo.",
+          "reconnectUnknownRegion": "La URL de instancia de NinjaOne guardada no corresponde a ninguna región conocida, por lo que no se puede iniciar la reconexión. Desconecte y vuelva a conectar.",
+          "webhookNotSystemAdministrator": "NinjaOne está conectado, pero la configuración del webhook falló porque solo un administrador del sistema de NinjaOne puede configurar webhooks. Un administrador del sistema de NinjaOne debe volver a conectar.",
+          "webhookRegistration": "NinjaOne está conectado, pero la configuración del webhook falló. Vuelva a conectar para intentarlo de nuevo."
         },
         "compliance": {
           "actions": {
@@ -5294,7 +5305,8 @@
             "s4": "Importar el CSV de contactos de Xero de vuelta en Alga para sincronizar las actualizaciones"
           },
           "workflowTitle": "Flujo de sincronización de clientes",
-          "permissionNotice": "Exportar e importar clientes requiere la capacidad execute-exports. Solicite a un administrador que la conceda."
+          "permissionNotice": "Exportar e importar clientes requiere la capacidad execute-exports. Solicite a un administrador que la conceda.",
+          "warningsTitle": "Advertencias ({{count}})"
         },
         "settings": {
           "dateFormat": "Formato de fecha",
@@ -6297,7 +6309,9 @@
         "startBeforeEnd": "La hora de inicio debe ser anterior a la hora de finalización.",
         "timesMustDiffer": "Las horas de inicio y finalización deben ser diferentes. Use varios días para una ventana que abarque un día completo.",
         "unknownTimezone": "Zona horaria desconocida: {{timezone}}.",
-        "messagePatternInvalid": "El patrón del mensaje no es una expresión regular válida."
+        "messagePatternInvalid": "El patrón del mensaje no es una expresión regular válida.",
+        "messagePatternUnsupported": "El patrón de mensaje usa una sintaxis no admitida, como aserciones de anticipación o retrorreferencias. Elimínelo y use condiciones «contiene».",
+        "messagePatternTooComplex": "El patrón de mensaje es demasiado largo o complejo. Elimínelo y use condiciones «contiene»."
       }
     },
     "mappings": {

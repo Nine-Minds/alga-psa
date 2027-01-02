@@ -84,7 +84,7 @@ function Messages({ tenant, userId, ...target }: RequesterTaskConversationProps 
     {loadError && <p role="alert">{t('coManaged.conversation.loadError', { defaultValue: 'The conversation could not be loaded.' })}</p>}
     <Button id={`${id}-refresh`} size="sm" variant="ghost" disabled={busy} onClick={() => void load(null)}>{t('coManaged.conversation.reload', { defaultValue: 'Reload' })}</Button>
     {screen && !screen.items.length && <p>{t('coManaged.conversation.empty', { defaultValue: 'No comments yet.' })}</p>}
-    {screen?.items.map(item => <article key={item.commentId} className="space-y-fact border-t pt-2">
+    {screen?.items.map(item => <article key={item.commentId} className="space-y-fact border-t pt-line">
       <p className="text-sm font-medium">{item.authorName || t('coManaged.conversation.restrictedAuthor', { defaultValue: 'Author hidden' })}{item.organizationName ? ` · ${item.organizationName}` : ''}</p>
       <time className="text-xs" dateTime={item.createdAt}>{formatDate(item.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}</time>
       <p className="whitespace-pre-wrap break-words text-sm">{item.deleted ? t('coManaged.conversation.deleted', { defaultValue: 'This comment was deleted.' }) : conversationText(item.note, item.markdown)}</p>
@@ -96,14 +96,16 @@ function Messages({ tenant, userId, ...target }: RequesterTaskConversationProps 
       <p className="text-sm font-medium">{parent ? t('coManaged.conversation.reply', { defaultValue: 'Reply' }) : t('coManaged.conversation.new', { defaultValue: 'New comment' })}</p>
       <TextArea id={`${id}-message`} value={text} maxLength={100000} disabled={busy || Boolean(pending.current)} onChange={event => setText(event.target.value)} />
       {sendError && <p role="alert">{t('coManaged.conversation.unknownOutcome', { defaultValue: 'We could not confirm the save. Try again; it will not be applied twice.' })}</p>}
-      <Button id={`${id}-send`} type="submit" disabled={busy || !text.trim()}>{t('coManaged.conversation.send', { defaultValue: 'Send' })}</Button>
-      {parent && !pending.current && <CreateButton
-        id={`${id}-new`}
-        variant="ghost"
-        disabled={busy}
-        onClick={() => setParent(undefined)}
-        label={t('coManaged.conversation.new', { defaultValue: 'New comment' })}
-      />}
+      <div className="flex flex-wrap items-center gap-toolbar">
+        <Button id={`${id}-send`} type="submit" disabled={busy || !text.trim()}>{t('coManaged.conversation.send', { defaultValue: 'Send' })}</Button>
+        {parent && !pending.current && <CreateButton
+          id={`${id}-new`}
+          variant="ghost"
+          disabled={busy}
+          onClick={() => setParent(undefined)}
+          label={t('coManaged.conversation.new', { defaultValue: 'New comment' })}
+        />}
+      </div>
     </form>}
   </section>;
 }

@@ -179,7 +179,7 @@ describe('OAuth grants', () => {
 describe('agents and service principals', () => {
   const agentSubscription = async () => {
     const { tenant, adminRoleId } = harness();
-    const agent = await createAgent({ tenant, name: `agent ${crypto.randomUUID().slice(0, 8)}`, roleIds: [adminRoleId] } as never);
+    const agent = await createAgent({ tenant, name: `agent ${crypto.randomUUID().slice(0, 8)}`, roleIds: [adminRoleId], createdBy: await createHuman() } as never);
     const row = await insertSubscription({
       ownerKind: 'mcp_agent', ownerUserId: agent.service_user_id!, ownerConnectionId: agent.agent_id,
     });

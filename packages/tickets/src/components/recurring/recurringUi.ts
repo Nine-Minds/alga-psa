@@ -59,7 +59,7 @@ export function dateToCalendarString(date: Date): string {
  */
 export function describeOccurrenceReason(
   reason: string | null,
-  t: (key: string, defaultValue: string, options?: Record<string, unknown>) => string,
+  t: (key: string, ...args: [defaultValue: string] | [defaultValue: string, options: Record<string, unknown>]) => string,
 ): string {
   if (!reason) return '';
   if (reason === 'client_inactive') return t('recurring.history.reasons.clientInactive', 'The client was inactive');

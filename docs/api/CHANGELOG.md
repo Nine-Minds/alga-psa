@@ -2,6 +2,37 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2027-01-01 — Billing values on client create need `billing:update`
+
+**Affected endpoints:** `POST /api/v1/clients`
+
+**Changes:**
+
+- **Permission.** Saving billing values on a new client needs `billing:update` as well as `client:create`. This covers `payment_terms`, `billing_cycle`, `credit_limit`, `preferred_payment_method`, `auto_invoice`, `invoice_delivery_method`, `invoice_template_id`, `billing_contact_id` and `billing_email`.
+- **Without it,** the request still returns `201`. The client is created with default billing settings and `data.warnings` names the fields that were not saved. Check for `warnings` if your integration relies on these values.
+- **Defaults are not affected.** `billing_cycle: "monthly"`, `auto_invoice: false`, `null` and empty strings need no extra permission.
+
+## 2027-01-01 — Time sheet submitting, approving and reversing follow one set of rules
+
+**Affected endpoints:** `PUT /api/v1/time-sheets/{id}`, `POST /api/v1/time-sheets/{id}/submit`, `.../approve`, `.../reject`, `/api/v1/time-sheets/{id}/reverse-approval`, `POST /api/v1/time-sheets/bulk`, and the time entry create, update and approve endpoints
+
+The time sheets screens and the API now share one lifecycle.
+
+**Changes:**
+
+- **Empty sheets cannot be submitted.** A time sheet needs at least one time entry.
+- **Resubmitting sends every entry back for review.** All entries of a reopened sheet, or one that had changes requested, are submitted again with it.
+- **Approved entries stay locked on a reopened sheet.** Reopening a sheet that already has invoiced time is not allowed.
+- **Reversing an approval needs both the `time_sheet:reverse` and the `time_sheet:manage` rights.** Working on another person's time sheet needs the right to approve or manage time sheets, plus either access to everyone's time sheets or being that person's manager.
+- **Reject takes a note only.** `POST /api/v1/time-sheets/{id}/reject` accepts `notes` and nothing else; it no longer accepts the general update fields.
+- **Bulk now approves.** `POST /api/v1/time-sheets/bulk` used to list time sheets. It now approves up to 50 submitted sheets and reports a result for each.
+- **Submitting needs the `time_sheet:submit` right,** as the screens already required.
+- **A status in `PUT /api/v1/time-sheets/{id}`** (`approval_status`, with `change_reason` for `CHANGES_REQUESTED`) is treated as a request and runs through the same checks as the dedicated routes. An unchanged status is ignored.
+- **Approving your own time** is allowed only when no other active internal user can approve it, and is recorded as self-approved.
+- **Saving a time entry does not set its status.** A save may repeat the entry's current status (`DRAFT` for a new entry), which is ignored; any other status is refused.
+
+**Migration note:** An integration that reversed approvals, acted for other users or relied on `POST /time-sheets/bulk` listing sheets needs to be updated.
+
 ## 2027-01-01 — Quote content can be edited in draft only
 
 **Affected endpoints:** `PUT /api/v1/quotes/{id}`, `/api/v1/quotes/{id}/items` and below, `POST /api/v1/quotes/{id}/convert`
@@ -44,6 +75,51 @@ The check runs when `client_id`, `contact_name_id`, `location_id` or `billing_pr
 Responses used to echo any request `Origin` with `Access-Control-Allow-Credentials: true`. They now carry CORS headers only when the origin is the `NEXTAUTH_URL` origin or the origin the request itself arrived on. Outside production, `localhost` and `127.0.0.1` on ports 3000 and 3001 are also allowed.
 
 **Migration note:** JavaScript on another website can no longer read API responses, even with a valid API key. Make the calls from a server. Server-to-server and native clients are not affected. For extensions, see "Cross-origin access for extensions" in the configuration guide.
+
+## 2026-12-31 — Project-level webhooks are delivered with the full payload
+
+**Affected:** outbound webhook events `project.created`, `project.updated`, `project.status_changed`, `project.assigned`, `project.closed` and `project.completed`
+
+These events were lost whenever a webhook subscribed to them asked for the project's phases, and then no other webhook subscribed to the same event received it either. The full payload, which is the default, includes phases, and so does a `payload_fields` list with `phases` in it. The events are delivered now. Task events were not affected.
+
+**Changes:**
+
+- **Phase status.** In `phases`, `status_name` is the phase's status as it is stored, for example `In Progress`, and `status_id` is always `null`.
+
+**Migration note:** Webhooks that exist today and are subscribed to these events will start to receive them, with no change on your side. Events that were missed before are not sent again.
+
+## 2026-12-31 — Service principals can manage ticket links and custom external systems
+
+**Affected endpoints:** `/api/v1/tickets/{id}/external-links`, `/api/v1/tickets/{id}/external-links/{linkId}`, `GET /api/v1/tickets/by-external-link`
+
+Only MSP staff could use external links; the API key of a service principal was refused whatever its role allowed.
+
+**Changes:**
+
+- **Ticket links.** A service principal can read links with `ticket:read` and add, change and remove them with `ticket:update`.
+- **Custom external systems.** `ticket:update` also lets a service principal add, change and delete the tenant's own external systems, as it does for staff. These have no REST endpoint.
+- **Client users** are still refused.
+
+**Migration note:** A service principal that already has a role with these permissions gains this access without further setup. Remove `ticket:update` from the role if it should not change links.
+
+## 2026-12-31 — External links on projects and project tasks
+
+**Affected endpoints:** new `/api/v1/projects/{id}/external-links`, `/api/v1/projects/tasks/{taskId}/external-links` (each with `/{linkId}`), `GET /api/v1/projects/by-external-link` and `GET /api/v1/projects/tasks/by-external-link`; `GET /api/v1/projects`, `GET /api/v1/projects/{id}/tasks`, `GET`, `POST /api/v1/projects/{id}/phases/{phaseId}/tasks`; `/api/v1/tickets/{id}/external-links`, `GET /api/v1/tickets/by-external-link`; `POST`, `PUT /api/v1/webhooks`; `POST /api/inbound/{tenantSlug}/{webhookSlug}`; `GET /api/v1/search`
+
+A project, a project task or a task comment can now be linked to a record in another system, as tickets already can.
+
+**Changes:**
+
+- **Link endpoints.** `GET`, `POST`, `PATCH` and `DELETE` work as on tickets, with the same fields and the same `409` codes: `duplicate_external_link`, `origin_exists` and, on the lookups, `ambiguous_external_link`. Reading needs `project:read`, changing `project:update`. To link a task comment, send `entity_type: project_task_comment` with `comment_id` to the task's endpoint.
+- **Creating a task.** `POST /projects/{id}/phases/{phaseId}/tasks` accepts `external_links`. If a link is refused, the task is not created.
+- **List filters.** Project and task lists accept `external_system`, `external_id` and `external_realm`. All that are sent must match the same link.
+- **Service principals.** API keys of service principals can use these endpoints within the permissions of their role.
+- **Outbound webhooks.** New events `ticket.external_link.*`, `project.external_link.*` and `project.task.external_link.*`, each with `added`, `updated` and `removed`. Their `external_link` block carries the system, `realm`, `url` and `external_status`; see [External Link Events](api-rate-limiting-and-webhooks.md#external-link-events). A change of `last_synced_at` alone sends no `updated` event.
+- **Inbound webhooks.** The action that creates a project task accepts `external_system`, `external_realm`, `external_url` and `external_status`. When `external_system` is mapped next to `external_id`, the task gets a visible `origin` link. The action that updates a task's status accepts `external_status` and keeps it current on that link. When the same webhook delivers a record it has already created a task for, it answers with success and creates nothing. When the record is the `origin` or `mirror` of any other task, the event is refused and no task is created.
+- **Search.** Global search finds a project or a task by the id of its origin or mirror link, for example `OPS-42`. Client portal users cannot find or see these ids.
+- **Built-in systems.** `trello`, `asana`, `linear` and `azure_devops` are new system keys. Send a `url` with an Azure DevOps work item: no address is generated for it.
+
+**Migration note:** Inbound webhooks that do not map `external_system` behave as before, and tasks they created earlier do not get links. A webhook endpoint with a saved `payload_fields` list receives `external_link` only after it is added to the list.
 
 ## 2026-12-31 — Vendors and vendor price lists
 

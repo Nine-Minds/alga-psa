@@ -32,7 +32,7 @@ import {
   Check,
 } from 'lucide-react';
 import { CollaborativeEditor } from '../CollaborativeEditor';
-import type { CollaborativeEditorHandle } from '../CollaborativeEditor';
+import type { CollaborativeEditorHandle, CollaborativeFallbackCapture } from '../CollaborativeEditor';
 import { DocumentEditor, type DocumentEditorController } from '../DocumentEditor';
 import { syncCollabSnapshot } from '../../actions/collaborativeEditingActions';
 import { getBlockContent, updateBlockContent } from '../../actions/documentBlockContentActions';
@@ -76,10 +76,24 @@ const canonicalJson = (value: unknown): string =>
       : v
   );
 
-// What the stored body looked like when the fallback editor was seeded after a
-// collab drop. `null` = no check needed (fallback chosen at page load);
-// `unknown` = it could not be fetched, so no later body write can be verified.
-type FallbackBaseline = { blockData: unknown } | 'unknown' | null;
+// Whether a stored body may be overwritten from the fallback editor.
+// `null` = no check needed (fallback chosen at page load).
+type FallbackBaseline = ((storedBody: unknown) => boolean) | null;
+
+const parseBody = (body: unknown): unknown => {
+  if (typeof body !== 'string') return body;
+  try {
+    return JSON.parse(body);
+  } catch {
+    return body;
+  }
+};
+
+// Accepts only the given body, however the store hands it back.
+const sameStoredBody = (expected: unknown): NonNullable<FallbackBaseline> => {
+  const wanted = canonicalJson(parseBody(expected));
+  return (storedBody) => canonicalJson(parseBody(storedBody)) === wanted;
+};
 
 const STATUS_COLORS: Record<ArticleStatus, string> = {
   draft: 'bg-gray-100 text-gray-700',
@@ -154,10 +168,19 @@ export default function KBArticleEditor({
   // Body the fallback editor starts from after a real collab drop: the live
   // editor's content (or, when that is unavailable, the stored body fetched at
   // that moment). Never the page-load body, which autosave has since outdated.
-  // `unsaved` is true for live content: its edits may not have reached the
-  // server, so the next Save must write it even if the user types nothing more.
-  const [fallbackSeed, setFallbackSeed] = useState<{ content: unknown; unsaved: boolean } | null>(null);
-  const fallbackSeedUnsavedRef = useRef(false);
+  const [fallbackSeed, setFallbackSeed] = useState<{
+    content: unknown;
+    selection: CollaborativeFallbackCapture['selection'];
+  } | null>(null);
+  // Edits carried over from the live editor that the server never acknowledged,
+  // so the next Save must write them even if the user types nothing more.
+  const [hasCarriedText, setHasCarriedText] = useState(false);
+  const hasCarriedTextRef = useRef(false);
+  const setCarriedText = (carried: boolean) => {
+    hasCarriedTextRef.current = carried;
+    setHasCarriedText(carried);
+  };
+  useRegisterUnsavedChanges(`kb-article-carried-${articleId}`, hasCarriedText);
   const fallbackBaselineRef = useRef<FallbackBaseline>(null);
   const collabStatusRef = useRef<string>('connecting');
   const enteringFallbackRef = useRef(false);
@@ -313,29 +336,37 @@ export default function KBArticleEditor({
   // or saved.
   const enterFallbackFromCollab = async (docId: string) => {
     if (enteringFallbackRef.current) return;
+
+    const seed = (
+      content: unknown,
+      carried: boolean,
+      baseline: FallbackBaseline,
+      selection: CollaborativeFallbackCapture['selection'] = null
+    ) => {
+      setCarriedText(carried);
+      fallbackBaselineRef.current = baseline;
+      setFallbackSeed({ content, selection });
+      setIsFallbackMode(true);
+    };
+    // Synchronous, so nothing typed can fall between the capture and the switch.
+    const seedFromLive = (): boolean => {
+      const handle = collabEditorRef.current;
+      const live = handle?.hasSynced() ? handle.captureForFallback() : null;
+      if (live) seed(live.content, live.unsaved, live.matchesSynced, live.selection);
+      return Boolean(live);
+    };
+
+    if (seedFromLive()) return;
     enteringFallbackRef.current = true;
     try {
-      const handle = collabEditorRef.current;
-      const live = handle?.hasSynced() ? handle.getJSON() : null;
-      // Read at drop time: edits the server has not acknowledged, and the
-      // stored body as the baseline for the conflict check on a later Save.
-      const unsaved = live && handle ? handle.hasUnsyncedChanges() : false;
-      const baseline = await fetchStoredBody(docId);
-      if (live) {
-        fallbackSeedUnsavedRef.current = unsaved;
-        fallbackBaselineRef.current = baseline ?? 'unknown';
-        setFallbackSeed({ content: live, unsaved });
-        setIsFallbackMode(true);
-        return;
-      }
-      // No synced live editor: use the stored body as it is now. If that can't
-      // be had, stay in the collaborative editor; flushContent refuses to write
-      // from it until it has synced.
-      if (!baseline) throw new Error('Stored body is unavailable');
-      fallbackSeedUnsavedRef.current = false;
-      fallbackBaselineRef.current = baseline;
-      setFallbackSeed({ content: baseline.blockData, unsaved: false });
-      setIsFallbackMode(true);
+      // No synced live editor: use the stored body as it is now.
+      const stored = await fetchStoredBody(docId);
+      // The connection may have come back, or the first sync landed, meanwhile.
+      if (collabStatusRef.current !== 'disconnected' || seedFromLive()) return;
+      // If the body can't be had, stay in the collaborative editor;
+      // flushContent refuses to write from it until it has synced.
+      if (!stored) throw new Error('Stored body is unavailable');
+      seed(stored.blockData, false, sameStoredBody(stored.blockData));
     } catch (error) {
       console.error('[KBArticleEditor] Could not seed the fallback editor', error);
       toast.error(
@@ -358,27 +389,22 @@ export default function KBArticleEditor({
       // and it loaded cleanly. Otherwise a metadata-only Save would overwrite
       // the stored body with an empty one (failed parse) or the stale page-load
       // copy (collab disconnected into fallback).
-      if ((controller.hasUnsavedChanges() || fallbackSeedUnsavedRef.current) && controller.loadedCleanly()) {
-        // After a collab drop, someone else may have autosaved newer text since
-        // the baseline was taken. Writing now would overwrite it, so refuse.
+      if ((controller.hasUnsavedChanges() || hasCarriedTextRef.current) && controller.loadedCleanly()) {
+        // After a collab drop, someone else may have saved newer text than this
+        // editor had synced. Writing now would overwrite it, so refuse.
         // Autosave lag can make this a false conflict; that is the safe side.
         const baseline = fallbackBaselineRef.current;
         if (baseline !== null) {
           const current = await fetchStoredBody(docId);
-          if (
-            baseline === 'unknown' ||
-            !current ||
-            canonicalJson(current.blockData) !== canonicalJson(baseline.blockData)
-          ) {
+          if (!current || !baseline(current.blockData)) {
             throw new ContentConflictError('The stored article body changed since the connection was lost');
           }
         }
-        await controller.save();
-        fallbackSeedUnsavedRef.current = false;
-        if (baseline !== null) {
-          // The stored body is now what was just written.
-          fallbackBaselineRef.current = (await fetchStoredBody(docId)) ?? 'unknown';
-        }
+        const written = await controller.save();
+        setCarriedText(false);
+        // The stored body is now what was just written. Reading it back could
+        // pick up a co-editor's newer save and treat it as ours.
+        if (baseline !== null) fallbackBaselineRef.current = sameStoredBody(written);
       }
       return;
     }
@@ -505,7 +531,7 @@ export default function KBArticleEditor({
       const detailsStored = detailsRevisionRef.current === detailsRevision;
       if (detailsStored) setHasUnsavedDetails(false);
       toast.success(t('editor.feedback.saveSuccess', { defaultValue: 'Article saved' }));
-      return detailsStored && !fallbackEditorControllerRef.current?.hasUnsavedChanges();
+      return detailsStored && !hasCarriedTextRef.current && !fallbackEditorControllerRef.current?.hasUnsavedChanges();
     } catch (error) {
       handleError(error, t('editor.feedback.saveError', { defaultValue: 'Failed to save article' }));
       return false;
@@ -558,14 +584,14 @@ export default function KBArticleEditor({
         onClick={() => void saveArticle()}
         disabled={isSaving}
       >
-        <Save className="w-4 h-4 mr-toolbar" />
+        <Save className="w-4 h-4" />
         {isSaving
           ? t('common:actions.saving', { defaultValue: 'Saving…' })
           : t('common:actions.save', { defaultValue: 'Save' })}
       </Button>
       {onDone && (
         <Button id={`kb-editor-done${idSuffix}`} onClick={() => void handleDone()} disabled={isSaving}>
-          <Check className="w-4 h-4 mr-toolbar" />
+          <Check className="w-4 h-4" />
           {t('common:actions.done', { defaultValue: 'Done' })}
         </Button>
       )}
@@ -585,7 +611,7 @@ export default function KBArticleEditor({
             </Badge>
             {isStale && (
               <Badge className="bg-orange-100 text-orange-700">
-                <AlertCircle className="w-3 h-3 mr-1" />
+                <AlertCircle className="w-3 h-3" />
                 {t('editor.badges.reviewOverdue', { defaultValue: 'Review overdue' })}
               </Badge>
             )}
@@ -603,6 +629,7 @@ export default function KBArticleEditor({
               documentId={article.document_id}
               userId={userId}
               initialContent={fallbackSeed ? fallbackSeed.content : article.block_data ?? null}
+              initialSelection={fallbackSeed?.selection}
               imageNamePrefix={article.slug}
               controllerRef={fallbackEditorControllerRef}
               hideSaveButton
@@ -640,10 +667,10 @@ export default function KBArticleEditor({
         <div className="w-full lg:w-80 space-y-block">
           {/* Article Stats */}
           <Card>
-            <CardHeader className="pb-2">
+            <CardHeader>
               <CardTitle className="text-sm font-medium">{t('editor.stats.title', { defaultValue: 'Statistics' })}</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent className="space-y-head">
               <div className="flex items-center justify-between text-sm">
                 <span className="flex items-center gap-toolbar text-muted-foreground">
                   <Eye className="w-4 h-4" />
@@ -679,7 +706,7 @@ export default function KBArticleEditor({
 
           {/* Metadata Form */}
           <Card>
-            <CardHeader className="pb-2">
+            <CardHeader>
               <CardTitle className="text-sm font-medium">{t('editor.metadata.title', { defaultValue: 'Metadata' })}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-field">
@@ -764,7 +791,7 @@ export default function KBArticleEditor({
                     }}
                   />
                   {clientScope === 'restricted' && (
-                    <div className="mt-2">
+                    <div className="mt-head">
                       <AsyncClientPicker
                         id="kb-editor-client-restriction"
                         selectedClientIds={restrictedClientIds}
@@ -837,7 +864,7 @@ export default function KBArticleEditor({
 
           {/* Tags */}
           <Card>
-            <CardHeader className="pb-2">
+            <CardHeader>
               <CardTitle className="text-sm font-medium flex items-center gap-toolbar">
                 <Tags className="w-4 h-4" />
                 {t('editor.tags.title', { defaultValue: 'Tags' })}

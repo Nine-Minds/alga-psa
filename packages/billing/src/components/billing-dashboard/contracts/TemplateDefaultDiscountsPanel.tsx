@@ -134,7 +134,7 @@ export default function TemplateDefaultDiscountsPanel({
       <CardHeader><CardTitle className="text-base font-semibold text-[rgb(var(--color-text-800))]">{t('templateDetail.discounts.title', { defaultValue: 'Default contract discounts' })}</CardTitle></CardHeader>
       <CardContent className="space-y-field">
         <p className="text-sm text-muted-foreground">{t('templateDetail.discounts.help', { defaultValue: 'Each client contract receives an independent editable copy. Contract-wide discounts apply across its eligible lines.' })}</p>
-        {definitions.map((definition, index) => <div key={`${String(definition.discount_name)}-${index}`} className="flex items-center justify-between border-b pb-2 text-sm">
+        {definitions.map((definition, index) => <div key={`${String(definition.discount_name)}-${index}`} className="flex items-center justify-between border-b pb-line text-sm">
           <span>{String(definition.discount_name)} · {definition.discount_type === 'percentage' ? `${String(definition.value)}%` : String(definition.value)}</span>
           <div className="flex gap-toolbar">
             <Button id={`edit-template-discount-${index}-button`} type="button" variant="ghost" disabled={saving} onClick={() => edit(index)}>{t('common.actions.edit', { defaultValue: 'Edit' })}</Button>

@@ -11,6 +11,27 @@ export class ContractScopeError extends Error {
   }
 }
 
+type BillingResource = 'billing' | 'billing_settings';
+export type BillingPermissionAction = 'read' | 'create' | 'update' | 'delete';
+
+function isTenantMspPrincipal(user: IUser | null | undefined, tenant: string): user is IUser {
+  return Boolean(tenant && user?.user_id && user.tenant === tenant && isMspPrincipalUserType(user.user_type));
+}
+
+export async function hasMspBillingPermission(
+  user: IUser | null | undefined,
+  tenant: string,
+  resource: BillingResource,
+  action: BillingPermissionAction,
+  trx?: Knex,
+  // Only for checks that honoured E2E_AUTH_BYPASS before they used this helper.
+  options?: { allowE2EBypass: boolean },
+): Promise<boolean> {
+  if (!isTenantMspPrincipal(user, tenant)) return false;
+  if (options?.allowE2EBypass && process.env.E2E_AUTH_BYPASS === 'true') return true;
+  return hasPermission(user, resource, action, trx);
+}
+
 export async function assertMspContractBillingPermission(
   user: IUser,
   tenant: string,

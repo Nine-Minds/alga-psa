@@ -177,7 +177,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
                 id={`recurring-client-tab-menu-${row.definition_client_id}`}
                 type="button"
                 variant="ghost"
-                size="xs"
+                size="icon-xs"
                 disabled={row.status === 'archived' || !permissions.update}
                 aria-label={t('recurring.clients.actions', 'Client actions')}
               >

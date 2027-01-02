@@ -316,10 +316,12 @@ describe.each(Object.entries(writers))('ticket destination authorization through
     expect(events.published.length).toBeGreaterThan(0);
   }, HOOK_TIMEOUT);
 
-  it('adds no timeline entry for location and billing profile on an edit that keeps the client', async () => {
+  it('keeps billing profile out of the timeline on an edit that keeps the client; location is a curated field itself', async () => {
     const ticketId = await ticketOfA();
     await expectSaved(mspUser, ticketId, { location_id: null, title: 'Location dropped' });
-    for (const row of await auditRows(ticketId)) expect(row.changes).not.toHaveProperty('location_id');
+    // The placement a client MOVE clears is recorded by that move only. A location edit on its own is a curated field
+    // (ticket timeline Last Updated coverage), so it may appear; the billing profile never does without a client change.
+    for (const row of await auditRows(ticketId)) expect(row.changes).not.toHaveProperty('billing_profile_id');
   }, HOOK_TIMEOUT);
 
   it('keeps a supplied contact and location that belong to the destination', async () => {
@@ -524,6 +526,10 @@ describe('unlinking a ticket\'s asset', () => {
     const ticketId = await ticketOfA();
     const assetId = await linkAsset(ticketId, A.clientId, 'client');
     const projectId = randomUUID();
+    // The project side is authorized too, so the link has to point at a real project.
+    const status = await table('statuses').where({ board_id: outsideBoard.boardId }).first('status_id');
+    await table('projects').insert({ tenant: tenant(), project_id: projectId, client_id: A.clientId, status: status.status_id,
+      project_name: 'Unlink project', wbs_code: projectId.slice(0, 8), project_number: projectId.slice(0, 8) });
     await table('asset_associations').insert({ tenant: tenant(), asset_id: assetId, entity_id: projectId, entity_type: 'project',
       relationship_type: 'affected', created_by: mspUser.user_id });
 

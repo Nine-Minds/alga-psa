@@ -256,7 +256,7 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
 
           <div className="space-y-label">
             <Label>{t('sell.scopeLabel', { defaultValue: 'Scope — services this block covers (empty = all labor)' })}</Label>
-            <div className="max-h-40 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-100))] p-2">
+            <div className="max-h-40 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-100))] p-inset">
               {services.length === 0 ? (
                 <p className="text-sm text-[rgb(var(--color-text-500))]">{t('sell.noServices', { defaultValue: 'No services available' })}</p>
               ) : (

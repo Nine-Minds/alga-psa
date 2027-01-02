@@ -125,7 +125,7 @@ export function ClientAuditReportList({ id = 'client-audit-report-list' }: { id?
     return (
       <div
         id={`${id}-empty`}
-        className="flex flex-col items-center gap-2 rounded-md border border-[rgb(var(--color-border-200))] p-empty text-center"
+        className="flex flex-col items-center gap-head rounded-md border border-[rgb(var(--color-border-200))] p-empty text-center"
       >
         <ClipboardCheck className="h-8 w-8 text-[rgb(var(--color-text-400))]" />
         <p className="max-w-prose text-sm text-[rgb(var(--color-text-600))]">

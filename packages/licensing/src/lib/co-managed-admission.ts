@@ -79,7 +79,7 @@ export async function assertCoManagedSeatCapacity(trx: Knex.Transaction, tenant:
  * in the same transaction as the account/roles after this check succeeds. */
 export async function assertCoManagedSeatAdmission(trx: Knex.Transaction, tenant: string, input: {
   email?: string; kind?: 'user' | 'invitation'; existingUserId?: string; invitationToken?: string; existingInvitationId?: string;
-} = {}): Promise<{ managed: false } | { managed: true; invitation?: { invitation_id: string; role_id: string; email: string; email_normalized: string } }> {
+} = {}): Promise<{ managed: false } | { managed: true; invitation?: { invitation_id: string; role_id: string; email: string; email_normalized: string; initialAdministrator: boolean } }> {
   const scope = await lockCoManagedSeatScope(trx, tenant);
   if (!scope) return { managed: false };
   const customer = tenantDb(trx, tenant);
@@ -117,7 +117,7 @@ export async function assertCoManagedSeatAdmission(trx: Knex.Transaction, tenant
     throw new CoManagedAdmissionError('CO_MANAGED_SEAT_LIMIT');
   }
   return { managed: true, ...(invitation ? { invitation: { invitation_id: invitation.invitation_id,
-    role_id: invitation.role_id, email: invitation.email, email_normalized: invitation.email_normalized } } : {}) };
+    role_id: invitation.role_id, email: invitation.email, email_normalized: invitation.email_normalized, initialAdministrator } } : {}) };
 }
 
 /** Post-write backstop for co-managed seat consumers. Call after inserting or

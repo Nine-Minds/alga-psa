@@ -53,7 +53,7 @@ export function SalesbuildrMappingManager({ counts, showOpportunities, ...props 
   const tabs = entities.map((id) => ({
     id,
     label: (
-      <span className="flex items-center gap-2">
+      <span className="flex items-center gap-toolbar">
         {t(`integrations.salesbuildr.phases.${id}`)}
         {(counts?.[id].review ?? 0) > 0 && <Badge variant="warning" size="sm">{counts![id].review}</Badge>}
       </span>
@@ -188,7 +188,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
 
   // A closed deal may be the same one, finished on one side only, or an earlier one of the same name.
   const outcomeBadge = (outcome: SalesbuildrRecordRow['outcome']) => outcome
-    && <Badge variant="outline" size="sm" className="ml-2">{tOpportunity(`opportunities.status.${outcome}`)}</Badge>;
+    && <Badge variant="outline" size="sm" className="ml-toolbar">{tOpportunity(`opportunities.status.${outcome}`)}</Badge>;
 
   const columns: ColumnDefinition<SalesbuildrRecordRow>[] = [
     {
@@ -205,13 +205,13 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       render: (_value, row) => {
         if (row.status === 'proposed') {
           return (
-            <div className="space-y-1">
+            <div className="space-y-fact">
               {row.candidates.map((candidate) => (
-                <div key={candidate.id} className="flex items-center justify-between gap-2">
+                <div key={candidate.id} className="flex items-center justify-between gap-toolbar">
                   <span>
                     {candidate.name}
                     {outcomeBadge(candidate.outcome)}
-                    {candidate.detail && <span className="ml-1 text-xs text-muted-foreground">{candidate.detail}</span>}
+                    {candidate.detail && <span className="ml-toolbar text-xs text-muted-foreground">{candidate.detail}</span>}
                   </span>
                   <Button
                     id={`salesbuildr-confirm-${row.algaId}-${candidate.id}`}
@@ -234,7 +234,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       render: (_value, row) => {
         const reason = problem(row);
         return (
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <Badge variant={STATUS_VARIANT[row.status]}>{t(`integrations.salesbuildr.records.statuses.${row.status}`)}</Badge>
             {row.conflict && (
               <div id={`salesbuildr-conflict-state-${row.linkId}`} className="text-xs text-muted-foreground">
@@ -253,7 +253,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '430px',
       render: (_value, row) => (
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-toolbar">
           {row.conflict && !row.conflict.applying && (
             <Button id={`salesbuildr-opportunity-review-${row.linkId}`} size="xs" disabled={busy} onClick={() => setReview(row)}>
               {t('integrations.salesbuildr.records.actions.review')}
@@ -291,7 +291,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
   ];
 
   return (
-    <div className="space-y-4 pt-4">
+    <div className="space-y-block pt-block">
       {(error ?? loadError) && <Alert variant="destructive" id="salesbuildr-records-error"><AlertDescription>{error ?? loadError}</AlertDescription></Alert>}
       {message && <Alert variant="success" id="salesbuildr-records-message"><AlertDescription>{message}</AlertDescription></Alert>}
       {counts && (
@@ -310,7 +310,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
         />
         {entity === 'client' && <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.records.companyNumberNote')}</p>}
         {!list.loading && !loadError && list.rows.length === 0 && (
-          <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.records.empty')}</p>
+          <p className="py-empty text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.records.empty')}</p>
         )}
         {list.rows.length > 0 && (
           <DataTable
@@ -409,7 +409,7 @@ function RelinkDialog({ entity, row, busy, describeError, onClose, onSelect }: {
               <li key={result.id} className="flex items-center justify-between gap-toolbar">
                 <span>
                   {result.name}
-                  {result.detail && <span className="ml-2 text-xs text-muted-foreground">{result.detail}</span>}
+                  {result.detail && <span className="ml-toolbar text-xs text-muted-foreground">{result.detail}</span>}
                 </span>
                 <Button id={`salesbuildr-relink-select-${result.id}`} size="sm" variant="outline" disabled={busy || result.id === row.externalId} onClick={() => onSelect(result)}>
                   {t('integrations.salesbuildr.records.dialog.select')}

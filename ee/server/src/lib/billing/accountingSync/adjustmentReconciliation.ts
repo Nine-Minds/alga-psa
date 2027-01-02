@@ -576,7 +576,7 @@ function identityMatches(
 }
 
 function recordMatches(record: AdjustmentAccountingRemoteRecord, request: AdjustmentAccountingStepRequest) {
-  return identityMatches(record, request) && ['Invoice', 'Payment', 'CreditMemo', 'RefundReceipt'].includes(record.entityType) &&
+  return identityMatches(record, request) && ['Invoice', 'Payment', 'CreditMemo', 'RefundReceipt', 'JournalEntry'].includes(record.entityType) &&
     typeof record.remoteId === 'string' && Boolean(record.remoteId.trim()) &&
     typeof record.version === 'string' && Boolean(record.version.trim());
 }
@@ -816,6 +816,7 @@ async function deliverStep(
   verifyCompletedSteps?: (credit?: AdjustmentAccountingCreditApplicationEvidence) => Promise<ConfirmPreWriteEvidence | undefined>,
   completedRecords: AdjustmentAccountingRemoteRecord[] = [],
   readApplicationEconomics?: (conn: Knex) => Promise<Expected | undefined>,
+  drawnInvoiceId?: string,
 ): Promise<Outcome | 'delivered' | undefined> {
   if (!await previousAttemptMatches(knex, op, request)) {
     return { state: 'review', reason: 'accounting_attempt_prerequisite_changed' };
@@ -830,8 +831,13 @@ async function deliverStep(
     }
     const hold = await absentWriteHold(knex, op.op_id, request);
     if (hold) return { state: 'review', reason: hold };
-    if (!provider.supportsStep(request.step)) return { state: 'blocked', reason: 'unsupported_accounting_step' };
-    const refusal = await provider.writeRefusal?.(request);
+    if (!provider.supportsStep(request.step, request)) return { state: 'blocked', reason: 'unsupported_accounting_step' };
+    let refusal: string | undefined;
+    try {
+      refusal = await provider.writeRefusal?.(request);
+    } catch {
+      refusal = 'accounting_prerequisite_unavailable';
+    }
     if (refusal) return { state: 'blocked', reason: refusal };
     // Stable-reference lookup must come first. A completed application may
     // already have consumed this balance, so recover its mapping directly.
@@ -853,6 +859,12 @@ async function deliverStep(
       if (await quarantineRecoveredClaims(trx, op, completedRecords, token) !== 'clear') return;
       const row = await lockedRow(trx, op);
       if (!row.leased || row.lease_token !== token || row.revision !== token) return;
+      // A void of the drawing invoice locks this row. It either commits first,
+      // and the recheck sees it, or waits and then sees this intent.
+      if (drawnInvoiceId) {
+        await tenantDb(trx, op.tenant).table('invoices')
+          .where({ invoice_id: drawnInvoiceId }).forUpdate().first('invoice_id');
+      }
       if (!await recheck(trx)) return 'accounting_scope_changed_before_write';
       if (await stepMappings(trx, request).forUpdate().first()) return 'mapped_remote_record_missing';
       // A poll can file a deletion while the lookup is in flight.
@@ -1243,7 +1255,8 @@ async function processOperation(
     const result = await deliverStep(scope.knex, op, token, provider, requestFor(op, binding, next), prepareRecheck,
       next.linkedCreditNoteId, next.step === 'credit_application' ? completedCreditBalance(op, work, records) : undefined,
       credit => verifyCompletedObservations(scope.knex, op, provider, binding, work, records, waiting, credit), records,
-      next.step === 'credit_application' ? conn => readStageEconomics(conn, op, work, waiting) : undefined);
+      next.step === 'credit_application' ? conn => readStageEconomics(conn, op, work, waiting) : undefined,
+      next.step === 'credit_application' ? next.targetInvoiceId : undefined);
     if (!result) return;
     if (result !== 'delivered') return { outcome: result };
     return { outcome: { state: 'queued', reason: 'awaiting_step_verification' } };
@@ -1562,7 +1575,7 @@ async function resolveOwnershipDisputes(
     const absent: (AdjustmentAccountingLookup & { kind: 'absent' })[] = [];
     const correction = proof.work.find(step => step.step === 'correction');
     for (const step of proof.outstanding) {
-      if (!provider.supportsStep(step.step)) return { valid: false, evidence };
+      if (!provider.supportsStep(step.step, requestFor(owner, binding, step))) return { valid: false, evidence };
       if (step.state !== 'ready') {
         const dependency = await waitingAbsencePrerequisite(scope.knex, owner, step);
         if (!dependency || !absent.some(checked =>
@@ -1779,6 +1792,9 @@ export async function closeAdjustmentReconciliation(params: {
   const evidence = await verify(scope.knex, operation, provider, binding, work, records, [], 'final', reference);
   if (!evidence || outstandingPeerDraws(evidence.expected, evidence.observed).length ||
     evidence.differences.some(diff => diff.observed === null || diff.field === 'currency')) return false;
+  // A provider that checks a person's repayment correction itself allows no difference.
+  if (operation.operation === 'algapay_repayment_reversal' && provider.exactRepaymentEvidence &&
+    evidence.differences.length) return false;
   const recheck = await prepareDeliveryRecheck(scope, operation, reader, provider, binding, work, records);
   if (!await params.admission()) return false;
   return scope.knex.transaction(async trx => {

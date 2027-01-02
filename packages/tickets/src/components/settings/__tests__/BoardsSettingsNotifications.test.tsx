@@ -492,7 +492,7 @@ describe('BoardsSettings notifications section', () => {
     expect(document.getElementById('board-notification-rule-1-customer-reply')).toBeTruthy();
     expect(findById('board-notification-rule-1-escalation-enabled')).toBeTruthy();
     expect(document.getElementById('board-notification-rule-1-escalation-minutes')).toBeTruthy();
-    expect(document.getElementById('board-notification-rule-1-filters-toggle')).toBeTruthy();
+    expect(findById('board-notification-rule-1-filters-toggle')).toBeTruthy();
     expect(document.getElementById('board-notification-rule-1-priority-prio-high')).toBeTruthy();
     expect(document.getElementById('board-notification-rule-1-category-cat-net')).toBeTruthy();
     expect(document.getElementById('board-notification-rule-1-deliver-email')).toBeTruthy();

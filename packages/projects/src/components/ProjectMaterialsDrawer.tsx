@@ -1,5 +1,7 @@
 'use client';
 
+import type { MaterialStockUnitChoice } from '@alga-psa/inventory/lib';
+
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { matchEntityAssetsCacheKeys } from '@alga-psa/core/assetCacheKeys';
@@ -23,7 +25,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import type { IProjectMaterial, IServicePrice, IStockUnit, ProjectMaterialBillingDestination } from '@alga-psa/types';
+import type { IProjectMaterial, IServicePrice, ProjectMaterialBillingDestination } from '@alga-psa/types';
 import {
   listProjectMaterials,
   searchServiceCatalogForPicker,
@@ -40,7 +42,11 @@ import {
 } from '../context/ProjectBillingIntegrationContext';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { isStockConflictResult, type StockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
+import {
+  hasStockConflictCounts,
+  isStockConflictResult,
+  type StockConflictResult,
+} from '@alga-psa/inventory/lib/stockConflict';
 import {
   getProductAvailability,
   type ProductAvailability,
@@ -109,7 +115,7 @@ export default function ProjectMaterialsDrawer({
   const [description, setDescription] = useState<string>('');
   const [isAdding, setIsAdding] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [availableUnits, setAvailableUnits] = useState<IStockUnit[]>([]);
+  const [availableUnits, setAvailableUnits] = useState<MaterialStockUnitChoice[]>([]);
   const [selectedUnitId, setSelectedUnitId] = useState<string>('');
   // Per-location on-hand for the selected tracked product (F016), advisory only.
   const [availability, setAvailability] = useState<ProductAvailability | null>(null);
@@ -337,7 +343,6 @@ export default function ProjectMaterialsDrawer({
     try {
       const result = await addProjectMaterial({
         project_id: projectId,
-        client_id: clientId,
         service_id: selectedProductId,
         quantity: serializedProduct ? 1 : quantity,
         rate: saleRate,
@@ -353,17 +358,27 @@ export default function ProjectMaterialsDrawer({
         if (conflict.overrideable) {
           setReservedConflict(conflict); // confirm → retry with the override
         } else if (conflict.reason === 'held') {
-          setAddError(materialsT(
-            'stockHeld',
-            'Only {{free}} available. {{held}} on hand is on hard hold for sales orders or projects and can\'t be used here.',
-            { free: Math.max(0, conflict.free), held: conflict.held },
-          ));
+          setAddError(hasStockConflictCounts(conflict)
+            ? materialsT(
+                'stockHeld',
+                'Only {{free}} available. {{held}} on hand is on hard hold for sales orders or projects and can\'t be used here.',
+                { free: Math.max(0, conflict.free), held: conflict.held },
+              )
+            : materialsT(
+                'stockHeldRedacted',
+                'Not enough free stock is available. Stock is on hard hold for sales orders or projects and can\'t be used here.',
+              ));
         } else {
-          setAddError(materialsT(
-            'stockInsufficient',
-            'Only {{onHand}} on hand, {{requested}} requested.',
-            { onHand: conflict.onHand, requested: conflict.requested },
-          ));
+          setAddError(hasStockConflictCounts(conflict)
+            ? materialsT(
+                'stockInsufficient',
+                'Only {{onHand}} on hand, {{requested}} requested.',
+                { onHand: conflict.onHand, requested: conflict.requested },
+              )
+            : materialsT(
+                'stockInsufficientRedacted',
+                'Not enough stock is available.',
+              ));
         }
         return;
       }
@@ -532,7 +547,7 @@ export default function ProjectMaterialsDrawer({
                 onClick={openInvoiceReview}
                 disabled={isLoadingInvoiceReview}
               >
-                {isLoadingInvoiceReview && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+                {isLoadingInvoiceReview && <Loader2 className="w-4 h-4 animate-spin" />}
                 {materialsT('createProductInvoices', 'Create product invoices')}
               </Button>
             )}
@@ -576,7 +591,7 @@ export default function ProjectMaterialsDrawer({
             </div>
 
             {selectedProductId && (
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <Label htmlFor="project-materials-currency-select">{materialsT('priceCurrency', 'Price currency')}</Label>
                 {isLoadingPrices ? (
                   <div className="flex items-center text-sm text-gray-500">
@@ -588,7 +603,7 @@ export default function ProjectMaterialsDrawer({
                     {materialsT('noPricesConfigured', 'No prices configured for this product')}
                   </div>
                 ) : productPrices.length === 1 ? (
-                  <div className="h-control px-3 bg-white border rounded-md text-gray-700 flex items-center">
+                  <div className="h-control px-inset-x bg-white border rounded-md text-gray-700 flex items-center">
                     {productPrices[0].currency_code}
                   </div>
                 ) : (
@@ -620,7 +635,7 @@ export default function ProjectMaterialsDrawer({
                 </div>
                 <div className="space-y-label">
                   <Label>{materialsT('catalogUnitCost', 'Catalog unit cost')}</Label>
-                  <div className="h-control px-3 bg-gray-100 border rounded-md text-gray-700 flex items-center">
+                  <div className="h-control px-inset-x bg-gray-100 border rounded-md text-gray-700 flex items-center">
                     {selectedCatalogCost
                       ? money(selectedCatalogCost.cost, selectedCatalogCost.currency)
                       : materialsT('costNotConfigured', 'Not configured')}
@@ -645,7 +660,7 @@ export default function ProjectMaterialsDrawer({
               </div>
               <div className="space-y-label">
                 <Label>{materialsT('total', 'Total')}</Label>
-                <div className="h-control px-3 bg-white border rounded-md text-gray-700 flex items-center">
+                <div className="h-control px-inset-x bg-white border rounded-md text-gray-700 flex items-center">
                   {selectedPrice
                     ? money(saleRate * quantity, selectedPrice.currency_code)
                     : '-'}
@@ -699,7 +714,7 @@ export default function ProjectMaterialsDrawer({
             </div>
 
             {availability?.track_stock && availability.locations.length > 0 && (
-              <div id={`${id}-availability`} className="text-xs text-gray-500 space-y-0.5">
+              <div id={`${id}-availability`} className="text-xs text-gray-500 space-y-title">
                 <div className="font-medium text-gray-600">{materialsT('availableByLocation', 'Free stock by location')}</div>
                 {availability.locations.map((loc) => (
                   <div key={loc.location_id} className="flex justify-between">
@@ -735,7 +750,7 @@ export default function ProjectMaterialsDrawer({
               >
                 {isAdding ? (
                   <>
-                    <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin" />
                     {materialsT('adding', 'Adding...')}
                   </>
                 ) : (
@@ -756,18 +771,18 @@ export default function ProjectMaterialsDrawer({
             {materialsT('noMaterials', 'No materials added to this project.')}
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left">
-                    <th className="pb-2 font-medium">{materialsT('productColumn', 'Product')}</th>
-                    <th className="pb-2 font-medium text-right">{materialsT('qtyColumn', 'Qty')}</th>
-                    <th className="pb-2 font-medium text-right">{materialsT('rateColumn', 'Rate')}</th>
-                    <th className="pb-2 font-medium text-right">{materialsT('totalColumn', 'Total')}</th>
-                    <th className="pb-2 font-medium">{materialsT('invoiceColumn', 'Invoice')}</th>
-                    <th className="pb-2 font-medium text-center">{materialsT('statusColumn', 'Status')}</th>
-                    <th className="pb-2 w-10"></th>
+                    <th className="pb-list-row font-medium">{materialsT('productColumn', 'Product')}</th>
+                    <th className="pb-list-row font-medium text-right">{materialsT('qtyColumn', 'Qty')}</th>
+                    <th className="pb-list-row font-medium text-right">{materialsT('rateColumn', 'Rate')}</th>
+                    <th className="pb-list-row font-medium text-right">{materialsT('totalColumn', 'Total')}</th>
+                    <th className="pb-list-row font-medium">{materialsT('invoiceColumn', 'Invoice')}</th>
+                    <th className="pb-list-row font-medium text-center">{materialsT('statusColumn', 'Status')}</th>
+                    <th className="pb-list-row w-10"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -777,7 +792,7 @@ export default function ProjectMaterialsDrawer({
                         <div>
                           <span className="font-medium">{material.service_name || materialsT('unknownProduct', 'Unknown product')}</span>
                           {material.sku && (
-                            <span className="text-gray-500 ml-1">({material.sku})</span>
+                            <span className="text-gray-500 ml-toolbar">({material.sku})</span>
                           )}
                         </div>
                         {material.description && (
@@ -786,7 +801,7 @@ export default function ProjectMaterialsDrawer({
                         {material.from_staging_line_id && (
                           <Badge
                             variant="info"
-                            className="mt-1"
+                            className="mt-fact"
                             {...withDataAutomationId({ id: `${id}-from-staging-${material.project_material_id}` })}
                           >
                             {materialsT('fromStaging', 'From staging')}
@@ -815,13 +830,12 @@ export default function ProjectMaterialsDrawer({
                       </td>
                       <td className="py-list-row text-right">
                         {!material.is_billed && (
-                          <div className="flex justify-end gap-1">
+                          <div className="flex justify-end gap-toolbar">
                             <Button
                               {...withDataAutomationId({ id: `${id}-edit-${material.project_material_id}` })}
                               variant="ghost"
-                              size="sm"
+                              size="icon-xs"
                               onClick={() => beginEditingMaterial(material)}
-                              className="p-1 h-auto"
                               aria-label={materialsT('editProduct', 'Edit product')}
                             >
                               <Pencil className="w-4 h-4" />
@@ -829,10 +843,10 @@ export default function ProjectMaterialsDrawer({
                             <Button
                               {...withDataAutomationId({ id: `${id}-delete-${material.project_material_id}` })}
                               variant="ghost"
-                              size="sm"
+                              size="icon-xs"
                               onClick={() => handleDeleteMaterial(material.project_material_id)}
                               disabled={deletingId === material.project_material_id}
-                              className="text-destructive hover:text-destructive hover:bg-destructive/10 p-1 h-auto"
+                              className="text-destructive hover:text-destructive hover:bg-destructive/10"
                               aria-label={materialsT('removeProduct', 'Remove product')}
                             >
                               {deletingId === material.project_material_id ? (
@@ -850,7 +864,7 @@ export default function ProjectMaterialsDrawer({
               </table>
             </div>
             {Object.keys(unbilledByCurrency).length > 0 && (
-              <div className="flex justify-end pt-2 border-t">
+              <div className="flex justify-end pt-line border-t">
                 <div className="text-sm space-y-fact">
                   {Object.entries(unbilledByCurrency).map(([currency, total]) => (
                     <div key={currency} className="text-right">
@@ -948,7 +962,7 @@ export default function ProjectMaterialsDrawer({
                     onClick={handleCreateProductInvoices}
                     disabled={isCreatingProductInvoices || selectedInvoiceRows.size === 0}
                   >
-                    {isCreatingProductInvoices && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+                    {isCreatingProductInvoices && <Loader2 className="w-4 h-4 animate-spin" />}
                     {materialsT('createDrafts', 'Create drafts')}
                   </Button>
                 </>
@@ -1027,11 +1041,18 @@ export default function ProjectMaterialsDrawer({
           isOpen={reservedConflict !== null}
           onClose={() => setReservedConflict(null)}
           title={materialsT('reservedStockTitle', 'Stock is reserved for a sales order or project')}
-          message={reservedConflict ? materialsT(
-            'reservedStockMessage',
-            'Only {{free}} of this product is free. {{reserved}} on hand is reserved for sales orders or projects, and you asked for {{requested}}. Adding it anyway takes stock a sales order or project is counting on and may leave it short.',
-            { free: Math.max(0, reservedConflict.free), reserved: reservedConflict.reserved, requested: reservedConflict.requested },
-          ) : ''}
+          message={reservedConflict
+            ? hasStockConflictCounts(reservedConflict)
+              ? materialsT(
+                  'reservedStockMessage',
+                  'Only {{free}} of this product is free. {{reserved}} on hand is reserved for sales orders or projects, and you asked for {{requested}}. Adding it anyway takes stock a sales order or project is counting on and may leave it short.',
+                  { free: Math.max(0, reservedConflict.free), reserved: reservedConflict.reserved, requested: reservedConflict.requested },
+                )
+              : materialsT(
+                  'reservedStockMessageRedacted',
+                  'Not enough free stock is available because stock is reserved for sales orders or projects. Adding it anyway takes stock a sales order or project is counting on and may leave it short.',
+                )
+            : ''}
           confirmLabel={materialsT('reservedStockConfirm', 'Add anyway')}
           cancelLabel={t('common:actions.cancel', 'Cancel')}
           isConfirming={isAdding}

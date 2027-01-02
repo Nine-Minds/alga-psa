@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState, type RefObject } from 'react';
+import { useCallback, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import type { PartialBlock } from '@blocknote/core';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -39,6 +39,8 @@ interface MessagesProps {
   /** The message a link opened, which the screen scrolls to and focuses through `anchor`. */
   focusedId?: string | null;
   anchor?: RefObject<HTMLLIElement | null>;
+  /** What the conversation's kind says about a message, such as whether it was sent. */
+  renderStatus?: (commentId: string) => ReactNode;
 }
 
 const EXCERPT_LENGTH = 120;
@@ -81,8 +83,8 @@ function ReplyParent({ elementId, parent, onJump }: {
   const excerpt = text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH).join('')}…` : text.join('')
     || (parent.files?.length ? t('navigator.messages.replyAttachmentOnly') : '');
   return (
-    <Button id={`${elementId}-parent`} label={label} type="button" variant="link" size="sm"
-      className="w-full min-w-0 flex-col items-start border-s-2 border-border px-2 text-start text-xs"
+    <Button id={`${elementId}-parent`} label={label} type="button" variant="link" size="inline"
+      className="w-full min-w-0 flex-col items-start border-s-2 border-border text-start text-xs"
       onClick={() => onJump(parent.comment_id)}>
       <span className="max-w-full break-words">{label}</span>
       <span className="max-w-full truncate font-normal text-muted-foreground">{excerpt}</span>
@@ -90,7 +92,7 @@ function ReplyParent({ elementId, parent, onJump }: {
   );
 }
 
-function Message({ id, message, parent, conversationId, readOnly, userNames, writable, onReply, searchMentions, onChanged, isInDrawer, focusedId, anchor }:
+function Message({ id, message, parent, conversationId, readOnly, userNames, writable, onReply, searchMentions, onChanged, isInDrawer, focusedId, anchor, renderStatus }:
   Omit<MessagesProps, 'messages'> & {
     message: TicketConversationViewMessage;
     /** Undefined when the message is not a reply. */
@@ -147,7 +149,7 @@ function Message({ id, message, parent, conversationId, readOnly, userNames, wri
   return (
     <li id={ticketConversationMessageAnchorId(id, commentId, isInDrawer)} ref={focused ? anchor : undefined}
       tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
-      className={`space-y-line py-list-row focus:-mx-1 focus:rounded focus:px-1 focus:outline-none focus:ring-2 focus:ring-primary ${focused ? '-mx-1 rounded px-1 ring-2 ring-primary' : ''}`}>
+      className={`space-y-line py-list-row focus:-mx-fact focus:rounded focus:px-fact focus:outline-none focus:ring-2 focus:ring-primary ${focused ? '-mx-fact rounded px-fact ring-2 ring-primary' : ''}`}>
       <div className="flex flex-wrap items-baseline gap-toolbar">
         <span className="text-sm font-medium">{message.author_type === 'ai' ? t('navigator.messages.aiAuthor') : message.authorName || t('navigator.messages.unknownAuthor')}</span>
         <time className="text-xs text-muted-foreground" dateTime={message.created_at}>
@@ -181,7 +183,9 @@ function Message({ id, message, parent, conversationId, readOnly, userNames, wri
         <ConversationMessageBody content={body} />
       )}
 
-      <ConversationFileList id={elementId} files={message.files} />
+      <ConversationFileList id={elementId} files={message.files} missing={message.missingFiles}
+        refused={message.refusedFiles} />
+      {renderStatus?.(commentId)}
 
       {writable ? (
         <ReactionDisplay id={elementId} reactions={reactions} userNames={userNames} onToggle={react} onAdd={react} />

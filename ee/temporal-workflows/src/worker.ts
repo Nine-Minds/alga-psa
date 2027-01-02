@@ -4,6 +4,7 @@ import { createLogger, format, transports } from "winston";
 import * as activities from "./activities/non-authored-index.js";
 import { initializeJobHandlersForWorker } from "./activities/job-activities.js";
 import * as dotenv from "dotenv";
+import { closeAllRedisClients } from "@alga-psa/core/redis";
 import express from "express";
 import {
   validateStartup,
@@ -127,6 +128,7 @@ function setupGracefulShutdown(queues: RunningQueue[], scheduleSetup: AbortContr
           .filter(({ worker }) => worker.getState() === "RUNNING")
           .map(({ worker }) => worker.shutdown()),
       );
+      await closeAllRedisClients();
       logger.info("Worker shutdown completed");
       process.exit(0);
     } catch (error) {
@@ -270,6 +272,15 @@ async function main(): Promise<void> {
     } catch (error) {
       logger.error("Startup validation failed:", error);
       process.exit(1);
+    }
+
+    // Warn (once, warn-only) when mail looks intended but its credential is missing. This worker
+    // otherwise reaches the system provider factory only on its first email. Never blocks boot.
+    try {
+      const { warnOnceIfSystemEmailIntendedButMissing } = await import('@alga-psa/email');
+      warnOnceIfSystemEmailIntendedButMissing();
+    } catch (error) {
+      logger.warn("Could not check system email configuration:", error);
     }
 
     // Initialize job handlers for the generic job workflow

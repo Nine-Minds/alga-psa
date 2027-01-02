@@ -17,6 +17,8 @@ import {
   guardAlgaPayDelegatedInvoiceMutationInTx,
   isAlgaPayDelegationGuardBlocked,
 } from '../services/algapay/delegationMutationGuard';
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
+import { queueTaxProviderVoid } from './tax-provider/queueVoid';
 
 /**
  * Local invoice-void primitive shared by the user-facing void action
@@ -36,9 +38,12 @@ export interface VoidableInvoiceRow {
   status: string | null;
   finalized_at: string | null;
   total_amount: number | string | null;
+  invoice_number?: string | null;
   invoice_type?: string | null;
   is_prepayment?: boolean | null;
   credit_applied?: number | string | null;
+  tax_provider?: string | null;
+  tax_source?: string | null;
 }
 
 export function isCreditNoteInvoice(invoice: VoidableInvoiceRow): boolean {
@@ -207,7 +212,12 @@ export interface VoidInvoiceLocallyParams {
   /** Pre-transaction snapshot of the invoice (client, total, type). */
   invoice: VoidableInvoiceRow;
   /** `status` and `credit_applied` re-read under the caller's FOR UPDATE lock. */
-  lockedInvoice: { status: string | null; credit_applied?: number | string | null };
+  lockedInvoice: {
+    status: string | null;
+    credit_applied?: number | string | null;
+    tax_provider?: string | null;
+    tax_source?: string | null;
+  };
   reason: string;
   /** Null for system-driven voids (accounting sync). */
   actorUserId: string | null;
@@ -217,8 +227,8 @@ export interface VoidInvoiceLocallyParams {
 }
 
 /**
- * Void body. The caller holds the invoice row lock and has already refused
- * drafts and cancelled invoices. Statement order matters for the lock-order
+ * Void body. The caller holds the invoice row lock and has checked lifecycle
+ * and export eligibility. Statement order matters for the lock-order
  * contract with credit application (invoice row first, credit rows after).
  */
 export async function voidInvoiceLocally(
@@ -360,6 +370,21 @@ export async function voidInvoiceLocally(
       ...(params.transactionMetadata ?? {})
     }
   });
+
+  // The provider hears of the void from the queue, never from here. Plain
+  // non-provider invoices exit here without touching tax_provider_* tables.
+  const effectiveInvoice = {
+    tax_provider: lockedInvoice.tax_provider !== undefined ? lockedInvoice.tax_provider : invoice.tax_provider,
+    tax_source: lockedInvoice.tax_source !== undefined ? lockedInvoice.tax_source : invoice.tax_source,
+  };
+  if (isTaxProviderInvoice(effectiveInvoice)) {
+    await queueTaxProviderVoid(trx, tenant, {
+      invoiceId,
+      reason: 'voided',
+      invoiceNumber: invoice.invoice_number ?? null,
+      clientId: invoice.client_id ?? null,
+    });
+  }
 
   return { ok: true };
 }

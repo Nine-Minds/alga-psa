@@ -138,7 +138,7 @@ export default function ClientContactGroupsTab({ clientId, revision = 0, onChang
             {icon}
           </Button>
         ) : (
-          <span id={`client-contact-groups-default-${group.group_id}`} role="img" aria-label={label} className="inline-flex p-1">
+          <span id={`client-contact-groups-default-${group.group_id}`} role="img" aria-label={label} className="inline-flex p-fact">
             {icon}
           </span>
         )}
@@ -182,7 +182,7 @@ export default function ClientContactGroupsTab({ clientId, revision = 0, onChang
           <div key={group.group_id} className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
             <div className="flex items-start justify-between gap-block">
               <div className="min-w-0 space-y-fact">
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-toolbar">
                   <p className="font-medium">{group.name}</p>
                   {defaultStar(group)}
                 </div>

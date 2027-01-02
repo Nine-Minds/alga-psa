@@ -1,7 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-import { AUTOMATIC_DISCOUNT_MAPPING_ID, DISCOUNT_MAPPING_ENTITY_TYPE } from '@alga-psa/types';
+import {
+  AUTOMATIC_DISCOUNT_MAPPING_ID,
+  DISCOUNT_MAPPING_ENTITY_TYPE,
+  PROVIDER_TAX_MAPPING_ENTITY_TYPE,
+  PROVIDER_TAX_MAPPING_ID,
+} from '@alga-psa/types';
 import {
   createTestDbConnection,
   wireLocalTestDbEnv,
@@ -10,6 +15,7 @@ import {
 // ── Module mocks (hoisted before imports) ───────────────────────────────────
 
 const qboReadMock = vi.hoisted(() => vi.fn());
+const qboQueryMock = vi.hoisted(() => vi.fn());
 const xeroListItemsMock = vi.hoisted(() => vi.fn());
 const xeroListTaxRatesMock = vi.hoisted(() => vi.fn());
 const xeroListAccountsMock = vi.hoisted(() => vi.fn());
@@ -36,7 +42,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 vi.mock('../lib/qbo/qboClientService', () => ({
   getStoredQboCredentialsMap: vi.fn(),
   QboClientService: {
-    create: vi.fn(async () => ({ read: qboReadMock })),
+    create: vi.fn(async () => ({ read: qboReadMock, query: qboQueryMock })),
   },
 }));
 
@@ -206,6 +212,10 @@ beforeEach(async () => {
   qboReadMock.mockReset();
   // By default the remote entity exists; individual tests override to ghost it.
   qboReadMock.mockImplementation(async (_type: string, id: string) => ({ Id: id }));
+  // Likewise for the bulk save's item query: every queried id exists.
+  qboQueryMock.mockReset();
+  qboQueryMock.mockImplementation(async (query: string) =>
+    Array.from(query.matchAll(/'(\d+)'/g), ([, id]) => ({ Id: id })));
 
   // The Xero organisation is connected under xeroRealm, and by default its
   // catalog holds one active item (code "XERO-ITEM-1") and one active tax rate
@@ -1506,6 +1516,35 @@ describe('createExternalEntityMappings — bulk create with per-row isolation', 
     expect(results[1].error).toMatch(/Xero item is already mapped to another service/);
   });
 
+  it('commits only the valid row, and its audit entry, from a mixed QuickBooks batch', async () => {
+    const [valid, ghost] = [await seedService(tenantA), await seedService(tenantA)];
+    const qboRow = (serviceId: string, item: string) => ({
+      integration_type: 'quickbooks_online',
+      alga_entity_type: 'service',
+      alga_entity_id: serviceId,
+      external_entity_id: item,
+      external_realm_id: realmA,
+    });
+    await seedMapping({ alga_entity_id: serviceA, external_entity_id: '801' });
+    qboQueryMock.mockResolvedValue([{ Id: '800' }, { Id: '802' }]);
+
+    const results = await (createExternalEntityMappings as any)(
+      { user_id: 'u' },
+      { tenant: tenantA },
+      [qboRow(valid, '800'), qboRow(ghost, '999'), qboRow(serviceA, '802')]
+    );
+
+    expect(results.map((r: any) => r.ok)).toEqual([true, false, false]);
+    expect(results[1].error).toBe('QuickBooks Item 999 does not exist in the connected company.');
+    expect(results[2].error).toMatch(/A mapping already exists for this entity/);
+    const rows = await db('tenant_external_entity_mappings').where({ tenant: tenantA });
+    expect(rows.map((r: any) => [r.alga_entity_id, r.external_entity_id]).sort()).toEqual(
+      [[valid, '800'], [serviceA, '801']].sort()
+    );
+    const audits = await db('audit_logs').where({ tenant: tenantA, operation: 'CREATE' });
+    expect(audits.map((audit: any) => audit.record_id)).toEqual([results[0].mapping.id]);
+  });
+
   it('maps each unique-index violation to its own message', async () => {
     const target = uuidv4();
     const svc1 = await seedClient(tenantA);
@@ -1570,6 +1609,45 @@ describe('invoice discount mapping configuration', () => {
   });
 });
 
+describe('provider tax mapping ownership acceptance', () => {
+  it('persists the single provider tax mapping without a tax_regions row and shares QBO TAX target with a region', async () => {
+    await setAutomatedSalesTaxRealms(tenantA, [realmA]);
+    const user = { user_id: 'u' };
+    const context = { tenant: tenantA };
+
+    const regionMapping = await (createExternalEntityMapping as any)(user, context, {
+      integration_type: 'quickbooks_online',
+      alga_entity_type: PROVIDER_TAX_MAPPING_ENTITY_TYPE,
+      alga_entity_id: taxRegionA,
+      external_entity_id: 'TAX',
+      external_realm_id: realmA,
+    });
+    expect(regionMapping.id).toBeTruthy();
+
+    const providerMapping = await (createExternalEntityMapping as any)(user, context, {
+      integration_type: 'quickbooks_online',
+      alga_entity_type: PROVIDER_TAX_MAPPING_ENTITY_TYPE,
+      alga_entity_id: PROVIDER_TAX_MAPPING_ID,
+      external_entity_id: 'TAX',
+      external_realm_id: realmA,
+    });
+    expect(providerMapping.id).toBeTruthy();
+
+    const xeroProviderMapping = await (createExternalEntityMapping as any)(user, context, {
+      integration_type: 'xero',
+      alga_entity_type: PROVIDER_TAX_MAPPING_ENTITY_TYPE,
+      alga_entity_id: PROVIDER_TAX_MAPPING_ID,
+      external_entity_id: 'OUTPUT2',
+      external_realm_id: xeroRealm,
+    });
+    expect(xeroProviderMapping.id).toBeTruthy();
+
+    await (deleteExternalEntityMapping as any)(user, context, providerMapping.id);
+    await (deleteExternalEntityMapping as any)(user, context, regionMapping.id);
+    await (deleteExternalEntityMapping as any)(user, context, xeroProviderMapping.id);
+  });
+});
+
 
 /**
  * Ticket alga-2026-0002899. Several QBO services (and the automatic discount)
@@ -1614,11 +1692,13 @@ describe('QuickBooks Online items are shareable across services', () => {
   it('bulk create: both rows succeed against one item', async () => {
     const other = await seedService(tenantA);
     const results = await (createExternalEntityMappings as any)(ctx, tenant, [
-      mapping(serviceA, 'item-bulk'),
-      mapping(other, 'item-bulk'),
+      mapping(serviceA, '700'),
+      mapping(other, '700'),
     ]);
     expect(results.map((r: any) => r.ok)).toEqual([true, true]);
-    expect(await live('item-bulk')).toHaveLength(2);
+    expect(await live('700')).toHaveLength(2);
+    expect(qboQueryMock).toHaveBeenCalledTimes(1);
+    expect(qboReadMock).not.toHaveBeenCalled();
   });
 
   it('edit: retargeting a service onto an item another service holds succeeds', async () => {

@@ -339,7 +339,9 @@
         "pending": "Pendiente",
         "succeeded": "Completado",
         "failed": "Fallido",
-        "cancelled": "Cancelado"
+        "cancelled": "Cancelado",
+        "awaiting_payment": "Esperando el pago",
+        "unpaid": "No pagado"
       },
       "requesterUser": "Usuario solicitante",
       "client": "Cliente",
@@ -371,7 +373,9 @@
         "service_request_submission_cancelled": "Envío cancelado",
         "service_request_submission_mapping_applied": "Asignación de respuestas aplicada",
         "service_request_submission_mapping_field_applied": "Campo asignado actualizado",
-        "service_request_submission_mapping_field_failed": "Campo asignado con error"
+        "service_request_submission_mapping_field_failed": "Campo asignado con error",
+        "service_request_submission_awaiting_payment": "Esperando el pago",
+        "service_request_submission_payment_not_completed": "El pago no se completó"
       },
       "mapping": {
         "title": "Asignación de respuestas",
@@ -420,7 +424,12 @@
       "answersTitle": "Respuestas enviadas",
       "noResponse": "Sin respuesta",
       "unnamedAttachment": "Archivo adjunto",
-      "lookupUnavailable": "(ya no está disponible)"
+      "lookupUnavailable": "(ya no está disponible)",
+      "paymentLink": "Enlace de pago",
+      "getPaymentLink": "Obtener enlace de pago",
+      "loadingPaymentLink": "Cargando enlace de pago…",
+      "retryPaymentLink": "Intentar de nuevo",
+      "paymentLinkUnavailable": "El enlace de pago no está disponible. Es posible que el proceso de pago haya caducado o ya se haya pagado, o que no se haya podido conectar con Stripe."
     },
     "answerMapping": {
       "title": "Asignación de respuestas",
@@ -1024,6 +1033,21 @@
     "failedTitle": "Solicitud guardada, pero falló el procesamiento",
     "failedBody": "La solicitud se guardó, pero falló su procesamiento. Consulte los detalles del envío de la solicitud para ver el motivo.",
     "pendingTitle": "Solicitud guardada",
-    "pendingBody": "La solicitud se guardó y todavía se está procesando."
+    "pendingBody": "La solicitud se guardó y todavía se está procesando.",
+    "awaitingPaymentTitle": "Solicitud guardada, esperando el pago",
+    "awaitingPaymentBody": "El pedido no estará completo hasta que el cliente pague y se emita la licencia.",
+    "unpaidTitle": "Solicitud guardada, no pagada",
+    "unpaidBody": "El proceso de pago terminó sin que se realizara el pago. La solicitud puede enviarse de nuevo.",
+    "cancelledTitle": "Esta solicitud fue cancelada",
+    "paymentLinkUnavailable": "No se pudo cargar el enlace de pago. Abre el envío de la solicitud para intentarlo de nuevo."
+  },
+  "paymentLink": {
+    "instructionsWithExpiry": "Envía este enlace al cliente. Se puede usar hasta el {{date}}.",
+    "instructions": "Envía este enlace al cliente.",
+    "urlLabel": "Enlace de pago",
+    "copy": "Copiar enlace de pago",
+    "open": "Abrir página de pago",
+    "copied": "Enlace de pago copiado.",
+    "copyFailed": "No se pudo copiar el enlace de pago. Selecciona el enlace de arriba y cópialo manualmente."
   }
 }

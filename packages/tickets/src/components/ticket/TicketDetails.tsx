@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback, useMemo, useRef, Suspense } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getUserTimeZone } from '@alga-psa/core';
@@ -93,6 +94,7 @@ import { convertBlockNoteToMarkdown } from "@alga-psa/formatting/blocknoteUtils"
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { ResponseStateBadge, LabelPrintDialog } from '@alga-psa/ui/components';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import TicketNavigation from './TicketNavigation';
 import LayoutToggle from './bento/LayoutToggle';
 import TicketBentoLayout from './bento/TicketBentoLayout';
@@ -1968,7 +1970,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                                 variant="outline"
                                 onClick={() => window.open(`/msp/clients/${fullClient.client_id}`, '_blank', 'noopener,noreferrer')}
                             >
-                                {t('info.openClient', 'Open client')} <ExternalLink className="ml-toolbar h-4 w-4" />
+                                {t('info.openClient', 'Open client')} <ExternalLink className="h-4 w-4" />
                             </Button>
                         </div>
                     ),
@@ -2017,7 +2019,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                                 variant="outline"
                                 onClick={() => window.open(`/msp/contacts/${contact.contact_name_id}`, '_blank', 'noopener,noreferrer')}
                             >
-                                {t('info.openContact', 'Open contact')} <ExternalLink className="ml-toolbar h-4 w-4" />
+                                {t('info.openContact', 'Open contact')} <ExternalLink className="h-4 w-4" />
                             </Button>
                         </div>
                     ),
@@ -2099,7 +2101,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         }
     };
 
-    const handleSelectChange = async (field: keyof ITicket, newValue: string | null) => {
+    /** Resolves to whether the field was saved; a refusal is reported here, so callers must not claim success. */
+    const handleSelectChange = async (field: keyof ITicket, newValue: string | null): Promise<boolean> => {
         const normalizedValue =
             field === 'assigned_to'
                 ? (newValue && newValue !== 'unassigned' ? newValue : null)
@@ -2112,7 +2115,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         if (field === 'status_id' && normalizedValue) {
             propagationDecision = await confirmStatusChange(normalizedValue);
             if (!propagationDecision.proceed) {
-                return;
+                return false;
             }
             warnForClosingStatus(normalizedValue);
         }
@@ -2187,6 +2190,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             setTicket(prevTicket => ({ ...prevTicket, [field]: previousValue }));
             handleTicketActionError(error, t('messages.updateTicketFailed', 'Failed to update ticket'));
         }
+        return updateSucceeded;
     };
 
     const handleAssignTeam = useCallback(async (
@@ -2845,6 +2849,7 @@ const handleClose = () => {
                         updated_at: new Date().toISOString()
                     }));
                     setUpdatedByUser(localActor);
+                    setActivityLogRefreshKey((value) => value + 1);
                     onSaved?.();
                 }
                 
@@ -2878,7 +2883,7 @@ const handleClose = () => {
                     updated_at: new Date().toISOString()
                 }));
                 setUpdatedByUser(localActor);
-
+                setActivityLogRefreshKey((value) => value + 1);
 
                 toast.success(t('messages.descriptionUpdated'));
                 onSaved?.();
@@ -3056,6 +3061,8 @@ const handleClose = () => {
                 updated_at: new Date().toISOString(),
             }));
             setUpdatedByUser(localActor);
+            // The watcher change wrote a timeline entry; refetch so it shows now.
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
             return true;
         } catch (error) {
@@ -3140,6 +3147,7 @@ const handleClose = () => {
             // Header "Updated … by …": local UI state only; the server stamps the row.
             setTicket(prev => ({ ...prev, updated_at: new Date().toISOString() }));
             setUpdatedByUser(localActor);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             if (newContactId) {
@@ -3187,11 +3195,11 @@ const handleClose = () => {
      * statement, whichever host rendered this screen — on a ticket with no assessment yet each half
      * on its own is refused, and writing them one after the other would refuse the first and lose
      * the pair. Hosts that pass `onBatchTicketUpdate` route through their own batch; the drawers
-     * that do not land here.
+     * that do not land here. Resolves to whether the write was saved.
      */
-    const handleItilFieldsChange = async (fields: Record<string, unknown>) => {
+    const handleItilFieldsChange = async (fields: Record<string, unknown>): Promise<boolean> => {
         const changedFields = Object.keys(fields);
-        if (changedFields.length === 0) return;
+        if (changedFields.length === 0) return true;
         const pair = changedFields.includes('itil_impact') && changedFields.includes('itil_urgency');
         try {
             // First update local state immediately for UI responsiveness
@@ -3221,6 +3229,7 @@ const handleClose = () => {
             // R4: the server derives the priority from Impact × Urgency in the same write, so the
             // screen re-reads rather than keep showing the priority the ticket held before.
             await refreshTicketSnapshot(changedFields);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             if (pair) {
@@ -3230,6 +3239,7 @@ const handleClose = () => {
             } else if (changedFields.includes('itil_urgency')) {
                 toast.success(t('messages.itilUrgencyUpdated'));
             }
+            return true;
         } catch (error) {
             if (pair) {
                 handleTicketActionError(error, t('messages.itilAssessmentUpdateFailed'));
@@ -3238,6 +3248,7 @@ const handleClose = () => {
             } else {
                 handleTicketActionError(error, t('messages.itilImpactUpdateFailed'));
             }
+            return false;
         }
     };
 
@@ -3334,7 +3345,7 @@ const handleClose = () => {
                     () => updateTicket(ticket.ticket_id || '', ticketChanges, options)
                 );
                 if (result !== 'success') {
-                    return false;
+                    throw result;
                 }
                 setTicket(prevTicket => ({
                     ...prevTicket,
@@ -3351,20 +3362,22 @@ const handleClose = () => {
                     await refreshTicketSnapshot(Object.keys(ticketChanges));
                 }
                 // Both halves in one statement (R4), never one write per half.
-                await handleItilFieldsChange(Object.fromEntries(itilEntries));
+                const itilSaved = await handleItilFieldsChange(Object.fromEntries(itilEntries));
                 onSaved?.();
-                return true;
+                return itilSaved;
             }
 
+            let allSaved = true;
             for (const [field, value] of ticketEntries) {
-                await handleSelectChange(field as keyof ITicket, value as string | null);
+                if (!await handleSelectChange(field as keyof ITicket, value as string | null)) allSaved = false;
             }
             // The assessment last and in one statement: the board or category this batch also
             // carries is in place by then, and a pair is never split into two refused halves (R4).
-            await handleItilFieldsChange(Object.fromEntries(itilEntries));
-            return true;
+            if (!await handleItilFieldsChange(Object.fromEntries(itilEntries))) allSaved = false;
+            return allSaved;
         } catch (error) {
             console.error('Error in batch save:', error);
+            handleTicketActionError(error, t('messages.updateTicketFailed', 'Failed to update ticket'));
             return false;
         }
     }, [
@@ -3376,6 +3389,7 @@ const handleClose = () => {
         onBatchTicketUpdate,
         refreshTicketSnapshot,
         runWithPendingLiveFields,
+        t,
         ticket.ticket_id,
         warnForClosingStatus,
     ]);
@@ -3562,6 +3576,7 @@ const handleClose = () => {
             });
             // The client change is durable; notify even if follow-up fetches fail.
             onSaved?.();
+            setActivityLogRefreshKey((value) => value + 1);
             refreshScreenForClient(newClientId);
             
             const [clientData, contactsData, locationData] = await Promise.all([
@@ -3607,6 +3622,7 @@ const handleClose = () => {
                 updated_at: new Date().toISOString()
             }));
             setUpdatedByUser(localActor);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             toast.success(t('messages.locationUpdated'));
@@ -3634,6 +3650,7 @@ const handleClose = () => {
                 updated_at: new Date().toISOString()
             }));
             setUpdatedByUser(localActor);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             toast.success(t('messages.contactGroupUpdated', 'Contact group updated'));
@@ -3657,6 +3674,7 @@ const handleClose = () => {
                 updated_at: new Date().toISOString()
             }));
             setUpdatedByUser(localActor);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             toast.success(t('messages.billingProfileUpdated', 'Billing profile updated'));
@@ -3752,6 +3770,7 @@ const handleClose = () => {
                 return;
             }
             toast.success(t('messages.removedFromBundle'));
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
             refreshScreen();
         } catch (error) {
@@ -3768,6 +3787,7 @@ const handleClose = () => {
                 return;
             }
             toast.success(t('messages.bundleRemoved'));
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
             refreshScreen();
         } catch (error) {
@@ -3787,6 +3807,7 @@ const handleClose = () => {
             return;
         }
         toast.success(t('messages.addedToBundle'));
+        setActivityLogRefreshKey((value) => value + 1);
         onSaved?.();
         setAddChildTicketNumber('');
         resetChildTicketPickerState();
@@ -4032,6 +4053,7 @@ const handleClose = () => {
                 return;
             }
             toast.success(t('messages.promotedMaster'));
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
             if (pendingPromotion.navigateToNewMaster) {
                 router.push(`/msp/tickets/${pendingPromotion.newMasterTicketId}`);
@@ -4132,7 +4154,7 @@ const handleClose = () => {
     const bundleAndCloseBanners = (
         <>
                                 {bundle?.isBundleChild && bundle?.masterTicket ? (
-                                    <div className="mb-block rounded-lg border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-tile-x py-2 text-sm text-amber-900 dark:text-amber-200" id="ticket-bundle-child-banner">
+                                    <div className="mb-block rounded-lg border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-tile-x py-list-row text-sm text-amber-900 dark:text-amber-200" id="ticket-bundle-child-banner">
                                         {bundledUnderLead}
                                         <a className="font-medium underline" href={`/msp/tickets/${bundle.masterTicket.ticket_id}`}>
                                             {bundle.masterTicket.ticket_number}
@@ -4156,23 +4178,23 @@ const handleClose = () => {
                                 ) : null}
 
                                 {bundle?.isBundleMaster ? (
-                                    <div className="mb-block rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 px-tile-x py-2 text-sm text-indigo-900 dark:text-indigo-200" id="ticket-bundle-master-banner">
+                                    <div className="mb-block rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 px-tile-x py-list-row text-sm text-indigo-900 dark:text-indigo-200" id="ticket-bundle-master-banner">
                                         {t('details.bundle.masterBanner', 'This ticket is the master of a bundle ({{count}} children). Mode: {{mode}}.', {
                                             count: Array.isArray(bundle.children) ? bundle.children.length : 0,
                                             mode: bundleModeLabel,
                                         })}
                                         {bundleHasMultipleClients ? (
-                                            <span className="ml-2 inline-flex items-center rounded bg-amber-100 dark:bg-amber-900/30 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-amber-200">
+                                            <Badge className="ml-toolbar bg-amber-100 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 border-transparent">
                                                 {t('details.bundle.multipleClients', 'Multiple clients')}
-                                            </span>
+                                            </Badge>
                                         ) : null}
                                         {ticket.is_closed && (bundle?.openChildrenCount ?? 0) > 0 ? (
-                                            <span
+                                            <Badge
                                                 id="ticket-bundle-master-open-children-badge"
-                                                className="ml-2 inline-flex items-center rounded bg-amber-100 dark:bg-amber-900/30 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-amber-200"
+                                                className="ml-toolbar bg-amber-100 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 border-transparent"
                                             >
                                                 {t('details.bundle.openChildrenBadge', '{{count}} open children', { count: bundle?.openChildrenCount ?? 0 })}
-                                            </span>
+                                            </Badge>
                                         ) : null}
                                     </div>
                                 ) : null}
@@ -4215,16 +4237,12 @@ const handleClose = () => {
                                                     placeholder={t('details.bundle.searchPlaceholder', 'Search ticket number or title…')}
                                                     containerClassName="mb-0"
                                                     autoComplete="off"
+                                                  trailingAdornment={isSearching && <Spinner size="button" />}
                                                 />
-                                                {isSearching && (
-                                                    <div className="absolute right-2 top-1/2 -translate-y-1/2">
-                                                        <div className="w-4 h-4 border-2 border-gray-300 border-t-transparent rounded-full animate-spin" />
-                                                    </div>
-                                                )}
                                                 {showSearchResults && (
-                                                    <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-48 overflow-y-auto">
+                                                    <div className="absolute z-50 w-full mt-fact bg-white border border-gray-200 rounded-md shadow-lg max-h-48 overflow-y-auto">
                                                         {searchResults.length > 0 ? (
-                                                            <ul className="py-1">
+                                                            <ul className="py-fact">
                                                                 {searchResults.map((result) => (
                                                                     <li
                                                                         key={result.ticket_id}
@@ -4243,7 +4261,7 @@ const handleClose = () => {
                                                                 ))}
                                                             </ul>
                                                         ) : addChildTicketNumber.trim().length > 0 && !isSearching ? (
-                                                            <div className="px-3 py-2 text-sm text-gray-500">
+                                                            <div className="px-inset-x py-list-row text-sm text-gray-500">
                                                                 {t('messages.noTickets', 'No tickets found')}
                                                             </div>
                                                         ) : null}
@@ -4263,13 +4281,13 @@ const handleClose = () => {
                                             {Array.isArray(bundle.children) && bundle.children.length > 0 ? (
                                                 <ul>
                                                     {bundle.children.map((child: any) => (
-                                                        <li key={child.ticket_id} className="flex items-center justify-between gap-toolbar px-3 py-2 border-b border-gray-100 last:border-b-0">
+                                                        <li key={child.ticket_id} className="flex items-center justify-between gap-toolbar px-inset-x py-list-row border-b border-gray-100 last:border-b-0">
                                                             <div className="min-w-0">
                                                                 <a className="text-sm text-blue-600 hover:underline" href={`/msp/tickets/${child.ticket_id}`}>
                                                                     {child.ticket_number}
                                                                 </a>
-                                                                <span
-                                                                    className={`ml-2 inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                                                                <Badge size="sm"
+                                                                    className={`ml-toolbar border-transparent ${
                                                                         child.closed_at || child.is_closed
                                                                             ? 'bg-gray-100 text-gray-600'
                                                                             : 'bg-emerald-100 text-emerald-700'
@@ -4278,7 +4296,7 @@ const handleClose = () => {
                                                                     {child.closed_at || child.is_closed
                                                                         ? t('details.bundle.childClosedStatus', 'Closed')
                                                                         : t('details.bundle.childOpenStatus', 'Open')}
-                                                                </span>
+                                                                </Badge>
                                                                 <div className="text-xs text-gray-500 truncate">
                                                                     {(child.client_name ? `${child.client_name} · ` : '')}{child.title}
                                                                 </div>
@@ -4305,7 +4323,7 @@ const handleClose = () => {
                                                     ))}
                                                 </ul>
                                             ) : (
-                                                <div className="px-3 py-2 text-sm text-gray-500">{t('details.bundle.noChildren', 'No children in this bundle.')}</div>
+                                                <div className="px-inset-x py-list-row text-sm text-gray-500">{t('details.bundle.noChildren', 'No children in this bundle.')}</div>
                                             )}
                                         </div>
                                     </div>
@@ -4316,7 +4334,7 @@ const handleClose = () => {
                                         {autoCloseState && (
                                             <div
                                                 id={`${id}-auto-close-banner`}
-                                                className="flex-1 min-w-[260px] rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+                                                className="flex-1 min-w-[260px] rounded-md border border-amber-300 bg-amber-50 p-inset text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
                                             >
                                                 {t('details.autoClose', "Will close automatically on {{date}} unless there's new activity.", {
                                                     date: formatDate(new Date(autoCloseState.scheduled_close_at), { year: 'numeric', month: 'long', day: 'numeric' }),
@@ -4328,7 +4346,7 @@ const handleClose = () => {
                                             <button
                                                 type="button"
                                                 id={`${id}-checklist-progress-chip`}
-                                                className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium ${
+                                                className={`inline-flex items-center gap-toolbar rounded-full border px-inset-x py-fact text-xs font-medium ${
                                                     checklistSummary.requiredDone === checklistSummary.requiredTotal
                                                         ? 'border-green-300 bg-green-50 text-green-800 dark:border-green-500/40 dark:bg-green-500/10 dark:text-green-300'
                                                         : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200'
@@ -4358,7 +4376,7 @@ const handleClose = () => {
                 <Button
                     id={`${id}-more-actions-button`}
                     variant="outline"
-                    size="sm"
+                    size="icon"
                     aria-label={t('actions.moreActions', { defaultValue: 'More actions' })}
                 >
                     <MoreHorizontal className="h-4 w-4" />
@@ -4572,7 +4590,7 @@ const handleClose = () => {
                     variant="default"
                     size="sm"
                     onClick={openTicketInNewWindow}
-                    className="flex shrink-0 items-center gap-toolbar whitespace-nowrap"
+                    className="flex shrink-0 items-center whitespace-nowrap"
                     aria-label={t('fields.openFullTicketInNewTab', 'Open full ticket in new tab')}
                 >
                     <ExternalLink className="h-4 w-4" />
@@ -4593,14 +4611,14 @@ const handleClose = () => {
                 </span>
             ) : null}
             {capabilities.live && !useGridLayout && ticketLive.enabled && connectionStatusLabel ? (
-                <span
-                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 whitespace-nowrap"
+                <Badge
+                    className="border-amber-300 bg-amber-50 text-amber-800 whitespace-nowrap"
                     data-testid="ticket-live-connection-status"
                     title={connectionStatusLabel}
                 >
                     <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
                     {t('liveUpdates.connection.offlineShort', 'Offline')}
-                </span>
+                </Badge>
             ) : null}
             {!isInDrawer ? (
                 <LayoutToggle value={layoutMode} onChange={handleLayoutModeChange} />
@@ -4628,8 +4646,8 @@ const handleClose = () => {
                         <div className="flex-shrink-0 self-start">
                             <BackNav href={ticketsListHref} backTo={dataSource.screen.backTo ?? 'tickets'} />
                         </div>
-                        <div className="flex min-h-control min-w-0 flex-1 items-center justify-between gap-toolbar">
-                            <div className="flex items-center gap-toolbar min-w-0 flex-wrap">
+                        <div className="flex min-h-control min-w-0 flex-1 items-start justify-between gap-toolbar">
+                            <div className="flex min-h-control items-center gap-toolbar min-w-0 flex-wrap">
                                 {capabilities.navigation && ticket.ticket_id && (
                                     <TicketNavigation currentTicketId={ticket.ticket_id} initialAdjacent={bootstrap?.streams?.adjacentTickets} />
                                 )}
@@ -4881,7 +4899,7 @@ const handleClose = () => {
                             {closeBlockedDialog.failures.map((failure) => (
                                 <li
                                     key={failure.rule}
-                                    className="flex items-center justify-between gap-toolbar rounded-md border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-900 dark:text-amber-200"
+                                    className="flex items-center justify-between gap-toolbar rounded-md border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-inset-x py-list-row text-sm text-amber-900 dark:text-amber-200"
                                 >
                                     <span>{failure.message}</span>
                                     {failure.rule === 'checklist_incomplete' && (
@@ -4919,7 +4937,7 @@ const handleClose = () => {
                             ))}
                         </ul>
                         {closeBlockedDialog.canOverride && (
-                            <div className="mb-2">
+                            <div className="mb-head">
                                 <TextArea
                                     id={`${id}-close-override-reason`}
                                     value={closeOverrideReason}

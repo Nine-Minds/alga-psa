@@ -285,6 +285,7 @@
     "matchMode": "Corrispondenza",
     "excludingLabel": "Escludi {{label}}",
     "droppedFromLink": "Alcuni filtri di questo link non sono validi e sono stati ignorati.",
+    "invalidReportLink": "Questo link al report non è valido. Apri il report per ottenere un nuovo link.",
     "clearFilters": "Pulisci filtri",
     "location": "Sede",
     "requesterLocation": "Sede del richiedente"
@@ -725,6 +726,19 @@
     "uploadFile": "Carica file"
   },
   "dashboard": {
+    "stats": {
+      "title": "Statistiche dei ticket",
+      "open": "Aperti",
+      "unassigned": "Non assegnati",
+      "slaAtRisk": "SLA a rischio",
+      "slaBreached": "SLA violato",
+      "awaitingCustomer": "In attesa del cliente",
+      "clear": "Rimuovi il filtro «{{filter}}»",
+      "loading": "Caricamento dei conteggi dei ticket…",
+      "unavailable": "I conteggi dei ticket non sono disponibili in questa vista.",
+      "reports": "Report",
+      "reportFilter": "Filtro del report applicato"
+    },
     "title": "Dashboard dei ticket",
     "addTicket": "Nuovo ticket",
     "shareTooltip": "Stampa, importa ed esporta",
@@ -1684,9 +1698,12 @@
     "availableByLocation": "Scorte libere per ubicazione",
     "freeOfOnHand": "{{free}} libere su {{onHand}}",
     "stockHeld": "Solo {{free}} disponibili. {{held}} in giacenza sono bloccate in modo definitivo per ordini di vendita o progetti e non possono essere usate qui.",
+    "stockHeldRedacted": "Non ci sono abbastanza scorte libere disponibili. Le scorte sono bloccate in modo definitivo per ordini di vendita o progetti e non possono essere usate qui.",
     "stockInsufficient": "Solo {{onHand}} in giacenza, {{requested}} richiesti.",
+    "stockInsufficientRedacted": "Non ci sono abbastanza scorte disponibili.",
     "reservedStockTitle": "Le scorte sono riservate a un ordine di vendita o a un progetto",
     "reservedStockMessage": "Solo {{free}} di questo prodotto sono libere. {{reserved}} in giacenza sono riservate a ordini di vendita o progetti e ne hai richiesti {{requested}}. Aggiungerlo comunque sottrae scorte su cui conta un ordine di vendita o un progetto e può lasciarlo incompleto.",
+    "reservedStockMessageRedacted": "Non ci sono abbastanza scorte libere disponibili perché le scorte sono riservate a ordini di vendita o progetti. Aggiungerlo comunque utilizza scorte su cui un ordine di vendita o un progetto fa affidamento e potrebbe lasciarlo scoperto.",
     "reservedStockConfirm": "Aggiungi comunque"
   },
   "watchList": {
@@ -2488,7 +2505,7 @@
     },
     "timeline": {
       "subtitle": "Risposte, tempo e modifiche di sistema in un unico posto",
-      "fieldCleared": "rimosso {{field}}",
+      "fieldCleared": "{{actor}} ha rimosso {{field}}",
       "field": {
         "title": "titolo",
         "status": "stato",
@@ -2506,7 +2523,12 @@
         "response_state": "stato risposta",
         "closed_at": "data di chiusura",
         "closed_by": "chiuso da",
-        "url": "URL"
+        "url": "URL",
+        "location": "sede",
+        "itil_impact": "impatto ITIL",
+        "itil_urgency": "urgenza ITIL",
+        "description": "descrizione",
+        "master_ticket": "ticket principale del bundle"
       },
       "event": {
         "created": "creato",
@@ -2534,7 +2556,12 @@
         "close_rules_overridden": "regole di chiusura sovrascritte",
         "close_rules_bypassed": "regole di chiusura ignorate",
         "auto_close_warning_sent": "avviso di chiusura automatica inviato",
-        "bundle_child_added": "ticket figlio aggiunto al bundle"
+        "bundle_child_added": "ticket figlio aggiunto al bundle",
+        "watcher_added": "osservatore aggiunto",
+        "watcher_paused": "osservatore in pausa",
+        "watcher_resumed": "osservatore ripreso",
+        "watcher_removed": "osservatore rimosso",
+        "bundle_membership_changed": "appartenenza al bundle modificata"
       },
       "filterEverything": "Tutto",
       "filterReplies": "Risposte",
@@ -2552,7 +2579,7 @@
       "someone": "Qualcuno",
       "ticketUpdated": "Ticket aggiornato",
       "fieldChanged": "{{actor}} ha modificato {{field}}: {{from}} → {{to}}",
-      "fieldSet": "{{field}} impostato su {{to}}",
+      "fieldSet": "{{actor}} ha impostato {{field}} su {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} ha modificato lo stato del master del bundle (ticket figli non aggiornati)",
       "bundleStatusClosed": "{{actor}} ha chiuso il master del bundle e {{count}} ticket figli",
@@ -2581,7 +2608,19 @@
       "showAllActivity": "Mostra tutta l'attività",
       "collapseActivity": "Comprimi attività precedente",
       "replyingToComment": "Rispondendo a {{name}}",
-      "createdFromTemplate": "{{actor}} ha creato questo ticket dal modello \"{{name}}\""
+      "createdFromTemplate": "{{actor}} ha creato questo ticket dal modello \"{{name}}\"",
+      "watcherAdded": "{{actor}} ha aggiunto {{watcher}} all'elenco di osservazione",
+      "watcherPaused": "{{actor}} ha messo in pausa {{watcher}} nell'elenco di osservazione",
+      "watcherResumed": "{{actor}} ha ripreso {{watcher}} nell'elenco di osservazione",
+      "watcherRemoved": "{{actor}} ha rimosso {{watcher}} dall'elenco di osservazione",
+      "watcherFallback": "un osservatore",
+      "descriptionEdited": "{{actor}} ha modificato la descrizione",
+      "fieldChangedPlain": "{{actor}} ha modificato {{field}}",
+      "bundleJoined": "{{actor}} ha aggiunto questo ticket al bundle sotto {{master}}",
+      "bundleLeft": "{{actor}} ha rimosso questo ticket dal bundle (era sotto {{master}})",
+      "bundlePromoted": "{{actor}} ha reso questo ticket il principale del bundle (era sotto {{master}})",
+      "bundleMasterChanged": "{{actor}} ha cambiato il ticket principale del bundle da {{from}} a {{to}}",
+      "bundleMasterFallback": "un altro ticket"
     },
     "board": {
       "conversation": "Conversazione",
@@ -2636,6 +2675,8 @@
       "externalIdPlaceholder": "ad es. 42 o 1234567890",
       "realm": "Ambito",
       "sourceSystem": "Sistema di origine",
+      "workspace": "Area di lavoro",
+      "organization": "Organizzazione",
       "url": "URL",
       "urlOptional": "Sostituzione facoltativa",
       "urlRequired": "https://...",
@@ -2655,6 +2696,9 @@
     "errors": {
       "ticketNotFound": "Ticket non trovato",
       "commentNotFound": "Commento non trovato in questo ticket",
+      "projectNotFound": "Progetto non trovato",
+      "taskNotFound": "Attività non trovata",
+      "taskCommentNotFound": "Commento non trovato in questa attività",
       "linkNotFound": "Collegamento esterno non trovato",
       "systemNotFound": "Sistema esterno sconosciuto",
       "externalIdRequired": "L'ID esterno è obbligatorio",
@@ -3502,7 +3546,11 @@
       "closedAt": "data di chiusura",
       "closedBy": "chiuso da",
       "title": "titolo",
-      "url": "URL"
+      "url": "URL",
+      "itilImpact": "impatto ITIL",
+      "itilUrgency": "urgenza ITIL",
+      "description": "descrizione",
+      "bundleMaster": "ticket principale del bundle"
     },
     "externalSystemFallback": "un sistema esterno",
     "annotation": {
@@ -3552,6 +3600,17 @@
       "externalLinkUpdated": "{{actor}} ha aggiornato il collegamento a {{reference}}",
       "externalLinkRemoved": "{{actor}} ha rimosso il collegamento a {{reference}}",
       "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} ha modificato la descrizione",
+      "watcherFallback": "un osservatore",
+      "watcherAdded": "{{actor}} ha aggiunto {{watcher}} all'elenco di osservazione",
+      "watcherPaused": "{{actor}} ha messo in pausa {{watcher}} nell'elenco di osservazione",
+      "watcherResumed": "{{actor}} ha ripreso {{watcher}} nell'elenco di osservazione",
+      "watcherRemoved": "{{actor}} ha rimosso {{watcher}} dall'elenco di osservazione",
+      "bundleJoined": "{{actor}} ha aggiunto questo ticket al bundle sotto {{master}}",
+      "bundleLeft": "{{actor}} ha rimosso questo ticket dal bundle (era sotto {{master}})",
+      "bundlePromoted": "{{actor}} ha reso questo ticket il principale del bundle (era sotto {{master}})",
+      "bundleMasterChanged": "{{actor}} ha cambiato il ticket principale del bundle da {{from}} a {{to}}",
+      "bundleMasterFallback": "un altro ticket",
       "contactGroupNotified_one": "Gruppo di contatti {{group}} avvisato: {{count}} membro",
       "contactGroupNotified_few": "Gruppo di contatti {{group}} avvisato: {{count}} membri",
       "contactGroupNotified_many": "Gruppo di contatti {{group}} avvisato: {{count}} membri",
@@ -3596,6 +3655,7 @@
         "duplicatedTo": "Duplicato in",
         "bundleReopened": "Gruppo riaperto",
         "bundleStatusPropagated": "Stato del gruppo propagato",
+        "bundleMembershipChanged": "Appartenenza al bundle modificata",
         "contactGroupNotified": "Gruppo di contatti avvisato"
       },
       "sources": {
@@ -3646,7 +3706,9 @@
     "boardFieldAdjusted": {
       "none": "nessuno",
       "unknownValue": "un valore che non esiste più"
-    }
+    },
+    "fieldCleared": "ha cancellato {{field}}",
+    "fieldChangedPlain": "ha modificato {{field}}"
   },
   "bundle": {
     "toggleChildren": "Mostra/nascondi i ticket figli del gruppo",
@@ -3870,6 +3932,16 @@
     "messages": {
       "aiAuthor": "IA",
       "unknownAuthor": "Utente sconosciuto",
+      "filesMissing": "Non salvato: {{names}}. Chieda al mittente di inviarlo di nuovo.",
+      "filesRefused": {
+        "title": "File non accettati:",
+        "tooLarge": "{{name}}: il file è troppo grande.",
+        "tooMany": "{{name}}: la risposta conteneva troppi file.",
+        "type": "{{name}}: questo tipo di file non è consentito.",
+        "security": "{{name}}: non è stato possibile conservarlo per motivi di sicurezza.",
+        "invalid": "{{name}}: il nome o il tipo di file non è valido."
+      },
+      "unnamedFile": "File senza nome",
       "reply": "Rispondi",
       "replyingTo": "Risposta a {{name}}",
       "replyParentUnavailable": "Risposta a un messaggio non più disponibile.",
@@ -3881,6 +3953,74 @@
       "reactFailed": "Impossibile aggiornare la reazione.",
       "deleteTitle": "Eliminare questo messaggio?",
       "deleteMessage": "Il messaggio e i suoi file verranno rimossi."
+    },
+    "email": {
+      "type": "Tipo",
+      "mailbox": "Invia dalla casella",
+      "subject": "Oggetto",
+      "noMailbox": "Nessuna casella può ricevere risposte, quindi non è possibile creare una conversazione e-mail. Collega prima una casella per la posta in arrivo.",
+      "from": "Da",
+      "to": "A",
+      "cc": "Cc",
+      "body": "Messaggio",
+      "files": "File",
+      "none": "Nessuno",
+      "sendsEmail": "Questa operazione invia un’e-mail ai destinatari seguenti. Viene anche conservata in questa conversazione, visibile a {{audience}}.",
+      "envelopeLine": "Da {{from}} · Oggetto: {{subject}}",
+      "newAddress": "Nuovo",
+      "newAddressHint": "Gli indirizzi contrassegnati come «Nuovo» non sono mai comparsi in un’e-mail inviata in questa conversazione.",
+      "invalidAddress": "Indirizzo e-mail non valido: {{addresses}}",
+      "needsRecipient": "Aggiungi almeno un indirizzo in «A».",
+      "contextFailed": "Impossibile caricare i destinatari suggeriti.",
+      "review": "Controlla",
+      "preparing": "Preparazione del controllo…",
+      "reviewTitle": "Controlla l’e-mail",
+      "replyTracking": "Alla fine del messaggio viene aggiunta una riga di tracciamento affinché le risposte tornino in questa conversazione.",
+      "send": "Invia",
+      "sending": "Invio in corso…",
+      "newReview": "Qualcosa è cambiato dopo il controllo, quindi non è stato inviato nulla. La bozza è conservata. Controllala di nuovo.",
+      "unconfirmed": "Impossibile confermare l’invio. Scegli di nuovo «Invia»; l’e-mail non verrà inviata due volte.",
+      "accepted": "La tua e-mail è stata accettata per l’invio.",
+      "status": {
+        "queued": "In attesa di invio",
+        "held": "In attesa di invio. L’esito di un’e-mail precedente di questa conversazione è sconosciuto.",
+        "sending": "Invio in corso…",
+        "sent": "E-mail inviata",
+        "failed": "E-mail non inviata",
+        "failedBecause": "E-mail non inviata. {{reason}}",
+        "unknown": "Consegna sconosciuta. L’e-mail potrebbe essere stata consegnata.",
+        "closed": "Consegna sconosciuta. L’e-mail potrebbe essere stata consegnata. Contrassegnata come da non inviare di nuovo.",
+        "failedAfterUnknown": "L’ultimo tentativo non è riuscito. Un tentativo precedente potrebbe essere stato consegnato."
+      },
+      "reasons": {
+        "tenant_suspended": "L’invio è sospeso per la tua organizzazione.",
+        "rate_limited": "È stato raggiunto il limite di invio.",
+        "transport_unavailable": "Il servizio di posta non era disponibile.",
+        "transport_rejected": "Il servizio di posta l’ha rifiutata.",
+        "review_integrity": "Impossibile verificare il contenuto controllato.",
+        "published_files_unavailable": "Impossibile leggere un file allegato.",
+        "mailbox_changed": "Le impostazioni della casella sono cambiate dopo il controllo."
+      },
+      "retry": "Invia di nuovo",
+      "retryTitle": "Inviare di nuovo questa e-mail?",
+      "duplicateWarning": "Un tentativo precedente potrebbe essere stato consegnato. I destinatari potrebbero ricevere questa e-mail due volte.",
+      "close": "Non inviare di nuovo",
+      "closeTitle": "Non inviare di nuovo questa e-mail?",
+      "closeMessage": "Il messaggio resta contrassegnato come sconosciuto. Le e-mail successive di questa conversazione verranno quindi inviate.",
+      "decisionFailed": "Impossibile registrare la tua decisione. Riprova.",
+      "errors": {
+        "EMAIL_RECIPIENTS_INVALID": "Aggiungi almeno un indirizzo in «A» e controlla ogni indirizzo.",
+        "EMAIL_BODY_INVALID": "Scrivi un messaggio prima di controllare.",
+        "EMAIL_SUBJECT_INVALID": "Inserisci un oggetto su una sola riga.",
+        "EMAIL_MAILBOX_UNAVAILABLE": "La casella selezionata non è disponibile.",
+        "EMAIL_MAILBOX_CANNOT_SEND": "La casella selezionata non può inviare e-mail.",
+        "EMAIL_MAILBOX_CANNOT_RECEIVE": "La casella selezionata non può ricevere risposte. Collegala per la posta in arrivo.",
+        "EMAIL_MAILBOX_RECEIVE_ADDRESS_MISMATCH": "La posta in arrivo di questa casella riceve un indirizzo diverso.",
+        "EMAIL_REPLY_MATCHER_UNAVAILABLE": "Al momento non è possibile ricevere risposte, quindi non è possibile creare una conversazione e-mail.",
+        "EMAIL_SEND_NOT_RETRYABLE": "Questa e-mail non è più in attesa di una decisione.",
+        "EMAIL_DUPLICATE_WARNING_REQUIRED": "L’e-mail potrebbe essere stata consegnata. Aprila di nuovo per confermare un secondo invio.",
+        "EMAIL_MAILBOX_CHANGED": "Le impostazioni della casella sono cambiate dopo il controllo, quindi non può essere inviata di nuovo. Scrivi una nuova e-mail."
+      }
     }
   },
   "slaHistory": {

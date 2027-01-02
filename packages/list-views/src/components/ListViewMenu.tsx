@@ -9,7 +9,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ListViewSummary } from '@alga-psa/types';
 import type { ListViewsController } from '../hooks/useListViews';
 import { splitListColumns } from '../lib/listColumns';
-import { MENU_LINE, MENU_MUTED, MENU_ROW_BUTTON } from './listViewMenuClasses';
+import { MENU_LINE, MENU_MUTED } from './listViewMenuClasses';
 import { ListViewMenuLook, type ListViewLook } from './ListViewMenuLook';
 import { ListViewMenuViews, type ListViewDefaults } from './ListViewMenuViews';
 import { ListViewSaveDialog } from './ListViewSaveDialog';
@@ -85,7 +85,7 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
             id={`${id}-trigger`}
             type="button"
             variant="outline"
-            className="flex max-w-[16rem] shrink-0 items-center gap-1.5"
+            className="flex max-w-[16rem] shrink-0 items-center"
             title={isChanged ? changedText : undefined}
           >
             <Settings2 className="h-4 w-4 shrink-0" />
@@ -113,7 +113,7 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
           {/* Side by side, each with its own scroll. In a narrow window one under the other, with one scroll. */}
           <div className={`min-h-0 flex-1 overflow-y-auto ${isSplit ? `sm:grid sm:grid-rows-[minmax(0,1fr)] sm:overflow-hidden ${controller ? 'sm:grid-cols-[17rem_minmax(0,1fr)]' : 'sm:grid-cols-[15rem_minmax(0,1fr)]'}` : ''}`}>
             {controller && (
-              <div className={`pb-1 ${isSplit ? 'sm:min-h-0 sm:overflow-y-auto' : ''}`}>
+              <div className={`pb-fact ${isSplit ? 'sm:min-h-0 sm:overflow-y-auto' : ''}`}>
                 <ListViewMenuViews
                   id={id}
                   controller={controller}
@@ -136,20 +136,20 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
             )}
           </div>
           {controller && (
-            <div className={`shrink-0 border-t p-1 ${MENU_LINE}`}>
+            <div className={`shrink-0 border-t p-fact ${MENU_LINE}`}>
               {isChanged && (
-                <p className={`flex items-center gap-2 px-2 py-1 text-xs ${MENU_MUTED}`} data-automation-id={`${id}-changed-note`}>
+                <p className={`flex items-center gap-toolbar px-inset-x py-fact text-xs ${MENU_MUTED}`} data-automation-id={`${id}-changed-note`}>
                   <span className={DOT} aria-hidden />
                   {changedText}
                 </p>
               )}
-              {isChanged && activeView?.canEdit && (
+              {(isChanged || controller.canSaveMigratedSettings) && activeView?.canEdit && (
                 <Button
                   id={`${id}-save-changes-button`}
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className={MENU_ROW_BUTTON}
+                  size="row"
+                  className="font-normal"
                   disabled={isSaving}
                   onClick={async () => {
                     if (await controller.saveChanges()) setOpen(false);
@@ -162,8 +162,8 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
                 id={`${id}-save-as-new-button`}
                 type="button"
                 variant="ghost"
-                size="sm"
-                className={MENU_ROW_BUTTON}
+                size="row"
+                className="font-normal"
                 disabled={isSaving}
                 onClick={() => closeAndAsk({ kind: 'create' })}
               >
@@ -174,8 +174,8 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
                   id={`${id}-discard-changes-button`}
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className={MENU_ROW_BUTTON}
+                  size="row"
+                  className="font-normal"
                   disabled={isSaving}
                   onClick={closeAnd(controller.discardChanges)}
                 >
@@ -183,7 +183,7 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
                 </Button>
               )}
               {currentSearch && (
-                <p className={`px-2 py-1 text-xs ${MENU_MUTED}`} data-automation-id={`${id}-search-not-saved-note`}>
+                <p className={`px-inset-x py-fact text-xs ${MENU_MUTED}`} data-automation-id={`${id}-search-not-saved-note`}>
                   {t('listViews.searchNotSavedNote', 'Views do not keep your search text.')}
                 </p>
               )}

@@ -52,7 +52,7 @@ function RowFlags({ flags }: { flags: QboItemImportPreviewRow['flags'] }) {
     shared_item_mapping: t('integrations.qbo.itemImport.flags.sharedItemMapping', { defaultValue: 'Shared by several services' }),
   };
   return (
-    <span className="inline-flex flex-wrap gap-1">
+    <span className="inline-flex flex-wrap gap-toolbar">
       {flags.map((flag) => (
         <Badge key={flag} variant="secondary" className="text-xs">
           {flagLabels[flag] ?? flag}
@@ -95,7 +95,7 @@ function PreviewGroup({ title, rows }: { title: string; rows: QboItemImportPrevi
       </p>
       <div className="rounded-md border divide-y">
         {rows.map((row) => (
-          <div key={row.qboItemId} className="p-2 text-sm space-y-1">
+          <div key={row.qboItemId} className="p-inset text-sm space-y-fact">
             <div className="flex flex-wrap items-center gap-toolbar">
               <span className="font-medium">{row.qboName}</span>
               <span className="text-xs text-muted-foreground">{typeLabels[row.qboType] ?? row.qboType}</span>
@@ -112,7 +112,7 @@ function PreviewGroup({ title, rows }: { title: string; rows: QboItemImportPrevi
             )}
             {row.reason && <p className="text-xs text-muted-foreground">{row.reason}</p>}
             {row.action === 'update' && row.fieldChanges && row.fieldChanges.length > 0 && (
-              <ul className="text-xs text-muted-foreground list-disc pl-4">
+              <ul className="text-xs text-muted-foreground list-disc pl-indent">
                 {row.fieldChanges.map((change) => (
                   <li key={change.field}>
                     {fieldLabels[change.field] ?? change.field}: {formatChangeValue(change.field, change.from)} →{' '}
@@ -388,7 +388,7 @@ export function QboItemImportStep() {
                   defaultValue: `Import complete: ${result.created} created, ${result.updated} updated, ${result.linked} linked, ${result.skipped} skipped.`,
                 })}
             {result.errors.length > 0 && (
-              <ul className="mt-2 list-disc pl-4 text-xs">
+              <ul className="mt-head list-disc pl-indent text-xs">
                 {result.errors.map((error) => (
                   <li key={error.qboItemId}>
                     {error.qboName}: {error.message}

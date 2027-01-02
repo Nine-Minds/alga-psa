@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
@@ -24,12 +25,13 @@ import {
   getClientBillingCycleAnchorAsync,
   previewBillingHistoryBootstrapAsync,
   previewBillingPeriodsForScheduleAsync,
-  previewClientCadenceChangeAsync,
   updateClientBillingScheduleAsync
 } from '../../lib/billingHelpers';
 import { consumeInitial } from '../../lib/consumeInitial';
 
-type CadenceChangeImpact = Awaited<ReturnType<typeof previewClientCadenceChangeAsync>>;
+import type { ClientCadenceChangePreview } from '@alga-psa/shared/billingClients/clientCadenceScheduleRegeneration';
+import { useOptionalClientCrossFeature } from '../../context/ClientCrossFeatureContext';
+import { ClientCadenceFinancialPreview } from './ClientCadenceFinancialPreview';
 
 // Local type definition to avoid circular dependency
 interface BillingCyclePeriodPreview {
@@ -39,7 +41,10 @@ interface BillingCyclePeriodPreview {
 import type { ISO8601String } from '@alga-psa/types';
 import type { ClientCadenceScheduleContext } from '@alga-psa/shared/billingClients';
 import type { BillingHistoryBootstrapPreview } from '@alga-psa/shared/billingClients';
-import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+
+const isReturnedActionError = (value: unknown) =>
+  isActionMessageError(value) || isActionPermissionError(value);
 
 const BILLING_CYCLE_OPTIONS: BillingCycleType[] = [
   'weekly',
@@ -89,8 +94,10 @@ export function ClientBillingSchedule(props: {
   /** Likewise preloaded; read again whenever `profilesVersion` changes. */
   initialProfileCycles?: ProfileOwnCycle[];
   profilesVersion?: number;
+  /** Without billing:update the schedule is shown but cannot be edited. */
+  readOnly?: boolean;
 }): React.JSX.Element {
-  const { clientId, profilesVersion = 0 } = props;
+  const { clientId, profilesVersion = 0, readOnly = false } = props;
   const initialConfigRef = React.useRef(props.initialConfig);
   const initialProfileCyclesRef = React.useRef(props.initialProfileCycles);
   const { t } = useTranslation('msp/clients');
@@ -99,7 +106,11 @@ export function ClientBillingSchedule(props: {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   // Cadence-change impact preview: shown before the change is applied.
-  const [cadenceImpact, setCadenceImpact] = useState<CadenceChangeImpact | null>(null);
+  const previewChange = useOptionalClientCrossFeature()?.previewClientCadenceChange;
+  const [cadenceImpact, setCadenceImpact] = useState<ClientCadenceChangePreview | null>(null);
+  const [acknowledgedImpact, setAcknowledgedImpact] = useState<ClientCadenceChangePreview | null>(null);
+  const impactRequestId = useRef(0);
+  const needsAcknowledgement = Boolean(cadenceImpact?.requiresAcknowledgement && acknowledgedImpact !== cadenceImpact);
   const [loadingImpact, setLoadingImpact] = useState(false);
   const [creatingCycle, setCreatingCycle] = useState(false);
   const [preview, setPreview] = useState<BillingCyclePeriodPreview[] | null>(null);
@@ -113,13 +124,6 @@ export function ClientBillingSchedule(props: {
   const [cadenceContext, setCadenceContext] = useState<ClientCadenceScheduleContext>(CLIENT_CADENCE_SCHEDULE_CONTEXT);
   const [profileCycles, setProfileCycles] = useState<ProfileOwnCycle[]>(props.initialProfileCycles ?? []);
 
-  // A bare amount on purpose: this dialog has no contract in hand, so it has
-  // no currency to claim. The example only has to show that the SAME number is
-  // billed per period, whatever the period is — but it is still a number in the
-  // reader's locale, not an en-US one inside German or Swedish copy.
-  const { formatNumber } = useFormatters();
-  const formatAmount = (cents: number) =>
-    formatNumber(cents / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const [billingCycle, setBillingCycle] = useState<BillingCycleType>('monthly');
   const [anchorDraft, setAnchorDraft] = useState<AnchorDraft>(defaultAnchorDraftForCycle('monthly'));
 
@@ -134,12 +138,8 @@ export function ClientBillingSchedule(props: {
     [t]
   );
 
-  // The cycle name inside a sentence, from the same keys the picker uses:
-  // interpolating the stored token left "every monthly period" in German copy.
-  // Lowercased for mid-sentence use, like the contracts screens' cycle label.
   const formatCycleName = (cycle: BillingCycleType) =>
-    t(`clientBillingSchedule.cycleOptions.${cycle}`, { defaultValue: cycleLabelFallback(cycle) })
-      .toLowerCase();
+    t(`clientBillingSchedule.cycleOptions.${cycle}`, { defaultValue: cycleLabelFallback(cycle) });
 
   const monthOptions = useMemo(
     () =>
@@ -213,12 +213,12 @@ export function ClientBillingSchedule(props: {
     const sentences = otherCycles.map((profile) => profile.isDefault
       ? t('clientBillingSchedule.profileCycles.default', {
           defaultValue: 'The default billing profile bills on its own cycle ({{cycle}}). This schedule applies to billing profiles without their own cycle.',
-          cycle: formatCycleName(profile.billingCycle)
+          cycle: formatCycleName(profile.billingCycle).toLowerCase()
         })
       : t('clientBillingSchedule.profileCycles.separate', {
           defaultValue: 'Charges on the invoice of billing profile "{{name}}" follow that profile\'s cycle ({{cycle}}).',
           name: profile.name,
-          cycle: formatCycleName(profile.billingCycle)
+          cycle: formatCycleName(profile.billingCycle).toLowerCase()
         }));
     if (!otherCycles.some((profile) => profile.isDefault)) {
       sentences.push(t('clientBillingSchedule.profileCycles.others', { defaultValue: 'Other recurring charges invoice on this schedule.' }));
@@ -367,11 +367,14 @@ export function ClientBillingSchedule(props: {
     dialogOpen,
   ]);
 
-  // Any edit to the proposed cadence invalidates a previously computed impact,
-  // so the user must re-review before applying.
-  useEffect(() => {
+  // Invalidate the review before a changed draft can be used to confirm a save.
+  // Cleanup also invalidates requests when the dialog closes or unmounts.
+  useLayoutEffect(() => {
     setCadenceImpact(null);
-  }, [billingCycle, anchorDraft, billingHistoryStartDate]);
+    setAcknowledgedImpact(null);
+    setLoadingImpact(false);
+    return () => { impactRequestId.current += 1; };
+  }, [clientId, dialogOpen, billingCycle, anchorDraft, billingHistoryStartDate, previewChange]);
 
   const openDialog = async (): Promise<void> => {
     setPreviewReferenceDate((new Date().toISOString().split('T')[0] + 'T00:00:00Z') as ISO8601String);
@@ -401,30 +404,45 @@ export function ClientBillingSchedule(props: {
   // will do (how many unbilled periods regenerate, whether billed periods are in
   // range) before committing.
   const reviewChange = async (): Promise<void> => {
+    if (!previewChange) return;
+    const requestId = ++impactRequestId.current;
+    setAcknowledgedImpact(null);
     setLoadingImpact(true);
     try {
-      const impact = await previewClientCadenceChangeAsync({
+      const impact = await previewChange({
         clientId,
         billingCycle,
         anchor: buildAnchorInput(),
       });
+      if (requestId !== impactRequestId.current) return;
+      if (!('lineValues' in impact)) {
+        handleError(impact);
+        return;
+      }
       setCadenceImpact(impact);
     } catch (e) {
-      handleError(e, t('clientBillingSchedule.reviewError', { defaultValue: 'Failed to check the impact of this change' }));
+      if (requestId === impactRequestId.current) {
+        handleError(e, t('clientBillingSchedule.reviewError', { defaultValue: 'Failed to check the impact of this change' }));
+      }
     } finally {
-      setLoadingImpact(false);
+      if (requestId === impactRequestId.current) setLoadingImpact(false);
     }
   };
 
   const saveSchedule = async (): Promise<void> => {
+    if (!cadenceImpact || needsAcknowledgement || saving) return;
     setSaving(true);
     try {
-      await updateClientBillingScheduleAsync({
+      const result = await updateClientBillingScheduleAsync({
         clientId,
         billingCycle,
         anchor: buildAnchorInput(),
         billingHistoryStartDate: billingHistoryStartDate ? `${billingHistoryStartDate}T00:00:00Z` : null,
       });
+      if (isReturnedActionError(result)) {
+        handleError(result);
+        return;
+      }
 
       await loadFromServer();
       setCadenceImpact(null);
@@ -440,6 +458,10 @@ export function ClientBillingSchedule(props: {
     setCreatingCycle(true);
     try {
       const result = await createNextBillingCycleAsync(clientId);
+      if (isReturnedActionError(result)) {
+        handleError(result);
+        return;
+      }
       if (!result.success) {
         toast.error(result.message || t('clientBillingSchedule.createNextCycleError', { defaultValue: 'Failed to create next billing cycle' }));
         return;
@@ -479,7 +501,7 @@ export function ClientBillingSchedule(props: {
 	            type="button"
 	            variant="default"
 	            onClick={openDialog}
-	            disabled={loading}
+	            disabled={loading || readOnly}
 	            data-automation-id="client-billing-edit-schedule"
           >
             {loading
@@ -517,7 +539,7 @@ export function ClientBillingSchedule(props: {
               id="client-billing-save-schedule"
               type="button"
               onClick={cadenceImpact ? saveSchedule : reviewChange}
-              disabled={saving || loadingImpact || bootstrapPreview?.status === 'blocked_invoiced_history'}
+              disabled={!previewChange || saving || loadingImpact || needsAcknowledgement || bootstrapPreview?.status === 'blocked_invoiced_history'}
               data-automation-id="client-billing-save-schedule"
             >
               {saving
@@ -540,13 +562,13 @@ export function ClientBillingSchedule(props: {
 
           {cadenceImpact ? (
             <div
-              className="rounded-md border border-amber-300 bg-amber-50 p-tile text-sm"
+              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-sm"
               data-automation-id="client-billing-cadence-impact"
             >
               <div className="font-medium">
                 {t('clientBillingSchedule.impact.title', { defaultValue: 'Review before you apply' })}
               </div>
-              <ul className="mt-fact list-disc space-y-0.5 pl-5 text-gray-700">
+              <ul className="mt-fact list-disc space-y-title pl-indent text-gray-700">
                 <li>
                   {t('clientBillingSchedule.impact.periods', {
                     count: cadenceImpact.unbilledPeriodsToRegenerate,
@@ -570,41 +592,22 @@ export function ClientBillingSchedule(props: {
                     })}
                   </li>
                 ) : null}
-                {/* A client-cadence line's rate is per CLIENT billing period and
-                    does NOT scale with the cycle: changing the cycle changes what
-                    every one of them bills per month. Say so before saving. */}
-                {cadenceImpact.clientCadenceLineCount > 0 ? (
-                  <li data-automation-id="client-billing-cadence-impact-lines">
-                    {t('clientBillingSchedule.impact.perPeriodRates', {
-                      count: cadenceImpact.clientCadenceLineCount,
-                      cycle: formatCycleName(billingCycle),
-                      defaultValue:
-                        '{{count}} contract line(s) bill per client billing period. Their rate does not scale: each will now bill its full amount every {{cycle}} period.',
-                    })}
-                    {cadenceImpact.exampleLinePeriodCents != null
-                      ? ' ' + t('clientBillingSchedule.impact.perPeriodExample', {
-                          amount: formatAmount(cadenceImpact.exampleLinePeriodCents),
-                          cycle: formatCycleName(billingCycle),
-                          defaultValue:
-                            'For example, a {{amount}} line will bill {{amount}} every {{cycle}} period.',
-                        })
-                      : null}
-                  </li>
-                ) : null}
               </ul>
-              <div className="mt-1 text-gray-600">
-                {t('clientBillingSchedule.impact.confirmHint', {
-                  defaultValue: 'Choose "Confirm & save" to apply.',
-                })}
-              </div>
+              <ClientCadenceFinancialPreview lines={cadenceImpact.lineValues} cycleLabel={formatCycleName} />
+              {cadenceImpact.requiresAcknowledgement && (
+                <Checkbox
+                  id="client-billing-acknowledge-financial-impact"
+                  containerClassName="mt-block"
+                  checked={acknowledgedImpact === cadenceImpact}
+                  disabled={saving}
+                  onChange={(event) => setAcknowledgedImpact(event.target.checked ? cadenceImpact : null)}
+                  label={t('clientBillingSchedule.financialImpact.acknowledge', {
+                    defaultValue: 'I understand that this schedule change can affect recurring charges.',
+                  })}
+                />
+              )}
             </div>
           ) : null}
-          {profileCycleNote ? null : (
-            <div className="text-sm text-gray-600">
-              {cadenceContext.previewDescription}
-            </div>
-          )}
-
           <div className="space-y-label">
             <div className="text-sm font-medium">{t('clientBillingSchedule.cycleType', { defaultValue: 'Cycle type' })}</div>
             <CustomSelect
@@ -643,7 +646,7 @@ export function ClientBillingSchedule(props: {
           )}
 
           {(billingCycle === 'bi-weekly') && (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className="text-sm font-medium">{t('clientBillingSchedule.firstCycleStartDate', { defaultValue: 'First cycle start date (UTC)' })}</div>
               <DatePicker
                 id="client-billing-anchor-reference-date"
@@ -682,7 +685,7 @@ export function ClientBillingSchedule(props: {
             </div>
           )}
 
-          <div className="space-y-2 border-t pt-field">
+          <div className="space-y-head border-t pt-field">
             <div className="text-sm font-medium">{t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}</div>
             <DatePicker
               id="client-billing-history-start-date"
@@ -727,13 +730,15 @@ export function ClientBillingSchedule(props: {
             ) : null}
           </div>
 
-          <div className="pt-2 border-t">
+          <div className="pt-line border-t">
             <div className="text-sm font-medium mb-fact">{cadenceContext.previewHeading}</div>
             {profileCycleNote ? (
               <div className="mb-head text-sm text-[rgb(var(--color-text-600))]" data-automation-id="client-billing-preview-profile-cycles">
                 {profileCycleNote}
               </div>
-            ) : null}
+            ) : (
+              <div className="mb-head text-sm text-gray-600">{cadenceContext.previewDescription}</div>
+            )}
             {preview ? (
               <div className="space-y-fact text-sm text-gray-700">
                 {preview.map((p, idx) => (

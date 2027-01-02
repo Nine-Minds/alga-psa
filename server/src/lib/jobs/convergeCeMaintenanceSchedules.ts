@@ -1,6 +1,6 @@
 import logger from '@alga-psa/core/logger';
 import { resolveCeMaintenanceSchedules } from '@alga-psa/types';
-import { parseExpression } from 'cron-parser';
+import { CronExpressionParser } from 'cron-parser';
 import type { IJobRunner } from './interfaces';
 import {
   MAINTENANCE_FANOUT_JOB,
@@ -22,8 +22,10 @@ export const ceMaintenanceScheduleId = (jobName: string): string =>
   `${MAINTENANCE_FANOUT_SCHEDULE_PREFIX}${jobName}`;
 
 function isValidCron(cron: string): boolean {
+  // cron-parser 5 accepts Jenkins-style `H` fields; pg-boss, which runs these schedules, does not.
+  if (/(^|[\s,])H(?![a-z])/i.test(cron)) return false;
   try {
-    parseExpression(cron, { tz: CE_MAINTENANCE_TIMEZONE });
+    CronExpressionParser.parse(cron, { tz: CE_MAINTENANCE_TIMEZONE });
     return true;
   } catch {
     return false;

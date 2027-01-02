@@ -588,6 +588,7 @@
       "bulkFinalizeFailed": "Det gick inte att fastställa de markerade fakturorna. Försök igen.",
       "pdfFailed": "Det gick inte att skapa PDF-filen. Försök igen.",
       "reverseFailed": "Det gick inte att återföra fakturautkasten. Försök igen.",
+      "reverseInvoiceFailed": "Det gick inte att återföra fakturautkastet {{invoiceNumber}}. {{reason}}",
       "bulkFinalizePendingTax_one": "{{count}} faktura hoppades över eftersom den väntar på import av extern skatt. Importera skatten från ditt bokföringssystem eller byt till intern skatt och fastställ sedan fakturan individuellt.",
       "bulkFinalizePendingTax_other": "{{count}} fakturor hoppades över eftersom de väntar på import av extern skatt. Importera skatten från ditt bokföringssystem eller byt till intern skatt och fastställ sedan fakturorna individuellt.",
       "bulkFinalizeSkipped_one": "{{count}} faktura kunde inte fastställas och hoppades över.",
@@ -952,7 +953,8 @@
         "invoice_finalized": "Slutförd",
         "invoice_unfinalized": "Återöppnad",
         "invoice_deleted": "Borttagen",
-        "invoice_tax_refreshed_external": "Skatt uppdaterad"
+        "invoice_tax_refreshed_external": "Skatt uppdaterad",
+        "invoice_auto_finalize_refused": "Inte slutförd automatiskt"
       },
       "change": "{{from}} → {{to}}",
       "none": "ingen",
@@ -1100,6 +1102,20 @@
         "return": "Returavgift",
         "dispute": "Tvistavgift",
         "payout": "Utbetalningsavgift"
+      },
+      "repaymentWait": {
+        "queued": "En återbetalning på {{amount}} väntar. Alga har köat den och skickar den inom kort.",
+        "closing_request": "En återbetalning på {{amount}} väntar. Alga stänger den gamla betalningsbegäran och skickar återbetalningen när AlgaPay bekräftar att den är stängd.",
+        "active_payment": "En återbetalning på {{amount}} väntar. En betalning på den gamla begäran pågår fortfarande. Alga stänger begäran och skickar återbetalningen när den betalningen är klar.",
+        "request_mismatch": "En återbetalning på {{amount}} väntar. Betalningsbegäran i AlgaPay stämmer inte med den här fakturan, så återbetalningen har inte skickats. Kontrollera begäran i AlgaPay.",
+        "close_not_permitted": "En återbetalning på {{amount}} väntar. Alga får inte stänga den gamla betalningsbegäran. Auktorisera AlgaPay-anslutningen på nytt med behörigheter för betalningsbegäranden.",
+        "connection_unavailable": "En återbetalning på {{amount}} väntar. AlgaPay kan inte nås via den här anslutningen. Kontrollera AlgaPay-anslutningen om detta fortsätter.",
+        "refund_failed": "En återbetalning på {{amount}} misslyckades. Försök återbetala igen eller frisläpp indrivningen av det oförändrade saldot.",
+        "needs_review": "En återbetalning på {{amount}} har stoppats och fortsätter inte av sig själv. Granska betalningen innan du vidtar fler åtgärder.",
+        "actionRequired": "Åtgärd från personalen krävs.",
+        "noAction": "Ingen åtgärd behövs.",
+        "since": "Väntat sedan {{date}}.",
+        "nextCheck": "Nästa kontroll {{date}}."
       }
     },
     "acceptTaxDialog": {
@@ -3830,6 +3846,9 @@
       "unfinalizeFailed": "Det gick inte att återställa fakturan till utkast eftersom ett oväntat datafel uppstod. Ladda om sidan och försök igen.",
       "paidOrCancelled": "Det går inte att ändra en betald eller makulerad faktura",
       "syncedVoidInstead": "Den här fakturan är synkroniserad med ett bokföringssystem – makulera den istället för att radera den.",
+      "syncedCannotReopen": "Den här fakturan är synkroniserad med ett bokföringssystem och kan inte öppnas igen. Makulera den och utfärda den på nytt, eller utfärda en kreditfaktura för mellanskillnaden.",
+      "syncedAdjustmentsLocked": "Den här fakturan är synkroniserad med ett bokföringssystem och justeringar är låsta. Makulera den och utfärda den på nytt, eller utfärda en kreditfaktura för mellanskillnaden.",
+      "syncedTaxSourceLocked": "Den här fakturan är synkroniserad med ett bokföringssystem och skattekällan kan inte ändras. Makulera den och utfärda den på nytt.",
       "invalidValue": "Ett av de valda fakturavärdena är ogiltigt. Ladda om sidan och försök igen.",
       "referenceMissing": "Den valda fakturan, kunden, avtalet eller faktureringsposten finns inte längre. Ladda om sidan och försök igen.",
       "duplicate": "En faktura med motstridiga uppgifter finns redan. Ladda om sidan och försök igen.",
@@ -3888,7 +3907,8 @@
       "activeAttemptReservation": "Ett AlgaPay-betalningsförsök pågår för fakturan. Vänta tills försöket har slutförts och stämts av innan du makulerar den.",
       "remoteAlreadySettled": "Fakturan har redan reglerats i AlgaPay. Stäm av betalningen innan du makulerar den.",
       "linkedRefundNote": "Den här kreditnotan dokumenterar en AlgaPay-återbetalningskorrigering. Den kan inte makuleras, raderas, återöppnas eller ändras.",
-      "linkedAdjustmentSource": "Den här fakturan har en AlgaPay-återbetalningskorrigering som är bokförd eller fortfarande pågår. Att makulera den skulle räkna återbetalningen två gånger."
+      "linkedAdjustmentSource": "Den här fakturan har en AlgaPay-återbetalningskorrigering som är bokförd eller fortfarande pågår. Att makulera den skulle räkna återbetalningen två gånger.",
+      "algaPayCreditInAccounting": "Den här fakturan använde AlgaPay-tillgodohavande som är, eller kan vara, registrerat i ditt bokföringssystem och kan därför inte makuleras endast i AlgaPSA. Makulera den i båda systemen i stället: använd den vanliga makuleringen, som återför tillgodohavandet i bokföringen. Om ditt bokföringssystem är Xero makulerar du sedan själv fakturan i Xero när tillgodohavandet har återförts."
     },
     "reversePayment": {
       "permissionDenied": "Åtkomst nekad: att återföra fakturabetalningar kräver behörigheten för fakturabetalning.",
@@ -4013,6 +4033,7 @@
       "clientScopeDenied": "Åtkomst nekad: du har inte tillgång till den här kunden.",
       "withdrawPermissionDenied": "Åtkomst nekad: algapay:withdraw krävs för att dra tillbaka inkasseringen från AlgaPay.",
       "notFound": "Fakturan hittades inte.",
+      "externalRefundReviewRequired": "Hantera återbetalningen som gjordes utanför Alga i AlgaPays granskningskö innan du stämmer av den här fakturan.",
       "notDelegated": "Den här fakturan är inte delegerad till AlgaPay.",
       "loadFailed": "Det gick inte att läsa in AlgaPay-delegeringen.",
       "alreadyWithdrawn": "Fakturan har redan dragits tillbaka från AlgaPay.",

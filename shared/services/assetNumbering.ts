@@ -22,8 +22,9 @@ export function normalizeAssetTag(value: string): string {
 
 /** N-1 writers leave identity metadata absent or stale until tenant activation.
  * Read their physical tag; managed rows have a checked, indexed canonical tag. */
-export function effectiveAssetTagSql(): string {
-  return "(CASE WHEN asset_tag_managed THEN asset_tag_normalized ELSE NULLIF(translate(btrim(asset_tag), 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), '') END)";
+export function effectiveAssetTagSql(alias?: string): string {
+  const prefix = alias ? `${alias}.` : '';
+  return `(CASE WHEN ${prefix}asset_tag_managed THEN ${prefix}asset_tag_normalized ELSE NULLIF(translate(btrim(${prefix}asset_tag), 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), '') END)`;
 }
 
 /** Hold the policy stable until the caller persists its asset. Before explicit
@@ -73,7 +74,13 @@ export async function claimAssetTag(
  * persists the returned identity in this same transaction. */
 export async function prepareAssetIdentity(
   trx: Knex.Transaction,
-  args: { tenant: string; clientId: string | null | undefined; assetTag?: string; reservationId?: string },
+  args: {
+    tenant: string;
+    clientId: string | null | undefined;
+    assetTag?: string;
+    reservationId?: string;
+    authorizeReservation?: (clientId: string) => Promise<void>;
+  },
 ): Promise<{ asset_id: string; asset_tag: string; asset_tag_normalized: string; asset_tag_legacy_exempt: false; asset_tag_managed: boolean }> {
   const managed = await assetTagClaimsRequired(trx, args.tenant);
   const assetId = randomUUID();
@@ -81,8 +88,11 @@ export async function prepareAssetIdentity(
   if (args.reservationId) {
     const reservation = await tenantDb(trx, args.tenant).table('asset_number_reservations')
       .where({ reservation_id: args.reservationId }).forUpdate()
-      .first<{ asset_tag: string }>('asset_tag');
+      .first<{ asset_tag: string; client_id: string | null }>('asset_tag', 'client_id');
     if (!reservation) throw new AssetTagConflictError('Asset number reservation was not found');
+    if (reservation.client_id && reservation.client_id !== args.clientId) {
+      await args.authorizeReservation?.(reservation.client_id);
+    }
     if (normalizeAssetTag(assetTag) && normalizeAssetTag(assetTag) !== normalizeAssetTag(reservation.asset_tag)) {
       throw new AssetTagConflictError('Submitted asset tag does not match the reserved label');
     }

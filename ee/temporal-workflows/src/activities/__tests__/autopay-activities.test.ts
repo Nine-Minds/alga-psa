@@ -18,12 +18,15 @@ vi.mock('@alga-psa/jobs/lib/migrations/tenantHold', async (importOriginal) => ({
   isHeldForTenantImport: heldMock,
 }));
 vi.mock('@ee/lib/payments/AutopayService', () => ({ AutopayService: { create: createServiceMock } }));
-vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
+vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/billing/services/invoiceCollectionOwner')>()),
   resolveInvoiceCollectionOwner: resolveOwnerMock,
-  ownerPermitsDirectAutopay: ({ owner, reason }: { owner: string; reason?: string }) =>
-    owner === 'direct' || (owner === 'none' && reason === 'direct-assumed'),
 }));
 
+import { StripeAutopayPreparationError } from '@ee/lib/payments/stripeAutopayParams';
+import {
+  StripeAccountRefusalError, StripeTenantAccountMismatchError, StripeTenantUnconfiguredError,
+} from '@ee/lib/payments/stripeTenantAccount';
 import { executeAutopayAttempt, finishAutopayWithFallback, listAutopayReconcileWork, prepareInvoiceAutopay, startInvoiceAutopayWorkflow } from '../autopay-activities';
 
 describe('listAutopayReconcileWork', () => {
@@ -31,13 +34,16 @@ describe('listAutopayReconcileWork', () => {
     { invoiceId: 'failed', hasOpenAttempt: true },
     { invoiceId: 'completed', hasOpenAttempt: true },
     { invoiceId: 'running', hasOpenAttempt: true },
+    { invoiceId: 'older-completed', hasOpenAttempt: true, resumeProtectedAttempt: true },
+    { invoiceId: 'ordinary-completed', hasOpenAttempt: true },
     { invoiceId: 'missing', hasOpenAttempt: true },
     { invoiceId: 'cancelled', hasOpenAttempt: true },
     { invoiceId: 'timed-out', hasOpenAttempt: true },
     { invoiceId: 'lost-start', hasOpenAttempt: false },
   ];
-  // Rows each of the three tenant reads returns, and the reads that were made.
+  // Rows each tenant read returns, and the reads that were made.
   let rows: Record<string, Array<{ tenant: string }>>;
+  let protectedRows: Array<{ tenant: string }>;
   let reads: string[];
   let existing: string[];
 
@@ -46,22 +52,27 @@ describe('listAutopayReconcileWork', () => {
     resolveOwnerMock.mockResolvedValue({ owner: 'direct' });
     heldMock.mockResolvedValue(false);
     rows = { payment_provider_configs: [{ tenant: 'tenant-1' }], invoice_autopay_attempts: [] };
+    protectedRows = [];
     reads = [];
     existing = [];
     const knex: any = (table: string) => {
       reads.push(table);
+      // Only the protected-attempt reads alias their root table.
+      const result = () => table.endsWith(' as aa') ? protectedRows : rows[table];
       const query: any = {
         where: () => query,
         whereRaw: () => query,
-        distinct: async () => rows[table],
-        whereIn: (_column: string, ids: string[]) => { existing = ids; return query; },
-        select: async () => existing.map((tenant) => ({ tenant })),
+        whereNotNull: () => query,
+        join: () => query,
+        distinct: () => query,
+        then: (resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(result()).then(resolve, reject),
+        whereIn: (_column: string, ids: string[]) => { existing = ids; return { select: async () => existing.map((tenant) => ({ tenant })) }; },
       };
       return query;
     };
     getConnectionMock.mockResolvedValue(knex);
     createServiceMock.mockReturnValue({ reconcileStripeAchWork: reconcileAchMock, listAutopayReconcileWork: async () => candidates });
-    const statuses: Record<string, string> = { failed: 'FAILED', completed: 'COMPLETED', running: 'RUNNING', cancelled: 'CANCELLED', 'timed-out': 'TIMED_OUT' };
+    const statuses: Record<string, string> = { 'older-completed': 'COMPLETED', 'ordinary-completed': 'COMPLETED', completed: 'COMPLETED', failed: 'FAILED', running: 'RUNNING', cancelled: 'CANCELLED', 'timed-out': 'TIMED_OUT' };
     getTemporalClientMock.mockResolvedValue({
       workflow: {
         start: vi.fn(async () => undefined),
@@ -90,8 +101,22 @@ describe('listAutopayReconcileWork', () => {
 
     await listAutopayReconcileWork();
 
-    expect(reads).toEqual(['payment_provider_configs', 'invoice_autopay_attempts', 'tenants']);
+    expect(reads).toEqual(['payment_provider_configs', 'invoice_autopay_attempts', 'tenants',
+      'invoice_autopay_attempts as aa', 'invoice_autopay_attempts as aa', 'invoice_autopay_attempts as aa']);
     expect(createServiceMock.mock.calls.map(([tenant]) => tenant)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('takes only protected attempts from a tenant with auto-pay off, without ACH work', async () => {
+    rows = { payment_provider_configs: [], invoice_autopay_attempts: [] };
+    protectedRows = [{ tenant: 'disabled' }];
+    createServiceMock.mockImplementation(() => service({ listAutopayReconcileWork: async () => [
+      { invoiceId: 'missing', hasOpenAttempt: true, resumeProtectedAttempt: true }, { invoiceId: 'cancelled', hasOpenAttempt: false },
+    ] }));
+
+    await expect(listAutopayReconcileWork()).resolves.toEqual([
+      { invoiceId: 'missing', hasOpenAttempt: true, resumeProtectedAttempt: true, tenantId: 'disabled' },
+    ]);
+    expect(reconcileAchMock).not.toHaveBeenCalled();
   });
 
   it('does nothing when no tenant qualifies', async () => {
@@ -153,6 +178,7 @@ describe('listAutopayReconcileWork', () => {
   it('restarts only open attempts whose workflow is closed or missing, and retains lost starts', async () => {
     await expect(listAutopayReconcileWork()).resolves.toEqual([
       { invoiceId: 'failed', hasOpenAttempt: true, tenantId: 'tenant-1' },
+      { invoiceId: 'older-completed', hasOpenAttempt: true, resumeProtectedAttempt: true, tenantId: 'tenant-1' },
       { invoiceId: 'missing', hasOpenAttempt: true, tenantId: 'tenant-1' },
       { invoiceId: 'cancelled', hasOpenAttempt: true, tenantId: 'tenant-1' },
       { invoiceId: 'timed-out', hasOpenAttempt: true, tenantId: 'tenant-1' },
@@ -177,15 +203,12 @@ describe('listAutopayReconcileWork', () => {
     await expect(listAutopayReconcileWork()).resolves.toContainEqual({ invoiceId: 'failed', hasOpenAttempt: true, tenantId: 'tenant-1' });
   });
 
-  it('startInvoiceAutopayWorkflow skips AlgaPay-owned, repayment-conflicted and offline invoices', async () => {
+  it.each(['algapay', 'offline', 'none'])('startInvoiceAutopayWorkflow skips owner %s', async (owner) => {
     const startMock = vi.fn(async () => undefined);
     getTemporalClientMock.mockResolvedValue({ workflow: { start: startMock } });
+    resolveOwnerMock.mockResolvedValueOnce({ owner });
 
-    resolveOwnerMock.mockResolvedValueOnce({ owner: 'algapay' });
-    await startInvoiceAutopayWorkflow({ tenantId: 'tenant-1', invoiceId: 'inv-algapay' });
-
-    resolveOwnerMock.mockResolvedValueOnce({ owner: 'offline' });
-    await startInvoiceAutopayWorkflow({ tenantId: 'tenant-1', invoiceId: 'inv-offline' });
+    await startInvoiceAutopayWorkflow({ tenantId: 'tenant-1', invoiceId: 'inv-not-direct' });
 
     resolveOwnerMock.mockResolvedValueOnce({ owner: 'none', reason: 'algapay-collection-conflict' });
     await startInvoiceAutopayWorkflow({ tenantId: 'tenant-1', invoiceId: 'inv-repayment' });
@@ -208,5 +231,34 @@ describe('listAutopayReconcileWork', () => {
         args: [{ tenantId: 'tenant-1', invoiceId: 'inv-direct' }],
       }),
     );
+  });
+});
+
+describe('Stripe refusals and retries', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    heldMock.mockResolvedValue(false);
+    getConnectionMock.mockResolvedValue({});
+  });
+
+  const fail = (error: Error) => {
+    createServiceMock.mockReturnValue({ executeAttempt: async () => { throw error; } });
+    return executeAutopayAttempt({ tenantId: 'tenant-1', invoiceId: 'invoice-1', attemptId: 'attempt-1' }).catch((thrown) => thrown);
+  };
+
+  it.each([
+    ['no tenant connection', new StripeTenantUnconfiguredError()],
+    ['a missing platform account ID', new StripeAccountRefusalError('stripe-payment/platform-identity-unavailable', 'set it')],
+    ['a different account', new StripeTenantAccountMismatchError()],
+    ['a wrapped refusal', new StripeAutopayPreparationError(new StripeTenantUnconfiguredError())],
+  ])('does not retry %s', async (_name, error) => {
+    expect(await fail(error)).toMatchObject({ nonRetryable: true, type: 'AutopayValidationError' });
+  });
+
+  it.each([
+    ['a failed Stripe request', Object.assign(new Error('An error occurred with our connection to Stripe.'), { type: 'StripeConnectionError' })],
+    ['a wrapped failed request', new StripeAutopayPreparationError(new Error('Request aborted'))],
+  ])('retries %s', async (_name, error) => {
+    expect(await fail(error)).toBe(error);
   });
 });
