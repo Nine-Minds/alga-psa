@@ -8,7 +8,7 @@ import { isTicketConversationsProAvailable } from '@alga-psa/licensing';
 import type { QuarantineStatus } from '@alga-psa/shared/services/email/inboundQuarantineConstants';
 import { normalizeRfc822MessageId } from '@alga-psa/shared/services/email/inboundEmailIdentity';
 import { parseStagedMimeIntoEmailDetails } from '@alga-psa/shared/services/email/inboundEmailSourceStager';
-import { importConversationReplyFiles } from '@alga-psa/shared/services/email/processInboundEmailInApp';
+import { importConversationReplyFiles } from '@alga-psa/shared/services/email/processInboundEmailArtifacts';
 import { isConversationReference, isRfc822RoutingId } from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
 import { EmailConversationError } from './errors';
 import type { EmailConversation } from './followUp';
