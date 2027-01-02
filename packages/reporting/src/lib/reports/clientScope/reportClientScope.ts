@@ -49,6 +49,12 @@ export interface ResolveReportClientScopeInput {
   resources?: readonly ReportScopeResource[];
   requestCache?: AuthorizationRequestCache;
   dataResources?: ReportDataResources;
+  /**
+   * Opt in for reports with dedicated billing field-redaction handling (such as profitability via
+   * `resolveProfitabilityFigures`) so a `billing:read` `hide_sensitive_fields` rule without a client
+   * scope template does not mark `scope.narrowed` true. Defaults to `false`.
+   */
+  allowBillingFieldRedaction?: boolean;
 }
 
 const NEUTRAL_ADAPTER = { applyAssignedUsers: (builder: Knex.QueryBuilder) => void builder.whereRaw('1 = 0') };
@@ -137,7 +143,10 @@ export async function resolveReportClientScope(
   const narrowed = !canReadSurveyProjects
     || clientScope.narrowed
     || Boolean(ticketScope?.narrowed)
-    || resourceScopes.some(([resource, scope]) => scope !== null && !(resource === 'billing' && isBillingHideFieldsOnly(scope)));
+    || resourceScopes.some(
+      ([resource, scope]) =>
+        scope !== null && !(input.allowBillingFieldRedaction && resource === 'billing' && isBillingHideFieldsOnly(scope)),
+    );
 
   const applyClient = (builder: Knex.QueryBuilder, table: string, alias: string) => {
     if (!clientScope.narrowed) return;

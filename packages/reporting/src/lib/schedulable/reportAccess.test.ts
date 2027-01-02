@@ -335,4 +335,41 @@ describe('hidden billing fields on the profitability report', () => {
       entitlement: { productCode: 'psa', tier: 'pro' },
     })).toMatchObject(refusal);
   });
+
+  it('only opts profitability into allowBillingFieldRedaction, refusing non-profitability billing schedules', async () => {
+    // Models a billing:read hide_sensitive_fields (templateKey: 'own') rule:
+    // unnarrowed only when allowBillingFieldRedaction is true.
+    resolveReportClientScopeMock.mockImplementation(
+      async (_knex, input: { resources?: string[]; allowBillingFieldRedaction?: boolean }) =>
+        input.resources?.includes('billing') && !input.allowBillingFieldRedaction
+          ? narrowedTo(['client-a'])
+          : unnarrowed(),
+    );
+    figuresMock.mockResolvedValue('cost-hidden');
+
+    for (const reportId of ['deferred-revenue', 'contract-reports'] as const) {
+      expect(await checkScheduledReportAccess(knex, {
+        tenant: TENANT,
+        user: user(),
+        report: findSchedulableReport(reportId)!,
+        entitlement: { productCode: 'psa', tier: 'pro' },
+      })).toMatchObject({ ok: false, reason: 'client_narrowed_user' });
+      expect(resolveReportClientScopeMock).toHaveBeenLastCalledWith(
+        knex,
+        expect.objectContaining({ allowBillingFieldRedaction: false }),
+      );
+    }
+
+    expect(await checkScheduledReportAccess(knex, {
+      tenant: TENANT,
+      user: user(),
+      dataOwnerId: 'user-1',
+      report: findSchedulableReport('profitability')!,
+      entitlement: { productCode: 'psa', tier: 'pro' },
+    })).toEqual({ ok: true });
+    expect(resolveReportClientScopeMock).toHaveBeenLastCalledWith(
+      knex,
+      expect.objectContaining({ allowBillingFieldRedaction: true }),
+    );
+  });
 });

@@ -66,7 +66,14 @@ async function resolveNarrowedResources(
   const narrowed = new Set<ReportScopeResource>();
   // In turn, so the tenant probe is cached before the second resource asks.
   for (const resource of new Set(REPORT_CATALOG.flatMap(reportScopeResources))) {
-    const scope = await resolveReportClientScope(knex, { tenant, user, resources: [resource], requestCache });
+    const scope = await resolveReportClientScope(knex, {
+      tenant,
+      user,
+      resources: [resource],
+      requestCache,
+      // Only drives `isUnrestrictedOnly` catalog visibility, where `profitability` is the sole billing entry.
+      allowBillingFieldRedaction: resource === 'billing',
+    });
     if (scope.narrowed) narrowed.add(resource);
   }
   return narrowed;

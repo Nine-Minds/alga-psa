@@ -157,6 +157,7 @@ export async function checkScheduledReportAccess(
     resources: reportScopeResources(entry),
     requestCache: input.caches?.authorization,
     dataResources: entry.dataResources,
+    allowBillingFieldRedaction: entry.id === 'profitability',
   });
   if (report.perClient) {
     const clientId = input.clientId;

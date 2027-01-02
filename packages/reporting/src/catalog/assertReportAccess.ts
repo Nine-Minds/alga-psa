@@ -123,6 +123,7 @@ export async function assertReportAccess(
       user,
       resources: reportScopeResources(entry),
       dataResources: entry.dataResources,
+      allowBillingFieldRedaction: entry.id === 'profitability',
     });
     if (scope.narrowed) {
       throw new ClientScopeRefusedError({

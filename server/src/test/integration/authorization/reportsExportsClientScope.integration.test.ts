@@ -1147,6 +1147,70 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
     expect(await scheduleAccess('profitability')).toEqual({ ok: true });
   });
 
+  it('keeps billing hide_sensitive_fields (own) narrowed for non-profitability schedules while profitability delegates to resolveProfitabilityFigures', async () => {
+    const redactedReader = await createUser(db, tenant, { user_type: 'internal' });
+    const bundle = await createAuthorizationBundle(db, {
+      tenant,
+      name: `billing-hide-margin-${mark}`,
+      actorUserId: ids.admin,
+    });
+    await upsertBundleRule(db, {
+      tenant,
+      bundleId: bundle.bundleId,
+      revisionId: bundle.revisionId,
+      resourceType: 'billing',
+      action: 'read',
+      templateKey: 'own',
+      constraintKey: 'hide_sensitive_fields',
+      config: { redactedFields: ['margin'] },
+      actorUserId: ids.admin,
+    });
+    await publishBundleRevision(db as any, {
+      tenant,
+      bundleId: bundle.bundleId,
+      revisionId: bundle.revisionId,
+      actorUserId: ids.admin,
+    });
+    await createBundleAssignment(db, {
+      tenant,
+      bundleId: bundle.bundleId,
+      targetType: 'user',
+      targetId: redactedReader,
+      actorUserId: ids.admin,
+    });
+
+    asUser(redactedReader);
+
+    // Non-profitability billing reports (e.g. ar-aging, deferred-revenue) stay narrowed by default.
+    for (const reportId of ['ar-aging', 'deferred-revenue'] as const) {
+      const entry = findReport(reportId)!;
+      const scope = await resolveReportClientScope(db, {
+        tenant,
+        user: ref.user,
+        resources: ['client', 'billing'],
+        dataResources: entry.dataResources,
+      });
+      expect(scope.narrowed).toBe(true);
+    }
+
+    // Scheduled delivery of non-profitability tenant-wide billing reports refuses both owner and recipient.
+    for (const reportId of ['deferred-revenue', 'contract-reports'] as const) {
+      expect(await scheduleAccess(reportId)).toMatchObject({ ok: false, reason: 'client_narrowed_user' });
+      expect(await scheduleAccess(reportId, undefined, ids.unrestricted)).toMatchObject({
+        users: [],
+        refused: [{ id: redactedReader, code: 'client_narrowed_user' }],
+      });
+    }
+
+    // Profitability opts into allowBillingFieldRedaction and delegates to resolveProfitabilityFigures:
+    // margin-hidden owner is admitted, while receiving an unrestricted owner's full file is refused.
+    expect(await scheduleAccess('profitability')).toEqual({ ok: true });
+    expect(await scheduleAccess('profitability', undefined, ids.unrestricted)).toMatchObject({
+      users: [],
+      refused: [{ id: redactedReader, code: 'missing_permission' }],
+    });
+  });
+
   it('guards live Spend totals and charges against billing-only scope', async () => {
     const dates = { periodStart: '2026-01-01', periodEnd: '2026-02-01' };
     asUser(resourceReaders.billing);
