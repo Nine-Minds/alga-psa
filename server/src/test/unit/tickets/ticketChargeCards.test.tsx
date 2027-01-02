@@ -463,6 +463,8 @@ describe('ticket material add form: billing mode, price and ownership', () => {
   it.each([
     { raw: '22,50', submission: 'click' },
     { raw: '22,50', submission: 'keyboard' },
+    { raw: '22.50', submission: 'click' },
+    { raw: '22.50', submission: 'keyboard' },
   ])('submits French add $raw safely by $submission', async ({ raw, submission }) => {
     state.locale = 'fr';
     const user = userEvent.setup();
@@ -1040,6 +1042,8 @@ describe('material edit with the actual currency input', () => {
   it.each([
     { raw: '22,50', submission: 'click' },
     { raw: '22,50', submission: 'keyboard' },
+    { raw: '22.50', submission: 'click' },
+    { raw: '22.50', submission: 'keyboard' },
   ])('submits French edit $raw safely by $submission', async ({ raw, submission }) => {
     state.locale = 'fr';
     const user = userEvent.setup();

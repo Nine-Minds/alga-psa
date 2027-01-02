@@ -35,23 +35,42 @@ export function formatCurrencyValue(value: number, locale: string, currencyCode:
   }).format(value);
 }
 
-/**
- * Parse user input under the given locale's number conventions. Keeps digits,
- * sign, and the locale's decimal separator (normalized to '.'); drops
- * everything else, which covers group separators including the plain-space,
- * NBSP, and narrow-NBSP variants.
- */
+function getLocaleMinus(locale: string): string {
+  return new Intl.NumberFormat(locale).formatToParts(-1)
+    .find((part) => part.type === 'minusSign')?.value ?? '-';
+}
+
+/** Parse a complete locale number; never discard unknown characters or a malformed group. */
 export function parseCurrencyValue(raw: string, locale: string): number {
-  const { decimal } = getNumberSeparators(locale);
-  let normalized = '';
-  for (const ch of raw) {
-    if ((ch >= '0' && ch <= '9') || ch === '-') {
-      normalized += ch;
-    } else if (ch === decimal) {
-      normalized += '.';
-    }
+  const { group, decimal } = getNumberSeparators(locale);
+  const text = raw.trim();
+  // A dot is an unambiguous decimal alternative only when it is not the locale's group separator.
+  const separator = decimal !== '.' && group !== '.' && !text.includes(decimal) ? '.' : decimal;
+  const parts = text.split(separator);
+  if (parts.length > 2 || (parts[1] !== undefined && !/^\d*$/.test(parts[1]))) return NaN;
+  let integer = parts[0];
+  const localeMinus = getLocaleMinus(locale);
+  const minus = integer.startsWith('-') ? '-' : integer.startsWith(localeMinus) ? localeMinus : '';
+  const negative = minus !== '';
+  if (negative) integer = integer.slice(minus.length);
+  const whitespaceGroup = /^[\s\u00a0\u202f]$/.test(group);
+  if (whitespaceGroup) integer = integer.replace(/[ \u00a0\u202f]/g, group);
+  const groups = integer.split(group);
+  if (groups.length > 1) {
+    // Intl also supports asymmetric grouping, e.g. 12,34,567 under en-IN.
+    const sizes = new Intl.NumberFormat(locale).formatToParts(1234567890123)
+      .filter((part) => part.type === 'integer').map((part) => part.value.length);
+    const primary = sizes[sizes.length - 1];
+    const secondary = sizes[sizes.length - 2] ?? primary;
+    if (!groups.every((chunk) => /^\d+$/.test(chunk))
+      || groups[groups.length - 1].length !== primary
+      || groups[0].length > secondary
+      || groups.slice(1, -1).some((chunk) => chunk.length !== secondary)) return NaN;
+    integer = groups.join('');
   }
-  return parseFloat(normalized);
+  if (!/^\d*$/.test(integer) || !(integer || parts[1])) return NaN;
+  const numeric = Number(`${negative ? '-' : ''}${integer || '0'}${parts.length === 2 ? `.${parts[1]}` : ''}`);
+  return Number.isFinite(numeric) ? numeric : NaN;
 }
 
 /**
@@ -71,6 +90,7 @@ export function CurrencyInput({
 }: CurrencyInputProps) {
   const i18n = useOptionalI18n();
   const locale = i18n?.locale ?? LOCALE_CONFIG.defaultLocale;
+  const localeMinus = getLocaleMinus(locale);
   const { symbol, currencyCode: tenantCurrency } = useCurrencyFormat();
   const currencyCode = currencyOverride || tenantCurrency;
   const { text, edit, commit } = useNumberText({
@@ -79,7 +99,12 @@ export function CurrencyInput({
     parse: (raw) => parseCurrencyValue(raw, locale),
     // Some screens store every currency in hundredths: show ¥12.50 as it is, not as ¥13.
     format: (amount) => formatCurrencyValue(amount, locale, currencyCode, 2),
-    sanitize: min !== undefined && min >= 0 ? (raw) => raw.replace(/-/g, '') : undefined,
+    sanitize: min !== undefined && min >= 0
+      ? (raw) => {
+          const stripped = raw.replace(/-/g, '');
+          return localeMinus !== '-' ? stripped.split(localeMinus).join('') : stripped;
+        }
+      : undefined,
     min,
     max,
   });
