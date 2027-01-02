@@ -695,7 +695,7 @@ export const markRenewalQueueItemRenewing = withAuth(async (
     const actorUserId = resolveActorUserId(user);
     const normalizedNote = normalizeActionNote(note);
 
-    return knex.transaction(async (trx) => {
+    return await knex.transaction(async (trx) => {
       await lockTenantBilling(trx, tenant);
       const db = tenantDb(trx, tenant);
       const row = await db.table('client_contracts')
@@ -775,7 +775,7 @@ export const markRenewalQueueItemNonRenewing = withAuth(async (
     const actorUserId = resolveActorUserId(user);
     const normalizedNote = normalizeActionNote(note);
 
-    return knex.transaction(async (trx) => {
+    return await knex.transaction(async (trx) => {
       await lockTenantBilling(trx, tenant);
       const db = tenantDb(trx, tenant);
       const row = await db.table('client_contracts')

@@ -1253,11 +1253,14 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     }
   };
 
-  const handleBillingConfigSave = useCallback(async (updatedBillingConfig: Partial<IClient>) => {
+  const handleBillingConfigSave = useCallback(async (
+    updatedBillingConfig: Partial<IClient>,
+    options?: Parameters<typeof updateClient>[2],
+  ) => {
     try {
-      const updatedClient = await updateClient(client.client_id, updatedBillingConfig);
+      const updatedClient = await updateClient(client.client_id, updatedBillingConfig, options);
       if (isClientActionError(updatedClient)) {
-        throw new Error(getErrorMessage(updatedClient));
+        throw updatedClient;
       }
 
       setEditedClient(prevClient => {

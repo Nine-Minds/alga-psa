@@ -122,7 +122,11 @@ function pickColumns(row: Row | undefined, columns: string[]): Row | undefined {
   const picked: Row = {};
   for (const column of columns) {
     const [source, alias] = column.split(/\s+as\s+/i);
-    picked[alias ?? stripPrefix(source)] = row[stripPrefix(source)];
+    if (stripPrefix(source) === '*') {
+      Object.assign(picked, row);
+    } else {
+      picked[alias ?? stripPrefix(source)] = row[stripPrefix(source)];
+    }
   }
   return picked;
 }
@@ -584,7 +588,7 @@ describe('runAuthorizationBundleSimulationAction', () => {
       ok: false,
       error: expect.objectContaining({
         code: 'unsupported_simulation_action',
-        message: expect.stringContaining('supports only Read, Create, Update, Delete and Approve checks'),
+        message: expect.stringContaining('unavailable for the selected simulator resource'),
       }),
     });
   });

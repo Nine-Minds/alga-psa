@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import type { AccountingExternalChange } from '@alga-psa/types';
+import type { AccountingExportAdapter, AccountingExternalChange } from '@alga-psa/types';
 import type { AdjustmentSyncPlan, AdjustmentSyncScope } from './accountingSync.types';
 import type {
   AdjustmentAccountingConnections,
@@ -56,8 +56,31 @@ export async function planAdjustmentSync(scope: AdjustmentSyncScope, schedule = 
 export async function filterAdjustmentEchoes(
   scope: AdjustmentSyncScope,
   changes: AccountingExternalChange[],
+  adapter?: AccountingExportAdapter,
 ) {
   if (!isEnterpriseBuild() || changes.length === 0) return changes;
   const { filterConfirmedAdjustmentEchoes } = await loadAdjustmentModule();
-  return filterConfirmedAdjustmentEchoes(scope, changes);
+  return filterConfirmedAdjustmentEchoes(scope, changes, adapter);
+}
+
+export async function reconcileAdjustmentSync(scope: AdjustmentSyncScope, adapter: AccountingExportAdapter) {
+  if (!isEnterpriseBuild()) return;
+  const { reconcileAdjustmentDelivery } = await loadAdjustmentModule();
+  await reconcileAdjustmentDelivery(scope, adapter);
+}
+
+/** Why a provider invoice void has to wait for drawn credit to be returned there first. */
+export async function findAdjustmentVoidHold(scope: AdjustmentSyncScope, invoiceId: string): Promise<string | undefined> {
+  if (!isEnterpriseBuild()) return;
+  const { findAdjustmentInvoiceVoidHold } = await loadAdjustmentModule();
+  return findAdjustmentInvoiceVoidHold(scope, invoiceId);
+}
+
+/** Whether AlgaPay credit drawn on the invoice is, or may be, recorded in accounting and not returned there. */
+export async function hasAdjustmentCreditInAccounting(
+  trx: Knex.Transaction, tenant: string, invoiceId: string,
+): Promise<boolean> {
+  if (!isEnterpriseBuild()) return false;
+  const adjustments = await loadAdjustmentModule();
+  return adjustments.hasAdjustmentCreditInAccounting(trx, tenant, invoiceId);
 }

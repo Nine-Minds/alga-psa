@@ -23,7 +23,7 @@ import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import type { IClient, IContact, IQuote, IQuoteDocumentTemplate, IQuoteListItem, QuoteConversionPreview, QuoteStatus } from '@alga-psa/types';
+import type { IClient, IContact, IQuote, IQuoteDocumentTemplate, IQuoteListItem, QuoteStatus } from '@alga-psa/types';
 import { isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { getDefaultBillingSettings } from '@alga-psa/billing/actions/billingSettingsActions';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
@@ -31,16 +31,18 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { getClientByIdForBilling } from '../../../actions/billingClientsActions';
 import { useBillingClient } from '../../../hooks/useBillingClient';
 import { getActiveClientLocationsForBilling, type BillingLocationSummary } from '../../../actions/billingClientLocationActions';
+import type { ProjectedConversionPreview } from './projectedConversionPreview';
 import { QuoteDecisionLine } from './QuoteDecisionLine';
 import { QuoteExternalSourceLine } from './QuoteExternalSourceLine';
 import { getSalesOrderForQuote, type SalesOrderQuoteLink } from '@alga-psa/inventory/actions/salesOrderLinkActions';
-import { addQuoteItem, approveQuote, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuote, createQuoteFromTemplate, createQuoteRevision, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, getQuoteLineImages, listQuotes, markQuoteAccepted, removeQuoteItem, reorderQuoteItems, requestQuoteApprovalChanges, resendQuote, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote, updateQuoteItem } from '../../../actions/quoteActions';
+import { addQuoteItem, approveQuote, cancelQuote, createQuoteForOpportunity, createQuoteFromTemplateForOpportunity, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuote, createQuoteFromTemplate, createQuoteRevision, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, getQuoteLineImages, listQuotes, markQuoteAccepted, reorderQuoteItems, requestQuoteApprovalChanges, resendQuote, saveQuoteWithItems, sendQuote, sendQuoteReminder, submitQuoteForApproval } from '../../../actions/quoteActions';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
 import { getContactsForPicker } from '@alga-psa/user-composition/actions/contactQueryActions';
 import QuoteLineItemsEditor from './QuoteLineItemsEditor';
 import { QuoteTaxUnresolvedNote } from './QuoteTaxUnresolvedNote';
 import { QuoteTaxAreaNotice } from './QuoteTaxAreaNotice';
 import { useQuoteDraftTax } from './useQuoteDraftTax';
+import { buildQuoteHeaderPayload, buildQuoteSaveItems, hasTermsContent, quoteDraftFingerprint, savedQuoteTotals, savedRowTaxById, type QuoteEditorDraft } from './quoteSavedFigures';
 import { getTaxRegions } from '../../../actions/taxSettingsActions';
 import {
   pickDefaultLocation,
@@ -54,12 +56,12 @@ import QuoteSoleApproverNotice from './QuoteSoleApproverNotice';
 import QuoteStatusBadge from './QuoteStatusBadge';
 import { quoteBillingMethodLabel } from './quoteBillingMethodLabel';
 import { warnAboutImagesLeftOut } from './quoteImagesLeftOut';
-import { buildDraftLocalId, calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, createDraftQuoteItemFromQuoteItem, draftBaseItemId, formatDraftQuoteMoney, type DraftQuoteItem } from './quoteLineItemDraft';
+import { buildQuoteItemWritePayload, calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, createDraftQuoteItemFromQuoteItem, createDraftQuoteItemsFromTemplate, detachTemplateRows, draftBaseItemId, formatDraftQuoteMoney, resolveDraftHiddenTotals, templateLineReference, type DraftQuoteItem } from './quoteLineItemDraft';
 import { QuoteTermsContent, TextEditor } from '@alga-psa/ui/editor';
 import type { PartialBlock } from '@blocknote/core';
 import { flattenBlockContentToPlainText } from '@alga-psa/formatting/blocknoteUtils';
 import { getQuoteValidityDays } from '../../../constants/billing';
-import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
+import { isPendingOptional, isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
 import { normalizeCatalogDescription } from '../../../lib/quoteItemCatalogDescription';
 
 // Cadence key -> the `quoteForm.sidebar.cadence.*` leaf. Unknown cadences fall
@@ -158,9 +160,6 @@ const seedTermsBlocks = (block: unknown, text?: string | null): PartialBlock[] =
   return termsBlocksFromLegacyText(text);
 };
 
-const hasTermsContent = (blocks: PartialBlock[]): boolean =>
-  flattenBlockContentToPlainText(blocks).trim().length > 0;
-
 const toDateInputValue = (value?: string | Date | null): string => {
   if (!value) return '';
   if (value instanceof Date) return value.toISOString().slice(0, 10);
@@ -193,45 +192,6 @@ const formatRelativeMinutes = (
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
-
-/**
- * Fields every persisted item write shares — the per-item create/update calls
- * and the create-from-template item override. `appliesToItemId` is resolved by
- * the caller, which owns the local-id → persisted-id mapping.
- */
-const buildQuoteItemWritePayload = (item: DraftQuoteItem, appliesToItemId: string | null) => ({
-  description: item.description,
-  quantity: item.quantity,
-  unit_price: item.unit_price,
-  needs_price: item.needs_price,
-  unit_of_measure: item.unit_of_measure ?? null,
-  unit_code: item.unit_code ?? null,
-  phase: item.phase ?? null,
-  is_optional: item.is_optional,
-  is_selected: item.is_selected,
-  is_recurring: item.is_recurring,
-  billing_frequency: item.billing_frequency ?? null,
-  billing_method: item.billing_method ?? null,
-  is_discount: item.is_discount ?? false,
-  discount_type: item.discount_type ?? null,
-  discount_percentage: item.discount_percentage ?? null,
-  applies_to_item_id: appliesToItemId,
-  applies_to_service_id: item.applies_to_service_id ?? null,
-  // Sent as-is: an omitted value lets the server derive the treatment
-  // from the service's tax configuration instead of forcing `true`.
-  is_taxable: item.is_taxable,
-  tax_region: item.tax_region ?? null,
-  tax_rate: item.tax_rate ?? null,
-  location_id: item.location_id ?? null,
-  cost: item.cost ?? null,
-  cost_currency: item.cost_currency ?? null,
-  // Explicit product-description write: only for lines the user edited or
-  // refreshed. Leaving the key out always means "no change".
-  ...(item.catalog_description_dirty
-    ? { catalog_description: normalizeCatalogDescription(item.catalog_description) }
-    : {}),
-  image_choice: item.image_choice,
-});
 
 /**
  * Where the currently displayed quote currency came from. This is transient
@@ -326,6 +286,11 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
   // Workflow state — sourced from the persisted quote for status-based actions
   const [quote, setQuote] = useState<IQuote | null>(null);
+  // The form as last loaded or saved; differing from it means unsaved changes.
+  const [savedDraft, setSavedDraft] = useState<QuoteEditorDraft | null>(null);
+  // Lines whose location the user chose since then. The ids alone cannot tell a
+  // picked default location from the one the editor fills in by itself.
+  const [pickedLocationLineIds, setPickedLocationLineIds] = useState<ReadonlySet<string>>(new Set());
   const newRecordCrumb = isTemplate
     ? t('quoteForm.breadcrumb.newQuoteTemplate', { defaultValue: 'New quote template' })
     : t('quoteForm.breadcrumb.newQuote', { defaultValue: 'New quote' });
@@ -350,7 +315,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   const [sendMessage, setSendMessage] = useState('');
   const [approvalDialogMode, setApprovalDialogMode] = useState<'approve' | 'changes' | null>(null);
   const [approvalComment, setApprovalComment] = useState('');
-  const [conversionPreview, setConversionPreview] = useState<QuoteConversionPreview | null>(null);
+  const [conversionPreview, setConversionPreview] = useState<ProjectedConversionPreview | null>(null);
   const [isConversionDialogOpen, setIsConversionDialogOpen] = useState(false);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [convertedSo, setConvertedSo] = useState<SalesOrderQuoteLink | null>(null);
@@ -494,6 +459,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
     const afterClientSwitch = pendingClientSwitchRef.current;
     pendingClientSwitchRef.current = false;
+    // Picks made among the previous client's sites no longer describe anything.
+    if (afterClientSwitch) setPickedLocationLineIds(new Set());
     const ownedLocationIds = new Set(clientLocations.map((location) => location.location_id));
     const isForeign = (locationId?: string | null): boolean =>
       afterClientSwitch && Boolean(locationId) && !ownedLocationIds.has(locationId as string);
@@ -570,10 +537,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           );
         }
 
-        setQuote(quote);
-        setIsTemplate(quote.is_template === true);
-        setDocumentTemplateId(quote.template_id || '');
-        setForm({
+        const loadedForm: QuoteFormState = {
           client_id: quote.client_id || '',
           contact_id: quote.contact_id || '',
           // A quote has no column recording its source business template, so in
@@ -590,13 +554,27 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           client_notes: quote.client_notes || '',
           terms_and_conditions: quote.terms_and_conditions || '',
           currency_code: quote.currency_code || tenantCurrency,
+        };
+        const loadedTerms = seedTermsBlocks(quote.terms_and_conditions_block, quote.terms_and_conditions);
+        const loadedItems = (quote.quote_items || []).map(createDraftQuoteItemFromQuoteItem);
+        setQuote(quote);
+        setIsTemplate(quote.is_template === true);
+        setDocumentTemplateId(quote.template_id || '');
+        setForm(loadedForm);
+        setPickedLocationLineIds(new Set());
+        setSavedDraft({
+          form: loadedForm,
+          termsBlock: loadedTerms,
+          items: loadedItems,
+          documentTemplateId: quote.template_id || '',
+          isTemplate: quote.is_template === true,
         });
         // Edit mode never re-defaults: the persisted currency is authoritative
         // and is labeled as saved (on the quote or on the template).
         setCurrencySource(quote.is_template === true ? 'saved_template' : 'saved');
-        setTermsBlock(seedTermsBlocks(quote.terms_and_conditions_block, quote.terms_and_conditions));
+        setTermsBlock(loadedTerms);
         setTermsEditorKey((key) => key + 1);
-        setLineItems((quote.quote_items || []).map(createDraftQuoteItemFromQuoteItem));
+        setLineItems(loadedItems);
         setPersistedQuoteItemIds((quote.quote_items || []).map((item) => item.quote_item_id));
         setLastSavedAt(quote.updated_at || quote.created_at || null);
       } else {
@@ -628,6 +606,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           valid_until: validUntil.toISOString().slice(0, 10),
         });
         setCurrencySource(initialClient ? 'client' : 'tenant');
+        setSavedDraft(null);
+        setPickedLocationLineIds(new Set());
         setTermsBlock(termsBlocksFromLegacyText(''));
         setLineItems([]);
         setPersistedQuoteItemIds([]);
@@ -664,43 +644,6 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
     return contacts.filter((contact) => contact.client_id === form.client_id);
   }, [contacts, form.client_id]);
-
-  // Tax and totals come from the server's tax engine (caps, brackets, composite
-  // rates, unresolved regions), debounced on every line-item change. The browser
-  // computes no tax: while a request is in flight the last engine result stays
-  // on screen (dimmed), and before the first one arrives a placeholder shows.
-  const draftTax = useQuoteDraftTax({
-    items: lineItems,
-    clientId: form.client_id || null,
-    quoteId: isEditMode ? quoteId : null,
-    quoteDate: form.quote_date || null,
-    currencyCode: form.currency_code || null,
-    enabled: !isLoading,
-  });
-  // A failed engine call leaves the previous result in the hook. The screen must
-  // not read it: every engine-backed figure (totals, optional total, per-row tax
-  // for badges and the totals note) derives from this one usable result.
-  const draftTaxFailed = Boolean(draftTax.error);
-  const usableDraftTax = draftTax.result && !draftTaxFailed ? draftTax.result : null;
-  const draftTotals = usableDraftTax?.totals ?? null;
-  const draftRowTaxById = usableDraftTax?.rows ?? null;
-
-  // Derived: recurring per-month figure after the shared discount allocation,
-  // expressed in the quote's minor currency units. Used for the sidebar "$X
-  // recurring / month" hint. Discounts aimed at monthly recurring services
-  // reduce the figure; mixed billing frequencies reduce only their own
-  // monthly rows through the allocation.
-  const recurringMonthlySubtotal = useMemo(
-    () => calculateDraftMonthlyRecurringNet(lineItems),
-    [lineItems],
-  );
-
-  // Per-cadence required nets and optional add-on totals, so the editor
-  // summary shows the same cadence bands the grouped PDF renders.
-  const cadenceSummary = useMemo(
-    () => calculateDraftCadenceSummary(lineItems),
-    [lineItems],
-  );
 
   const { client: selectedClient, prime: primeSelectedClient } = useBillingClient(form.client_id || null);
 
@@ -739,10 +682,6 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         return t('quoteForm.essentials.currencySource.tenant', { defaultValue: 'Tenant default' });
     }
   }, [currencySource, selectedClient, selectedSourceTemplate, t]);
-
-  const lineItemCount = lineItems.filter((i) => !i.is_discount).length;
-  const hasRecurring = lineItems.some((i) => i.is_recurring && !i.is_discount);
-  const hasOneTime = lineItems.some((i) => !i.is_recurring && !i.is_discount);
 
   const handleChange = (field: keyof QuoteFormState, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -785,6 +724,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         // visible) must not leave a dangling id: clear it so submit falls back
         // to a plain createQuote and the user still gets a blank quote.
         handleChange('source_template_id', '');
+        setLineItems(detachTemplateRows);
         return;
       }
 
@@ -813,42 +753,19 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setTermsEditorKey((key) => key + 1);
 
       if (template.quote_items?.length) {
-        // Fresh local ids, because these drafts are new rows. An item-targeted
-        // discount must follow its base row onto the new id: the drafts are
-        // submitted as the create-from-template item override, so a target
-        // left pointing at the template's row id would dangle.
-        const localIdByTemplateItemId = new Map<string, string>(
-          template.quote_items.map((item) => [item.quote_item_id, buildDraftLocalId()]),
-        );
-        setLineItems(template.quote_items.map((item) => ({
-          ...createDraftQuoteItemFromQuoteItem(item),
-          local_id: localIdByTemplateItemId.get(item.quote_item_id) ?? buildDraftLocalId(),
-          quote_item_id: undefined,
-          // These drafts replace the template's rows on create, so the server
-          // would recapture the live catalog text. A template line the author
-          // edited must keep that wording: send it as an explicit write (the
-          // server re-derives the flag). Unedited lines keep recapturing.
-          catalog_description_dirty: Boolean(item.catalog_description_edited && item.service_id),
-          // A new line follows its product, so only the choice to show no picture is passed on.
-          image_choice: item.image_hidden ? 'none' as const : undefined,
-          // An unmatched target keeps its original id so the discount stays
-          // item-scoped (resolving to zero) rather than widening to the quote.
-          applies_to_item_id: item.applies_to_item_id
-            ? (localIdByTemplateItemId.get(item.applies_to_item_id) ?? item.applies_to_item_id)
-            : null,
-          // Templates may originate from a different client — drop the
-          // template's location_id so the primary-location auto-assign
-          // effect can pick the correct one for the new client.
-          location_id: null,
-        })));
+        setLineItems(createDraftQuoteItemsFromTemplate(template.quote_items));
+      } else {
+        setLineItems(detachTemplateRows);
       }
     } catch (err) {
       console.error('Failed to load template:', err);
       handleChange('source_template_id', '');
+      setLineItems(detachTemplateRows);
     }
   };
 
   const handleSubmit = async () => {
+    if (isSaveHeld) return;
     setError(null);
 
     const unresolvedPrice = lineItems.find((item) => !item.is_discount && item.needs_price === true);
@@ -877,48 +794,41 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     try {
       setIsSaving(true);
 
-      const payload = {
-        client_id: form.client_id || null,
-        contact_id: form.contact_id || null,
-        title: form.title,
-        description: form.description || null,
-        quote_date: form.quote_date || null,
-        valid_until: form.valid_until || null,
-        po_number: form.po_number || null,
-        recurring_section_title: form.recurring_section_title.trim() || null,
-        onetime_section_title: form.onetime_section_title.trim() || null,
-        client_notes: form.client_notes || null,
-        terms_and_conditions: form.terms_and_conditions || null,
-        terms_and_conditions_block: hasTermsContent(termsBlock) ? termsBlock : null,
-        subtotal: 0,
-        discount_total: 0,
-        tax: 0,
-        total_amount: 0,
-        currency_code: form.currency_code,
-        opportunity_id: initialContext?.opportunityId ?? quote?.opportunity_id ?? null,
-        is_template: isTemplate,
-        template_id: documentTemplateId || null,
-      };
+      const submitted: QuoteEditorDraft = { form, termsBlock, items: lineItems, documentTemplateId, isTemplate };
+      const payload = buildQuoteHeaderPayload(submitted);
 
       let result: IQuote | { permissionError: string } | null;
 
       if (isEditMode && quoteId) {
-        result = await updateQuote(quoteId, payload as Partial<IQuote>);
+        // Header and lines go together: a client change is only valid with the
+        // re-sited lines, and a failed save must leave the quote as it was.
+        const keptItemIds = new Set(lineItems.map((item) => item.quote_item_id));
+        result = await saveQuoteWithItems(quoteId, {
+          quote: payload as Partial<IQuote>,
+          items: buildQuoteSaveItems(lineItems),
+          removed_item_ids: persistedQuoteItemIds.filter((itemId) => !keptItemIds.has(itemId)),
+        });
       } else if (form.source_template_id) {
         // Send the editor's current drafts as the item override so pre-save
         // edits — above all the per-item location choices — are what gets
         // created, instead of the template's own rows (whose locations may
         // belong to an entirely different client).
-        result = await createQuoteFromTemplate(form.source_template_id, {
+        const templateInput = {
           ...payload,
           items: lineItems.map((item) => ({
             ...buildQuoteItemWritePayload(item, item.applies_to_item_id ?? null),
+            ...templateLineReference(item),
             service_id: item.service_id ?? null,
             local_id: item.local_id,
           })),
-        } as any);
+        } as any;
+        result = initialContext?.opportunityId
+          ? await createQuoteFromTemplateForOpportunity(initialContext.opportunityId, form.source_template_id, templateInput)
+          : await createQuoteFromTemplate(form.source_template_id, templateInput);
       } else {
-        result = await createQuote(payload as any);
+        result = initialContext?.opportunityId
+          ? await createQuoteForOpportunity(initialContext.opportunityId, payload as any)
+          : await createQuote(payload as any);
       }
 
       if (!result || isReturnedActionError(result)) {
@@ -929,34 +839,16 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         );
       }
 
-      // When creating from a template, the server already created all line items.
-      // Skip client-side item persistence to avoid duplicates.
-      const createdFromTemplate = !isEditMode && Boolean(form.source_template_id);
+      // An edit save and a create-from-template both write the lines on the
+      // server. Skip client-side item persistence to avoid duplicates.
+      const linesSavedByServer = isEditMode || Boolean(form.source_template_id);
 
-      // The client changed: every saved line not reported as kept is resolved
-      // again, from the location it now has, so its old area must not be written
-      // back. Kept in state too: a retry after a failed line write is no longer a
-      // client change and would otherwise send the old area as the user's own.
-      let draftLines = lineItems;
-      const areaChanges = isEditMode ? (result as IQuote).tax_area_changes : undefined;
-      if (areaChanges) {
-        const kept = new Set(areaChanges.kept.map((line) => line.quote_item_id));
-        draftLines = lineItems.map((item) => item.quote_item_id && !kept.has(item.quote_item_id)
-          ? { ...item, tax_region: null }
-          : item);
-        setLineItems(draftLines);
-      }
-
-      let nextLineItems = createdFromTemplate
+      let nextLineItems = linesSavedByServer
         ? (result.quote_items || []).map(createDraftQuoteItemFromQuoteItem)
-        : draftLines;
+        : lineItems;
 
-      if (!createdFromTemplate) {
-        const quoteItemIdMap = new Map<string, string>(
-          draftLines
-            .filter((item) => Boolean(item.quote_item_id))
-            .map((item) => [item.local_id, item.quote_item_id as string])
-        );
+      if (!linesSavedByServer) {
+        const quoteItemIdMap = new Map<string, string>();
 
         const persistItem = async (item: DraftQuoteItem) => {
           const sharedPayload = buildQuoteItemWritePayload(
@@ -964,24 +856,12 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             item.applies_to_item_id ? (quoteItemIdMap.get(item.applies_to_item_id) ?? item.applies_to_item_id) : null,
           );
 
-          if (item.quote_item_id) {
-            const updatedItem = await updateQuoteItem(item.quote_item_id, sharedPayload);
-            if (isReturnedActionError(updatedItem)) {
-              throw new Error(getErrorMessage(updatedItem));
-            }
-
-            nextLineItems = nextLineItems.map((draftItem) => draftItem.local_id === item.local_id ? {
-              ...draftItem,
-              ...createDraftQuoteItemFromQuoteItem(updatedItem),
-            } : draftItem);
-            quoteItemIdMap.set(item.local_id, updatedItem.quote_item_id);
-            return;
-          }
-
           const createdItem = await addQuoteItem({
             quote_id: result.quote_id,
             service_id: item.service_id ?? null,
             ...sharedPayload,
+            // Only template rows can hide a price, and a plain create has none.
+            unit_price: item.unit_price!,
           });
 
           if (isReturnedActionError(createdItem)) {
@@ -1002,8 +882,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           quoteItemIdMap.set(item.local_id, createdItem.quote_item_id);
         };
 
-        const nonDiscountItems = draftLines.filter((item) => !item.is_discount);
-        const discountItems = draftLines.filter((item) => item.is_discount);
+        const nonDiscountItems = lineItems.filter((item) => !item.is_discount);
+        const discountItems = lineItems.filter((item) => item.is_discount);
 
         for (const item of nonDiscountItems) {
           await persistItem(item);
@@ -1017,17 +897,6 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           .map((item) => item.quote_item_id)
           .filter((value): value is string => Boolean(value));
 
-        const removedQuoteItemIds = persistedQuoteItemIds.filter((itemId) => !currentQuoteItemIds.includes(itemId));
-        for (const removedQuoteItemId of removedQuoteItemIds) {
-          const removalResult = await removeQuoteItem(removedQuoteItemId);
-          if (isReturnedActionError(removalResult)) {
-            throw new Error(getErrorMessage(removalResult));
-          }
-          if (typeof removalResult !== 'boolean') {
-            throw new Error(t('quoteForm.errors.removeItem', { defaultValue: 'Failed to remove quote item' }));
-          }
-        }
-
         if (currentQuoteItemIds.length > 0) {
           const reorderedItems = await reorderQuoteItems(result.quote_id, currentQuoteItemIds);
           if (isReturnedActionError(reorderedItems)) {
@@ -1040,8 +909,15 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setLineItems(nextLineItems);
       setPersistedQuoteItemIds(nextLineItems.map((item) => item.quote_item_id).filter((value): value is string => Boolean(value)));
       setLastSavedAt(new Date().toISOString());
+      if (isEditMode) {
+        // The save recalculated the quote: take its figures from what was stored.
+        const stored = result;
+        setQuote((current) => ({ ...current, ...stored }));
+        setSavedDraft({ ...submitted, items: nextLineItems });
+        setPickedLocationLineIds(new Set());
+      }
 
-      onSaved(result.quote_id);
+      onSaved(isEditMode && quoteId ? quoteId : result.quote_id);
     } catch (submitError) {
       console.error('Error saving quote:', submitError);
       setError(
@@ -1084,6 +960,11 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     </>
   ) : null;
 
+  // A workflow action can return the header row alone; the loaded lines still stand.
+  const applyWorkflowQuote = (updated: IQuote) => {
+    setQuote((current) => ({ ...updated, quote_items: updated.quote_items ?? current?.quote_items }));
+  };
+
   const runWorkflowAction = async (
     label: string,
     action: () => Promise<IQuote | { permissionError: string }>,
@@ -1097,7 +978,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       if (isReturnedActionError(result)) {
         throw new Error(getErrorMessage(result));
       }
-      setQuote(result as IQuote);
+      applyWorkflowQuote(result as IQuote);
       if (options?.notifyStatusChanged) {
         // Isolate a parent-refresh failure: the status mutation already
         // succeeded, so a list refetch error must not render as a failed
@@ -1264,7 +1145,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     if (!quote) return;
     const result = await runWorkflowAction(
       t('quoteForm.errorActions.cancelQuote', { defaultValue: 'cancel quote' }),
-      () => updateQuote(quote.quote_id, { status: 'cancelled' }),
+      () => cancelQuote(quote.quote_id),
     );
     if (result) {
       setNotice(t('quoteForm.notices.cancelled', { defaultValue: 'Quote cancelled.' }));
@@ -1394,30 +1275,35 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     try {
       setIsWorking(true);
       setError(null);
-      if (mode === 'contract') {
-        const result = await convertQuoteToContract(quote.quote_id);
-        if (isActionMessageError(result) || isActionPermissionError(result)) throw new Error(getErrorMessage(result));
-        setQuote(result.quote);
+      const { target, result } = mode === 'contract'
+        ? { target: mode, result: await convertQuoteToContract(quote.quote_id) }
+        : mode === 'invoice'
+          ? { target: mode, result: await convertQuoteToInvoice(quote.quote_id) }
+          : { target: mode, result: await convertQuoteToSalesOrder(quote.quote_id) };
+      if (isActionMessageError(result) || isActionPermissionError(result)) throw new Error(getErrorMessage(result));
+
+      if ('converted' in result) {
+        const updatedQuote = await getQuote(quote.quote_id);
+        setQuote(updatedQuote && !isActionPermissionError(updatedQuote) ? updatedQuote : null);
+        setNotice(t('quoteForm.alerts.converted', { defaultValue: 'Quote converted' }));
+      } else if (target === 'contract') {
+        applyWorkflowQuote(result.quote);
         setNotice(
           t('quoteForm.notices.createdDraftContract', {
             defaultValue: 'Created draft contract {{name}}.',
             name: result.contract.contract_name,
           }),
         );
-      } else if (mode === 'invoice') {
-        const result = await convertQuoteToInvoice(quote.quote_id);
-        if (isActionMessageError(result) || isActionPermissionError(result)) throw new Error(getErrorMessage(result));
-        setQuote(result.quote);
+      } else if (target === 'invoice') {
+        applyWorkflowQuote(result.quote);
         const message = t('quoteForm.notices.createdDraftInvoice', {
           defaultValue: 'Created draft invoice {{name}}.',
           name: result.invoice.invoice_number,
         });
         setNotice(message);
         toast.success(message);
-      } else if (mode === 'sales_order') {
-        const result = await convertQuoteToSalesOrder(quote.quote_id);
-        if (isActionMessageError(result) || isActionPermissionError(result)) throw new Error(getErrorMessage(result));
-        setQuote(result.quote);
+      } else {
+        applyWorkflowQuote(result.quote);
         setConvertedSo({ so_id: result.so_id, so_number: result.so_number, status: 'draft' });
         setNotice(
           t('quoteDetail.notices.createdSalesOrder', {
@@ -1439,10 +1325,99 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     }
   };
 
-  const formatCurrency = (minorUnits: number) =>
-    formatLocalizedCurrency((minorUnits || 0) / 100, form.currency_code || 'USD');
+  const hiddenAmountLabel = t('quoteForm.sidebar.hidden', { defaultValue: 'Hidden' });
+
+  // A missing amount is one the user cannot read; only a real number is money.
+  const formatCurrency = (minorUnits: number | null | undefined) =>
+    minorUnits == null
+      ? hiddenAmountLabel
+      : formatLocalizedCurrency(minorUnits / 100, form.currency_code || 'USD');
 
   const isReadOnly = isEditMode && !isTemplate && quoteStatus !== 'draft';
+
+  const defaultLocationId = locationsReady
+    ? (pickDefaultLocation(clientLocations)?.location_id ?? null)
+    : null;
+  const hasUnsavedChanges = useMemo(
+    () => savedDraft !== null
+      && (lineItems.some((item) => pickedLocationLineIds.has(item.local_id))
+        || quoteDraftFingerprint({ form, termsBlock, items: lineItems, documentTemplateId, isTemplate }, defaultLocationId)
+          !== quoteDraftFingerprint(savedDraft, defaultLocationId)),
+    [savedDraft, form, termsBlock, lineItems, pickedLocationLineIds, documentTemplateId, isTemplate, defaultLocationId],
+  );
+  // The saved quote's figures stand while it is locked or unchanged. A changed
+  // draft, a new quote and a template show the calculated preview instead.
+  const storedQuote = isEditMode && !isTemplate ? quote : null;
+  const showsSavedFigures = storedQuote !== null && (isReadOnly || !hasUnsavedChanges);
+
+  // A locked quote shows its saved lines; unsaved edits are kept, not displayed.
+  const savedItems = useMemo(
+    () => (isReadOnly && hasUnsavedChanges ? quote?.quote_items?.map(createDraftQuoteItemFromQuoteItem) : undefined),
+    [isReadOnly, hasUnsavedChanges, quote],
+  );
+  const displayedItems = savedItems ?? lineItems;
+  const lineItemCount = displayedItems.filter((i) => !i.is_discount).length;
+  const hasRecurring = displayedItems.some((i) => i.is_recurring && !i.is_discount);
+  const hasOneTime = displayedItems.some((i) => !i.is_recurring && !i.is_discount);
+
+  // Calculated tax and totals come from the server's tax engine (caps, brackets,
+  // composite rates, unresolved regions), debounced on every change. The browser
+  // computes no tax. Beside saved figures it is only asked for what is not saved:
+  // the "if selected" amount of optional lines.
+  const calculatedForm = savedItems && savedDraft ? savedDraft.form : form;
+  const draftTax = useQuoteDraftTax({
+    items: displayedItems,
+    clientId: calculatedForm.client_id || null,
+    quoteId: isEditMode ? quoteId : null,
+    quoteDate: calculatedForm.quote_date || null,
+    currencyCode: calculatedForm.currency_code || null,
+    enabled: !isLoading && (!showsSavedFigures || displayedItems.some((item) => !item.is_discount && isPendingOptional(item))),
+    scope: showsSavedFigures ? 'saved' : 'preview',
+  });
+  // A failed engine call leaves the previous result in the hook. The screen must
+  // not read it: every calculated figure derives from this one usable result.
+  const usableDraftTax = draftTax.result && !draftTax.error ? draftTax.result : null;
+  const previewFailed = !showsSavedFigures && Boolean(draftTax.error);
+  const previewPending = !showsSavedFigures && !draftTax.error && (draftTax.isLoading || !draftTax.result);
+  // Saving recalculates an existing quote, so it waits for a change and then for
+  // the preview of that change. A failed preview does not block the save.
+  const isSaveHeld = isEditMode && !isTemplate && (!hasUnsavedChanges || draftTax.isLoading);
+  // Until the first preview of a saved draft arrives, its saved figures stay up.
+  const savedSource = showsSavedFigures || (storedQuote && !draftTax.result && !draftTax.error) ? storedQuote : null;
+  const savedTotals = savedSource ? savedQuoteTotals(savedSource) : null;
+  const shownRowTaxById = savedSource
+    ? savedRowTaxById(savedSource.quote_items ?? [])
+    : (usableDraftTax?.rows ?? null);
+  // The currency the displayed lines were saved in may differ from an unsaved pick.
+  const linesCurrencyCode = (savedItems && quote?.currency_code) || form.currency_code;
+
+  // Derived: recurring per-month figure after the shared discount allocation,
+  // expressed in the quote's minor currency units. Used for the sidebar "$X
+  // recurring / month" hint. Discounts aimed at monthly recurring services
+  // reduce the figure; mixed billing frequencies reduce only their own
+  // monthly rows through the allocation.
+  const recurringMonthlySubtotal = useMemo(
+    () => calculateDraftMonthlyRecurringNet(displayedItems),
+    [displayedItems],
+  );
+
+  // Per-cadence required nets and optional add-on totals, so the editor
+  // summary shows the same cadence bands the grouped PDF renders.
+  const cadenceSummary = useMemo(
+    () => calculateDraftCadenceSummary(displayedItems),
+    [displayedItems],
+  );
+
+  // Line changes the user makes. A location that changes this way was picked by
+  // them; the editor's own filling-in goes to `setLineItems` directly.
+  const applyUserLineChange = (next: DraftQuoteItem[]) => {
+    const locationBefore = new Map(lineItems.map((item) => [item.local_id, item.location_id ?? null]));
+    const picked = next
+      .filter((item) => item.location_id && locationBefore.has(item.local_id) && locationBefore.get(item.local_id) !== item.location_id)
+      .map((item) => item.local_id);
+    if (picked.length > 0) setPickedLocationLineIds((current) => new Set([...current, ...picked]));
+    setLineItems(next);
+  };
 
   // +Add-location handler moved into the line-items toolbar. Seed an empty
   // second group so the user can pick a location before adding any items.
@@ -1484,7 +1459,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     const targetIsAnotherBand = locationGroupIds.includes(toLocationId);
     const swapWithTarget = targetIsAnotherBand && fromLocationId !== null;
 
-    setLineItems((current) => relocateLocationGroup(current, fromLocationId, toLocationId, swapWithTarget));
+    applyUserLineChange(relocateLocationGroup(lineItems, fromLocationId, toLocationId, swapWithTarget));
     setExtraGroupLocationIds((current) => current.map((id) => {
       if (id === fromLocationId) return toLocationId;
       if (swapWithTarget && id === toLocationId) return fromLocationId;
@@ -1540,7 +1515,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setLineItems((current) => current.filter((item) => item.location_id !== removedLocationId));
     } else if (locationRemovalTarget) {
       const targetLocationId = locationRemovalTarget.location_id;
-      setLineItems((current) => current.map((item) =>
+      applyUserLineChange(lineItems.map((item) =>
         item.location_id === removedLocationId ? { ...item, location_id: targetLocationId } : item
       ));
     }
@@ -1618,7 +1593,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           ? t('common:actions.saving')
           : t('quoteForm.actions.saveQuote', { defaultValue: 'Save quote' }),
         onClick: () => void handleSubmit(),
-        disabled: isSaving,
+        disabled: isSaving || isSaveHeld,
       };
     }
 
@@ -1689,7 +1664,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           ? t('common:actions.saving')
           : t('quoteForm.actions.saveQuote', { defaultValue: 'Save quote' }),
         onClick: () => void handleSubmit(),
-        disabled: isSaving,
+        disabled: isSaving || isSaveHeld,
       };
     }
     if (quoteStatus === 'pending_approval') {
@@ -1745,33 +1720,59 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   // ---------------------------------------------------------------------------
 
   const PENDING_TAX_PLACEHOLDER = '—';
-  // Until there is a usable engine result (none yet, or the last call failed)
-  // engine figures show the placeholder; a failure also shows an alert.
-  const formatEngineMoney = (minorUnits: number | undefined, prefix = ''): string =>
-    draftTotals && minorUnits !== undefined
-      ? `${prefix}${formatDraftQuoteMoney(minorUnits, form.currency_code)}`
-      : PENDING_TAX_PLACEHOLDER;
-  const formattedTotal = formatEngineMoney(draftTotals?.total_amount);
-  const formattedSubtotal = formatEngineMoney(draftTotals?.subtotal);
-  const formattedDiscount = formatEngineMoney(
-    draftTotals?.discount_total,
-    draftTotals && draftTotals.discount_total > 0 ? '−' : '',
-  );
-  const formattedTax = formatEngineMoney(draftTotals?.tax);
-  const formattedRecurringMonthly = recurringMonthlySubtotal > 0
-    ? formatDraftQuoteMoney(recurringMonthlySubtotal, form.currency_code)
+  // Saved figures show as stored; one the user cannot read is absent. In a
+  // preview, a figure resting on a price the user cannot read shows as hidden,
+  // whatever the engine returned for it. Otherwise, until there is a usable
+  // engine result (none yet, or the last call failed) engine figures show the
+  // placeholder; a failure also shows an alert.
+  const hiddenTotals = resolveDraftHiddenTotals(displayedItems);
+  const shownTotals = savedTotals ?? usableDraftTax?.totals ?? null;
+  const shownCurrencyCode = savedSource?.currency_code || form.currency_code;
+  type TotalFigure = 'subtotal' | 'discount_total' | 'tax' | 'total_amount';
+  const formatTotal = (figure: TotalFigure, prefix = ''): string => {
+    if (!savedTotals && hiddenTotals[figure]) return hiddenAmountLabel;
+    if (!shownTotals) return PENDING_TAX_PLACEHOLDER;
+    const amount = shownTotals[figure];
+    return amount === undefined ? hiddenAmountLabel : `${prefix}${formatDraftQuoteMoney(amount, shownCurrencyCode)}`;
+  };
+  const formatDraftFigure = (minorUnits: number | null) =>
+    minorUnits === null ? hiddenAmountLabel : formatDraftQuoteMoney(minorUnits, linesCurrencyCode);
+  const hasFigure = (minorUnits: number | null) => minorUnits === null || minorUnits > 0;
+
+  const formattedTotal = formatTotal('total_amount');
+  // A changed draft whose current preview differs from what is stored says so.
+  // Only a user who may read both totals is told, and never from an old preview.
+  const savedTotalAmount = storedQuote ? savedQuoteTotals(storedQuote).total_amount : undefined;
+  const savedTotalCurrency = storedQuote?.currency_code || savedDraft?.form.currency_code || form.currency_code;
+  const previewTotalAmount = draftTax.isLoading ? undefined : usableDraftTax?.totals.total_amount;
+  const replacedTotal = !showsSavedFigures
+    && !hiddenTotals.total_amount
+    && savedTotalAmount !== undefined
+    && previewTotalAmount !== undefined
+    && (previewTotalAmount !== savedTotalAmount || form.currency_code !== savedTotalCurrency)
+    ? formatDraftQuoteMoney(savedTotalAmount, savedTotalCurrency)
+    : null;
+  const formattedSubtotal = formatTotal('subtotal');
+  const formattedDiscount = formatTotal('discount_total', (shownTotals?.discount_total ?? 0) > 0 ? '−' : '');
+  const formattedTax = formatTotal('tax');
+  const formattedRecurringMonthly = hasFigure(recurringMonthlySubtotal)
+    ? formatDraftFigure(recurringMonthlySubtotal)
     : null;
   // No row at all (rather than a placeholder) without a usable result or optional total.
-  const formattedOptionalTotal = draftTotals && draftTotals.optional_total > 0
-    ? formatEngineMoney(draftTotals.optional_total)
-    : null;
+  const optionalTotal = usableDraftTax?.totals.optional_total;
+  const formattedOptionalTotal = hiddenTotals.optional_total
+    // Beside saved figures a failed estimate just drops its row.
+    ? (showsSavedFigures && draftTax.error ? null : hiddenAmountLabel)
+    : optionalTotal && optionalTotal > 0
+      ? formatDraftQuoteMoney(optionalTotal, calculatedForm.currency_code)
+      : null;
   const formattedCadenceSummary = cadenceSummary
-    .filter((entry) => entry.net > 0)
+    .filter((entry) => hasFigure(entry.net))
     .map((entry) => ({
       cadence_key: entry.cadence_key,
       name: entry.name,
       labelKey: CADENCE_SIDEBAR_LABEL_KEYS[entry.cadence_key] ?? null,
-      amount: formatDraftQuoteMoney(entry.net, form.currency_code),
+      amount: formatDraftFigure(entry.net),
     }));
 
   const headerTitle = isTemplate
@@ -1985,7 +1986,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             </div>
           )}
       >
-        {!isReadOnly && !isTemplate && usableDraftTax?.tax_area_changes && (
+        {!isReadOnly && !isTemplate && !showsSavedFigures && usableDraftTax?.tax_area_changes && (
           <QuoteTaxAreaNotice
             changes={usableDraftTax.tax_area_changes}
             clientName={selectedClient?.client_name ?? t('quoteForm.taxAreas.newClient', { defaultValue: 'the new client' })}
@@ -2000,16 +2001,16 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           />
         )}
         <QuoteLineItemsEditor
-          items={lineItems}
-          currencyCode={form.currency_code}
+          items={displayedItems}
+          currencyCode={linesCurrencyCode}
           taxRegionNames={taxRegionNames}
-          rowTaxById={draftRowTaxById}
-          onChange={setLineItems}
+          rowTaxById={shownRowTaxById}
+          onChange={applyUserLineChange}
           lineImages={lineImages}
           disabled={isSaving || isReadOnly}
           locations={clientLocations}
-          showLocationGroups={showLocationGroups}
-          extraGroupLocationIds={extraGroupLocationIds}
+          showLocationGroups={showLocationGroups || (savedItems !== undefined && collectDistinctLocationIds(savedItems).length >= 2)}
+          extraGroupLocationIds={savedItems ? [] : extraGroupLocationIds}
           onAddLocationGroup={
             !isTemplate && !isReadOnly ? handleAddLocationGroup : undefined
           }
@@ -2175,12 +2176,20 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         <BentoTile id="quote-form-total" title={t('quoteForm.sidebar.quoteTotal', { defaultValue: 'Quote total' })}>
           <div
             id="quote-form-sidebar-total"
-            className={`text-2xl font-semibold${draftTax.isLoading ? ' opacity-60' : ''}`}
-            aria-busy={draftTax.isLoading}
+            className={`text-2xl font-semibold${previewPending ? ' opacity-60' : ''}`}
+            aria-busy={previewPending}
           >
             {formattedTotal}
           </div>
-          {draftTaxFailed && (
+          {replacedTotal && (
+            <p id="quote-form-sidebar-total-reason" className="text-xs text-muted-foreground">
+              {t('quoteForm.sidebar.savedTotalReason', {
+                defaultValue: 'Saved total: {{amount}}. Saving recalculates this quote with the current lines and tax rates.',
+                amount: replacedTotal,
+              })}
+            </p>
+          )}
+          {previewFailed && (
             <Alert id="quote-form-sidebar-total-error" variant="destructive" className="mt-head">
               <AlertDescription>
                 {t('quoteForm.sidebar.totalsError', {
@@ -2207,7 +2216,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
               <dt className="text-muted-foreground">{t('quoteForm.sidebar.tax', { defaultValue: 'Tax' })}</dt>
               <dd>{formattedTax}</dd>
             </div>
-            <QuoteTaxUnresolvedNote items={lineItems} rowTaxById={draftRowTaxById} />
+            <QuoteTaxUnresolvedNote items={displayedItems} rowTaxById={shownRowTaxById} />
             {formattedCadenceSummary.map((entry) => (
               <div key={entry.cadence_key} className="flex items-center justify-between">
                 <dt className="text-muted-foreground">
@@ -2751,9 +2760,9 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                       <div key={`${discount.quote_item_id}:${discount.line_quote_item_id}`} className="rounded-md border border-border p-tile">
                         <div className="font-medium text-foreground">{discount.description}</div>
                         <div className="text-sm text-muted-foreground">
-                          {discount.line_description} {'\u2022'} {discount.discount_type === 'percentage' && discount.percentage !== null
+                          {discount.line_description} {'\u2022'} {discount.discount_type === 'percentage' && discount.percentage != null
                             ? `${discount.percentage}%`
-                            : `-${formatCurrency(discount.amount)}`}
+                            : `${discount.amount == null ? '' : '-'}${formatCurrency(discount.amount)}`}
                         </div>
                       </div>
                     ))}

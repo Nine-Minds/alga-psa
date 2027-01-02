@@ -547,6 +547,10 @@ export function derivePriorityFromSeverity(severity: NinjaOneAlertSeverity): str
   }
 }
 
+/** Why webhook setup failed, as the OAuth callback reports it to the settings card. */
+export type NinjaOneWebhookFailureReason = 'not_system_administrator' | 'registration_failed';
+export const NINJAONE_WEBHOOK_ERROR_PARAM = 'webhook_error';
+
 // Webhook Configuration (for PUT /v2/webhook)
 export interface WebhookConfiguration {
   /** The URL to receive webhook notifications */

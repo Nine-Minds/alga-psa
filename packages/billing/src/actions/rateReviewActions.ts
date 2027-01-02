@@ -24,6 +24,12 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import {
+  clearIgnoredBundledServiceRates,
+  listIgnoredBundledServiceRates,
+  sameIgnoredBundledServiceRates,
+  type IgnoredBundledServiceRate,
+} from '@alga-psa/shared/billingClients/bundledServiceRateRule';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import {
   loadFixedLineRateInputs,
@@ -36,7 +42,7 @@ import {
   type LineRateClassification,
   type LineRateSkipReason,
 } from '../lib/billing/pricing/classifyLineRateProvenance';
-import { resolveFixedLineRate } from '../lib/billing/pricing/resolveFixedLineRate';
+import { resolveInvoicedLineRate } from '../lib/billing/pricing/resolveInvoiceBundleFee';
 
 export type RateReviewActionError = ActionMessageError | ActionPermissionError;
 
@@ -59,6 +65,8 @@ export interface RateReviewRow {
   proposed: LineRateClassification;
   skipReason: LineRateSkipReason | null;
   reason: string | null;
+  /** Member prices billing would ignore once the line rate is cleared. */
+  ignoredRates: IgnoredBundledServiceRate[];
 }
 
 export interface RateReviewPreview {
@@ -75,6 +83,8 @@ export interface RateReviewPreview {
 export interface RateReviewDecision {
   contractLineId: string;
   target: 'inherited' | 'custom';
+  /** Opt-in: the ignored member prices the user was shown and asked to clear. */
+  clearIgnoredRates?: IgnoredBundledServiceRate[];
 }
 
 export interface RateReviewApplied {
@@ -87,6 +97,8 @@ export interface RateReviewRefused {
   target: 'inherited' | 'custom';
   reason: string;
   skipReason: LineRateSkipReason | null;
+  /** Lets the screen say why in the user's language. */
+  code?: 'ignored_rates_changed';
 }
 
 export interface RateReviewApplyResult {
@@ -113,6 +125,9 @@ function createPermitsClientChecker(clientScope: ClientScopeContext) {
   };
 }
 
+const IGNORED_RATES_CHANGED_REASON =
+  'The ignored service prices changed since they were shown. Review them again.';
+
 function classifyBundle(
   bundle: FixedLineRateInputBundle,
   period: RateReviewPeriod,
@@ -126,6 +141,7 @@ function classifyBundle(
     contractIsActive: bundle.contractIsActive,
     contractHasEnded: bundle.contractHasEnded,
     serviceIds: bundle.serviceIds,
+    contractLineType: bundle.contractLineType,
   });
 }
 
@@ -184,6 +200,10 @@ export const previewRateReclassification = withAuth(
           }
         }
 
+        const ignoredRates = await listIgnoredBundledServiceRates(trx, tenant, [...bundles.keys()], {
+          assumeLineRateCleared: true,
+        });
+
         const rows: RateReviewRow[] = [];
         for (const bundle of bundles.values()) {
           const classification = classifyBundle(bundle, period);
@@ -204,6 +224,10 @@ export const previewRateReclassification = withAuth(
             proposed: classification.classification,
             skipReason: classification.skipReason,
             reason: classification.reason,
+            // Only `inherited` clears the line rate; `custom` keeps it.
+            ignoredRates: classification.classification === 'inherited'
+              ? ignoredRates.get(bundle.contractLineId) ?? []
+              : [],
           });
         }
 
@@ -267,7 +291,8 @@ export const applyRateReclassification = withAuth(
           const bundle = bundles.get(decision.contractLineId);
           if (!bundle) {
             refused.push({
-              ...decision,
+              contractLineId: decision.contractLineId,
+              target: decision.target,
               reason: 'Contract line not found or is a template.',
               skipReason: null,
             });
@@ -275,7 +300,8 @@ export const applyRateReclassification = withAuth(
           }
           if (!(await permitsClient(bundle.clientId))) {
             refused.push({
-              ...decision,
+              contractLineId: decision.contractLineId,
+              target: decision.target,
               reason: 'Permission denied for this client.',
               skipReason: null,
             });
@@ -285,7 +311,8 @@ export const applyRateReclassification = withAuth(
           const classification = classifyBundle(bundle, period);
           if (classification.classification !== decision.target) {
             refused.push({
-              ...decision,
+              contractLineId: decision.contractLineId,
+              target: decision.target,
               reason:
                 classification.reason ??
                 `No longer classifies as ${decision.target}.`,
@@ -295,15 +322,34 @@ export const applyRateReclassification = withAuth(
           }
 
           if (decision.target === 'inherited') {
+            const toClear = decision.clearIgnoredRates;
+            if (toClear) {
+              const current = (await listIgnoredBundledServiceRates(trx, tenant, [bundle.contractLineId], {
+                assumeLineRateCleared: true,
+              })).get(bundle.contractLineId) ?? [];
+              if (!sameIgnoredBundledServiceRates(toClear, current)) {
+                refused.push({
+                  contractLineId: decision.contractLineId,
+                  target: decision.target,
+                  reason: IGNORED_RATES_CHANGED_REASON,
+                  skipReason: null,
+                  code: 'ignored_rates_changed',
+                });
+                continue;
+              }
+            }
             await trx('contract_lines')
               .where({ tenant, contract_line_id: bundle.contractLineId })
               .update({ custom_rate: null, rate_provenance: 'inherited' });
+            if (toClear) {
+              await clearIgnoredBundledServiceRates(trx, tenant, bundle.contractLineId, toClear);
+            }
           } else {
             await trx('contract_lines')
               .where({ tenant, contract_line_id: bundle.contractLineId })
               .update({ rate_provenance: 'custom' });
           }
-          applied.push(decision);
+          applied.push({ contractLineId: decision.contractLineId, target: decision.target });
         }
 
         return { applied, refused };
@@ -325,6 +371,21 @@ export interface ContractLineRateResetPreview {
   currency: string;
   canReset: boolean;
   reason: string | null;
+  /** Member prices billing would ignore after the reset. */
+  ignoredRates: IgnoredBundledServiceRate[];
+}
+
+/** The line as "reset to standard" would leave it: no line rate, no bundle snapshots. */
+function resolveResetRate(bundle: FixedLineRateInputBundle, period: RateReviewPeriod) {
+  const resolverInput = toResolverInput(bundle, period);
+  return resolveInvoicedLineRate({
+    ...resolverInput,
+    line: { ...resolverInput.line, custom_rate: null, rate_provenance: 'inherited' },
+    planServices: resolverInput.planServices.map((service) =>
+      service.pricing_basis === 'unit'
+        ? service
+        : { ...service, service_base_rate: null, base_rate_provenance: 'inherited' as const }),
+  }, bundle.contractLineType);
 }
 
 /**
@@ -370,29 +431,25 @@ export const previewContractLineRateReset = withAuth(
           );
         }
 
-        const resolverInput = toResolverInput(bundle, period);
-        const current = resolveFixedLineRate(resolverInput);
-        // Mirror `resetContractLineRateToStandard`'s guard: resolve as if the
-        // stored line rate were already cleared.
-        const target = resolveFixedLineRate({
-          ...resolverInput,
-          line: {
-            ...resolverInput.line,
-            custom_rate: null,
-            rate_provenance: 'inherited',
-          },
-        });
+        const current = resolveInvoicedLineRate(toResolverInput(bundle, period), bundle.contractLineType);
+        // Same resolution as `resetContractLineRateToStandard`'s guard.
+        const target = resolveResetRate(bundle, period);
+        const ignoredRates = (await listIgnoredBundledServiceRates(trx, tenant, [contractLineId], {
+          assumeLineRateCleared: true,
+          assumeBaseRatesCleared: true,
+        })).get(contractLineId) ?? [];
 
         return {
           contractLineId,
-          currentRateCents: current.line.rateCents,
-          targetRateCents: target.line.rateCents,
+          currentRateCents: current.rateCents,
+          targetRateCents: target.rateCents,
           currency: bundle.currency,
-          canReset: target.line.rateCents !== null,
+          canReset: target.rateCents !== null,
           reason:
-            target.line.rateCents === null
+            target.rateCents === null
               ? 'The line resolves to no catalog rate.'
               : null,
+          ignoredRates,
         };
       });
     } catch (error) {
@@ -414,7 +471,11 @@ export const resetContractLineRateToStandard = withAuth(
     user,
     { tenant },
     contractLineId: string,
-    options: { period?: RateReviewPeriod } = {},
+    options: {
+      period?: RateReviewPeriod;
+      /** Opt-in: the ignored member prices the user was shown and asked to clear. */
+      clearIgnoredRates?: IgnoredBundledServiceRate[];
+    } = {},
   ): Promise<RateReviewApplyResult | RateReviewActionError> => {
     if (!(await hasPermission(user, 'billing', 'update', undefined, CONTRACTS_BILLING_AREA))) {
       return permissionError(
@@ -466,19 +527,10 @@ export const resetContractLineRateToStandard = withAuth(
         // reclassification (plan §3.3): it must be available precisely for a
         // line wrongly marked `custom`, which the classifier would skip. The
         // only precondition is that the line resolves to a number at all once
-        // its stored rate is treated as NULL — the same null-rate resolution
-        // the classifier uses. Resolving the unmodified bundle would return the
-        // stored custom rate and never fire this guard.
-        const resolverInput = toResolverInput(bundle, period);
-        const resolved = resolveFixedLineRate({
-          ...resolverInput,
-          line: {
-            ...resolverInput.line,
-            custom_rate: null,
-            rate_provenance: 'inherited',
-          },
-        });
-        if (resolved.line.rateCents === null) {
+        // its stored rate and member snapshots are gone. Resolving the
+        // unmodified bundle would return the stored rate and never fire this
+        // guard.
+        if (resolveResetRate(bundle, period).rateCents === null) {
           return {
             applied: [],
             refused: [
@@ -490,6 +542,28 @@ export const resetContractLineRateToStandard = withAuth(
               },
             ],
           };
+        }
+
+        const toClear = options.clearIgnoredRates;
+        if (toClear) {
+          const current = (await listIgnoredBundledServiceRates(trx, tenant, [contractLineId], {
+            assumeLineRateCleared: true,
+            assumeBaseRatesCleared: true,
+          })).get(contractLineId) ?? [];
+          if (!sameIgnoredBundledServiceRates(toClear, current)) {
+            return {
+              applied: [],
+              refused: [
+                {
+                  contractLineId,
+                  target: 'inherited' as const,
+                  reason: IGNORED_RATES_CHANGED_REASON,
+                  skipReason: null,
+                  code: 'ignored_rates_changed' as const,
+                },
+              ],
+            };
+          }
         }
 
         await trx('contract_lines')
@@ -514,6 +588,10 @@ export const resetContractLineRateToStandard = withAuth(
           [tenant, contractLineId],
         );
 
+        if (toClear) {
+          await clearIgnoredBundledServiceRates(trx, tenant, contractLineId, toClear);
+        }
+
         return {
           applied: [{ contractLineId, target: 'inherited' as const }],
           refused: [],
@@ -524,6 +602,68 @@ export const resetContractLineRateToStandard = withAuth(
       return actionError(
         'Could not reset the line rate. No changes were made.',
         'msp/billing:errors.rateReview.resetFailed',
+      );
+    }
+  },
+);
+
+/**
+ * Clear the ignored member prices of a line that already has none of its own
+ * (the line notice). Billing never read them, so no invoice changes.
+ */
+export const clearContractLineIgnoredRates = withAuth(
+  async (
+    user,
+    { tenant },
+    contractLineId: string,
+    shown: IgnoredBundledServiceRate[],
+  ): Promise<{ cleared: number } | RateReviewActionError> => {
+    if (!(await hasPermission(user, 'billing', 'update'))) {
+      return permissionError(
+        'Permission denied: Cannot clear ignored service prices',
+        'msp/billing:errors.permissions.billingUpdate',
+      );
+    }
+
+    const { knex } = await createTenantKnex();
+
+    try {
+      return await withTransaction(knex, async (trx: Knex.Transaction) => {
+        await lockTenantBilling(trx, tenant);
+        const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+        const permitsClient = createPermitsClientChecker(clientScope);
+
+        const bundle = (await loadFixedLineRateInputs(trx, tenant, [contractLineId])).get(contractLineId);
+        if (!bundle) {
+          return actionError(
+            'Contract line not found or is a template.',
+            'msp/billing:errors.rateReview.lineNotFound',
+          );
+        }
+        if (!(await permitsClient(bundle.clientId))) {
+          return permissionError(
+            'Permission denied: Cannot clear ignored service prices',
+            'msp/billing:errors.permissions.billingUpdate',
+          );
+        }
+
+        const current = (await listIgnoredBundledServiceRates(trx, tenant, [contractLineId]))
+          .get(contractLineId) ?? [];
+        if (!sameIgnoredBundledServiceRates(shown, current)) {
+          return actionError(
+            IGNORED_RATES_CHANGED_REASON,
+            'msp/billing:errors.rateReview.ignoredRatesChanged',
+          );
+        }
+
+        await clearIgnoredBundledServiceRates(trx, tenant, contractLineId, current);
+        return { cleared: current.length };
+      });
+    } catch (error) {
+      console.error('[rateReviewActions] clearContractLineIgnoredRates failed:', error);
+      return actionError(
+        'Could not clear the ignored service prices. No changes were made.',
+        'msp/billing:errors.rateReview.clearIgnoredRatesFailed',
       );
     }
   },

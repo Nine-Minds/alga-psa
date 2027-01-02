@@ -13,7 +13,7 @@ import { ClientPicker, type PickerClientOption } from '@alga-psa/ui/components/C
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { getContactFormContext, type ContactFormContext } from '@alga-psa/clients/actions/contactFormContextActions';
 import { findContactByEmailAddress } from '@alga-psa/clients/actions/queryActions';
-import type { ContactLocationInput, ContactPhoneNumberInput, ContactWorkArrangement, CreateContactInput, IClient } from '@alga-psa/types';
+import type { ClientLocationView, ContactLocationInput, ContactPhoneNumberInput, ContactWorkArrangement, CreateContactInput, IClient } from '@alga-psa/types';
 import QuickAddClient from '../clients/QuickAddClient';
 import { IContact } from '@alga-psa/types';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -59,6 +59,7 @@ interface QuickAddContactProps {
   /** @deprecated No longer used: the client picker searches on the server. Callers may drop this prop. */
   clients?: IClient[];
   selectedClientId?: string | null;
+  loadClientLocations?: (clientId: string) => Promise<ClientLocationView[] | null>;
   /** Pre-resolved client rows (e.g. current client on detail page) so ClientPicker skips its `ids` lookup POST. */
   knownClients?: readonly PickerClientOption[];
   /** Seeds the first phone row (e.g. the caller ID of an unmatched incoming call). */
@@ -97,6 +98,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
   onClose,
   onContactAdded,
   selectedClientId = null,
+  loadClientLocations,
   knownClients,
   initialPhoneNumber = null,
 }) => {
@@ -141,6 +143,9 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
   const [isBootstrapLoading, setIsBootstrapLoading] = useState(isOpen);
   // An in-scope contact that already holds the email, offered in place of creating a duplicate.
   const [existingContact, setExistingContact] = useState<IContact | null>(null);
+  // The save's own sentence about who holds the email (it names the client, and says inactive or additional
+  // address, when the server decided this user may read the holder); shown with the offer instead of a generic line.
+  const [existingContactConflict, setExistingContactConflict] = useState<string | null>(null);
   const fixedClient = formContext?.fixedClient ?? null;
   const canCreateClient = formContext?.canCreateClient === true;
 
@@ -229,6 +234,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
       }
       setError(null);
       setExistingContact(null);
+      setExistingContactConflict(null);
     } else {
       setFullName('');
       setEmailState({
@@ -244,6 +250,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         setClientId(null);
       }
       setExistingContact(null);
+      setExistingContactConflict(null);
       setIsInactive(false);
       setRole('');
       setNotes('');
@@ -409,6 +416,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
     try {
       setError(null);
       setExistingContact(null);
+      setExistingContactConflict(null);
       const sanitizedEmails = compactContactEmailAddresses(emailState);
       const sanitizedPhoneNumbers = compactContactPhoneNumbers(phoneNumbers);
       const contactData = {
@@ -450,6 +458,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           }
           if (found) {
             setExistingContact(found);
+            setExistingContactConflict(detail || null);
             setIsSubmitting(false);
             return;
           }
@@ -644,8 +653,9 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         {existingContact && (
           <Alert id="quick-add-contact-existing-offer" className="mb-block">
             <AlertDescription>
-              <p className="text-sm">
-                {t('quickAddContact.duplicate.message', { defaultValue: 'A contact with this email address already exists.' })}
+              <p className="text-sm" id="quick-add-contact-existing-conflict">
+                {existingContactConflict
+                  || t('quickAddContact.duplicate.message', { defaultValue: 'A contact with this email address already exists.' })}
               </p>
               <p className="text-sm font-medium mt-fact">
                 {t('quickAddContact.duplicate.existing', {
@@ -879,6 +889,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                   onWorkArrangementChange={setWorkArrangement}
                   value={locationLinks}
                   onChange={setLocationLinks}
+                  loadLocations={loadClientLocations}
                   disabled={isSubmitting}
                 />
               )}

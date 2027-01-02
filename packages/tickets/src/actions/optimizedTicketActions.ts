@@ -62,6 +62,7 @@ import type {
   IDisplayTag,
   TicketCommentTimeEntryInput,
 } from '@alga-psa/types';
+import { resolveProductCode } from '@alga-psa/types';
 import { loadDisplayTagsForEntities, displayTagKey } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayTagsForEntityQuery } from '@alga-psa/tags/lib/displayTagsQuery';
 import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
@@ -114,8 +115,8 @@ import {
   TICKET_ACTIVITY_ENTITY,
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
+  recordTicketUpdateActivity,
   buildCuratedTicketDiffWithLabels,
-  hasCuratedChanges,
   writeTicketActivity,
 } from '@alga-psa/shared/lib/ticketActivity';
 import { applyMatchingChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
@@ -138,6 +139,9 @@ import {
   type RelationshipSqlCompileResult,
 } from '@alga-psa/authorization/kernel';
 import { createTicketReadScopeFromRules, createTicketReadScope, type TicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { createClientAccessDecider } from '@alga-psa/authorization/clientReadAuthorization';
+import { isClientTagFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import { buildTicketListItemsQuery, loadTicketRowsByReadTargets, type TicketReadTarget } from '../lib/ticketListReadProjection';
 import { redactTicketReadPayload, ticketProjectionRedactions, ticketReadMask } from '../lib/ticketReadRedaction';
@@ -145,7 +149,7 @@ import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { markAssignableAgents } from '../lib/assignableAgents';
 import { projectTicketWatchList, watchListOf, WATCHER_KINDS } from '../lib/watchListProjection';
 import { resolveOperationBoardIds } from '@alga-psa/authorization/operationScope';
-import { authorizeTicketRecordAccess, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
+import { authorizeTicketRecordAccess, assertTicketDestinationAllowed, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
 import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { assertAllowedTicketUpdateOptions, AUTO_CLOSE_TICKET_AUTHORIZATION } from '../lib/ticketUpdateAuthorization';
 import { createTicketRelationshipSqlAdapter } from '../lib/ticketAuthorizationSql';
@@ -153,6 +157,11 @@ import { compilePredicateFragment } from '@alga-psa/predicates/sql';
 import type { PredicateGroup } from '@alga-psa/predicates';
 import { resolveTicketTagIdsByText } from '../lib/ticketTagFilter';
 import { createTicketQuerySchema } from '../lib/ticketQuerySchema';
+import { TICKET_STAT_KEYS, ticketStatPopulation } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
+import { resolveTicketPopulationScope } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
+import { filterTimeEntryReportWindow, openTimeEntryReportPopulation } from '@alga-psa/shared/lib/ticketQuery/ticketTimeEntries';
+import { readTimeEntryReportWindow } from '@alga-psa/shared/lib/ticketQuery/ticketWhereUrl';
+import type { TicketStats } from '@alga-psa/types';
 import { toTicketFormUserOption, type TicketFormUserOption } from '../lib/ticketFormOptions';
 import { ticketFiltersToPredicates, type TicketFilterCodecContext } from '../lib/ticketFilterPredicates';
 import { getClientContactVisibilityContext } from '../lib/clientPortalVisibility.server';
@@ -543,7 +552,7 @@ async function decideTicketReadTargets(
 ): Promise<TicketReadTarget[]> {
   const ids = Array.from(new Set(ticketIds.filter((id) => typeof id === 'string' && id.length > 0)));
   if (ids.length === 0) return [];
-  const rows = await tenantScopedTable(trx, 'tickets as t', tenant).whereIn('t.ticket_id', ids)
+  const rows = await tenantScopedTable(trx, 'tickets as t', tenant).whereRaw('t.ticket_id = ANY(?::uuid[])', [ids])
     .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"));
   return decideTicketReadTargetsFromRows(trx, context, ids, rows);
 }
@@ -579,6 +588,10 @@ async function decideTicketReadTargetsFromRows(
 }
 
 
+function hasTicketReadFieldRestrictions(context: TicketAuthorizationContext) {
+  return context.ticketReadBundleNarrowingRules.some(rule => Boolean(rule.redactedFields?.length));
+}
+
 function applyTicketReadAuthorizationSql(
   query: TenantScopedQuery,
   trx: Knex.Transaction,
@@ -592,7 +605,7 @@ function applyTicketReadAuthorizationSql(
   // SQL narrowing preserves row authorization but has no per-row redaction
   // metadata. Use the kernel path whenever a policy carries field redactions,
   // as the REST ticket list does.
-  if (context.ticketReadBundleNarrowingRules.some((rule) => (rule.redactedFields?.length ?? 0) > 0)) {
+  if (hasTicketReadFieldRestrictions(context)) {
     return { supported: false, reason: 'bundle rule redacts fields' };
   }
 
@@ -1683,9 +1696,9 @@ async function resolveTicketFilterCodecContext(
   trx: Knex.Transaction,
   tenant: string,
   user: { user_id: string; user_type?: string; clientId?: string | null },
-  filters: ITicketListFilters
+  filters: ITicketListFilters,
+  nowIso: string,
 ): Promise<TicketFilterCodecContext> {
-  const nowIso = Temporal.Now.instant().toString();
   const timeZone = filters.dueDateFilter === 'today'
     ? await resolveUserTimeZone(trx, tenant, user.user_id)
     : 'UTC';
@@ -1695,6 +1708,9 @@ async function resolveTicketFilterCodecContext(
   const ticketTagIdsByText = await resolveTicketTagIdsByText(trx, tenant, filters.tags);
   return { nowIso, timeZone, userId: user.user_id, assignedToMeBypass, ticketTagIdsByText };
 }
+
+/** The list's clock: the one the due-date codec reads, at the precision a quick stat's `asOf` requires. */
+const currentInstantIso = () => Temporal.Now.instant().toString({ smallestUnit: 'millisecond' });
 
 /**
  * Build the base filtered query for the ticket list.
@@ -1707,7 +1723,8 @@ async function buildTicketListBaseQuery(
   tenant: string,
   user: { user_id: string; user_type?: string; clientId?: string | null },
   validatedFilters: ITicketListFilters,
-  listViews: readonly TicketListViewDefinition[] = []
+  listViews: readonly TicketListViewDefinition[] = [],
+  nowIso = currentInstantIso(),
 ): Promise<{ builder: Knex.QueryBuilder; scopedQuery: TenantScopedQuery }> {
     const scopedQuery = tenantDb(trx, tenant).scoped('tickets as t');
     let baseQuery = scopedQuery.builder;
@@ -1726,10 +1743,53 @@ async function buildTicketListBaseQuery(
     tenantLeftJoin(trx, tenant, baseQuery, 'users as au', 't.assigned_to', 'au.user_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'teams as tm', 't.assigned_team_id', 'tm.team_id');
 
+    const reportOnlyPaths = ['time_entry_report_window', 'email_processed_window', 'team_activity_window', 'sla_started_at', 'sla_response_at', 'sla_resolution_at', 'sla_target_sample'];
+    if (validatedFilters.where?.clauses.some(clause => 'path' in clause && reportOnlyPaths.includes(clause.path))) {
+      throw new Error('Permission denied: These ticket filters require a report drill-down');
+    }
+    if (validatedFilters.reportScope) {
+      const reportScope = await resolveTicketPopulationScope(trx, tenant, user as IUserWithRoles, validatedFilters.reportScope);
+      reportScope.apply(baseQuery);
+      const { reportWhere } = validatedFilters;
+      if (reportWhere) {
+        const hasReportPath = (path: string) => reportWhere.clauses.some(clause => 'path' in clause && clause.path === path);
+        const usesTimeEntries = hasReportPath('time_entry_report_window');
+        if ((usesTimeEntries || hasReportPath('email_processed_window')) &&
+          !await hasPermission(user as IUserWithRoles, 'reports', 'read', trx)) {
+          throw new Error('Permission denied: Cannot view reports');
+        }
+
+        const schema = createTicketQuerySchema();
+        if (usesTimeEntries) {
+          const product = await tenantDb(trx, tenant).table('tenants').first('product_code');
+          if (user.user_type !== 'internal' || resolveProductCode(product?.product_code).productCode !== 'psa') {
+            throw new Error('Permission denied: Cannot view Time Utilization');
+          }
+          const { entries } = await openTimeEntryReportPopulation(trx, tenant, user as IUserWithRoles);
+          const attribute = schema.attributes.time_entry_report_window;
+          if (attribute.kind !== 'computed') throw new Error('Missing time entry report predicate');
+          attribute.resolve = ({ alias, value }) => {
+            const window = readTimeEntryReportWindow(value);
+            if (!window) return { sql: 'FALSE', bindings: [] };
+            const match = filterTimeEntryReportWindow(entries.clone(), window)
+              .select(trx.raw('1'))
+              .where('te.work_item_type', 'ticket')
+              .whereRaw('?? = ??', ['te.work_item_id', `${alias}.ticket_id`])
+              .toSQL();
+            return { sql: `EXISTS (${match.sql})`, bindings: [...match.bindings] };
+          };
+        }
+        const population = compilePredicateFragment(schema, reportWhere, {
+          rootAlias: 't', tenant,
+        });
+        baseQuery.whereRaw(population.sql, population.bindings as Knex.RawBinding[]);
+      }
+    }
+
     // Every filter goes through the predicate compiler: the legacy keys are translated by the codec,
     // `filters.where` is appended, and the group compiles to one tenant-correlated boolean. There is
     // no hand-written filter SQL here; see lib/ticketQuerySchema.ts for what each path means.
-    const codecContext = await resolveTicketFilterCodecContext(trx, tenant, user, validatedFilters);
+    const codecContext = await resolveTicketFilterCodecContext(trx, tenant, user, validatedFilters, nowIso);
     const filterGroup: PredicateGroup = {
       join: 'and',
       clauses: [
@@ -1746,6 +1806,14 @@ async function buildTicketListBaseQuery(
     );
     if (compiled.sql !== 'TRUE') {
       baseQuery = baseQuery.whereRaw(compiled.sql, compiled.bindings as Knex.RawBinding[]);
+    }
+
+    if (validatedFilters.quickStat) {
+      const { key, asOf = nowIso } = validatedFilters.quickStat;
+      const stat = compilePredicateFragment(createTicketQuerySchema(() => asOf), ticketStatPopulation(key), {
+        rootAlias: 't', tenant,
+      });
+      baseQuery.whereRaw(stat.sql, stat.bindings as Knex.RawBinding[]);
     }
 
     const canReadOrigins = validatedFilters.searchQuery?.trim()
@@ -1772,11 +1840,15 @@ async function openReadableTicketList(
   trx: Knex.Transaction,
   tenant: string,
   user: { user_id: string; user_type?: string; clientId?: string | null },
-  validatedFilters: ITicketListFilters
+  validatedFilters: ITicketListFilters,
+  nowIso = currentInstantIso(),
 ) {
   const authorizationContext = await createTicketAuthorizationContext(trx, tenant, user as IUserWithRoles);
+  if (validatedFilters.quickStat && hasTicketReadFieldRestrictions(authorizationContext)) {
+    throw new Error('Permission denied: Ticket stats are unavailable when your access policy hides ticket fields');
+  }
   const listViews = await resolveTicketListViews({ tenant, subject: authorizationContext.authorizationSubject });
-  const { builder, scopedQuery } = await buildTicketListBaseQuery(trx, tenant, user, validatedFilters, listViews);
+  const { builder, scopedQuery } = await buildTicketListBaseQuery(trx, tenant, user, validatedFilters, listViews, nowIso);
   return { builder, scopedQuery, authorizationContext, listViews };
 }
 
@@ -1798,6 +1870,44 @@ async function countReadableTickets(
   const rows = await list.builder.clone().clearSelect().clearOrder()
     .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id', 't.attributes');
   return (await authorizeTicketReads(trx, list.authorizationContext, rows)).length;
+}
+
+/** One aggregate over the list with its quick-stat narrowing removed. */
+async function summarizeTicketStats(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  filters: ITicketListFilters,
+  list: Awaited<ReturnType<typeof openReadableTicketList>>,
+  asOf: string,
+  nowIso: string,
+): Promise<TicketStats | undefined> {
+  if (hasTicketReadFieldRestrictions(list.authorizationContext)) return undefined;
+
+  const base = filters.quickStat
+    ? await buildTicketListBaseQuery(trx, tenant, user, { ...filters, quickStat: undefined }, list.listViews, nowIso)
+    : list;
+  const scoped = base.scopedQuery.clone();
+  let readableQuery = scoped.builder;
+  if (!applyTicketReadAuthorizationSql(scoped, trx, tenant, list.authorizationContext).supported) {
+    const candidates = await base.builder.clone().clearSelect().clearOrder().distinct('t.ticket_id');
+    const targets = await decideTicketReadTargets(trx, tenant, list.authorizationContext,
+      candidates.map(({ ticket_id }) => ticket_id));
+    if (targets.some(target => target.redactedFields.length > 0)) return undefined;
+    readableQuery = base.builder.clone().whereRaw('t.ticket_id = ANY(?::uuid[])', [targets.map(target => target.id)]);
+  }
+
+  const schema = createTicketQuerySchema(() => asOf);
+  const row = await readableQuery.clearSelect().clearOrder().select(TICKET_STAT_KEYS.map(key => {
+    const predicate = compilePredicateFragment(schema, ticketStatPopulation(key), { rootAlias: 't', tenant });
+    return trx.raw(`COUNT(DISTINCT t.ticket_id) FILTER (WHERE ${predicate.sql}) AS ??`,
+      [...predicate.bindings as Knex.RawBinding[], key]);
+  })).first();
+
+  return {
+    asOf,
+    counts: Object.fromEntries(TICKET_STAT_KEYS.map(key => [key, Number(row?.[key] ?? 0)])) as TicketStats['counts'],
+  };
 }
 
 /** Each view the reader is offered, with the number of rows it returns under the current filters. */
@@ -2506,8 +2616,9 @@ export const getTicketsForList = withAuth(async (
   { tenant },
   filters: ITicketListFilters,
   page: number = 1,
-  pageSize: number = 10
-): Promise<{ tickets: ITicketListItem[], totalCount: number, loadedAt: number, metadata: { agentAvatarUrls: Record<string, string | null>, teamAvatarUrls: Record<string, string | null>, ticketTags: Record<string, ITag[]> }, views?: ITicketListViewSummary[], seatResponsibilityOffered?: boolean, seatHandoffDirection?: TicketHandoffDirection } | TicketActionError> => {
+  pageSize: number = 10,
+  includeStats = false,
+): Promise<{ tickets: ITicketListItem[], totalCount: number, loadedAt: number, metadata: { agentAvatarUrls: Record<string, string | null>, teamAvatarUrls: Record<string, string | null>, ticketTags: Record<string, ITag[]> }, views?: ITicketListViewSummary[], stats?: TicketStats, seatResponsibilityOffered?: boolean, seatHandoffDirection?: TicketHandoffDirection } | TicketActionError> => {
   const {knex: db} = await createTenantKnex();
 
   return withTransaction(db, async (trx) => {
@@ -2521,7 +2632,13 @@ export const getTicketsForList = withAuth(async (
       );
 
     // Build base query for filtering
-    const { builder: baseQuery, scopedQuery, authorizationContext, listViews } = await openReadableTicketList(trx, tenant, user, validatedFilters);
+    const nowIso = currentInstantIso();
+    const asOf = validatedFilters.quickStat?.asOf ?? nowIso;
+    const list = await openReadableTicketList(trx, tenant, user, validatedFilters, nowIso);
+    const { builder: baseQuery, scopedQuery, authorizationContext, listViews } = list;
+    const stats = includeStats === true
+      ? await summarizeTicketStats(trx, tenant, user, validatedFilters, list, asOf, nowIso)
+      : undefined;
 
     let totalCount = 0;
     let ticketListItems: ITicketListItem[] = [];
@@ -2618,6 +2735,7 @@ export const getTicketsForList = withAuth(async (
       loadedAt: Date.now(),
       metadata: enriched.metadata,
       ...(views ? { views } : {}),
+      ...(stats ? { stats } : {}),
       ...(responsibility ? { seatResponsibilityOffered: true } : {}),
       ...(handoff ? { seatHandoffDirection: handoff.direction } : {}),
     };
@@ -2851,7 +2969,7 @@ export const loadTicketListItemsByIds = withAuth(async (
       const ordered = await loadTicketRowsByReadTargets(
         trx, tenant, effectiveBase, displayAudienceForUser(user), targets, requestedIds, bundleChildReadScope(authorizationContext)
       );
-      return enrichTicketListItems(trx, tenant, readableTicketListItemsForTargets(ordered, targets));
+      return await enrichTicketListItems(trx, tenant, readableTicketListItemsForTargets(ordered, targets));
     } catch (error) {
       const expected = ticketListActionErrorFrom(error);
       if (expected) {
@@ -2929,6 +3047,30 @@ export const getTicketBoardIds = withAuth(async (
     }
   });
 });
+
+async function resolveClientTagCatalogClientIds(
+  trx: Knex.Transaction, tenant: string, user: IUserWithRoles,
+): Promise<string[] | null> {
+  if (!await hasPermission(user, 'client', 'read', trx)) return [];
+
+  const scope = await createClientScopeContext(trx, tenant, user);
+  const narrowing = await scope.narrowing('client');
+  if (!narrowing.narrowed) return null;
+
+  const db = tenantDb(trx, tenant);
+  const taggedClientIds = db.table('tag_mappings').where('tagged_type', 'client').select('tagged_id');
+  const clients = await narrowing.apply(db.table('clients'))
+    .whereIn('client_id', taggedClientIds)
+    .select<Array<{ client_id: string }>>('client_id');
+  if (clients.length === 0) return [];
+
+  const decide = await createClientAccessDecider(trx, tenant, user);
+  const decisions = await Promise.all(clients.map(decide));
+  return clients.flatMap(({ client_id }, index) => {
+    const { allowed, redactedFields } = decisions[index];
+    return allowed && !isClientTagFieldHidden(redactedFields) ? [client_id] : [];
+  });
+}
 
 /**
  * Get all options needed for ticket forms and filters
@@ -3039,9 +3181,9 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         seatAssigneeAudience
       );
 
-      // Contact and client tag definitions for the Requester tags / Client tags filters. A definition
-      // is listed when it has a mapping or something refers to it (tag_references), so a referenced tag
-      // (e.g. VIP under a display rule) stays selectable after its last mapping is removed.
+      const readableClientIds = await resolveClientTagCatalogClientIds(trx, tenant, user);
+      // References keep tags selectable after their last mapping is removed. They identify the
+      // referring configuration, so only an unrestricted client reader can use them for client tags.
       const partyTagMappings = scopedDb.table('tag_mappings as tm')
         .select(trx.raw('1'))
         .whereRaw('?? = ??', ['tm.tag_id', 'td.tag_id']);
@@ -3053,7 +3195,21 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
       const partyTagRows = await scopedDb.table('tag_definitions as td')
         .select('td.tag_id', 'td.tag_text', 'td.tagged_type', 'td.background_color', 'td.text_color')
         .whereIn('td.tagged_type', ['contact', 'client'])
-        .where((builder) => builder.whereExists(partyTagMappings).orWhereExists(partyTagRules))
+        .where((builder) => {
+          if (readableClientIds === null) {
+            builder.whereExists(partyTagMappings).orWhereExists(partyTagRules);
+            return;
+          }
+
+          builder.where((contactTags) => contactTags.where('td.tagged_type', 'contact')
+            .andWhere((eligible) => eligible.whereExists(partyTagMappings).orWhereExists(partyTagRules)));
+          if (readableClientIds.length > 0) {
+            const readableClientMappings = partyTagMappings.clone()
+              .where('tm.tagged_type', 'client')
+              .whereRaw('?? = ANY(?::uuid[])', ['tm.tagged_id', readableClientIds]);
+            builder.orWhere((clientTags) => clientTags.where('td.tagged_type', 'client').whereExists(readableClientMappings));
+          }
+        })
         .orderBy('td.tag_text', 'asc')
         .orderBy('td.created_at', 'asc');
       const toPartyTag = (row: any) => ({
@@ -3231,22 +3387,6 @@ export async function updateTicketInTransaction(
       const allowed = new Set(['title', 'url', 'status_id', 'priority_id', 'due_date', 'response_state', 'category_id', 'subcategory_id', 'attributes']);
       if (Object.keys(data).some((key) => !allowed.has(key))) throw new Error('Unsupported shared ticket edit fields');
       await collaboration.assertWriteAuthority(trx);
-    } else if (!isSystemActor) {
-      // Coarse ticket:update permission is checked by public wrappers, but it
-      // does not establish that this principal can mutate this particular row.
-      // Keep this gate in the shared action boundary so bulk and other public
-      // callers receive the same record-level policy before the update core
-      // loads or changes the ticket.
-      await authorizeTicketRecordAccess({
-        trx,
-        tenant,
-        user,
-        ticketId: id,
-        action: 'update',
-        // A subject scoped to a client and boards (a co-managed seat technician) is also judged by where this
-        // write would leave the ticket, so an edit cannot move it, or give it a contact, outside that scope.
-        proposed: validatedData,
-      });
     }
 
     // Serialize the assignment snapshot with its mutation, including team drops.
@@ -3258,6 +3398,26 @@ export async function updateTicketInTransaction(
 
     if (!currentTicket) {
       throw new Error('Ticket not found');
+    }
+
+    if (!collaboration && !isSystemActor) {
+      // Coarse ticket:update permission is checked by public wrappers, but it
+      // does not establish that this principal can mutate this particular row.
+      // Keep this gate in the shared action boundary so bulk and other public
+      // callers receive the same record-level policy before the update core
+      // changes the ticket. It judges the locked row, so the row judged is the
+      // row written.
+      await authorizeTicketRecordAccess({
+        trx,
+        tenant,
+        user,
+        ticketId: id,
+        action: 'update',
+        ticketRow: currentTicket,
+        // A subject scoped to a client and boards (a co-managed seat technician) is also judged by where this
+        // write would leave the ticket, so an edit cannot move it, or give it a contact, outside that scope.
+        proposed: validatedData,
+      });
     }
 
     if (collaboration) {
@@ -3323,6 +3483,13 @@ export async function updateTicketInTransaction(
     }
     if ('subcategory_id' in updateData && !updateData.subcategory_id) {
       updateData.subcategory_id = null;
+    }
+
+    // Shared edits cannot reach a placement field, and auto-close changes status only.
+    if (!collaboration && !isSystemActor) {
+      Object.assign(updateData, await assertTicketDestinationAllowed({
+        trx, tenant, user, current: currentTicket, proposed: updateData,
+      }));
     }
 
     // R2/R4/R5/R6 in one place, as in ticketActions: Impact × Urgency decides the priority on a
@@ -3512,8 +3679,15 @@ export async function updateTicketInTransaction(
 
     if (finalizeResourceReassignment) {
       await finalizeResourceReassignment(updatedTicket.assigned_to);
-      // Settle placement after explicit team resolution and resource finalization.
-      await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+      // Settle placement after explicit team resolution and resource finalization. If this release
+      // clears the assignee, the one entry must say so: refresh the final assignment.
+      const lateRelease = await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+      if (lateRelease.assigneeCleared) {
+        Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
+        updateData.assigned_team_id = updatedTicket.assigned_team_id;
+        updateData.assigned_to = updatedTicket.assigned_to;
+        updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
+      }
     }
 
     // Evaluate close rules against the final assignment after team resolution and
@@ -3822,50 +3996,22 @@ export async function updateTicketInTransaction(
           },
         }
       : undefined;
-    const curated = await buildCuratedTicketDiffWithLabels(
-      trx,
+    await recordTicketUpdateActivity(trx, {
       tenant,
-      currentTicket,
-      { ...updateData, closed_at: updatedTicket.closed_at, closed_by: updatedTicket.closed_by },
-    );
-
-    if (hasCuratedChanges(curated)) {
-      const changedKeys = Object.keys(curated);
-      let activityEventType: string = TICKET_ACTIVITY_EVENT.UPDATED;
-      if (newStatus?.is_closed && !oldStatus?.is_closed) {
-        activityEventType = TICKET_ACTIVITY_EVENT.CLOSED;
-      } else if (!newStatus?.is_closed && oldStatus?.is_closed) {
-        activityEventType = TICKET_ACTIVITY_EVENT.REOPENED;
-      } else if (changedKeys.length === 1) {
-        if (changedKeys[0] === 'status_id') {
-          activityEventType = TICKET_ACTIVITY_EVENT.STATUS_CHANGED;
-        } else if (changedKeys[0] === 'priority_id') {
-          activityEventType = TICKET_ACTIVITY_EVENT.PRIORITY_CHANGED;
-        } else if (changedKeys[0] === 'assigned_to') {
-          activityEventType =
-            updateData.assigned_to == null
-              ? TICKET_ACTIVITY_EVENT.UNASSIGNED
-              : TICKET_ACTIVITY_EVENT.ASSIGNED;
-        } else if (changedKeys[0] === 'board_id') {
-          activityEventType = TICKET_ACTIVITY_EVENT.BOARD_MOVED;
-        } else if (changedKeys[0] === 'response_state') {
-          activityEventType = TICKET_ACTIVITY_EVENT.RESPONSE_STATE_CHANGED;
-        }
-      }
-
-      await writeTicketActivity(trx, {
-        tenant,
-        ticketId: id,
-        eventType: activityEventType,
-        entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-        entityId: id,
-        actor: actorInfo,
-        source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
-        occurredAt,
-        changes: curated,
-        details: notificationSuppressionDetails,
-      });
-    }
+      ticketId: id,
+      before: currentTicket,
+      patch: { ...updateData, closed_at: updatedTicket.closed_at, closed_by: updatedTicket.closed_by },
+      actor: actorInfo,
+      source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
+      // The entry's time is the stamp this update wrote, so it matches "Last Updated".
+      occurredAt: toIsoTimestamp(updatedTicket.updated_at, occurredAt),
+      details: notificationSuppressionDetails,
+      // Both statuses are already loaded above; do not look them up again.
+      statusClosure: {
+        wasClosed: oldStatus ? Boolean(oldStatus.is_closed) : null,
+        isClosed: newStatus ? Boolean(newStatus.is_closed) : null,
+      },
+    });
 
     // Publish response state changes from explicit edits and the automatic
     // open-to-closed reset.
@@ -4641,7 +4787,8 @@ export const getConsolidatedTicketListData = withAuth(async (
   { tenant },
   filters: ITicketListFilters,
   page: number = 1,
-  pageSize: number = 10
+  pageSize: number = 10,
+  includeStats = false,
 ) => {
   try {
     const {knex: db} = await createTenantKnex();
@@ -4658,7 +4805,7 @@ export const getConsolidatedTicketListData = withAuth(async (
         // Fetch filter options and tickets in parallel
         const [formOptions, ticketsData] = await Promise.all([
           getTicketFormOptions(),
-          getTicketsForList(filters, page, pageSize)
+          getTicketsForList(filters, page, pageSize, includeStats)
         ]);
 
         if (isTicketActionError(formOptions)) {
@@ -4675,6 +4822,7 @@ export const getConsolidatedTicketListData = withAuth(async (
           totalCount: ticketsData.totalCount,
           loadedAt: ticketsData.loadedAt,
           metadata: ticketsData.metadata,
+          ...(ticketsData.stats ? { stats: ticketsData.stats } : {}),
           ...(ticketsData.views ? { views: ticketsData.views } : {}),
           ...(ticketsData.seatResponsibilityOffered ? { seatResponsibilityOffered: true } : {}),
           ...(ticketsData.seatHandoffDirection ? { seatHandoffDirection: ticketsData.seatHandoffDirection } : {})
@@ -4706,7 +4854,8 @@ export const fetchTicketsWithPagination = withAuth(async (
   { tenant },
   filters: ITicketListFilters,
   page: number = 1,
-  pageSize: number = 10
+  pageSize: number = 10,
+  includeStats = false,
 ) => {
   const {knex: db} = await createTenantKnex();
 
@@ -4716,7 +4865,7 @@ export const fetchTicketsWithPagination = withAuth(async (
         throw new Error('Permission denied: Cannot view tickets');
       }
 
-      const result = await getTicketsForList(filters, page, pageSize);
+      const result = await getTicketsForList(filters, page, pageSize, includeStats);
       if (isTicketActionError(result)) {
         return result;
       }
@@ -4845,7 +4994,7 @@ export const fetchBundleChildrenForMaster = withAuth(async (
 
       // Same enrichment as the list page: avatars, logos, ticket tags and chip tags, so an expanded
       // bundle child renders exactly like a top-level row.
-      return enrichTicketListItems(trx, tenant, mapped);
+      return await enrichTicketListItems(trx, tenant, mapped);
     } catch (error) {
       const expected = ticketListActionErrorFrom(error);
       if (expected) {

@@ -138,6 +138,7 @@ export interface RelationshipSqlAdapter {
    * omitted, the template denies all rows (fail closed).
    */
   applyReadableViaPublishedParent?(builder: Knex.QueryBuilder): void;
+  applyReadableViaServiceRequestSubmission?(builder: Knex.QueryBuilder, ctx: RelationshipSqlContext): void;
 }
 
 export interface RelationshipSqlContext {
@@ -376,6 +377,14 @@ const RELATIONSHIP_TEMPLATES: Record<RelationshipTemplateKey, RelationshipTempla
     compileSql: (builder, ctx) => {
       if (ctx.adapter.applyReadableViaPublishedParent) ctx.adapter.applyReadableViaPublishedParent(builder);
       else deny(builder);
+    },
+  },
+  readable_via_service_request_submission: {
+    matches: (input) => input.record?.readableViaServiceRequestSubmission === true,
+    compileSql: (builder, ctx) => {
+      if (ctx.adapter.applyReadableViaServiceRequestSubmission) {
+        ctx.adapter.applyReadableViaServiceRequestSubmission(builder, ctx);
+      } else deny(builder);
     },
   },
 };

@@ -6,6 +6,7 @@ import { assertContractLineClientScope, assertContractConfigurationClientScope }
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { withTransaction } from '@alga-psa/db';
+import { inCommitHookTransaction } from '../lib/tax-provider/calculateAfterCommit';
 import { upsertBucketOverlayInTransaction } from './bucketOverlayActions';
 import { ContractLineServiceConfigurationService, type ConfigurationRebindInput } from '../services/contractLineServiceConfigurationService';
 import {
@@ -447,7 +448,7 @@ export const upsertPlanServiceConfiguration = withAuth(async (
     // refused measurement transition rolls back everything (no configuration
     // half-saved under the old mode), and a failure after the transition
     // rolls the mode back too — no partial pricing writes in either order.
-    return await knex.transaction(async (trx) => {
+    return await inCommitHookTransaction(knex, async (trx) => {
       await lockTenantBilling(trx, tenant);
       await assertContractLineClientScope(trx, tenant, user, payload.contractLineId);
       await assertContractLineIsAuthorableByLineId(trx, tenant, payload.contractLineId);

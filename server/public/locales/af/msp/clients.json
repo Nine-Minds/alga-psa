@@ -915,6 +915,26 @@
     "reviewing": "Gaan tans die uitwerking na...",
     "confirmSave": "Bevestig en stoor",
     "reviewChanges": "Gaan wysigings na",
+    "financialImpact": {
+      "unavailable": "Nie beskikbaar nie",
+      "affected": "Geraakte reëls op die kliënt se siklus",
+      "contractCadence": "Onveranderde reëls op die kontrak se siklus",
+      "clientCadenceUnchanged": "Onveranderde reëls op die kliënt se siklus",
+      "basis": "Elke herhalende heffing word een keer per dienstydperk toegepas. Ramings sluit belasting en faktuuraanpassings uit.",
+      "line": "Kontrakreël",
+      "current": "Huidig",
+      "proposed": "Voorgestel",
+      "perPeriod": "{{amount}} per volle tydperk",
+      "perMonth": "{{amount}} effektief per maand",
+      "unnamedLine": "Naamlose reël",
+      "block": "{{hours}} uur per dienstydperk",
+      "rollover_one": "Ongebruikte ure bly vir nog {{count}} dienstydperk beskikbaar. Dié tydperk verander van {{from}} na {{to}}.",
+      "rollover_other": "Ongebruikte ure bly vir nog {{count}} dienstydperke beskikbaar. Dié tydperke verander van {{from}} na {{to}}.",
+      "decrease": "{{amount}} minder per maand",
+      "increase": "{{amount}} meer per maand",
+      "transition": "Gedeeltelike tydperk ({{start}} tot {{end}}, einddatum uitgesluit) · {{amount}}",
+      "acknowledge": "Ek verstaan dat hierdie skedulewysiging herhalende heffings kan beïnvloed."
+    },
     "impact": {
       "title": "Gaan die wysigings na voordat u dit toepas",
       "periods": "Die stelsel sal die komende heffingstydperke ({{count}}) vir die betrokke kontrakreëls ({{lines}}) volgens die nuwe skedule herskep.",
@@ -1217,6 +1237,7 @@
     "thisClient": "kliënt"
   },
   "clientQuickView": {
+    "saveRetry": "Die kliëntbesonderhede kon nie gestoor word nie. Probeer weer.",
     "notFound": "Kliënt nie gevind nie",
     "loadError": "Die kliëntbesonderhede kon nie gelaai word nie.",
     "contactsLoadError": "Die kliënt se kontakpersone kon nie gelaai word nie.",
@@ -1989,6 +2010,7 @@
   },
   "clientDrawer": {
     "loadFailed": "Die kliëntbesonderhede kon nie gelaai word nie.",
+    "permissionDenied": "U het nie toestemming om hierdie kliënt te sien nie.",
     "loading": "Laai tans...",
     "notFound": "Kliënt nie gevind nie."
   },

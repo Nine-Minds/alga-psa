@@ -20,8 +20,10 @@ import type { TemplateAst, WasmInvoiceViewModel, RenderOutput } from '@alga-psa/
 import { v4 as uuidv4 } from 'uuid';
 import { withAuth } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
+import { hasMspBillingPermission } from '../lib/billing/contractAuthorization';
+import { writeTenantDefaultTemplate, type SetDefaultTemplatePayload } from '../lib/tenantDefaultInvoiceTemplate';
+import { assertAssignableInvoiceTemplate } from '@alga-psa/shared/billingClients/invoiceTemplates';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import {
     actionError,
@@ -107,7 +109,11 @@ export const getInvoiceTemplate = withAuth(async (
     user,
     { tenant },
     templateId: string
-): Promise<IInvoiceTemplate | null> => {
+): Promise<IInvoiceTemplate | null | ActionPermissionError> => {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
+        return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
+    }
+
     const { knex } = await createTenantKnex();
     const template = await withTransaction(knex, async (trx: Knex.Transaction) => {
       const db = tenantDb(trx, tenant);
@@ -156,7 +162,7 @@ export const getInvoiceTemplates = withAuth(async (
     user,
     { tenant }
 ): Promise<IInvoiceTemplate[] | InvoiceTemplateActionError> => {
-    if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
         return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
 
@@ -173,7 +179,7 @@ export const getInvoiceTemplates = withAuth(async (
 /**
  * The template that would render this client's invoices; `null` client id (a
  * hypothetical client) resolves to the tenant default. Takes an arbitrary client
- * id, so client-portal users are refused outright and a client outside the
+ * id, so only MSP users of the tenant are answered and a client outside the
  * caller's read scope returns `null`.
  */
 export const getClientInvoiceTemplate = withAuth(async (
@@ -181,7 +187,7 @@ export const getClientInvoiceTemplate = withAuth(async (
     { tenant },
     clientId: string | null
 ): Promise<IInvoiceTemplate | null | ActionPermissionError> => {
-    if (isClientUserType(user.user_type) || !await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
         return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
 
@@ -194,16 +200,12 @@ export const getClientInvoiceTemplate = withAuth(async (
     return templates.find((template) => template.template_id === templateId) ?? null;
 });
 
-type SetDefaultTemplatePayload =
-    | { templateSource: Extract<InvoiceTemplateSource, 'custom'>; templateId: string }
-    | { templateSource: Extract<InvoiceTemplateSource, 'standard'>; standardTemplateCode: string };
-
 export const setDefaultTemplate = withAuth(async (
     user,
     { tenant },
     payload: SetDefaultTemplatePayload
 ): Promise<void | InvoiceTemplateActionError> => {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
         return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
     if (payload.templateSource === 'standard' && !payload.standardTemplateCode) {
@@ -213,64 +215,12 @@ export const setDefaultTemplate = withAuth(async (
     const { knex } = await createTenantKnex();
 
     try {
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-        const db = tenantDb(trx, tenant);
-        await db.table('invoice_template_assignments')
-            .where({ scope_type: 'tenant' })
-            .whereNull('scope_id')
-            .del();
-
-        await db.table('invoice_templates')
-            .update({ is_default: false });
-
-        if (payload.templateSource === 'custom') {
-            const updated = await db.table('invoice_templates')
-                .where({ template_id: payload.templateId })
-                .update({ is_default: true });
-            if (updated === 0) {
-                throw new Error('TEMPLATE_NOT_FOUND');
-            }
-        }
-
-        const baseAssignment = {
-            tenant,
-            scope_type: 'tenant' as const,
-            scope_id: null,
-            template_source: payload.templateSource,
-            standard_invoice_template_code: null,
-            invoice_template_id: null,
-            created_by: null
-        };
-
-        const assignmentRecord =
-            payload.templateSource === 'standard'
-                ? {
-                      ...baseAssignment,
-                      standard_invoice_template_code: payload.standardTemplateCode
-                  }
-                : {
-                      ...baseAssignment,
-                      invoice_template_id: payload.templateId
-                  };
-
-        await db.table('invoice_template_assignments').insert(assignmentRecord);
-    });
+    return await withTransaction(knex, (trx: Knex.Transaction) => writeTenantDefaultTemplate(trx, tenant, payload));
     } catch (error) {
         const expected = invoiceTemplateActionErrorFrom(error);
         if (expected) return expected;
         throw error;
     }
-});
-
-export const getDefaultTemplate = withAuth(async (
-    user,
-    { tenant }
-): Promise<IInvoiceTemplate | null> => {
-    const { knex } = await createTenantKnex();
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
-        const templates = await Invoice.getAllTemplates(trx, tenant);
-        return templates.find((template) => template.isTenantDefault) ?? null;
-    });
 });
 
 export const setClientTemplate = withAuth(async (
@@ -279,18 +229,23 @@ export const setClientTemplate = withAuth(async (
     clientId: string,
     templateId: string | null
 ): Promise<void | InvoiceTemplateActionError> => {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
         return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
 
     const { knex } = await createTenantKnex();
+    const assignedTemplateId = templateId?.trim() ? templateId : null;
     try {
     const updated = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      // A client outside the caller's scope is answered like one that does not exist.
+      const scope = await createClientScopeContext(trx, tenant, user);
+      if (!await scope.permits('client', clientId)) return 0;
+      if (assignedTemplateId) await assertAssignableInvoiceTemplate(trx, tenant, assignedTemplateId);
       return tenantDb(trx, tenant).table('clients')
           .where({
               client_id: clientId
           })
-          .update({ invoice_template_id: templateId });
+          .update({ invoice_template_id: assignedTemplateId });
     });
     if (updated === 0) {
         return actionError('Client not found. It may have been updated or deleted. Please refresh and try again.', 'msp/billing:errors.client.notFoundRefresh');
@@ -308,7 +263,7 @@ export const saveInvoiceTemplate = withAuth(async (
     { tenant },
     template: Omit<IInvoiceTemplate, 'tenant'> & { isClone?: boolean }
 ): Promise<{ success: boolean; template?: IInvoiceTemplate; error?: string }> => {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
         return { success: false, error: 'Permission denied: billing update required' };
     }
 
@@ -485,6 +440,11 @@ export const renderTemplateOnServer = withAuth(async (
         return { html: '', css: '' }; // Or throw an error if data is strictly required
     }
 
+    // Portal rendering takes the layout from the invoice preview.
+    if (isClientUserType(user.user_type) && !options?.templateAst) {
+        return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
+    }
+
     try {
         let templateAst = (options?.templateAst ?? null) as TemplateAst | null;
 
@@ -631,7 +591,7 @@ export const deleteInvoiceTemplate = withAuth(async (
     { tenant },
     templateId: string
 ): Promise<DeletionValidationResult & { success: boolean; deleted?: boolean; error?: string }> => {
-    if (!await hasPermission(user, 'billing', 'delete')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'delete')) {
         return {
             success: false,
             canDelete: false,
@@ -693,7 +653,7 @@ export const deleteInvoiceTemplate = withAuth(async (
                     .first();
 
                 if (fallbackCustom) {
-                    await setDefaultTemplate({
+                    await writeTenantDefaultTemplate(trx, tenant, {
                         templateSource: 'custom',
                         templateId: fallbackCustom.template_id
                     });
@@ -706,7 +666,7 @@ export const deleteInvoiceTemplate = withAuth(async (
                         .first();
 
                     if (fallbackStandard) {
-                        await setDefaultTemplate({
+                        await writeTenantDefaultTemplate(trx, tenant, {
                             templateSource: 'standard',
                             standardTemplateCode: fallbackStandard.standard_invoice_template_code
                         });

@@ -2,6 +2,7 @@
 'use server'
 
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { listIgnoredBundledServiceRates } from '@alga-psa/shared/billingClients/bundledServiceRateRule';
 import { resolveContractLineDisplayKinds, resolveTemplateLineDisplayKinds } from '../services/prepaidBlockConfigService';
 import { snapshotContractLinePrepaidBlockToTemplateLine } from '@alga-psa/shared/billingClients/templateClone';
 import ContractLineMapping from '../models/contractLineMapping';
@@ -594,12 +595,20 @@ export const getDetailedContractLines = withAuth(async (user, { tenant }, contra
         contractLineIds: rows.map((row) => String(row.contract_line_id)),
         includeContractCadence: true,
       });
+      // Member prices billing ignores today, for the line notice.
+      const ignoredRates = await listIgnoredBundledServiceRates(
+        trx,
+        tenant,
+        rows.filter((row) => (row as { is_active?: boolean | null }).is_active !== false)
+          .map((row) => String(row.contract_line_id)),
+      );
       return rows.map((row) => ({
         ...normalizeDetailedContractLine(row),
         // Set only when the line's billing profile bills on its own cycle; for a
         // contract-cadence line, the cycle it would bill on the client's schedule.
         profile_billing_cycle: cycleOverrides.get(String(row.contract_line_id)) ?? null,
         display_kind: displayKinds.get(String(row.contract_line_id)) ?? row.contract_line_type,
+        ignored_member_rates: ignoredRates.get(String(row.contract_line_id)) ?? [],
       }));
     });
   } catch (error) {

@@ -16,6 +16,9 @@ import {
   EXTENSION_BUNDLE_NOT_AVAILABLE_CODE,
   ExtensionUpdateBlockedError,
 } from './extRegistryV2Errors';
+import { assertVersionInstallable } from '../extensions/bundles/publishPolicy';
+// Registers the bundle manifest reader that install and update revalidate with.
+import './extBundleActions';
 
 type ExtensionPermissionAction = 'read' | 'write';
 
@@ -238,6 +241,7 @@ export const updateExtensionForCurrentTenantV2 = withOptionalAuth(async (user, c
 
   const refusal = await refuseWithoutOwnBundle(knex, tenant, registryId, newVersionId);
   if (refusal) return refusal;
+  await assertVersionInstallable(knex, { tenantId: tenant, registryId, versionId: newVersionId });
 
   return await knex.transaction(async (trx: Knex.Transaction) => {
     const txDb = tenantDb(trx, tenant);
@@ -446,9 +450,9 @@ export const installExtensionForCurrentTenantV2 = withOptionalAuth(async (user, 
     .where({ registry_id: params.registryId, version: params.version })
     .first(['id', 'capabilities']);
   if (!ev) throw new Error('Version not found');
-
   const refusal = await refuseWithoutOwnBundle(knex, tenant, params.registryId, ev.id);
   if (refusal) return refusal;
+  await assertVersionInstallable(knex, { tenantId: tenant, registryId: params.registryId, versionId: String(ev.id) });
 
   let capabilities: string[] = [];
   try {

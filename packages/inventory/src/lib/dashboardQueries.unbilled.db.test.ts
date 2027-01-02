@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import knexLib, { Knex } from 'knex';
 import { queryUnbilled } from './dashboardQueries';
+import type { ReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
 import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '../test-utils/inventoryTestDatabase';
 
 const databaseConnection = getInventoryTestDatabaseConnection();
@@ -13,6 +14,8 @@ let knex: Knex;
 let TENANT: string;
 let SERVICE: string;
 let CLIENT: string;
+
+const UNRESTRICTED = { narrowed: false, narrowAnchors: () => undefined } as unknown as ReportClientScope;
 
 beforeAll(async () => {
   knex = knexLib({ client: 'pg', connection: databaseConnection, pool: { min: 1, max: 4 } });
@@ -51,9 +54,8 @@ describe('queryUnbilled — $0 fulfilled sales orders', () => {
   it('T008: excludes $0 from-stock and drop-ship orders but keeps positive ones', async () => {
     const trx = await knex.transaction();
     try {
-      const ghost = { count: 0, median: null, est_total: 0, techs: [] };
       // Baseline before any sales order exists (fresh tenant).
-      const baseline = await queryUnbilled(trx, TENANT, ghost);
+      const baseline = await queryUnbilled(trx, TENANT, UNRESTRICTED);
       expect(baseline.from_stock.rows).toHaveLength(0);
       expect(baseline.dropship.so_count).toBe(0);
       expect(baseline.dropship.amount).toBe(0);
@@ -62,7 +64,7 @@ describe('queryUnbilled — $0 fulfilled sales orders', () => {
       await insertSo(trx, 'SO-UNB-ZERO-DROP', 'drop_ship', 0);
 
       // Only $0 orders: nothing may appear.
-      const zeroOnly = await queryUnbilled(trx, TENANT, ghost);
+      const zeroOnly = await queryUnbilled(trx, TENANT, UNRESTRICTED);
       expect(zeroOnly.from_stock.rows.map((r) => r.so_id)).not.toContain(zeroStock);
       expect(zeroOnly.dropship.so_count).toBe(baseline.dropship.so_count);
       expect(Number(zeroOnly.dropship.amount)).toBe(Number(baseline.dropship.amount));
@@ -70,7 +72,7 @@ describe('queryUnbilled — $0 fulfilled sales orders', () => {
       const posStock = await insertSo(trx, 'SO-UNB-POS-STOCK', 'from_stock', 1000);
       await insertSo(trx, 'SO-UNB-POS-DROP', 'drop_ship', 500);
 
-      const res = await queryUnbilled(trx, TENANT, ghost);
+      const res = await queryUnbilled(trx, TENANT, UNRESTRICTED);
 
       // $0 from-stock excluded; positive from-stock included with the right amount.
       expect(res.from_stock.rows.map((r) => r.so_id)).not.toContain(zeroStock);

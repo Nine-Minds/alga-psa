@@ -51,6 +51,7 @@ vi.mock('@alga-psa/db', () => {
 });
 
 vi.mock('../lib/ticketRecordAuthorization', () => ({
+  assertTicketDestinationAllowed: async () => ({}),
   authorizeTicketRecordAccess: vi.fn(async (input: Record<string, any>) => {
     state.authorizationCalls.push({ tenant: input.tenant, ticketId: input.ticketId, action: input.action });
     if (state.missing.has(input.ticketId)) throw new Error('Ticket not found');

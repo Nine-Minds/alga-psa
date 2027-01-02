@@ -5,7 +5,10 @@ import {
   calculateDraftNetTotals,
   createCustomDraftQuoteItem,
   createDraftDiscountQuoteItem,
+  createDraftQuoteItemFromQuoteItem,
   resolveDraftDiscountAmounts,
+  resolveDraftHiddenTotals,
+  toDraftTaxItem,
   type DraftQuoteItem,
 } from './quoteLineItemDraft';
 
@@ -73,7 +76,7 @@ describe('quoteLineItemDraft discount totals', () => {
 
     expect(totals.subtotal).toBe(304797);
     expect(totals.discount_total).toBe(1000);
-    expect(totals.subtotal - totals.discount_total).toBe(303797);
+    expect(totals.subtotal! - totals.discount_total!).toBe(303797);
 
     const amounts = resolveDraftDiscountAmounts(items);
     expect(amounts.get('disc-a')).toBe(500);
@@ -106,7 +109,7 @@ describe('quoteLineItemDraft discount totals', () => {
 
     expect(totals.subtotal).toBe(2500);
     expect(totals.discount_total).toBe(500);
-    expect(totals.subtotal - totals.discount_total).toBe(2000);
+    expect(totals.subtotal! - totals.discount_total!).toBe(2000);
   });
 
   it('T004: editing price or quantity recomputes the derived discount total', () => {
@@ -115,13 +118,13 @@ describe('quoteLineItemDraft discount totals', () => {
       fixedDiscount('disc-a', 500, { applies_to_service_id: 'svc-svc-a' }),
     ];
 
-    expect((({ subtotal, discount_total }) => subtotal - discount_total)(calculateDraftNetTotals(base(2500)))).toBe(2500 - 500);
+    expect((({ subtotal, discount_total }) => subtotal! - discount_total!)(calculateDraftNetTotals(base(2500)))).toBe(2500 - 500);
     // Raising the price above the discount keeps the full discount.
-    expect((({ subtotal, discount_total }) => subtotal - discount_total)(calculateDraftNetTotals(base(10000)))).toBe(10000 - 500);
+    expect((({ subtotal, discount_total }) => subtotal! - discount_total!)(calculateDraftNetTotals(base(10000)))).toBe(10000 - 500);
     // Lowering the price below the discount caps the discount at the base.
     const capped = calculateDraftNetTotals(base(300));
     expect(capped.discount_total).toBe(300);
-    expect(capped.subtotal - capped.discount_total).toBe(0);
+    expect(capped.subtotal! - capped.discount_total!).toBe(0);
   });
 
   it('T004: percentage discounts recompute from the eligible base on edit', () => {
@@ -141,7 +144,7 @@ describe('quoteLineItemDraft discount totals', () => {
 
     const totals = calculateDraftNetTotals(items);
     expect(totals.discount_total).toBe(250); // 10% of the $25 service
-    expect(totals.subtotal - totals.discount_total).toBe(6000 - 250);
+    expect(totals.subtotal! - totals.discount_total!).toBe(6000 - 250);
   });
 });
 
@@ -215,7 +218,7 @@ describe('quoteLineItemDraft cadence summary (editor == PDF)', () => {
 
     expect(totals.subtotal).toBe(54900); // required $509 + selected optional $40
     expect(totals.discount_total).toBe(1000);
-    expect(totals.subtotal - totals.discount_total).toBe(53900);
+    expect(totals.subtotal! - totals.discount_total!).toBe(53900);
     expect(totals.optional_subtotal).toBe(5000); // pending annual add-on only
   });
 
@@ -235,5 +238,43 @@ describe('quoteLineItemDraft cadence summary (editor == PDF)', () => {
     expect(byKey.monthly?.optional_total).toBe(0);
     expect(byKey.annually?.optional_total).toBe(5000);
     expect(byKey.onetime?.optional_total).toBe(0);
+  });
+});
+
+describe('drafts of lines with unreadable values', () => {
+  const line = { quote_item_id: 'a', description: 'Line', quantity: 2, is_optional: false, is_recurring: true, billing_frequency: 'monthly' };
+
+  it('tells a hidden value from an empty one and from 0', () => {
+    const hidden = createDraftQuoteItemFromQuoteItem(line as any);
+    expect(hidden).toMatchObject({ price_hidden: true, cost_hidden: true });
+    expect(hidden).not.toHaveProperty('unit_price');
+    expect(hidden).not.toHaveProperty('cost');
+
+    const visible = createDraftQuoteItemFromQuoteItem({ ...line, unit_price: 0, cost: null, cost_currency: null } as any);
+    expect(visible).toMatchObject({ unit_price: 0, cost: null });
+    expect(visible).not.toHaveProperty('price_hidden');
+    expect(visible).not.toHaveProperty('cost_hidden');
+  });
+
+  it('reports every figure that rests on a hidden price as unknown', () => {
+    const items = [createDraftQuoteItemFromQuoteItem(line as any)];
+    expect(calculateDraftNetTotals(items)).toMatchObject({ subtotal: null, discount_total: 0, optional_subtotal: 0 });
+    expect(calculateDraftCadenceSummary(items)).toEqual([expect.objectContaining({ net: null })]);
+    expect(calculateDraftMonthlyRecurringNet(items)).toBeNull();
+    // The server engine never gets a number for the hidden price, and no total over it is shown.
+    expect(toDraftTaxItem(items[0]!)).not.toHaveProperty('unit_price');
+    expect(resolveDraftHiddenTotals(items)).toEqual({
+      subtotal: true, discount_total: false, tax: true, total_amount: true,
+      optional_subtotal: false, optional_tax: false, optional_total: false,
+    });
+
+    const discounted = [...items, createDraftDiscountQuoteItem({ description: 'D', discount_type: 'percentage', discount_percentage: 10 })];
+    expect(calculateDraftNetTotals(discounted).discount_total).toBeNull();
+    expect(Array.from(resolveDraftDiscountAmounts(discounted).values())).toEqual([null]);
+
+    // A fixed amount is shared by size, so a visible line beside a hidden one has no known net either.
+    const visible = { ...createCustomDraftQuoteItem({ description: 'V', unit_price: 1000 }), is_recurring: false };
+    const shared = [...items, visible, createDraftDiscountQuoteItem({ description: 'F', discount_type: 'fixed', fixed_amount: 100 })];
+    expect(calculateDraftCadenceSummary(shared).map((entry) => entry.net)).toEqual([null, null]);
   });
 });

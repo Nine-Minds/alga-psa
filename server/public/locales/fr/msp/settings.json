@@ -751,6 +751,8 @@
           "portalSelectable": "Les utilisateurs du portail client peuvent sélectionner ce statut"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Appliquer la politique de réouverture aux conversations par e-mail",
+          "emailConversationsHelp": "S’applique uniquement si la réouverture des tickets fermés à la réception d’une réponse est activée.",
           "enabledLabel": "Rouvrir les tickets fermés lors des réponses entrantes",
           "enabledHelp": "S'applique aux réponses groupées correspondant à des tickets déjà fermés sur ce tableau.",
           "cutoffHoursLabel": "Délai de réouverture (heures)",
@@ -1848,7 +1850,24 @@
     },
     "yourCompanyName": "Nom de votre entreprise",
     "brandingPreviewMode": "Mode de thème d'aperçu de la marque",
-    "brandingUpdated": "Paramètres de marque mis à jour"
+    "brandingUpdated": "Paramètres de marque mis à jour",
+    "notices": {
+      "severity": {
+        "info": "Information",
+        "warning": "Avertissement",
+        "critical": "Critique"
+      },
+      "status": {
+        "live": "Actif",
+        "scheduled": "Planifié",
+        "expired": "Expiré"
+      },
+      "audience": {
+        "all": "Tous les clients",
+        "clients": "Clients spécifiques",
+        "tags": "Clients avec étiquettes"
+      }
+    }
   },
   "appearance": {
     "title": "Thème",
@@ -2956,6 +2975,7 @@
         "settings": "paramètres d’affichage et valeurs par défaut",
         "conditions": "conditions",
         "opportunity": "opportunité liée",
+        "invoice_numbering": "qui a attribué le numéro de facture (un numéro encore en attente de Xero arrive comme un numéro de facture ordinaire, avec le numéro provisoire qu’il avait)",
         "additional_fields": "champs supplémentaires",
         "billing_layout": "mise en page choisie",
         "contract_template": "modèle de contrat d’origine",
@@ -2970,6 +2990,7 @@
         "catalog_information": "informations de fabricant, de fournisseur, de code-barres et de licence",
         "record_links": "certains liens vers d’autres enregistrements",
         "unmatched_prices": "montants qui ne correspondent à rien dans leur modèle",
+        "signed_content": "le contenu signé intact des devis",
         "work_link": "lien vers l’interaction, la demande de rendez-vous ou l’étape d’opportunité correspondante",
         "check_out": "lien vers le prêt ou la garde de l’actif",
         "asset_holder": "qui les détient",
@@ -4549,6 +4570,7 @@
         "TRANSFER_PERIOD_INVOICE": "Les périodes de facturation récurrente et leurs factures ne concordent pas. Corrigez-les dans l’espace de travail exporté, puis exportez à nouveau.",
         "TRANSFER_PERIOD_UNSUPPORTED": "Une période de facturation récurrente a une forme que cette version ne peut pas lire. Mettez les deux installations à la même version, puis exportez à nouveau.",
         "TRANSFER_USAGE_QUANTITY": "Un enregistrement de consommation n’a pas de quantité valide. Corrigez-le dans l’espace de travail exporté, puis exportez à nouveau.",
+        "TRANSFER_SNAPSHOT_INVALID": "Un enregistrement de devis signé ne correspond pas à ce qui a été signé. Téléversez l’export exactement tel qu’il a été produit. Si l’échec persiste, l’enregistrement est endommagé dans l’espace de travail exporté.",
         "TRANSFER_CREDIT_HISTORY": "Les crédits et les factures auxquelles ils ont été appliqués ne concordent pas. Corrigez l’historique des crédits dans l’espace de travail exporté, puis exportez à nouveau.",
         "TRANSFER_PRICING_MISSING": "Des prix de services d’un contrat manquent dans le paquet ou sont endommagés. Exportez à nouveau l’espace de travail.",
         "TRANSFER_OWNER_MISSING": "{{entity}} : certains enregistrements n’ont pas de client, or chacun en a besoin ici. Attribuez-les à un client dans l’espace de travail exporté, puis exportez à nouveau.",
@@ -5415,6 +5437,7 @@
         "title": "Tickets à risque"
       },
       "breachChart": {
+        "measured": "{{count}} mesurés",
         "breachRate": "Taux de dépassement",
         "empty": "Aucune donnée de dépassement disponible",
         "title": "Dépassements par priorité"
@@ -5440,6 +5463,8 @@
         "responseSla": "SLA de réponse"
       },
       "metrics": {
+        "responseMet": "{{count}} respectés",
+        "responseBreached": "{{count}} dépassés",
         "approachingBreach": "tickets proches de l’échéance SLA",
         "atRisk": "À risque",
         "currentlyPaused": "Actuellement en pause",
@@ -5457,6 +5482,10 @@
         "unassigned": "Non attribué"
       },
       "trendChart": {
+        "ticketsByDay": "Tickets par jour",
+        "ticketCount_many": "{{count}} tickets",
+        "ticketCount_one": "{{count}} ticket",
+        "ticketCount_other": "{{count}} tickets",
         "breaches": "Dépassements",
         "compliance": "Respect",
         "compliancePercent": "% de respect",

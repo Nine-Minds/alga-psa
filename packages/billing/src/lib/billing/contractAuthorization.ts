@@ -3,6 +3,7 @@ import { lockTenantBilling } from './billingMutationLock';
 import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { CONTRACTS_BILLING_AREA } from './billingAreaPermission';
+import type { BillingArea } from '@alga-psa/authorization/bundles/catalog';
 import { isClientUserType, isMspPrincipalUserType, type IUser } from '@alga-psa/types';
 
 export class ContractScopeError extends Error {
@@ -10,6 +11,31 @@ export class ContractScopeError extends Error {
     super(message);
     this.name = 'ContractScopeError';
   }
+}
+
+type BillingResource = 'billing' | 'billing_settings';
+export type BillingPermissionAction = 'read' | 'create' | 'update' | 'delete';
+
+function isTenantMspPrincipal(user: IUser | null | undefined, tenant: string): user is IUser {
+  return Boolean(tenant && user?.user_id && user.tenant === tenant && isMspPrincipalUserType(user.user_type));
+}
+
+export async function hasMspBillingPermission(
+  user: IUser | null | undefined,
+  tenant: string,
+  resource: BillingResource,
+  action: BillingPermissionAction,
+  trx?: Knex,
+  options?: {
+    // Only for checks that honoured E2E_AUTH_BYPASS before they used this helper.
+    allowE2EBypass?: boolean;
+    // For `billing` checks: the billing areas the check guards (see `hasBillingAreaPermission`).
+    billingAreas?: readonly BillingArea[];
+  },
+): Promise<boolean> {
+  if (!isTenantMspPrincipal(user, tenant)) return false;
+  if (options?.allowE2EBypass && process.env.E2E_AUTH_BYPASS === 'true') return true;
+  return hasPermission(user, resource, action, trx, options?.billingAreas ? { billingAreas: options.billingAreas } : undefined);
 }
 
 export async function assertMspContractBillingPermission(

@@ -1224,6 +1224,7 @@
       "conversation_reply_evidence_invalid": "Konversationsantwort nicht sicher zuordenbar",
       "conversation_reply_sender_unauthenticated": "Absender der Konversationsantwort nicht authentifiziert",
       "conversation_reply_identity_conflict": "Konversationsantwort widerspricht einer bereits angenommenen Nachricht",
+      "conversation_reply_follow_up_unavailable": "Folgeticket nicht verfügbar",
       "co_managed_token_refused": "Co-Managed-Antwortlink abgelehnt",
       "co_managed_token_unserved": "Co-Managed-Thread hier nicht akzeptiert",
       "co_managed_sender_unauthenticated": "Co-Managed-Absender nicht verifiziert"

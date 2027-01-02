@@ -116,7 +116,17 @@ let mockFallbackUnsaved = false;
 let mockFallbackContent: Record<string, any> | null = null;
 
 vi.mock('./CollaborativeEditor', () => ({
-  CollaborativeEditor: function CollaborativeEditorMock(props: { onConnectionStatusChange?: (status: string) => void }) {
+  CollaborativeEditor: function CollaborativeEditorMock(props: { onConnectionStatusChange?: (status: string) => void; editorRef?: { current: unknown } }) {
+    React.useEffect(() => {
+      if (!props.editorRef) return;
+      props.editorRef.current = {
+        getJSON: () => ({ type: 'doc', content: [] }),
+        loadedCleanly: () => true,
+        // A room that never reported a connection cannot have synced.
+        hasSynced: () => mockCollabStatus !== null,
+        hasUnsavedEdits: () => false,
+      };
+    }, [props.editorRef]);
     React.useEffect(() => {
       if (mockCollabStatus) {
         props.onConnectionStatusChange?.(mockCollabStatus);
