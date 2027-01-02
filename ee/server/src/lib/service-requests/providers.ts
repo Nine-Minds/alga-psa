@@ -32,7 +32,7 @@ import {
 import {
   checkLicenseOrderPayment,
   getLicenseOrderPaymentLink,
-  nextCheckAfterExpiry,
+  nextCheckForOpenCheckout,
 } from '../licensing/licenseOrderPayment';
 
 interface WorkflowExecutionConfig {
@@ -420,7 +420,7 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
       const seats = Number.parseInt(String(context.payload.seats ?? ''), 10);
       const transport = String(context.payload.transport ?? '') as ApplianceLicenseTransport;
 
-      const { checkoutUrl, checkoutSessionId, expiresAt } = await createApplianceLicenseCheckout({
+      const { checkoutUrl, checkoutSessionId, createdAt, expiresAt } = await createApplianceLicenseCheckout({
         knex: context.knex,
         tenant: context.tenant,
         submissionId: context.submissionId,
@@ -436,7 +436,9 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
         workflowExecutionId: `stripe_session_${checkoutSessionId}`,
         redirectUrl: checkoutUrl,
         redirectUrlExpiresAt: typeof expiresAt === 'number' ? new Date(expiresAt * 1000) : undefined,
-        nextCheckAt: nextCheckAfterExpiry(expiresAt),
+        nextCheckAt: nextCheckForOpenCheckout(expiresAt, {
+          createdAt: createdAt ?? Math.floor(Date.now() / 1000),
+        }),
       };
     } catch (error) {
       return {

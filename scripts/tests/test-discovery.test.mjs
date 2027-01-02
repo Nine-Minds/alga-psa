@@ -135,7 +135,7 @@ test('service and SDK inventory assigns unit and runtime suites without counting
   assert.equal(isAdditionalWorkspaceTest('ee/packages/workflows/src/lib/behavior.db.test.ts', 'enterprise-unit'), false);
   assert.equal(isAdditionalWorkspaceTest('ee/packages/workflows/src/lib/behavior.integration.test.ts', 'enterprise-unit'), false);
   assert.equal(isAdditionalWorkspaceTest('ee/packages/workflows/dist/behavior.test.js', 'enterprise-unit'), false);
-  for (const root of ['services/email-service', 'services/workflow-worker', 'sdk/extension-runtime', 'ee/server/src/lib', 'scripts/dev/co-managed-fixtures']) {
+  for (const root of ['services/email-service', 'services/workflow-worker', 'sdk/extension-runtime', 'ee/server/src/lib', 'ee/server/scripts', 'scripts/dev/co-managed-fixtures']) {
     assert.equal(isAdditionalWorkspaceTest(`${root}/src/behavior.test.ts`, 'workspace-unit'), true);
     assert.equal(isAdditionalWorkspaceTest(`${root}/src/behavior.spec.tsx`, 'workspace-unit'), true);
     assert.equal(isAdditionalWorkspaceTest(`${root}/src/behavior.integration.test.ts`, 'workspace-unit'), false);

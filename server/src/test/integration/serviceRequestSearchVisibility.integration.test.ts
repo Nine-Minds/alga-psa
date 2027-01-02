@@ -99,11 +99,25 @@ vi.mock('../../app/client-portal/request-services/my-requests/[submissionId]/Ser
     createElement('div', null, initialView.ticket.ticket_number),
 }));
 
-// The real component prints nothing on the server, which would hide what the page hands it.
+// The real components omit client-local times on the server, which would hide what the page hands them.
 vi.mock('../../app/client-portal/request-services/my-requests/[submissionId]/RequestDateTime', () => ({
   RequestDateTime: ({ value, unknownLabel, sentence }: { value: Date | string; unknownLabel: string; sentence?: string }) => {
     const date = Number.isNaN(new Date(value).getTime()) ? unknownLabel : new Date(value).toISOString();
     return createElement('span', null, sentence === 'submittedAt' ? `Submitted: ${date}` : date);
+  },
+}));
+vi.mock('../../app/client-portal/request-services/SubmittedRequestSummary', () => ({
+  SubmittedRequestSummary: ({
+    requestName,
+    submittedAt,
+    unknownLabel,
+  }: {
+    requestName: string;
+    submittedAt: Date | string;
+    unknownLabel: string;
+  }) => {
+    const date = Number.isNaN(new Date(submittedAt).getTime()) ? unknownLabel : new Date(submittedAt).toISOString();
+    return createElement('span', null, `${requestName}, submitted ${date}`);
   },
 }));
 
@@ -231,7 +245,7 @@ async function seed({ submissions = true } = {}) {
     }
     await upsertSearchDoc(trx, (await getIndexer(type)!.loadOne(trx, tenant, ids[key]))!);
   }
-  return { tenant, table, group, differentGroup, client, otherClient, contactIds, internal, ids, names };
+  return { tenant, table, group, differentGroup, client, otherClient, contactIds, internal, definitionId, ids, names };
 }
 
 type Fixture = Awaited<ReturnType<typeof seed>>;
@@ -1819,7 +1833,7 @@ describe('service-request visibility across search and portal reads', () => {
     }
     const own = await search(fixture, viewer, { query: 'publicviewer' });
     expect(own.results).toEqual([expect.objectContaining({
-      id: ids.viewer, title: names.viewer, url: `/msp/service-requests/${ids.viewer}`,
+      id: ids.viewer, title: names.viewer, url: `/msp/service-requests/${fixture.definitionId}?submissionId=${ids.viewer}`,
       parentId: undefined, subtitle: undefined, snippet: expect.stringContaining('<mark>publicviewer</mark>'),
     })]);
     expect((await search(fixture)).results.map(row => row.id)).toEqual([ids.viewer, ids.indirect]);

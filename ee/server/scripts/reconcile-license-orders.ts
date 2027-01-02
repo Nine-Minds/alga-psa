@@ -12,7 +12,7 @@
  */
 import { getAdminConnection, destroyAdminConnection } from '@alga-psa/db/admin';
 import { createOperatorStripeClient } from '../src/lib/payments/operatorStripeConfig';
-import { reconcileLicenseOrders } from './reconcileLicenseOrdersLogic';
+import { formatReconciliationSummary, reconcileLicenseOrders } from './reconcileLicenseOrdersLogic';
 
 async function main() {
   const argv = process.argv.slice(2);
@@ -30,9 +30,10 @@ async function main() {
       tenant,
       log: (message) => console.warn(message),
     });
-    console.log(`${apply ? 'APPLY' : 'REPORT ONLY'}: ${findings.length} license order(s) in the wrong state`);
+    const [headline, ...afterTable] = formatReconciliationSummary(findings, apply);
+    console.log(headline);
     if (findings.length) console.table(findings);
-    if (apply) console.log(`Corrected: ${findings.filter((finding) => finding.applied).length}`);
+    for (const line of afterTable) console.log(line);
   } finally {
     await destroyAdminConnection();
   }

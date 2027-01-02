@@ -81,3 +81,53 @@ it('distinguishes redacted, absent and visible ticket references and leaves a hi
   // The shared formatter keeps Intl's narrow no-break space before AM/PM.
   expect(cell('Linked ticket', labels.submitted)).toHaveTextContent(formatted);
 });
+
+it('reflects submission updated_at in Last updated for non-ticket requests and picks the latest timestamp for ticketed requests', () => {
+  const fmt = (iso: string) =>
+    new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+
+  render(
+    <MyRequestsTable
+      labels={labels}
+      rows={[
+        {
+          submission_id: 'license-order',
+          request_name: 'License order',
+          execution_status: 'succeeded',
+          submitted_at: '2026-12-21T10:00:00Z',
+          updated_at: '2026-12-22T15:30:00Z',
+          created_ticket_id: null,
+        },
+        {
+          submission_id: 'ticket-newer',
+          request_name: 'Ticket newer',
+          execution_status: 'succeeded',
+          submitted_at: '2026-12-21T10:00:00Z',
+          updated_at: '2026-12-21T11:00:00Z',
+          ticket_updated_at: '2026-12-23T09:15:00Z',
+          created_ticket_id: 'ticket-1',
+        },
+        {
+          submission_id: 'submission-newer-than-ticket',
+          request_name: 'Cancelled after ticket',
+          execution_status: 'cancelled',
+          submitted_at: '2026-12-21T10:00:00Z',
+          updated_at: '2026-12-24T12:45:00Z',
+          ticket_updated_at: '2026-12-22T09:15:00Z',
+          created_ticket_id: 'ticket-2',
+        },
+        {
+          submission_id: 'redacted-dates',
+          request_name: 'Redacted dates',
+          execution_status: 'succeeded',
+          created_ticket_id: null,
+        },
+      ]}
+    />
+  );
+
+  expect(cell('License order', labels.lastUpdated)).toHaveTextContent(fmt('2026-12-22T15:30:00Z'));
+  expect(cell('Ticket newer', labels.lastUpdated)).toHaveTextContent(fmt('2026-12-23T09:15:00Z'));
+  expect(cell('Cancelled after ticket', labels.lastUpdated)).toHaveTextContent(fmt('2026-12-24T12:45:00Z'));
+  expect(cell('Redacted dates', labels.lastUpdated)).toBeEmptyDOMElement();
+});

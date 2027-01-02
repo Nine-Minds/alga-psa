@@ -206,4 +206,67 @@ describe('MyRequestDetailPage', () => {
     expect(ticketLink).toHaveAttribute('href', '/client-portal/tickets/ticket-123');
     expect(screen.queryByText('ticket-123')).not.toBeInTheDocument();
   });
+
+  it('shows Last updated on a non-ticket submission once updated_at is later than submitted_at', async () => {
+    getMyServiceRequestSubmissionDetailAction.mockResolvedValue({
+      submission_id: 'license-order-1',
+      request_name: 'Appliance Pro License',
+      submitted_payload: {},
+      execution_status: 'succeeded',
+      created_ticket_id: null,
+      submitted_at: '2026-12-21T10:00:00.000Z',
+      updated_at: '2026-12-22T15:30:00.000Z',
+      form_schema_snapshot: { fields: [] },
+      audit_events: [],
+      attachments: [],
+    });
+
+    render(await MyRequestDetailPage({ params: Promise.resolve({ submissionId: 'license-order-1' }) }));
+
+    expect(screen.getByText(/Last updated/)).toBeInTheDocument();
+  });
+
+  it('omits Last updated on an unchanged non-ticket submission when updated_at matches submitted_at', async () => {
+    getMyServiceRequestSubmissionDetailAction.mockResolvedValue({
+      submission_id: 'store-only-1',
+      request_name: 'Store-only Request',
+      submitted_payload: {},
+      execution_status: 'succeeded',
+      created_ticket_id: null,
+      submitted_at: '2026-12-21T10:00:00.000Z',
+      updated_at: '2026-12-21T10:00:00.000Z',
+      form_schema_snapshot: { fields: [] },
+      audit_events: [],
+      attachments: [],
+    });
+
+    render(await MyRequestDetailPage({ params: Promise.resolve({ submissionId: 'store-only-1' }) }));
+
+    expect(screen.queryByText(/Last updated/)).not.toBeInTheDocument();
+  });
+
+  it('uses the latest of ticket_updated_at, updated_at, and submitted_at for Last updated', async () => {
+    const laterUpdate = '2026-12-24T12:45:00.000Z';
+    const expected = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(
+      new Date(laterUpdate)
+    );
+    getMyServiceRequestSubmissionDetailAction.mockResolvedValue({
+      submission_id: 'ticket-cancelled-1',
+      request_name: 'Cancelled Request',
+      submitted_payload: {},
+      execution_status: 'cancelled',
+      created_ticket_id: 'ticket-1',
+      ticket_number: '100',
+      submitted_at: '2026-12-21T10:00:00.000Z',
+      ticket_updated_at: '2026-12-22T09:15:00.000Z',
+      updated_at: laterUpdate,
+      form_schema_snapshot: { fields: [] },
+      audit_events: [],
+      attachments: [],
+    });
+
+    render(await MyRequestDetailPage({ params: Promise.resolve({ submissionId: 'ticket-cancelled-1' }) }));
+
+    expect(screen.getByText((text) => text.includes('Last updated') && text.includes(expected))).toBeInTheDocument();
+  });
 });

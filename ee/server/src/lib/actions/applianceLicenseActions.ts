@@ -36,6 +36,8 @@ export interface CreateApplianceLicenseCheckoutInput {
 export interface ApplianceLicenseCheckout {
   checkoutUrl: string;
   checkoutSessionId: string;
+  /** Unix seconds when the checkout session was created. */
+  createdAt?: number;
   /** Unix seconds after which the checkout can no longer be paid. */
   expiresAt?: number;
 }
@@ -133,6 +135,7 @@ export async function createApplianceLicenseCheckout(
   return {
     checkoutUrl: checkoutSession.url,
     checkoutSessionId: checkoutSession.id,
+    createdAt: checkoutSession.created,
     expiresAt: checkoutSession.expires_at,
   };
 }
