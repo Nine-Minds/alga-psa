@@ -12,6 +12,7 @@ import {
   addMaterial,
   deleteMaterial,
   InsufficientStockError,
+  insufficientStockMessageFrom,
   listMaterials,
   MaterialValidationError,
   releaseStagingForTask,
@@ -726,7 +727,11 @@ export class ProjectService extends BaseService<IProject> {
       }
       // Stock that is short, reserved for or held by a sales order is a clean refusal on quantity.
       if (error instanceof InsufficientStockError || name === 'InsufficientStockError') {
-        throw new ValidationError('Validation failed', [{ path: ['quantity'], message: (error as Error).message }]);
+        const includeCounts = await hasApiContextPermission(context, 'inventory', 'read', knex);
+        const message = error instanceof InsufficientStockError
+          ? insufficientStockMessageFrom(error, { includeCounts })
+          : (error as Error).message;
+        throw new ValidationError('Validation failed', [{ path: ['quantity'], message }]);
       }
       throw error;
     }

@@ -1698,9 +1698,12 @@
     "availableByLocation": "Free stock by location",
     "freeOfOnHand": "{{free}} free of {{onHand}}",
     "stockHeld": "Only {{free}} available. {{held}} on hand is on hard hold for sales orders or projects and can't be used here.",
+    "stockHeldRedacted": "Not enough free stock is available. Stock is on hard hold for sales orders or projects and can't be used here.",
     "stockInsufficient": "Only {{onHand}} on hand, {{requested}} requested.",
+    "stockInsufficientRedacted": "Not enough stock is available.",
     "reservedStockTitle": "Stock is reserved for a sales order or project",
     "reservedStockMessage": "Only {{free}} of this product is free. {{reserved}} on hand is reserved for sales orders or projects, and you asked for {{requested}}. Adding it anyway takes stock a sales order or project is counting on and may leave it short.",
+    "reservedStockMessageRedacted": "Not enough free stock is available because stock is reserved for sales orders or projects. Adding it anyway takes stock a sales order or project is counting on and may leave it short.",
     "reservedStockConfirm": "Add anyway"
   },
   "watchList": {
@@ -3539,7 +3542,6 @@
       "closedBy": "closed-by",
       "title": "title",
       "url": "URL",
-      "location": "location",
       "itilImpact": "ITIL impact",
       "itilUrgency": "ITIL urgency",
       "description": "description",

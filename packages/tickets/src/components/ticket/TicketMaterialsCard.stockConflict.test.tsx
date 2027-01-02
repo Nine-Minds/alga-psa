@@ -167,6 +167,55 @@ describe('TicketMaterialsCard stock reserved or held for sales orders (B1)', () 
     expect(actions.addTicketMaterial).toHaveBeenCalledTimes(1);
   });
 
+  it('redacted on_hand conflict renders clean count-free copy with no NaN or numbers', async () => {
+    const actions = await import('../../actions/materialCatalogActions');
+    vi.mocked(actions.addTicketMaterial).mockResolvedValueOnce({
+      stockConflict: { reason: 'on_hand', overrideable: false, message: 'Not enough stock is available.' },
+    } as any);
+
+    await openFormAndSubmit();
+
+    const msg = await screen.findByText('Not enough stock is available.');
+    expect(msg.textContent).not.toMatch(/NaN|undefined|\d/);
+    expect(screen.queryByRole('button', { name: 'Add anyway' })).not.toBeInTheDocument();
+  });
+
+  it('redacted held conflict renders clean count-free copy with no NaN or numbers', async () => {
+    const actions = await import('../../actions/materialCatalogActions');
+    vi.mocked(actions.addTicketMaterial).mockResolvedValueOnce({
+      stockConflict: { reason: 'held', overrideable: false, message: 'Not enough free stock is available. Stock is on hard hold and cannot be used.' },
+    } as any);
+
+    await openFormAndSubmit();
+
+    const msg = await screen.findByText(/Stock is on hard hold for sales orders or projects and can't be used here\./);
+    expect(msg.textContent).not.toMatch(/NaN|undefined|\d/);
+    expect(screen.queryByRole('button', { name: 'Add anyway' })).not.toBeInTheDocument();
+  });
+
+  it('redacted reserved conflict renders count-free confirmation and retries with allow_reserved_override', async () => {
+    const actions = await import('../../actions/materialCatalogActions');
+    vi.mocked(actions.addTicketMaterial)
+      .mockResolvedValueOnce({
+        stockConflict: { reason: 'reserved', overrideable: true, message: 'Not enough free stock is available. Stock is reserved.' },
+      } as any)
+      .mockResolvedValueOnce({ ticket_material_id: 'm-new' } as any);
+
+    await openFormAndSubmit();
+
+    expect(await screen.findByText('Stock is reserved for a sales order or project')).toBeInTheDocument();
+    const body = screen.getByText(/Not enough free stock is available because stock is reserved for sales orders or projects/);
+    expect(body.textContent).not.toMatch(/NaN|undefined|\d/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add anyway' }));
+    await waitFor(() => expect(actions.addTicketMaterial).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(actions.addTicketMaterial).mock.calls[1][0]).toMatchObject({
+      service_id: 'service-1',
+      quantity: 5,
+      allow_reserved_override: true,
+    });
+  });
+
   it('locks serialized add quantity to one even when availability arrives after quantity was entered', async () => {
     const actions = await import('../../actions/materialCatalogActions');
     const availability = await import('@alga-psa/inventory/actions/availabilityActions');
