@@ -3266,7 +3266,7 @@
       "blockPrice": "Preço do bloco ({{currency}})",
       "blockPriceCustomHelp": "Preço personalizado. É guardado como introduzido e as alterações de preço do catálogo não o afetam.",
       "blockPriceCatalogHelp": "Acompanha o catálogo. Cada bloco custa horas x o preço de catálogo do serviço vendido no dia em que é emitido, pelo que as alterações de preço agendadas se aplicam aos blocos seguintes. Desative esta opção para definir um preço personalizado.",
-      "blockPriceNoCatalog": "O serviço vendido ainda não tem preço de catálogo nesta moeda. Adicione um ou desative Acompanhar o preço de catálogo para definir um preço personalizado.",
+      "blockPriceNoCatalog": "O serviço vendido ainda não tem preço de catálogo nesta moeda. Adicione um ou desative \"Acompanhar o preço de catálogo\" para definir um preço personalizado.",
       "followCatalogPrice": "Acompanhar o preço de catálogo",
       "soldAs": "A linha da fatura é vendida como",
       "soldAsHelp": "Define o imposto, o razão e o mapeamento da exportação contabilística da linha de fatura do bloco.",

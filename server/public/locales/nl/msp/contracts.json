@@ -3266,7 +3266,7 @@
       "blockPrice": "Blokprijs ({{currency}})",
       "blockPriceCustomHelp": "Aangepaste prijs. Wordt opgeslagen zoals ingevoerd en wijzigingen in de catalogusprijs hebben er geen invloed op.",
       "blockPriceCatalogHelp": "Volgt de catalogus. Elk blok kost uren x de catalogusprijs van de verkochte dienst op de dag van uitgifte, zodat geplande prijswijzigingen gelden voor latere blokken. Zet dit uit om een aangepaste prijs in te stellen.",
-      "blockPriceNoCatalog": "De verkochte dienst heeft nog geen catalogusprijs in deze valuta. Voeg er een toe of zet Catalogusprijs volgen uit om een aangepaste prijs in te stellen.",
+      "blockPriceNoCatalog": "De verkochte dienst heeft nog geen catalogusprijs in deze valuta. Voeg er een toe of zet \"Catalogusprijs volgen\" uit om een aangepaste prijs in te stellen.",
       "followCatalogPrice": "Catalogusprijs volgen",
       "soldAs": "Factuurregel wordt verkocht als",
       "soldAsHelp": "Bepaalt de btw, het grootboek en de koppeling voor de boekhoudexport van de blokfactuurregel.",

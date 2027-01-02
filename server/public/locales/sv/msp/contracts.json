@@ -3266,7 +3266,7 @@
       "blockPrice": "Blockpris ({{currency}})",
       "blockPriceCustomHelp": "Anpassat pris. Sparas som inmatat och påverkas inte av ändrade katalogpriser.",
       "blockPriceCatalogHelp": "Följer katalogen. Varje block kostar timmar x katalogpriset för den sålda tjänsten den dag blocket utfärdas, så schemalagda prisändringar gäller senare block. Stäng av detta för att sätta ett anpassat pris.",
-      "blockPriceNoCatalog": "Den sålda tjänsten har ännu inget katalogpris i den här valutan. Lägg till ett eller stäng av Följ katalogpriset för att sätta ett anpassat pris.",
+      "blockPriceNoCatalog": "Den sålda tjänsten har ännu inget katalogpris i den här valutan. Lägg till ett eller stäng av \"Följ katalogpriset\" för att sätta ett anpassat pris.",
       "followCatalogPrice": "Följ katalogpriset",
       "soldAs": "Fakturarad säljs som",
       "soldAsHelp": "Styr skatt, huvudbok och mappning för bokföringsexport av blockets fakturarad.",

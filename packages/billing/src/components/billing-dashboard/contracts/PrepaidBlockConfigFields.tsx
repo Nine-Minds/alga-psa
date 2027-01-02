@@ -154,7 +154,7 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
           {noCatalogPrice && (
             <p id={`${idPrefix}-price-no-catalog`} className="text-xs text-[rgb(var(--color-destructive))]">
               {t('prepaidBlock.fields.blockPriceNoCatalog', {
-                defaultValue: 'The sold-as service has no catalog price in this currency yet. Add one, or switch off Follow the catalog price to set a custom one.',
+                defaultValue: 'The sold-as service has no catalog price in this currency yet. Add one, or switch off "Follow the catalog price" to set a custom one.',
               })}
             </p>
           )}

@@ -3266,7 +3266,7 @@
       "blockPrice": "Blokprys ({{currency}})",
       "blockPriceCustomHelp": "Pasgemaakte prys. Dit word gestoor soos ingevoer en katalogusprysveranderinge raak dit nie.",
       "blockPriceCatalogHelp": "Volg die katalogus. Elke blok kos ure × die verkoopte diens se katalogusprys op die dag wat dit uitgereik word, sodat geskeduleerde prysveranderinge latere blokke bereik. Skakel dit af om ’n pasgemaakte prys te stel.",
-      "blockPriceNoCatalog": "Die verkoopte diens het nog geen katalogusprys in hierdie geldeenheid nie. Voeg een by, of skakel Volg die katalogusprys af om ’n pasgemaakte prys te stel.",
+      "blockPriceNoCatalog": "Die verkoopte diens het nog geen katalogusprys in hierdie geldeenheid nie. Voeg een by, of skakel \"Volg die katalogusprys\" af om ’n pasgemaakte prys te stel.",
       "followCatalogPrice": "Volg die katalogusprys",
       "soldAs": "Faktuurreël word verkoop as",
       "soldAsHelp": "Bepaal hoe die blok se faktuurreël vir belasting, die grootboek (GL) en die uitvoer van rekeningkundige data gekarteer word.",

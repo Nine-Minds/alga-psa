@@ -3266,7 +3266,7 @@
       "blockPrice": "Prezzo del blocco ({{currency}})",
       "blockPriceCustomHelp": "Prezzo personalizzato. Viene salvato come inserito e le variazioni del prezzo di catalogo non lo modificano.",
       "blockPriceCatalogHelp": "Segue il catalogo. Ogni blocco costa ore x il prezzo di catalogo del servizio venduto nel giorno in cui viene emesso, quindi le variazioni di prezzo pianificate si applicano ai blocchi successivi. Disattiva questa opzione per impostare un prezzo personalizzato.",
-      "blockPriceNoCatalog": "Il servizio venduto non ha ancora un prezzo di catalogo in questa valuta. Aggiungine uno o disattiva Segui il prezzo di catalogo per impostare un prezzo personalizzato.",
+      "blockPriceNoCatalog": "Il servizio venduto non ha ancora un prezzo di catalogo in questa valuta. Aggiungine uno o disattiva \"Segui il prezzo di catalogo\" per impostare un prezzo personalizzato.",
       "followCatalogPrice": "Segui il prezzo di catalogo",
       "soldAs": "La riga di fattura è venduta come",
       "soldAsHelp": "Determina imposte, contabilità generale e mappatura dell'esportazione contabile della riga di fattura del blocco.",
