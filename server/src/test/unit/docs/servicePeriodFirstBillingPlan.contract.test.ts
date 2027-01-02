@@ -576,6 +576,9 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/test-utils/contractLineFixtures.ts',
   'shared/billingClients/contractLineBillingRetirement.ts',
   'shared/billingClients/contractLineDeactivationGuard.ts',
+  // S13 provider tax: the export suite's invoice fixtures carry null service
+  // periods so the financial-document fallback is what the export projects.
+  'server/src/test/unit/accounting/accountingExportService.providerTax.test.ts',
 ]);
 
 // Files whose persisted service-period field references were removed after the

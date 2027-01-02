@@ -46,7 +46,12 @@ test('server candidates are labelled and tagged with their source tree for reuse
   assert.match(build.with.labels, /org\.opencontainers\.image\.revision=\$\{\{ github\.sha \}\}/);
   const tag = steps.find(step => step.name === 'Tag the candidate with its source tree');
   assert.equal(tag.if, "env.IMAGE_TRANSPORT == 'registry' && matrix.prebuild");
-  assert.match(tag.run, /imagetools create --tag "\$REGISTRY_REFERENCE:tree-\$TREE" "\$REGISTRY_REFERENCE@\$BUILD_REPORTED_DIGEST"/);
+  assert.match(tag.run, /imagetools create --tag "\$REGISTRY_REFERENCE:tree-\$TREE" "\$source"/);
+  // The digest is the build record's, so a verified reuse of an earlier run's
+  // image is tagged with this tree just like a fresh push.
+  assert.equal(tag.env.BUILD_RECORD, '${{ runner.temp }}/${{ matrix.service }}-build.json');
+  assert.match(tag.run, /registry\.manifestDigest/);
+  assert.equal(steps.find(step => step.id === 'reuse').env.BUILD_RECORD, tag.env.BUILD_RECORD);
   // After the identity record, so the record binds the run's own tag.
   assert.ok(steps.indexOf(tag) > steps.findIndex(step => step.name === 'Record actual published candidate image identity'));
 });
