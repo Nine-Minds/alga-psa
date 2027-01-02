@@ -148,6 +148,7 @@ async function seedClientWithQuote(options: {
     quote_date: '2026-06-01T00:00:00Z',
     valid_until: '2026-09-15T00:00:00Z',
     status: options.quoteStatus,
+    ...(options.quoteStatus === 'sent' ? { sent_at: db.fn.now() } : {}),
     subtotal: 50000,
     discount_total: 0,
     tax: 0,

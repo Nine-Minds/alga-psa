@@ -3,7 +3,7 @@
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Client portal dashboard actions intentionally compose ticket visibility helpers to keep dashboard counts and recent activity aligned with canonical client portal ticket visibility rules. */
 
 import { mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
-import { createTenantKnex, portalInvoiceProfileFilter, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
@@ -28,6 +28,8 @@ import { clientPortalActionErrorFrom, type ClientPortalActionError } from './cli
 import { hasClientProjectReadPermission } from './clientProjectPermissions';
 import { applyPortalQuotePublication } from '@alga-psa/billing/lib/portalQuotePublication';
 import { hasClientBillingReadPermission } from './clientBillingPermissions';
+import { restrictToInvoiceScope } from '@alga-psa/shared/billingClients/portalInvoiceScope';
+import { resolveFlaggedPortalInvoiceScope } from '@alga-psa/billing/lib/portalInvoiceScope';
 import { getTenantDefaultLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
 
@@ -271,12 +273,12 @@ export const getDashboardMetrics = withAuth(async (
         // invoices their billing profiles allow, as in recent activity.
         canReadBilling
           ? (async () => {
-              const filter = await portalInvoiceProfileFilter(trx, tenant, user, clientId, 'invoices.billing_profile_id');
-              return scopedDb.table('invoices')
+              const pendingQuery = scopedDb.table('invoices')
                 .where('invoices.client_id', clientId)
-                .whereNull('finalized_at')
-                .modify(filter)
-                .count<{ count: string }[]>('* as count');
+                .whereNull('finalized_at');
+              const profileScope = await resolveFlaggedPortalInvoiceScope(trx, tenant, user);
+              if (profileScope) restrictToInvoiceScope(pendingQuery, profileScope, 'invoices.billing_profile_id');
+              return pendingQuery.count<{ count: string }[]>('* as count');
             })()
           : Promise.resolve([{ count: '0' }]),
 
@@ -423,7 +425,6 @@ export const getRecentActivity = withAuth(async (
       // Only for roles granted billing:read.
       let invoices: RecentInvoiceActivityRow[] = [];
       if (canReadBilling) {
-        const filter = await portalInvoiceProfileFilter(trx, tenant, user, clientId, 'inv.billing_profile_id');
         const invoicesQuery = scopedDb.table('invoices as inv')
           .select([
             'inv.invoice_number',
@@ -435,6 +436,8 @@ export const getRecentActivity = withAuth(async (
           ]);
         scopedDb.tenantJoin(invoicesQuery, 'invoice_charges as ic', 'inv.invoice_id', 'ic.invoice_id', { type: 'left' });
         scopedDb.tenantJoin(invoicesQuery, 'invoice_charge_details as iid', 'ic.item_id', 'iid.item_id', { type: 'left' });
+        const profileScope = await resolveFlaggedPortalInvoiceScope(trx, tenant, user);
+        if (profileScope) restrictToInvoiceScope(invoicesQuery, profileScope, 'inv.billing_profile_id');
         invoices = await invoicesQuery
           .whereNotNull('inv.finalized_at')
           // Still waiting for its accounting-system number: not client-facing yet.
@@ -442,7 +445,6 @@ export const getRecentActivity = withAuth(async (
           .where({
             'inv.client_id': clientId
           })
-          .modify(filter)
           .groupBy('inv.invoice_id', 'inv.invoice_number', 'inv.total_amount', 'inv.currency_code', 'inv.updated_at')
           .orderBy('inv.updated_at', 'desc')
           .limit(3);

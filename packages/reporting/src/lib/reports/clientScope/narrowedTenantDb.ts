@@ -35,9 +35,20 @@ export async function clientScopedTenantDb(
     throw error;
   }
   const db = Object.assign(tenantDb(conn, tenant), { clientScopeNarrowed: scope.narrowed });
+  if (typeof scope.narrowTable !== 'function') {
+    if (!scope.narrowed) return db;
+    throw new ClientScopeRefusedError({
+      code: 'undeclared_table',
+      reportId: options.reportId,
+      reason: 'The resolved client scope cannot narrow query roots',
+    });
+  }
+  const passthrough = Object.entries(options.dataResources)
+    .filter(([, mapped]) => mapped.length === 0)
+    .map(([table]) => table);
 
   const narrowRoot = <B extends Knex.QueryBuilder>(builder: B, tableExpression: string): B => {
-    const result = scope.narrowTable(builder, tableExpression);
+    const result = scope.narrowTable(builder, tableExpression, passthrough);
     if (result.ok === false) throw new ClientScopeRefusedError({ ...result.refusal, reportId: options.reportId });
     return builder;
   };

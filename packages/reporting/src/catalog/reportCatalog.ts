@@ -212,7 +212,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'mail',
     products: ['psa', 'algadesk'],
     minimumTier: 'solo',
-    requiredPermissions: [READ_REPORTS, READ_TICKETS],
+    requiredPermissions: [READ_REPORTS],
     rangeMode: 'days',
     // Tickets are narrowed; the mailbox roster itself is configuration and passes through.
     clientScope: 'narrowed',

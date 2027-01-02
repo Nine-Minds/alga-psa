@@ -17,7 +17,9 @@ import { findReport } from '@alga-psa/reporting/catalog/reportCatalog';
 
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
+import { RequestLocalAuthorizationCache, builtinClosedFields, matchRulesForAction } from '@alga-psa/authorization/kernel';
+import { resolveNarrowedReadScope } from '@alga-psa/authorization/readScope';
+import { isReadFieldHidden, isResourceHidden } from '@alga-psa/authorization/recordProjection';
 import { projectReadableTicketRows, TICKET_AUTHORIZATION_COLUMNS, type TicketRecordRow } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { canUseTicketFields } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
@@ -93,6 +95,30 @@ function ticketPopulationError(error: unknown) {
   throw error;
 }
 
+const SLA_AGGREGATE_TICKET_FIELDS = [
+  'assigned_to', 'assignee_name', 'priority_id', 'priority',
+  'entered_at', 'closed_at', 'is_closed',
+  'sla_policy_id', 'sla_started_at', 'sla_response_met', 'sla_resolution_met',
+  'sla_response_at', 'sla_resolution_at', 'sla_response_due_at', 'sla_resolution_due_at',
+].flatMap((field) => [field, `tickets.${field}`]);
+
+async function assertSlaTicketFieldsReadable(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: Parameters<typeof resolveNarrowedReadScope>[1]['user'],
+  requestCache: RequestLocalAuthorizationCache,
+): Promise<void> {
+  const scope = await resolveNarrowedReadScope(trx, { tenant, user, resourceType: 'ticket', requestCache });
+  if (!scope) return;
+  const hidden = [
+    ...matchRulesForAction(scope.bundleRules, 'ticket', 'read').flatMap((rule) => rule.redactedFields ?? []),
+    ...builtinClosedFields({ subject: scope.subject, resource: { type: 'ticket', action: 'read' } }),
+  ];
+  if (isResourceHidden(hidden, ['ticket', 'ticket.*']) || isReadFieldHidden(hidden, SLA_AGGREGATE_TICKET_FIELDS)) {
+    throw new TicketPopulationPermissionError();
+  }
+}
+
 // ============================================================================
 // Compliance Rate Metrics
 // ============================================================================
@@ -110,7 +136,13 @@ export const getSlaComplianceRate = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
+    const requestCache = new RequestLocalAuthorizationCache();
+    await assertSlaTicketFieldsReadable(trx, tenant, user, requestCache);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, {
+      reportId: 'sla',
+      dataResources: findReport('sla')?.dataResources ?? {},
+      requestCache,
+    });
     return querySlaComplianceRate(trx, tenant, zonedFilters(tenant, filters), scopedDb);
   }).catch(ticketPopulationError);
 });
@@ -501,7 +533,13 @@ export const getSlaOverview = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
+    const requestCache = new RequestLocalAuthorizationCache();
+    await assertSlaTicketFieldsReadable(trx, tenant, user, requestCache);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, {
+      reportId: 'sla',
+      dataResources: findReport('sla')?.dataResources ?? {},
+      requestCache,
+    });
 
     const normalized = zonedFilters(tenant, filters);
     const entered = slaReportPopulation(normalized);

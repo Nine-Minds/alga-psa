@@ -215,7 +215,8 @@ describeDb('locked co-managed subject: portfolio and seat effects on everyday co
       result[persona] = row;
     }
     matrix.workflowTicketAuthority = result;
-    expect(matrix.workflowTicketAuthority).toEqual({'P': {'read_in': 'allowed', 'update_in': 'allowed', 'select_in': true, 'read_out': 'denied', 'update_out': 'denied', 'select_out': false}, 'S': {'read_in': 'allowed', 'update_in': 'allowed', 'select_in': true, 'read_out': 'denied', 'update_out': 'denied', 'select_out': true}, 'R': {'read_in': 'allowed', 'update_in': 'allowed', 'select_in': true, 'read_out': 'allowed', 'update_out': 'allowed', 'select_out': true}});
+    // Seat technician S is narrowed by built-in seat resolver rules in SQL selectors as well as record checks.
+    expect(matrix.workflowTicketAuthority).toEqual({'P': {'read_in': 'allowed', 'update_in': 'allowed', 'select_in': true, 'read_out': 'denied', 'update_out': 'denied', 'select_out': false}, 'S': {'read_in': 'allowed', 'update_in': 'allowed', 'select_in': true, 'read_out': 'denied', 'update_out': 'denied', 'select_out': false}, 'R': {'read_in': 'allowed', 'update_in': 'allowed', 'select_in': true, 'read_out': 'allowed', 'update_out': 'allowed', 'select_out': true}});
   });
 
   it('native schedule read (nativeScheduleRead.ts:145) in a customer workspace', async () => {

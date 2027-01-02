@@ -61,6 +61,10 @@ vi.mock('@alga-psa/db', () => {
   return {
   createTenantKnex: vi.fn(async () => ({ knex })),
   getConnection: vi.fn(async () => knex),
+  getClientIdFromPortalUser: vi.fn(async (_conn: unknown, user: { user_type?: string; contact_id?: string | null }) =>
+    user?.user_type === 'client' && user.contact_id ? state.contactClientId : null
+  ),
+  getPermittedBillingProfileIdsForPortalUser: vi.fn(async () => null),
   tenantDb: vi.fn(() => ({
     tenantJoin: () => undefined,
     table: (tableExpression: string) => {

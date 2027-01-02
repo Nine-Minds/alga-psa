@@ -1,7 +1,9 @@
 'use server';
 
 import { projectReadableTicketRows, TICKET_AUTHORIZATION_COLUMNS, type TicketRecordRow } from '@alga-psa/authorization/ticketRecordAuthorization';
-import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
+import { RequestLocalAuthorizationCache, builtinClosedFields, matchRulesForAction } from '@alga-psa/authorization/kernel';
+import { resolveNarrowedReadScope } from '@alga-psa/authorization/readScope';
+import { isReadFieldHidden, isResourceHidden } from '@alga-psa/authorization/recordProjection';
 import type { PredicateClause } from '@alga-psa/predicates';
 import { tenantDb } from '@alga-psa/db';
 import { openTicket, ticketReportHref, ticketStatPopulation } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
@@ -244,6 +246,11 @@ function rosterFilter(roster: RosterScope, column: string) {
     roster.userIds ? query.whereIn(column, roster.userIds) : query;
 }
 
+const WORKLOAD_TICKET_FIELDS = [
+  'status_id', 'status', 'is_closed', 'priority_id', 'priority',
+  'assigned_to', 'assignee_name', 'entered_at', 'closed_at', 'response_state',
+].flatMap((field) => [field, `tickets.${field}`]);
+
 export const getTicketWorkloadReport = withAuth(
   async (user, { tenant }, rangeInput?: ReportRangeInput): Promise<TicketWorkloadReport | ReportingActionError> => {
     try {
@@ -251,7 +258,22 @@ export const getTicketWorkloadReport = withAuth(
       const { knex } = await createTenantKnex();
       const report = await assertReportAccess(user, tenant, 'ticket-workload', knex);
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
-      const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.ticket_workload', dataResources: report.dataResources ?? {} });
+      const requestCache = new RequestLocalAuthorizationCache();
+      const ticketScope = await resolveNarrowedReadScope(knex, { tenant, user, resourceType: 'ticket', requestCache });
+      if (ticketScope) {
+        const hidden = [
+          ...matchRulesForAction(ticketScope.bundleRules, 'ticket', 'read').flatMap((rule) => rule.redactedFields ?? []),
+          ...builtinClosedFields({ subject: ticketScope.subject, resource: { type: 'ticket', action: 'read' } }),
+        ];
+        if (isResourceHidden(hidden, ['ticket', 'ticket.*']) || isReadFieldHidden(hidden, WORKLOAD_TICKET_FIELDS)) {
+          throw new TicketPopulationPermissionError();
+        }
+      }
+      const db = await clientScopedTenantDb(knex, tenant, user, {
+        reportId: 'helpdesk.ticket_workload',
+        dataResources: report.dataResources ?? {},
+        requestCache,
+      });
       const base = db.table('tickets as t');
       const open = filterReportTickets(base.clone(), tenant, [openTicket]);
       const asOf = new Date();

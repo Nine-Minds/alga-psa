@@ -20,6 +20,7 @@ import { ClientScopeRefusedError } from '../lib/reports/clientScope/refusal';
 import {
   findReport,
   isUnrestrictedOnly,
+  reportScopeResources,
   type ReportCatalogEntry,
   type ReportId,
 } from './reportCatalog';
@@ -117,7 +118,12 @@ export async function assertReportAccess(
   }
 
   if (isUnrestrictedOnly(entry)) {
-    const scope = await resolveReportClientScope(knex, { tenant, user, dataResources: entry.dataResources });
+    const scope = await resolveReportClientScope(knex, {
+      tenant,
+      user,
+      resources: reportScopeResources(entry),
+      dataResources: entry.dataResources,
+    });
     if (scope.narrowed) {
       throw new ClientScopeRefusedError({
         code: entry.clientScope.reason,

@@ -701,10 +701,11 @@ describe('client service summary (real DB)', () => {
   }
 
   describe('seeded authorization gates', () => {
-    // The client record's bucket meters predate the summary report. The report's
-    // billing:read gate must not take them away from technicians and dispatchers.
-    it('keeps the client record balances readable without billing:read', async () => {
+    // F025 / T012: remaining bucket units require billing:read rather than client:read alone.
+    it('requires billing:read for client record bucket balances', async () => {
       await asMsp(['client:read']);
+      expect(await readBalance(clientA)).toHaveProperty('permissionError');
+      await asMsp(['client:read', 'billing:read']);
       const balances = await readBalance(clientA);
       expect(balances).toEqual(expect.arrayContaining([
         expect.objectContaining({ remaining_minutes: expect.any(Number) }),
@@ -1458,7 +1459,7 @@ describe('client service summary (real DB)', () => {
     });
 
     it('shows the same billable hours on the client page card as in the summary', async () => {
-      await asMsp();
+      await asMsp(['reports:read', 'client:read', 'ticket:read', 'billing:read', 'project:read', 'time_entry:read']);
       const { getHoursByServiceType } = await import('@alga-psa/reporting/actions/report-actions/getHoursByServiceType');
       const { queryClientHoursByService } = await import('@alga-psa/reporting/lib/clientMetrics');
 

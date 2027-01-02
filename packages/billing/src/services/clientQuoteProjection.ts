@@ -123,9 +123,16 @@ export async function buildPortalQuoteDetail(
   const locations = await loadPortalQuoteLocations(connection, tenant, quote);
   const imageFiles = await resolveQuoteLineImageFiles(connection, tenant, sourceItems);
 
+  // Exclude live tax-preview estimates from the content fingerprint so tax-rate drift
+  // flows through `expectedTotalAmount` / `total_changed` recalculation instead of
+  // aborting before totals are refreshed. Stored quote totals and item fields stay hashed.
   const contentFingerprint = fingerprintPublicQuoteView({
     quote: fields,
-    items: quote_items.map((item) => ({ ...item, publicRef: item.quote_item_id, locationRef: item.location_id ?? null })),
+    items: quote_items.map(({ tax_amount_if_included: _ta, tax_rate_if_included: _tr, ...item }) => ({
+      ...item,
+      publicRef: item.quote_item_id,
+      locationRef: item.location_id ?? null,
+    })),
     locations: locations.map((location) => ({ ...location, publicRef: location.location_id })),
   }, imageFiles);
   return {

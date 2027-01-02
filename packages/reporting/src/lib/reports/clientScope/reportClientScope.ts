@@ -1,10 +1,16 @@
 import type { Knex } from 'knex';
 import { parseTableExpression, tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/authorization/rbac';
-import { resolveClientReadScope } from '@alga-psa/authorization/clientReadScope';
+import { CLIENT_SCOPE_TEMPLATES, resolveClientReadScope } from '@alga-psa/authorization/clientReadScope';
 import { probeTenantAuthorizationScope, type SubjectUserInput } from '@alga-psa/authorization/subject';
-import { RequestLocalAuthorizationCache, matchRulesForAction, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
-import { applyReadScope, resolveNarrowedReadScope } from '@alga-psa/authorization/readScope';
+import {
+  RequestLocalAuthorizationCache,
+  builtinResolversRestrict,
+  closedBundlesNotNaming,
+  matchRulesForAction,
+  type AuthorizationRequestCache,
+} from '@alga-psa/authorization/kernel';
+import { applyReadScope, resolveNarrowedReadScope, type NarrowedReadScope } from '@alga-psa/authorization/readScope';
 import { createTicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
 import { createProjectRelationshipSqlAdapter } from '@alga-psa/authorization/clientScopeSqlAdapters';
 import type { ReportScopeResource } from '../../../catalog/reportCatalog';
@@ -23,7 +29,7 @@ export interface ReportClientScope {
   /**
    * Narrow a query whose root is `tableExpression` (e.g. `tickets as t`). Only declared data roots and approved configuration roots are accepted.
    */
-  narrowTable(builder: Knex.QueryBuilder, tableExpression: string): ClientScopeResult<true>;
+  narrowTable(builder: Knex.QueryBuilder, tableExpression: string, passthrough?: readonly string[]): ClientScopeResult<true>;
   /** Whether the one client `clientId` is in scope (for reports that take a client id). */
   permitsClient(conn: Knex | Knex.Transaction, tenant: string, clientId: string): Promise<boolean>;
 }
@@ -55,6 +61,24 @@ const CONFIGURATION_ROOTS = new Set([
 // These rows refer to ticket data without having the shape of a ticket row.
 const SURVEY_ROOTS = new Set(['survey_invitations', 'survey_responses']);
 const TICKET_LINKED_ROOTS = new Set(['email_processed_messages', ...SURVEY_ROOTS]);
+
+/**
+ * A `billing:read` rule whose template sets no client limit (e.g. `own` / `assigned`)
+ * and whose only constraint is `hide_sensitive_fields` redacts billing figures without
+ * restricting which clients the viewer may see. Reports with dedicated field redaction
+ * (such as profitability via `resolveProfitabilityFigures`) handle that separately.
+ */
+function isBillingHideFieldsOnly(scope: NarrowedReadScope): boolean {
+  const rules = matchRulesForAction(scope.bundleRules, 'billing', 'read');
+  if (rules.length === 0) return false;
+  if (closedBundlesNotNaming(scope.bundleRules, 'billing', 'read').length > 0) return false;
+  if (builtinResolversRestrict({ subject: scope.subject, resource: { type: 'billing', action: 'read' } })) return false;
+  return rules.every(
+    (rule) =>
+      rule.constraintKey === 'hide_sensitive_fields' &&
+      !(typeof rule.templateKey === 'string' && CLIENT_SCOPE_TEMPLATES.has(rule.templateKey)),
+  );
+}
 
 export async function resolveReportClientScope(
   conn: Knex | Knex.Transaction,
@@ -110,7 +134,10 @@ export async function resolveReportClientScope(
     await hasPermission({ user_id: input.user.user_id, user_type: 'internal', tenant: input.tenant }, 'project', 'read', conn),
   );
   // Scheduled tenant-wide reports use the same narrowing signal as live survey roots.
-  const narrowed = !canReadSurveyProjects || clientScope.narrowed || Boolean(ticketScope?.narrowed) || resourceScopes.some(([, scope]) => scope !== null);
+  const narrowed = !canReadSurveyProjects
+    || clientScope.narrowed
+    || Boolean(ticketScope?.narrowed)
+    || resourceScopes.some(([resource, scope]) => scope !== null && !(resource === 'billing' && isBillingHideFieldsOnly(scope)));
 
   const applyClient = (builder: Knex.QueryBuilder, table: string, alias: string) => {
     if (!clientScope.narrowed) return;

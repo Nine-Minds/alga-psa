@@ -530,6 +530,9 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     });
 
     it('scopes invoice detail, activity and pending counts before limiting or aggregating', async () => {
+      const { featureFlags } = await import('@alga-psa/core/server');
+      const flagSpy = vi.spyOn(featureFlags, 'isEnabled').mockImplementation(async (flag) => flag === 'alga-pay');
+      try {
       const { tenant, clientId, contactId, portal, defaultProfile, secondaryProfile, restrictTo } = await createFixture();
       const addInvoice = async (number: string, date: string, profile: string | null, final = true) => {
         await tt(tenant, 'invoices').insert({
@@ -596,6 +599,9 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
       const metrics = await getDashboardMetrics();
       expect(metrics).toMatchObject({ canReadBilling: false });
       expect(metrics).not.toHaveProperty('pendingInvoices');
+      } finally {
+        flagSpy.mockRestore();
+      }
     });
   });
 
