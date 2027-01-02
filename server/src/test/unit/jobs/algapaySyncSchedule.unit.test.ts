@@ -194,6 +194,11 @@ describe('AlgaPay sync job wiring, CE/EE parity, and dark-mode no-op (S5)', () =
     expect(isKnownMaintenanceJob(jobName)).toBe(true);
     expect(MAINTENANCE_FANOUT_SCHEDULES).toContainEqual({ jobName, cron: '*/1 * * * *' });
     expect(resolveCeMaintenanceSchedules({})).toContainEqual({ jobName, cron: '*/1 * * * *' });
+
+    // Keep the email/notification delivery graph out of the maintenance registry's boot import graph.
+    const regSrc = readFileSync(resolve(repoRoot, 'server/src/lib/jobs/registerServerMaintenanceJobs.ts'), 'utf8');
+    expect(regSrc).not.toMatch(/^import\s+.*from\s+['"]\.\/handlers\/algapayAdjustmentNoticeHandler['"]/m);
+    expect(regSrc).toContain("import('./handlers/algapayAdjustmentNoticeHandler')");
   });
 
   it('is registered outside includeEnterprise in registerAllHandlers.ts and has zero EE imports across S5 files', () => {

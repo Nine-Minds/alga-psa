@@ -21,6 +21,16 @@ vi.mock('../../../lib/jobs/handlers/huduAutoSyncHandler', stub('huduAutoSyncHand
 vi.mock('../../../lib/jobs/handlers/publishScheduledCommentHandler', stub('reconcileScheduledCommentPublications'));
 vi.mock('../../../lib/jobs/handlers/generateRecurringTicketsHandler', stub('generateRecurringTicketsHandler', 'tenantsWithActiveRecurringTickets'));
 vi.mock('../../../lib/jobs/handlers/algapaySyncHandler', stub('algapaySyncHandler', 'tenantsWithAlgaPaySyncWork'));
+vi.mock('../../../lib/jobs/handlers/algapayAdjustmentCreditHandler', stub('fulfillAlgaPayAdjustmentCredit', 'tenantsWithAlgaPayAdjustmentCredit'));
+vi.mock('../../../lib/jobs/handlers/algapayAdjustmentNoticeHandler', stub('deliverAlgaPayAdjustmentNotices', 'tenantsWithAlgaPayAdjustmentNotices'));
+vi.mock('../../../lib/jobs/handlers/cleanupAiSessionKeysHandler', stub('cleanupAiSessionKeysHandler'));
+vi.mock('../../../lib/jobs/handlers/taxProviderOperationsHandler', stub('taxProviderOperationsHandler'));
+vi.mock('@alga-psa/billing/lib/tax-provider/registerCalculateHandler', stub('registerTaxProviderCalculateHandler'));
+vi.mock('@alga-psa/billing/lib/tax-provider/registerCommitHandler', stub('registerTaxProviderCommitHandler'));
+vi.mock('@alga-psa/billing/lib/tax-provider/operationWorker', stub('tenantsWithDueTaxProviderOperations'));
+vi.mock('../../../lib/jobs/handlers/serviceRequestRecoveryHandler', stub('serviceRequestRecoveryHandler'));
+vi.mock('../../../lib/service-requests/submissionRecovery', stub('tenantsWithRecoverableServiceRequests'));
+vi.mock('../../../lib/jobs/handlers/marketplaceRenewalWindowScanHandler', stub('marketplaceRenewalWindowScanHandler'));
 vi.mock('../../../lib/jobs/handlers/reportScheduleDispatchHandler', stub('reportScheduleDispatchHandler', 'tenantsWithActiveReportSchedules'));
 vi.mock('../../../lib/migrations/cleanupAmpStaging', stub('cleanupAmpStaging', 'cleanupMigrationSources', 'cleanupOrphanedMigrationUploads'));
 vi.mock('../../../lib/migrations/migrationRunnerRecovery', stub('reclaimAbandonedPreparations'));

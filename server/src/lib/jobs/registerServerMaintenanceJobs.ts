@@ -39,7 +39,6 @@ import { SERVER_MAINTENANCE_JOBS } from './serverMaintenanceJobNames';
 import { defineScheduleReminderScanJob } from './handlers/scheduleReminderScanJob';
 import { runBoardUnassignedEscalationSweep } from '../notifications/boardUnassignedEscalationSweep';
 import { fulfillAlgaPayAdjustmentCredit, tenantsWithAlgaPayAdjustmentCredit } from './handlers/algapayAdjustmentCreditHandler';
-import { deliverAlgaPayAdjustmentNotices, tenantsWithAlgaPayAdjustmentNotices } from './handlers/algapayAdjustmentNoticeHandler';
 import { algapaySyncHandler, tenantsWithAlgaPaySyncWork } from './handlers/algapaySyncHandler';
 import { marketplaceRenewalWindowScanHandler } from './handlers/marketplaceRenewalWindowScanHandler';
 
@@ -82,6 +81,9 @@ const conversationFileCleanup = () => import('./handlers/conversationFileCleanup
 
 // Loaded on use, like the handler, to keep the webhook model out of the registry's import graph.
 const webhookSubscriptionCleanup = () => import('./handlers/cleanupExpiredWebhookSubscriptionsHandler');
+
+// Loaded on use to keep the email/notification delivery graph out of the registry's import graph.
+const algapayAdjustmentNoticeHandler = () => import('./handlers/algapayAdjustmentNoticeHandler');
 
 let registered = false;
 
@@ -251,8 +253,8 @@ export function registerServerMaintenanceJobs(): void {
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.algapayAdjustmentNotices, {
     scope: 'tenant',
-    run: deliverAlgaPayAdjustmentNotices,
-    tenants: tenantsWithAlgaPayAdjustmentNotices,
+    run: async (tenantId) => (await algapayAdjustmentNoticeHandler()).deliverAlgaPayAdjustmentNotices(tenantId),
+    tenants: async (db) => (await algapayAdjustmentNoticeHandler()).tenantsWithAlgaPayAdjustmentNotices(db),
     concurrency: 3,
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupExpiredWebhookSubscriptions, {
