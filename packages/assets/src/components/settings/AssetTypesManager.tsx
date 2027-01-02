@@ -325,7 +325,7 @@ const AssetTypesManager: React.FC = () => {
       render: (value: string, record: AssetTypeRegistryEntry) => {
         const IconComponent = record.icon ? getIconComponent(record.icon) : null;
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {IconComponent && <IconComponent className="h-4 w-4 shrink-0 text-gray-600" />}
             <span className="min-w-0 truncate text-gray-700">{value}</span>
             {record.is_builtin && (
@@ -377,7 +377,7 @@ const AssetTypesManager: React.FC = () => {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               id={`assets-types-actions-menu-${record.slug}`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -418,7 +418,7 @@ const AssetTypesManager: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('settings.assetTypes.loading', { defaultValue: 'Loading asset types...' })}
@@ -429,7 +429,7 @@ const AssetTypesManager: React.FC = () => {
   }
 
   const dialogFooter = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="assets-types-cancel-button"
         variant="outline"
@@ -530,7 +530,7 @@ const AssetTypesManager: React.FC = () => {
           </div>
 
           {editingType?.is_builtin ? (
-            <div className="space-y-2" id="assets-types-builtin-schema-note">
+            <div className="space-y-head" id="assets-types-builtin-schema-note">
               <p className="text-sm text-muted-foreground">
                 {t('settings.assetTypes.dialog.builtinSchemaHint', {
                   defaultValue: 'The standard built-in form stays fixed. These additional fields are tenant-defined.',

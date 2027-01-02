@@ -10,7 +10,7 @@ export function TicketDetailsSkeleton() {
       <div className="flex items-center space-x-block mb-head">
         <Skeleton className="h-control w-control" /> {/* Back button */}
         <Skeleton className="h-6 w-20" /> {/* Ticket number */}
-        <Skeleton className="h-8 w-64" /> {/* Title */}
+        <Skeleton className="h-control w-64" /> {/* Title */}
       </div>
 
       {/* Created/Updated info skeleton */}
@@ -24,7 +24,7 @@ export function TicketDetailsSkeleton() {
         <div className="flex-grow col-span-2 space-y-block">
           {/* Ticket info skeleton */}
           <div className="bg-white rounded-lg shadow p-card space-y-block">
-            <Skeleton className="h-8 w-48 mb-head" /> {/* Title */}
+            <Skeleton className="h-control w-48 mb-head" /> {/* Title */}
             <div className="grid grid-cols-2 gap-block mb-block">
               <div>
                 <Skeleton className="h-5 w-20 mb-head" /> {/* Label */}
@@ -56,7 +56,7 @@ export function TicketDetailsSkeleton() {
           {/* Conversation skeleton */}
           <div className="bg-white rounded-lg shadow p-card space-y-block">
             <div className="flex justify-between items-center mb-head">
-              <Skeleton className="h-7 w-32" /> {/* Comments header */}
+              <Skeleton className="h-control w-32" /> {/* Comments header */}
               <Skeleton className="h-control w-32" /> {/* Add comment button */}
             </div>
             <Skeleton className="h-control w-full mb-block" /> {/* Tabs */}
@@ -64,8 +64,8 @@ export function TicketDetailsSkeleton() {
               {/* Comment items */}
               {[1, 2, 3].map((i) => (
                 <div key={i} className="flex space-x-block">
-                  <Skeleton className="h-10 w-10 rounded-full" /> {/* Avatar */}
-                  <div className="flex-1 space-y-2">
+                  <Skeleton className="h-control-lg w-control-lg rounded-full" /> {/* Avatar */}
+                  <div className="flex-1 space-y-head">
                     <Skeleton className="h-5 w-48" /> {/* Name and date */}
                     <Skeleton className="h-20 w-full" /> {/* Comment content */}
                   </div>
@@ -122,11 +122,11 @@ export function TicketDetailsSkeleton() {
             <Skeleton className="h-6 w-32 mb-head" /> {/* Agent team header */}
             <div>
               <Skeleton className="h-5 w-32 mb-head" /> {/* Primary agent label */}
-              <div className="flex items-center space-x-toolbar p-2">
-                <Skeleton className="h-8 w-8 rounded-full" /> {/* Avatar */}
+              <div className="flex items-center space-x-toolbar p-inset">
+                <Skeleton className="h-control w-control rounded-full" /> {/* Avatar */}
                 <div className="flex flex-col">
                   <Skeleton className="h-5 w-32" /> {/* Agent name */}
-                  <Skeleton className="h-4 w-24 mt-1" /> {/* Scheduled hours */}
+                  <Skeleton className="h-4 w-24 mt-fact" /> {/* Scheduled hours */}
                 </div>
               </div>
             </div>
@@ -136,12 +136,12 @@ export function TicketDetailsSkeleton() {
                 <Skeleton className="h-control w-control" /> {/* Add button */}
               </div>
               {[1, 2].map((i) => (
-                <div key={i} className="flex items-center justify-between p-2">
+                <div key={i} className="flex items-center justify-between p-inset">
                   <div className="flex items-center space-x-toolbar">
-                    <Skeleton className="h-8 w-8 rounded-full" /> {/* Avatar */}
+                    <Skeleton className="h-control w-control rounded-full" /> {/* Avatar */}
                     <div className="flex flex-col">
                       <Skeleton className="h-5 w-32" /> {/* Agent name */}
-                      <Skeleton className="h-4 w-24 mt-1" /> {/* Scheduled hours */}
+                      <Skeleton className="h-4 w-24 mt-fact" /> {/* Scheduled hours */}
                     </div>
                   </div>
                   <Skeleton className="h-control w-16" /> {/* Remove button */}

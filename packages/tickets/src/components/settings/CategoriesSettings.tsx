@@ -48,6 +48,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import QuickAddCategory from '../QuickAddCategory';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Radio } from '@alga-psa/ui/components/RadioGroup';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -405,15 +406,15 @@ const CategoriesSettings = (): React.JSX.Element => {
       render: (value: string, record: ITicketCategory) => (
         <div className="flex items-center">
           {record.parent_category && (
-            <CornerDownRight className="h-3 w-3 text-muted-foreground mr-2 ml-4" />
+            <CornerDownRight className="h-3 w-3 text-muted-foreground mr-toolbar ml-indent" />
           )}
           <span className={`text-gray-700 font-medium ${record.parent_category ? '' : 'font-semibold'}`}>
             {value}
           </span>
           {isStandardRow(record) && (
-            <span className="ml-2 px-1.5 py-0.5 text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 rounded">
+            <Badge className="ml-toolbar bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 border-transparent">
               {t('settings.categories.standardBadge', 'Standard')}
-            </span>
+            </Badge>
           )}
         </div>
       ),
@@ -446,11 +447,11 @@ const CategoriesSettings = (): React.JSX.Element => {
           const orderWithinParent = siblingSubcategories.findIndex(cat => cat.category_id === record.category_id) + 1;
           
           return (
-            <div className="flex items-center pl-4">
-              <CornerDownRight className="h-3 w-3 text-muted-foreground mr-2" />
-              <span className="text-gray-500 dark:text-gray-400 text-sm bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded">
+            <div className="flex items-center pl-indent">
+              <CornerDownRight className="h-3 w-3 text-muted-foreground mr-toolbar" />
+              <Badge variant="default-muted">
                 {orderWithinParent}
-              </span>
+              </Badge>
             </div>
           );
         }
@@ -464,7 +465,7 @@ const CategoriesSettings = (): React.JSX.Element => {
       render: (value: string, record: ITicketCategory) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button id={`category-${value}-actions-button`} variant="ghost" className="h-8 w-8 p-0">
+            <Button id={`category-${value}-actions-button`} variant="ghost" size="icon-xs">
               <MoreVertical className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -600,7 +601,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                       <Checkbox id={`copy-category-${parent.category_id}`} disabled={isCopyingCategories} checked={selectedCopyCategories.includes(parent.category_id)} onChange={(event) => setSelectedCopyCategories(event.target.checked ? [...new Set([...selectedCopyCategories, parent.category_id, ...children.map(child => child.category_id)])] : selectedCopyCategories.filter(id => id !== parent.category_id && !children.some(child => child.category_id === id)))} />
                       {parent.category_name}
                     </label>
-                    {children.map(child => <label key={child.category_id} className="ml-6 flex items-center gap-toolbar">
+                    {children.map(child => <label key={child.category_id} className="ml-indent flex items-center gap-toolbar">
                       <Checkbox id={`copy-category-${child.category_id}`} disabled={isCopyingCategories} checked={selectedCopyCategories.includes(child.category_id)} onChange={(event) => setSelectedCopyCategories(event.target.checked ? [...new Set([...selectedCopyCategories, parent.category_id, child.category_id])] : selectedCopyCategories.filter(id => id !== child.category_id))} />
                       {child.category_name}
                     </label>)}
@@ -630,7 +631,7 @@ const CategoriesSettings = (): React.JSX.Element => {
 
       {editingCategory && (() => {
         const editFooter = (
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-category-dialog"
               variant="outline"
@@ -723,7 +724,7 @@ const CategoriesSettings = (): React.JSX.Element => {
       {/* Import Dialog */}
       {(() => {
         const importFooter = (
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-import-categories-dialog"
               variant="outline"
@@ -785,7 +786,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                   </p>
                 </div>
                 <div className="border rounded-md">
-                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
+                  <div className="flex items-center space-x-toolbar p-inset bg-muted/50 font-medium text-sm border-b">
                     <div className="w-8">
                       <Checkbox
                         id="select-all-categories-checkbox"
@@ -829,11 +830,11 @@ const CategoriesSettings = (): React.JSX.Element => {
                           );
                           const orderWithinParent = siblingSubcategories.findIndex(cat => cat.id === category.id) + 1;
                           orderDisplay = (
-                            <div className="flex items-center justify-end pr-4">
-                              <CornerDownRight className="h-3 w-3 text-muted-foreground mr-1" />
-                              <span className="text-gray-500 dark:text-gray-400 text-xs bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">
+                            <div className="flex items-center justify-end pr-inset-x">
+                              <CornerDownRight className="h-3 w-3 text-muted-foreground mr-toolbar" />
+                              <Badge variant="default-muted">
                                 {orderWithinParent}
-                              </span>
+                              </Badge>
                             </div>
                           );
                         } else {
@@ -845,11 +846,9 @@ const CategoriesSettings = (): React.JSX.Element => {
                         return (
                         <div 
                           key={category.id} 
-                          className={`flex items-center space-x-toolbar p-2 hover:bg-muted/30 border-b ${
-                            isSubcategory ? 'pl-8' : ''
-                          }`}
+                          className="flex items-center space-x-toolbar p-inset hover:bg-muted/30 border-b"
                         >
-                          <div className="w-8">
+                          <div className={isSubcategory ? 'ml-indent w-8' : 'w-8'}>
                             <Checkbox
                               id={`select-category-${category.id}-checkbox`}
                               checked={selectedImportCategories.includes(category.id)}
@@ -919,7 +918,7 @@ const CategoriesSettings = (): React.JSX.Element => {
       {/* Conflict Resolution Dialog */}
       {(() => {
         const conflictFooter = (
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-categories-conflict-dialog"
               variant="outline"
@@ -996,7 +995,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                                 ...conflictResolutions,
                                 [itemId]: { ...resolution, newName: e.target.value }
                               })}
-                              className="ml-6"
+                              className="ml-indent"
                             />
                           )}
                         </div>

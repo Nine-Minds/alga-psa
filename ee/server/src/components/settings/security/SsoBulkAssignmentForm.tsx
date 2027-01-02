@@ -116,7 +116,7 @@ function ActionButtons({
         >
           {isPending && lastMode === "preview" ? (
             <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("ssoBulk.form.actions.preparingPreview")}
+              <Loader2 className="h-4 w-4 animate-spin" /> {t("ssoBulk.form.actions.preparingPreview")}
             </>
           ) : (
             previewLabel
@@ -130,7 +130,7 @@ function ActionButtons({
         >
           {isPending && lastMode === "execute" ? (
             <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" />
               {mode === "unlink"
                 ? t("ssoBulk.form.actions.unlinking")
                 : t("ssoBulk.form.actions.linking")}
@@ -401,7 +401,7 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
       kind: "status",
       keep: 3,
       render: (inactive: boolean) => (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-toolbar">
           {inactive ? (
             <Badge variant="error">{t("ssoBulk.form.table.inactive")}</Badge>
           ) : (
@@ -421,7 +421,7 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
           return <Badge variant="outline">{t("ssoBulk.form.table.unlinked")}</Badge>;
         }
         return (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-toolbar">
             {linkedProviders.map((provider) => (
               <Badge key={`${record.userId}-${provider}`} variant="secondary">
                 {formatProviderName(provider as LinkProvider)}
@@ -460,7 +460,7 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
                 >
                   {option.name}
                   {!option.configured && (
-                    <Badge className="ml-2" variant="secondary">
+                    <Badge variant="secondary">
                       {t("ssoBulk.form.notConfigured")}
                     </Badge>
                   )}
@@ -536,12 +536,12 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
           )}
 
           {tableLoading ? (
-            <div className="flex flex-col items-center justify-center py-12">
+            <div className="flex flex-col items-center justify-center py-empty">
               <Spinner size="sm" />
-              <p className="mt-4 text-sm text-muted-foreground">{t("ssoBulk.form.loadingUsers")}</p>
+              <p className="mt-block text-sm text-muted-foreground">{t("ssoBulk.form.loadingUsers")}</p>
             </div>
           ) : users.length === 0 ? (
-            <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
+            <div className="flex items-center justify-center py-empty text-sm text-muted-foreground">
               {list.isFiltered ? t("ssoBulk.form.noMatch") : t("ssoBulk.form.noUsers")}
             </div>
           ) : (
@@ -593,7 +593,7 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
                     </p>
                     <Badge variant="secondary">{t("ssoBulk.form.results.candidatesSelected", { count: summary.candidates })}</Badge>
                   </div>
-                  <dl className="mt-3 space-y-1 text-sm">
+                  <dl className="mt-block space-y-fact text-sm">
                     <div className="flex justify-between">
                       <dt>{actionLabel}</dt>
                       <dd className="font-semibold">{summary.linked}</dd>

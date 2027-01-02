@@ -1,5 +1,5 @@
 import { createRatchetRule } from "./ui-chrome-ratchet.js";
-import { classVisitors } from "./ui-list-spacing.js";
+import { classVisitors, NAMED_STEP } from "./ui-list-spacing.js";
 import { isInOverlay } from "./ui-chrome-text.js";
 
 // The page selects itself: whoever renders the frame, the heading row or the board of a record page
@@ -10,8 +10,10 @@ export const isJudgedByRecordRule = (context, node) => RECORD_PAGE.test(context.
 
 export default createRatchetRule({
   name: "ui-record-spacing",
+  plain: true,
+  section: "sizes-and-spacing",
   description: "Disallow new raw spacing and control heights on record pages",
   pattern: "Raw spacing or control height class on a record page",
-  sharedControl: "a named step (docs/ui/design_guidelines.md#sizes-and-spacing), or no class where the board or the tile gives the distance",
+  sharedControl: `${NAMED_STEP}, or no class where the board or the tile gives the distance`,
   visitors: (context, add) => classVisitors(context, add, (node) => isJudgedByRecordRule(context, node)),
 });

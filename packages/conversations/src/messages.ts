@@ -15,7 +15,7 @@ import { getBoundConversationKind, type ConversationKindRegistration } from './k
 import type { ConversationFileRow } from './files/types';
 import {
   abandonInboundMessageFiles, attachInboundMessageFile, inboundMissingFilesMetadata, pendingInboundMessageFiles,
-  settleInboundMessageFiles,
+  refuseInboundMessageFiles, settleInboundMessageFiles,
 } from './files/inboundMessageFile';
 import { CONVERSATION_FILE_OWNER_TYPE } from './files/owners';
 import { publishConversationFilePublication } from './files/publication';
@@ -160,7 +160,7 @@ export function bindInboundConversationFileWriter(definition: ConversationKindRe
   assertInboundKind(definition);
   return {
     attach: attachInboundMessageFile, settle: settleInboundMessageFiles,
-    abandon: abandonInboundMessageFiles, pending: pendingInboundMessageFiles,
+    refuse: refuseInboundMessageFiles, abandon: abandonInboundMessageFiles, pending: pendingInboundMessageFiles,
   };
 }
 

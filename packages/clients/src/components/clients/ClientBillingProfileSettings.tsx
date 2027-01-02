@@ -524,7 +524,7 @@ export function ClientBillingProfileSettings({
             {cardOnFileText}
           </p>
           {cardOnFile?.type === 'credit_card' && cardOnFile.status === 'requires_update' && (
-            <p className="flex items-center gap-1 text-sm text-warning">
+            <p className="flex items-center gap-toolbar text-sm text-warning">
               <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
               {t('clientBillingProfileSettings.cardOnFileStopped', {
                 defaultValue: "This card can't be charged. The client must add this card again or use another one in the client portal.",
@@ -585,7 +585,7 @@ export function ClientBillingProfileSettings({
         title={t('clientBillingSchedule.impact.title', { defaultValue: 'Review before you apply' })}
         confirmLabel={t('clientBillingSchedule.confirmSave', { defaultValue: 'Confirm & save' })}
         message={cadenceImpact ? (
-          <ul className="list-disc space-y-fact pl-5">
+          <ul className="list-disc space-y-fact pl-indent">
             <LineCycleChangeItems change={cadenceImpact} />
             <li>
               {t('clientBillingSchedule.impact.billedPreserved', {

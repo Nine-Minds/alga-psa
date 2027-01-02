@@ -178,11 +178,10 @@ export function ImageCropDialog({
               id={`${id}-zoom-out`}
               type="button"
               variant="ghost"
-              size="sm"
+              size="icon-xs"
               onClick={() => stepZoom(-ZOOM_STEP)}
               disabled={zoom <= MIN_ZOOM}
               aria-label={t('profile.imageUpload.zoomOut', 'Zoom out')}
-              className="h-7 w-7 shrink-0 p-0"
             >
               <Minus className="h-4 w-4" />
             </Button>
@@ -201,11 +200,10 @@ export function ImageCropDialog({
               id={`${id}-zoom-in`}
               type="button"
               variant="ghost"
-              size="sm"
+              size="icon-xs"
               onClick={() => stepZoom(ZOOM_STEP)}
               disabled={zoom >= MAX_ZOOM}
               aria-label={t('profile.imageUpload.zoomIn', 'Zoom in')}
-              className="h-7 w-7 shrink-0 p-0"
             >
               <Plus className="h-4 w-4" />
             </Button>

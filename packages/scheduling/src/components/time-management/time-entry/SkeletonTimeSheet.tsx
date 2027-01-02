@@ -5,7 +5,7 @@ export function SkeletonTimeSheet() {
     <div className="space-y-block">
       {/* Header skeleton */}
       <div className="flex justify-between items-center mb-head">
-        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-control w-48" />
         <Skeleton className="h-control w-24" />
       </div>
 

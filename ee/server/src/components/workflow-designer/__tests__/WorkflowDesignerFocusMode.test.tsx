@@ -393,7 +393,7 @@ describe('WorkflowDesigner focus mode', () => {
     expect(surface()?.className).not.toContain('fixed');
   });
 
-  it('grows the graph beyond its fixed height in focus mode, never below 650px', async () => {
+  it('grows the graph beyond its fixed height in focus mode, never below that height', async () => {
     installMemoryStorage();
     window.localStorage.setItem('workflow-designer:steps-view', 'graph');
     render(<WorkflowDesigner mode="editor-designer" isNew />);
@@ -403,13 +403,13 @@ describe('WorkflowDesigner focus mode', () => {
       if (!element) throw new Error('graph container is not rendered');
       return element;
     });
-    expect(graph.className.split(' ')).toContain('h-[650px]');
+    expect(graph.className.split(' ')).toContain('h-[40.625rem]');
 
     fireEvent.click(byId('workflow-designer-focus-toggle')!);
 
     const classes = byId('workflow-designer-graph-container')!.className.split(' ');
-    expect(classes).not.toContain('h-[650px]');
-    expect(classes).toContain('min-h-[650px]');
+    expect(classes).not.toContain('h-[40.625rem]');
+    expect(classes).toContain('min-h-[40.625rem]');
     expect(classes).toContain('h-[calc(100vh-17rem)]');
   });
 

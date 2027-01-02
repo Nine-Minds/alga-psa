@@ -495,7 +495,7 @@ export function RmaManager({
       cellClassName: 'text-right tabular-nums',
       render: (_: any, rec: IRmaCase) =>
         (
-          <div className="space-y-0.5">
+          <div className="space-y-title">
             <div className="font-medium text-gray-900">
               {money(rec.returned_unit_cost, rec.returned_unit_cost_currency)}
             </div>

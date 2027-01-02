@@ -13,6 +13,8 @@ import DocumentsPagination from './DocumentsPagination';
 import { DocumentsGridSkeleton } from './DocumentsPageSkeleton';
 import { DocumentCredentialsSection } from './DocumentCredentialsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
+import { CARD_PAGE_SIZES, DEFAULT_CARD_PAGE_SIZE, toCardPageSize } from '@alga-psa/ui/lib/cardPageSizes';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
@@ -114,7 +116,6 @@ interface DocumentsProps {
   onDocumentClosed?: () => void;
   id?: string;
   documents: IDocument[];
-  gridColumns?: 3 | 4;
   userId: string;
   searchTermFromParent?: string;
   entityId?: string;
@@ -145,7 +146,6 @@ const Documents = ({
   onDocumentClosed,
   id = 'documents',
   documents: initialDocuments,
-  gridColumns,
   userId,
   entityId,
   entityType,
@@ -257,7 +257,7 @@ const Documents = ({
   } = useUserPreference<number>(
     DOCUMENT_GRID_PAGE_SIZE_SETTING,
     {
-      defaultValue: 9,
+      defaultValue: DEFAULT_CARD_PAGE_SIZE,
       localStorageKey: DOCUMENT_GRID_PAGE_SIZE_SETTING,
       debounceMs: 300,
       userId,
@@ -282,7 +282,7 @@ const Documents = ({
   // In folder mode, use preferences; in entity mode, use defaults
   const viewMode = inFolderMode ? folderViewMode : 'grid';
   const setViewMode = setFolderViewMode;
-  const gridPageSize = inFolderMode ? folderGridPageSize : 9;
+  const gridPageSize = inFolderMode ? toCardPageSize(folderGridPageSize) : DEFAULT_CARD_PAGE_SIZE;
   const setGridPageSize = setFolderGridPageSize;
   const listPageSize = inFolderMode ? folderListPageSize : 10;
   const setListPageSize = setFolderListPageSize;
@@ -650,13 +650,11 @@ const Documents = ({
 
   // Page size options for grid view (list view uses DataTable defaults)
   const gridPageSizeOptions = useMemo(
-    () => [
-      { value: '9', label: tDoc('pagination.perPage', { count: 9, defaultValue: '{{count}} per page' }) },
-      { value: '18', label: tDoc('pagination.perPage', { count: 18, defaultValue: '{{count}} per page' }) },
-      { value: '27', label: tDoc('pagination.perPage', { count: 27, defaultValue: '{{count}} per page' }) },
-      { value: '36', label: tDoc('pagination.perPage', { count: 36, defaultValue: '{{count}} per page' }) }
-    ],
-    [t]
+    () => CARD_PAGE_SIZES.map((count) => ({
+      value: String(count),
+      label: tDoc('pagination.perPage', { count, defaultValue: '{{count}} per page' }),
+    })),
+    [tDoc]
   );
 
   // Folder-specific handlers
@@ -1327,9 +1325,6 @@ const Documents = ({
     }
   };
 
-  const gridColumnsClass = gridColumns === 4
-    ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-    : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
   const showVisibilityControls = !isClientUserContext && !isProduct;
 
   // Use refs to store click handlers to avoid recreating them
@@ -1533,7 +1528,7 @@ const Documents = ({
       const isEditableContentDoc = (!document.file_id && (document.type_name === 'text/plain' || document.type_name === 'text/markdown' || !document.type_name));
 
       return (
-        <div key={document.document_id} className="h-full">
+        <div key={document.document_id}>
           <DocumentStorageCard
             id={`${id}-document-${document.document_id}`}
             document={document}
@@ -1605,7 +1600,7 @@ const Documents = ({
                   variant="outline"
                   size="sm"
                 >
-                  <Download className="w-4 h-4 mr-toolbar" />
+                  <Download className="w-4 h-4" />
                   PDF
                 </Button>
                 <Button
@@ -1624,7 +1619,7 @@ const Documents = ({
                   variant="outline"
                   size="sm"
                 >
-                  <FileText className="w-4 h-4 mr-toolbar" />
+                  <FileText className="w-4 h-4" />
                   {tDoc('actions.markdown', 'Markdown')}
                 </Button>
                 <Button
@@ -1653,7 +1648,7 @@ const Documents = ({
                   variant="outline"
                   size="sm"
                 >
-                  <Printer className="w-4 h-4 mr-toolbar" />
+                  <Printer className="w-4 h-4" />
                   {tDoc('actions.print', 'Print')}
                 </Button>
               </>
@@ -1666,7 +1661,7 @@ const Documents = ({
                 variant="outline"
                 size="sm"
               >
-                <Edit3 className="w-4 h-4 mr-toolbar" />
+                <Edit3 className="w-4 h-4" />
                 {tDoc('actions.edit', 'Edit')}
               </Button>
             )}
@@ -1685,7 +1680,7 @@ const Documents = ({
             {documentName || tDoc('untitledDocument', 'Untitled document')}
           </h3>
         ) : (
-          <div className="mb-block relative p-0.5">
+          <div className="mb-block relative p-title">
             <Input
               id={`${id}-document-name`}
               type="text"
@@ -1708,10 +1703,10 @@ const Documents = ({
           <DocumentCredentialsSection documentId={selectedDocument.document_id} />
         )}
 
-        <div className="flex-1 overflow-y-auto p-2">
+        <div className="flex-1 overflow-y-auto p-inset">
           <div className="h-full w-full">
             {isFallbackMode && (
-              <div className="mb-2 rounded border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
+              <div className="mb-head rounded border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 p-inset text-sm text-amber-700 dark:text-amber-300">
                 {tDoc('offlineManualSave', 'Offline — manual save mode')}
               </div>
             )}
@@ -1786,7 +1781,7 @@ const Documents = ({
   const previewModal = (
     showPreviewModal && previewDocument && previewDocument.file_id && (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-75" onClick={() => setShowPreviewModal(false)}>
-        <div className="relative max-w-7xl max-h-[90vh] w-full mx-4" onClick={(e) => e.stopPropagation()}>
+        <div className="relative max-w-7xl max-h-[90vh] w-full mx-tile-x" onClick={(e) => e.stopPropagation()}>
           <button
             id={`${id}-preview-close`}
             aria-label={tDoc('actions.closePreview', 'Close preview')}
@@ -1816,7 +1811,7 @@ const Documents = ({
               title={previewDocument.document_name}
             />
           )}
-          <div className="mt-2 text-center text-white">
+          <div className="mt-head text-center text-white">
             <p className="text-lg font-medium">{previewDocument.document_name}</p>
           </div>
         </div>
@@ -1882,7 +1877,7 @@ const Documents = ({
                 variant="default"
                 onClick={() => setShowUpload(true)}
               >
-                <Plus className="w-4 h-4 mr-toolbar" />
+                <Plus className="w-4 h-4" />
                 {tDoc('actions.upload', 'Upload')}
               </Button>
 
@@ -1910,7 +1905,7 @@ const Documents = ({
           <div className="flex flex-1 overflow-hidden">
             {/* Collapsed Folders Button */}
             {isFoldersPaneCollapsed && (
-              <div className="flex-shrink-0 border-r border-gray-200 dark:border-[rgb(var(--color-border-200))] flex items-start p-2">
+              <div className="flex-shrink-0 border-r border-gray-200 dark:border-[rgb(var(--color-border-200))] flex items-start p-inset">
                 <CollapseToggleButton
                   id="documents-show-folders-button"
                   isCollapsed={true}
@@ -1977,7 +1972,9 @@ const Documents = ({
             {/* Document Display */}
             <div className="flex-1 overflow-y-auto p-card">
               {isLoading ? (
-                <DocumentsGridSkeleton gridColumns={3} />
+                <CardColumns wide>
+                  <DocumentsGridSkeleton />
+                </CardColumns>
               ) : error ? (
                 <Alert variant="destructive">
                   <AlertDescription>{error}</AlertDescription>
@@ -2029,9 +2026,9 @@ const Documents = ({
                     />
                   ) : (
                     documentsToDisplay.length > 0 ? (
-                      <div className={`grid ${gridColumnsClass} gap-block`}>
+                      <CardColumns wide>
                         {renderDocumentCards()}
-                      </div>
+                      </CardColumns>
                     ) : (
                       <div className="text-center p-empty text-gray-500 bg-gray-50 rounded-md">
                         {tDoc('empty.folder', 'No documents found in this folder')}
@@ -2192,7 +2189,7 @@ const Documents = ({
               }}
               variant="default"
             >
-              <Plus className="w-4 h-4 mr-toolbar" />
+              <Plus className="w-4 h-4" />
               {tDoc('uploadFile', 'Upload file')}
             </Button>
             {entityId && entityType && allowLinkExistingDocuments && (
@@ -2202,7 +2199,7 @@ const Documents = ({
                 variant="default"
                 data-testid="link-documents-button"
               >
-                <Link className="w-4 h-4 mr-toolbar" />
+                <Link className="w-4 h-4" />
                 {tDoc('linkDocuments', 'Link existing')}
               </Button>
             )}
@@ -2249,11 +2246,13 @@ const Documents = ({
             )}
 
             {isLoading ? (
-              <DocumentsGridSkeleton gridColumns={gridColumns} />
+              <CardColumns>
+                <DocumentsGridSkeleton />
+              </CardColumns>
             ) : documentsToDisplay.length > 0 ? (
-              <div className={`grid ${gridColumnsClass} gap-block`}>
+              <CardColumns>
                 {renderDocumentCards()}
-              </div>
+              </CardColumns>
             ) : (
               <div className="text-center p-empty text-gray-500 bg-gray-50 rounded-md">
                 {tDoc('empty.default', 'No documents found')}
