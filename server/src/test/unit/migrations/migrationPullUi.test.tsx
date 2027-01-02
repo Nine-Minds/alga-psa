@@ -71,10 +71,11 @@ vi.mock('@alga-psa/ui/components/Switch', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/components/Checkbox', () => ({
-  Checkbox: ({ id, checked, onChange, label, disabled }: any) => (
+  Checkbox: ({ id, checked, onChange, label, help, disabled }: any) => (
     <label htmlFor={id}>
       <input id={id} type="checkbox" disabled={disabled} checked={Boolean(checked)} onChange={onChange} />
       {label}
+      {help && <span id={`${id}-help`}>{help}</span>}
     </label>
   ),
 }));

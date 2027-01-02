@@ -214,7 +214,7 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
                         label: t('contactLocations.primary', { defaultValue: 'Primary' }),
                       }]}
                       orientation="horizontal"
-                      className="gap-2 ml-2"
+                      className="gap-toolbar ml-toolbar"
                       size="sm"
                       disabled={disabled}
                     />

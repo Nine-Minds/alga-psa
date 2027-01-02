@@ -6,6 +6,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -312,7 +313,7 @@ export function GmailProviderForm({
       {!googleConfigReady && (
         <Alert variant="destructive">
           <AlertDescription>
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className="font-medium">{t('forms.gmail.oauth.notConfigured', { defaultValue: 'Google integration is not configured for this tenant.' })}</div>
               <div className="text-sm">
                 {t('forms.gmail.oauth.setupHelp', { defaultValue: 'Configure tenant-owned Google OAuth + Pub/Sub first: Settings → Integrations → Providers.' })}
@@ -397,7 +398,7 @@ export function GmailProviderForm({
               variant="link"
               onClick={() => window.open('https://console.cloud.google.com/apis/credentials', '_blank')}
             >
-              <ExternalLink className="h-3 w-3 mr-1" />
+              <ExternalLink className="h-3 w-3" />
               {t('forms.gmail.oauth.setupLabel', { defaultValue: 'Google Cloud Console' })}
             </Button>
           </SettingsRow>
@@ -449,7 +450,7 @@ export function GmailProviderForm({
         >
           {loading ? (
             <>
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+              <Spinner size="button" variant="inverted" />
               {t('forms.gmail.messages.settingUp', { defaultValue: 'Setting up Gmail notifications...' })}
             </>
           ) : (

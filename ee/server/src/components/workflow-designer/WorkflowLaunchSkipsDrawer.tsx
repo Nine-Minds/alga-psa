@@ -195,14 +195,14 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
     if (record.skipId !== expandedSkipId) return null;
     const issues = Array.isArray(record.details?.issues) ? (record.details!.issues as ValidationIssue[]) : [];
     return (
-      <div className="space-y-2 text-sm" data-testid="launch-skip-expanded">
+      <div className="space-y-head text-sm" data-testid="launch-skip-expanded">
         <div className="whitespace-pre-wrap break-words">{record.message}</div>
         {issues.length > 0 && (
           <div>
             <div className="text-xs font-medium text-[rgb(var(--color-text-600))]">
               {t('designer.launchSkips.drawer.issuesTitle', { defaultValue: 'Validation issues' })}
             </div>
-            <ul className="list-disc pl-5">
+            <ul className="list-disc pl-indent">
               {issues.map((issue, index) => (
                 <li key={`${issue.path ?? ''}-${index}`}>
                   <span className={`text-xs ${issue.path ? 'font-code' : ''}`}>

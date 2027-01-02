@@ -7,7 +7,6 @@ import { toast } from 'react-hot-toast';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
-import Spinner from '@alga-psa/ui/components/Spinner';
 import { IWorkItem, IExtendedWorkItem, WorkItemWithStatus, WorkItemType } from '@alga-psa/types';
 import { ITimePeriodView } from '@alga-psa/types';
 import { searchPickerWorkItems, createWorkItem, getWorkItemPickerOptions } from '@alga-psa/scheduling/actions';
@@ -305,7 +304,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
   }, [onSelect]);
 
   return (
-    <div className="flex flex-col h-auto max-h-[70vh] min-h-[200px] transition-all duration-300 ease-in-out">
+    <div className="flex flex-col h-auto max-h-[70vh] min-h-48 transition-all duration-300 ease-in-out">
       <div className="flex-none bg-white pb-block overflow-visible">
         <div className="flex justify-between items-center mb-field">
           {!offered.canCreateAdHoc ? null : !showAdHocForm ? (
@@ -318,7 +317,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
             />
           ) : (
             <div className="flex items-center gap-toolbar">
-              <div className="flex flex-col gap-2 w-full">
+              <div className="flex flex-col gap-head w-full">
                 <Input
                   value={adHocTitle}
                   onChange={(e) => setAdHocTitle(e.target.value)}
@@ -328,7 +327,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                   className="flex-1"
                   autoFocus
                 />
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-toolbar">
                   <div className="flex flex-col gap-fact">
                     <DateTimePicker
                       value={startTime}
@@ -430,26 +429,8 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
               onClear={() => setSearchTerm('')}
               placeholder={t('workItemPicker.placeholders.search', { defaultValue: 'Search work items...' })}
               className="bg-white border-[rgb(var(--color-border-200))] w-full text-sm"
+              loading={isSearching}
             />
-            <svg
-              className="absolute left-2.5 top-1/2 transform -translate-y-1/2 h-4 w-4 text-[rgb(var(--color-text-400))]"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-              />
-            </svg>
-            {isSearching && (
-              <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-                <Spinner size="sm" className="scale-75" />
-              </div>
-            )}
           </div>
           <SwitchWithLabel
             label={t('workItemPicker.filters.includeInactive', { defaultValue: 'Include inactive' })}
@@ -465,7 +446,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
             id="toggle-filters-btn"
             variant="ghost"
             onClick={() => setIsFiltersExpanded(!isFiltersExpanded)}
-            className="flex items-center gap-toolbar bg-[rgb(var(--color-primary-100))] hover:bg-[rgb(var(--color-primary-100))]"
+            className="flex items-center bg-[rgb(var(--color-primary-100))] hover:bg-[rgb(var(--color-primary-100))]"
           >
             <Filter className="h-4 w-4" />
             {t('workItemPicker.filters.filters', { defaultValue: 'Filters' })}
@@ -520,7 +501,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                     setCurrentPage(1);
                     loadWorkItems('', 1);
                   }}
-                  className="whitespace-nowrap flex items-center gap-toolbar"
+                  className="whitespace-nowrap flex items-center"
                   id="reset-filters"
                 >
                   <XCircle className="h-4 w-4" />

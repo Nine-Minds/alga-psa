@@ -15,7 +15,7 @@ const DATE_TIME = { dateStyle: 'medium', timeStyle: 'short' } as const;
 export function McpSubscriptionOwner({ subscription }: { subscription: Subscription }) {
   const { t } = useTranslation('msp/profile');
   return (
-    <span className="flex flex-wrap items-center gap-2">
+    <span className="flex flex-wrap items-center gap-toolbar">
       <span>{subscription.ownerName ?? t('security.webhooks.mcp.unknownOwner')}</span>
       <Badge variant="default-muted">
         {t(`security.webhooks.mcp.ownerKind.${subscription.ownerKind}`, { defaultValue: subscription.ownerKind })}
@@ -54,13 +54,13 @@ export function McpSubscriptionSummary({ subscription }: { subscription: Subscri
         {rows.map(([label, value]) => (
           <div key={label}>
             <dt className="text-xs text-[rgb(var(--color-text-500))]">{label}</dt>
-            <dd className="mt-1">{value}</dd>
+            <dd className="mt-fact">{value}</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-4 text-[rgb(var(--color-text-500))]">{t('security.webhooks.mcp.readOnly')}</p>
+      <p className="mt-block text-[rgb(var(--color-text-500))]">{t('security.webhooks.mcp.readOnly')}</p>
       {subscription.accessPausedAt ? (
-        <p id="mcp-subscription-access-paused" className="mt-2 font-medium">
+        <p id="mcp-subscription-access-paused" className="mt-head font-medium">
           {t('security.webhooks.mcp.accessPaused', { date: formatDate(subscription.accessPausedAt, DATE_TIME) })}
         </p>
       ) : null}

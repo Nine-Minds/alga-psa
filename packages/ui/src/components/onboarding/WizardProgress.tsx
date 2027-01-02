@@ -121,7 +121,7 @@ export function WizardProgress({
                   variant={step.isCurrent ? "secondary" : step.isComplete ? "default" : "outline"}
                   size="icon"
                   className={cn(
-                    "w-control h-control rounded-full",
+                    "rounded-full",
                     !canNavigate && "cursor-not-allowed opacity-50"
                   )}
                 >

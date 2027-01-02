@@ -181,7 +181,7 @@ export default function SessionManagement() {
           onClick={revokeAllOtherSessions}
           disabled={revokingAll}
         >
-          <LogOut className="h-4 w-4 mr-2" />
+          <LogOut className="h-4 w-4" />
           {revokingAll
             ? t('sessionManagement.actions.loggingOut', 'Logging out...')
             : t('sessionManagement.actions.logoutFromOther', 'Logout from {{count}} other devices', { count: otherSessionsCount })
@@ -203,12 +203,12 @@ export default function SessionManagement() {
               }`}
             >
               <div className="flex flex-wrap items-start justify-between gap-toolbar">
-                <div className="flex items-start space-x-3 flex-1">
-                  <div className="mt-1">
+                <div className="flex items-start space-x-toolbar flex-1">
+                  <div className="mt-fact">
                     {getDeviceIcon(session.device_type)}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-toolbar flex-wrap">
                       <h4 className="font-medium">
                         {session.device_name || t('sessionManagement.labels.unknownDevice', 'Unknown device')}
                       </h4>
@@ -220,16 +220,16 @@ export default function SessionManagement() {
                       {getLoginMethodBadge(session.login_method)}
                     </div>
 
-                    <div className="mt-2 space-y-1 text-sm text-muted-foreground">
+                    <div className="mt-head space-y-fact text-sm text-muted-foreground">
                       {session.ip_address && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-toolbar">
                           <Globe className="h-3.5 w-3.5" />
                           <span>{session.ip_address}</span>
                         </div>
                       )}
 
                       {session.location_data && (session.location_data.city || session.location_data.country) && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-toolbar">
                           <MapPin className="h-3.5 w-3.5" />
                           <span>
                             {[session.location_data.city, session.location_data.country]
@@ -239,7 +239,7 @@ export default function SessionManagement() {
                         </div>
                       )}
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-toolbar">
                         <Clock className="h-3.5 w-3.5" />
                         <span>
                           {t('sessionManagement.labels.lastActive', 'Last active')}{' '}
@@ -252,8 +252,8 @@ export default function SessionManagement() {
                     </div>
 
                     {session.login_method && ['google', 'microsoft'].includes(session.login_method) && !session.is_current && (
-                      <div className="mt-2 flex items-start gap-2 text-xs text-amber-600">
-                        <AlertTriangle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+                      <div className="mt-head flex items-start gap-toolbar text-xs text-amber-600">
+                        <AlertTriangle className="h-3.5 w-3.5 mt-title flex-shrink-0" />
                         <span>
                           {t('sessionManagement.warnings.oauthLogout', 'This will log you out of AlgaPSA only. You\'ll remain signed into {{provider}}.', { provider: session.login_method === 'google' ? 'Google' : 'Microsoft' })}
                         </span>
@@ -269,7 +269,7 @@ export default function SessionManagement() {
                   onClick={() => revokeSession(session.session_id, session.is_current)}
                   disabled={revoking === session.session_id}
                 >
-                  <LogOut className="h-4 w-4 mr-2" />
+                  <LogOut className="h-4 w-4" />
                   {revoking === session.session_id
                     ? t('sessionManagement.actions.revoking', 'Revoking...')
                     : session.is_current

@@ -350,7 +350,7 @@ export function ContractBasicsStep({
         hint={t('wizardBasics.billingProfile.hint', {
           defaultValue: 'Charges from this contract are billed to this profile unless a line overrides it.',
         })}
-        className="space-y-2"
+        className="space-y-head"
       />
 
       <div className="space-y-label">
@@ -409,7 +409,7 @@ export function ContractBasicsStep({
           })}
         </p>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <Label htmlFor="contract-basics-billing-timing" className="flex items-center gap-toolbar">
             <Repeat className="h-4 w-4" />
             {t('wizardBasics.billingTiming.label', { defaultValue: 'Billing timing' })}
@@ -518,7 +518,7 @@ export function ContractBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-field">
         <div className="flex items-center gap-toolbar">
           <Label htmlFor="end_date" className="flex items-center gap-toolbar">
             <Calendar className="h-4 w-4" />
@@ -724,7 +724,7 @@ export function ContractBasicsStep({
           placeholder={t('wizardBasics.additionalDescription.placeholder', {
             defaultValue: 'Add any additional notes about this contract...',
           })}
-          className="min-h-[100px] w-full"
+          minLines="few" className="w-full"
         />
         <p className="text-xs text-[rgb(var(--color-text-400))]">
           {t('wizardBasics.additionalDescription.hint', { defaultValue: 'Internal notes or contract details.' })}
@@ -739,7 +739,7 @@ export function ContractBasicsStep({
           </h4>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-head">
           <div className="flex items-center justify-between">
             <div className="space-y-fact flex-1">
               <div className="flex items-center gap-toolbar">
@@ -777,7 +777,7 @@ export function ContractBasicsStep({
         </div>
 
         {data.po_required && (
-          <div className="space-y-field pl-4 border-l-2 border-blue-200">
+          <div className="space-y-field pl-inset-x border-l-2 border-blue-200">
             <div className="space-y-label">
               <Label htmlFor="po_number">
                 {t('wizardBasics.po.numberLabel', { defaultValue: 'PO number' })} *

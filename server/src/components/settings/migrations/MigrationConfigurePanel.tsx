@@ -618,7 +618,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
         <Button id="amp-save-configuration-button" onClick={() => void handleSave()} disabled={isSaving || (hasTickets && !boardId) || hasDuplicateCustomFieldMappings}>
           {isSaving ? (
             <span className="flex items-center gap-toolbar">
-              <Spinner size="sm" />
+              <Spinner size="button" variant="inverted" />
               {t('common:actions.saving')}
             </span>
           ) : (

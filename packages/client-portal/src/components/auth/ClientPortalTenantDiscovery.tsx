@@ -69,7 +69,7 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
         <Card className="bg-white shadow-xl">
           <CardHeader className="space-y-fact">
             <div className="flex justify-center mb-head">
-              <div className="bg-success/10 rounded-full p-3">
+              <div className="bg-success/10 rounded-full p-field">
                 <Mail className="w-8 h-8 text-success" />
               </div>
             </div>
@@ -142,12 +142,12 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
             >
               {isSubmitting ? (
                 <>
-                  <Mail className="w-4 h-4 mr-toolbar animate-pulse" />
+                  <Mail className="w-4 h-4 animate-pulse" />
                   {t('auth.tenantDiscovery.submitting', 'Sending...')}
                 </>
               ) : (
                 <>
-                  <Mail className="w-4 h-4 mr-toolbar" />
+                  <Mail className="w-4 h-4" />
                   {t('auth.tenantDiscovery.submit', 'Send login links')}
                 </>
               )}

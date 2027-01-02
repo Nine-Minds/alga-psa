@@ -32,6 +32,7 @@ import {
 } from './workflowComposeTextUtils';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TemplateDocument } from '@alga-psa/workflows/authoring';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 export type WorkflowComposeTextDocumentEditorHandle = {
   insertReference: (reference: { path: string; label: string }) => boolean;
@@ -51,13 +52,13 @@ const workflowReferenceChip = createReactInlineContentSpec(
   },
   {
     render: ({ inlineContent }) => (
-      <span
-        className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700"
+      <Badge
+        className="border-sky-200 bg-sky-50 text-sky-700"
         data-compose-text-reference-chip={inlineContent.props.path}
         title={inlineContent.props.path}
       >
         {inlineContent.props.label}
-      </span>
+      </Badge>
     ),
   }
 );
@@ -160,7 +161,7 @@ export const WorkflowComposeTextDocumentEditor = forwardRef<
   }, [editor, onChange]);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-head">
       <div className="rounded-md border border-gray-200 bg-white">
         <BlockNoteView
           editor={editor}
@@ -173,9 +174,9 @@ export const WorkflowComposeTextDocumentEditor = forwardRef<
           formattingToolbar={false}
           theme="light"
           renderEditor={false}
-          className="overflow-hidden [&_.bn-editor]:min-h-[240px]"
+          className="overflow-hidden [&_.bn-editor]:min-h-60"
         >
-          <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+          <div className="border-b border-gray-200 bg-gray-50 p-inset">
             <ComposeTextFormattingToolbar />
           </div>
           <BlockNoteViewEditor />
