@@ -4,6 +4,7 @@ import { tenantDb } from '@alga-psa/db';
 import type { WriteOriginPayload } from '@alga-psa/event-schemas';
 import type { TaggedEntityType } from '@alga-psa/types';
 import TagMapping from '@alga-psa/tags/models/tagMapping';
+import { buildWebhookExternalLink, type WebhookExternalLinkPayload } from './webhookExternalLink';
 import type { TicketWebhookInternalEvent as TicketWebhookInternalEventType } from './webhookEventMap';
 
 const TICKET_TAGGED_ENTITY_TYPE: TaggedEntityType = 'ticket';
@@ -132,11 +133,13 @@ export type TicketWebhookPayload = {
    * requested the `comments` field. Ordered oldest → newest.
    */
   comments?: TicketWebhookCommentsEntry[];
+  /** Only on ticket.external_link.*. */
+  external_link?: WebhookExternalLinkPayload;
 };
 
 type TicketSnapshot = Omit<
   TicketWebhookPayload,
-  'changes' | 'comment' | 'origin' | 'suppress_contact_notifications' | 'suppress_internal_notifications'
+  'changes' | 'comment' | 'external_link' | 'origin' | 'suppress_contact_notifications' | 'suppress_internal_notifications'
 >;
 
 type TicketWebhookRow = {
@@ -240,6 +243,9 @@ export async function buildTicketWebhookPayload(
     }
     payload.comment = comment;
   }
+
+  const externalLink = buildWebhookExternalLink(internalEvent.eventType, internalEvent.payload);
+  if (externalLink) payload.external_link = externalLink;
 
   return payload;
 }

@@ -71,19 +71,18 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
   
   return (
     <Card className={`mb-block ${getUrgencyColor()}`}>
-      <CardHeader className="pb-2">
+      <CardHeader>
         <div className="flex justify-between items-center">
           <div className="flex items-center">
             {getUrgencyIcon()}
-            <CardTitle className="ml-2 text-lg">{t('credits.expiringTitle', { defaultValue: 'Credits expiring soon' })}</CardTitle>
+            <CardTitle className="ml-toolbar text-lg">{t('credits.expiringTitle', { defaultValue: 'Credits expiring soon' })}</CardTitle>
           </div>
           {onDismiss && (
             <Button 
               id="dismiss-notification" 
               variant="ghost" 
-              size="sm" 
+              size="icon"
               onClick={() => onDismiss(notificationId)}
-              className="h-control w-control p-0"
             >
               <span className="sr-only">{t('actions.dismiss', { defaultValue: 'Dismiss' })}</span>
               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
@@ -98,7 +97,7 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="space-y-2">
+        <div className="space-y-head">
           <div className="flex justify-between text-sm">
             <span className="font-medium">{t('credits.totalAmount', { defaultValue: 'Total amount:' })}</span>
             <span className="font-bold">{formatCurrency(totalAmount)}</span>
@@ -119,7 +118,7 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
           )}
         </div>
       </CardContent>
-      <CardFooter className="pt-0">
+      <CardFooter>
         <Link href={`/msp/billing/credits?client=${clientId}`} passHref>
           <Button id="view-credits-button" variant="soft" className="w-full">
             {t('credits.viewCredits', { defaultValue: 'View credits' })}

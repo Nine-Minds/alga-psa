@@ -27,6 +27,7 @@ import {
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
 import { resolveReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
+import { findReport, reportScopeResources } from '@alga-psa/reporting/catalog/reportCatalog';
 import { localDateForInstant, resolveEffectiveTimeZone, withTransaction } from '@alga-psa/db';
 import { buildArAgingSections, emptyArAgingBucketTotals } from '@alga-psa/shared/billingClients/arAgingReport';
 import { ListOptions } from '../controllers/types';
@@ -64,6 +65,7 @@ import {
 
 /** Transaction types that record a payment or a credit application against their invoice. */
 const INVOICE_SETTLEMENT_TYPES = new Set(['payment', 'partial_payment', 'credit_application']);
+const AR_AGING_SCOPE_RESOURCES = reportScopeResources(findReport('ar-aging')!);
 
 function throwTaxCalculationApiError(error: unknown): never {
   if (!(error instanceof Error)) {
@@ -1565,7 +1567,7 @@ export class FinancialService extends BaseService<ITransaction> {
     // the same rule applies to key traffic.
     const caller = context?.user ?? (context?.userId ? { user_id: context.userId, tenant } : null);
     if (caller) {
-      const scope = await resolveReportClientScope(knex, { tenant, user: caller as any });
+      const scope = await resolveReportClientScope(knex, { tenant, user: caller as any, resources: AR_AGING_SCOPE_RESOURCES });
       if (scope.narrowed) {
         const narrowed = scope.narrowTable(query, 'invoices as i');
         if (narrowed.ok === false) {

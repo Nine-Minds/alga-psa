@@ -9,6 +9,7 @@ import { useCurrencyFormat } from '@alga-psa/ui/lib';
 
 const OPERATION_FALLBACK_LABELS: Record<string, string> = {
   invoice_tax_refreshed_external: 'Tax updated',
+  invoice_auto_finalize_refused: 'Not finalized automatically',
 };
 
 /** Provider display name for a tax-change record (product names, not translated). */
@@ -88,7 +89,9 @@ const InvoiceHistorySection: React.FC<InvoiceHistorySectionProps> = ({ invoiceId
               {' · '}
               {formatDate(new Date(entry.timestamp), { dateStyle: 'medium', timeStyle: 'short' })}
               {' · '}
-              {entry.tax_change ? (
+              {entry.reason ? (
+                entry.reason
+              ) : entry.tax_change ? (
                 <span id={`invoice-history-tax-change-${entry.audit_id}`}>
                   {t('invoicePreview.history.taxUpdated', {
                     provider: ACCOUNTING_PROVIDER_NAMES[entry.tax_change.adapterType]

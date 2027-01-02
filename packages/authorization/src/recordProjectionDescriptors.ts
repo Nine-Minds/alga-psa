@@ -122,6 +122,21 @@ export const PROJECT_TASK_RECORD_SOURCE: RedactableRecordSource = recordSourceFr
     children: { checklist_items: PROJECT_TASK_CHECKLIST_ITEM_SOURCE },
   });
 
+/** A link row is the same record whatever it is on: a ticket, a project or a project task. */
+const EXTERNAL_LINK_SOURCE: RedactableRecordSource = {
+  resource: ['external_entity_links'],
+  identifier: ids('link_id', 'external_entity_links.link_id', 'values.external_entity_links.link_id'),
+  fields: {},
+  derived: {
+    // These values are rendered from the external system definition and link identifiers, not independent fields.
+    url: ids('system', 'external_id', 'external_parent_id', 'realm', 'tenant_external_systems'),
+    display: ids('system', 'external_id', 'external_parent_id', 'realm', 'tenant_external_systems'),
+    actor: ids('actor_id', 'users'),
+  },
+};
+
+export const PROJECT_EXTERNAL_LINK_SOURCE: RedactableRecordSource = EXTERNAL_LINK_SOURCE;
+
 export const PROJECT_RECORD_SOURCE: RedactableRecordSource = recordSourceFromCoManaged(
   CO_MANAGED_PROJECT_FIELD_SOURCE, { title: 'project_name', description: 'description' }, {
     derived: {
@@ -136,8 +151,26 @@ export const PROJECT_RECORD_SOURCE: RedactableRecordSource = recordSourceFromCoM
       tasks: PROJECT_TASK_RECORD_SOURCE,
       phases: PROJECT_PHASE_RECORD_SOURCE,
       status_mappings: PROJECT_STATUS_MAPPING_SOURCE,
+      external_links: PROJECT_EXTERNAL_LINK_SOURCE,
     },
   });
+
+/** An external-link lookup is another project or task representation with one detached link. */
+export const PROJECT_EXTERNAL_LINK_LOOKUP_SOURCE: RedactableRecordSource = {
+  ...PROJECT_RECORD_SOURCE,
+  policySource: PROJECT_RECORD_SOURCE,
+  children: { link: PROJECT_EXTERNAL_LINK_SOURCE },
+};
+export const PROJECT_TASK_EXTERNAL_LINK_LOOKUP_SOURCE: RedactableRecordSource = {
+  ...PROJECT_TASK_RECORD_SOURCE,
+  policySource: PROJECT_TASK_RECORD_SOURCE,
+  children: { link: PROJECT_EXTERNAL_LINK_SOURCE },
+};
+
+/** Whether a reader of a project may see, or search by, the external links of the project and its tasks. */
+export function areProjectExternalLinksReadable(redactions: readonly string[]): boolean {
+  return createRecordProjectionPolicy(redactions, PROJECT_RECORD_SOURCE).readable('external_links.external_id', PROJECT_RECORD_SOURCE);
+}
 
 /**
  * The ticket-side link endpoint returns a flattened row assembled from project,
@@ -283,17 +316,7 @@ export const TICKET_CHECKLIST_ITEM_SOURCE: RedactableRecordSource = {
   },
 };
 
-export const TICKET_EXTERNAL_LINK_SOURCE: RedactableRecordSource = {
-  resource: ['external_entity_links'],
-  identifier: ids('link_id', 'external_entity_links.link_id', 'values.external_entity_links.link_id'),
-  fields: {},
-  derived: {
-    // These values are rendered from the external system definition and link identifiers, not independent fields.
-    url: ids('system', 'external_id', 'external_parent_id', 'realm', 'tenant_external_systems'),
-    display: ids('system', 'external_id', 'external_parent_id', 'realm', 'tenant_external_systems'),
-    actor: ids('actor_id', 'users'),
-  },
-};
+export const TICKET_EXTERNAL_LINK_SOURCE: RedactableRecordSource = EXTERNAL_LINK_SOURCE;
 
 export const TICKET_WATCHER_SOURCE: RedactableRecordSource = {
   resource: ['ticket_watchers'],

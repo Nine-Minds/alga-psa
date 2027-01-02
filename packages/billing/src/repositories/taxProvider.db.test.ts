@@ -9,7 +9,9 @@ import { TAX_PROVIDER_FEATURE_FLAG } from '../lib/tax-provider/featureFlag';
 import {
   getTaxProviderDocument,
   markTaxProviderDocumentPending,
+  prepareTaxProviderRefundDocument,
   recordTaxProviderCalculation,
+  recordTaxProviderRefund,
   transitionTaxProviderDocument,
 } from './taxProviderDocumentRepository';
 import {
@@ -253,6 +255,118 @@ describe('document repository', () => {
     await recordTaxProviderCalculation(db, tenantB, invoiceId, 2, totals);
     await transitionTaxProviderDocument(db, tenantB, invoiceId, { from: ['calculated'], to: 'committed' });
     expect(await getTaxProviderDocument(db, tenantA, invoiceId)).toEqual(before);
+  });
+
+  it('prepares and commits refund documents with tax-date provenance and clears them when marked pending again', async () => {
+    const directId = await createInvoice();
+    const preparedDirect = await prepareTaxProviderRefundDocument(db, tenantA, {
+      invoiceId: directId,
+      provider: 'fake',
+      documentCode: `${directId}:refund`,
+      taxDate: '2026-06-15',
+      taxDateSource: 'original_invoice',
+      originalDocumentCode: 'ORIG-1',
+    });
+    expect(preparedDirect).toMatchObject({
+      status: 'pending',
+      inputVersion: 1,
+      documentCode: `${directId}:refund`,
+      taxDate: '2026-06-15',
+      taxDateSource: 'original_invoice',
+      originalDocumentCode: 'ORIG-1',
+    });
+
+    // Wrong version or wrong tenant does not commit.
+    expect(await recordTaxProviderRefund(db, tenantA, directId, {
+      documentCode: `${directId}:refund`,
+      inputVersion: 2,
+      totalAmount: -10000,
+      taxableAmount: -10000,
+      taxAmount: -600,
+      taxDate: '2026-06-15',
+      taxDateSource: 'original_invoice',
+      originalDocumentCode: 'ORIG-1',
+    })).toBe(false);
+    expect(await recordTaxProviderRefund(db, tenantB, directId, {
+      documentCode: `${directId}:refund`,
+      inputVersion: 1,
+      totalAmount: -10000,
+      taxableAmount: -10000,
+      taxAmount: -600,
+      taxDate: '2026-06-15',
+      taxDateSource: 'original_invoice',
+      originalDocumentCode: 'ORIG-1',
+    })).toBe(false);
+
+    // Matching version commits and records negative totals + provenance.
+    expect(await recordTaxProviderRefund(db, tenantA, directId, {
+      documentCode: `${directId}:refund`,
+      inputVersion: 1,
+      totalAmount: -10000,
+      taxableAmount: -10000,
+      taxAmount: -600,
+      taxDate: '2026-06-15',
+      taxDateSource: 'original_invoice',
+      originalDocumentCode: 'ORIG-1',
+    })).toBe(true);
+    const committed = await getTaxProviderDocument(db, tenantA, directId);
+    expect(committed).toMatchObject({
+      status: 'committed',
+      documentCode: `${directId}:refund`,
+      totalAmount: -10000,
+      taxableAmount: -10000,
+      taxAmount: -600,
+      taxDate: '2026-06-15',
+      taxDateSource: 'original_invoice',
+      originalDocumentCode: 'ORIG-1',
+      lastError: null,
+    });
+    expect(committed?.committedAt).toBeInstanceOf(Date);
+
+    // Repeat after commit is a no-op returning false.
+    expect(await recordTaxProviderRefund(db, tenantA, directId, {
+      documentCode: `${directId}:refund`,
+      inputVersion: 1,
+      totalAmount: -9999,
+      taxableAmount: -9999,
+      taxAmount: -999,
+      taxDate: '2026-10-01',
+      taxDateSource: 'credit_note',
+      originalDocumentCode: null,
+    })).toBe(false);
+    expect(await getTaxProviderDocument(db, tenantA, directId)).toEqual(committed);
+
+    // Existing calculated draft preserves its inputVersion and status when prepared for refund.
+    const draftId = await createInvoice();
+    await pending(tenantA, draftId);
+    await pending(tenantA, draftId);
+    await recordTaxProviderCalculation(db, tenantA, draftId, 2, { totalAmount: 0, taxableAmount: 0, taxAmount: 0 });
+    const preparedDraft = await prepareTaxProviderRefundDocument(db, tenantA, {
+      invoiceId: draftId,
+      provider: 'fake',
+      documentCode: `${draftId}:refund`,
+      taxDate: '2026-10-20',
+      taxDateSource: 'credit_note',
+      originalDocumentCode: null,
+    });
+    expect(preparedDraft).toMatchObject({
+      status: 'calculated',
+      inputVersion: 2,
+      documentCode: `${draftId}:refund`,
+      taxDate: '2026-10-20',
+      taxDateSource: 'credit_note',
+      originalDocumentCode: null,
+    });
+
+    // Marking pending again clears refund provenance.
+    const reset = await pending(tenantA, draftId);
+    expect(reset).toMatchObject({
+      status: 'pending',
+      inputVersion: 3,
+      taxDate: null,
+      taxDateSource: null,
+      originalDocumentCode: null,
+    });
   });
 });
 

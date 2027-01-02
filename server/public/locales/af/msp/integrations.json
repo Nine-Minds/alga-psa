@@ -5328,7 +5328,8 @@
             "s4": "Voer die CSV-lêer met Xero-kontakpersone weer in Alga in om bywerkings te sinchroniseer"
           },
           "workflowTitle": "Werkvloei vir kliëntsinchronisasie",
-          "permissionNotice": "U het die execute-exports-toestemming nodig om kliënte uit en in te voer. Vra ’n administrateur om dit aan u toe te ken."
+          "permissionNotice": "U het die execute-exports-toestemming nodig om kliënte uit en in te voer. Vra ’n administrateur om dit aan u toe te ken.",
+          "warningsTitle": "Waarskuwings ({{count}})"
         },
         "settings": {
           "dateFormat": "Datumformaat",

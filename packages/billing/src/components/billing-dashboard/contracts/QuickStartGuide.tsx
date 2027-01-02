@@ -87,7 +87,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             <Button
               id="quickstart-dismiss"
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={onDismiss}
               className="text-muted-foreground"
               aria-label={t('quickStart.actions.dismiss', { defaultValue: 'Dismiss' })}
@@ -103,7 +103,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         {/* Step 1 */}
         <div className="flex gap-toolbar">
           <div className="flex-shrink-0">
-            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
+            <div className="w-control h-control rounded-full bg-blue-100 flex items-center justify-center">
               <span className="text-blue-700 font-semibold">1</span>
             </div>
           </div>
@@ -130,7 +130,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         {/* Step 2 */}
         <div className="flex gap-toolbar">
           <div className="flex-shrink-0">
-            <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center">
+            <div className="w-control h-control rounded-full bg-green-100 flex items-center justify-center">
               <span className="text-green-700 font-semibold">2</span>
             </div>
           </div>
@@ -143,7 +143,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                 defaultValue: 'Choose your billing model(s). You can combine multiple types:',
               })}
             </p>
-            <div className="space-y-2 ml-2">
+            <div className="space-y-head ml-toolbar">
               <div className="flex items-center gap-toolbar">
                 <Coins className="h-4 w-4 text-green-600" />
                 <span className="text-sm text-[rgb(var(--color-text-700))]">
@@ -179,7 +179,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         {/* Step 3 */}
         <div className="flex gap-toolbar">
           <div className="flex-shrink-0">
-            <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center">
+            <div className="w-control h-control rounded-full bg-purple-100 flex items-center justify-center">
               <span className="text-purple-700 font-semibold">3</span>
             </div>
           </div>
@@ -209,7 +209,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             <CheckCircle className="h-4 w-4 text-blue-600" />
             {t('quickStart.bestPractices.title', { defaultValue: 'Best practices' })}
           </h4>
-          <ul className="space-y-fact ml-6 text-sm text-muted-foreground">
+          <ul className="space-y-fact ml-indent text-sm text-muted-foreground">
             <li className="list-disc">
               {t('quickStart.bestPractices.items.clearNames', {
                 defaultValue: 'Use clear, descriptive contract names (e.g., "Acme Corp - MSP services Q4 2024")',

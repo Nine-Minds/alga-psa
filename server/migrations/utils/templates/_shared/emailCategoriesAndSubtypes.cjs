@@ -50,6 +50,7 @@ const SUBTYPES = [
   { category: 'Invoices', name: 'Payment Received', description: 'When a payment is received' },
   { category: 'Invoices', name: 'Payment Overdue', description: 'When an invoice payment is overdue' },
   { category: 'Invoices', name: 'Credit Expiring', description: 'When credits are about to expire' },
+  { category: 'Invoices', name: 'Refund and Credit Updates', description: 'When a refund or refund credit changes for a client' },
   // Quotes
   { category: 'Quotes', name: 'Quote Email', description: 'Email sent to client with the quote attached' },
   { category: 'Quotes', name: 'Quote Reminder', description: 'Reminder email sent before a quote expires' },

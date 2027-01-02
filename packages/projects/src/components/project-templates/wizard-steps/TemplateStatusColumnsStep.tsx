@@ -276,7 +276,7 @@ export function TemplateStatusColumnsStep({
       )}
 
       {selectedPhaseTempId && (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <div className="flex gap-toolbar">
             <Button
               variant={isUsingTemplateDefaults ? 'default' : 'outline'}
@@ -383,8 +383,8 @@ export function TemplateStatusColumnsStep({
                           <Button
                             id={`color-picker-trigger-${index}`}
                             variant="ghost"
-                            size="sm"
-                            className="p-0 hover:opacity-80 transition-opacity"
+                            size="icon-xs"
+                            className="hover:opacity-80 transition-opacity"
                             title={t('settings.statuses.color')}
                             disabled={!editableMappings}
                           >
@@ -431,7 +431,7 @@ export function TemplateStatusColumnsStep({
               }}
             />
 
-            <div className="flex flex-wrap items-center gap-toolbar pt-2">
+            <div className="flex flex-wrap items-center gap-toolbar pt-head">
               <CreateButton
                 id="add-existing-status"
                 variant="outline"

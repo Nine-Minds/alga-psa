@@ -492,7 +492,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
           )}
 
           {hasTaxExemptChanges && (
-            <div className="flex justify-end gap-toolbar pt-2">
+            <div className="flex justify-end gap-toolbar pt-head">
               <Button
                 id="cancel-tax-exempt-changes-button"
                 type="button"
@@ -569,7 +569,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
             </div>
 
             <div className="border-t border-gray-200 pt-field">
-              <div className="space-y-2">
+              <div className="space-y-field">
                 <div className="flex items-center gap-toolbar">
                   <label htmlFor="tax-source-override" className="text-sm font-medium">
                     {t('clientTaxSettings.advanced.taxSourceOverride.label', {
@@ -635,7 +635,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
                           })}
                   </span>
                   {taxSettings.tax_source_override && (
-                    <span className="ml-1">
+                    <span className="ml-toolbar">
                       {t('clientTaxSettings.advanced.taxSourceOverride.effective.overridden', {
                         defaultValue: '(overridden)'
                       })}
@@ -670,7 +670,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
           </CardContent>
         </Card>
 
-        <div className="flex justify-between">
+        <div className="flex justify-between gap-toolbar">
           <Button
             id="reset-tax-settings-button"
             type="button"

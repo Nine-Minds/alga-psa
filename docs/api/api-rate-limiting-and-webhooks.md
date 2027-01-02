@@ -116,10 +116,11 @@ Ticket webhooks support these event types in v1:
 - `ticket.unassigned`
 - `ticket.reopened`
 - `ticket.sla_stage_breached`
+- `ticket.external_link.added`, `ticket.external_link.updated` and `ticket.external_link.removed`; see [External Link Events](#external-link-events)
 
 ### Transition Events
 
-The last four events each report one specific change, with the fields that describe it. The fields appear on that event
+`ticket.priority_changed`, `ticket.unassigned`, `ticket.reopened` and `ticket.sla_stage_breached` each report one specific change, with the fields that describe it. The fields appear on that event
 only, except `previous_status_id` and `previous_status_name`, which `ticket.status_changed` also carries. All of them
 can be selected in `payload_fields.ticket` and used as `event_filter` condition fields.
 
@@ -157,6 +158,48 @@ sent. If you need every change, also read the tickets through the REST API from 
 
 The notification suppression flags below are always `false` on these four events, even when the operator suppressed
 notifications. Read them from the event that accompanies the change.
+
+### External Link Events
+
+These events report a link between a record in AlgaPSA and a record in another system, such as a Jira issue. They exist
+for tickets, projects and project tasks:
+
+| Event | The link is on |
+| --- | --- |
+| `ticket.external_link.added`, `.updated`, `.removed` | A ticket or one of its comments |
+| `project.external_link.added`, `.updated`, `.removed` | A project |
+| `project.task.external_link.added`, `.updated`, `.removed` | A project task or one of its comments |
+
+`data` is the usual body of the ticket, project or task, plus `external_link`:
+
+```json
+"external_link": {
+  "link_id": "abababab-abab-abab-abab-abababababab",
+  "entity_type": "project_task",
+  "entity_id": "99999999-9999-9999-9999-999999999999",
+  "system": "jira",
+  "external_id": "OPS-42",
+  "external_parent_id": null,
+  "realm": "acme.atlassian.net",
+  "url": "https://acme.atlassian.net/browse/OPS-42",
+  "title": "Inventory legacy mailboxes",
+  "relationship": "mirror",
+  "external_status": "In Progress",
+  "external_updated_at": "2026-12-31T09:15:00.000Z"
+}
+```
+
+- `entity_type` is `ticket`, `comment`, `project`, `project_task` or `project_task_comment`, and `entity_id` is that record.
+- `url` is the stored address, or the one the system's URL pattern gives, custom systems included. It is `null` when
+  there is neither.
+- `.updated` is not sent when nothing changed, or only the time of the last sync (`last_synced_at`) did.
+- On `.removed`, `external_link` describes the link as it was. Deleting a comment on a project task keeps its links, and
+  their later changes are still delivered.
+- Deleting a ticket, a project or a task removes its links without a `.removed` event. A project task that is deleted sends
+  `project.task.deleted`.
+- In a co-managed workspace, a link on a task comment is delivered only when the comment's thread is explicitly shared.
+- `external_link` can be selected in `payload_fields.ticket` and `payload_fields.project`. Endpoints with `payload_mode`
+  `ids_only` receive `link_id` instead, with the ids of the ticket, project or task.
 
 ### Notification Suppression
 
@@ -544,6 +587,8 @@ Project webhooks fire for both project-level and project-task lifecycle changes:
 - `project.task.comment.added`
 - `project.task.comment.updated`
 - `project.task.comment.deleted`
+- `project.external_link.added`, `project.external_link.updated`, `project.external_link.removed`
+- `project.task.external_link.added`, `project.task.external_link.updated`, `project.task.external_link.removed`
 
 Task events fire for every way a task can change: the project screens, My Activities, the REST API, workflow steps, inbound webhooks, imports and templates, and side effects such as deleting a status, a phase or a project. One write can produce several events: moving a task to another status sends `project.task.updated` (with `changes`) and `project.task.status_changed`, plus `project.task.completed` when the new status is closed. Changing only the order of tasks inside a status sends nothing.
 
@@ -559,7 +604,9 @@ These keys are always retained regardless of the allowlist:
 - `task_id` — additionally retained on every `project.task.*` delivery.
 - `origin` — additionally retained on every `project.task.*` delivery; see [Change Origin](#change-origin). Project-level events do not carry it.
 
-Comment events also carry `comment` and `comment_id`, and checklist events carry `checklist` and `checklist_items`; all of them can be left out through the allowlist.
+Comment events also carry `comment` and `comment_id`, and checklist events carry `checklist` and `checklist_items`, and [external link events](#external-link-events) carry `external_link`; all of them can be left out through the allowlist.
+
+Project-level events also carry `phases` and `task_counts` unless the allowlist leaves them out. In each phase, `status_name` is the phase's status as it is stored, for example `In Progress` or `not_started`; `status_id` is always `null`, because a phase status has no id.
 
 The supported allowlist values are documented inline in `payload_fields` on the `POST /api/v1/webhooks` request schema (and in the source of truth at `server/src/lib/webhooks/payloadFields.ts`).
 

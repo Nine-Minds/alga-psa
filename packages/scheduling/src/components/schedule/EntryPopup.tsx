@@ -671,9 +671,9 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             >
               <a href={href} target="_blank" rel="noopener noreferrer">
                 {artifact.artifact_type === 'transcript' ? (
-                  <FileText className="h-4 w-4 mr-toolbar" />
+                  <FileText className="h-4 w-4" />
                 ) : (
-                  <Download className="h-4 w-4 mr-toolbar" />
+                  <Download className="h-4 w-4" />
                 )}
                 {label}
               </a>
@@ -1162,7 +1162,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                     variant="outline"
                     onClick={() => window.open(appointmentRequestData.online_meeting_url!, '_blank', 'noopener,noreferrer')}
                   >
-                    <ExternalLink className="h-4 w-4 mr-toolbar" />
+                    <ExternalLink className="h-4 w-4" />
                     {t('entryPopup.appointmentRequest.approved.joinTeamsMeeting', {
                       defaultValue: 'Join Teams meeting',
                     })}
@@ -1366,7 +1366,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                       className="flex-1"
                       type="button"
                     >
-                      <Check className="h-4 w-4 mr-toolbar" />
+                      <Check className="h-4 w-4" />
                       {t('entryPopup.appointmentRequest.actions.approve', { defaultValue: 'Approve' })}
                     </Button>
                     <Button
@@ -1377,7 +1377,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                       className="flex-1"
                       type="button"
                     >
-                      <X className="h-4 w-4 mr-toolbar" />
+                      <X className="h-4 w-4" />
                       {t('entryPopup.appointmentRequest.actions.decline', { defaultValue: 'Decline' })}
                     </Button>
                   </div>
@@ -1409,7 +1409,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                         className="flex-1"
                         type="button"
                       >
-                        <X className="h-4 w-4 mr-toolbar" />
+                        <X className="h-4 w-4" />
                         {t('entryPopup.appointmentRequest.actions.confirmDecline', {
                           defaultValue: 'Confirm decline',
                         })}
@@ -1440,7 +1440,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             {viewOnly || !canEditFields || lockWorkItem || isSourceOwnedWorkItemType(entryData.work_item_type) ? (
               <div className="flex justify-between items-start gap-block">
                 {selectedWorkItem ? (
-                  <div className="min-w-0 flex-1 text-sm text-gray-500 space-y-0.5">
+                  <div className="min-w-0 flex-1 text-sm text-gray-500 space-y-title">
                     {!hideWorkItemRow && (
                     <div className="flex items-center justify-between gap-toolbar">
                       <div className="min-w-0 truncate">
@@ -1650,7 +1650,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                     dialog under an open time popover, moving the rows mid-click. */}
                 <span
                   id="schedule-time-hint"
-                  className={`ml-2 text-xs font-normal ${endsBeforeStart ? 'text-red-500' : 'text-gray-500'}`}
+                  className={`ml-toolbar text-xs font-normal ${endsBeforeStart ? 'text-red-500' : 'text-gray-500'}`}
                 >
                   {endsBeforeStart
                     ? t('entryPopup.validation.endAfterStart', {
@@ -1705,7 +1705,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   variant="outline"
                   onClick={() => window.open(entryTeamsMeeting.join_url, '_blank', 'noopener,noreferrer')}
                 >
-                  <ExternalLink className="h-4 w-4 mr-toolbar" />
+                  <ExternalLink className="h-4 w-4" />
                   {t('entryPopup.teamsMeeting.join', { defaultValue: 'Join Teams meeting' })}
                 </Button>
               </div>
@@ -1723,7 +1723,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                       variant="outline"
                       disabled
                     >
-                      <Video className="h-4 w-4 mr-toolbar" />
+                      <Video className="h-4 w-4" />
                       {t('entryPopup.teamsMeeting.create', { defaultValue: 'Create Teams meeting' })}
                     </Button>
                   </span>
@@ -1738,7 +1738,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   onClick={handleCreateTeamsMeeting}
                   disabled={isCreatingTeamsMeeting}
                 >
-                  <Video className="h-4 w-4 mr-toolbar" />
+                  <Video className="h-4 w-4" />
                   {isCreatingTeamsMeeting
                     ? t('entryPopup.teamsMeeting.creating', { defaultValue: 'Creating Teams meeting…' })
                     : t('entryPopup.teamsMeeting.create', { defaultValue: 'Create Teams meeting' })}
@@ -1868,7 +1868,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             id="delete-entry-btn"
             type="button"
             variant="ghost"
-            className="mr-auto gap-1 text-red-500 hover:text-red-600 hover:bg-red-500/10"
+            className="mr-auto text-red-500 hover:text-red-600 hover:bg-red-500/10"
             onClick={startDelete}
           >
             <Trash2 className="w-4 h-4" />
@@ -2041,7 +2041,7 @@ const OpenDrawerButton = ({ event }: { event: IScheduleEntry }) => {
       onClick={handleOpenDrawer}
       variant="ghost"
       size="sm"
-      className="flex items-center gap-1 -my-1 text-[rgb(var(--color-primary-600))]"
+      className="flex items-center -my-fact text-[rgb(var(--color-primary-600))]"
     >
       <ExternalLink className="w-4 h-4" />
       <span>

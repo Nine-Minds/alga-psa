@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
+import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useContactNotes } from '@alga-psa/clients/hooks';
 import { DEFAULT_BLOCK, TextEditor } from '@alga-psa/ui/editor';
@@ -42,19 +43,19 @@ export const ContactNotesPanel: React.FC<ContactNotesPanelProps> = ({
   };
 
   if (isLoading) {
-    return <Card className="h-64 animate-pulse skeleton-fill" />;
+    return <Skeleton className="h-64" />;
   }
 
   return (
     <Card className="bg-white">
-      <CardHeader className="pb-2">
+      <CardHeader>
         <div className="flex flex-row items-center justify-between">
           <CardTitle>{t('contactNotesPanel.title', { defaultValue: 'Notes' })}</CardTitle>
           <Button
             id="save-contact-note-btn"
             variant="ghost"
             size="sm"
-            className="gap-toolbar text-primary-600 hover:text-primary-700 hover:bg-primary-50"
+            className="text-primary-600 hover:text-primary-700 hover:bg-primary-50"
             onClick={handleSave}
             disabled={isSaving || !!error}
           >
@@ -102,7 +103,7 @@ export const ContactNotesPanel: React.FC<ContactNotesPanelProps> = ({
             </Alert>
           </div>
         )}
-        <div className="min-h-[200px]">
+        <div className="min-h-48">
           <TextEditor
             id={`contact-${contactId}-notes-editor`}
             // Remount when the backing document changes (or first loads) so saved notes show up on open.
@@ -119,7 +120,7 @@ export const ContactNotesPanel: React.FC<ContactNotesPanelProps> = ({
         </div>
 
         {lastUpdated && (
-          <div className="flex justify-end mt-2">
+          <div className="flex justify-end mt-head">
             <span className="text-xs text-gray-500">
               {t('contactNotesPanel.lastUpdated', { defaultValue: 'Last updated: {{date}}', date: new Date(lastUpdated).toLocaleString() })}
             </span>

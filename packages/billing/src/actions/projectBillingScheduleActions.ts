@@ -2,6 +2,7 @@
 
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { createProjectReadAuthorizer } from '@alga-psa/authorization/projectReadAuthorization';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type {
   IProjectBillingConfig,
@@ -34,6 +35,7 @@ import {
 } from './projectBillingConfigActions';
 import type { ScheduleEntryView } from '@alga-psa/types';
 import { withProjectBillingActionErrors } from './projectBillingActionErrors';
+import { requireReadableProject } from './projectBillingAuthorization';
 
 export interface CreateScheduleEntryActionInput {
   entry_type: 'milestone' | 'deposit';
@@ -64,6 +66,7 @@ interface ApprovedEntryResult {
   entry: ScheduleEntryView;
   allocation_warning: string | null;
   projectId: string;
+  config: IProjectBillingConfig;
 }
 
 function revalidateProjectBilling(projectId: string): void {
@@ -111,12 +114,15 @@ async function assertBillingReadPermission(user: IUserWithRoles): Promise<void> 
 
 async function loadEntryContext(
   connection: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
   entryId: string,
 ): Promise<EntryContext> {
   const entry = await ProjectBillingScheduleEntry.getById(entryId, connection);
   if (!entry) throw new Error('Project billing schedule entry not found');
   const config = await ProjectBillingConfig.getById(entry.config_id, connection);
-  if (!config) throw new Error('Project billing config not found');
+  if (!config) throw new Error('Project billing schedule entry not found');
+  await requireReadableProject(connection, tenant, user, config.project_id, 'Project billing schedule entry not found');
   return { entry, config, projectId: config.project_id };
 }
 
@@ -174,35 +180,33 @@ async function scheduleEntryView(
   connection: Knex | Knex.Transaction,
   tenant: string,
   entryId: string,
-  config?: IProjectBillingConfig,
+  config: IProjectBillingConfig,
 ): Promise<ScheduleEntryView> {
-  const context = config
-    ? { entry: await ProjectBillingScheduleEntry.getById(entryId, connection), config }
-    : await loadEntryContext(connection, entryId);
-  if (!context.entry) throw new Error('Project billing schedule entry not found');
-  const entries = await ProjectBillingScheduleEntry.listByConfig(context.config.config_id, connection);
-  const entryIndex = entries.findIndex((entry) => entry.schedule_entry_id === entryId);
+  const entry = await ProjectBillingScheduleEntry.getById(entryId, connection);
+  if (!entry) throw new Error('Project billing schedule entry not found');
+  const entries = await ProjectBillingScheduleEntry.listByConfig(config.config_id, connection);
+  const entryIndex = entries.findIndex((item) => item.schedule_entry_id === entryId);
   if (entryIndex < 0) throw new Error('Project billing schedule entry not found');
-  const amounts = computeEntryAmounts(context.config, entries);
+  const amounts = computeEntryAmounts(config, entries);
   const [phase, invoice] = await Promise.all([
-    context.entry.phase_id
+    entry.phase_id
       ? tenantDb(connection, tenant).table('project_phases')
-        .where({ phase_id: context.entry.phase_id })
+        .where({ phase_id: entry.phase_id })
         .select('phase_name', 'end_date')
         .first<{ phase_name: string; end_date: Date | string | null }>()
       : null,
-    context.entry.invoice_id
+    entry.invoice_id
       ? tenantDb(connection, tenant).table('invoices')
-        .where({ invoice_id: context.entry.invoice_id })
+        .where({ invoice_id: entry.invoice_id })
         .select('invoice_number')
         .first<{ invoice_number: string }>()
       : null,
   ]);
-  const phaseDeleted = context.entry.trigger_type === 'phase'
-    && (context.entry.phase_id === null || !phase);
+  const phaseDeleted = entry.trigger_type === 'phase'
+    && (entry.phase_id === null || !phase);
   return {
-    ...context.entry,
-    trigger_type: phaseDeleted ? 'manual' : context.entry.trigger_type,
+    ...entry,
+    trigger_type: phaseDeleted ? 'manual' : entry.trigger_type,
     computed_amount: amounts[entryIndex],
     phase_name: phase?.phase_name ?? null,
     phase_end_date: phase?.end_date ?? null,
@@ -221,8 +225,9 @@ async function approveEntryInTransaction(
   tenant: string,
   trx: Knex.Transaction,
   entryId: string,
+  existingContext?: EntryContext,
 ): Promise<ApprovedEntryResult> {
-  const context = await loadEntryContext(trx, entryId);
+  const context = existingContext ?? await loadEntryContext(trx, tenant, user, entryId);
   if (context.entry.status !== 'ready') {
     throw new Error('Only ready schedule entries can be approved');
   }
@@ -258,18 +263,21 @@ async function approveEntryInTransaction(
     entry: await scheduleEntryView(trx, tenant, entryId, context.config),
     allocation_warning: allocation.ok ? null : allocationWarning(allocation.delta),
     projectId: context.projectId,
+    config: context.config,
   };
 }
 
 async function transitionEntry(
+  user: IUserWithRoles,
   tenant: string,
   trx: Knex.Transaction,
   entryId: string,
   from: ProjectBillingScheduleStatus,
   to: ProjectBillingScheduleStatus,
   extra: Partial<IProjectBillingScheduleEntry> = {},
+  existingContext?: EntryContext,
 ): Promise<{ entry: ScheduleEntryView; projectId: string }> {
-  const context = await loadEntryContext(trx, entryId);
+  const context = existingContext ?? await loadEntryContext(trx, tenant, user, entryId);
   if (context.entry.status !== from) {
     throw new Error(`Schedule entry must be ${from} before it can become ${to}`);
   }
@@ -325,6 +333,7 @@ export const createScheduleEntry = withAuth(withProjectBillingActionErrors(async
   const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
     const config = await ProjectBillingConfig.getById(configId, trx);
     if (!config) throw new Error('Project billing config not found');
+    await requireReadableProject(trx, tenant, user, config.project_id, 'Project billing config not found');
     if (parsed.increase_total && parsed.amount == null) {
       throw new Error('Only amount-based schedule entries can increase the project total');
     }
@@ -406,7 +415,7 @@ export const updateScheduleEntry = withAuth(withProjectBillingActionErrors(async
   await assertProjectBillingMutationPermission(user, knex);
 
   const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
-    const context = await loadEntryContext(trx, entryId);
+    const context = await loadEntryContext(trx, tenant, user, entryId);
     if (context.entry.status !== 'pending') {
       throw new Error('Only pending schedule entries can be edited');
     }
@@ -489,7 +498,7 @@ export const deleteScheduleEntry = withAuth(withProjectBillingActionErrors(async
   const { knex } = await createTenantKnex();
   await assertProjectBillingMutationPermission(user, knex);
   const deleted = await withTransaction(knex, async (trx: Knex.Transaction) => {
-    const context = await loadEntryContext(trx, entryId);
+    const context = await loadEntryContext(trx, tenant, user, entryId);
     if (context.entry.status !== 'pending' && context.entry.status !== 'canceled') {
       throw new Error('Only pending or canceled schedule entries can be deleted');
     }
@@ -518,15 +527,15 @@ export const markEntryReady = withAuth(withProjectBillingActionErrors(async (
   const { knex } = await createTenantKnex();
   await assertProjectBillingMutationPermission(user, knex);
   const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
-    const context = await loadEntryContext(trx, entryId);
+    const context = await loadEntryContext(trx, tenant, user, entryId);
     const deletedPhaseFallback = context.entry.trigger_type === 'phase'
       && context.entry.phase_id === null;
     if (context.entry.trigger_type !== 'manual' && !deletedPhaseFallback) {
       throw new Error('Only manual schedule entries can be marked ready');
     }
-    return transitionEntry(tenant, trx, entryId, 'pending', 'ready', {
+    return transitionEntry(user, tenant, trx, entryId, 'pending', 'ready', {
       ready_at: new Date().toISOString(),
-    });
+    }, context);
   });
   await publishWorkflowEvent({
     eventType: 'PROJECT_MILESTONE_READY',
@@ -581,7 +590,7 @@ export const unapproveScheduleEntry = withAuth(withProjectBillingActionErrors(as
   const { knex } = await createTenantKnex();
   await assertProjectBillingMutationPermission(user, knex);
   const result = await withTransaction(knex, (trx: Knex.Transaction) => (
-    transitionEntry(tenant, trx, entryId, 'approved', 'ready', {
+    transitionEntry(user, tenant, trx, entryId, 'approved', 'ready', {
       approved_by: null,
       approved_at: null,
       frozen_amount: null,
@@ -607,11 +616,11 @@ export const approveAndInvoiceNow = withAuth(withProjectBillingActionErrors(asyn
   const { knex } = await createTenantKnex();
   await assertProjectBillingMutationPermission(user, knex);
   const approved = await withTransaction(knex, async (trx: Knex.Transaction) => {
-    const context = await loadEntryContext(trx, entryId);
+    const context = await loadEntryContext(trx, tenant, user, entryId);
     if (context.config.invoice_mode !== 'standalone') {
       throw new Error('Approve and invoice now is only available for standalone project billing');
     }
-    return approveEntryInTransaction(user, tenant, trx, entryId);
+    return approveEntryInTransaction(user, tenant, trx, entryId, context);
   });
 
   let invoice: Awaited<ReturnType<typeof generateProjectInvoice>>;
@@ -638,7 +647,7 @@ export const approveAndInvoiceNow = withAuth(withProjectBillingActionErrors(asyn
     revalidateProjectBilling(approved.projectId);
     throw error;
   }
-  const entry = await scheduleEntryView(knex, tenant, entryId);
+  const entry = await scheduleEntryView(knex, tenant, entryId, approved.config);
   revalidateProjectBilling(approved.projectId);
   const warnings = invoice && typeof invoice === 'object' && 'warnings' in invoice
     && Array.isArray(invoice.warnings)
@@ -658,7 +667,7 @@ export const holdScheduleEntry = withAuth(withProjectBillingActionErrors(async (
   const holdReason = reason.trim();
   if (!holdReason) throw new Error('A hold reason is required');
   const result = await withTransaction(knex, (trx: Knex.Transaction) => (
-    transitionEntry(tenant, trx, entryId, 'ready', 'held', {
+    transitionEntry(user, tenant, trx, entryId, 'ready', 'held', {
       hold_reason: holdReason,
       held_at: new Date().toISOString(),
       held_by: user.user_id,
@@ -684,7 +693,7 @@ export const releaseScheduleEntryHold = withAuth(withProjectBillingActionErrors(
   const { knex } = await createTenantKnex();
   await assertProjectBillingMutationPermission(user, knex);
   const result = await withTransaction(knex, (trx: Knex.Transaction) => (
-    transitionEntry(tenant, trx, entryId, 'held', 'ready', {
+    transitionEntry(user, tenant, trx, entryId, 'held', 'ready', {
       hold_reason: null,
       held_at: null,
       held_by: null,
@@ -710,11 +719,11 @@ export const cancelScheduleEntry = withAuth(withProjectBillingActionErrors(async
   const { knex } = await createTenantKnex();
   await assertProjectBillingMutationPermission(user, knex);
   const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
-    const context = await loadEntryContext(trx, entryId);
-    const productsMovedToHold = await moveLinkedProductsToHold(trx, tenant, entryId);
+    const context = await loadEntryContext(trx, tenant, user, entryId);
     if (context.entry.status === 'invoiced') {
       throw new Error('Invoiced schedule entries cannot be canceled');
     }
+    const productsMovedToHold = await moveLinkedProductsToHold(trx, tenant, entryId);
     if (context.entry.status === 'canceled') {
       return {
         entry: await scheduleEntryView(trx, tenant, entryId, context.config),
@@ -724,11 +733,14 @@ export const cancelScheduleEntry = withAuth(withProjectBillingActionErrors(async
       };
     }
     const transitioned = await transitionEntry(
+      user,
       tenant,
       trx,
       entryId,
       context.entry.status,
       'canceled',
+      {},
+      context,
     );
     return { ...transitioned, previousStatus: context.entry.status, productsMovedToHold };
   });
@@ -794,7 +806,7 @@ export const bulkHoldEntries = withAuth(withProjectBillingActionErrors(async (
   for (const id of entryIds) {
     try {
       const result = await withTransaction(knex, (trx: Knex.Transaction) => (
-        transitionEntry(tenant, trx, id, 'ready', 'held', {
+        transitionEntry(user, tenant, trx, id, 'ready', 'held', {
           hold_reason: holdReason,
           held_at: new Date().toISOString(),
           held_by: user.user_id,
@@ -817,31 +829,54 @@ export const bulkHoldEntries = withAuth(withProjectBillingActionErrors(async (
   return { held, failed };
 }));
 
+async function listReadableReadyScheduleEntries(
+  knex: Knex,
+  tenant: string,
+  user: IUserWithRoles,
+): Promise<ReadyQueueRow[]> {
+  const candidates = await ProjectBillingScheduleEntry.listReadyQueueWithProjectFields(knex);
+  if (candidates.length === 0) return [];
+  const authorize = await createProjectReadAuthorizer(knex, tenant, user, 'read');
+  const allowedByProject = new Map<string, boolean>();
+  const visible: ReadyQueueRow[] = [];
+  for (const candidate of candidates) {
+    const { project_id } = candidate.project;
+    let allowed = allowedByProject.get(project_id);
+    if (allowed === undefined) {
+      allowed = await authorize(candidate.project);
+      allowedByProject.set(project_id, allowed);
+    }
+    if (!allowed) continue;
+    const { row } = candidate;
+    visible.push({
+      ...row,
+      entry: {
+        ...row.entry,
+        phase_deleted: row.entry.phase_deleted
+          || (row.entry.trigger_type === 'phase' && row.entry.phase_id === null),
+        trigger_type: row.entry.trigger_type === 'phase' && row.entry.phase_id === null
+          ? 'manual'
+          : row.entry.trigger_type,
+      },
+    });
+  }
+  return visible;
+}
+
 export const listReadyScheduleEntries = withAuth(withProjectBillingActionErrors(async (
   user,
-  { tenant: _tenant },
+  { tenant },
 ): Promise<ReadyQueueRow[]> => {
   await assertBillingReadPermission(user);
   const { knex } = await createTenantKnex();
-  const rows = await ProjectBillingScheduleEntry.listReadyQueue(knex);
-  return rows.map((row) => ({
-    ...row,
-    entry: {
-      ...row.entry,
-      phase_deleted: row.entry.phase_deleted
-        || (row.entry.trigger_type === 'phase' && row.entry.phase_id === null),
-      trigger_type: row.entry.trigger_type === 'phase' && row.entry.phase_id === null
-        ? 'manual'
-        : row.entry.trigger_type,
-    },
-  })) as ReadyQueueRow[];
+  return listReadableReadyScheduleEntries(knex, tenant, user);
 }));
 
 export const getReadyEntryCount = withAuth(withProjectBillingActionErrors(async (
   user,
-  { tenant: _tenant },
+  { tenant },
 ): Promise<number> => {
   await assertBillingReadPermission(user);
   const { knex } = await createTenantKnex();
-  return (await ProjectBillingScheduleEntry.listReadyQueue(knex)).length;
+  return (await listReadableReadyScheduleEntries(knex, tenant, user)).length;
 }));

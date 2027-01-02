@@ -15,7 +15,7 @@ import {
   type InvoiceCopyRecipientInput,
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { copyRecipientErrorFrom } from '../lib/invoiceCopyRecipientErrors';
-import { CLIENT_BILLING_PERMISSION, CLIENT_BILLING_COLUMNS, canWriteClientBilling, partitionClientBillingWrite, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
+import { CLIENT_BILLING_PERMISSION, CLIENT_BILLING_COLUMNS, canWriteClientBilling, gateClientBillingOnCreate, type ClientBillingColumn, partitionClientBillingWrite, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
 import { deactivateClientScopedTicketTemplates } from '@alga-psa/shared/lib/ticketTemplates';
@@ -27,7 +27,7 @@ import { assertClientPatchKeepsSeatArrangement, ClientSeatArrangementError } fro
 import { preCheckDeletion } from '@alga-psa/auth';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { revalidatePath } from 'next/cache';
-import { localizeActionError, withAuth } from '@alga-psa/auth';
+import { createMessageTranslator, localizeActionError, withAuth } from '@alga-psa/auth';
 import {
   assertMspOrClientPortalOwnClientPermission,
   assertMspPermission,
@@ -639,16 +639,26 @@ export const updateClient = withAuth(async (
   }
 });
 
-export const createClient = withAuth(async (user, { tenant }, client: Omit<IClient, 'client_id' | 'created_at' | 'updated_at' | 'account_manager_full_name'>): Promise<{ success: true; data: IClient } | { success: false; error: string }> => {
+/** Names the billing settings a create did not save, in the caller's language. Never their values. */
+async function billingValuesNotSavedWarning(columns: ClientBillingColumn[]): Promise<string> {
+  const translate = createMessageTranslator();
+  const fields: string[] = [];
+  for (const column of columns) {
+    fields.push(await translate(`msp/clients:errors.client.billingFields.${column}`, column));
+  }
+  const list = fields.join(', ');
+  return translate(
+    'msp/clients:errors.client.billingValuesNotSaved',
+    `The client was created with default billing settings. You do not have permission to set: ${list}.`,
+    { fields: list },
+  );
+}
+
+export const createClient = withAuth(async (user, { tenant }, client: Omit<IClient, 'client_id' | 'created_at' | 'updated_at' | 'account_manager_full_name'>): Promise<{ success: true; data: IClient; warnings?: string[] } | { success: false; error: string }> => {
   try {
     await assertMspPermission(user, 'client', 'create', 'Permission denied: Cannot create clients');
 
     const { knex } = await createTenantKnex();
-
-    // Client creation with an invoice layout requires billing:update. Checked before the layout lookup.
-    if (client.invoice_template_id && !await canWriteClientBilling(user, knex)) {
-      throw new Error('Permission denied: Cannot set a client invoice layout without billing:update');
-    }
 
     // Ensure website field is synchronized between properties.website and url
     const clientData = { ...client };
@@ -680,9 +690,13 @@ export const createClient = withAuth(async (user, { tenant }, client: Omit<IClie
     // The shared seam owns the row insert and every default a client needs:
     // tenant currency, default billing profile, system-managed default contract
     // and default tax settings, all in this transaction.
-    const createdClient = await withTransaction(knex, async (trx: Knex.Transaction) =>
-      createClientWithDefaults(trx, tenant, clientData as CreateClientWithDefaultsData)
-    );
+    const { createdClient, refused } = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const gated = await gateClientBillingOnCreate(clientData, () => canWriteClientBilling(user, trx));
+      return {
+        createdClient: await createClientWithDefaults(trx, tenant, gated.data as CreateClientWithDefaultsData),
+        refused: gated.refused,
+      };
+    });
 
     if (!createdClient) {
       throw new Error('Client insert completed without returning the created record.');
@@ -711,7 +725,9 @@ export const createClient = withAuth(async (user, { tenant }, client: Omit<IClie
       idempotencyKey: `client_created:${createdClient.client_id}`,
     });
 
-    return { success: true, data: withClientSinceDateString(createdClient) };
+    const data = await projectClientForSubject(user, withClientSinceDateString(createdClient), knex);
+    if (refused.length === 0) return { success: true, data };
+    return { success: true, data, warnings: [await billingValuesNotSavedWarning(refused)] };
   } catch (error: any) {
     console.error('Error creating client:', error);
 

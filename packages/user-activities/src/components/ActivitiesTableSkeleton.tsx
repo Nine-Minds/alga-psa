@@ -55,7 +55,7 @@ export function ActivitiesTableSkeleton({ rowCount = 5 }: ActivitiesTableSkeleto
 
             {/* Actions column */}
             <div className="w-[5%]">
-              <Skeleton className="h-8 w-8 rounded" />
+              <Skeleton className="h-control w-control rounded" />
             </div>
           </div>
         ))}

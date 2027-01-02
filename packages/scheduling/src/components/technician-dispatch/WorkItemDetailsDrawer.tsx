@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { IExtendedWorkItem } from '@alga-psa/types';
 import { IProjectTask } from '@alga-psa/types';
 import { IScheduleEntry } from '@alga-psa/types';
@@ -388,7 +389,7 @@ export function WorkItemDetailsDrawer({
                                 </div>
                                 {appointmentRequest.description && (
                                     <div>
-                                        <div className="font-semibold text-gray-700 mb-1">
+                                        <div className="font-semibold text-gray-700 mb-fact">
                                             {t('details.fields.description', { defaultValue: 'Description' })}
                                         </div>
                                         <div className="text-sm bg-gray-50 p-tile rounded border">{String(appointmentRequest.description)}</div>
@@ -396,7 +397,7 @@ export function WorkItemDetailsDrawer({
                                 )}
                                 {appointmentRequest.declined_reason && (
                                     <div>
-                                        <div className="font-semibold text-gray-700 mb-1">
+                                        <div className="font-semibold text-gray-700 mb-fact">
                                             {t('details.fields.declineReason', { defaultValue: 'Decline reason' })}
                                         </div>
                                         <div className="text-sm bg-red-50 dark:bg-red-900/20 p-tile rounded border border-red-200 dark:border-red-800 text-red-900 dark:text-red-300">{String(appointmentRequest.declined_reason)}</div>
@@ -442,7 +443,7 @@ export function WorkItemDetailsDrawer({
             return (
                 <div className="h-full">
                     <div className="flex flex-col items-center justify-center h-full text-red-500">
-                        <div className="text-lg mb-2">
+                        <div className="text-lg mb-head">
                             {t('details.errors.loadingContent', { defaultValue: 'Error loading content' })}
                         </div>
                         <div className="text-sm">
@@ -468,7 +469,7 @@ export function WorkItemDetailsDrawer({
         <div className="min-w-auto h-full bg-white">
             {isLoading ? (
                 <div className="flex items-center justify-center h-full">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
+                    <Spinner size="sm" />
                 </div>
             ) : content}
         </div>

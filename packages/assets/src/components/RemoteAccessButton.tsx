@@ -98,19 +98,19 @@ function RemoteAccessButtonControl({ asset, variant = 'default', size = 'sm', cl
     <div className="relative">
       <DropdownMenu onOpenChange={(open) => { if (open) void loadOptions(); }}>
         <DropdownMenuTrigger asChild>
-          <Button id={`remote-access-button-${surface}-${asset.asset_id}`} data-asset-id={asset.asset_id} aria-label={iconOnly ? t('remoteAccess.remoteAccess') : undefined} title={iconOnly ? t('remoteAccess.remoteAccess') : undefined} variant={variant} size={size} className={`${iconOnly ? 'px-2' : 'gap-toolbar'} ${className}`} disabled={isPending}>
+          <Button id={`remote-access-button-${surface}-${asset.asset_id}`} data-asset-id={asset.asset_id} aria-label={iconOnly ? t('remoteAccess.remoteAccess') : undefined} title={iconOnly ? t('remoteAccess.remoteAccess') : undefined} variant={variant} size={size} className={className} disabled={isPending}>
             {isPending || isLoadingOptions ? <Loader2 className="h-4 w-4 animate-spin" /> : <Monitor className="h-4 w-4" />}
             {!iconOnly && t('remoteAccess.remoteAccess')}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {isLoadingOptions && <div role="status" className="px-2 py-1 text-sm">{t('remoteAccess.links.loading')}</div>}
-          {loadFailed && hasLoadedOptions && <div role="alert" className="px-2 py-1 text-sm">{t('remoteAccess.errors.urlFetchFailed')}</div>}
+          {isLoadingOptions && <div role="status" className="px-inset-x py-fact text-sm">{t('remoteAccess.links.loading')}</div>}
+          {loadFailed && hasLoadedOptions && <div role="alert" className="px-inset-x py-fact text-sm">{t('remoteAccess.errors.urlFetchFailed')}</div>}
           {hasLoadedOptions && !isLoadingOptions && !loadFailed && !availableRmmTypes.length && !assetLinks.length && (
-            <div className="px-2 py-1 text-sm text-muted-foreground">{t('remoteAccess.links.noneAvailable')}</div>
+            <div className="px-inset-x py-fact text-sm text-muted-foreground">{t('remoteAccess.links.noneAvailable')}</div>
           )}
           {availableRmmTypes.map((type) => (
-            <DropdownMenuItem key={type} id={`remote-access-${asset.asset_id}-${type}`} data-asset-id={asset.asset_id} onClick={() => void connect(type)} disabled={isPending} className="gap-2">
+            <DropdownMenuItem key={type} id={`remote-access-${asset.asset_id}-${type}`} data-asset-id={asset.asset_id} onClick={() => void connect(type)} disabled={isPending} className="gap-toolbar">
               {describeRmmConnectionType(type).icon === 'terminal' ? <Terminal className="h-4 w-4" /> : <Monitor className="h-4 w-4" />}
               <span>{connectionLabel(type, t)}</span>
               <ExternalLink className="ml-auto h-3 w-3 text-muted-foreground" />
@@ -126,7 +126,7 @@ function RemoteAccessButtonControl({ asset, variant = 'default', size = 'sm', cl
                 data-asset-id={asset.asset_id}
                 onClick={url ? () => window.open(url, '_blank', 'noopener,noreferrer') : undefined}
                 disabled={!url}
-                className="gap-2"
+                className="gap-toolbar"
               >
                 <ExternalLink className="h-4 w-4" />
                 <span>{link.label}</span>
@@ -136,7 +136,7 @@ function RemoteAccessButtonControl({ asset, variant = 'default', size = 'sm', cl
           })}
         </DropdownMenuContent>
       </DropdownMenu>
-      {error && <div className="absolute left-0 right-0 top-full z-50 mt-2"><Alert variant="destructive" className="py-2"><AlertCircle className="h-4 w-4" /><AlertDescription className="text-xs">{t('remoteAccess.errors.urlFetchFailed')}</AlertDescription></Alert></div>}
+      {error && <div className="absolute left-0 right-0 top-full z-50 mt-head"><Alert variant="destructive" className="py-list-row"><AlertCircle className="h-4 w-4" /><AlertDescription className="text-xs">{t('remoteAccess.errors.urlFetchFailed')}</AlertDescription></Alert></div>}
     </div>
   );
 }

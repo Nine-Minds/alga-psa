@@ -9,10 +9,8 @@ const EnterpriseOnlyNotice = () => {
     const { t } = useTranslation('msp/integrations');
 
     return (
-        <Card>
-            <CardContent className="p-empty text-center text-muted-foreground">
-                {t('integrations.entra.proFeature.notice')}
-            </CardContent>
+        <Card className="p-empty text-center text-muted-foreground">
+              {t('integrations.entra.proFeature.notice')}
         </Card>
     );
 };

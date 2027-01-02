@@ -601,9 +601,12 @@
     "availableByLocation": "Fritt lager per plats",
     "freeOfOnHand": "{{free}} lediga av {{onHand}}",
     "stockHeld": "Bara {{free}} tillgängliga. {{held}} i lager är hårt spärrade för försäljningsorder eller projekt och kan inte användas här.",
+    "stockHeldRedacted": "Det finns inte tillräckligt med ledigt lager. Lager är hårt spärrat för försäljningsorder eller projekt och kan inte användas här.",
     "stockInsufficient": "Bara {{onHand}} i lager, {{requested}} begärda.",
+    "stockInsufficientRedacted": "Det finns inte tillräckligt med lager.",
     "reservedStockTitle": "Lagret är reserverat för en försäljningsorder eller ett projekt",
     "reservedStockMessage": "Bara {{free}} av den här produkten är lediga. {{reserved}} i lager är reserverade för försäljningsorder eller projekt och du begärde {{requested}}. Om du lägger till det ändå tas lager som en försäljningsorder eller ett projekt räknar med, och det kan bli underfyllt.",
+    "reservedStockMessageRedacted": "Det finns inte tillräckligt med ledigt lager eftersom lager är reserverat för försäljningsorder eller projekt. Om du lägger till det ändå tas lager som en försäljningsorder eller ett projekt räknar med, och det kan bli underfyllt.",
     "reservedStockConfirm": "Lägg till ändå",
     "fromStaging": "Från förberedelse"
   },
@@ -915,7 +918,8 @@
         "projectNumbering": "Projektnumrering",
         "projectStatuses": "Projektstatusar",
         "taskStatuses": "Uppgiftsstatusar",
-        "taskPriorities": "Uppgiftsprioriteter"
+        "taskPriorities": "Uppgiftsprioriteter",
+        "externalSystems": "Externa system"
       }
     },
     "statuses": {
@@ -1504,7 +1508,9 @@
     "hoursUsageDescription": "Visar förbrukningen av budgeterade timmar för hela projektet",
     "templateCreatedSuccess": "Mallen har skapats",
     "shareTooltip": "Skriv ut, importera och exportera",
-    "staging": "Förberedelse"
+    "staging": "Förberedelse",
+    "externalLinks": "Externa länkar",
+    "externalLinksLabel": "Externa länkar:"
   },
   "comments": {
     "title": "Kommentarer",
@@ -2189,7 +2195,9 @@
       "quantityMin": "Antalet måste vara minst 1.",
       "failed": "Det gick inte att reservera lagret.",
       "conflictOnHand": "Endast {{onHand}} finns i lager, {{requested}} begärda. Inget reserverades.",
+      "conflictOnHandRedacted": "Det finns inte tillräckligt med lager. Inget reserverades.",
       "conflictFree": "Endast {{free}} lediga: {{reserved}} reserverade och {{held}} med hård spärr för försäljningsorder eller projekt. Du begärde {{requested}}. Inget reserverades.",
+      "conflictFreeRedacted": "Det finns inte tillräckligt med ledigt lager eftersom lager är reserverat eller hårt spärrat. Inget reserverades.",
       "title": "Reservera lager",
       "intro": "Att reservera håller lager kvar för detta projekt utan att förbruka det. Lagret används, och faktureras, först när du installerar det.",
       "product": "Produkt",
@@ -2300,5 +2308,25 @@
     "hiddenName": "Uppgiftsnamnet är dolt",
     "clickToEdit": "Klicka för att redigera"
   },
-  "taskCompletionHelp": "Visar andelen slutförda uppgifter i hela projektet"
+  "taskCompletionHelp": "Visar andelen slutförda uppgifter i hela projektet",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Där den här uppgiften skapades. Varje uppgift kan ha en ursprungslänk.",
+        "mirror": "En annan post som följer samma arbete som den här uppgiften.",
+        "reference": "Kompletterande information för den här uppgiften."
+      },
+      "originExistsHint": "Den här uppgiften har redan en ursprungslänk.",
+      "removeMessage": "Ta bort den här externa länken från uppgiften?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Där det här projektet skapades. Varje projekt kan ha en ursprungslänk.",
+        "mirror": "En annan post som följer samma arbete som det här projektet.",
+        "reference": "Kompletterande information för det här projektet."
+      },
+      "originExistsHint": "Det här projektet har redan en ursprungslänk.",
+      "removeMessage": "Ta bort den här externa länken från projektet?"
+    }
+  }
 }

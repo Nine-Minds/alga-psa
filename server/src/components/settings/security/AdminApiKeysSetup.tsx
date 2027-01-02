@@ -305,7 +305,7 @@ export default function AdminApiKeysSetup() {
           : t('security.apiKeys.rateLimit.remainingUnavailable');
 
         return (
-          <div className="space-y-2 text-sm">
+          <div className="space-y-head text-sm">
             <div>
               <div className="font-medium">
                 {t('security.apiKeys.rateLimit.summary', {
@@ -320,8 +320,8 @@ export default function AdminApiKeysSetup() {
             </div>
 
             {isEditing ? (
-              <div className="space-y-2">
-                <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-head">
+                <div className="grid grid-cols-2 gap-toolbar">
                   <NumericInput
                     id={`api-rate-limit-max-tokens-${record.api_key_id}`}
                     maxDecimals={0}
@@ -337,7 +337,7 @@ export default function AdminApiKeysSetup() {
                     onChange={(value) => handleRateLimitDraftChange(record.api_key_id, 'refillPerMin', value)}
                   />
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-toolbar">
                   {view.override ? (
                     <Button
                       id={`reset-api-rate-limit-${record.api_key_id}`}
@@ -369,7 +369,7 @@ export default function AdminApiKeysSetup() {
                 </div>
               </div>
             ) : (
-              <div className="flex gap-2">
+              <div className="flex gap-toolbar">
                 <Button
                   id={`edit-api-rate-limit-${record.api_key_id}`}
                   size="sm"

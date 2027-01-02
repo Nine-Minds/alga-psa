@@ -340,7 +340,7 @@ const ClientPortalDomainSettings = ({ headerAction }: ClientPortalDomainSettings
     <>
       <SettingsSection
         title={(
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex flex-wrap items-center gap-toolbar">
             {t('clientPortal.domain.title')}
             <Badge variant={badge.variant}>{badge.label}</Badge>
           </span>
@@ -514,13 +514,13 @@ const ClientPortalDomainSettings = ({ headerAction }: ClientPortalDomainSettings
             {showRedirectUriPanel && (
               <Alert variant="warning" className="text-sm" data-automation-id="client-portal-domain-redirect-uris">
                 <AlertDescription>
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     <div className="font-medium">{t('clientPortal.domain.redirectUris.title')}</div>
                     <p>{t('clientPortal.domain.redirectUris.description')}</p>
                     {missingRedirectUris.length > 0 && (
                       <div>
                         <div className="text-xs font-medium">{t('clientPortal.domain.redirectUris.listLabel')}</div>
-                        <ul className="mt-1 space-y-1">
+                        <ul className="mt-fact space-y-fact">
                           {missingRedirectUris.map((uri) => (
                             <li key={uri}>
                               <Code boxed className="break-all">{uri}</Code>
@@ -560,7 +560,7 @@ const ClientPortalDomainSettings = ({ headerAction }: ClientPortalDomainSettings
             {isDirectMode ? (
               <div className="rounded border border-dashed border-border p-tile text-sm text-muted-foreground">
                 <div className="font-medium text-foreground">{t('clientPortal.domain.appliance.checklistTitle')}</div>
-                <ol className="mt-2 list-decimal space-y-2 pl-4">
+                <ol className="mt-head list-decimal space-y-head pl-indent">
                   <li>
                     {t('clientPortal.domain.appliance.step1Prefix')}
                     <Code boxed>{proxyTargetHost}</Code>
@@ -574,7 +574,7 @@ const ClientPortalDomainSettings = ({ headerAction }: ClientPortalDomainSettings
                   href={PROXY_SETUP_DOC_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-3 inline-block text-blue-600 underline"
+                  className="mt-block inline-block text-blue-600 underline"
                   data-automation-id="client-portal-domain-proxy-doc-link"
                 >
                   {t('clientPortal.domain.appliance.docLinkText')}
@@ -583,7 +583,7 @@ const ClientPortalDomainSettings = ({ headerAction }: ClientPortalDomainSettings
             ) : (
               <div className="rounded border border-dashed border-border p-tile text-sm text-muted-foreground">
                 <div className="font-medium text-foreground">{t('clientPortal.domain.checklist.title')}</div>
-                <ol className="mt-2 list-decimal space-y-2 pl-4">
+                <ol className="mt-head list-decimal space-y-head pl-indent">
                   <li>
                     {t('clientPortal.domain.checklist.step1Prefix')}
                     {portalStatus?.canonicalHost ? <Code boxed>{portalStatus.canonicalHost}</Code> : t('clientPortal.domain.checklist.canonicalHostFallback')}

@@ -601,9 +601,12 @@
     "availableByLocation": "Wolny zapas według lokalizacji",
     "freeOfOnHand": "{{free}} wolnych z {{onHand}}",
     "stockHeld": "Dostępne tylko {{free}}. {{held}} sztuk na stanie jest twardo zablokowanych dla zamówień sprzedaży lub projektów i nie można ich tu użyć.",
+    "stockHeldRedacted": "Brak wystarczającego wolnego zapasu. Zapas jest twardo zablokowany dla zamówień sprzedaży lub projektów i nie można go tu użyć.",
     "stockInsufficient": "Na stanie tylko {{onHand}}, żądano {{requested}}.",
+    "stockInsufficientRedacted": "Brak wystarczającego zapasu.",
     "reservedStockTitle": "Zapas jest zarezerwowany dla zamówienia sprzedaży lub projektu",
     "reservedStockMessage": "Tylko {{free}} sztuk tego produktu jest wolnych. {{reserved}} sztuk na stanie jest zarezerwowanych dla zamówień sprzedaży lub projektów, a żądano {{requested}}. Dodanie ich mimo to zabiera zapas, na który liczy zamówienie sprzedaży lub projekt, i może spowodować braki.",
+    "reservedStockMessageRedacted": "Brak wystarczającego wolnego zapasu, ponieważ zapas jest zarezerwowany dla zamówień sprzedaży lub projektów. Dodanie go mimo to zabiera zapas, na który liczy zamówienie sprzedaży lub projekt, i może spowodować braki.",
     "reservedStockConfirm": "Dodaj mimo to",
     "fromStaging": "Z przygotowania"
   },
@@ -915,7 +918,8 @@
         "projectNumbering": "Numerowanie projektu",
         "projectStatuses": "Statusy projektu",
         "taskStatuses": "Statusy zadań",
-        "taskPriorities": "Priorytety zadań"
+        "taskPriorities": "Priorytety zadań",
+        "externalSystems": "Systemy zewnętrzne"
       }
     },
     "statuses": {
@@ -1506,7 +1510,9 @@
     "saveAsTemplate": "Zapisz jako szablon",
     "materials": "Materiały",
     "shareTooltip": "Drukuj, importuj i eksportuj",
-    "staging": "Przygotowanie"
+    "staging": "Przygotowanie",
+    "externalLinks": "Łącza zewnętrzne",
+    "externalLinksLabel": "Łącza zewnętrzne:"
   },
   "projectPhases": {
     "addTask": "Dodaj zadanie",
@@ -2191,7 +2197,9 @@
       "quantityMin": "Liczba musi być co najmniej 1.",
       "failed": "Nie udało się zarezerwować zapasu.",
       "conflictOnHand": "Dostępnych jest tylko {{onHand}}, żądano {{requested}}. Nic nie zarezerwowano.",
+      "conflictOnHandRedacted": "Brak wystarczającego zapasu. Nic nie zostało zarezerwowane.",
       "conflictFree": "Wolnych jest tylko {{free}}: {{reserved}} zarezerwowano, a {{held}} jest twardo zablokowanych dla zamówień sprzedaży lub projektów. Żądano {{requested}}. Nic nie zarezerwowano.",
+      "conflictFreeRedacted": "Brak wystarczającego wolnego zapasu, ponieważ zapas jest zarezerwowany lub twardo zablokowany. Nic nie zostało zarezerwowane.",
       "title": "Zarezerwuj zapas",
       "intro": "Rezerwacja wstrzymuje zapas dla tego projektu bez jego zużywania. Zapas jest zużywany i rozliczany tylko wtedy, gdy go zainstalujesz.",
       "product": "Produkt",
@@ -2302,5 +2310,25 @@
     "hiddenName": "Nazwa zadania jest ukryta",
     "clickToEdit": "Kliknij, aby edytować"
   },
-  "taskCompletionHelp": "Pokazuje procent ukończonych zadań w całym projekcie"
+  "taskCompletionHelp": "Pokazuje procent ukończonych zadań w całym projekcie",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Skąd pochodzi to zadanie. Każde zadanie może mieć jedno łącze źródłowe.",
+        "mirror": "Inny rekord śledzący tę samą pracę co to zadanie.",
+        "reference": "Informacje pomocnicze dotyczące tego zadania."
+      },
+      "originExistsHint": "To zadanie ma już łącze źródłowe.",
+      "removeMessage": "Usunąć to łącze zewnętrzne z zadania?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Skąd pochodzi ten projekt. Każdy projekt może mieć jedno łącze źródłowe.",
+        "mirror": "Inny rekord śledzący tę samą pracę co ten projekt.",
+        "reference": "Informacje pomocnicze dotyczące tego projektu."
+      },
+      "originExistsHint": "Ten projekt ma już łącze źródłowe.",
+      "removeMessage": "Usunąć to łącze zewnętrzne z projektu?"
+    }
+  }
 }

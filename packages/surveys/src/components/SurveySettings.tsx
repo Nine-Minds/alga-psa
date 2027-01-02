@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -190,8 +190,8 @@ const SurveySettings = (): React.JSX.Element => {
   );
 
   return (
-    <Card className="space-y-block p-card">
-      <CardHeader className="px-0">
+    <Card>
+      <CardHeader>
         <CardTitle>{t('settings.title', { defaultValue: 'Customer satisfaction surveys' })}</CardTitle>
         <CardDescription>
           {t('settings.subtitle', {
@@ -199,18 +199,18 @@ const SurveySettings = (): React.JSX.Element => {
           })}
         </CardDescription>
       </CardHeader>
-      <CustomTabs
-        idPrefix="survey-settings"
-        tabs={tabs}
-        defaultTab={activeTab}
-        onTabChange={handleTabChange}
-        tabStyles={{
-          root: 'w-full',
-          list: 'pb-2',
-          trigger: 'whitespace-nowrap',
-          content: 'pt-4',
-        }}
-      />
+      <CardContent>
+        <CustomTabs
+          idPrefix="survey-settings"
+          tabs={tabs}
+          defaultTab={activeTab}
+          onTabChange={handleTabChange}
+          tabStyles={{
+            root: 'w-full',
+            trigger: 'whitespace-nowrap',
+          }}
+        />
+      </CardContent>
     </Card>
   );
 };

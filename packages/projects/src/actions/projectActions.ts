@@ -102,6 +102,8 @@ import {
 } from '../lib/projectReadProjection';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
 import { canReadTaskComments, createSearchableTaskCommentRelation, canReadTaskCommentSources } from '../lib/taskComments/taskCommentAuthorization';
+import { canSearchProjectLinks } from '@alga-psa/authorization/projectSearchAuthorization';
+import { restrictProjectLinkSearch } from '@alga-psa/shared/lib/tickets/restrictTicketOriginSearch';
 import { tenantScopedTable } from '../lib/tenantScopedTable';
 import {
   checkPermission,
@@ -1631,6 +1633,8 @@ export const searchProjectListIds = withAuth(async (
     const searchTypes = PROJECT_LIST_SEARCH_TYPES.filter(type => type !== 'project_task_comment' || canReadComments);
     const scopedDb = tenantDb(trx, tenant);
     const searchIndex = tenantScopedDerivedTableSql(scopedDb, 'app_search_index', 'si');
+    // Indexed project rows carry the outside keys the project is linked to, which not everyone may search by.
+    const visibleIndex = restrictProjectLinkSearch(searchIndex, await canSearchProjectLinks(trx, tenant, user), 'si');
     const projects = tenantScopedDerivedTableSql(scopedDb, 'projects', 'p');
     const clients = tenantScopedDerivedTableSql(scopedDb, 'clients', 'c');
     const projectTasks = tenantScopedDerivedTableSql(scopedDb, 'project_tasks', 'pt');
@@ -1683,7 +1687,7 @@ export const searchProjectListIds = withAuth(async (
         WHEN si.object_type IN ('project_phase', 'project_task') THEN si.parent_id
         WHEN si.object_type = 'project_task_comment' THEN ph.project_id::text
       END AS project_id
-      FROM ${searchIndex.sql}
+      FROM ${visibleIndex.sql}
       CROSS JOIN q
       ${projectTaskCommentJoin.sql}
       ${projectPhaseJoin.sql}
@@ -1713,7 +1717,7 @@ export const searchProjectListIds = withAuth(async (
         )
     `, [
       rawSearch, prefixTsquery, prefixTsquery, rawSearch, identifier,
-      ...searchIndex.bindings,
+      ...visibleIndex.bindings,
       ...projectTaskCommentJoin.bindings,
       ...projectPhaseJoin.bindings,
       searchTypes, ['project:read'], user.user_id, isInternalUser, user.user_id,
@@ -1821,8 +1825,9 @@ export const searchProjectListIds = withAuth(async (
               WHEN 'project_task' THEN ${taskTitle.sql}
               ELSE ${commentTitle.sql}
             END AS effective_title,
+            -- Outside keys have no source column; visibleIndex has already withheld them from those who may not see links.
             CASE WHEN si.object_type = 'project'
-              THEN concat_ws(' | ', nullif(trim(${clientName.sql}), ''), nullif(trim(${projectNumber.sql}), ''))
+              THEN concat_ws(' | ', nullif(trim(${clientName.sql}), ''), nullif(trim(${projectNumber.sql}), ''), nullif(btrim(si.metadata->>'externalIdentifier'), ''))
               ELSE ${projectTitle.sql}
             END AS effective_subtitle,
             CASE si.object_type
@@ -1831,7 +1836,7 @@ export const searchProjectListIds = withAuth(async (
               WHEN 'project_task' THEN ${taskBody.sql}
               ELSE si.body
             END AS effective_body
-          FROM ${searchIndex.sql}
+          FROM ${visibleIndex.sql}
           LEFT JOIN ${indexedTasks.sql} ON indexed_task.tenant = si.tenant
             AND si.object_type = 'project_task' AND indexed_task.task_id = si.object_id::uuid
           LEFT JOIN ${indexedPhases.sql} ON indexed_phase.tenant = si.tenant
@@ -1914,7 +1919,7 @@ export const searchProjectListIds = withAuth(async (
       ...projectBody.bindings,
       ...phaseBody.bindings,
       ...taskBody.bindings,
-      ...searchIndex.bindings,
+      ...visibleIndex.bindings,
       ...indexedTasks.bindings,
       ...indexedPhases.bindings,
       ...projectTaskCommentJoin.bindings,

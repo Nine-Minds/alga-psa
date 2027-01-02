@@ -17,6 +17,7 @@ import {
   createProjectPhaseSchema,
   updateProjectPhaseSchema,
   createProjectTaskSchema,
+  projectTaskListQuerySchema,
   createProjectMaterialSchema,
   createTaskChecklistItemSchema,
   updateTaskChecklistItemSchema,
@@ -97,7 +98,7 @@ export class ApiProjectController extends ApiBaseController {
    * Loads a project and returns its redacted projection. A denied OR suppressed project answers 404 (never 403: that
    * would confirm the record exists). The row-independent RBAC 403 is raised earlier by checkPermission/hasPermission.
    */
-  private async assertProjectReadAllowed(
+  protected async assertProjectReadAllowed(
     apiRequest: AuthenticatedApiRequest,
     projectId: string,
     knex?: Awaited<ReturnType<typeof getConnection>>
@@ -406,7 +407,7 @@ export class ApiProjectController extends ApiBaseController {
     return this.assertProjectReadAllowed(apiRequest, projectId, resolvedKnex);
   }
 
-  private async assertTaskProjectAllowed(
+  protected async assertTaskProjectAllowed(
     apiRequest: AuthenticatedApiRequest,
     taskId: string,
     knex?: Awaited<ReturnType<typeof getConnection>>
@@ -711,7 +712,8 @@ export class ApiProjectController extends ApiBaseController {
 
           const tasks = await this.projectService.getProjectTasks(
             projectId,
-            apiRequest.context!
+            apiRequest.context!,
+            this.validateQuery(apiRequest as AuthenticatedApiRequest, projectTaskListQuerySchema),
           );
 
           const projectedTasks = reprojectUnderDecision(
@@ -1858,7 +1860,8 @@ export class ApiProjectController extends ApiBaseController {
 
           const tasks = await this.projectService.listPhaseTasks(
             phaseId,
-            apiRequest.context!
+            apiRequest.context!,
+            this.validateQuery(apiRequest as AuthenticatedApiRequest, projectTaskListQuerySchema),
           );
 
           const projectedTasks = reprojectUnderDecision(

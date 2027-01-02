@@ -229,7 +229,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
   };
 
   const footer = (
-    <div className="flex w-full justify-between">
+    <div className="flex w-full justify-between gap-toolbar">
       <Button id='cancel-button' variant="ghost" onClick={() => {
         setHasAttemptedSubmit(false);
         setValidationErrors([]);
@@ -269,7 +269,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
             <Alert variant="destructive" className="mb-block">
               <AlertDescription>
                 {t('quickAdd.validationTitle', 'Please fix the following errors:')}
-                <ul className="list-disc pl-5 mt-1 text-sm">
+                <ul className="list-disc pl-indent mt-fact text-sm">
                   {validationErrors.map((err, index) => (
                     <li key={index}>{err}</li>
                   ))}
@@ -283,7 +283,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                 value={projectName}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setProjectName(e.target.value)}
                 placeholder={t('quickAdd.projectNamePlaceholder', 'Project name *')}
-                className={`w-full text-lg font-semibold p-2 border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${hasAttemptedSubmit && projectName.trim() === '' ? 'border-destructive' : 'border-gray-300'}`}
+                className={`w-full text-lg font-semibold border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${hasAttemptedSubmit && projectName.trim() === '' ? 'border-destructive' : 'border-gray-300'}`}
                 rows={1}
                 autoFocus
               />
@@ -291,7 +291,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                 value={description}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
                 placeholder={t('quickAdd.descriptionPlaceholder', 'Description')}
-                className="w-full p-2 border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
+                className="w-full border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
                 rows={3}
               />
               <div>
@@ -423,7 +423,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                 disabled={isSubmitting}
               />
               {/* Client Portal Visibility - Expandable Section */}
-              <div className="border-t pt-field mt-2">
+              <div className="border-t pt-field mt-head">
                 <button
                   type="button"
                   onClick={() => setShowClientPortalConfig(!showClientPortalConfig)}

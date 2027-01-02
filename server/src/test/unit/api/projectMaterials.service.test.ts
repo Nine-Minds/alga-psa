@@ -7,6 +7,11 @@ const core = vi.hoisted(() => ({
   addMaterial: vi.fn(),
   deleteMaterial: vi.fn(),
   listMaterials: vi.fn(),
+  hasApiContextPermission: vi.fn(async () => true),
+}));
+
+vi.mock('../../../lib/api/middleware/apiContextPermission', () => ({
+  hasApiContextPermission: core.hasApiContextPermission,
 }));
 
 vi.mock('@alga-psa/inventory/lib', async (original) => ({
@@ -57,6 +62,7 @@ const loaded = { project_material_id: MATERIAL, project_id: PROJECT, service_nam
 
 beforeEach(() => {
   vi.clearAllMocks();
+  core.hasApiContextPermission.mockResolvedValue(true);
 });
 
 describe('ProjectService.getProjectMaterials', () => {
@@ -158,6 +164,21 @@ describe('ProjectService.addProjectMaterial', () => {
       details: [{ path: ['quantity'], message: (error as Error).message }],
     });
     expect(byId).not.toHaveBeenCalled();
+  });
+
+  it('redacts numeric stock counts on 400 when caller lacks inventory:read', async () => {
+    core.hasApiContextPermission.mockResolvedValue(false);
+    const err = new InsufficientStockError(
+      'Insufficient free stock for Widget: 0 free, 2 requested. 2 on hand are reserved for sales orders.',
+      0,
+      { reason: 'reserved', overrideable: true, requested: 2, free: 0, reserved: 2, held: 0, onHand: 2 },
+    );
+    core.addMaterial.mockRejectedValueOnce(err);
+    const service = serviceWith({});
+    await expect(service.addProjectMaterial(PROJECT, input, context)).rejects.toMatchObject({
+      statusCode: 400,
+      details: [{ path: ['quantity'], message: 'Not enough free stock is available. Stock is reserved.' }],
+    });
   });
 
   it('does not swallow unexpected errors', async () => {

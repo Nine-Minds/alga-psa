@@ -120,7 +120,7 @@ export function TeamsAuditLogViewer() {
                 onClick={() => void fetchPage(null, false)}
                 disabled={loading}
               >
-                <RefreshCw className="mr-2 h-4 w-4" />
+                <RefreshCw className="h-4 w-4" />
                 {t('integrations.teams.settings.auditLog.refresh', { defaultValue: 'Refresh' })}
               </Button>
             )}

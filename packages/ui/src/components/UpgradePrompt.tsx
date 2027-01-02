@@ -61,7 +61,7 @@ export function UpgradePrompt({
           {featureName}
         </h2>
         <p className="mt-2 text-sm text-[rgb(var(--color-text-600))]">{pitch}</p>
-        <Button id={ctaId} asChild className="mt-block gap-2">
+        <Button id={ctaId} asChild className="mt-block">
           <Link
             href={ctaHref}
             target={isExternalCta ? '_blank' : undefined}

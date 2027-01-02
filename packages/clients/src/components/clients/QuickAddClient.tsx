@@ -487,6 +487,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
       }
 
       const newClient = result.data;
+      result.warnings?.forEach((warning) => toast(warning, { icon: '⚠️' }));
 
       // Create location if any location data is provided (address, city, phone, or email)
       // Check if phone has actual number, not just country code
@@ -749,7 +750,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent>
         <form onSubmit={handleSubmit} id="quick-add-client-form" noValidate>
-          <div className="-mx-1 px-1 space-y-field">
+          <div className="-mx-fact px-fact space-y-field">
             
             {/* Validation Errors */}
             {hasAttemptedSubmit && validationErrors.length > 0 && (
@@ -794,7 +795,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                   }}
                   placeholder={t('quickAddClient.enterClientName', { defaultValue: 'Enter client name' })}
                   disabled={isSubmitting}
-                  className={`w-full text-lg font-semibold p-2 border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.client_name ? 'border-red-500' : 'border-gray-300'}`}
+                  className={`w-full text-lg font-semibold border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.client_name ? 'border-red-500' : 'border-gray-300'}`}
                 />
                 {fieldErrors.client_name && (
                   <p className="text-sm text-red-600 mt-help">{fieldErrors.client_name}</p>
@@ -877,7 +878,8 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 type="button"
                 variant="ghost"
                 onClick={() => toggleSection('location')}
-                className="w-full justify-start gap-toolbar text-lg font-medium border-b border-gray-200 py-0 rounded-none px-0 h-[calc(var(--ui-control-height)+1px)] hover:bg-transparent"
+                size="inline"
+                className="w-full justify-start text-lg font-medium border-b border-gray-200 rounded-none hover:bg-transparent"
               >
                 <ChevronRight
                   className={`h-4 w-4 shrink-0 transition-transform duration-200 ${expandedSections.location ? 'rotate-90' : ''}`}
@@ -899,7 +901,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                     validateField('address_line1', locationData.address_line1);
                   }}
                   disabled={isSubmitting}
-                  className={`w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.address_line1 ? 'border-red-500' : 'border-gray-300'}`}
+                  className={`w-full border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.address_line1 ? 'border-red-500' : 'border-gray-300'}`}
                 />
                 {fieldErrors.address_line1 && (
                   <p className="text-sm text-red-600 mt-help">{fieldErrors.address_line1}</p>
@@ -920,7 +922,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                       validateField('city', locationData.city);
                     }}
                     disabled={isSubmitting}
-                    className={`w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.city ? 'border-red-500' : 'border-gray-300'}`}
+                    className={`w-full border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.city ? 'border-red-500' : 'border-gray-300'}`}
                   />
                   {fieldErrors.city && (
                     <p className="text-sm text-red-600 mt-help">{fieldErrors.city}</p>
@@ -940,7 +942,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                       validateField('state_province', locationData.state_province || '');
                     }}
                     disabled={isSubmitting}
-                    className={`w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.state_province ? 'border-red-500' : 'border-gray-300'}`}
+                    className={`w-full border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.state_province ? 'border-red-500' : 'border-gray-300'}`}
                   />
                   {fieldErrors.state_province && (
                     <p className="text-sm text-red-600 mt-help">{fieldErrors.state_province}</p>
@@ -960,7 +962,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                       validateField('postal_code', locationData.postal_code || '', { countryCode: locationData.country_code });
                     }}
                     disabled={isSubmitting}
-                    className={`w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.postal_code ? 'border-red-500' : 'border-gray-300'}`}
+                    className={`w-full border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.postal_code ? 'border-red-500' : 'border-gray-300'}`}
                   />
                   {fieldErrors.postal_code && (
                     <p className="text-sm text-red-600 mt-help">{fieldErrors.postal_code}</p>
@@ -1013,7 +1015,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                   />
                   <FieldWarnings warnings={fieldWarnings.location_phone ?? []} />
                   {fieldErrors.location_phone && (
-                    <p className="text-sm text-red-600 mt-1">{fieldErrors.location_phone}</p>
+                    <p className="text-sm text-red-600 mt-fact">{fieldErrors.location_phone}</p>
                   )}
                 </div>
 
@@ -1043,7 +1045,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                       validateField('location_email', locationData.email || '');
                     }}
                     disabled={isSubmitting}
-                    className={`w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.location_email ? 'border-red-500' : 'border-gray-300'}`}
+                    className={`w-full border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.location_email ? 'border-red-500' : 'border-gray-300'}`}
                   />
                   {fieldErrors.location_email && (
                     <p className="text-sm text-red-600 mt-help">{fieldErrors.location_email}</p>
@@ -1061,7 +1063,8 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 type="button"
                 variant="ghost"
                 onClick={() => toggleSection('contact')}
-                className="w-full justify-start gap-toolbar text-lg font-medium border-b border-gray-200 py-0 rounded-none px-0 h-[calc(var(--ui-control-height)+1px)] hover:bg-transparent"
+                size="inline"
+                className="w-full justify-start text-lg font-medium border-b border-gray-200 rounded-none hover:bg-transparent"
               >
                 <ChevronRight
                   className={`h-4 w-4 shrink-0 transition-transform duration-200 ${expandedSections.contact ? 'rotate-90' : ''}`}
@@ -1083,7 +1086,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                     validateField('contact_name', contactData.full_name);
                   }}
                   disabled={isSubmitting}
-                  className={`w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.contact_name ? 'border-red-500' : 'border-gray-300'}`}
+                  className={`w-full border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.contact_name ? 'border-red-500' : 'border-gray-300'}`}
                 />
                 {fieldErrors.contact_name && (
                   <p className="text-sm text-red-600 mt-help">{fieldErrors.contact_name}</p>
@@ -1142,7 +1145,8 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 type="button"
                 variant="ghost"
                 onClick={() => toggleSection('additional')}
-                className="w-full justify-start gap-toolbar text-lg font-medium border-b border-gray-200 py-0 rounded-none px-0 h-[calc(var(--ui-control-height)+1px)] hover:bg-transparent"
+                size="inline"
+                className="w-full justify-start text-lg font-medium border-b border-gray-200 rounded-none hover:bg-transparent"
               >
                 <ChevronRight
                   className={`h-4 w-4 shrink-0 transition-transform duration-200 ${expandedSections.additional ? 'rotate-90' : ''}`}
@@ -1165,7 +1169,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                       validateField('industry', formData.properties?.industry || '');
                     }}
                     disabled={isSubmitting}
-                    className={`w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.industry ? 'border-red-500' : 'border-gray-300'}`}
+                    className={`w-full border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.industry ? 'border-red-500' : 'border-gray-300'}`}
                   />
                   {fieldErrors.industry && (
                     <p className="text-sm text-red-600 mt-help">{fieldErrors.industry}</p>
@@ -1186,7 +1190,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                     }}
                     placeholder="https://example.com"
                     disabled={isSubmitting}
-                    className={`w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.url ? 'border-red-500' : 'border-gray-300'}`}
+                    className={`w-full border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.url ? 'border-red-500' : 'border-gray-300'}`}
                   />
                   {fieldErrors.url && (
                     <p className="text-sm text-red-600 mt-help">{fieldErrors.url}</p>
@@ -1211,7 +1215,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                     defaultValue: 'Add any initial notes (optional)',
                   })}
                   disabled={isSubmitting}
-                  className={`w-full p-2 border rounded-md resize-none focus:outline-none focus:ring-2 ${fieldErrors.notes ? 'border-red-500' : 'border-gray-300'} ${fieldErrors.notes ? 'focus:ring-red-500' : 'focus:ring-[rgb(var(--color-primary-500))]'}`}
+                  className={`w-full border rounded-md resize-none focus:outline-none focus:ring-2 ${fieldErrors.notes ? 'border-red-500' : 'border-gray-300'} ${fieldErrors.notes ? 'focus:ring-red-500' : 'focus:ring-[rgb(var(--color-primary-500))]'}`}
                   rows={3}
                 />
                 {fieldErrors.notes && (

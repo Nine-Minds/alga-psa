@@ -39,7 +39,7 @@ export function RmaBadge({ badge, id }: { badge: AssetRmaBadge | undefined; id?:
     <span id={id} className="inline-flex max-w-full">
       <Link href={recordPath('rma', badge.rma_id)} onClick={(e) => e.stopPropagation()} className="inline-flex max-w-full">
         <BentoChip tone="warning">
-          <span className="inline-flex max-w-[240px] items-center gap-1 truncate">
+          <span className="inline-flex max-w-[240px] items-center gap-toolbar truncate">
             <RotateCcw className="h-3 w-3 flex-shrink-0" />
             <span className="truncate">{label}</span>
           </span>
