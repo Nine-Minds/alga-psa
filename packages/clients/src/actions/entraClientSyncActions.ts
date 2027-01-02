@@ -1,7 +1,8 @@
 'use server';
 
 import { withAuth } from '@alga-psa/auth';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { hasMspPermission, isClientPortalUser } from '../lib/authHelpers';
 
 /**
@@ -27,17 +28,27 @@ export const startClientEntraSync = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const db = tenantDb(knex, tenant);
-  const query = db.table('entra_client_tenant_mappings as m');
-  db.tenantJoin(query, 'entra_managed_tenants as t', 'm.managed_tenant_id', 't.managed_tenant_id');
+  const mapping = await withTransaction(knex, async (trx) => {
+    try {
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+      });
+    } catch (error) {
+      if (error instanceof RecordMutationNotFoundError) return undefined;
+      throw error;
+    }
+    const db = tenantDb(trx, tenant);
+    const query = db.table('entra_client_tenant_mappings as m');
+    db.tenantJoin(query, 'entra_managed_tenants as t', 'm.managed_tenant_id', 't.managed_tenant_id');
 
-  const mapping = await query
-    .where({
-      'm.client_id': clientId,
-      'm.is_active': true,
-      'm.mapping_state': 'mapped',
-    })
-    .first(['m.managed_tenant_id']);
+    return query
+      .where({
+        'm.client_id': clientId,
+        'm.is_active': true,
+        'm.mapping_state': 'mapped',
+      })
+      .first(['m.managed_tenant_id']);
+  });
 
   if (!mapping?.managed_tenant_id) {
     return { success: false, error: 'No active Entra mapping exists for this client.' } as const;

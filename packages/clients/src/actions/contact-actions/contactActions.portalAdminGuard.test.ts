@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) => ({
+  ...(await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>()),
+  authorizeRecordMutation: async () => ({ client_id: 'client-1' }),
+}));
+
 /**
  * `contacts.is_client_admin` is the invitation pre-seed while the contact has no
  * portal user, and a mirror of the client portal 'Admin' role once it does

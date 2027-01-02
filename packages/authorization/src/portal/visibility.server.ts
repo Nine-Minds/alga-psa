@@ -376,13 +376,14 @@ export async function getClientContactVisibilityContext(
     contact_name_id: string;
     client_id: string | null;
     is_client_admin: boolean | null;
+    is_inactive: boolean | null;
   }>(trx, 'contacts', tenant)
     .where({
       contact_name_id: contactId
     })
-    .first('contact_name_id', 'client_id', 'is_client_admin');
+    .first('contact_name_id', 'client_id', 'is_client_admin', 'is_inactive');
 
-  if (!contact || !contact.client_id) {
+  if (!contact || contact.is_inactive || !contact.client_id) {
     throw new Error('Contact not associated with a client');
   }
 

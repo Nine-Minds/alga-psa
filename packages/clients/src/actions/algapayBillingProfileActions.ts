@@ -1,5 +1,7 @@
 'use server';
 
+import { authorizeRecordMutation } from '@alga-psa/authorization/recordMutationAuthorization';
+import { withTransaction } from '@alga-psa/db';
 import { z } from 'zod';
 import { createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -175,12 +177,17 @@ export const startMspBillingProfileAlgaPaySessionAction = withAuth(
         'Permission denied: Cannot manage AlgaPay auto-pay settings',
       );
       const { knex } = await createTenantKnex(tenant);
-      return await startMspAlgaPayBillingProfileSession({
-        knex,
-        tenant,
-        clientId: parsed.data.clientId,
-        billingProfileId: parsed.data.billingProfileId,
-        purpose: parsed.data.purpose,
+      return await withTransaction(knex, async (trx) => {
+        await authorizeRecordMutation(trx, {
+          tenant, user, resourceType: 'client', action: 'update', recordId: parsed.data.clientId,
+        });
+        return await startMspAlgaPayBillingProfileSession({
+          knex: trx,
+          tenant,
+          clientId: parsed.data.clientId,
+          billingProfileId: parsed.data.billingProfileId,
+          purpose: parsed.data.purpose,
+        });
       });
     } catch (error) {
       return mapActionError(error);
@@ -216,16 +223,21 @@ export const updateMspBillingProfileAlgaPayPolicyAction = withAuth(
         'Permission denied: Cannot manage AlgaPay auto-pay settings',
       );
       const { knex } = await createTenantKnex(tenant);
-      return await updateMspAlgaPayBillingProfilePolicy({
-        knex,
-        tenant,
-        clientId: parsed.data.clientId,
-        billingProfileId: parsed.data.billingProfileId,
-        policy: {
-          maxAmountMinor: parsed.data.maxAmountMinor,
-          scheduleTiming: parsed.data.scheduleTiming,
-          advanceNoticeDays: parsed.data.advanceNoticeDays,
-        },
+      return await withTransaction(knex, async (trx) => {
+        await authorizeRecordMutation(trx, {
+          tenant, user, resourceType: 'client', action: 'update', recordId: parsed.data.clientId,
+        });
+        return await updateMspAlgaPayBillingProfilePolicy({
+          knex: trx,
+          tenant,
+          clientId: parsed.data.clientId,
+          billingProfileId: parsed.data.billingProfileId,
+          policy: {
+            maxAmountMinor: parsed.data.maxAmountMinor,
+            scheduleTiming: parsed.data.scheduleTiming,
+            advanceNoticeDays: parsed.data.advanceNoticeDays,
+          },
+        });
       });
     } catch (error) {
       return mapActionError(error);
@@ -255,13 +267,18 @@ export const revokeMspBillingProfileAlgaPayConsentAction = withAuth(
         'Permission denied: Cannot manage AlgaPay auto-pay settings',
       );
       const { knex } = await createTenantKnex(tenant);
-      return await revokeMspAlgaPayBillingProfileConsent({
-        knex,
-        tenant,
-        clientId: parsed.data.clientId,
-        billingProfileId: parsed.data.billingProfileId,
-        actorUserId: user.user_id,
-        reason: parsed.data.reason,
+      return await withTransaction(knex, async (trx) => {
+        await authorizeRecordMutation(trx, {
+          tenant, user, resourceType: 'client', action: 'update', recordId: parsed.data.clientId,
+        });
+        return await revokeMspAlgaPayBillingProfileConsent({
+          knex: trx,
+          tenant,
+          clientId: parsed.data.clientId,
+          billingProfileId: parsed.data.billingProfileId,
+          actorUserId: user.user_id,
+          reason: parsed.data.reason,
+        });
       });
     } catch (error) {
       return mapActionError(error);

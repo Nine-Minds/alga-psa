@@ -1,4 +1,4 @@
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { getEntityImageUrl, type EntityLogoVariant, type EntityType } from '@alga-psa/formatting/avatarUtils';
@@ -168,26 +168,34 @@ async function deleteEntityImageDocument(
   const fileIds = [document.file_id, document.thumbnail_file_id, document.preview_file_id]
     .filter((value): value is string => Boolean(value));
 
-  await Promise.all(
-    fileIds.map(async (fileId) => {
-      try {
-        await StorageService.deleteFile(fileId, userId);
-      } catch (error) {
-        console.error('[EntityImageService] Failed to delete storage file for entity image', {
-          tenant,
-          documentId,
-          fileId,
-          userId,
-          errorMessage: error instanceof Error ? error.message : 'Unknown error',
-        });
-      }
-    })
-  );
+  const deleteFiles = async () => {
+    await Promise.all(
+      fileIds.map(async (fileId) => {
+        try {
+          await StorageService.deleteFile(fileId, userId);
+        } catch (error) {
+          console.error('[EntityImageService] Failed to delete storage file for entity image', {
+            tenant,
+            documentId,
+            fileId,
+            userId,
+            errorMessage: error instanceof Error ? error.message : 'Unknown error',
+          });
+        }
+      })
+    );
+  };
+  if (knex.isTransaction) {
+    registerAfterCommit(knex as Knex.Transaction, deleteFiles, 'delete entity image files');
+  } else {
+    await deleteFiles();
+  }
 
   return true;
 }
 
 export interface UploadEntityImageOptions {
+  transaction?: Knex.Transaction;
   /**
    * Square zone to cut for `logoVariant`. The uploaded file is then the whole
    * wordmark and the variant stores only the chosen mark.
@@ -355,7 +363,7 @@ export async function uploadEntityImage(
   logoVariant: EntityLogoVariant = 'default',
   options: UploadEntityImageOptions = {},
 ): Promise<UploadResult> {
-  const { knex } = await createTenantKnex(tenant);
+  const knex = options.transaction ?? (await createTenantKnex(tenant)).knex;
 
   try {
     await StorageService.validateFileUpload(tenant, file.type, file.size);
@@ -378,7 +386,7 @@ export async function uploadEntityImage(
         processing: { isEntityLogo: true },
       });
     } else if (sourceVariant) {
-      await deleteEntityImage(entityType, entityId, userId, tenant, undefined, sourceVariant);
+      await deleteEntityImage(entityType, entityId, userId, tenant, undefined, sourceVariant, options.transaction);
     }
 
     const storedBytes = crop ? { ...bytes, name: markFileName(bytes.name) } : bytes;
@@ -391,13 +399,14 @@ export async function uploadEntityImage(
         : { isEntityLogo: isLogoUpload || false, isFavicon: logoVariant === 'favicon' },
     });
 
-    const imageUrl = await getEntityImageUrl(entityType, entityId, tenant, logoVariant);
+    const imageUrl = await getEntityImageUrl(entityType, entityId, tenant, logoVariant, options.transaction);
     const sourceImageUrl = sourceVariant && crop
-      ? await getEntityImageUrl(entityType, entityId, tenant, sourceVariant)
+      ? await getEntityImageUrl(entityType, entityId, tenant, sourceVariant, options.transaction)
       : undefined;
 
     return { success: true, imageUrl, sourceImageUrl, documentId, fileName: storedBytes.name };
   } catch (error) {
+    if (options.transaction) throw error;
     console.error(`[EntityImageService] Failed to upload image for ${entityType} (ID: ${entityId}):`, {
       operation: 'uploadEntityImage',
       entityType,
@@ -415,6 +424,7 @@ export async function uploadEntityImage(
 }
 
 export interface RecropEntityLogoParams {
+  transaction?: Knex.Transaction;
   /** Variant holding the uncropped wordmark to cut from. Ignored when `sourceDocumentId` is set. */
   sourceVariant: EntityLogoVariant;
   /**
@@ -438,9 +448,9 @@ export async function recropEntityLogo(
   entityId: string,
   userId: string,
   tenant: string,
-  { sourceVariant, sourceDocumentId, targetVariant, crop, contextName }: RecropEntityLogoParams,
+  { sourceVariant, sourceDocumentId, targetVariant, crop, contextName, transaction }: RecropEntityLogoParams,
 ): Promise<UploadResult> {
-  const { knex } = await createTenantKnex(tenant);
+  const knex = transaction ?? (await createTenantKnex(tenant)).knex;
 
   try {
     let sourceId = sourceDocumentId;
@@ -493,9 +503,10 @@ export async function recropEntityLogo(
       processing: { cropRect: crop },
     });
 
-    const imageUrl = await getEntityImageUrl(entityType, entityId, tenant, targetVariant);
+    const imageUrl = await getEntityImageUrl(entityType, entityId, tenant, targetVariant, transaction);
     return { success: true, imageUrl, documentId, fileName: storedName };
   } catch (error) {
+    if (transaction) throw error;
     console.error(`[EntityImageService] Failed to recrop logo for ${entityType} (ID: ${entityId}):`, {
       operation: 'recropEntityLogo',
       entityType,
@@ -637,8 +648,9 @@ export async function deleteEntityImage(
   tenant: string,
   documentIdToDelete?: string,
   logoVariant: EntityLogoVariant = 'default',
+  transaction?: Knex.Transaction,
 ): Promise<{ success: boolean; message?: string }> {
-  const { knex } = await createTenantKnex(tenant);
+  const knex = transaction ?? (await createTenantKnex(tenant)).knex;
 
   try {
     const associationToDelete = documentIdToDelete
@@ -675,6 +687,7 @@ export async function deleteEntityImage(
 
     return { success: true, message: `${entityType} image deleted successfully.` };
   } catch (error) {
+    if (transaction) throw error;
     console.error(`[EntityImageService] Failed to delete image for ${entityType} (ID: ${entityId}):`, {
       operation: 'deleteEntityImage',
       entityType,

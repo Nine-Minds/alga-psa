@@ -186,6 +186,10 @@
       "import": "./dist/recordProjectionDescriptors.js",
       "types": "./src/recordProjectionDescriptors.ts"
     },
+    "./recordMutationAuthorization": {
+      "import": "./dist/recordMutationAuthorization.js",
+      "types": "./src/recordMutationAuthorization.ts"
+    },
     "./catalogQuery": {
       "import": "./dist/catalogQuery.js",
       "types": "./src/catalogQuery.ts"

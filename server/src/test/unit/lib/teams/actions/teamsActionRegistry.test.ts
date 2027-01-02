@@ -453,6 +453,42 @@ describe('teamsActionRegistry', () => {
     });
   });
 
+  it('refuses a contact with no client when creating a ticket from a message', async () => {
+    getTeamsIntegrationExecutionStateMock.mockResolvedValue(buildIntegrationState({
+      allowedActions: ['create_ticket_from_message'],
+    }));
+    const rows: Record<string, unknown> = {
+      boards: { board_id: 'board-1' },
+      statuses: { status_id: 'status-1' },
+      clients: { client_id: 'client-1' },
+      contacts: { contact_name_id: 'contact-1', client_id: null },
+    };
+    createTenantKnexMock.mockResolvedValue({
+      knex: vi.fn((table: string) => {
+        const query: any = {
+          where: () => query, andWhere: () => query, whereRaw: () => query, select: () => query,
+          first: async () => rows[table] ?? null,
+        };
+        return query;
+      }),
+    });
+
+    const result = await executeTeamsAction({
+      actionId: 'create_ticket_from_message',
+      surface: 'message_extension',
+      tenantId: 'tenant-1',
+      user: buildUser(),
+      idempotencyKey: 'message-1',
+      input: {
+        title: 'Printer down', description: 'From Teams', boardId: 'board-1', statusId: 'status-1',
+        clientId: 'client-1', contactId: 'contact-1',
+      },
+    });
+
+    expect(result).toMatchObject({ success: false, error: { code: 'validation_error' } });
+    expect(JSON.stringify(result)).toContain('The selected PSA contact does not belong to the selected client.');
+  });
+
   it('wraps mutating ticket actions with central permission checks before calling PSA services', async () => {
     hasPermissionMock.mockResolvedValue(false);
     teamsPsaDataMocks.updateTeamsTicketAssignee.mockResolvedValue({ ticket_id: 'ticket-1' } as any);

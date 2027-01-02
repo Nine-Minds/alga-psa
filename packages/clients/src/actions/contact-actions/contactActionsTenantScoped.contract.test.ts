@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import path from 'path';
 import { readFileSync } from 'node:fs';
 
+const commandSource = readFileSync(path.resolve(__dirname, '../../../../../shared/models/contactMutationCommands.ts'), 'utf8');
 const source = readFileSync(path.resolve(__dirname, 'contactActions.tsx'), 'utf8');
 
 function sectionBetween(startMarker: string, endMarker: string): string {
@@ -29,12 +30,14 @@ describe('contactActions tenant-scoped query contract', () => {
     expect(source).toContain('function tenantScopedTable(');
     expect(source).not.toContain('createTenantScopedQuery');
 
-    expect(deleteSection).toContain("tenantScopedTable(trx, 'contacts', tenant)");
+    expect(deleteSection).toContain("withTransaction(db, (trx) => deleteContactAs(trx");
     // Every child cleanup (phones, emails, comments, invitations, notes documents,
     // the Entra queue and the NO ACTION link clearing) lives in the shared cascade
     // so the REST API path cannot drift from this one.
-    expect(deleteSection).toContain('deleteContactCascade(trx, tenantId, contactId, {');
-    expect(deleteSection).toContain("deleteTags: (tagTrx, id) => deleteEntityTags(tagTrx, id, 'contact'),");
+    expect(commandSource).toContain('deleteContactCascade(conn, tenantId, contactId, {');
+    // The tags package depends on shared, so each caller passes its tag cleanup in.
+    expect(commandSource).toContain('deleteTags: command.deleteTags,');
+    expect(deleteSection).toContain("deleteTags: (tagTrx, id) => deleteEntityTags(tagTrx, id, 'contact')");
     expect(deleteSection).not.toContain(".where({ contact_name_id: contactId, tenant })");
     expect(deleteSection).not.toContain('tenant: tenantId');
     expect(deleteSection).not.toContain("trx('contact_phone_numbers')");
@@ -60,11 +63,11 @@ describe('contactActions tenant-scoped query contract', () => {
     expect(phoneTypeSection).not.toContain("trx('contact_phone_type_definitions')");
     expect(phoneTypeSection).not.toContain('.where({ tenant })');
 
+    expect(updateSection).toContain("updateContactAs(trx");
     // The duplicate-email pre-check reads through the tenant-scoped ownership resolver rather than its own contacts root.
-    expect(updateSection).toContain('resolveContactEmailOwnership(tenant, contactData.email!, trx)');
-    expect(updateSection).toContain("tenantScopedTable(trx, 'clients', tenant)");
+    expect(updateSection).toContain('resolveContactEmailOwnership(tenant, contactData.email, trx)');
     expect(updateSection).toContain("tenantScopedTable(trx, 'inbound_ticket_defaults', tenant)");
-    expect(updateSection).toContain("tenantScopedTable(trx, 'users', tenant)");
+    expect(commandSource).toContain("tenantDb(trx, tenant).table('users')");
     expect(updateSection).not.toContain("trx('contacts')");
     expect(updateSection).not.toContain("trx('clients')");
     expect(updateSection).not.toContain("trx('inbound_ticket_defaults')");
@@ -72,7 +75,7 @@ describe('contactActions tenant-scoped query contract', () => {
     expect(updateSection).not.toContain(".where({ email: contactData.email!.trim().toLowerCase(), tenant })");
     expect(updateSection).not.toContain('tenant, user_type');
 
-    expect(updateClientContactsSection).toContain("tenantScopedTable(trx, 'clients', tenant)");
+    expect(updateClientContactsSection).toContain("authorizeRecordMutation(trx");
     expect(updateClientContactsSection).toContain("tenantScopedTable(trx, 'contacts', tenant)");
     expect(updateClientContactsSection).not.toContain(".where({ client_id: clientId, tenant })");
     expect(updateClientContactsSection).not.toContain("trx('clients')");

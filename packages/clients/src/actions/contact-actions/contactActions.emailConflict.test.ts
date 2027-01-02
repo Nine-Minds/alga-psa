@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) => ({
+  ...(await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>()),
+  authorizeRecordMutation: async () => ({ client_id: 'client-1' }),
+}));
+
 // The client-scope create gate needs a real connection; it is covered by the T008 integration test.
 // The create command's gate and duplicate lookup need a real connection; they are covered by the
 // contactCreateCommand integration tests. Here the command only hands the input on to the mocked model.
@@ -21,6 +26,7 @@ const resolveOwnershipMock = vi.fn();
 const hasMspPermissionMock = vi.fn();
 
 vi.mock('@alga-psa/db', () => ({
+  registerAfterCommit: vi.fn(),
   createTenantKnex: () => createTenantKnexMock(),
   tenantDb: (conn: any) => ({
     table: (table: string) => conn(table),
@@ -327,6 +333,8 @@ describe('contact action email conflict handling', () => {
     });
 
     it('updateContact: the pre-check on a changed email names the owner instead of the generic text', async () => {
+      // The check runs after the caller is authorized for the contact, on the row it loaded.
+      getContactByIdMock.mockResolvedValueOnce({ contact_name_id: 'contact-1', email: 'alice@example.com', additional_email_addresses: [] });
       resolveOwnershipMock.mockResolvedValueOnce(owner({ clientId: 'client-other' }));
       permitsMock.mockImplementation(async (resource: string) => resource !== 'client');
 

@@ -1,5 +1,8 @@
 'use server'
 
+import { randomUUID } from 'node:crypto';
+import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { assertAssignableInvoiceTemplate } from '@alga-psa/shared/billingClients/invoiceTemplates';
@@ -17,6 +20,7 @@ import {
 import { copyRecipientErrorFrom } from '../lib/invoiceCopyRecipientErrors';
 import { CLIENT_BILLING_PERMISSION, CLIENT_BILLING_COLUMNS, canWriteClientBilling, gateClientBillingOnCreate, type ClientBillingColumn, partitionClientBillingWrite, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
+import { authorizeClientContactLifecycle, setClientContactsInactiveAs } from '@alga-psa/shared/models/contactMutationCommands';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
 import { deactivateClientScopedTicketTemplates } from '@alga-psa/shared/lib/ticketTemplates';
 import type { DeletionValidationResult, IClient, IClientWithLocation, IUserWithRoles } from '@alga-psa/types';
@@ -50,7 +54,7 @@ import {
   buildClientStatusChangedPayload,
   buildClientUpdatedPayload,
 } from '@alga-psa/workflow-streams';
-import { buildContactPrimarySetPayload, buildContactArchivedPayload } from '@alga-psa/workflow-streams';
+import { buildContactPrimarySetPayload } from '@alga-psa/workflow-streams';
 import {
   createClientWithDefaults,
   type CreateClientWithDefaultsData,
@@ -355,14 +359,9 @@ export const updateClient = withAuth(async (
         updated_at: new Date().toISOString()
       };
 
-      // First, get the current client data to properly merge properties
-      const currentClient = await tenantScopedTable(trx, 'clients', tenant)
-        .where({ client_id: clientId })
-        .first();
-
-      if (!currentClient) {
-        throw new Error('Client not found');
-      }
+      const currentClient = await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+      });
 
       // Structural rules apply to what the caller is actually changing. Anything
       // that comes back identical to the stored value is grandfathered.
@@ -691,9 +690,13 @@ export const createClient = withAuth(async (user, { tenant }, client: Omit<IClie
     // tenant currency, default billing profile, system-managed default contract
     // and default tax settings, all in this transaction.
     const { createdClient, refused } = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const clientId = randomUUID();
+      await assertRecordCreateAllowed(trx, {
+        tenant, user, resourceType: 'client', record: { id: clientId, clientId },
+      });
       const gated = await gateClientBillingOnCreate(clientData, () => canWriteClientBilling(user, trx));
       return {
-        createdClient: await createClientWithDefaults(trx, tenant, gated.data as CreateClientWithDefaultsData),
+        createdClient: await createClientWithDefaults(trx, tenant, { ...gated.data, client_id: clientId } as CreateClientWithDefaultsData),
         refused: gated.refused,
       };
     });
@@ -1225,6 +1228,8 @@ export const validateClientDeletion = withAuth(async (
   const { knex: db } = await createTenantKnex();
 
   const client = await withTransaction(db, async (trx: Knex.Transaction) => {
+    const scope = await createClientScopeContext(trx, tenant, user);
+    if (!await scope.permits('client', clientId)) return undefined;
     return await tenantScopedTable(trx, 'clients', tenant)
       .where({ client_id: clientId })
       .first();
@@ -1317,44 +1322,6 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
 
   try {
     const { knex: db } = await createTenantKnex();
-
-    const client = await withTransaction(db, async (trx: Knex.Transaction) => {
-      return await tenantScopedTable(trx, 'clients', tenant)
-        .where({ client_id: clientId })
-        .first();
-    });
-
-    if (!client) {
-      return {
-        success: false,
-        canDelete: false,
-        code: 'NOT_FOUND',
-        message: 'Client not found.',
-        dependencies: [],
-        alternatives: []
-      };
-    }
-
-    const isDefaultClient = await withTransaction(db, async (trx: Knex.Transaction) => {
-      const tenantClient = await tenantScopedTable(trx, 'tenant_companies', tenant)
-        .where({
-          client_id: clientId,
-          is_default: true
-        })
-        .first();
-      return !!tenantClient;
-    });
-
-    if (isDefaultClient) {
-      return {
-        success: false,
-        canDelete: false,
-        code: 'IS_DEFAULT',
-        message: 'Cannot delete the default client. Please set another client as default in General settings first.',
-        dependencies: [],
-        alternatives: []
-      };
-    }
 
     const removeClient = async (trx: Knex.Transaction, tenantId: string) => {
       await deleteEntityTags(trx, clientId, 'client');
@@ -1487,11 +1454,27 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
         throw new Error('Client record not found or could not be deleted');
       }
     };
-    const result = await withTransaction(db, async (trx: Knex.Transaction) => {
-      // Billing writers lock billing, then reference the client. Deletion locks
-      // the client row, so it must take the billing lock first or they deadlock.
+    const { result, client } = await withTransaction(db, async (trx: Knex.Transaction) => {
+      // Billing writers lock billing before referencing the client.
       await lockTenantBilling(trx, tenant);
-      return deleteEntityWithValidation('client', clientId, trx, tenant, removeClient);
+      const client = await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'delete', recordId: clientId,
+      });
+      const isDefaultClient = await tenantScopedTable(trx, 'tenant_companies', tenant)
+        .where({ client_id: clientId, is_default: true })
+        .first();
+      if (isDefaultClient) {
+        const result: DeletionValidationResult & { deleted?: boolean } = {
+          canDelete: false,
+          code: 'IS_DEFAULT',
+          message: 'Cannot delete the default client. Please set another client as default in General settings first.',
+          dependencies: [],
+          alternatives: [],
+        };
+        return { result, client };
+      }
+      const result = await deleteEntityWithValidation('client', clientId, trx, tenant, removeClient, { reuseTransaction: true });
+      return { result, client };
     });
 
     const counts = result.dependencies.reduce<Record<string, number>>((acc, dependency) => {
@@ -1529,8 +1512,10 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
     return {
       success: false,
       canDelete: false,
-      code: 'VALIDATION_FAILED',
-      message: await clientActionMessageFrom(error, 'Failed to delete client'),
+      code: error instanceof RecordMutationNotFoundError ? 'NOT_FOUND' : 'VALIDATION_FAILED',
+      message: error instanceof RecordMutationNotFoundError
+        ? 'Client not found.'
+        : await clientActionMessageFrom(error, 'Failed to delete client'),
       dependencies: [],
       alternatives: []
     };
@@ -1814,6 +1799,8 @@ const revalidateClientLogoPaths = (clientId: string) => {
   revalidatePath('/'); // Main dashboard that might show client info
 };
 
+class ClientImageError extends Error {}
+
 async function canAuthorizeClientLogoChange(
   user: IUserWithRoles,
   tenant: string,
@@ -1858,28 +1845,34 @@ export const uploadClientLogo = withAuth(async (
   }
 
   try {
-    // A wordmark arrives with the square zone to show in avatars; the full
-    // image is kept as the 'wide' variant for the client page and invoices.
-    const result = await uploadEntityImage(
-      'client',
-      clientId,
-      file,
-      user.user_id,
-      tenant,
-      undefined,
-      true,
-      'default',
-      { crop: crop ?? undefined, sourceVariant: 'wide' }
-    );
+    const { knex } = await createTenantKnex();
+    const result = await withTransaction(knex, async (trx) => {
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+      });
+      // A wordmark arrives with the square zone to show in avatars; the full
+      // image is kept as the 'wide' variant for the client page and invoices.
+      const result = await uploadEntityImage(
+        'client',
+        clientId,
+        file,
+        user.user_id,
+        tenant,
+        undefined,
+        true,
+        'default',
+        { crop: crop ?? undefined, sourceVariant: 'wide', transaction: trx }
+      );
 
-    if (!result.success) {
-      return { success: false, message: result.message };
-    }
+      if (!result.success) throw new ClientImageError(result.message);
+      return result;
+    });
 
     revalidateClientLogoPaths(clientId);
 
     return { success: true, imageUrl: result.imageUrl, wideImageUrl: result.sourceImageUrl ?? null };
   } catch (error) {
+    if (error instanceof ClientImageError) return { success: false, message: error.message };
     console.error('[uploadClientLogo] Error during upload process:', error);
     const message = await clientActionMessageFrom(error, 'Failed to upload client logo');
     return { success: false, message };
@@ -1911,19 +1904,26 @@ export const recropClientLogo = withAuth(async (
   }
 
   try {
-    const result = await recropEntityLogo('client', clientId, user.user_id, tenant, {
-      sourceVariant: 'wide',
-      targetVariant: 'default',
-      crop: validCrop,
-    });
+    const { knex } = await createTenantKnex();
+    const result = await withTransaction(knex, async (trx) => {
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+      });
+      const result = await recropEntityLogo('client', clientId, user.user_id, tenant, {
+        sourceVariant: 'wide',
+        targetVariant: 'default',
+        crop: validCrop,
+        transaction: trx,
+      });
 
-    if (!result.success) {
-      return { success: false, message: result.message };
-    }
+      if (!result.success) throw new ClientImageError(result.message);
+      return result;
+    });
 
     revalidateClientLogoPaths(clientId);
     return { success: true, imageUrl: result.imageUrl };
   } catch (error) {
+    if (error instanceof ClientImageError) return { success: false, message: error.message };
     console.error('[recropClientLogo] Error during recrop:', error);
     const message = await clientActionMessageFrom(error, 'Failed to update client logo');
     return { success: false, message };
@@ -1940,25 +1940,24 @@ export const deleteClientLogo = withAuth(async (
   }
 
   try {
-    console.log(`[deleteClientLogo] Starting deletion process for client ${clientId}, tenant: ${tenant}`);
-    // The mark and the wordmark it was cut from go together.
-    const result = await deleteEntityImage('client', clientId, user.user_id, tenant);
-    console.log(`[deleteClientLogo] deleteEntityImage result:`, result);
-
-    if (!result.success) {
-      return { success: false, message: result.message };
-    }
-
-    const wideResult = await deleteEntityImage('client', clientId, user.user_id, tenant, undefined, 'wide');
-    if (!wideResult.success) {
-      return { success: false, message: wideResult.message };
-    }
+    const { knex } = await createTenantKnex();
+    await withTransaction(knex, async (trx) => {
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+      });
+      // The mark and the wordmark it was cut from go together.
+      for (const variant of ['default', 'wide'] as const) {
+        const result = await deleteEntityImage('client', clientId, user.user_id, tenant, undefined, variant, trx);
+        if (!result.success) throw new ClientImageError(result.message);
+      }
+    });
 
     revalidateClientLogoPaths(clientId);
 
     console.log(`[deleteClientLogo] Deletion process finished successfully for client ${clientId}.`);
     return { success: true };
   } catch (error) {
+    if (error instanceof ClientImageError) return { success: false, message: error.message };
     console.error('Error deleting client logo:', error);
     const message = await clientActionMessageFrom(error, 'Failed to delete client logo');
     return { success: false, message };
@@ -1980,40 +1979,14 @@ export const deactivateClientContacts = withAuth(async (
   const { knex } = await createTenantKnex();
 
   try {
-    const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const db = tenantDb(trx, tenant);
-
-      // Get all active contact IDs for this client
-      const activeContacts = await db.table('contacts')
-        .select('contact_name_id')
-        .where({ client_id: clientId, is_inactive: false });
-
-      const contactIds = activeContacts.map((c: { contact_name_id: string }) => c.contact_name_id);
-
-      if (contactIds.length === 0) {
-        return { contactsDeactivated: 0 };
-      }
-
-      // Deactivate all contacts (contact.deactivated per contact, queued for after commit)
-      await trackContactUpdates(trx, tenant, contactIds, ['is_inactive'], () =>
-        db.table('contacts')
-          .where({ client_id: clientId, is_inactive: false })
-          .update({ is_inactive: true }),
-        { actorUserId: user.user_id });
-
-      // Deactivate all users associated with these contacts
-      await db.table('users')
-        .whereIn('contact_id', contactIds)
-        .andWhere({ user_type: 'client' })
-        .update({ is_inactive: true });
-
-      return { contactsDeactivated: contactIds.length };
-    });
+    const changed = await withTransaction(knex, (trx) =>
+      setClientContactsInactiveAs(trx, { tenant, user, clientId, inactive: true })
+    );
 
     revalidatePath(`/msp/clients/${clientId}`);
     revalidatePath(`/msp/contacts`);
 
-    return { success: true, contactsDeactivated: result.contactsDeactivated };
+    return { success: true, contactsDeactivated: changed.length };
   } catch (error) {
     console.error('Error deactivating client contacts:', error);
     const message = await clientActionMessageFrom(error, 'Failed to deactivate client contacts');
@@ -2045,45 +2018,19 @@ export const markClientInactiveWithContacts = withAuth(async (
   try {
     const occurredAt = new Date().toISOString();
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const { setContactsInactive } = await authorizeClientContactLifecycle(trx, { tenant, user, clientId });
       const db = tenantDb(trx, tenant);
-      let contactsDeactivated = 0;
-      let deactivatedContactIds: string[] = [];
-
-      // Before the contact cascade, so a refusal leaves the client's contacts and their users alone.
-      // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
       await assertClientPatchKeepsSeatArrangement(trx, tenant, clientId, { is_inactive: true });
-
-      if (deactivateContacts) {
-        // Get all active contact IDs for this client
-        const activeContacts = await db.table('contacts')
-          .select('contact_name_id')
-          .where({ client_id: clientId, is_inactive: false });
-
-        const contactIds = activeContacts.map((c: { contact_name_id: string }) => c.contact_name_id);
-
-        if (contactIds.length > 0) {
-          // Deactivate all contacts
-          await db.table('contacts')
-            .where({ client_id: clientId, is_inactive: false })
-            .update({ is_inactive: true });
-
-          // Deactivate all users associated with these contacts
-          await db.table('users')
-            .whereIn('contact_id', contactIds)
-            .andWhere({ user_type: 'client' })
-            .update({ is_inactive: true });
-
-          contactsDeactivated = contactIds.length;
-          deactivatedContactIds = contactIds;
-        }
-      }
+      const changed = deactivateContacts
+        ? await setContactsInactive({ inactive: true })
+        : [];
 
       // Mark the client as inactive
       await db.table('clients')
         .where({ client_id: clientId })
         .update({ is_inactive: true, updated_at: occurredAt });
 
-      return { contactsDeactivated, deactivatedContactIds };
+      return { contactsDeactivated: changed.length };
     });
 
     revalidatePath(`/msp/clients/${clientId}`);
@@ -2099,21 +2046,6 @@ export const markClientInactiveWithContacts = withAuth(async (
       ctx: { tenantId: tenant, occurredAt, actor: maybeUserActor(user) },
       idempotencyKey: `client_archived:${clientId}:${occurredAt}`,
     });
-
-    // Each contact the cascade deactivated is a real contact.deactivated.
-    for (const contactId of result.deactivatedContactIds) {
-      await publishWorkflowEvent({
-        eventType: 'CONTACT_ARCHIVED',
-        payload: buildContactArchivedPayload({
-          contactId,
-          clientId,
-          archivedByUserId: user.user_id,
-          archivedAt: occurredAt,
-        }),
-        ctx: { tenantId: tenant, occurredAt, actor: maybeUserActor(user) },
-        idempotencyKey: `contact_archived:${contactId}:${occurredAt}`,
-      });
-    }
 
     return { success: true, contactsDeactivated: result.contactsDeactivated };
   } catch (error) {
@@ -2147,21 +2079,16 @@ export const markClientActiveWithContacts = withAuth(async (
   try {
     const occurredAt = new Date().toISOString();
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const { client: existing, setContactsInactive } = await authorizeClientContactLifecycle(trx, { tenant, user, clientId });
       const db = tenantDb(trx, tenant);
       let contactsReactivated = 0;
-
-      // Read the prior state so client.updated[is_inactive] is only emitted on a real inactive -> active flip.
-      const existing = await db.table('clients')
-        .select('is_inactive')
-        .where({ client_id: clientId })
-        .first();
 
       // Mark the client as active first
       await db.table('clients')
         .where({ client_id: clientId })
         .update({ is_inactive: false, updated_at: occurredAt });
 
-      if (existing && existing.is_inactive) {
+      if (existing.is_inactive) {
         const updatedPayload = buildClientUpdatedPayload({
           clientId,
           before: { is_inactive: true } as any,
@@ -2180,29 +2107,7 @@ export const markClientActiveWithContacts = withAuth(async (
       }
 
       if (reactivateContacts) {
-        // Get all inactive contact IDs for this client
-        const inactiveContacts = await db.table('contacts')
-          .select('contact_name_id')
-          .where({ client_id: clientId, is_inactive: true });
-
-        const contactIds = inactiveContacts.map((c: { contact_name_id: string }) => c.contact_name_id);
-
-        if (contactIds.length > 0) {
-          // Reactivate all contacts (contact.updated with is_inactive per contact)
-          await trackContactUpdates(trx, tenant, contactIds, ['is_inactive'], () =>
-            db.table('contacts')
-              .where({ client_id: clientId, is_inactive: true })
-              .update({ is_inactive: false }),
-            { actorUserId: user.user_id });
-
-          // Reactivate all users associated with these contacts
-          await db.table('users')
-            .whereIn('contact_id', contactIds)
-            .andWhere({ user_type: 'client' })
-            .update({ is_inactive: false });
-
-          contactsReactivated = contactIds.length;
-        }
+        contactsReactivated = (await setContactsInactive({ inactive: false })).length;
       }
 
       return { contactsReactivated };
@@ -2234,40 +2139,14 @@ export const reactivateClientContacts = withAuth(async (
   const { knex } = await createTenantKnex();
 
   try {
-    const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const db = tenantDb(trx, tenant);
-
-      // Get all inactive contact IDs for this client
-      const inactiveContacts = await db.table('contacts')
-        .select('contact_name_id')
-        .where({ client_id: clientId, is_inactive: true });
-
-      const contactIds = inactiveContacts.map((c: { contact_name_id: string }) => c.contact_name_id);
-
-      if (contactIds.length === 0) {
-        return { contactsReactivated: 0 };
-      }
-
-      // Reactivate all contacts (contact.updated with is_inactive per contact)
-      await trackContactUpdates(trx, tenant, contactIds, ['is_inactive'], () =>
-        db.table('contacts')
-          .where({ client_id: clientId, is_inactive: true })
-          .update({ is_inactive: false }),
-        { actorUserId: user.user_id });
-
-      // Reactivate all users associated with these contacts
-      await db.table('users')
-        .whereIn('contact_id', contactIds)
-        .andWhere({ user_type: 'client' })
-        .update({ is_inactive: false });
-
-      return { contactsReactivated: contactIds.length };
-    });
+    const changed = await withTransaction(knex, (trx) =>
+      setClientContactsInactiveAs(trx, { tenant, user, clientId, inactive: false })
+    );
 
     revalidatePath(`/msp/clients/${clientId}`);
     revalidatePath(`/msp/contacts`);
 
-    return { success: true, contactsReactivated: result.contactsReactivated };
+    return { success: true, contactsReactivated: changed.length };
   } catch (error) {
     console.error('Error reactivating client contacts:', error);
     const message = await clientActionMessageFrom(error, 'Failed to reactivate client contacts');

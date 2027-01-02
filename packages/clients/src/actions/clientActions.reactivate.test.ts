@@ -4,15 +4,26 @@ import { markClientActiveWithContacts } from './clientActions';
 
 const registerAfterCommitMock = vi.hoisted(() => vi.fn());
 const publishWorkflowEventMock = vi.hoisted(() => vi.fn(async () => undefined));
-const trackContactUpdatesMock = vi.hoisted(() =>
-  vi.fn(async (_trx: unknown, _tenant: string, _ids: string[], _keys: string[], run: () => Promise<unknown>) => run()));
+const queueContactUpdatedMock = vi.hoisted(() => vi.fn());
 const withTransactionMock = vi.hoisted(() => vi.fn());
 const hasPermissionAsyncMock = vi.hoisted(() => vi.fn());
 
 type ServerAction = (...args: unknown[]) => unknown;
 
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) => {
+  const actual = await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>();
+  return {
+    ...actual,
+    authorizeRecordMutation: async (_trx: unknown, input: { resourceType: 'client' | 'contact'; recordId: string }) => {
+      if (input.resourceType === 'contact') return { client_id: 'client-1', contact_name_id: input.recordId, is_inactive: true };
+      if (!fake.clientRow) throw new actual.RecordMutationNotFoundError('client');
+      return { ...fake.clientRow, client_id: input.recordId };
+    },
+  };
+});
 vi.mock('@alga-psa/auth', () => ({
   preCheckDeletion: vi.fn(),
+  localizeActionError: async (error: unknown) => error,
   withAuth: (fn: ServerAction) => (...args: unknown[]) =>
     fn({ user_id: 'user-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
   withOptionalAuth: (fn: ServerAction) => (...args: unknown[]) =>
@@ -33,7 +44,7 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 vi.mock('@alga-psa/shared/lib/contacts/contactEvents', () => ({
-  trackContactUpdates: trackContactUpdatesMock,
+  queueContactUpdated: queueContactUpdatedMock,
 }));
 
 vi.mock('../lib/authHelpers', () => ({
@@ -90,6 +101,7 @@ let fake: Fake;
 function table(name: string): any {
   const chain: any = {
     select: () => chain,
+    orderBy: () => chain,
     where: () => chain,
     whereIn: () => chain,
     andWhere: () => chain,
@@ -157,8 +169,15 @@ describe('markClientActiveWithContacts', () => {
     const result = await markClientActiveWithContacts('client-1', true);
 
     expect(result).toEqual({ success: true, contactsReactivated: 2 });
-    expect(trackContactUpdatesMock).toHaveBeenCalledTimes(1);
-    expect(trackContactUpdatesMock.mock.calls[0].slice(1, 4)).toEqual(['tenant-1', ['c1', 'c2'], ['is_inactive']]);
+    expect(queueContactUpdatedMock).toHaveBeenCalledTimes(2);
+    for (const id of ['c1', 'c2']) {
+      expect(queueContactUpdatedMock).toHaveBeenCalledWith(
+        expect.any(Function), 'tenant-1',
+        expect.objectContaining({ contact_name_id: id, is_inactive: true }),
+        expect.objectContaining({ contact_name_id: id, is_inactive: false }),
+        ['is_inactive'], { actorUserId: 'user-1' },
+      );
+    }
     expect(fake.writes.filter((w) => w.table === 'contacts').map((w) => w.data)).toEqual([{ is_inactive: false }]);
     expect(fake.writes.filter((w) => w.table === 'users').map((w) => w.data)).toEqual([{ is_inactive: false }]);
     expect(clientUpdatedCalls()).toHaveLength(1);
@@ -168,6 +187,6 @@ describe('markClientActiveWithContacts', () => {
     fake.inactiveContacts = [{ contact_name_id: 'c1' }];
     const result = await markClientActiveWithContacts('client-1', false);
     expect(result.contactsReactivated).toBe(0);
-    expect(trackContactUpdatesMock).not.toHaveBeenCalled();
+    expect(queueContactUpdatedMock).not.toHaveBeenCalled();
   });
 });

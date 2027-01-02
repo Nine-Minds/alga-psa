@@ -3,6 +3,7 @@
  * Handles all time entry-related database operations for the REST API
  */
 
+import { unparseCSV } from '@alga-psa/core/csvParser';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { delegateRest } from '@alga-psa/scheduling/lib/timeSource';
 import { assertHumanWorkAssignee, assertHumanWorkOwner, timeEntryWorkItem } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
@@ -1059,26 +1060,19 @@ export class TimeEntryService extends BaseService<any> {
         'Approval Status'
       ];
       
-      const rows = data.map(entry => [
-        new Date(entry.start_time).toLocaleDateString(),
-        entry.user_name,
-        entry.work_item_title || 'N/A',
-        entry.service_name || 'N/A',
-        new Date(entry.start_time).toLocaleTimeString(),
-        new Date(entry.end_time).toLocaleTimeString(),
-        entry.duration_hours,
-        entry.is_billable ? 'Yes' : 'No',
-        entry.notes || '',
-        entry.approval_status
-      ]);
-      
-      // Create CSV string
-      const csvContent = [
-        headers.join(','),
-        ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-      ].join('\n');
-      
-      return csvContent;
+      const rows = data.map(entry => ({
+        Date: new Date(entry.start_time).toLocaleDateString(),
+        User: entry.user_name,
+        'Work Item': entry.work_item_title || 'N/A',
+        Service: entry.service_name || 'N/A',
+        'Start Time': new Date(entry.start_time).toLocaleTimeString(),
+        'End Time': new Date(entry.end_time).toLocaleTimeString(),
+        'Duration (Hours)': entry.duration_hours,
+        Billable: entry.is_billable ? 'Yes' : 'No',
+        Notes: entry.notes,
+        'Approval Status': entry.approval_status,
+      }));
+      return unparseCSV(rows, headers);
     } else {
       // Return JSON format
       return data;

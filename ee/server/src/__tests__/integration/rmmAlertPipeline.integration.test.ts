@@ -401,6 +401,22 @@ describe('processRmmAlertEvent (DB integration)', { shuffle: false }, () => {
     expect(noContactRow.contact_name_id).toBeNull();
   });
 
+  it('leaves off a mapping default contact of another client and records it on the direct ticket', async () => {
+    const ticket = await db.transaction((trx) =>
+      createTicketForAlert(trx, {
+        event: event({ externalAlertId: 'direct-foreign-contact', externalDeviceId: undefined }),
+        actions: { createTicket: true, boardId } as RmmAlertRuleActions,
+        clientId: noContactClientId,
+        mappingDefaultContactId,
+      }),
+    );
+    expect((await tenantTable('tickets').where({ ticket_id: ticket.ticket_id }).first()).contact_name_id).toBeNull();
+    const traces = await tenantTable('ticket_audit_logs')
+      .where({ ticket_id: ticket.ticket_id, event_type: 'TICKET_REQUESTER_DROPPED' });
+    expect(traces).toHaveLength(1);
+    expect(traces[0].details).toMatchObject({ contact_id: mappingDefaultContactId });
+  });
+
   it('creates a routed ticket for a triggered alert (rules, asset, templates, provenance)', async () => {
     const result = await processRmmAlertEvent({ knex: db }, event({ externalAlertId: firstExternalId }));
 

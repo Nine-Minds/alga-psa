@@ -186,6 +186,24 @@ describe('ticket contact group (migrated database)', () => {
       ]);
     });
 
+    it('returns the action error for another client’s requester and writes no ticket change', async () => {
+      const refused = { actionError: expect.any(String), messageKey: 'features/tickets:errors.action.contactClientMismatch' };
+      const outsider = await insertContact(fx.globex, 'Gus Globex');
+      const count = async () => Number((await table('tickets').count('* as n').first() as any).n);
+
+      const before = await count();
+      expect(await addTicket(ticketForm({ contact_name_id: outsider }))).toMatchObject(refused);
+      expect(await count()).toBe(before);
+
+      const ticketId = await addSharedTicket();
+      const unchanged = await stored(ticketId);
+      for (const write of [updateTicketWithCache, updateTicket]) {
+        expect(await write(ticketId, { contact_name_id: outsider, title: 'Changed' })).toMatchObject(refused);
+      }
+      expect(await stored(ticketId)).toEqual(unchanged);
+      expect((await table('tickets').where({ ticket_id: ticketId }).first('title')).title).toBe('Shared ticket');
+    });
+
     it.each([['updateTicketWithCache', updateTicketWithCache], ['updateTicket', updateTicket]] as const)(
       '%s drops the group when the ticket moves to another client, and accepts one of the new client in the same write',
       async (_name, update) => {

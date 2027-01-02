@@ -28,7 +28,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/auth')>(),
   withAuth: (fn: (...args: any[]) => unknown) => (...args: unknown[]) =>
-    fn({ user_type: 'internal' }, { tenant: getTenantContext() }, ...args),
+    fn({ user_id: '00000000-0000-4000-8000-000000000001', user_type: 'internal' }, { tenant: getTenantContext() }, ...args),
   hasPermission: async () => true,
   checkPortalInvitationLimit: async () => ({ success: true }),
 }));

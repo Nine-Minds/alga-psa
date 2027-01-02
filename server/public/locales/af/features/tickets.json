@@ -1892,7 +1892,8 @@
       "teamLeadNotFound": "Die gekose span het geen spanleier nie. Kies ’n ander span of wys eers ’n spanleier aan.",
       "commentNotFound": "Die opmerking is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
       "boardNotFound": "Die bord is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
-      "boardInactive": "Die bestemmingsbord is onaktief. Kies ’n aktiewe bord."
+      "boardInactive": "Die bestemmingsbord is onaktief. Kies ’n aktiewe bord.",
+      "contactClientMismatch": "Die gekose kontak behoort nie aan die kaartjie se kliënt nie"
     },
     "bundle": {
       "ambiguousNumber": "Meer as een ondersteuningskaartjie het hierdie nommer. Kies ’n ondersteuningskaartjie uit die voorstelle.",
@@ -3562,6 +3563,7 @@
     "events": {
       "created": "{{actor}} het die ondersteuningskaartjie geskep.",
       "boardFieldAdjusted": "{{actor}} het hierdie ondersteuningskaartjie met die bord se eie waardes gestoor.",
+      "requesterDropped": "{{actor}} het ’n versoeker weggelaat wat aan ’n ander kliënt behoort",
       "createdFromTemplateNamed": "{{actor}} het hierdie ondersteuningskaartjie uit die sjabloon “{{templateName}}” geskep.",
       "createdFromTemplate": "{{actor}} het hierdie ondersteuningskaartjie uit ’n sjabloon geskep.",
       "duplicatedFromNumber": "{{actor}} het hierdie ondersteuningskaartjie as ’n duplikaat van #{{ticketNumber}} geskep.",
@@ -3652,6 +3654,7 @@
         "inboundEmail": "Inkomende e-pos",
         "createdFromTemplate": "Uit sjabloon geskep",
         "boardFieldAdjusted": "Bordwaardes toegepas",
+        "requesterDropped": "Versoeker weggelaat",
         "duplicatedFrom": "Gedupliseer vanaf",
         "duplicatedTo": "Gedupliseer na",
         "bundleReopened": "Bundel heropen",

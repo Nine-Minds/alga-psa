@@ -840,6 +840,8 @@
     "noPhoneNumber": "Inget telefonnummer",
     "contactSince": "Kontakt sedan {{date}}",
     "lastTouch": "Senaste kontakt",
+    "surveyRating_one": "Enkätbetyg {{rating}} ({{responseCount}} svar)",
+    "surveyRating_other": "Enkätbetyg {{rating}} ({{responseCount}} svar)",
     "editContact": "Redigera kontakt",
     "openFullPage": "Öppna hela sidan",
     "viewAll": "Visa alla",

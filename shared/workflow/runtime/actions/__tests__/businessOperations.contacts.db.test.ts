@@ -1198,6 +1198,11 @@ describe('contact workflow runtime DB-backed action handlers', () => {
 
     await invokeAction('contacts.add_tag', { contact_id: contactId, tags: ['audit-tag'] });
 
+    const unreferencedId = (await invokeAction('contacts.create', {
+      full_name: 'Unreferenced Contact',
+      email: 'unreferenced.contact@example.com',
+    })).contact.contact_name_id as string;
+
     const ticket = await createTicket(db, {
       tenantId: runtimeState.tenantId,
       actorUserId: runtimeState.actorUserId,
@@ -1216,8 +1221,16 @@ describe('contact workflow runtime DB-backed action handlers', () => {
       title: 'Audit interaction',
     });
 
-    await invokeAction('contacts.move_to_client', {
+    // The contact is now a ticket's requester, so the move rule refuses and nothing changes.
+    await expect(invokeAction('contacts.move_to_client', {
       contact_id: contactId,
+      target_client_id: clientB,
+      expected_current_client_id: clientA,
+    })).rejects.toThrow(/still referenced by client records/);
+    await expect(invokeAction('contacts.add_to_client', { contact_id: unreferencedId, client_id: clientA }))
+      .resolves.toMatchObject({ current_client_id: clientA });
+    await invokeAction('contacts.move_to_client', {
+      contact_id: unreferencedId,
       target_client_id: clientB,
       expected_current_client_id: clientA,
     });

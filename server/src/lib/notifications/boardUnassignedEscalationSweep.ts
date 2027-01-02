@@ -283,8 +283,13 @@ async function loadOpenUnassignedCandidateTickets(
   scopedDb.tenantJoin(query, 'categories as cat', 't.category_id', 'cat.category_id', { type: 'left' });
   scopedDb.tenantJoin(query, 'categories as subcat', 't.subcategory_id', 'subcat.category_id', { type: 'left' });
   scopedDb.tenantJoin(query, 'clients as c', 't.client_id', 'c.client_id', { type: 'left' });
-  scopedDb.tenantJoin(query, 'contacts as co', 't.contact_name_id', 'co.contact_name_id', { type: 'left' });
-  scopedDb.tenantJoin(query, 'contact_phone_numbers as cpn_default', 't.contact_name_id', 'cpn_default.contact_name_id', {
+  scopedDb.tenantJoin(query, 'contacts as co', 't.contact_name_id', 'co.contact_name_id', {
+    type: 'left',
+    on(join) {
+      join.andOn('t.client_id', '=', 'co.client_id');
+    },
+  });
+  scopedDb.tenantJoin(query, 'contact_phone_numbers as cpn_default', 'co.contact_name_id', 'cpn_default.contact_name_id', {
     type: 'left',
     on(join) {
       join.andOn('cpn_default.is_default', '=', db.raw('true'));

@@ -6,7 +6,6 @@ const state = vi.hoisted(() => ({
 }));
 const hasPermission = vi.hoisted(() => vi.fn());
 const createTenantKnex = vi.hoisted(() => vi.fn(async () => ({ knex: {} })));
-const scopePermits = vi.hoisted(() => vi.fn());
 const assertAssignableInvoiceTemplate = vi.hoisted(() => vi.fn());
 const writers = vi.hoisted(() => ({
   createService: vi.fn(),
@@ -20,6 +19,11 @@ const writers = vi.hoisted(() => ({
   updateClientTaxExemptStatus: vi.fn(),
 }));
 
+// The record gate and the billing lock need a real transaction; the scope rules are covered on PostgreSQL.
+const authorizeRecordMutation = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', () => ({ authorizeRecordMutation }));
+vi.mock('@alga-psa/shared/billingClients/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
+
 vi.mock('@alga-psa/auth', () => {
   const wrap = (action: (...args: any[]) => unknown) => (...args: unknown[]) =>
     action(state.user, { tenant: 'tenant-1' }, ...args);
@@ -28,9 +32,6 @@ vi.mock('@alga-psa/auth', () => {
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission }));
 vi.mock('@alga-psa/auth/lib/commercialAccess', () => ({ assertCommercialReadPermission: vi.fn() }));
 vi.mock('@alga-psa/auth/lib/catalogCostPolicy', () => ({ catalogCostPolicyForUser: vi.fn() }));
-vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
-  createClientScopeContext: async () => ({ permits: scopePermits }),
-}));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex,
   withTransaction: (_knex: unknown, callback: (trx: unknown) => unknown) => callback('trx'),
@@ -99,6 +100,9 @@ const cases: Case[] = [
   },
 ];
 
+/** The actions that write the clients row, so also need update on that client. */
+const clientScoped = ['setClientTemplateAsync', 'updateClientBillingScheduleAsync', 'updateClientTaxExemptStatusAsync'];
+
 const call = (testCase: Case) =>
   (actions[testCase.name] as unknown as (...args: unknown[]) => Promise<unknown>)(...testCase.args);
 
@@ -109,7 +113,6 @@ describe('billing helper write permissions', () => {
     state.productCode = 'psa';
     for (const writer of Object.values(writers)) writer.mockResolvedValue(saved);
     writers.setClientTemplate.mockResolvedValue(undefined);
-    scopePermits.mockResolvedValue(true);
     assertAssignableInvoiceTemplate.mockResolvedValue(undefined);
   });
 
@@ -124,6 +127,7 @@ describe('billing helper write permissions', () => {
     });
 
     expect(writers[testCase.writer]).not.toHaveBeenCalled();
+    expect(authorizeRecordMutation).not.toHaveBeenCalled();
     if (testCase.name === 'createDefaultTaxSettingsAsync') {
       // This action reads the tenant's product first, so it checks inside the
       // transaction and must reuse that connection.
@@ -145,6 +149,13 @@ describe('billing helper write permissions', () => {
     const passed = writers[testCase.writer].mock.calls[0];
     expect(passed[1]).toBe('tenant-1');
     expect(passed.slice(2, 2 + testCase.args.length)).toEqual(testCase.args);
+    if (clientScoped.includes(testCase.name as string)) {
+      expect(authorizeRecordMutation).toHaveBeenCalledWith('trx', {
+        tenant: 'tenant-1', user: state.user, resourceType: 'client', action: 'update', recordId: 'client-1',
+      });
+    } else {
+      expect(authorizeRecordMutation).not.toHaveBeenCalled();
+    }
   });
 
   it.each(cases.filter((testCase) => testCase.mspOnly))('$name refuses a client user', async (testCase) => {
@@ -159,11 +170,10 @@ describe('billing helper write permissions', () => {
   it('setClientTemplateAsync writes nothing for a client or layout it cannot use', async () => {
     hasPermission.mockResolvedValue(true);
 
-    scopePermits.mockResolvedValue(false);
+    authorizeRecordMutation.mockRejectedValueOnce(new Error('Client not found'));
     await expect(actions.setClientTemplateAsync('client-1', 'template-1')).rejects.toThrow('Client not found');
-    expect(scopePermits).toHaveBeenCalledWith('client', 'client-1');
+    expect(assertAssignableInvoiceTemplate).not.toHaveBeenCalled();
 
-    scopePermits.mockResolvedValue(true);
     assertAssignableInvoiceTemplate.mockRejectedValue(new Error('unusable layout'));
     await expect(actions.setClientTemplateAsync('client-1', 'template-1')).rejects.toThrow('unusable layout');
 

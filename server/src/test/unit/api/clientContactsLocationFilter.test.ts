@@ -14,6 +14,7 @@ const LOCATION = '44444444-4444-4444-4444-444444444444';
 
 const state = vi.hoisted(() => ({
   client: null as Record<string, unknown> | null,
+  contactRead: true,
   listCalls: [] as Array<Record<string, unknown>>,
 }));
 
@@ -35,7 +36,7 @@ vi.mock('@/lib/db', () => ({
 
 vi.mock('@/lib/db/db', () => ({ getConnection: vi.fn(async () => ({})) }));
 
-vi.mock('@/lib/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@/lib/auth/rbac', () => ({ hasPermission: vi.fn(async (_user, resource) => resource !== 'contact' || state.contactRead) }));
 
 vi.mock('@/lib/api/rateLimit/enforce', () => ({
   enforceApiRateLimit: vi.fn(async () => null),
@@ -73,6 +74,19 @@ describe('GET /api/v1/clients/{id}/contacts filters', () => {
   beforeEach(() => {
     state.client = { client_id: CLIENT };
     state.listCalls = [];
+    state.contactRead = true;
+  });
+
+  it('T019 requires contact:read before listing contacts', async () => {
+    state.contactRead = false;
+    expect((await GET(request())).status).toBe(403);
+    expect(state.listCalls).toEqual([]);
+  });
+
+  it('T019 conceals a parent missing from the scoped client lookup', async () => {
+    state.client = null;
+    expect((await GET(request())).status).toBe(404);
+    expect(state.listCalls).toEqual([]);
   });
 
   it('passes location_id and work_arrangement through to the contact list', async () => {

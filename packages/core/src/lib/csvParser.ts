@@ -224,7 +224,6 @@ export function splitCsvRecords(text: string, options: CsvRecordOptions = {}): C
   return { rows, rowNumbers, ...(insideQuotes ? { openQuoteRow } : {}) };
 }
 
-// LEVERAGE: pattern duplicate-code — csvParser exists verbatim at packages/core/src/lib/csvParser.ts and server/src/lib/utils/csvParser.ts; both must be patched in lock-step
 export function unparseCSV(data: any[], fields: string[]): string {
   const escapeField = (field: unknown): string => {
     // Only absent values become blank. `|| ''` would also blank a numeric 0 and a
@@ -245,7 +244,7 @@ export function unparseCSV(data: any[], fields: string[]): string {
   };
 
   const rows = [
-    fields.join(','),
+    fields.map(escapeField).join(','),
     ...data.map((row):string =>
       fields.map((field):string=> escapeField(row[field])).join(',')
     )

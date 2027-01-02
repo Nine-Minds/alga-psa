@@ -9,7 +9,7 @@ const source = fs.readFileSync(
 
 describe('entity image service tenant facade migration contract', () => {
   it('uses tenantDb for tenant-owned document image roots', () => {
-    expect(source).toContain("import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';");
+    expect(source).toContain("import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';");
     expect(source).toContain("tenantScopedTable(trx, 'document_folders', tenant)");
     expect(source).toContain("tenantScopedTable(knexOrTrx, 'document_types', tenant)");
     expect(source).toContain("tenantScopedTable(knex, 'documents', tenant)");

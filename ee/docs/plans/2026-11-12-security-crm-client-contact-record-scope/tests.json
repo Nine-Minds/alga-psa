@@ -1,0 +1,325 @@
+[
+  {
+    "id": "T001",
+    "description": "DB integration (real Postgres, closed single-client bundle assigned to user): updateClient and deleteClient called with an out-of-scope client UUID return not-found/denied, the row is unchanged and still present; the same call for an in-scope client succeeds. Fails without the shared mutation gate.",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F002",
+      "F014"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "DB integration: a tenant with no published bundle assignment (fast path) still lets a coarse-permission user update/delete any client, and the mutation authorizer issues only the single tenant probe (no regression for unscoped tenants).",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F002",
+      "F014"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB integration: createClient by a scope-restricted internal user is refused by authorizeRecordCreate; allowed for an unrestricted user; client-portal own-client update path is unchanged.",
+    "implemented": true,
+    "featureIds": [
+      "F018",
+      "F001",
+      "F002"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "DB integration: logo upload/recrop/delete, deactivateClientContacts, markClientInactiveWithContacts, markClientActiveWithContacts, reactivateClientContacts updateContactsForClient and client location mutations (see T025) on an out-of-scope client change nothing and report denied; in-scope calls still work.",
+    "implemented": true,
+    "featureIds": [
+      "F019",
+      "F002"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Contract test (inventory): every exported mutation action in packages/clients/src/actions that takes a client or contact id calls the shared gate or is on an explicit, justified exception list; adding an ungated mutation fails the test. clientLocationActions and clientMergeActions mutations must be on the gated list: the test fails if any of them appears on the exception list. The inventory also covers importClientsFromCSV.",
+    "implemented": true,
+    "featureIds": [
+      "F020",
+      "F019",
+      "F014"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "DB integration: getClientPulse for an out-of-scope client returns not-found and executes no child-section query (no contacts, locations, notes, billing, ticket data in the result); in-scope client returns the full pulse.",
+    "implemented": true,
+    "featureIds": [
+      "F003"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "DB integration: deleteContact with an out-of-scope contact UUID returns NOT_FOUND, leaves the contact, phones, emails, comments and invitations intact; in-scope delete still cascades correctly.",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F015"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "DB integration: updateContact on an out-of-scope contact is refused with no row change; moving an in-scope contact to an out-of-scope destination client is refused; moving to an in-scope client succeeds. Same cases for REST PUT /api/v1/contacts/{id}. REST resubmission of the current client ID in upper case is not a move.",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F015",
+      "F016"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "DB integration: getContactStats for an out-of-scope contact is not-found and leaks no interaction title/date or survey stats; a contact-only role (no ticket:read) receives no ticket aggregates, while a role with ticket:read still sees them.",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F021"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "REST integration (API key bound to a selected-client bundle): GET /api/v1/clients returns only in-scope clients and total equals the in-scope count; detail of an out-of-scope id is 404. Confirms F007 is fixed on main or closes it with evidence. Regression guard: expected to pass on main; the failing-without-the-fix check is T027.",
+    "implemented": true,
+    "featureIds": [
+      "F007",
+      "F017"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "REST integration (API key bound to a selected-client bundle): GET /api/v1/contacts list/search/export/stats return only in-scope contacts (including email, phone, location data) and a total narrowed to the same client scope; detail of an out-of-scope id is 404. Confirms F008 is fixed on main or closes it with evidence. Regression guard: expected to pass on main; the failing-without-the-fix check is T027.",
+    "implemented": true,
+    "featureIds": [
+      "F008",
+      "F016"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "REST integration: ClientService create/update/delete and location/merge/billing-profile writes by a restricted API key are refused for out-of-scope clients, and ClientService.create refuses a client outside scope.",
+    "implemented": true,
+    "featureIds": [
+      "F017"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "REST integration: PUT /api/v1/contacts/{id} with is_inactive=true sets all linked client users inactive in the same transaction, and a previously issued portal session / client-document file request for that user is rejected immediately; the web-action and bulk client-deactivation paths behave identically. In PostgreSQL, both bulk entry points deactivate contacts with a NULL lifecycle flag and their linked portal users. Explicit reactivation selects only inactive contacts.",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F023",
+      "F015"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Unit: the portal contact-visibility resolver returns no access for a user whose contact is inactive, even if users.is_inactive was not updated.",
+    "implemented": true,
+    "featureIds": [
+      "F023"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "REST integration: contact CSV export of contacts whose full name, email, role, client name and location names begin with =, +, -, @, tab or CR emits each cell as inert text (leading apostrophe) and still RFC 4180 quotes commas/quotes/newlines; header and column order unchanged.",
+    "implemented": true,
+    "featureIds": [
+      "F010",
+      "F011",
+      "F022"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "DB integration: ContactModel.updateContact moving a contact that is referenced by tickets of its old client is rejected (or the references are transactionally detached per the chosen rule) and no old-client ticket remains linked to the contact after the move; contacts with no client-owned references still move. Ticket references only; non-ticket referencing tables are covered table by table in T029.",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F026"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "DB integration (migrated schema): inserting or updating a ticket whose contact belongs to a different client violates the new composite relationship; the migration repairs pre-existing mismatched rows and is re-runnable.",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F024"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Notification test: on TICKET_UPDATED for a ticket whose contact_name_id points to a contact of a different client, the email subscriber resolves no contact recipient and sends no client-facing email with ticket content; a matching contact still receives it. This is the TICKET_UPDATED path only; the other recipient-selection sites are covered in T030.",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F025"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "REST integration: GET /api/v1/clients/{id}/contacts returns 403 for a principal with client:read but without contact:read, 200 with contacts when it has both; an out-of-scope client id is 404.",
+    "implemented": true,
+    "featureIds": [
+      "F013"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "Unit (kernel/helper): the shared mutation authorizer fails closed when subject or rule resolution throws, conceals a denied record as not found, honors the read prerequisite, and carries apiKeyId into the subject so a user-bound restricted key is narrower than its owner.",
+    "implemented": true,
+    "featureIds": [
+      "F014",
+      "F015",
+      "F017"
+    ]
+  },
+  {
+    "id": "T021",
+    "description": "REST integration (API key bound to a selected-client bundle): DELETE /api/v1/contacts/{id} on an out-of-scope contact returns 404 and the contact, phones, emails and invitations are intact; the same DELETE for an in-scope contact succeeds; unrestricted key unaffected.",
+    "implemented": true,
+    "featureIds": [
+      "F016",
+      "F004",
+      "F008",
+      "F015"
+    ]
+  },
+  {
+    "id": "T022",
+    "description": "DB integration (transaction binding): (a) the shared authorizer, called with a transaction handle, takes a tenant-scoped row lock (FOR UPDATE) on that handle, and a second transaction that tries to move/re-scope the same client or contact blocks until the first commits (or the decision is made against the post-commit row), so a check-then-write race cannot delete or update an out-of-scope record; (b) deleteClient, deleteContact/deleteEntityWithValidation and REST ContactService.update/delete perform the lookup, authorization and write on a single transaction (spy shows one transaction, no pre-delete lookup on a separate connection).",
+    "implemented": true,
+    "featureIds": [
+      "F014",
+      "F001",
+      "F004",
+      "F016"
+    ]
+  },
+  {
+    "id": "T023",
+    "description": "REST + action integration: POST /api/v1/contacts and the createContact action with a client_id outside the restricted principal's scope are refused and create no row; creation under an in-scope client and by an unrestricted principal still succeeds.",
+    "implemented": true,
+    "featureIds": [
+      "F027"
+    ]
+  },
+  {
+    "id": "T024",
+    "description": "Unit/component: getContactStats keeps a stable payload shape when the caller lacks ticket:read (ticket section empty/flagged, interactions and survey fields unchanged), and the contact bento UI consumers render without error or layout crash for the empty/omitted ticket section.",
+    "implemented": true,
+    "featureIds": [
+      "F021",
+      "F006"
+    ]
+  },
+  {
+    "id": "T025",
+    "description": "DB integration (real Postgres, closed single-client bundle assigned to user): every exported clientLocationActions mutation (create, update, delete, set-default and any other write) called through the server action with an out-of-scope client id (or a location id belonging to an out-of-scope client) is refused as not found/denied and changes no location row; the same calls for an in-scope client succeed; an unscoped tenant is unaffected. Fails without the gate.",
+    "implemented": true,
+    "featureIds": [
+      "F019",
+      "F020",
+      "F002",
+      "F014"
+    ]
+  },
+  {
+    "id": "T026",
+    "description": "REST integration (user-bound restricted key): an API key with no bundle of its own that is bound to a scope-restricted user, and separately a key assigned a selected-client bundle narrower than its owning user, each call GET /api/v1/clients, GET /api/v1/contacts, their count/total, and detail by id. Assert narrowing by the key's apiKeyId independently of the owning user: the key-bound-to-restricted-user sees only the user's in-scope records, the narrower-bundle key sees only its bundle's records (fewer than the unrestricted owner would see), an out-of-scope detail is 404, and total equals the narrowed count. Regression guard (passes on main).",
+    "implemented": true,
+    "featureIds": [
+      "F007",
+      "F008",
+      "F014",
+      "F017"
+    ]
+  },
+  {
+    "id": "T027",
+    "description": "Mutation-style guard for the REST list seam: with SQL capture on ClientService.list and ContactService.list (and contact hydration, detail, search), assert the narrowing predicate from createClientScopeContext/subjectFromServiceContext is present on both the data query and the count query for a restricted principal, and absent only on the unscoped fast path. Assert that each contact hydration query has a contact ID predicate with only authorized ID bindings. Confirm that stubbing out root narrowing and removing a hydration predicate each fail the guard. Record both results in SCRATCHPAD.md. Closes the 'fails without the fix' requirement for F007/F008, which already pass on main.",
+    "implemented": true,
+    "featureIds": [
+      "F007",
+      "F008"
+    ]
+  },
+  {
+    "id": "T028",
+    "description": "DB integration: the background CSV importer (createClientRowImporter) acting for a scope-restricted internal user creates no client outside the user's scope (each out-of-scope candidate row is rejected with a per-row error and no row written; in-scope rows still import), and clientMergeActions merge with an out-of-scope source or target client is refused with both clients unchanged; an unrestricted user is unaffected. Fails without the gate.",
+    "implemented": true,
+    "featureIds": [
+      "F018",
+      "F020",
+      "F014"
+    ]
+  },
+  {
+    "id": "T029",
+    "description": "DB integration, table-driven (one case per referencing table): ContactModel.updateContact moving a contact that is referenced by an interaction, a project/task contact reference, a contract or billing-profile contact, an asset, or a document of its old client is rejected (or the reference is transactionally detached, per the single documented rule) and no old-client record remains linked to the moved contact; a contact with only unowned references still moves. A guard enumerates contact-referencing tables with a client_id owner so a newly added referencing table without a case fails the test.",
+    "implemented": true,
+    "featureIds": [
+      "F026",
+      "F012"
+    ]
+  },
+  {
+    "id": "T030",
+    "description": "Notification test, one case per recipient-selection site in ticketEmailSubscriber.ts (~316, ~364, ~1336, ~1677, ~2245, ~2598, ~3028, ~3686, covering each ticket event handler that resolves a contact from a ticket): a ticket whose contact_name_id points to a contact of a different client resolves no contact recipient and sends no client-facing email; a matching contact still receives it. Plus a static inventory check that fails if any contact-by-ticket join in the notification code lacks the client_id equality. The auto-close warning is in the inventory with its own predicate-removal control; a stale payload contact and a missing ticket send the requester nothing.",
+    "implemented": true,
+    "featureIds": [
+      "F025",
+      "F012"
+    ]
+  },
+  {
+    "id": "T031",
+    "description": "DB integration: a user who may read clients a and b but update only a calls every contact group write (setContactGroupsForContact, group create/update/delete, add/remove member). Writes on b and hidden c are not-found and the group rows are unchanged; writes on a succeed. The same denials and admissions hold for every ContactGroupService write.",
+    "implemented": true,
+    "featureIds": [
+      "F028",
+      "F014"
+    ]
+  },
+  {
+    "id": "T032",
+    "description": "DB integration: a requester from another client on inbound email, recurring generation, the tickets.create workflow action, RMM and Huntress direct inserts, and an unattended update leaves the ticket committed with no foreign requester and one TICKET_REQUESTER_DROPPED entry; waiting callers (funnel, MSP update, from-asset REST) are refused; the CSV import clears a clientless contact with a warning.",
+    "implemented": true,
+    "featureIds": [
+      "F029"
+    ]
+  },
+  {
+    "id": "T033",
+    "description": "REST integration: upper-case and lower-case forms of the same IDs give the same result for contact create, billing-profile contact writes and client merge preview and execution with source contacts, for an unscoped and a scoped key.",
+    "implemented": true,
+    "featureIds": [
+      "F030"
+    ]
+  },
+  {
+    "id": "T034",
+    "description": "A mismatched requester where a person is waiting: addTicket, updateTicket and updateTicketWithCache return the action error and write nothing; the portal create maps it to its own key; the Teams message action refuses a contact with no client; the template API instantiate answers 400.",
+    "implemented": true,
+    "featureIds": [
+      "F029"
+    ]
+  },
+  {
+    "id": "T035",
+    "description": "DB integration: setContactGroupsForContact for a user who may update the contact but not its client returns not found for a new group and for an empty set and changes no membership; with client update allowed it succeeds, locking the client before the contact on the write transaction. A contact moved while the action waits on its first client's lock returns not found and writes nothing.",
+    "implemented": true,
+    "featureIds": [
+      "F028"
+    ]
+  }
+]

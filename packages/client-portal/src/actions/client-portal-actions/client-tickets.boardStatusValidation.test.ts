@@ -332,6 +332,29 @@ describe('client portal board-scoped ticket status validation', () => {
     );
   });
 
+  it('returns an action error when the shared model refuses the requester as another client’s', async () => {
+    const { trx } = createClientPortalTrx({
+      defaultBoard: { board_id: 'board-1', default_assigned_to: null },
+      ticket: null,
+    });
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(trx));
+    // Named like the model's error, not an instance of it: the shared module can be bundled twice.
+    const refusal = Object.assign(new Error('The selected contact does not belong to the ticket client'), {
+      name: 'TicketContactClientMismatchError',
+    });
+    ticketModelCreateTicketWithRetryMock.mockRejectedValue(refusal);
+
+    const { createClientTicket } = await import('./client-tickets');
+    const formData = new FormData();
+    formData.append('title', 'Portal issue');
+    formData.append('description', 'Customer reported an outage');
+    formData.append('priority_id', 'priority-1');
+
+    expect(await createClientTicket(formData)).toMatchObject({
+      messageKey: 'client-portal:errors.tickets.contactClientMismatch',
+    });
+  });
+
   it('T042: updateTicketStatus rejects a status that does not belong to the ticket board', async () => {
     const { trx, ticketUpdates } = createClientPortalTrx({
       ticket: {

@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) => ({
+  ...(await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>()),
+  authorizeRecordMutation: async () => ({ client_id: 'client-1' }),
+}));
+
 const allowedMock = vi.fn();
 let trxImpl: any;
 

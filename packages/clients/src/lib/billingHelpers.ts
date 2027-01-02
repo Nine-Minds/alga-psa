@@ -7,8 +7,9 @@ import type { ResolvedTemplateAmounts } from '@alga-psa/shared/billingClients/te
 import { withAuth, withAuthCheck } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
+import { authorizeRecordMutation } from '@alga-psa/authorization/recordMutationAuthorization';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
-import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import {
   getPrepaidBalanceAlertSettingsDb,
   updatePrepaidBalanceAlertSettingsDb,
@@ -211,6 +212,11 @@ export const updateClientBillingScheduleAsync = withAuth(async (
   // the bare schedule mutation used to leave the ledger stale, which stranded the
   // client in a "repair required" state on the invoicing screen.
   await withTransaction(knex, async (trx: Knex.Transaction) => {
+    // Billing lock before the client row: the cadence change takes the same lock again.
+    await lockTenantBilling(trx, tenant);
+    await authorizeRecordMutation(trx, {
+      tenant, user, resourceType: 'client', action: 'update', recordId: input.clientId,
+    });
     await applyClientCadenceChange(trx, tenant, input);
   });
 
@@ -452,10 +458,9 @@ export const setClientTemplateAsync = withAuth(async (
   const { knex } = await createTenantKnex();
 
   await withTransaction(knex, async (trx: Knex.Transaction) => {
-    const scope = await createClientScopeContext(trx, tenant, user);
-    if (!(await scope.permits('client', clientId))) {
-      throw new Error('Client not found');
-    }
+    await authorizeRecordMutation(trx, {
+      tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+    });
     if (templateId?.trim()) await assertAssignableInvoiceTemplate(trx, tenant, templateId);
     await setClientTemplate(trx, tenant, clientId, templateId);
   });
@@ -537,6 +542,9 @@ export const updateClientTaxExemptStatusAsync = withAuth(async (
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
+    await authorizeRecordMutation(trx, {
+      tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+    });
     return updateClientTaxExemptStatus(trx, tenant, clientId, isTaxExempt, taxExemptionCertificate);
   });
 });

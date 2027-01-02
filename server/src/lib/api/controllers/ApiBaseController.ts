@@ -123,7 +123,11 @@ export abstract class ApiBaseController {
   /**
    * Check permissions
    */
-  protected async checkPermission(req: AuthenticatedApiRequest, action: string): Promise<void> {
+  protected async checkPermission(
+    req: AuthenticatedApiRequest,
+    action: string,
+    resource?: string,
+  ): Promise<void> {
     if (!req.context.user) {
       throw new UnauthorizedError('User context required');
     }
@@ -131,10 +135,10 @@ export abstract class ApiBaseController {
     // Get a connection within the current tenant context
     const knex = await getConnection(req.context.tenant);
     
-    const permissionResource = this.options.permissionResource ?? this.options.resource;
+    const permissionResource = resource ?? this.options.permissionResource ?? this.options.resource;
     const hasAccess = await hasApiContextPermission(req.context, permissionResource, action, knex);
     if (!hasAccess) {
-      throw new ForbiddenError(`Permission denied: Cannot ${action} ${this.options.resource}`);
+      throw new ForbiddenError(`Permission denied: Cannot ${action} ${resource ?? this.options.resource}`);
     }
   }
 
@@ -419,12 +423,13 @@ export abstract class ApiBaseController {
           await this.checkPermission(apiRequest, this.options.permissions?.delete || 'delete');
 
           const id = await this.extractIdFromPath(apiRequest);
-          const resource = await this.service.getById(id, apiRequest.context);
-          
-          if (!resource) {
-            throw new NotFoundError(`${this.options.resource} not found`);
+          if (this.options.checkExistenceBeforeDelete !== false) {
+            const resource = await this.service.getById(id, apiRequest.context);
+            if (!resource) {
+              throw new NotFoundError(`${this.options.resource} not found`);
+            }
           }
-          
+
           await this.service.delete(id, apiRequest.context);
           
           return new NextResponse(null, { status: 204 });

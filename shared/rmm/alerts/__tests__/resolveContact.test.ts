@@ -36,6 +36,7 @@ function makeTrx(state: State) {
         filters.push(criteria);
         return query;
       },
+      forKeyShare: () => query,
       first: async () => {
         const row = state[table].find((candidate) =>
           filters.every((criteria) =>

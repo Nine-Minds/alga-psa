@@ -275,6 +275,8 @@ export async function createTeamsGuestTicket(params: {
   try {
     // contact_group_id: null, as in the client portal: the guest is not told about the client's default contact group.
     const result = await withAdminTransaction(async (trx) => {
+      // Nobody can correct the requester from the bot: a contact who moved since they were
+      // resolved is left off rather than losing the ticket (requesterPolicy 'drop').
       return TicketModel.createTicketWithRetry(
         {
           title,
@@ -298,7 +300,7 @@ export async function createTeamsGuestTicket(params: {
         },
         tenantId,
         trx,
-        {},
+        { requesterPolicy: 'drop' },
         contactSuppressedTicketCreation(
           new WorkflowEventPublisher({ transaction: trx }),
           'Teams guest intake tickets never sent a client-facing new-ticket notification before TICKET_CREATED became mandatory'

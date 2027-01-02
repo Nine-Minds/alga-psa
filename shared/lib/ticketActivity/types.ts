@@ -65,6 +65,8 @@ export const TICKET_ACTIVITY_EVENT = {
    * configured and what was used.
    */
   BOARD_FIELD_ADJUSTED: 'TICKET_BOARD_FIELD_ADJUSTED',
+  /** An unattended write named a requester from another client; the ticket was saved without them. */
+  REQUESTER_DROPPED: 'TICKET_REQUESTER_DROPPED',
   /** A person was put on, paused on, resumed on or taken off the ticket's watch list. */
   WATCHER_ADDED: 'TICKET_WATCHER_ADDED',
   WATCHER_PAUSED: 'TICKET_WATCHER_PAUSED',

@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { countLiveCoManagedSeatArrangementsForClient, countLiveCoManagedWorkspacesForClient } from '@alga-psa/core/config/deletion';
 import { tenantDb, admitOperationalWrite } from '@alga-psa/db';
+import { canonicalUuid } from '@alga-psa/types';
 import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
 import { moveInvoiceCopyRecipientsForClientMerge } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
@@ -659,10 +660,38 @@ function planVisibilityGroupRenames(
   return renames;
 }
 
+/**
+ * The engine compares these IDs with stored ones, and with each other, as strings, while Postgres
+ * matches a UUID in either case. Every caller-supplied ID is lower-cased once, on the way in.
+ */
+function canonicalMergeIds<T extends Pick<ClientMergeInput, 'sourceClientId' | 'targetClientId'>
+  & Partial<Omit<ClientMergeInput, 'contactLocationAssignments'>>
+  & { contactLocationAssignments?: readonly ContactLocationAssignment[] }>(input: T): T {
+  return {
+    ...input,
+    sourceClientId: canonicalUuid(input.sourceClientId),
+    targetClientId: canonicalUuid(input.targetClientId),
+    contactAssignments: input.contactAssignments?.map((assignment) => ({
+      ...assignment,
+      contactNameId: canonicalUuid(assignment.contactNameId),
+      billingProfileId: canonicalUuid(assignment.billingProfileId),
+    })),
+    contractDecisions: input.contractDecisions?.map((decision) => ({
+      ...decision, clientContractId: canonicalUuid(decision.clientContractId),
+    })),
+    contactLocationAssignments: input.contactLocationAssignments?.map((assignment) => ({
+      ...assignment,
+      contactNameId: canonicalUuid(assignment.contactNameId),
+      locations: assignment.locations.map((choice) => ({ ...choice, locationId: canonicalUuid(choice.locationId) })),
+    })),
+    externalRemapChoices: input.externalRemapChoices?.map((choice) => ({ ...choice, mappingId: canonicalUuid(choice.mappingId) })),
+  };
+}
+
 export async function previewClientMerge(
   trx: Knex.Transaction,
   tenant: string,
-  input: {
+  rawInput: {
     sourceClientId: string;
     targetClientId: string;
     /**
@@ -673,6 +702,7 @@ export async function previewClientMerge(
     contactLocationAssignments?: readonly ContactLocationAssignment[];
   },
 ): Promise<ClientMergePreview> {
+  const input = canonicalMergeIds(rawInput);
   const source = await readClientFacts(trx, tenant, input.sourceClientId);
   const target = await readClientFacts(trx, tenant, input.targetClientId);
   const targetAncestorClientIds = target ? await readParentChain(trx, tenant, target.clientId) : [];
@@ -899,8 +929,9 @@ export async function executeClientMerge(
   trx: Knex.Transaction,
   tenant: string,
   actorUserId: string | null,
-  input: ClientMergeInput,
+  rawInput: ClientMergeInput,
 ): Promise<ClientMergeResult> {
+  const input = canonicalMergeIds(rawInput);
   // Without it a billing cycle could change owner halfway through an invoice
   // generation run that had already read it.
   await lockTenantBilling(trx, tenant);
@@ -1636,7 +1667,8 @@ export async function applyExternalRemaps(
   targetClientId: string,
   choices: ExternalMappingRemapChoice[],
 ): Promise<{ remapped: string[]; skipped: string[] }> {
-  const wanted = new Set(choices.filter((choice) => choice.apply).map((choice) => choice.mappingId));
+  ({ sourceClientId, targetClientId } = canonicalMergeIds({ sourceClientId, targetClientId }));
+  const wanted = new Set(choices.filter((choice) => choice.apply).map((choice) => canonicalUuid(choice.mappingId)));
   if (wanted.size === 0) return { remapped: [], skipped: [] };
 
   const mappings = await readExternalMappings(trx, tenant, sourceClientId, targetClientId);

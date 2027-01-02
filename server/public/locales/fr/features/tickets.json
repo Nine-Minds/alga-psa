@@ -1892,7 +1892,8 @@
       "teamLeadNotFound": "L’équipe sélectionnée n’a pas de responsable. Choisissez une autre équipe ou désignez d’abord un responsable.",
       "commentNotFound": "Commentaire introuvable. Il a peut-être été supprimé. Veuillez actualiser la page et réessayer.",
       "boardNotFound": "Tableau introuvable. Il a peut-être été supprimé. Veuillez actualiser la page et réessayer.",
-      "boardInactive": "Le tableau de destination est inactif. Choisissez un tableau actif."
+      "boardInactive": "Le tableau de destination est inactif. Choisissez un tableau actif.",
+      "contactClientMismatch": "Le contact sélectionné n’appartient pas au client du ticket"
     },
     "bundle": {
       "ambiguousNumber": "Plusieurs tickets correspondent à ce numéro. Sélectionnez un ticket parmi les suggestions.",
@@ -3562,6 +3563,7 @@
     "events": {
       "created": "{{actor}} a créé le ticket",
       "boardFieldAdjusted": "{{actor}} a enregistré ce ticket avec les valeurs propres au tableau",
+      "requesterDropped": "{{actor}} a écarté un demandeur qui appartient à un autre client",
       "createdFromTemplateNamed": "{{actor}} a créé ce ticket à partir du modèle « {{templateName}} »",
       "createdFromTemplate": "{{actor}} a créé ce ticket à partir d’un modèle",
       "duplicatedFromNumber": "{{actor}} a créé ce ticket en dupliquant le ticket n° {{ticketNumber}}",
@@ -3652,6 +3654,7 @@
         "inboundEmail": "E-mail entrant",
         "createdFromTemplate": "Créé à partir d’un modèle",
         "boardFieldAdjusted": "Valeurs du tableau appliquées",
+        "requesterDropped": "Demandeur écarté",
         "duplicatedFrom": "Créé par duplication",
         "duplicatedTo": "Dupliqué vers un autre ticket",
         "bundleReopened": "Groupe rouvert",

@@ -1427,6 +1427,7 @@
     "tickets": {
       "notFoundOrDenied": "Ticket nicht gefunden oder Zugriff verweigert",
       "invalidData": "Ungültige Ticketdaten",
+      "contactClientMismatch": "Der ausgewählte Kontakt gehört nicht zum Kunden des Tickets",
       "statusNotPortalSelectable": "Dieser Status kann im Kundenportal nicht ausgewählt werden"
     },
     "visibilityGroups": {

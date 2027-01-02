@@ -20,6 +20,12 @@ vi.mock('@alga-psa/authorization/recordCreateAuthorization', async (importOrigin
   assertRecordCreateAllowed: async () => undefined,
 }));
 
+// An update locks and authorizes the contact first; that gate has its own database suites.
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  authorizeRecordMutation: async () => ({ client_id: null }),
+}));
+
 const createContactMock = vi.fn();
 // The create command (main's) owns the permission checks and the holder lookup; this service only decides, from
 // the caller's read scope, whether the 409 may name the holder. Everything else is main's own generic result.
@@ -77,7 +83,6 @@ async function setup() {
   const { EmailOwnershipError } = await import('@alga-psa/shared/models/contactEmailOwnership');
   const service = new ContactService();
   vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
-  vi.spyOn(service as any, 'assertContactInScope').mockResolvedValue(undefined);
   const conflict = new EmailOwnershipError(OWNER);
   createContactMock.mockRejectedValue(conflict);
   updateContactMock.mockRejectedValue(conflict);

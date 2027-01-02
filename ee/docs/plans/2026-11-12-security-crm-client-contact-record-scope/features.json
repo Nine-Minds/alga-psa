@@ -1,0 +1,436 @@
+[
+  {
+    "id": "F001",
+    "description": "An internal user whose client scope does not cover a client cannot delete it: deleteClient evaluates the delete action for the locked client record inside the write transaction and conceals a denied client as not found. The scope decision, the row lock and the delete run in ONE transaction (the pre-delete lookup that today uses a separate transaction is moved under the lock), so there is no check-then-delete gap.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach",
+      "Requirements > Shared mechanism"
+    ],
+    "fingerprint": "packages/clients/src/actions/clientActions.ts#deleteClient",
+    "sourceCardId": "3e65adad-6d73-522d-8893-1830f5bf01c2",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/actions/clientActions.ts:1161-1320 (deleteClient; coarse hasMspPermission client:delete at ~1166, tenant lookup by clientId at ~1185, delete at ~1323). Main as of c840595492.",
+    "suggestedFix": "Create a shared client mutation authorizer that resolves the subject and full assigned rules inside the write transaction, then calls authorizeMutation with the locked client record. Apply it consistently to client create, update, and delete paths. (Source evidence: single-client technicians holding client:delete by default can delete a client outside their portfolio because delete inherits update rules in the kernel but deleteClient never asks the kernel.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F002",
+    "description": "An internal user whose client scope does not cover a client cannot update it, including by submitting a known client UUID: updateClient authorizes both the requested action and its read prerequisite against the target record in the mutation transaction.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach",
+      "Requirements > Shared mechanism"
+    ],
+    "fingerprint": "packages/clients/src/actions/clientActions.ts#updateClient",
+    "sourceCardId": "30a834ba-514a-51e6-bfb2-638641588f2a",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/actions/clientActions.ts:284-400 (updateClient; coarse assertMspOrClientPortalOwnClientPermission at ~285, tenant lookup by clientId at ~320, update at ~385); packages/clients/src/lib/authHelpers.ts:~132 (hasMspOrClientPortalOwnClientPermission delegates to RBAC with no record scope for internal users).",
+    "suggestedFix": "Introduce a shared mutation authorization gate that evaluates both the requested action and its read prerequisite against the target record inside the mutation transaction. Apply it to every client update, delete, archive, logo, location, and bulk mutation rather than patching individual actions. (deleteClient follows the same pattern before destructive deletion.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F003",
+    "description": "getClientPulse returns not-found for a client outside the caller's client scope and loads no child section (contacts, locations, notes, billing, assets, inventory, documents, tickets) for it.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach"
+    ],
+    "fingerprint": "packages/clients/src/actions/clientPulseActions.ts#getClientPulse",
+    "sourceCardId": "bfe80f5a-1a70-5f8c-8b3b-c61db7537008",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/actions/clientPulseActions.ts:1072-1180 (getClientPulse; coarse client:read at ~1078, direct clients lookup by clientId at ~1103-1123, child sections ~1132-1177).",
+    "suggestedFix": "Resolve one ClientScopeContext inside the transaction and require permits('client', clientId) before loading the client or any child section. Return not-found for an out-of-scope ID and reuse that admitted client relation throughout the action.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F004",
+    "description": "deleteContact deletes a contact (and its phone numbers, emails, comments, invitations, document data, mappings) only when the contact is in the caller's client scope; an out-of-scope contact is concealed as not found before any dependency inspection or deletion. Authorization, the contact row lock, dependency inspection and the delete (including deleteEntityWithValidation) share one transaction; the authorizer runs first inside it.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach",
+      "Requirements > Shared mechanism"
+    ],
+    "fingerprint": "packages/clients/src/actions/contact-actions/contactActions.tsx#deleteContact",
+    "sourceCardId": "dd6d8388-ff1c-5e8e-b32d-de53ab0a6427",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/actions/contact-actions/contactActions.tsx:495-600 (deleteContact; coarse contact:delete at ~511, lookup by contact id at ~513-520, cascade deletes ~530-575).",
+    "suggestedFix": "Move contact deletion into one shared authorized command used by REST and server actions. Within its transaction, evaluate contact:delete through the authorization kernel, including the read prerequisite, and conceal denied records as not found before dependency inspection or deletion.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F005",
+    "description": "updateContact refuses to modify, move, deactivate or otherwise alter a contact whose client is outside the caller's scope, and when client_id changes it authorizes both the original record and the proposed destination client.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach",
+      "Requirements > Shared mechanism"
+    ],
+    "fingerprint": "packages/clients/src/actions/contact-actions/contactActions.tsx#updateContact",
+    "sourceCardId": "e13051d7-a406-5da5-813a-ee99652a3e64",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/actions/contact-actions/contactActions.tsx:892-1010 (updateContact; coarse contact:update at ~904, load by contact_name_id via ContactModel.getContactById at ~958, update ~980-1000); deleteContact at 495-514 has the same pattern.",
+    "suggestedFix": "Use the same transaction-bound mutation authorization gate as client mutations, requiring the target contact to pass its read policy before update or delete. When client_id changes, authorize both the original record and the proposed destination client.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F006",
+    "description": "getContactStats returns not-found for a contact outside the caller's client scope, and omits ticket aggregates (or denies) unless the caller holds ticket:read.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach"
+    ],
+    "fingerprint": "packages/clients/src/actions/contact-actions/contactBentoActions.ts#getContactStats",
+    "sourceCardId": "fde7eee5-1cc3-5d61-ad94-47355e4909f2",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/actions/contact-actions/contactBentoActions.ts:177-225 (getContactStats; coarse contact:read at ~182, fetchTicketSummary + interactions + survey_responses by contactId with no scope at ~185-211). Compare getContactTicketsSummary at ~167-175 which requires ticket:read.",
+    "suggestedFix": "First authorize the contact ID through ClientScopeContext and conceal out-of-scope records. Independently require ticket:read before computing ticket aggregates, or omit the ticket section when that permission is absent.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F007",
+    "description": "GET /api/v1/clients returns only clients in the caller's (user and API-key) bundle scope, with a total computed over the same narrowed set. Carried as a regression guard (it already passes on main): the principal passed to the service carries both the user and the apiKeyId, so both an API key assigned a selected-client bundle and a key bound to a restricted user are narrowed, and the narrowing predicate is asserted on both the data and count queries (T010, T026, T027).",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach"
+    ],
+    "fingerprint": "server/src/lib/api/services/ClientService.ts#ClientService.list",
+    "sourceCardId": "e4b3d4fc-b62f-5b4c-8ce7-2b5433b687c5",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/ClientService.ts:283-310 (ClientService.list). On main it now calls clientNarrowing(...) via createClientScopeContext + subjectFromServiceContext at ~305-307; appears already fixed for list.",
+    "suggestedFix": "Make REST services consume an authorization principal carrying both user and apiKeyId, then apply a general resource-scope compiler to data, count, and detail queries. The same service-layer guard should protect create, update, and delete so REST and server actions share policy semantics.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F008",
+    "description": "GET /api/v1/contacts returns only contacts in the caller's (user and API-key) bundle scope, with data, count, hydration (phones, avatars, locations, tags) all over the narrowed set; detail, search, export and mutation endpoints share the same seam. Carried as a regression guard (it already passes on main): covers both an API key assigned a selected-client bundle and a key bound to a restricted user, with user and apiKeyId carried into data, count and detail queries; the narrowing predicate is asserted on data, count and hydration queries so removing it makes the guard fail (T011, T026, T027).",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach"
+    ],
+    "fingerprint": "server/src/lib/api/services/ContactService.ts#ContactService.list",
+    "sourceCardId": "4e3c3f7c-1886-5eda-b8f1-e82f991dd7f1",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/ContactService.ts:187-262 (ContactService.list). On main it applies contactNarrowing(knex, context, 'c') to the data and count queries at ~210-212; appears already fixed for list. Detail (getById ~266), search (~576), getContactStats (~648), export (~688) need the same confirmation.",
+    "suggestedFix": "Apply the API-aware authorization scope to both contact data and count queries before joins, pagination, or hydration. Reuse that authorization-aware service seam for contact detail, search, export, and mutation endpoints.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F009",
+    "description": "Deactivating a contact through REST (PUT /api/v1/contacts/{id} with is_inactive) marks all linked client-portal users inactive in the same transaction, matching the web action, so an existing portal session is rejected immediately.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach",
+      "Requirements > Shared mechanism"
+    ],
+    "fingerprint": "server/src/lib/api/services/ContactService.ts#ContactService.update",
+    "sourceCardId": "bf962261-d51e-5acb-8b30-2b1397cdfb76",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/ContactService.ts:439-510 (ContactService.update: updates the contact and emits events only; no users update). Web action does it at packages/clients/src/actions/contact-actions/contactActions.tsx:~1000-1004. Related: server/src/lib/api/schemas/contact.ts (update schema accepts is_inactive); packages/client-portal/src/lib/clientDocumentAccess.ts:~93-110 and packages/authorization/src/portal/visibility.server.ts (contact visibility resolver does not reject contacts.is_inactive).",
+    "suggestedFix": "Centralize the contact lifecycle transition and, within the same transaction as every UI, REST, and bulk deactivation, mark all linked client users inactive. Add a behavioral REST test proving an existing portal session is rejected immediately after contact deactivation.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F010",
+    "description": "The contact CSV export neutralizes formula-prefixed cells (=, +, -, @, tab, CR) in every column, including client-portal-controlled linked and primary location names, so they are emitted as inert text. (Finding from the location-names review.)",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach"
+    ],
+    "fingerprint": "server/src/lib/api/services/ContactService.ts#exportContacts",
+    "sourceCardId": "e6e9540e-7928-56db-b16e-499dd9e70103",
+    "category": "injection",
+    "severity": "medium",
+    "location": "server/src/lib/api/services/ContactService.ts:688-755 (exportContacts; hand-written serializer at ~751-753 only escapes double quotes). Canonical helper: packages/core/src/lib/csvParser.ts unparseCSV (~91-107).",
+    "suggestedFix": "Replace the hand-written CSV serialization with the canonical unparseCSV helper so formula-prefix neutralization applies to every cell. Add a behavioral export test showing a formula-prefixed location name is emitted as inert text.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F011",
+    "description": "The contact CSV export neutralizes stored formulas in full name, email, role, client name and location values before RFC 4180 quoting. (Finding from the narrowing review; same sink as F010, kept separate so both reports are closed.)",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach"
+    ],
+    "fingerprint": "server/src/lib/api/services/ContactService.ts#ContactService.exportContacts",
+    "sourceCardId": "2b582bbd-c597-56e2-9560-53e1a367eedd",
+    "category": "injection",
+    "severity": "medium",
+    "location": "server/src/lib/api/services/ContactService.ts:688-755 (ContactService.exportContacts; cell construction ~730-748, serializer ~751-753). Canonical helper: packages/core/src/lib/csvParser.ts:91-107.",
+    "suggestedFix": "Route contact exports through the shared safe CSV serializer, or extract and reuse its formula-neutralizing cell encoder before RFC 4180 quoting.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F012",
+    "description": "Moving a contact to another client cannot cause later updates on the old client's tickets to email that ticket's content to the moved contact: the client move is rejected or detaches/reassigns client-owned records transactionally, the relationship is a database invariant, notification joins require both contact id and client id, and existing mismatches are migrated.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach",
+      "Rollout / migration"
+    ],
+    "fingerprint": "shared/models/contactModel.ts#ContactModel.updateContact",
+    "sourceCardId": "3e864043-be86-5388-ba0b-6e649eaca7a5",
+    "category": "authz",
+    "severity": "high",
+    "location": "shared/models/contactModel.ts:965-1170 (ContactModel.updateContact; clientChanged handling ~1093-1119 cleans manager and location links but not ticket references; client_id update ~1160). Ticket FK covers only (tenant, contact_name_id): server/migrations/202409071803_initial_schema.cjs:~244-272. Notification joins by contact_name_id only: server/src/lib/eventBus/subscribers/ticketEmailSubscriber.ts:~316 and ~364 (selected at ~1677, sent via client-facing template ~1843-1863).",
+    "suggestedFix": "Enforce the contact/client relationship as a database invariant, preferably with a composite foreign key from tickets(tenant, contact_name_id, client_id) to contacts(tenant, contact_name_id, client_id). Until that is available, reject a client move while client-owned records still reference the contact or transactionally detach/reassign those records. Also make notification joins require both contact ID and client ID so existing inconsistent rows fail closed, and migrate existing mismatches.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F013",
+    "description": "GET /api/v1/clients/{id}/contacts requires contact:read in addition to client:read (403 for a principal holding only client:read) before running the nested contact query.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiClientController.ts#getContacts",
+    "sourceCardId": "e9835eb4-1538-50bb-a7c3-3002f9c25197",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiClientController.ts:83-140 (getContacts; checkPermission uses the controller's client resource only at ~95-97, then ContactService.list at ~124-139). Intended boundary: ApiContactController.ts:43-54 (contact:read) and packages/clients/src/actions/clientLocationActions.ts:~178-191 (requires both).",
+    "suggestedFix": "Require both client:read and contact:read before executing the nested contact query, using a reusable resource-specific permission check. Add a behavioral API test proving a principal with client:read but without contact:read receives 403.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F014",
+    "description": "Shared record-mutation authorizer in @alga-psa/authorization for client and contact: given a transaction, subject (user plus optional apiKeyId) and an action (update/delete), it locks the target row, requires the read prerequisite and the action to pass through the kernel (authorizeMutation) and reports not-found for a denied record; fast-path no-op for tenants with no published bundle assignment. Acceptance: the lock (SELECT ... FOR UPDATE, tenant-scoped) is taken on the caller's write transaction handle and the decision is made against the locked row, so a concurrent move or scope change cannot slip between decision and write.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Shared mechanism"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "New module beside packages/authorization/src/clientScopeAuthorization.ts and recordCreateAuthorization.ts; reuse createClientScopeContext().permits for the read prerequisite and createAuthorizationKernel().authorizeMutation for the action.",
+    "suggestedFix": "Single mechanism consumed by client and contact server actions and REST services (F001, F002, F004, F005, F009 and siblings). Fails closed: a subject or rule resolution fault denies the mutation.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F015",
+    "description": "Shared authorized contact commands (update, delete, lifecycle) are used by both the server actions and ContactService so REST and UI evaluate identical policy and run identical side effects (portal-user deactivation, cascade cleanup, events).",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Shared mechanism"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/actions/contact-actions/contactActions.tsx (updateContact, deleteContact); server/src/lib/api/services/ContactService.ts (update, delete).",
+    "suggestedFix": "Extract the transactional core of update/delete/deactivate into a shared command (likely in packages/clients/src/lib or shared/models) and have both surfaces call it, so a rule fixed once is fixed for both.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F016",
+    "description": "ContactService.update and ContactService.delete (REST) already assert the contact is in scope; confirm they do so inside the same transaction as the write, and that a REST contact move to another client_id also authorizes the destination client (REST twin of F005). Acceptance includes REST DELETE /api/v1/contacts/{id}: an out-of-scope contact returns 404 with nothing deleted, and the scope assertion runs on the same transaction handle as the write.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/ContactService.ts:439-457 (assertContactInScope at ~442 covers the source only) and :542-560 (delete).",
+    "suggestedFix": "Authorize the destination client with the same gate when data.client_id differs from the stored client_id; keep the source check in the transaction.",
+    "verifyFirst": true,
+    "extra": true
+  },
+  {
+    "id": "F017",
+    "description": "ClientService.create/update/delete (REST) and ClientService.createLocation/updateLocation/deleteLocation, merge and billing-profile contact writes use the shared mutation authorizer so REST and server actions share the same semantics; create evaluates the candidate record with authorizeRecordCreate.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/ClientService.ts: create ~405 (no create-in-scope check), update ~677 and delete ~485 (assertClientInScope present), location methods ~917-1000, merge ~1193-1240, setBillingProfileContacts ~1336-1389.",
+    "suggestedFix": "Keep assertClientInScope where present, route it through the shared mutation authorizer, and add authorizeRecordCreate (as ContactService.create already does with assertRecordCreateAllowed) to ClientService.create.",
+    "verifyFirst": true,
+    "extra": true
+  },
+  {
+    "id": "F018",
+    "description": "createClient (server action) evaluates the candidate client with authorizeRecordCreate so a scope-restricted internal user cannot create a client outside their scope; CSV client import (importClientsFromCSV, each candidate row) and the merge actions (clientMergeActions, both source and target client) follow the same gate, each with a behavioral denial test (T003, T028).",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach"
+    ],
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/clients/src/actions/clientActions.ts:545 (createClient, only assertMspPermission client:create), importClientsFromCSV ~1733; packages/clients/src/actions/clientMergeActions.ts.",
+    "suggestedFix": "Apply the shared client mutation authorizer to create paths as stated in the deleteClient finding (\"client create, update, and delete paths\").",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F019",
+    "description": "Every other client mutation action (uploadClientLogo, recropClientLogo, deleteClientLogo, deactivateClientContacts, markClientInactiveWithContacts, markClientActiveWithContacts, reactivateClientContacts, updateContactsForClient, and every exported clientLocationActions mutation: create, update, delete, set-default and any other write) is gated by the shared mutation authorizer on the target client, and contact-targeted bulk operations also check each contact. Location actions are a hard requirement and are not eligible for the F020 exception list: an out-of-scope location create/update/delete through the server actions is refused and changes nothing (T004, T025).",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach",
+      "Requirements > Shared mechanism"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/actions/clientActions.ts:2109-2520; packages/clients/src/actions/contact-actions/contactActions.tsx:~1082 (updateContactsForClient).",
+    "suggestedFix": "Apply it to every client update, delete, archive, logo, location, and bulk mutation rather than patching individual actions (updateClient card).",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F020",
+    "description": "Sibling client/contact child-record actions that take a caller-supplied client or contact id (clientNoteActions, clientLifecycleActions, clientBillingProfileActions, contactNoteActions, contactAvatarActions) are enumerated and either gated or recorded on an explicit exception list with a file:line reason that they are only reachable through an already gated parent; an inventory test lists any exported mutation that does not call the gate. clientLocationActions and clientMergeActions are NOT eligible for the exception list: their mutations are gated (F019, F018) and the inventory test fails if any is on the exception list.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach",
+      "Requirements > Shared mechanism"
+    ],
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/clients/src/actions/clientLocationActions.ts, clientNoteActions.ts, clientLifecycleActions.ts, clientBillingProfileActions.ts, clientMergeActions.ts, contact-actions/contactNoteActions.ts, contactAvatarActions.ts (none of them reference createClientScopeContext/permits on main).",
+    "suggestedFix": "Enumerate each exported action taking a client or contact id, gate it with the shared mutation authorizer or document why it is out of scope (for example already routed through a gated parent).",
+    "verifyFirst": true,
+    "extra": true
+  },
+  {
+    "id": "F021",
+    "description": "Ticket-aggregate section of getContactStats is independently gated by ticket:read and the stats payload shape stays stable when the section is omitted (UI handles the absence). Acceptance: the returned payload keeps its full shape (ticket section present with zero/empty values or an explicit flag) and the bento UI consumers render without error when the ticket section is empty or omitted.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach"
+    ],
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/clients/src/actions/contact-actions/contactBentoActions.ts:177-211; consumers in packages/clients/src/components/contacts/bento/.",
+    "suggestedFix": "Require ticket:read (assertMspPermission or hasMspPermission) before fetchTicketSummary; when absent return zero/omitted ticket counts so a contact-only role cannot infer ticket volume or urgency.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F022",
+    "description": "Shared safe CSV cell encoder: contact export (and any other hand-rolled CSV in server/src/lib/api/services) uses unparseCSV; the duplicated server/src/lib/utils/csvParser.ts copy and packages/core/src/lib/csvParser.ts stay in lock-step (or one re-exports the other).",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Shared mechanism"
+    ],
+    "category": "injection",
+    "severity": "medium",
+    "location": "packages/core/src/lib/csvParser.ts:91-107; server/src/lib/utils/csvParser.ts:91-107 (LEVERAGE duplicate-code marker); server/src/lib/api/services/ContactService.ts:751-753.",
+    "suggestedFix": "Make ContactService.exportContacts build row objects and call unparseCSV(rows, headers); optionally collapse the duplicate parser.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F023",
+    "description": "Contact deactivation via server action, REST and bulk paths (deactivateClientContacts, markClientInactiveWithContacts, ContactService.update) all call one lifecycle helper that deactivates linked client users, and portal access resolvers reject a user whose contact is inactive (defense in depth).",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach",
+      "Requirements > Shared mechanism"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/authorization/src/portal/visibility.server.ts:~156-176 (contact visibility resolver does not check contacts.is_inactive); packages/client-portal/src/lib/clientDocumentAccess.ts:~93-110; packages/clients/src/actions/clientActions.ts markClientInactiveWithContacts/deactivateClientContacts.",
+    "suggestedFix": "Centralize the transition; additionally make the portal visibility resolver fail closed for an inactive contact.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F024",
+    "description": "Data migration repairs existing ticket rows whose contact belongs to a different client than the ticket (detach or reassign by documented rule), and adds the composite relationship (tickets (tenant, contact_name_id, client_id) to contacts (tenant, contact_name_id, client_id)) in a Citus-safe way (unique index on contacts first, truncate stale local heap if needed, see citus-migration-gotchas).",
+    "implemented": true,
+    "prdRefs": [
+      "Rollout / migration"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "server/migrations (new) ; ee/server/migrations if distributed handling differs; tickets and contacts are Citus-distributed in production.",
+    "suggestedFix": "Count mismatches first, define the repair rule (clear contact_name_id vs reassign), then add the constraint; the unique index on (tenant, contact_name_id, client_id) is required before the FK.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F025",
+    "description": "Ticket email notifications resolve the recipient contact only when the contact's client matches the ticket's client, so a pre-existing or racing mismatch fails closed (no external send of ticket content). Every recipient-selection site in ticketEmailSubscriber.ts that resolves a contact from a ticket (~316, ~364, ~1336, ~1677, ~2245, ~2598, ~3028, ~3686) requires both contact id and client id, so the notification joins generally fail closed on mismatch, verified per site and by a static inventory check (T030). The auto-close warning, which takes the requester's ID from the event payload, requires the ticket's current client too.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/eventBus/subscribers/ticketEmailSubscriber.ts:~316 and ~364 (join contacts co on t.contact_name_id only), recipient selection ~1336, ~1677, ~2245, ~2598, ~3028, ~3686.",
+    "suggestedFix": "Add the client_id equality to each contact join (and any other contact-by-ticket joins in notification code) so inconsistent rows resolve to no contact.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F026",
+    "description": "Contact client moves reject (or transactionally detach) while the contact is referenced by client-owned records beyond tickets (interactions, projects/tasks, contracts/billing-profile contacts, assets, documents), by one documented rule. Table-driven: one case per referencing table (interactions, project/task contact references, contracts and billing-profile contacts, assets, documents), each asserting the move is rejected (or the reference transactionally detached, per the one documented rule) and that a contact with only unowned references still moves (T029). The workflow actions contacts.add_to_client and contacts.move_to_client apply the same rule.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach"
+    ],
+    "category": "authz",
+    "severity": "medium",
+    "location": "shared/models/contactModel.ts:1093-1119 (clientChanged block).",
+    "suggestedFix": "Enumerate contact-referencing tables with a client_id column, decide reject-vs-detach per table, implement in ContactModel.updateContact inside the transaction.",
+    "verifyFirst": true,
+    "extra": true
+  },
+  {
+    "id": "F027",
+    "description": "ContactService.create (REST POST /api/v1/contacts) evaluates the candidate contact against the caller's client scope (authorizeRecordCreate, user plus API-key subject) so a restricted principal cannot create a contact under an out-of-scope client_id; the createContact server action does the same.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Per-area fix approach",
+      "Requirements > Shared mechanism"
+    ],
+    "category": "authz",
+    "severity": "medium",
+    "location": "server/src/lib/api/services/ContactService.ts (create); packages/clients/src/actions/contact-actions/contactActions.tsx (createContact). Companion to F018 (client create) and F016 (contact update/delete).",
+    "suggestedFix": "Call authorizeRecordCreate for the candidate contact (clientId from the payload) inside the create transaction, passing subjectFromServiceContext(context) on REST; deny as not found/forbidden using the existing create-denial shape.",
+    "verifyFirst": true,
+    "extra": true
+  },
+  {
+    "id": "F028",
+    "description": "Contact group writes use the shared record authorizer: group create/update/delete need update on the owning client; membership writes and setContactGroupsForContact need update on the client and then the contact, in the write transaction and in that lock order. Portal administrators keep their own-client path. The REST contact-group writes apply the same rule.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Shared mechanism"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/actions/contactGroupActions.ts ; packages/clients/src/actions/contact-actions/contactActions.tsx (setContactGroupsForContact)"
+  },
+  {
+    "id": "F029",
+    "description": "Every ticket create and update path keeps the requester on the ticket's client. A waiting person or API caller gets the validation error; an unattended path keeps the ticket, leaves the contact off and records TICKET_REQUESTER_DROPPED (imports follow their own convention). The MSP UI and client portal return a localized action error.",
+    "implemented": true,
+    "prdRefs": [
+      "Rollout / migration"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "shared/models/ticketModel.ts ; shared/models/ticketContactOwnership.ts ; shared/lib/tickets/droppedRequesterTrace.ts ; SCRATCHPAD requester audit"
+  },
+  {
+    "id": "F030",
+    "description": "Caller-supplied client, contact, profile and contract IDs are lower-cased before string comparison on contact create, billing-profile contact writes, client merge (both callers and the engine) and in authorizeRecordMutation.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Shared mechanism"
+    ],
+    "category": "authz",
+    "severity": "medium",
+    "location": "shared/models/contactCreateCommand.ts ; shared/billingClients/billingProfileContactScope.ts ; packages/clients/src/lib/clientMergeEngine.ts ; packages/authorization/src/recordMutationAuthorization.ts"
+  }
+]

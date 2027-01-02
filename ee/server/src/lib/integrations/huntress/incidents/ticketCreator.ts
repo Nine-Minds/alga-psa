@@ -8,7 +8,8 @@
 
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { resolveRmmTicketContactId } from '@alga-psa/shared/rmm/alerts';
+import { findForeignRmmMappingContactId, resolveRmmTicketContactId } from '@alga-psa/shared/rmm/alerts';
+import { recordDroppedRequester } from '@alga-psa/shared/lib/tickets/droppedRequesterTrace';
 import { SharedNumberingService } from '@alga-psa/shared/services/numberingService';
 import { applyBoardDefaultWatchers } from '@alga-psa/shared/lib/tickets/boardDefaultWatchers';
 import { TicketWatcherService } from '@alga-psa/shared/services/tickets/ticketWatcherService';
@@ -129,6 +130,11 @@ export async function createHuntressTicket(
     },
   });
   await recordTicketContactGroupChange(trx, tenantId, { ticketId: ticket.ticket_id, from: null, to: contactGroupId });
+
+  const droppedContactId = await findForeignRmmMappingContactId(trx, tenantId, params.clientId, params.defaultContactId);
+  if (droppedContactId && droppedContactId !== contactId) {
+    await recordDroppedRequester(trx, tenantId, { ticketId: ticket.ticket_id, contactId: droppedContactId });
+  }
 
   if (params.assetId) {
     // LEVERAGE: pattern asset-ticket-association — hand-rolled copy of shared/services/assets/assetTicketAssociation.ts (not idempotent)

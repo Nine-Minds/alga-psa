@@ -14,7 +14,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import type { Knex } from 'knex';
+import { parseCSV } from '@alga-psa/core/csvParser';
+import { createTenant } from '../../../../test-utils/testDataFactory';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { insertTestAssets } from '../../../../../shared/test-utils/assetFixtures';
 import { createTestApiKey } from '../../e2e/utils/apiTestHelpers';
 import {
   createAuthorizationBundle,
@@ -167,10 +170,22 @@ async function seedClient(label: 'A' | 'B', contacts: number, interactions: numb
   const side = ids[label];
   side.client = randomUUID();
   await insert('clients', { client_id: side.client, client_name: `${TERM} client ${label}`, billing_cycle: 'monthly', is_tax_exempt: false });
+  const locationId = randomUUID();
+  await insert('client_locations', {
+    location_id: locationId, client_id: side.client, location_name: `Office ${label}`,
+    address_line1: '1 Main St', city: 'Town', country_code: 'US', country_name: 'United States', is_active: true,
+  });
   for (let i = 0; i < contacts; i++) {
     const id = randomUUID();
     side.contacts.push(id);
     await insert('contacts', { contact_name_id: id, full_name: `${TERM} contact ${label}${i}`, client_id: side.client, email: `c${label}${i}-${id}@example.test` });
+    if (i === 0) {
+      await insert('contact_phone_numbers', {
+        contact_name_id: id, phone_number: label === 'A' ? '+12025550100' : '+12025550101',
+        canonical_type: 'work', is_default: true,
+      });
+      await insert('contact_locations', { location_id: locationId, contact_name_id: id, is_primary: true });
+    }
   }
   for (let i = 0; i < interactions; i++) {
     const id = randomUUID();
@@ -277,6 +292,11 @@ beforeAll(async () => {
   routes.contacts = (await import('../../../app/api/v1/contacts/route')).GET as Handler;
   routes['contacts:post'] = (await import('../../../app/api/v1/contacts/route')).POST as Handler;
   routes['contacts/[id]'] = (await import('../../../app/api/v1/contacts/[id]/route')).GET as Handler;
+  routes['contacts:put'] = (await import('../../../app/api/v1/contacts/[id]/route')).PUT as Handler;
+  routes['contacts:delete'] = (await import('../../../app/api/v1/contacts/[id]/route')).DELETE as Handler;
+  routes['clients:put'] = (await import('../../../app/api/v1/clients/[id]/route')).PUT as Handler;
+  routes['clients:delete'] = (await import('../../../app/api/v1/clients/[id]/route')).DELETE as Handler;
+  routes['clients:contacts'] = (await import('../../../app/api/v1/clients/[id]/contacts/route')).GET as Handler;
   routes.interactions = (await import('../../../app/api/v1/interactions/route')).GET as Handler;
   routes['interactions:post'] = (await import('../../../app/api/v1/interactions/route')).POST as Handler;
   routes['interactions/[id]'] = (await import('../../../app/api/v1/interactions/[id]/route')).GET as Handler;
@@ -287,7 +307,9 @@ beforeAll(async () => {
   routes['time-sheets/[id]'] = (await import('../../../app/api/v1/time-sheets/[id]/route')).GET as Handler;
   routes.tickets = (await import('../../../app/api/v1/tickets/route')).GET as Handler;
   routes['tickets:post'] = (await import('../../../app/api/v1/tickets/route')).POST as Handler;
-  routes['tickets/[id]'] = (await import('../../../app/api/v1/tickets/[id]/route')).GET as Handler;
+  const ticketDetail = await import('../../../app/api/v1/tickets/[id]/route');
+  routes['tickets/[id]'] = ticketDetail.GET as Handler;
+  routes['tickets:put'] = ticketDetail.PUT as Handler;
   routes['documents:post'] = (await import('../../../app/api/v1/documents/route')).POST as Handler;
   routes.search = (await import('../../../app/api/v1/search/route')).GET as Handler;
   const comments = await import('../../../app/api/v1/projects/tasks/[taskId]/comments/route');
@@ -652,4 +674,589 @@ describe('T019: REST and MCP return only in-scope records', () => {
     expect((await list('tickets', control, 'limit=100')).total).toBe((await dbIds('tickets', 'ticket_id')).length);
     expect(bundleId).toBeTruthy();
   });
+
+  it('T026 narrows a user-bound key as well as a key carrying its own bundle', async () => {
+    const ownerRole = await connection.db!('user_roles').where({ tenant, user_id: ids.owner }).first('role_id');
+    const owner = await createUser('Restricted owner', ownerRole.role_id);
+    const key = await createCaller(owner, 'user restriction only');
+    await createBundleAssignment(connection.db!, {
+      tenant, bundleId, targetType: 'user', targetId: owner, actorUserId: ids.admin,
+    });
+    for (const caller of [key, narrowed]) {
+      expect((await list('clients', caller)).total).toBe(1);
+      const contacts = await list('contacts', caller, 'limit=100');
+      expect(idsOf(contacts.rows, 'contact_name_id')).toEqual(await clientAIds('contacts', 'contact_name_id'));
+      expect(contacts.total).toBe(contacts.rows.length);
+      expect((await call(routes['clients/[id]'], caller, `/api/v1/clients/${ids.B.client}`, 'GET', undefined, { id: ids.B.client })).status).toBe(404);
+      expect((await call(routes['contacts/[id]'], caller, `/api/v1/contacts/${ids.B.contacts[0]}`, 'GET', undefined, { id: ids.B.contacts[0] })).status).toBe(404);
+      for (const [route, id, patch] of [
+        ['clients', ids.B.client, { client_name: 'Denied change' }],
+        ['contacts', ids.B.contacts[0], { full_name: 'Denied change' }],
+      ] as const) {
+        const path = `/api/v1/${route}/${id}`;
+        expect((await call(routes[`${route}:put`], caller, path, 'PUT', patch, { id })).status).toBe(404);
+        expect((await call(routes[`${route}:delete`], caller, path, 'DELETE', undefined, { id })).status).toBe(404);
+      }
+    }
+    await expect(connection.db!('clients').where({ tenant, client_id: ids.B.client }).first())
+      .resolves.toMatchObject({ client_name: `${TERM} client B` });
+    await expect(connection.db!('contacts').where({ tenant, contact_name_id: ids.B.contacts[0] }).first())
+      .resolves.toMatchObject({ full_name: `${TERM} contact B0` });
+    expect((await list('clients', await createCaller(ids.owner, 'owner without a key bundle'))).total).toBe(2);
+  });
+
+  it('T011 and T027 narrow root SQL, totals, detail, search, stats, export and hydration IDs', async () => {
+    const { ClientService } = await import('@/lib/api/services/ClientService');
+    const { ContactService } = await import('@/lib/api/services/ContactService');
+    const svc = new ContactService();
+    const context = { tenant, userId: narrowed.userId, apiKeyId: narrowed.apiKeyId };
+    const sql: Array<{ sql: string; bindings: unknown[] }> = [];
+    const capture = (query: typeof sql[number]) => sql.push(query);
+    let contactQueryStart = 0;
+    db.on('query', capture);
+    try {
+      const clients = await new ClientService().list({ page: 1, limit: 100 }, context);
+      contactQueryStart = sql.length;
+      const contacts = await svc.list({ page: 1, limit: 100 }, context);
+      const lists = sql.filter(({ sql }) => /from "(clients|contacts)" as "c"/.test(sql));
+      expect(lists.filter(({ sql }) => /count\(/i.test(sql))).toHaveLength(2);
+      for (const query of lists) {
+        expect(query.sql).toMatch(/"c"\."client_id" in \(/);
+        expect(query.bindings).toContain(ids.A.client);
+      }
+      const hydrated = {
+        contact_name_id: ids.A.contacts[0],
+        email: `cA0-${ids.A.contacts[0]}@example.test`,
+        phone_numbers: [expect.objectContaining({ phone_number: '+12025550100' })],
+        locations: [expect.objectContaining({ location_name: 'Office A', is_primary: true })],
+      };
+      expect(contacts.data).toEqual(expect.arrayContaining([expect.objectContaining(hydrated)]));
+      expect(await svc.getById(ids.A.contacts[0], context)).toMatchObject(hydrated);
+      expect(await svc.getById(ids.B.contacts[0], context)).toBeNull();
+      const search = await svc.search({ query: TERM, limit: 100, include_inactive: true }, context);
+      expect(idsOf(search, 'contact_name_id')).toEqual(await clientAIds('contacts', 'contact_name_id'));
+      expect(await svc.getContactStats(context)).toMatchObject({ total_contacts: contacts.total });
+      const exported = JSON.parse(await svc.exportContacts({}, 'json', context));
+      expect(idsOf(exported, 'contact_name_id')).toEqual(idsOf(contacts.data, 'contact_name_id'));
+      expect(clients.total).toBe(1);
+      expect(contacts.total).toBe((await clientAIds('contacts', 'contact_name_id')).length);
+    } finally {
+      db.off('query', capture);
+    }
+
+    const rootReads = sql.filter(({ sql }) => /from "(clients|contacts)" as "(c|r)" where|from "(clients|contacts)" as "c" left join/.test(sql));
+    expect(rootReads.filter(({ sql }) => /count\(/i.test(sql)).length).toBeGreaterThanOrEqual(2);
+    for (const query of rootReads) {
+      expect(query.sql).toMatch(/"client_id" in \(/);
+      expect(query.bindings).toContain(ids.A.client);
+    }
+    const authorizedIds = new Set(await clientAIds('contacts', 'contact_name_id'));
+    const hydrationColumns = {
+      contact_phone_numbers: 'contact_name_id',
+      contact_locations: 'contact_name_id',
+      contact_additional_email_addresses: 'contact_name_id',
+      tag_mappings: 'tagged_id',
+      document_associations: 'entity_id',
+    };
+    for (const [table, column] of Object.entries(hydrationColumns)) {
+      const queries = sql.slice(contactQueryStart).filter(({ sql }) =>
+        !/from "contacts" as "c"/.test(sql) && sql.includes(`from "${table}"`),
+      );
+      expect(queries.length, `T027 must capture ${table} hydration`).toBeGreaterThan(0);
+      const idPredicate = new RegExp(
+        String.raw`\b(?:where|and)\s+(?:"\w+"\.)?"${column}"\s+(?:in\s*\((\$\d+(?:\s*,\s*\$\d+)*)\)|=\s*(\$\d+))`,
+        'i',
+      );
+      for (const query of queries) {
+        const match = query.sql.match(idPredicate);
+        expect(match, `T027 ${table} hydration must filter by ${column}`).not.toBeNull();
+        for (const placeholder of (match![1] ?? match![2]).matchAll(/\$(\d+)/g)) {
+          expect(authorizedIds, `T027 ${table} hydration bound an unauthorized ID`)
+            .toContain(query.bindings[Number(placeholder[1]) - 1]);
+        }
+      }
+    }
+  });
+
+  it('T027 skips REST list narrowing in a tenant with no scope configuration', async () => {
+    const { ClientService } = await import('@/lib/api/services/ClientService');
+    const { ContactService } = await import('@/lib/api/services/ContactService');
+    await connection.db!.transaction(async (trx) => {
+      const plainTenant = await createTenant(trx, 'Unscoped CRM');
+      const userId = randomUUID();
+      const clientId = randomUUID();
+      const contactId = randomUUID();
+      await trx('users').insert({
+        tenant: plainTenant, user_id: userId, user_type: 'internal', username: userId,
+        email: `${userId}@example.test`, hashed_password: 'unused', is_inactive: false,
+      });
+      await trx('clients').insert({ tenant: plainTenant, client_id: clientId, client_name: 'Unscoped client' });
+      await trx('contacts').insert({
+        tenant: plainTenant, contact_name_id: contactId, client_id: clientId, full_name: 'Unscoped contact',
+        email: `${contactId}@example.test`,
+      });
+      const queries: string[] = [];
+      const capture = ({ sql }: { sql: string }) => queries.push(sql);
+      const clientService = new ClientService();
+      const contactService = new ContactService();
+      vi.spyOn(clientService as any, 'getKnex').mockResolvedValue({ knex: trx });
+      vi.spyOn(contactService as any, 'getKnex').mockResolvedValue({ knex: trx });
+      db.on('query', capture);
+      try {
+        const context = { tenant: plainTenant, userId };
+        const clients = await clientService.list({ page: 1, limit: 1 }, context);
+        const contacts = await contactService.list({ page: 1, limit: 1 }, context);
+        expect(clients).toMatchObject({ total: 1, data: [{ client_id: clientId }] });
+        expect(contacts).toMatchObject({ total: 1, data: [{ contact_name_id: contactId }] });
+      } finally {
+        db.off('query', capture);
+      }
+      const roots = queries.filter((sql) => /from "(clients|contacts)" as "c"/.test(sql));
+      expect(roots).toHaveLength(4);
+      for (const sql of roots) expect(sql).not.toMatch(/"c"\."client_id" in \(/);
+    });
+  });
+
+  it('T002 REST client archive locks one contact set and synchronizes already inactive contacts', async () => {
+    const suiteConnection = connection.db!;
+    const rollback = new Error('Discard the REST archive fixtures');
+    await expect(suiteConnection.transaction(async (trx) => {
+      connection.db = trx;
+      try {
+        const plainTenant = await createTenant(trx, 'Unscoped REST archive');
+        const userId = randomUUID();
+        const roleId = randomUUID();
+        await trx('users').insert({
+          tenant: plainTenant, user_id: userId, user_type: 'internal', username: userId,
+          email: `${userId}@example.test`, hashed_password: 'unused', is_inactive: false,
+        });
+        await trx('roles').insert({ tenant: plainTenant, role_id: roleId, role_name: 'CRM archive', msp: true });
+        await trx('user_roles').insert({ tenant: plainTenant, user_id: userId, role_id: roleId });
+        for (const resource of ['client', 'contact']) {
+          const [permission] = await trx('permissions')
+            .insert({ tenant: plainTenant, resource, action: 'update', msp: true, client: false }).returning('permission_id');
+          await trx('role_permissions').insert({ tenant: plainTenant, role_id: roleId, permission_id: permission.permission_id });
+        }
+        const key = await createTestApiKey(trx, userId, plainTenant, 'Archive test');
+        const caller = { userId, apiKey: key.api_key, apiKeyId: key.api_key_id };
+
+        for (const size of [1, 16]) {
+          const clientId = randomUUID();
+          await trx('clients').insert({ tenant: plainTenant, client_id: clientId, client_name: `Archive ${size}` });
+          const contactIds = Array.from({ length: size }, () => randomUUID());
+          await trx('contacts').insert(contactIds.map((id, index) => ({
+            tenant: plainTenant, client_id: clientId, contact_name_id: id, full_name: 'Archive contact',
+            email: `${id}@example.test`, is_inactive: index > 0 ? true : null,
+          })));
+          const portalId = randomUUID();
+          await trx('users').insert({
+            tenant: plainTenant, user_id: portalId, contact_id: contactIds.at(-1),
+            user_type: 'client', username: portalId, email: `${portalId}@example.test`, hashed_password: 'unused', is_inactive: false,
+          });
+
+          const queries: string[] = [];
+          const capture = ({ sql }: { sql: string }) => queries.push(sql);
+          const req = request(caller, `/api/v1/clients/${clientId}`, 'PUT', { is_inactive: true });
+          req.headers.set('x-tenant-id', plainTenant);
+          db.on('query', capture);
+          try {
+            expect((await routes['clients:put'](req, { params: Promise.resolve({ id: clientId }) })).status).toBe(200);
+          } finally {
+            db.off('query', capture);
+          }
+          expect(queries.filter((sql) => sql.includes('as "publishedAssignments"'))).toHaveLength(1);
+          expect(queries.filter((sql) => /from "clients".*for update/i.test(sql))).toHaveLength(1);
+          const contactReads = queries.filter((sql) => /^select .*from "contacts"/i.test(sql));
+          expect(contactReads).toHaveLength(1);
+          expect(contactReads[0]).toMatch(/"client_id" = .*order by "contact_name_id" asc for update/i);
+          await expect(trx('contacts').where({ tenant: plainTenant, client_id: clientId }).pluck('is_inactive'))
+            .resolves.toEqual(Array(size).fill(true));
+          await expect(trx('users').where({ tenant: plainTenant, user_id: portalId }).first('is_inactive'))
+            .resolves.toEqual({ is_inactive: true });
+        }
+        throw rollback;
+      } finally {
+        connection.db = suiteConnection;
+      }
+    })).rejects.toBe(rollback);
+  });
+
+  it('T012 and T021 conceal out-of-scope REST writes', async () => {
+    const clientPath = `/api/v1/clients/${ids.B.client}`;
+    expect((await call(routes['clients:put'], narrowed, clientPath, 'PUT', { client_name: 'Hidden change' }, { id: ids.B.client })).status).toBe(404);
+    expect((await call(routes['clients:delete'], narrowed, clientPath, 'DELETE', undefined, { id: ids.B.client })).status).toBe(404);
+    const candidate = { client_name: 'Denied REST candidate', client_type: 'company', billing_cycle: 'monthly' };
+    expect((await call(routes['clients:post'], narrowed, '/api/v1/clients', 'POST', candidate)).status).toBe(403);
+    const { ClientService } = await import('@/lib/api/services/ClientService');
+    const service = new ClientService();
+    const context = { tenant, userId: narrowed.userId, apiKeyId: narrowed.apiKeyId };
+    const locationId = randomUUID();
+    await insert('client_locations', {
+      location_id: locationId, client_id: ids.B.client, location_name: 'Hidden office',
+      address_line1: '1 Main St', city: 'Town', country_code: 'US', country_name: 'United States', is_active: true,
+    });
+    try {
+      await expect(service.createLocation(ids.B.client, { location_name: 'Denied' } as any, context)).rejects.toThrow('Client not found');
+      await expect(service.updateLocation(ids.B.client, locationId, { location_name: 'Denied' }, context)).rejects.toThrow('Client not found');
+      await expect(service.deleteLocation(ids.B.client, locationId, context)).rejects.toThrow('Client not found');
+      await expect(service.setBillingProfileContacts(ids.B.client, randomUUID(), [], context)).rejects.toThrow('Client not found');
+      await expect(service.mergeClient(ids.B.client, { sourceClientId: ids.A.client }, context)).rejects.toThrow('Client not found');
+      await expect(service.mergeClient(ids.A.client, { sourceClientId: ids.B.client }, context)).rejects.toThrow('Client not found');
+    } finally {
+      await connection.db!('client_locations').where({ tenant, location_id: locationId }).del();
+    }
+    const hiddenPath = `/api/v1/contacts/${ids.B.contacts[0]}`;
+    expect((await call(routes['contacts:put'], narrowed, hiddenPath, 'PUT', { full_name: 'Hidden change' }, { id: ids.B.contacts[0] })).status).toBe(404);
+    expect((await call(routes['contacts:delete'], narrowed, hiddenPath, 'DELETE', undefined, { id: ids.B.contacts[0] })).status).toBe(404);
+    expect(await dbIds('contacts', 'contact_name_id', { contact_name_id: ids.B.contacts[0] })).toEqual([ids.B.contacts[0]]);
+    expect(await dbIds('clients', 'client_id', { client_name: candidate.client_name })).toEqual([]);
+    expect((await call(routes['contacts:put'], narrowed, `/api/v1/contacts/${ids.A.contacts[0]}`, 'PUT', {
+      client_id: ids.B.client,
+    }, { id: ids.A.contacts[0] })).status).toBe(404);
+  });
+
+  it('T008 and T021 allow a visible REST move and delete on the authorized transaction', async () => {
+    const id = randomUUID();
+    await insert('contacts', {
+      contact_name_id: id, client_id: ids.B.client, full_name: 'Disposable requester', email: `${id}@example.test`,
+    });
+    const path = `/api/v1/contacts/${id}`;
+    const children = [
+      ['contact_phone_numbers', { contact_name_id: id, phone_number: '+12025550100', canonical_type: 'work' }, 'contact_name_id'],
+      ['contact_additional_email_addresses', { contact_name_id: id, email_address: `alt-${id}@example.test`, canonical_type: 'work' }, 'contact_name_id'],
+      ['portal_invitations', { contact_id: id, token: randomUUID(), email: `${id}@example.test`, expires_at: db.fn.now() }, 'contact_id'],
+    ] as const;
+    for (const [table, row] of children) await insert(table, row);
+    expect((await call(routes['contacts:delete'], narrowed, path, 'DELETE', undefined, { id })).status).toBe(404);
+    for (const [table, , column] of children) {
+      expect(await connection.db!(table).where({ tenant, [column]: id })).toHaveLength(1);
+    }
+
+    const queries: Array<{ sql: string; __knexTxId?: string }> = [];
+    const capture = (query: typeof queries[number]) => queries.push(query);
+    db.on('query', capture);
+    try {
+      const moved = await call(routes['contacts:put'], control, path, 'PUT', { client_id: ids.A.client }, { id });
+      expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+      expect(moved.json.data.client_id).toBe(ids.A.client);
+      const locked = queries.find(({ sql }) => /from "contacts".*for update/i.test(sql));
+      const updated = queries.find(({ sql }) => /^update "contacts"/i.test(sql));
+      expect(locked?.__knexTxId).toBeTruthy();
+      expect(updated?.__knexTxId).toBe(locked?.__knexTxId);
+      queries.length = 0;
+      expect((await call(routes['contacts:delete'], narrowed, path, 'DELETE', undefined, { id })).status).toBe(204);
+    } finally {
+      db.off('query', capture);
+    }
+    for (const [table, , column] of children) {
+      expect(await connection.db!(table).where({ tenant, [column]: id })).toHaveLength(0);
+    }
+    const lockIndex = queries.findIndex(({ sql }) => /from "contacts".*for update/i.test(sql));
+    const deleteIndex = queries.findIndex(({ sql }) => /^delete from "contacts"/i.test(sql));
+    expect(lockIndex).toBeGreaterThanOrEqual(0);
+    expect(deleteIndex).toBeGreaterThan(lockIndex);
+    expect(queries[deleteIndex].__knexTxId).toBe(queries[lockIndex].__knexTxId);
+    expect(queries.slice(0, lockIndex).some(({ sql }) => /from "contacts" as "c"/.test(sql))).toBe(false);
+    expect(await dbIds('contacts', 'contact_name_id', { contact_name_id: id })).toEqual([]);
+  });
+
+  it('T008 treats an upper-case form of the current client ID as no move on REST contact updates', async () => {
+    const suiteConnection = connection.db!;
+    const rollback = new Error('Discard the REST contact case fixtures');
+    await expect(suiteConnection.transaction(async (trx) => {
+      connection.db = trx;
+      try {
+        const upperCaseClientId = ids.A.client.toUpperCase();
+        expect(upperCaseClientId).not.toBe(ids.A.client);
+        const locationId = (await trx('client_locations').where({ tenant, client_id: ids.A.client }).first('location_id')).location_id;
+        const managerId = ids.A.contacts[0];
+        const seed = async () => {
+          const id = randomUUID();
+          await insert('contacts', {
+            contact_name_id: id, client_id: ids.A.client, manager_contact_id: managerId,
+            full_name: 'Case requester', email: `${id}@example.test`,
+          });
+          await insert('contact_locations', { location_id: locationId, contact_name_id: id, is_primary: true });
+          return id;
+        };
+        const referenced = await seed();
+        const unreferenced = await seed();
+        const ticketId = randomUUID();
+        await insert('tickets', {
+          ticket_id: ticketId, ticket_number: `T-case-${ticketId.slice(0, 6)}`, title: 'Case fixture',
+          client_id: ids.A.client, contact_name_id: referenced, board_id: ids.board, status_id: ids.status,
+          priority_id: ids.priority, entered_by: ids.admin,
+        });
+        const put = (caller: Caller, id: string, clientId: string) => call(
+          routes['contacts:put'], caller, `/api/v1/contacts/${id}`, 'PUT',
+          { client_id: clientId, manager_contact_id: managerId }, { id },
+        );
+        const expectUnmoved = async (id: string) => {
+          await expect(trx('contacts').where({ tenant, contact_name_id: id }).first('client_id', 'manager_contact_id'))
+            .resolves.toEqual({ client_id: ids.A.client, manager_contact_id: managerId });
+          await expect(trx('contact_locations').where({ tenant, contact_name_id: id }).pluck('location_id'))
+            .resolves.toEqual([locationId]);
+        };
+
+        for (const caller of [control, narrowed]) {
+          for (const id of [referenced, unreferenced]) {
+            const result = await put(caller, id, upperCaseClientId);
+            expect(result.status, JSON.stringify(result.json)).toBe(200);
+            expect(result.json.data.client_id).toBe(ids.A.client);
+            await expectUnmoved(id);
+          }
+        }
+
+        for (const target of [ids.B.client, ids.B.client.toUpperCase()]) {
+          const refused = await put(control, referenced, target);
+          expect(refused.status, JSON.stringify(refused.json)).toBe(400);
+          expect(JSON.stringify(refused.json)).toContain('still referenced by client records');
+          expect((await put(narrowed, referenced, target)).status).toBe(404);
+          await expectUnmoved(referenced);
+        }
+        throw rollback;
+      } finally {
+        connection.db = suiteConnection;
+      }
+    })).rejects.toBe(rollback);
+  });
+
+  it('T017 REST ticket writes preserve the requester relationship on the migrated schema', async () => {
+    const suiteConnection = connection.db!;
+    const rollback = new Error('Discard the REST ticket fixtures');
+    await expect(suiteConnection.transaction(async (trx) => {
+      connection.db = trx;
+      try {
+        const ticket = {
+          title: 'Disposable ticket', description: 'Requester ownership fixture',
+          client_id: ids.A.client, board_id: ids.board, status_id: ids.status, priority_id: ids.priority,
+        };
+        expect((await call(routes['tickets:post'], control, '/api/v1/tickets', 'POST', {
+          ...ticket, contact_name_id: ids.B.contacts[0],
+        })).status).toBe(400);
+        const created = await call(routes['tickets:post'], control, '/api/v1/tickets', 'POST', {
+          ...ticket, contact_name_id: ids.A.contacts[0],
+        });
+        expect(created.status, JSON.stringify(created.json)).toBe(201);
+        const id = created.json.data.ticket_id;
+        const path = `/api/v1/tickets/${id}`;
+        const stored = () => connection.db!('tickets').where({ tenant, ticket_id: id }).first();
+        await expect(stored()).resolves.toMatchObject({ client_id: ids.A.client, contact_name_id: ids.A.contacts[0] });
+        expect((await call(routes['tickets:put'], control, path, 'PUT', {
+          contact_name_id: ids.B.contacts[0],
+        }, { id })).status).toBe(400);
+        const fromAsset = (await import('../../../app/api/v1/tickets/from-asset/route')).POST as Handler;
+        const [asset] = await insertTestAssets(trx, {
+          tenant, client_id: ids.A.client, asset_type: 'workstation', asset_tag: `CASE-${randomUUID()}`,
+          name: 'Laptop', status: 'active',
+        });
+        const refused = await call(fromAsset, control, '/api/v1/tickets/from-asset', 'POST', {
+          title: 'From asset', client_id: ids.A.client, asset_id: asset.asset_id, contact_name_id: ids.B.contacts[0],
+          board_id: ids.board, status_id: ids.status, priority_id: ids.priority,
+        });
+        expect(refused.status, JSON.stringify(refused.json)).toBe(400);
+
+        const upperCaseClientId = ids.A.client.toUpperCase();
+        expect(upperCaseClientId).not.toBe(ids.A.client);
+        expect((await call(routes['tickets:put'], control, path, 'PUT', { client_id: upperCaseClientId }, { id })).status).toBe(200);
+        await expect(stored()).resolves.toMatchObject({ client_id: ids.A.client, contact_name_id: ids.A.contacts[0] });
+
+        expect((await call(routes['tickets:put'], control, path, 'PUT', { client_id: ids.B.client }, { id })).status).toBe(200);
+        await expect(stored()).resolves.toMatchObject({ client_id: ids.B.client, contact_name_id: null });
+        expect((await call(routes['tickets:put'], control, path, 'PUT', {
+          contact_name_id: ids.B.contacts[0],
+        }, { id })).status).toBe(200);
+        await expect(stored()).resolves.toMatchObject({ client_id: ids.B.client, contact_name_id: ids.B.contacts[0] });
+        throw rollback;
+      } finally {
+        connection.db = suiteConnection;
+      }
+    })).rejects.toBe(rollback);
+  });
+
+  it('T023 checks contact create candidates for REST API keys', async () => {
+    const candidate = (clientId: string) => ({
+      full_name: 'Disposable API contact', email: `${randomUUID()}@example.test`, client_id: clientId,
+    });
+    const denied = candidate(ids.B.client);
+    expect((await call(routes['contacts:post'], narrowed, '/api/v1/contacts', 'POST', denied)).status).toBe(403);
+    expect(await dbIds('contacts', 'contact_name_id', { email: denied.email })).toEqual([]);
+    for (const [caller, clientId] of [[narrowed, ids.A.client], [control, ids.B.client]] as const) {
+      const result = await call(routes['contacts:post'], caller, '/api/v1/contacts', 'POST', candidate(clientId));
+      expect(result.status, JSON.stringify(result.json)).toBe(201);
+      const id = result.json.data.contact_name_id;
+      try {
+        expect(await dbIds('contacts', 'contact_name_id', { contact_name_id: id, client_id: clientId })).toEqual([id]);
+      } finally {
+        await connection.db!('contacts').where({ tenant, contact_name_id: id }).del();
+      }
+    }
+  });
+
+  it('gives the upper-case and lower-case forms of an ID the same result on contact create, billing-profile contacts and merge', async () => {
+    const suiteConnection = connection.db!;
+    const rollback = new Error('Discard the ID case fixtures');
+    await expect(suiteConnection.transaction(async (trx) => {
+      connection.db = trx;
+      try {
+        const lower = (id: string) => id;
+        const upper = (id: string) => id.toUpperCase();
+        const seedClientWithContact = async () => {
+          const clientId = randomUUID();
+          const contactId = randomUUID();
+          const profileId = randomUUID();
+          await insert('clients', { client_id: clientId, client_name: `Case client ${clientId}`, billing_cycle: 'monthly', is_tax_exempt: false });
+          await insert('contacts', { contact_name_id: contactId, client_id: clientId, full_name: 'Case contact', email: `${contactId}@example.test` });
+          await insert('client_billing_profiles', { billing_profile_id: profileId, client_id: clientId, name: 'Main', is_default: true });
+          return { clientId, contactId, profileId };
+        };
+        // One source and target per caller and ID form, all of them in the scoped caller's bundle.
+        const pairs = [] as Array<{ source: Awaited<ReturnType<typeof seedClientWithContact>>; target: Awaited<ReturnType<typeof seedClientWithContact>> }>;
+        for (let i = 0; i < 4; i++) pairs.push({ source: await seedClientWithContact(), target: await seedClientWithContact() });
+        const merger = await createCaller(ids.owner, 'case merge key');
+        await publishRules('Case merge scope', NARROWED_RESOURCES.map((resourceType) => ({
+          resourceType, config: { selectedClientIds: pairs.flatMap(({ source, target }) => [source.clientId, target.clientId]) },
+        })), merger);
+
+        const billingPut = (await import('../../../app/api/v1/clients/[id]/billing-profiles/[profileId]/contacts/route')).PUT as Handler;
+        const previewPost = (await import('../../../app/api/v1/clients/[id]/merge/preview/route')).POST as Handler;
+        const mergePost = (await import('../../../app/api/v1/clients/[id]/merge/route')).POST as Handler;
+
+        let pair = 0;
+        for (const form of [lower, upper]) {
+          for (const [scope, caller] of [['unscoped', control], ['scoped', narrowed]] as const) {
+            const label = `${scope} ${form.name}`;
+            const email = `${randomUUID()}@example.test`;
+            const created = await call(routes['contacts:post'], caller, '/api/v1/contacts', 'POST', {
+              full_name: 'Case candidate', email, client_id: form(ids.A.client), manager_contact_id: form(ids.A.contacts[0]),
+            });
+            expect(created.status, `${label} contact create ${JSON.stringify(created.json)}`).toBe(201);
+            await expect(trx('contacts').where({ tenant, email }).first('client_id')).resolves.toEqual({ client_id: ids.A.client });
+
+            const profileId = randomUUID();
+            await insert('client_billing_profiles', { billing_profile_id: profileId, client_id: ids.A.client, name: `Case ${profileId}`, is_default: false });
+            const path = `/api/v1/clients/${form(ids.A.client)}/billing-profiles/${form(profileId)}/contacts`;
+            const written = await call(billingPut, caller, path, 'PUT', {
+              contacts: [{ contact_name_id: form(ids.A.contacts[0]) }],
+            }, { id: form(ids.A.client), profileId: form(profileId) });
+            expect(written.status, `${label} billing contacts ${JSON.stringify(written.json)}`).toBe(200);
+            await expect(trx('billing_profile_contacts').where({ tenant, billing_profile_id: profileId }).pluck('contact_name_id'))
+              .resolves.toEqual([ids.A.contacts[0]]);
+          }
+
+          for (const [scope, caller] of [['unscoped', control], ['scoped', merger]] as const) {
+            const label = `${scope} ${form.name}`;
+            const { source, target } = pairs[pair++];
+            const params = { id: form(target.clientId) };
+            const base = `/api/v1/clients/${form(target.clientId)}/merge`;
+            const preview = await call(previewPost, caller, `${base}/preview`, 'POST', { source_client_id: form(source.clientId) }, params);
+            expect(preview.status, `${label} preview ${JSON.stringify(preview.json)}`).toBe(200);
+            expect(preview.json.data.blockers, label).toEqual([]);
+            const merged = await call(mergePost, caller, base, 'POST', {
+              source_client_id: form(source.clientId),
+              contact_assignments: [{ contact_name_id: form(source.contactId), billing_profile_id: form(source.profileId) }],
+            }, params);
+            expect(merged.status, `${label} merge ${JSON.stringify(merged.json)}`).toBeLessThan(300);
+            await expect(trx('contacts').where({ tenant, contact_name_id: source.contactId }).first('client_id'))
+              .resolves.toEqual({ client_id: target.clientId });
+            await expect(trx('billing_profile_contacts').where({ tenant, billing_profile_id: source.profileId }).pluck('contact_name_id'))
+              .resolves.toEqual([source.contactId]);
+          }
+        }
+        throw rollback;
+      } finally {
+        connection.db = suiteConnection;
+      }
+    })).rejects.toBe(rollback);
+  });
+
+  it('T019 admits contact listing only under a scoped parent', async () => {
+    const roleId = randomUUID();
+    const permission = await connection.db!('permissions').where({ tenant, resource: 'client', action: 'read' }).first('permission_id');
+    await insert('roles', { role_id: roleId, role_name: `Client reader ${roleId}`, msp: true, client: false });
+    await insert('role_permissions', { role_id: roleId, permission_id: permission.permission_id });
+    const clientReader = await createCaller(await createUser('Client-only reader', roleId), 'client read only');
+    expect((await call(routes['clients:contacts'], clientReader, `/api/v1/clients/${ids.A.client}/contacts`)).status).toBe(403);
+    expect((await call(routes['clients:contacts'], narrowed, `/api/v1/clients/${ids.A.client}/contacts`)).status).toBe(200);
+    expect((await call(routes['clients:contacts'], narrowed, `/api/v1/clients/${ids.B.client}/contacts`)).status).toBe(404);
+  });
+
+  it('T013 and T014 deactivate linked portal users and deny portal visibility', async () => {
+    const { getAuthenticatedPortalVisibility } = await import('@alga-psa/client-portal/lib/clientAuth');
+    const trx = connection.db! as Knex.Transaction;
+    const contactId = randomUUID();
+    await insert('contacts', {
+      contact_name_id: contactId, client_id: ids.A.client, full_name: 'Portal requester',
+      email: `${contactId}@example.test`, is_inactive: false,
+    });
+    const users = [randomUUID(), randomUUID(), randomUUID()];
+    try {
+      for (const [index, user_id] of users.entries()) {
+        await insert('users', {
+          user_id, contact_id: contactId, username: user_id, email: `${user_id}@example.test`, hashed_password: 'unused',
+          user_type: index === 2 ? 'internal' : 'client', is_inactive: false,
+        });
+      }
+      const user = { user_id: users[0], user_type: 'client', contact_id: contactId, tenant } as const;
+      await expect(getAuthenticatedPortalVisibility(trx, user.user_id, tenant))
+        .resolves.toMatchObject({ clientId: ids.A.client });
+      await trx('contacts').where({ tenant, contact_name_id: contactId }).update({ is_inactive: true });
+      await expect(getAuthenticatedPortalVisibility(trx, user.user_id, tenant)).rejects.toThrow();
+      await trx('contacts').where({ tenant, contact_name_id: contactId }).update({ is_inactive: false });
+
+      const updated = await call(routes['contacts:put'], narrowed, `/api/v1/contacts/${contactId}`,
+        'PUT', { is_inactive: true }, { id: contactId });
+      expect(updated.status, JSON.stringify(updated.json)).toBe(200);
+      for (const id of users.slice(0, 2)) {
+        await expect(trx('users').where({ tenant, user_id: id }).first()).resolves.toMatchObject({ is_inactive: true });
+        await expect(getAuthenticatedPortalVisibility(trx, id, tenant)).rejects.toThrow();
+      }
+      await expect(trx('users').where({ tenant, user_id: users[2] }).first()).resolves.toMatchObject({ is_inactive: false });
+    } finally {
+      await trx('users').where({ tenant }).whereIn('user_id', users).del();
+      await trx('contacts').where({ tenant, contact_name_id: contactId }).del();
+    }
+  });
+
+  it('T015 exports all formula prefixes as text, including linked and primary location names', async () => {
+    const { ContactService } = await import('@/lib/api/services/ContactService');
+    const contactId = randomUUID();
+    const locationId = randomUUID();
+    const fullName = '=name,"quoted"\nsecond line';
+    const locationName = '\rPrimary, "HQ"';
+    await insert('contacts', {
+      contact_name_id: contactId, client_id: ids.A.client, full_name: fullName,
+      email: '+formula@example.test', role: '-formula', is_inactive: false,
+    });
+    await insert('client_locations', {
+      location_id: locationId, client_id: ids.A.client, location_name: locationName,
+      address_line1: '1 Main St', city: 'Town', country_code: 'US', country_name: 'United States', is_active: true,
+    });
+    await insert('contact_locations', { location_id: locationId, contact_name_id: contactId, is_primary: true });
+    await connection.db!('clients').where({ tenant, client_id: ids.A.client }).update({ client_name: '@Export client' });
+    const service = new ContactService();
+    try {
+      const result = await service.exportContacts({ search: 'second line' }, 'csv', {
+        tenant, userId: narrowed.userId, apiKeyId: narrowed.apiKeyId,
+      });
+      const [header, row] = parseCSV(result) as string[][];
+      expect(header).toEqual(['ID', 'Full Name', 'Email', 'Phone', 'Phone Type', 'Role', 'Client',
+        'Inactive', 'Work Arrangement', 'Locations', 'Primary Location', 'Created At']);
+      expect(row.slice(0, 11)).toEqual([
+        contactId, "'" + fullName, "'+formula@example.test", '', '', "'-formula", "'@Export client",
+        'No', '', "'" + locationName, "'" + locationName,
+      ]);
+      await connection.db!('contacts').where({ tenant, contact_name_id: contactId }).update({ role: '\tformula' });
+      const tabResult = await service.exportContacts({ search: 'second line' }, 'csv', {
+        tenant, userId: narrowed.userId, apiKeyId: narrowed.apiKeyId,
+      });
+      expect((parseCSV(tabResult) as string[][])[1][5]).toBe("'\tformula");
+    } finally {
+      await connection.db!('contact_locations').where({ tenant, contact_name_id: contactId }).del();
+      await connection.db!('contacts').where({ tenant, contact_name_id: contactId }).del();
+      await connection.db!('client_locations').where({ tenant, location_id: locationId }).del();
+      await connection.db!('clients').where({ tenant, client_id: ids.A.client }).update({ client_name: `${TERM} client A` });
+    }
+  });
+
 });

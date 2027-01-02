@@ -157,6 +157,14 @@ function toClientTicketActionError(error: unknown): ClientTicketActionError | nu
     return actionError(error.message, error.messageKey, error.messageParams);
   }
 
+  // By name, not `instanceof`: the shared ownership module can be bundled more than once.
+  if ((error as { name?: unknown } | null)?.name === 'TicketContactClientMismatchError') {
+    return actionError(
+      'The selected contact does not belong to the ticket client',
+      'client-portal:errors.tickets.contactClientMismatch',
+    );
+  }
+
   // Write admission refused a co-managed workspace's write: an expected outcome, not a server fault.
   if (isCoManagedLifecycleError(error)) {
     return actionError(error.message, coManagedRefusalMessageKey(error));

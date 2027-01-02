@@ -8,7 +8,7 @@ export { computeDedupKey } from './dedupKey';
 export { persistRmmAlertMetadata, readPersistedRmmAlertDetails } from './metadata';
 export { createTicketForAlert, addAlertInternalNote, providerLabel } from './ticketCreator';
 export { createTicketForAlertId } from './createTicketForAlertId';
-export { resolveRmmTicketContactId } from './resolveContact';
+export { resolveRmmTicketContactId, findForeignRmmMappingContactId } from './resolveContact';
 export { publishRmmTicketCreated } from './ticketCreatedEvent';
 export { isTicketUntouched } from './untouched';
 export { reconcileConditionObservations, acknowledgeConditionTransition } from './conditionLifecycle';

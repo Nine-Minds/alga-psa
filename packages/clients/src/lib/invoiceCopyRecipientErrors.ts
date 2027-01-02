@@ -1,3 +1,4 @@
+import { RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { InvoiceCopyRecipientError } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import {
   actionError,
@@ -21,6 +22,9 @@ const ERROR_KEYS: Record<InvoiceCopyRecipientError['code'], string> = {
 };
 
 export function copyRecipientErrorFrom(error: unknown): InvoiceCopyRecipientActionError | null {
+  if (error instanceof RecordMutationNotFoundError) {
+    return actionError(error.message, 'msp/clients:errors.client.notFound');
+  }
   if (error instanceof InvoiceCopyRecipientError) {
     return actionError(error.message, ERROR_KEYS[error.code], error.params);
   }

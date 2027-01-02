@@ -639,9 +639,11 @@ export class StripePaymentProvider implements PaymentProvider {
   /**
    * Gets or creates a Stripe customer for a client.
    */
-  async getOrCreateCustomer(clientId: string, email: string, name: string, requestedBillingProfileId?: string): Promise<string> {
+  async getOrCreateCustomer(
+    clientId: string, email: string, name: string, requestedBillingProfileId?: string, connection?: Knex,
+  ): Promise<string> {
     const stripe = await this.getStripe();
-    const knex = await getConnection();
+    const knex = connection ?? await getConnection();
     // Clients created before any profile was authored have no profile row yet;
     // the shared resolver provisions their default instead of failing the link.
     const billingProfileId = await resolvePaymentBillingProfileId(knex, this.tenantId, clientId, requestedBillingProfileId);

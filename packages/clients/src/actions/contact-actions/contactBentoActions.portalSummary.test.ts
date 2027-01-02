@@ -58,6 +58,10 @@ vi.mock('@alga-psa/authorization/ticketScopeAuthorization', () => ({
   createTicketReadScope: vi.fn(),
 }));
 
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ permits: async () => true }),
+}));
+
 const { getContactPortalSummary } = await import('./contactBentoActions');
 
 const CONTACT_EMAIL = 'ada@acme.test';

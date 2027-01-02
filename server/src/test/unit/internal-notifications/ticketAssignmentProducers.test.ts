@@ -23,13 +23,15 @@ function table(name: string, committedRead = false) {
     if (name === 'team_members') return [{ user_id: 'lead' }, { user_id: 'member' }];
     if (name === 'teams') return [{ team_name: 'Support team' }];
     if (name === 'client_portal_visibility_groups') return [{ group_id: 'group' }];
+    // Both requesters belong to whichever client the ticket is being saved for.
+    if (name === 'contacts') return [{ contact_name_id: 'requester' }];
     if (name === 'users') return [{ first_name: 'Test', last_name: 'Agent' }];
     return [];
   };
   const query: any = {
     select: () => query, where: () => query, whereIn: () => query,
     andWhere: () => query, whereNotNull: () => query,
-    forUpdate: () => query, forShare: () => query,
+    forUpdate: () => query, forShare: () => query, forKeyShare: () => query,
     first: async () => rows()[0],
     update: (data: Record<string, any>) => {
       if (!name.startsWith('tickets')) throw new Error(`Unexpected write: ${name}`);
@@ -301,13 +303,19 @@ describe('REST update of a ticket shared with a contact group', () => {
   });
 
   it.each([
-    ['a client change, which drops the group', { client_id: 'other-client', location_id: null }],
     ['a new requester', { contact_name_id: 'new-requester', contact_group_id: 'group' }],
     ['a new location', { location_id: 'location', contact_group_id: 'group' }],
     ['a new description', { attributes: { description: 'text' }, contact_group_id: 'group' }],
     ['a new title', { title: 'Changed title', contact_group_id: 'group' }],
   ])('notifies the staff and the requester of %s', async (_name, patch) => {
     expect(await rung(patch)).toEqual(expect.arrayContaining(['ticket-updated', 'ticket-updated-client']));
+  });
+
+  it('notifies the staff but not the old requester of a client change, which drops both group and requester', async () => {
+    const templates = await rung({ client_id: 'other-client', location_id: null });
+    expect(templates).toContain('ticket-updated');
+    expect(templates).not.toContain('ticket-updated-client');
+    expect(state.ticket.contact_name_id).toBeNull();
   });
 });
 

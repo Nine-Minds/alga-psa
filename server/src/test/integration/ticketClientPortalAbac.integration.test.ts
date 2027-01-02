@@ -1453,6 +1453,10 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
         // A row the move left behind: the old client's group no longer counts at the new client.
         const [old] = await setGroups({ boards: [fixture.boardVisibleId], ticket_scope: 'contact' });
         await share(old, siblingTickets.visible);
+        // A ticket cannot keep a requester from another client, so the move drops them first.
+        const requested = await tenantRows('tickets', fixture.tenantId)
+          .where({ contact_name_id: fixture.contactAId }).pluck('ticket_id');
+        await tenantRows('tickets', fixture.tenantId).whereIn('ticket_id', requested).update({ contact_name_id: null });
         await tenantRows('contacts', fixture.tenantId).where({ contact_name_id: fixture.contactAId }).update({ client_id: fixture.clientBId });
         try {
           const { canReadTicket } = await import('@alga-psa/authorization/portal/ticketAccess.server');
@@ -1465,6 +1469,7 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
           expect(await canReadTicket(db, fixture.tenantId, fixture.clientUserAId, siblingTickets.visible)).toBe(false);
         } finally {
           await tenantRows('contacts', fixture.tenantId).where({ contact_name_id: fixture.contactAId }).update({ client_id: fixture.clientAId });
+          await tenantRows('tickets', fixture.tenantId).whereIn('ticket_id', requested).update({ contact_name_id: fixture.contactAId });
         }
       });
 

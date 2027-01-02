@@ -1902,7 +1902,8 @@
       "teamLeadNotFound": "Wybrany zespół nie ma lidera. Wybierz inny zespół lub najpierw wyznacz lidera.",
       "commentNotFound": "Nie znaleziono komentarza. Mógł zostać usunięty. Odśwież stronę i spróbuj ponownie.",
       "boardNotFound": "Nie znaleziono tablicy. Mogła zostać usunięta. Odśwież stronę i spróbuj ponownie.",
-      "boardInactive": "Tablica docelowa jest nieaktywna. Wybierz aktywną tablicę."
+      "boardInactive": "Tablica docelowa jest nieaktywna. Wybierz aktywną tablicę.",
+      "contactClientMismatch": "Wybrany kontakt nie należy do klienta tego zgłoszenia"
     },
     "bundle": {
       "ambiguousNumber": "Więcej niż jedno zgłoszenie pasuje do tego numeru. Wybierz zgłoszenie z podpowiedzi.",
@@ -3586,6 +3587,7 @@
     "events": {
       "created": "{{actor}}: utworzono zgłoszenie",
       "boardFieldAdjusted": "{{actor}} zapisał to zgłoszenie z własnymi wartościami tablicy",
+      "requesterDropped": "{{actor}} pominął zgłaszającego, który należy do innego klienta",
       "createdFromTemplateNamed": "{{actor}}: utworzono to zgłoszenie z szablonu „{{templateName}}”",
       "createdFromTemplate": "{{actor}}: utworzono to zgłoszenie z szablonu",
       "duplicatedFromNumber": "{{actor}}: utworzono to zgłoszenie jako duplikat zgłoszenia #{{ticketNumber}}",
@@ -3676,6 +3678,7 @@
         "inboundEmail": "Przychodząca wiadomość e-mail",
         "createdFromTemplate": "Utworzono z szablonu",
         "boardFieldAdjusted": "Zastosowano wartości tablicy",
+        "requesterDropped": "Pominięto zgłaszającego",
         "duplicatedFrom": "Utworzono jako duplikat",
         "duplicatedTo": "Zduplikowano zgłoszenie",
         "bundleReopened": "Ponownie otwarto pakiet",

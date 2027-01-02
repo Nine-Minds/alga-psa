@@ -1701,6 +1701,9 @@ export const createTicketFromTelephonyCall = withAuth(async (
     if (error instanceof Error && error.message.startsWith('Permission denied')) {
       return { success: false, error: 'permission' };
     }
+    if (error instanceof Error && error.name === 'TicketContactClientMismatchError') {
+      return { success: false, error: 'partyMismatch' };
+    }
     logger.error('[Telephony] Failed to create ticket from call', { tenant, callRecordId: input.callRecordId, error });
     return { success: false, error: 'failed' };
   }

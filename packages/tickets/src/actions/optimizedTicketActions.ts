@@ -83,6 +83,7 @@ import { runGatedPreloads, gatedPreload } from '../lib/ticketPreloads';
 import { NATIVE_TICKET_CAPABILITIES, type TicketCapabilities } from '../lib/ticketDataSource';
 import { prepareTicketFieldPatchOrThrow } from '../lib/ticketFieldReferences';
 import { isContactGroupOnlyChange, prepareTicketContactGroupPatch } from '@alga-psa/shared/lib/tickets/ticketContactGroup';
+import { prepareTicketContactPatch } from '@alga-psa/shared/models/ticketContactOwnership';
 import { safeRevalidatePath as revalidatePath } from '../lib/safeRevalidate';
 import { checkMultiplePermissions, hasPermission } from '@alga-psa/auth/rbac';
 import { z } from 'zod';
@@ -3496,6 +3497,7 @@ export async function updateTicketInTransaction(
     // the category must be the board's own copy. Runs only when the patch touches one of those
     // fields or the board (D3).
     await prepareTicketFieldPatchOrThrow(trx, tenant, currentTicket, updateData, 'refuse');
+    await prepareTicketContactPatch(trx, tenant, currentTicket, updateData);
     await prepareTicketContactGroupPatch(trx, tenant, currentTicket, updateData);
 
     // Check if we're updating the assigned_to field

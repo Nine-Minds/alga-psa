@@ -1431,6 +1431,7 @@
     "tickets": {
       "notFoundOrDenied": "Ärendet hittades inte eller åtkomst nekades",
       "invalidData": "Ogiltiga ärendeuppgifter",
+      "contactClientMismatch": "Den valda kontakten tillhör inte ärendets kund",
       "statusNotPortalSelectable": "Den här statusen kan inte väljas från kundportalen"
     },
     "visibilityGroups": {

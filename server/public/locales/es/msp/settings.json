@@ -3686,6 +3686,7 @@
         "INTERACTION_TYPE_MISSING": "El tipo de interacción asignado ya no existe en este inquilino.",
         "BOARD_SUBCATEGORY_INVALID": "La subcategoría debe pertenecer a la categoría seleccionada en el tablero de destino.",
         "TICKET_SOURCE_DATES_UNUSABLE": "No se pueden conservar las fechas del ticket: deben ser válidas, no futuras, cronológicas y coherentes con el estado asignado. Se usará la hora de importación.",
+        "TICKET_REQUESTER_DROPPED": "El solicitante de origen pertenece a otro cliente. El ticket se importó sin solicitante.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "No se puede conservar la fecha del comentario: debe ser válida, no futura y posterior o igual a la apertura efectiva del ticket. Se usará la hora de importación.",
         "CONTACT_LOCATION_NOT_APPLIED": "La ubicación de contacto {{locationId}} no se importó. El contacto se importó sin ella.",
         "SOURCE_NUMBER_CONFLICT": "El número del ticket de origen entra en conflicto con un enlace existente. El ticket se importó sin ese número.",

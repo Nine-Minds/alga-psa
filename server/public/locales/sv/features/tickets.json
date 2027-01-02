@@ -1762,7 +1762,8 @@
       "teamLeadNotFound": "Det valda teamet har ingen teamledare. Välj ett annat team eller tilldela en teamledare först.",
       "commentNotFound": "Kommentaren hittades inte. Den kan ha raderats. Ladda om sidan och försök igen.",
       "boardNotFound": "Tavlan hittades inte. Den kan ha raderats. Ladda om sidan och försök igen.",
-      "boardInactive": "Måltavlan är inaktiv. Välj en aktiv tavla."
+      "boardInactive": "Måltavlan är inaktiv. Välj en aktiv tavla.",
+      "contactClientMismatch": "Den valda kontakten tillhör inte ärendets kund"
     },
     "bundle": {
       "ambiguousNumber": "Flera ärenden matchar detta nummer. Välj ett ärende bland förslagen.",
@@ -3412,6 +3413,7 @@
     "events": {
       "created": "{{actor}} skapade ärendet",
       "boardFieldAdjusted": "{{actor}} sparade det här ärendet med tavlans egna värden",
+      "requesterDropped": "{{actor}} utelämnade en beställare som tillhör en annan kund",
       "createdFromTemplateNamed": "{{actor}} skapade det här ärendet från mallen ”{{templateName}}”",
       "createdFromTemplate": "{{actor}} skapade det här ärendet från en mall",
       "duplicatedFromNumber": "{{actor}} skapade det här ärendet som en kopia av #{{ticketNumber}}",
@@ -3502,6 +3504,7 @@
         "inboundEmail": "Inkommande e-post",
         "createdFromTemplate": "Skapat från mall",
         "boardFieldAdjusted": "Tavlans värden tillämpade",
+        "requesterDropped": "Beställare utelämnad",
         "duplicatedFrom": "Duplicerat från",
         "duplicatedTo": "Duplicerat till",
         "bundleReopened": "Ärendegrupp öppnad igen",

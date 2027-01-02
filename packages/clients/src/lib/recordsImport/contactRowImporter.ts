@@ -1,7 +1,8 @@
 import { tenantDb } from '@alga-psa/db';
 import { RecordsImportRowError, type RecordsImportMessage } from '@alga-psa/shared/lib/recordsImport/types';
 import type { RecordsImportRowContext, RecordsImportRowImporter } from '@alga-psa/shared/lib/recordsImport/definition';
-import { queueContactUpdated } from '@alga-psa/shared/lib/contacts/contactEvents';
+import { updateContactAs } from '@alga-psa/shared/models/contactMutationCommands';
+import { RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { assertContactCreateAllowed, createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
 import { ContactModel, type CreateContactInput, type UpdateContactInput } from '@alga-psa/shared/models/contactModel';
 import { writeTagCell } from '@alga-psa/tags/lib/tagWriteCore';
@@ -177,33 +178,38 @@ async function updateContact(
   row: ContactRow,
   values: { clientId: string | null; phoneNumbers?: CreateContactInput['phone_numbers']; locations?: ContactLocationInput[] },
 ): Promise<IContact> {
-  const update: UpdateContactInput = {
-    full_name: row.full_name!.trim(),
-    email: row.email ?? existing.email ?? undefined,
-    phone_numbers: values.phoneNumbers ?? existing.phone_numbers,
-    client_id: values.clientId || undefined,
-    is_inactive: row.is_inactive ?? undefined,
-    role: optionalText(row.role) ?? existing.role ?? undefined,
-    notes: optionalText(row.notes) ?? existing.notes ?? undefined,
-    // A mapped but blank cell clears the arrangement (null); an unmapped column leaves it alone.
-    work_arrangement: row.work_arrangement === undefined ? undefined : (row.work_arrangement || null),
-  };
-  if (row.primary_email_canonical_type !== undefined || row.primary_email_custom_type !== undefined) {
-    update.primary_email_canonical_type = row.primary_email_canonical_type ?? null;
-    update.primary_email_custom_type = row.primary_email_custom_type ?? null;
-  }
-  const additional = additionalEmailsForUpdate(row, existing);
-  if (additional !== undefined) update.additional_email_addresses = additional;
-
-  const saved = await ContactModel.updateContact(existing.contact_name_id, update, tenant, trx, {
-    actorUserId: user.user_id,
-    source: 'records_import',
+  const contactId = existing.contact_name_id;
+  const locationInput = values.locations;
+  return updateContactAs(trx, {
+    tenant, user, contactId, expectedClientId: existing.client_id ?? null, source: 'records_import',
+    destination: values.clientId ? { clientId: values.clientId } : undefined,
+    updatedFieldKeys: [
+      'full_name', 'email', 'phone_numbers', 'client_id', 'is_inactive', 'role', 'notes',
+      'work_arrangement', 'primary_email_canonical_type', 'primary_email_custom_type', 'additional_email_addresses',
+    ],
+    applyLocations: locationInput === undefined ? undefined : () =>
+      replaceContactLocations(trx, tenant, contactId, locationInput, { createdBy: user.user_id }),
+    prepare: (before) => {
+      const update: UpdateContactInput = {
+        full_name: row.full_name!.trim(),
+        email: row.email ?? before.email ?? undefined,
+        phone_numbers: values.phoneNumbers ?? before.phone_numbers,
+        client_id: values.clientId || undefined,
+        is_inactive: row.is_inactive ?? undefined,
+        role: optionalText(row.role) ?? before.role ?? undefined,
+        notes: optionalText(row.notes) ?? before.notes ?? undefined,
+        // A mapped but blank cell clears the arrangement (null); an unmapped column leaves it alone.
+        work_arrangement: row.work_arrangement === undefined ? undefined : (row.work_arrangement || null),
+      };
+      if (row.primary_email_canonical_type !== undefined || row.primary_email_custom_type !== undefined) {
+        update.primary_email_canonical_type = row.primary_email_canonical_type ?? null;
+        update.primary_email_custom_type = row.primary_email_custom_type ?? null;
+      }
+      const additional = additionalEmailsForUpdate(row, before);
+      if (additional !== undefined) update.additional_email_addresses = additional;
+      return update;
+    },
   });
-  if (values.locations !== undefined) {
-    await replaceContactLocations(trx, tenant, saved.contact_name_id, values.locations, { createdBy: user.user_id });
-  }
-  queueContactUpdated(trx, tenant, existing as any, saved as any, Object.keys(update), { actorUserId: user.user_id });
-  return saved;
 }
 
 async function createContact(
@@ -316,7 +322,7 @@ export function createContactRowImporter(): RecordsImportRowImporter {
     describeError(error) {
       if (error instanceof RecordsImportRowError) return error.detail;
       if (isContactEmailInUseError(error)) return EMAIL_IN_USE;
-      if (isPermissionDenied(error)) return ROW_NOT_PERMITTED;
+      if (isPermissionDenied(error) || error instanceof RecordMutationNotFoundError) return ROW_NOT_PERMITTED;
       if (isContactLocationClientMismatch(error)) {
         return contactMessage('locationClientMismatch', 'That location belongs to another client.');
       }

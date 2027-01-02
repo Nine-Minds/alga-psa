@@ -5,6 +5,8 @@ import { algapayTables, createTenantKnex, tenantDb, withTransaction } from '@alg
 import { withAuth } from '@alga-psa/auth';
 import { CLIENT_BILLING_WRITE_PERMISSION } from '@alga-psa/auth/lib/clientBillingProjection';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { listClientBillingProfiles } from '@alga-psa/shared/billingClients/billingProfiles';
 import {
   BILLING_PROFILE_SETTINGS_FIELDS,
@@ -17,6 +19,7 @@ import {
 import {
   assertAssignableBillingProfile,
   BillingProfileAssignmentError,
+  resolveContractLineOwnerClientId,
   setContractLineBillingProfile,
 } from '@alga-psa/shared/billingClients/billingProfileAssignment';
 import {
@@ -76,6 +79,9 @@ export interface ClientBillingProfile {
 }
 
 function billingProfileActionErrorFrom(error: unknown): ClientBillingProfileActionError | null {
+  if (error instanceof RecordMutationNotFoundError) {
+    return actionError(error.message, 'msp/clients:errors.client.notFound');
+  }
   // The rule codes are the translation keys; the message is the English fallback.
   if (error instanceof BillingProfileRuleError) {
     return error.references.length > 0
@@ -132,8 +138,11 @@ export const getClientBillingProfiles = withAuth(async (
   try {
     await assertCanRead(user);
     const { knex } = await createTenantKnex();
-    return await withTransaction(knex, async (trx: Knex.Transaction) =>
-      listClientBillingProfiles(trx, tenant, clientId, options));
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const scope = await createClientScopeContext(trx, tenant, user);
+      if (!await scope.permits('client', clientId)) throw new RecordMutationNotFoundError('client');
+      return listClientBillingProfiles(trx, tenant, clientId, options);
+    });
   } catch (error) {
     const expected = billingProfileActionErrorFrom(error);
     if (expected) return expected;
@@ -168,34 +177,44 @@ export const getClientAutopaySettings = withAuth(async (
 export const startClientAutopaySetup = withAuth(async (user, { tenant }, clientId: string, billingProfileId: string) => {
   await assertMspPermission(user, 'billing', 'update', 'Permission denied: Cannot manage auto-pay settings');
   const { knex } = await createTenantKnex();
-  const profile = await tenantDb(knex, tenant).table('client_billing_profiles').where({ client_id: clientId, billing_profile_id: billingProfileId, is_active: true }).first();
-  if (!profile) throw new Error('Billing profile not found');
-  return await startSavedPaymentMethodSetup(tenant, clientId, billingProfileId, undefined, true);
+  return withTransaction(knex, async (trx) => {
+    await authorizeRecordMutation(trx, {
+      tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+    });
+    const profile = await tenantDb(trx, tenant).table('client_billing_profiles').where({ client_id: clientId, billing_profile_id: billingProfileId, is_active: true }).first();
+    if (!profile) throw new Error('Billing profile not found');
+    return await startSavedPaymentMethodSetup(tenant, clientId, billingProfileId, undefined, true, trx);
+  });
 });
 
 export const setClientAutopay = withAuth(async (user, { tenant }, input: { clientId: string; billingProfileId: string; paymentMethodId?: string; enabled: boolean; consentTextVersion: string; clientAuthorized?: boolean }) => {
   await assertMspPermission(user, 'billing', 'update', 'Permission denied: Cannot manage auto-pay settings');
   const { knex } = await createTenantKnex();
-  const profile = await tenantDb(knex, tenant).table('client_billing_profiles').where({ client_id: input.clientId, billing_profile_id: input.billingProfileId }).first();
-  if (!profile) throw new Error('Billing profile not found');
-  if (!input.enabled) return await disableBillingProfileAutopay(tenant, input.billingProfileId, 'msp_request', user.user_id);
-  // Exclusive ownership (F012): prevent direct Stripe autopay when AlgaPay autopay is active on this profile.
-  const activeAlgaPay = await algapayTables(knex, tenant)
-    .billingProfileAuthorizations()
-    .where({ billing_profile_id: input.billingProfileId, consent_status: 'active' })
-    .first('billing_profile_id');
-  if (activeAlgaPay) {
-    throw new Error('AlgaPay auto-pay is active on this billing profile. Revoke AlgaPay consent before enabling direct auto-pay.');
-  }
-  if (!input.paymentMethodId) throw new Error('Select a payment method eligible for auto-pay');
-  if (input.clientAuthorized !== true) throw new Error('Confirm that the client has authorized recurring charges');
-  const requestHeaders = await headers();
-  await enrollBillingProfileAutopay(tenant, input.billingProfileId, input.paymentMethodId, {
-    userId: user.user_id, source: 'msp', consentTextVersion: input.consentTextVersion,
-    ip: requestHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ?? requestHeaders.get('x-real-ip'),
-    userAgent: requestHeaders.get('user-agent'),
+  return withTransaction(knex, async (trx) => {
+    await authorizeRecordMutation(trx, {
+      tenant, user, resourceType: 'client', action: 'update', recordId: input.clientId,
+    });
+    const profile = await tenantDb(trx, tenant).table('client_billing_profiles').where({ client_id: input.clientId, billing_profile_id: input.billingProfileId }).first();
+    if (!profile) throw new Error('Billing profile not found');
+    if (!input.enabled) return await disableBillingProfileAutopay(tenant, input.billingProfileId, 'msp_request', user.user_id, trx);
+    // Exclusive ownership (F012): prevent direct Stripe autopay when AlgaPay autopay is active on this profile.
+    const activeAlgaPay = await algapayTables(trx, tenant)
+      .billingProfileAuthorizations()
+      .where({ billing_profile_id: input.billingProfileId, consent_status: 'active' })
+      .first('billing_profile_id');
+    if (activeAlgaPay) {
+      throw new Error('AlgaPay auto-pay is active on this billing profile. Revoke AlgaPay consent before enabling direct auto-pay.');
+    }
+    if (!input.paymentMethodId) throw new Error('Select a payment method eligible for auto-pay');
+    if (input.clientAuthorized !== true) throw new Error('Confirm that the client has authorized recurring charges');
+    const requestHeaders = await headers();
+    await enrollBillingProfileAutopay(tenant, input.billingProfileId, input.paymentMethodId, {
+      userId: user.user_id, source: 'msp', consentTextVersion: input.consentTextVersion,
+      ip: requestHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ?? requestHeaders.get('x-real-ip'),
+      userAgent: requestHeaders.get('user-agent'),
+    }, trx);
+    return true;
   });
-  return true;
 });
 
 async function assertClientInScope(trx: Knex.Transaction, tenant: string, user: any, clientId: string): Promise<void> {
@@ -206,9 +225,9 @@ async function assertClientInScope(trx: Knex.Transaction, tenant: string, user: 
 }
 
 /**
- * Shared shape of the profile writes: permission, client scope, one transaction, expected refusals as values.
- * Profiles are billing settings, so a write needs `billing:update` besides `client:update`; only a caller
- * that stores nothing may pass `writesNothing`.
+ * Shared shape of the profile writes: permission, one transaction holding the tenant billing lock and then
+ * update on the client, expected refusals as values. Profiles are billing settings, so a write needs
+ * `billing:update` besides `client:update`; only a caller that stores nothing may pass `writesNothing`.
  */
 async function runProfileWrite<T>(
   user: any,
@@ -227,7 +246,8 @@ async function runProfileWrite<T>(
     }
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      await assertClientInScope(trx, tenant, user, clientId);
+      await lockTenantBilling(trx, tenant);
+      await authorizeRecordMutation(trx, { tenant, user, resourceType: 'client', action: 'update', recordId: clientId });
       return write(trx);
     });
   } catch (error) {
@@ -388,8 +408,14 @@ export const assignBillingProfile = withAuth(async (
     await assertCanUpdate(user);
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
       if (input.target.kind === 'contract_line') {
         await assertContractLineClientScope(trx, tenant, user, input.target.contractLineId);
+        // A line on no client's contract (a template) has no client record to gate.
+        const lineClientId = await resolveContractLineOwnerClientId(trx, tenant, input.target.contractLineId);
+        if (lineClientId) {
+          await authorizeRecordMutation(trx, { tenant, user, resourceType: 'client', action: 'update', recordId: lineClientId });
+        }
         await setContractLineBillingProfile(trx, tenant, {
           contractLineId: input.target.contractLineId,
           billingProfileId: input.billingProfileId,
@@ -401,9 +427,9 @@ export const assignBillingProfile = withAuth(async (
       const keyValue = (input.target as unknown as Record<string, string>)[spec.keyField];
 
       const ownerClientId = await ownerClientIdFor(trx, tenant, spec, keyValue);
-      if (ownerClientId) await assertClientInScope(trx, tenant, user, ownerClientId);
+      if (!ownerClientId) throw new BillingProfileAssignmentError('recordNotFound');
+      await authorizeRecordMutation(trx, { tenant, user, resourceType: 'client', action: 'update', recordId: ownerClientId });
       if (input.billingProfileId) {
-        if (!ownerClientId) throw new BillingProfileAssignmentError('recordNotFound');
         await assertAssignableBillingProfile(trx, tenant, ownerClientId, input.billingProfileId);
       }
 
@@ -418,7 +444,7 @@ export const assignBillingProfile = withAuth(async (
           updated_at: knex.fn.now(),
         });
       // Only a contract's profile decides the billing cycle of recurring lines.
-      await (input.target.kind === 'contract' && ownerClientId
+      await (input.target.kind === 'contract'
         ? withProfileCadenceSync(trx, tenant, ownerClientId, write)
         : write());
       return { success: true as const };

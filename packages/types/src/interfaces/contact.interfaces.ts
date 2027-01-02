@@ -206,7 +206,7 @@ export interface UpdateContactInput {
   primary_email_custom_type_id?: string | null;
   additional_email_addresses?: ContactEmailAddressInput[];
   phone_numbers?: ContactPhoneNumberInput[];
-  client_id?: string;
+  client_id?: string | null;
   role?: string;
   notes?: string;
   is_inactive?: boolean;

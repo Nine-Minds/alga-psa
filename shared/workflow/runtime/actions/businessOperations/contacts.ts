@@ -12,6 +12,7 @@ import {
   INVOICE_COPY_RECIPIENTS_TABLE,
   removeInvoiceCopyRecipientsForContact,
 } from '../../../../billingClients/invoiceCopyRecipients';
+import { assertContactCanChangeClient } from '../../../../models/contactMoveReferences';
 import { createContactAs, type ContactCreateActor } from '../../../../models/contactCreateCommand';
 import type {
   ContactEmailAddressInput as ContactModelEmailInput,
@@ -218,6 +219,23 @@ const contactToSummary = (row: Record<string, unknown>) =>
     client_id: (row.client_id as string | null | undefined) ?? null,
     is_inactive: Boolean(row.is_inactive),
   });
+
+/** The contact move rule of every other write path: client-owned records keep their contact on their client. */
+async function ensureContactCanChangeClient(ctx: any, tx: TenantTxContext, contactId: string): Promise<void> {
+  // The row lock makes a concurrent new reference wait until the move commits.
+  await tenantScopedTable(tx, 'contacts').where({ contact_name_id: contactId }).forUpdate().first('contact_name_id');
+  try {
+    await assertContactCanChangeClient(tx.trx, tx.tenantId, contactId);
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.startsWith('VALIDATION_ERROR: ')) throw error;
+    throwActionError(ctx, {
+      category: 'ValidationError',
+      code: 'CONTACT_STILL_REFERENCED',
+      message: error.message.slice('VALIDATION_ERROR: '.length),
+      details: { contact_id: contactId },
+    });
+  }
+}
 
 async function ensureContactExists(ctx: any, tx: TenantTxContext, contactId: string): Promise<Record<string, any>> {
   const contact = await ContactModel.getContactById(contactId, tx.tenantId, tx.trx);
@@ -1863,6 +1881,7 @@ export function registerContactActions(): void {
         let after = before;
         const noop = previousClientId === input.client_id;
         if (!noop) {
+          await ensureContactCanChangeClient(ctx, tx, input.contact_id);
           await clearContactGroupForClientChange(tx.trx, tx.tenantId, {
             contactId: input.contact_id,
             previousClientId,
@@ -1959,6 +1978,7 @@ export function registerContactActions(): void {
         const noop = previousClientId === input.target_client_id;
 
         if (!noop) {
+          await ensureContactCanChangeClient(ctx, tx, input.contact_id);
           await clearContactGroupForClientChange(tx.trx, tx.tenantId, {
             contactId: input.contact_id,
             previousClientId,

@@ -146,6 +146,8 @@ export const AUTHORIZATION_ENTRY_POINTS: ReadonlySet<string> = new Set([
   'createScheduleEntryReadScope', 'unreadableScheduleEntryIds', 'isScheduleEntryReadable', 'canReadScheduleEntry',
   'maskEntriesOutsideReadScope',
   // kernel decision and read-SQL primitives the slices call directly (`kernel.authorizeResource(...)` etc.)
+  // The shared CRM write authorizer: locks the record and applies the caller's mutation and scope rules.
+  'authorizeRecordMutation',
   'authorizeResource', 'authorizeMutation', 'compileResourceReadAuthorizationSql',
   'compileTenantScopedResourceReadAuthorizationSql', 'compileBundleReadNarrowingSql', 'compileBuiltinResolverReadNarrowingSql',
   // generic kernel read scope (tags, lists, pagination)

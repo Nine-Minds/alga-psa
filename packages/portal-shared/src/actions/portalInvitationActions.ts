@@ -1,5 +1,6 @@
 'use server'
 
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { randomBytes } from 'node:crypto';
 import {
   addUserRoles,
@@ -232,50 +233,6 @@ async function canManageClientPortalTargetContact(
   );
 }
 
-async function resolveInvitationTargetClientId(
-  db: DbConnection,
-  tenant: string,
-  invitationId: string
-): Promise<string | null | undefined> {
-  const scopedDb = tenantDb(db, tenant);
-  const invitationQuery = scopedDb.table('portal_invitations as pi')
-    .where({
-      'pi.invitation_id': invitationId
-    })
-    .select('c.client_id')
-    .first();
-  scopedDb.tenantJoin(invitationQuery, 'contacts as c', 'pi.contact_id', 'c.contact_name_id', { type: 'left' });
-  const invitation = await invitationQuery as { client_id?: string | null } | undefined;
-
-  if (!invitation) {
-    return undefined;
-  }
-
-  return invitation.client_id ?? null;
-}
-
-async function resolveClientUserTargetClientId(
-  db: DbConnection,
-  tenant: string,
-  userId: string
-): Promise<string | null | undefined> {
-  const scopedDb = tenantDb(db, tenant);
-  const targetUserQuery = scopedDb.table('users as u')
-    .where({
-      'u.user_id': userId,
-      'u.user_type': 'client'
-    })
-    .select('c.client_id')
-    .first();
-  scopedDb.tenantJoin(targetUserQuery, 'contacts as c', 'u.contact_id', 'c.contact_name_id', { type: 'left' });
-  const targetUser = await targetUserQuery as { client_id?: string | null } | undefined;
-
-  if (!targetUser) {
-    return undefined;
-  }
-
-  return targetUser.client_id ?? null;
-}
 
 /**
  * Who already owns `email` in this tenant, with the contact row it points at
@@ -668,7 +625,7 @@ export const sendPortalInvitation = withAuth(async (
     // fault is the one worth fixing first, and in a healthy tenant nothing here
     // can fail.
     const batchContext = await resolvePortalInvitationBatchContext(tenant, knex);
-    const { result } = await sendPortalInvitationForContact(tenant, knex, contactId, batchContext, options);
+    const { result } = await sendPortalInvitationForContact(tenant, knex, contactId, batchContext, user, options);
     return result;
 
   } catch (error) {
@@ -817,97 +774,78 @@ async function sendPortalInvitationForContact(
   knex: Knex,
   contactId: string,
   batchContext: PortalInvitationBatchContext,
-  options?: SendPortalInvitationOptions
+  user: IUserWithRoles,
+  options?: SendPortalInvitationOptions,
+  expectedClientId?: string | null
 ): Promise<{ outcome: BulkInvitationStatus; email?: string; result: SendInvitationResult }> {
-  if (await isSharedMailboxContact(knex, tenant, contactId)) {
-    return {
-      outcome: 'skipped',
-      result: {
-        success: false,
-        error: 'Shared mailbox contacts cannot be invited to the client portal.',
-        errorCode: 'PERMISSION_DENIED_INVITE'
-      }
-    };
-  }
+  return knex.transaction<{ outcome: BulkInvitationStatus; email?: string; result: SendInvitationResult }>(async (trx) => {
+    // Portal account relinking takes the tenant lock before reading the contact.
+    await lockClientPortalMutations(trx, tenant);
+    const contact = await authorizeRecordMutation(trx, {
+      tenant, user, resourceType: 'contact', action: 'update', recordId: contactId,
+    });
+    if ((expectedClientId && contact.client_id !== expectedClientId)
+        || !await canManageClientPortalTargetClient(user, tenant, trx, 'invite', contact.client_id)) {
+      throw new RecordMutationNotFoundError('contact');
+    }
+    if (await isSharedMailboxContact(trx, tenant, contactId)) {
+      return {
+        outcome: 'skipped',
+        result: {
+          success: false,
+          error: 'Shared mailbox contacts cannot be invited to the client portal.',
+          errorCode: 'PERMISSION_DENIED_INVITE'
+        }
+      };
+    }
 
-  // Get contact details
-  const contact = await tenantDb(knex, tenant).table('contacts')
-    .where({ contact_name_id: contactId })
-    .first();
+    // A deactivated contact is refused at use time (PortalInvitationService.verifyToken),
+    // so mailing it a link would report "Sent" for something the recipient can never
+    // open. "Invite all eligible" already skips these; an explicit selection and the
+    // REST endpoint reach here, and are told why.
+    if (contact.is_inactive) {
+      return {
+        outcome: 'skipped',
+        email: contact.email,
+        result: {
+          success: false,
+          error: 'This contact is inactive. Reactivate the contact before inviting it to the client portal.',
+          errorCode: 'CONTACT_INACTIVE'
+        }
+      };
+    }
 
-  if (!contact) {
-    return {
-      outcome: 'skipped',
-      result: { success: false, error: 'Contact not found', errorCode: 'CONTACT_NOT_FOUND' }
-    };
-  }
+    // Validate contact has an email address
+    if (!contact.email || contact.email.trim() === '') {
+      return {
+        outcome: 'skipped',
+        result: {
+          success: false,
+          error: 'Contact does not have an email address. Please add an email address to the contact before sending an invitation.',
+          errorCode: 'CONTACT_MISSING_EMAIL'
+        }
+      };
+    }
 
-  // A deactivated contact is refused at use time (PortalInvitationService.verifyToken),
-  // so mailing it a link would report "Sent" for something the recipient can never
-  // open. "Invite all eligible" already skips these; an explicit selection and the
-  // REST endpoint reach here, and are told why.
-  if (contact.is_inactive) {
-    return {
-      outcome: 'skipped',
-      email: contact.email,
-      result: {
-        success: false,
-        error: 'This contact is inactive. Reactivate the contact before inviting it to the client portal.',
-        errorCode: 'CONTACT_INACTIVE'
-      }
-    };
-  }
+    // Validate email format using shared validator
+    if (!isValidEmail(contact.email.trim())) {
+      return {
+        outcome: 'skipped',
+        email: contact.email,
+        result: {
+          success: false,
+          error: 'Contact has an invalid email address. Please update the contact with a valid email address before sending an invitation.',
+          errorCode: 'CONTACT_INVALID_EMAIL'
+        }
+      };
+    }
 
-  // Validate contact has an email address
-  if (!contact.email || contact.email.trim() === '') {
-    return {
-      outcome: 'skipped',
-      result: {
-        success: false,
-        error: 'Contact does not have an email address. Please add an email address to the contact before sending an invitation.',
-        errorCode: 'CONTACT_MISSING_EMAIL'
-      }
-    };
-  }
+    // Do not send invitations for contacts that already have a portal user
+    const existingUserForContact = await tenantDb(trx, tenant).table('users')
+      .where({ contact_id: contactId })
+      .first();
 
-  // Validate email format using shared validator
-  if (!isValidEmail(contact.email.trim())) {
-    return {
-      outcome: 'skipped',
-      email: contact.email,
-      result: {
-        success: false,
-        error: 'Contact has an invalid email address. Please update the contact with a valid email address before sending an invitation.',
-        errorCode: 'CONTACT_INVALID_EMAIL'
-      }
-    };
-  }
-
-  // Do not send invitations for contacts that already have a portal user
-  const existingUserForContact = await tenantDb(knex, tenant).table('users')
-    .where({ contact_id: contactId })
-    .first();
-
-  if (existingUserForContact) {
-    return {
-      outcome: 'skipped',
-      email: contact.email,
-      result: {
-        success: false,
-        error: 'A user account already exists for this contact. Use password reset instead of sending an invitation.',
-        errorCode: 'USER_EXISTS_FOR_CONTACT'
-      }
-    };
-  }
-
-  // The email may still be held by a user row. An account orphaned by a contact
-  // delete is relinked here so the invitation lands as a password-setup link;
-  // a live owner (another contact, or an MSP user) is a real conflict.
-  const emailOwner = await findPortalEmailOwner(knex, tenant, contact.email);
-  let orphanedUserIdToRelink: string | null = null;
-  if (emailOwner) {
-    const ownerStatus = classifyPortalEmailOwner(emailOwner, contactId);
-    if (ownerStatus === 'linked_this_contact') {
+    if (existingUserForContact) {
       return {
         outcome: 'skipped',
         email: contact.email,
@@ -918,34 +856,51 @@ async function sendPortalInvitationForContact(
         }
       };
     }
-    if (ownerStatus !== 'orphaned') {
-      return {
-        outcome: 'skipped',
-        email: contact.email,
-        result: {
-          success: false,
-          error: portalEmailOwnerConflictMessage(ownerStatus),
-          errorCode: 'PORTAL_USER_ALREADY_EXISTS'
-        }
-      };
+
+    // The email may still be held by a user row. An account orphaned by a contact
+    // delete is relinked here so the invitation lands as a password-setup link;
+    // a live owner (another contact, or an MSP user) is a real conflict.
+    const emailOwner = await findPortalEmailOwner(trx, tenant, contact.email);
+    let orphanedUserIdToRelink: string | null = null;
+    if (emailOwner) {
+      const ownerStatus = classifyPortalEmailOwner(emailOwner, contactId);
+      if (ownerStatus === 'linked_this_contact') {
+        return {
+          outcome: 'skipped',
+          email: contact.email,
+          result: {
+            success: false,
+            error: 'A user account already exists for this contact. Use password reset instead of sending an invitation.',
+            errorCode: 'USER_EXISTS_FOR_CONTACT'
+          }
+        };
+      }
+      if (ownerStatus !== 'orphaned') {
+        return {
+          outcome: 'skipped',
+          email: contact.email,
+          result: {
+            success: false,
+            error: portalEmailOwnerConflictMessage(ownerStatus),
+            errorCode: 'PORTAL_USER_ALREADY_EXISTS'
+          }
+        };
+      }
+      orphanedUserIdToRelink = emailOwner.user_id;
     }
-    orphanedUserIdToRelink = emailOwner.user_id;
-  }
-  const relinked = orphanedUserIdToRelink !== null;
+    const relinked = orphanedUserIdToRelink !== null;
 
-  const {
-    tenantDefaultClient,
-    supportEmail,
-    supportPhone,
-    tenantSlug,
-    portalBaseUrl,
-    invitationValidityDays,
-  } = batchContext;
+    const {
+      tenantDefaultClient,
+      supportEmail,
+      supportPhone,
+      tenantSlug,
+      portalBaseUrl,
+      invitationValidityDays,
+    } = batchContext;
 
-  const deliveryEmail = contact.email;
+    const deliveryEmail = contact.email;
 
-  // Use a transaction to ensure atomicity
-  const result: SendInvitationResult = await knex.transaction(async (trx) => {
     const scopedDb = tenantDb(trx, tenant);
 
     // Adopt the orphaned account in the same transaction as the invitation, so a
@@ -1010,24 +965,24 @@ async function sendPortalInvitationForContact(
     });
 
     return {
-      success: true,
-      invitationId: invitationResult.invitationId,
-      relinked,
-      message: relinked
-        ? `Reconnected the existing portal account for ${contact.email} to this contact. The invitation link sets a new password.`
-        : `Portal invitation sent successfully to ${contact.email}`
+      outcome: 'sent' as const,
+      email: contact.email,
+      result: {
+        success: true,
+        invitationId: invitationResult.invitationId,
+        relinked,
+        message: relinked
+          ? `Reconnected the existing portal account for ${contact.email} to this contact. The invitation link sets a new password.`
+          : `Portal invitation sent successfully to ${contact.email}`,
+      },
     };
   }).catch((error) => {
-    console.error('Transaction failed:', error);
     const normalized = normalizeSendPortalInvitationError(error);
     return {
-      success: false,
-      error: normalized.message,
-      errorCode: normalized.errorCode
+      outcome: normalized.errorCode === 'CONTACT_NOT_FOUND' ? 'skipped' as const : 'failed' as const,
+      result: { success: false, error: normalized.message, errorCode: normalized.errorCode },
     };
   });
-
-  return { outcome: result.success ? 'sent' : 'failed', email: contact.email, result };
 }
 
 /** Keep all invitation rows so a newer accepted or revoked row supersedes older links. */
@@ -1414,7 +1369,7 @@ export const sendBulkPortalInvitations = withAuth(async (
         continue;
       }
 
-      const { outcome, email, result } = await sendPortalInvitationForContact(tenant, knex, contactId, batchContext);
+      const { outcome, email, result } = await sendPortalInvitationForContact(tenant, knex, contactId, batchContext, user, undefined, clientId);
       results.push({
         contactId,
         email,
@@ -1905,36 +1860,31 @@ export const revokePortalInvitation = withAuth(async (
 ): Promise<{ success: boolean; error?: string; errorCode?: PortalInvitationErrorCode }> => {
   try {
     const { knex } = await createTenantKnex();
-    const targetClientId = await resolveInvitationTargetClientId(knex, tenant, invitationId);
-    if (targetClientId === undefined) {
-      return {
-        success: false,
-        error: 'Invitation not found or already used',
-        errorCode: 'INVITATION_NOT_FOUND'
-      };
-    }
-
-    if (!await canManageClientPortalTargetClient(user, tenant, knex, 'invite', targetClientId)) {
-      return {
-        success: false,
-        error: 'Permission denied: Cannot revoke portal invitations',
-        errorCode: 'PERMISSION_DENIED_INVITE'
-      };
-    }
-
-    const revoked = await PortalInvitationService.revokeInvitation(invitationId);
-
-    if (!revoked) {
-      return {
-        success: false,
-        error: 'Invitation not found or already used',
-        errorCode: 'INVITATION_NOT_FOUND'
-      };
-    }
-
-    return { success: true };
+    return await knex.transaction(async (trx) => {
+      const invitation = await tenantDb(trx, tenant).table('portal_invitations')
+        .where({ invitation_id: invitationId, used_at: null }).first('contact_id');
+      if (!invitation?.contact_id) throw new RecordMutationNotFoundError('contact');
+      const contact = await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'contact', action: 'update', recordId: invitation.contact_id,
+      });
+      if (!await canManageClientPortalTargetClient(user, tenant, trx, 'invite', contact.client_id)) {
+        return {
+          success: false, error: 'Permission denied: Cannot revoke portal invitations',
+          errorCode: 'PERMISSION_DENIED_INVITE' as const,
+        };
+      }
+      if (!await PortalInvitationService.revokeInvitation(invitationId, { trx, tenant })) {
+        throw new RecordMutationNotFoundError('contact');
+      }
+      return { success: true };
+    });
 
   } catch (error) {
+    if (error instanceof RecordMutationNotFoundError) {
+      return {
+        success: false, error: 'Invitation not found or already used', errorCode: 'INVITATION_NOT_FOUND',
+      };
+    }
     console.error('Error revoking portal invitation:', error);
     return { success: false, errorCode: 'REVOKE_FAILED' };
   }
@@ -1952,34 +1902,33 @@ export const updateClientUser = withAuth(async (
 ): Promise<IUser | null | ClientUserActionError> => {
   try {
     const { knex } = await createTenantKnex();
-    const targetUser = await tenantDb(knex, tenant).table('users')
-      .where({ user_id: userId, user_type: 'client' })
-      .first('contact_id');
-    if (targetUser?.contact_id) await assertContactIsNotSharedMailbox(knex, tenant, targetUser.contact_id);
-    const targetClientId = await resolveClientUserTargetClientId(knex, tenant, userId);
-    if (targetClientId === undefined) {
-      return null;
-    }
+    return await knex.transaction(async (trx) => {
+      const targetUser = await tenantDb(trx, tenant).table('users')
+        .where({ user_id: userId, user_type: 'client' }).first('contact_id');
+      if (!targetUser?.contact_id) return null;
+      const contact = await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'contact', action: 'update', recordId: targetUser.contact_id,
+      });
+      if (!await canManageClientPortalTargetClient(user, tenant, trx, 'update', contact.client_id)) {
+        return { permissionError: 'Permission denied: Cannot update client users' };
+      }
+      await assertContactIsNotSharedMailbox(trx, tenant, targetUser.contact_id);
+      const allowedUpdates: Partial<IUser> = {};
+      if (Object.prototype.hasOwnProperty.call(userData, 'is_inactive')) {
+        allowedUpdates.is_inactive = userData.is_inactive;
+      }
+      if (allowedUpdates.is_inactive === false && contact.is_inactive) {
+        return { actionError: 'Reactivate the contact before activating its user' };
+      }
+      const [updatedUser] = await tenantDb(trx, tenant).table('users')
+        .where({ user_id: userId, user_type: 'client', contact_id: targetUser.contact_id })
+        .update({ ...allowedUpdates, updated_at: new Date().toISOString() })
+        .returning('*') as IUser[];
+      return updatedUser || { actionError: 'Client user not found' };
+    });
 
-    if (!await canManageClientPortalTargetClient(user, tenant, knex, 'update', targetClientId)) {
-      return { permissionError: 'Permission denied: Cannot update client users' };
-    }
-
-    const allowedUpdates: Partial<IUser> = {};
-    if (Object.prototype.hasOwnProperty.call(userData, 'is_inactive')) {
-      allowedUpdates.is_inactive = userData.is_inactive;
-    }
-
-    const [updatedUser] = await tenantDb(knex, tenant).table('users')
-      .where({ user_id: userId, user_type: 'client' })
-      .update({
-        ...allowedUpdates,
-        updated_at: new Date().toISOString()
-      })
-      .returning('*') as IUser[];
-
-    return updatedUser || { actionError: 'Client user not found' };
   } catch (error) {
+    if (error instanceof RecordMutationNotFoundError) return null;
     console.error('Error updating client user:', error);
     throw error;
   }

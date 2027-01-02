@@ -338,10 +338,12 @@ describe.each(Object.entries(writers))('ticket destination authorization through
     expect(await ticketRow(ticketId)).toMatchObject({ client_id: B.clientId });
   }, HOOK_TIMEOUT);
 
-  it('accepts a title edit on a ticket that already has a mismatched contact', async () => {
-    const ticketId = await ticketOfA({ contact_name_id: B.contactId });
+  // A mismatched requester cannot be stored (tickets_contact_same_client_fk), so the legacy row here has a
+  // mismatched location.
+  it('accepts a title edit on a ticket that already has a mismatched location', async () => {
+    const ticketId = await ticketOfA({ location_id: B.locationId });
     await expectSaved(restricted, ticketId, { title: 'Still editable' });
-    expect(await ticketRow(ticketId)).toMatchObject({ title: 'Still editable', contact_name_id: B.contactId });
+    expect(await ticketRow(ticketId)).toMatchObject({ title: 'Still editable', location_id: B.locationId });
   }, HOOK_TIMEOUT);
 
   it('leaves a board move outside the actor\'s scope as it was', async () => {

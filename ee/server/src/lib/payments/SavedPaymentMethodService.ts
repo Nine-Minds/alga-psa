@@ -14,8 +14,8 @@ import { signalProfileAutopayChanged } from '../temporal/invoiceAutopay';
 export class SavedPaymentMethodService {
   private constructor(private readonly tenantId: string, private readonly knex: Knex) {}
 
-  static async create(tenantId: string): Promise<SavedPaymentMethodService> {
-    return new SavedPaymentMethodService(tenantId, await getConnection());
+  static async create(tenantId: string, trx?: Knex.Transaction): Promise<SavedPaymentMethodService> {
+    return new SavedPaymentMethodService(tenantId, trx ?? await getConnection());
   }
 
   static resolvePublicSetupTenantContext(token: string): PublicSetupContext {
@@ -30,7 +30,7 @@ export class SavedPaymentMethodService {
     if (!recipient.clientName) throw new Error('Client is unavailable');
     const client = await tenantDb(this.knex, this.tenantId).table('clients').where({ client_id: clientId }).first('default_currency_code');
     const provider = createStripePaymentProvider(this.tenantId);
-    const customerId = await provider.getOrCreateCustomer(clientId, recipient.recipientEmail, String(profile.name ?? recipient.clientName), billingProfileId);
+    const customerId = await provider.getOrCreateCustomer(clientId, recipient.recipientEmail, String(profile.name ?? recipient.clientName), billingProfileId, this.knex);
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? process.env.APP_URL;
     if (!baseUrl) throw new Error('Application base URL is not configured');
     const safeReturnTo = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') && !returnTo.startsWith('/msp/') ? returnTo : '/client-portal/billing';

@@ -180,6 +180,7 @@ function eventIcon(eventType: string): React.ReactElement {
     case 'TICKET_CREATED_FROM_TEMPLATE':
       return <LayoutTemplate className="h-4 w-4" />;
     case 'TICKET_BOARD_FIELD_ADJUSTED':
+    case 'TICKET_REQUESTER_DROPPED':
       return <AlertTriangle className="h-4 w-4" />;
     case 'TICKET_CLOSED':
       return <CheckCircle className="h-4 w-4" />;
@@ -325,6 +326,14 @@ function describeActivity(
         subtitle: adjustments.length > 0
           ? adjustments.map((adjustment) => describeBoardFieldAdjustment(adjustment, t)).join(' · ')
           : undefined,
+      };
+    }
+    case 'TICKET_REQUESTER_DROPPED': {
+      // An unattended write named a contact of another client; the ticket was saved without them.
+      const details = (activity.details ?? {}) as { contact_name?: string | null };
+      return {
+        title: t('activityTimeline.events.requesterDropped', { defaultValue: '{{actor}} left off a requester who belongs to another client', actor }),
+        subtitle: details.contact_name ?? undefined,
       };
     }
     case 'TICKET_DUPLICATED_FROM': {
@@ -617,6 +626,7 @@ const eventTypeOptions = (t: TimelineT): { value: string; label: string }[] => [
   { value: 'TICKET_CONTACT_GROUP_NOTIFIED', label: t('activityTimeline.filters.events.contactGroupNotified', { defaultValue: 'Contact group notified' }) },
   { value: 'TICKET_CREATED_FROM_TEMPLATE', label: t('activityTimeline.filters.events.createdFromTemplate', { defaultValue: 'Created from template' }) },
   { value: 'TICKET_BOARD_FIELD_ADJUSTED', label: t('activityTimeline.filters.events.boardFieldAdjusted', { defaultValue: 'Board values applied' }) },
+  { value: 'TICKET_REQUESTER_DROPPED', label: t('activityTimeline.filters.events.requesterDropped', { defaultValue: 'Requester left off' }) },
   { value: 'TICKET_DUPLICATED_FROM', label: t('activityTimeline.filters.events.duplicatedFrom', { defaultValue: 'Duplicated from' }) },
   { value: 'TICKET_DUPLICATED_TO', label: t('activityTimeline.filters.events.duplicatedTo', { defaultValue: 'Duplicated to' }) },
   { value: 'TICKET_BUNDLE_REOPENED', label: t('activityTimeline.filters.events.bundleReopened', { defaultValue: 'Bundle reopened' }) },

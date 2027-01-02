@@ -7,15 +7,13 @@
  * Uses the document system with a 1:1 relationship (contacts.notes_document_id).
  */
 
+import { authorizeRecordMutation } from '@alga-psa/authorization/recordMutationAuthorization';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { withTransaction } from '@alga-psa/db';
+import { registerAfterCommit, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
-import {
-  createBlockDocument,
-  getBlockContent,
-  updateBlockContent,
-} from '@alga-psa/block-content/actions/blockContentActions';
+import { getBlockContent } from '@alga-psa/block-content/actions/blockContentActions';
+import { createBlockDocumentAs, updateBlockContentAs } from '@alga-psa/block-content/lib/blockContentWrites';
 import type { IDocument } from '@alga-psa/types';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildNoteCreatedPayload } from '@alga-psa/workflow-streams';
@@ -185,67 +183,65 @@ export const saveContactNote = withAuth(async (
   const { knex } = await createTenantKnex();
 
   try {
-    // Get the contact
-    const contact = await tenantDb(knex, tenant).table('contacts')
-      .where({ contact_name_id: contactId })
-      .select('contact_name_id', 'full_name', 'notes_document_id')
-      .first();
-
-    if (!contact) {
-      throw new Error('Contact not found');
-    }
-
-    if (contact.notes_document_id) {
-      // Update existing document
-      const updateResult = await updateBlockContent(contact.notes_document_id, {
-        block_data: blockData,
-        user_id: user.user_id,
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const contact = await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'contact', action: 'update', recordId: contactId,
       });
-      if (isActionPermissionError(updateResult) || isActionMessageError(updateResult)) return updateResult as ContactNoteActionError;
 
-      await publishNoteDocumentUpdated(tenant, contact.notes_document_id, user.user_id);
+      if (contact.notes_document_id) {
+        // Update existing document
+        const updateResult = await updateBlockContentAs(user, tenant, contact.notes_document_id, {
+          block_data: blockData,
+          user_id: user.user_id,
+        }, trx);
+        if (isActionPermissionError(updateResult) || isActionMessageError(updateResult)) return updateResult as ContactNoteActionError;
 
-      return { document_id: contact.notes_document_id };
-    } else {
-      // Create new document and link to contact
-      const createResult = await createBlockDocument({
-        document_name: `${contact.full_name} Notes`,
-        user_id: user.user_id,
-        block_data: blockData,
-        entityId: contactId,
-        entityType: 'contact',
-      });
-      if (isActionPermissionError(createResult) || isActionMessageError(createResult)) return createResult as ContactNoteActionError;
-      const { document_id } = createResult;
+        registerAfterCommit(trx, () => publishNoteDocumentUpdated(tenant, contact.notes_document_id, user.user_id));
 
-      // Update contact with notes_document_id
-      await tenantDb(knex, tenant).table('contacts')
-        .where({ contact_name_id: contactId })
-        .update({
-          notes_document_id: document_id,
-          updated_at: knex.fn.now(),
+        return { document_id: contact.notes_document_id };
+      } else {
+        // Create new document and link to contact
+        const createResult = await createBlockDocumentAs(user, tenant, {
+          document_name: `${contact.full_name} Notes`,
+          user_id: user.user_id,
+          block_data: blockData,
+          entityId: contactId,
+          entityType: 'contact',
+        }, trx);
+        if (isActionPermissionError(createResult) || isActionMessageError(createResult)) return createResult as ContactNoteActionError;
+        const { document_id } = createResult;
+
+        // Update contact with notes_document_id
+        await tenantDb(trx, tenant).table('contacts')
+          .where({ contact_name_id: contactId })
+          .update({
+            notes_document_id: document_id,
+            updated_at: trx.fn.now(),
+          });
+
+        registerAfterCommit(trx, async () => {
+          const occurredAt = new Date().toISOString();
+          await publishWorkflowEvent({
+            eventType: 'NOTE_CREATED',
+            payload: buildNoteCreatedPayload({
+              noteId: document_id,
+              entityType: 'contact',
+              entityId: contactId,
+              createdByUserId: user.user_id,
+              createdAt: occurredAt,
+              visibility: 'internal',
+              bodyPreview: blockData,
+            }),
+            ctx: { tenantId: tenant, occurredAt, actor: { actorType: 'USER' as const, actorUserId: user.user_id } },
+            idempotencyKey: `note_created:contact:${contactId}:${document_id}`,
+          });
+
+          await publishNoteDocumentUpdated(tenant, document_id, user.user_id);
         });
 
-      const occurredAt = new Date().toISOString();
-      await publishWorkflowEvent({
-        eventType: 'NOTE_CREATED',
-        payload: buildNoteCreatedPayload({
-          noteId: document_id,
-          entityType: 'contact',
-          entityId: contactId,
-          createdByUserId: user.user_id,
-          createdAt: occurredAt,
-          visibility: 'internal',
-          bodyPreview: blockData,
-        }),
-        ctx: { tenantId: tenant, occurredAt, actor: { actorType: 'USER' as const, actorUserId: user.user_id } },
-        idempotencyKey: `note_created:contact:${contactId}:${document_id}`,
-      });
-
-      await publishNoteDocumentUpdated(tenant, document_id, user.user_id);
-
-      return { document_id };
-    }
+        return { document_id };
+      }
+    });
   } catch (error) {
     console.error('Error saving contact note:', error);
     const expected = contactNoteActionErrorFrom(error);
@@ -275,17 +271,12 @@ export const deleteContactNote = withAuth(async (
   const { knex } = await createTenantKnex();
 
   try {
-    // Get the contact
-    const contact = await tenantDb(knex, tenant).table('contacts')
-      .where({ contact_name_id: contactId })
-      .select('notes_document_id')
-      .first();
-
-    if (!contact || !contact.notes_document_id) {
-      return; // No notes to delete
-    }
-
     await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const contact = await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'contact', action: 'update', recordId: contactId,
+      });
+      if (!contact.notes_document_id) return;
+
       // Unlink the document from the contact
       await tenantDb(trx, tenant).table('contacts')
         .where({ contact_name_id: contactId })

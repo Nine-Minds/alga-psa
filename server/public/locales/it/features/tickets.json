@@ -1892,7 +1892,8 @@
       "teamLeadNotFound": "Il team selezionato non ha un responsabile. Scegliere un altro team o assegnare prima un responsabile.",
       "commentNotFound": "Commento non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",
       "boardNotFound": "Bacheca non trovata. Potrebbe essere stata eliminata. Aggiornare la pagina e riprovare.",
-      "boardInactive": "La bacheca di destinazione è inattiva. Scegliere una bacheca attiva."
+      "boardInactive": "La bacheca di destinazione è inattiva. Scegliere una bacheca attiva.",
+      "contactClientMismatch": "Il contatto selezionato non appartiene al cliente del ticket"
     },
     "bundle": {
       "ambiguousNumber": "Più ticket corrispondono a questo numero. Seleziona un ticket tra i suggerimenti.",
@@ -3562,6 +3563,7 @@
     "events": {
       "created": "{{actor}} ha creato il ticket",
       "boardFieldAdjusted": "{{actor}} ha salvato questo ticket con i valori propri della bacheca",
+      "requesterDropped": "{{actor}} ha escluso un richiedente che appartiene a un altro cliente",
       "createdFromTemplateNamed": "{{actor}} ha creato questo ticket dal modello \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} ha creato questo ticket da un modello",
       "duplicatedFromNumber": "{{actor}} ha creato questo ticket come duplicato di #{{ticketNumber}}",
@@ -3652,6 +3654,7 @@
         "inboundEmail": "Email in entrata",
         "createdFromTemplate": "Creato da modello",
         "boardFieldAdjusted": "Valori della bacheca applicati",
+        "requesterDropped": "Richiedente escluso",
         "duplicatedFrom": "Duplicato da",
         "duplicatedTo": "Duplicato in",
         "bundleReopened": "Gruppo riaperto",

@@ -857,7 +857,8 @@ describe('client workflow runtime DB-backed action handlers', () => {
     expect(preserved.previous_client_id).toBe(clientA);
     expect(preserved.current_client_id).toBe(clientB);
     expect(preserved.previous_contact_id).toBe(contactA);
-    expect(preserved.current_contact_id).toBe(contactA);
+    // The requester belonged to the old client, so changing the client without naming one clears it.
+    expect(preserved.current_contact_id).toBeNull();
     expect(preserved.previous_location_id).toBe(locationA);
     expect(preserved.current_location_id).toBe(locationA);
 
@@ -877,8 +878,9 @@ describe('client workflow runtime DB-backed action handlers', () => {
       .orderBy('created_at', 'asc');
     expect(auditRows).toHaveLength(2);
     for (const row of auditRows) expect(row).toMatchObject({ actor_type: 'workflow', source: 'workflow' });
-    expect(Object.keys(auditRows[0].changes)).toEqual(['client_id']);
-    expect(Object.keys(auditRows[1].changes).sort()).toEqual(['contact_name_id', 'location_id']);
+    // The client change also cleared the old requester, so the first entry carries both.
+    expect(Object.keys(auditRows[0].changes).sort()).toEqual(['client_id', 'contact_name_id']);
+    expect(Object.keys(auditRows[1].changes)).toEqual(['location_id']);
     expect(auditRows[1].changes.location_id.oldLabel).toBe('A-HQ');
 
     const invalidContact = await createContactForClient(db, runtimeState.tenantId, clientA, 'Wrong Contact');

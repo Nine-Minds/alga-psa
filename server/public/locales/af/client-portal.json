@@ -1431,6 +1431,7 @@
     "tickets": {
       "notFoundOrDenied": "Die ondersteuningskaartjie is nie gevind nie of toegang is geweier.",
       "invalidData": "Ongeldige data vir die ondersteuningskaartjie",
+      "contactClientMismatch": "Die gekose kontak behoort nie aan die kaartjie se kliënt nie",
       "statusNotPortalSelectable": "Hierdie status kan nie op die kliënteportaal gekies word nie."
     },
     "visibilityGroups": {

@@ -836,6 +836,8 @@
     "noPhoneNumber": "Geen telefoonnommer",
     "contactSince": "Kontakpersoon sedert {{date}}",
     "lastTouch": "Laaste kontak",
+    "surveyRating_one": "Opnamegradering {{rating}} ({{responseCount}} antwoord)",
+    "surveyRating_other": "Opnamegradering {{rating}} ({{responseCount}} antwoorde)",
     "editContact": "Wysig kontakpersoon",
     "openFullPage": "Maak volledige bladsy oop",
     "viewAll": "Bekyk alles",

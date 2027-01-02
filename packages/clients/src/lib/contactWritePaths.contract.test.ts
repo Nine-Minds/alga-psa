@@ -12,17 +12,18 @@ const root = path.resolve(__dirname, '../../../..');
 const read = (rel: string) => readFileSync(path.join(root, rel), 'utf8');
 
 const PUBLISHED_WRITERS: Record<string, string> = {
-  'packages/clients/src/actions/contact-actions/contactActions.tsx': 'queueContactUpdated',
-  'packages/clients/src/lib/recordsImport/contactRowImporter.ts': 'queueContactUpdated',
+  'packages/clients/src/actions/contact-actions/contactActions.tsx': 'updateContactAs',
+  'packages/clients/src/lib/recordsImport/contactRowImporter.ts': 'updateContactAs',
   'shared/models/contactCreateCommand.ts': 'queueContactCreated',
+  'shared/models/contactMutationCommands.ts': 'queueContactUpdated',
   'packages/clients/src/actions/inboundActions.ts': 'queueContactUpdated',
-  'packages/clients/src/actions/clientActions.ts': 'trackContactUpdates',
+  'packages/clients/src/actions/clientActions.ts': 'setClientContactsInactiveAs',
   'packages/onboarding/src/actions/onboarding-actions/onboardingActions.ts': 'trackContactUpdates',
   'packages/portal-shared/src/actions/portalInvitationActions.ts': 'queueContactCreated',
   'packages/marketing/src/lib/capture.ts': 'queueContactUpdated',
   'packages/client-portal/src/actions/client-portal-actions/clientUserActions.ts': 'trackContactUpdates',
-  'server/src/lib/api/services/ContactService.ts': 'CONTACT_UPDATED',
-  'server/src/lib/api/services/ClientService.ts': 'CONTACT_ARCHIVED',
+  'server/src/lib/api/services/ContactService.ts': 'updateContactAs',
+  'server/src/lib/api/services/ClientService.ts': 'setContactsInactive',
   'shared/workflow/actions/emailWorkflowActions.ts': 'CONTACT_CREATED',
   'shared/workflow/runtime/actions/businessOperations/contacts.ts': 'CONTACT_UPDATED',
   'shared/workflow/runtime/actions/businessOperations/clients.ts': 'CONTACT_ARCHIVED',

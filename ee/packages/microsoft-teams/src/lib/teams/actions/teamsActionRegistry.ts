@@ -720,7 +720,7 @@ async function validateCreateTicketMessageSelection(params: {
       ]);
     }
 
-    if (resolvedContactClientId && resolvedContactClientId !== params.clientId) {
+    if (resolvedContactClientId !== params.clientId) {
       throw new ValidationError('Validation failed', [
         {
           path: ['contactId'],

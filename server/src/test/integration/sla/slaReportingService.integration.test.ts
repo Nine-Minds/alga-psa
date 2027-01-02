@@ -205,7 +205,7 @@ describe('SLA Reporting Service Integration Tests', () => {
 
     // Create secondary client for contacts
     clientId = await createClient(db, tenantId, 'Reporting Test Client');
-    contactId = await createContact(db, tenantId, clientId, companyId, `report-contact-${uuidv4().slice(0, 8)}@example.com`);
+    contactId = await createContact(db, tenantId, companyId, companyId, `report-contact-${uuidv4().slice(0, 8)}@example.com`);
 
     // Create board
     boardId = await createBoard(db, tenantId, 'Reporting Test Board');
@@ -1075,6 +1075,7 @@ async function createTicketWithSlaResult(db: Knex, tenant: string, params: {
     tenant,
     contact_name_id: contactId,
     full_name: 'Test Contact',
+    client_id: params.companyId,
     email: `contact-${uuidv4().slice(0, 8)}@example.com`,
     created_at: db.fn.now(),
     updated_at: db.fn.now(),

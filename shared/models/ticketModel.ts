@@ -1,3 +1,5 @@
+import { assertTicketContactOnClient, isTicketContactOnClient, type TicketRequesterPolicy, prepareTicketContactPatch } from './ticketContactOwnership';
+import { recordDroppedRequester } from '../lib/tickets/droppedRequesterTrace';
 import { historicalTimestamp } from '../lib/tickets/historicalTimestamp';
 import { validateHistoricalDates, validateHistoricalStatus } from '../lib/tickets/historicalTicket';
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
@@ -338,6 +340,15 @@ export interface ValidationOptions {
    * path funnels through `createTicket`, so this is where the rule is applied once.
    */
   boardFieldPolicy?: BoardFieldPolicy;
+  /**
+   * What happens to a requester who is not on the ticket's client. Defaults to `drop` for a
+   * `fallback` caller, which has nobody waiting for an error, and to `refuse` otherwise.
+   */
+  requesterPolicy?: TicketRequesterPolicy;
+}
+
+function requesterPolicyFor(options: ValidationOptions): TicketRequesterPolicy {
+  return options.requesterPolicy ?? (options.boardFieldPolicy === 'fallback' ? 'drop' : 'refuse');
 }
 
 export interface BusinessRuleResult {
@@ -379,6 +390,8 @@ export interface CreateTicketOutput {
   impact_id?: string | null;
   entered_at: string;
   tenant: string;
+  /** The requester an unattended create left off because they belong to another client. */
+  dropped_contact_id?: string;
 }
 
 export interface CreateCommentInput {
@@ -1181,6 +1194,14 @@ export class TicketModel {
       );
     }
 
+    let droppedContactId: string | undefined;
+    if (requesterPolicyFor(validationOptions) === 'drop' && cleanedInput.contact_id &&
+        !await isTicketContactOnClient(trx, tenant, cleanedInput.client_id, cleanedInput.contact_id)) {
+      droppedContactId = cleanedInput.contact_id;
+      cleanedInput.contact_id = undefined;
+    }
+    await assertTicketContactOnClient(trx, tenant, cleanedInput.client_id, cleanedInput.contact_id);
+
     // The one ticket-location autofill rule, and therefore the one every creation path inherits:
     // REST v1 POST /tickets, mobile, the client portal, recurring generation and the MSP forms.
     // `undefined` means "nobody said", so the requester's own location answers it; `null` means the
@@ -1357,6 +1378,16 @@ export class TicketModel {
       });
     }
 
+    if (droppedContactId) {
+      await recordDroppedRequester(trx, tenant, {
+        ticketId,
+        contactId: droppedContactId,
+        source: ticketActivitySourceForOrigin(cleanedInput.ticket_origin, cleanedInput.source),
+        userId,
+        occurredAt: enteredAt,
+      });
+    }
+
     if (dbData.contact_group_id) {
       await recordTicketContactGroupChange(trx, tenant, {
         ticketId,
@@ -1476,7 +1507,8 @@ export class TicketModel {
       urgency_id: cleanedInput.urgency_id ?? null,
       impact_id: cleanedInput.impact_id ?? null,
       entered_at: cleanedInput.historical ? historicalTimestamp(cleanedInput.historical.entered_at)! : enteredAt.toISOString(),
-      tenant
+      tenant,
+      ...(droppedContactId ? { dropped_contact_id: droppedContactId } : {}),
     };
   }
 
@@ -1594,6 +1626,22 @@ export class TicketModel {
     await assertImplicitTeamAssignmentUnlocked(trx, tenant, currentTicket, nextTeamId);
     const updateData = cleanNullableFields({ ...validatedData });
     delete updateData.assigned_team_id;
+    // An unattended update keeps every other field when its requester is from another client.
+    let droppedContactId: string | undefined;
+    if (requesterPolicyFor(validationOptions) === 'drop' && updateData.contact_name_id &&
+        !await isTicketContactOnClient(
+          trx, tenant, updateData.client_id === undefined ? currentTicket.client_id : updateData.client_id,
+          updateData.contact_name_id,
+        )) {
+      droppedContactId = updateData.contact_name_id;
+      delete updateData.contact_name_id;
+    }
+    await prepareTicketContactPatch(trx, tenant, currentTicket, updateData);
+    if (droppedContactId) {
+      await recordDroppedRequester(trx, tenant, {
+        ticketId, contactId: droppedContactId, source: activity.source, userId,
+      });
+    }
     const effectiveBoardId = updateData.board_id || currentTicket.board_id;
     const isBoardChange =
       'board_id' in updateData &&

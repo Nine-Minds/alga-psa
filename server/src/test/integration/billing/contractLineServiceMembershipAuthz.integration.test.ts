@@ -818,6 +818,8 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     const service = new ClientService();
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db, tenant: tenantId });
     vi.spyOn(service as any, 'assertClientInScope').mockResolvedValue(undefined);
+    // Deletion authorizes on its own transaction; this actor has no user row for the real check to resolve.
+    vi.spyOn(service as any, 'authorizeClientWrite').mockResolvedValue(undefined);
     const clientId = await insertClient();
     const { contract_id } = await t('contract_lines').where({ contract_line_id: await insertLiveLine() }).first();
     await t('client_contracts').insert({

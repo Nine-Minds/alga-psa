@@ -14,6 +14,10 @@
       "import": "./src/actions/blockContentActions.ts",
       "types": "./src/actions/blockContentActions.ts"
     },
+    "./lib/blockContentWrites": {
+      "import": "./src/lib/blockContentWrites.ts",
+      "types": "./src/lib/blockContentWrites.ts"
+    },
     "./actions/*": {
       "import": "./src/actions/*.ts",
       "types": "./src/actions/*.ts"

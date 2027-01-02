@@ -1892,7 +1892,8 @@
       "teamLeadNotFound": "Het geselecteerde team heeft geen teamleider. Kies een ander team of wijs eerst een teamleider toe.",
       "commentNotFound": "Reactie niet gevonden. Deze is mogelijk verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "boardNotFound": "Bord niet gevonden. Dit is mogelijk verwijderd. Vernieuw de pagina en probeer het opnieuw.",
-      "boardInactive": "Het doelbord is inactief. Kies een actief bord."
+      "boardInactive": "Het doelbord is inactief. Kies een actief bord.",
+      "contactClientMismatch": "De geselecteerde contactpersoon hoort niet bij de klant van het ticket"
     },
     "bundle": {
       "ambiguousNumber": "Meerdere tickets komen overeen met dit nummer. Selecteer een ticket uit de suggesties.",
@@ -3562,6 +3563,7 @@
     "events": {
       "created": "{{actor}} heeft het ticket aangemaakt",
       "boardFieldAdjusted": "{{actor}} heeft dit ticket opgeslagen met de eigen waarden van het bord",
+      "requesterDropped": "{{actor}} heeft een aanvrager weggelaten die bij een andere klant hoort",
       "createdFromTemplateNamed": "{{actor}} heeft dit ticket aangemaakt op basis van het sjabloon \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} heeft dit ticket aangemaakt op basis van een sjabloon",
       "duplicatedFromNumber": "{{actor}} heeft dit ticket aangemaakt als duplicaat van #{{ticketNumber}}",
@@ -3652,6 +3654,7 @@
         "inboundEmail": "Binnenkomende e-mail",
         "createdFromTemplate": "Aangemaakt op basis van sjabloon",
         "boardFieldAdjusted": "Bordwaarden toegepast",
+        "requesterDropped": "Aanvrager weggelaten",
         "duplicatedFrom": "Gedupliceerd vanuit",
         "duplicatedTo": "Gedupliceerd naar",
         "bundleReopened": "Bundel heropend",

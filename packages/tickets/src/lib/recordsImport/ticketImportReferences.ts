@@ -79,7 +79,7 @@ export async function resolveTicketContact(
   if (row.contact_id) {
     const contact = await contacts().where({ contact_name_id: row.contact_id }).first('client_id');
     if (!contact || !await access.scope.permits('contact', row.contact_id)) refuseRow();
-    if (!contact.client_id || contact.client_id === clientId) return { contactId: row.contact_id, warnings: [] };
+    if (contact.client_id === clientId) return { contactId: row.contact_id, warnings: [] };
     return {
       contactId: undefined,
       warnings: [ticketMessage('import.contactCleared', 'The contact belongs to another client, so the ticket was imported without it.')],

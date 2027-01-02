@@ -26,14 +26,18 @@ describe('contact API service tenant-scoped query contract', () => {
       'utf8'
     );
     const deleteStart = source.indexOf('async delete(id: string, context: ServiceContext)');
-    const validation = source.indexOf('deleteEntityWithValidation(', deleteStart);
-    const cascade = source.indexOf('deleteContactCascade(trx, tenant, id,', validation);
-    const conflict = source.indexOf('throw new ConflictError(', cascade);
+    const commands = fs.readFileSync(path.join(repoRoot, 'shared/models/contactMutationCommands.ts'), 'utf8');
+    const commandStart = commands.indexOf('export async function deleteContactAs');
+    const authorization = commands.indexOf('authorizeRecordMutation(trx', commandStart);
+    const validation = commands.indexOf('deleteEntityWithValidation(', authorization);
+    const cascade = commands.indexOf('deleteContactCascade(conn, tenantId, contactId', validation);
 
     expect(deleteStart).toBeGreaterThan(-1);
-    expect(validation).toBeGreaterThan(deleteStart);
+    expect(authorization).toBeGreaterThan(commandStart);
+    expect(validation).toBeGreaterThan(authorization);
     expect(cascade).toBeGreaterThan(validation);
-    expect(conflict).toBeGreaterThan(cascade);
+    expect(source.indexOf('deleteContactAs(trx', deleteStart)).toBeGreaterThan(deleteStart);
+    expect(source.indexOf('throw new ConflictError(', deleteStart)).toBeGreaterThan(deleteStart);
 
     // The row delete and every child cleanup live in the shared cascade, so the
     // API path can never drift from the MSP action and strand a portal user.

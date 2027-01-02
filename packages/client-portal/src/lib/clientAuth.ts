@@ -25,17 +25,20 @@ type ClientIdLookup =
   | { status: 'no_contact' }
   | { status: 'no_client' };
 
-/** contact -> client, tenant-scoped; shared by the throwing and null-returning helpers. */
+
+/** contact -> client, tenant-scoped; shared by the throwing and null-returning helpers. An inactive contact has none. */
 async function lookupClientIdForContact(trx: Knex | Knex.Transaction, contactId: string, tenant: string): Promise<ClientIdLookup> {
   const contact = await tenantDb(trx, tenant).table('contacts').where({ contact_name_id: contactId }).first();
-  if (!contact?.client_id) return { status: 'no_client' };
+  if (!contact?.client_id || contact.is_inactive) return { status: 'no_client' };
   return { status: 'ok', clientId: contact.client_id };
 }
 
 /** user -> contact -> client lookup, tenant-scoped. */
 async function lookupClientIdForUser(trx: Knex.Transaction, userId: string, tenant: string): Promise<ClientIdLookup> {
-  const userRecord = await tenantDb(trx, tenant).table('users').where({ user_id: userId }).first();
-  if (!userRecord?.contact_id) return { status: 'no_contact' };
+  const userRecord = await tenantDb(trx, tenant).table('users')
+    .where({ user_id: userId, user_type: 'client' })
+    .first();
+  if (!userRecord?.contact_id || userRecord.is_inactive) return { status: 'no_contact' };
   return lookupClientIdForContact(trx, userRecord.contact_id, tenant);
 }
 
@@ -49,15 +52,16 @@ export function canAccessClientPortal(user: { user_type?: string | null }): bool
 }
 
 /**
- * The session user's own client, or null for an internal user, a user with no contact, or a
- * contact with no client (contact comes from the session user). Never throws for those cases and takes no client id from the request.
+ * The session user's own client, or null for an internal or inactive user, a user with no contact, or a
+ * contact that is inactive or has no client (contact comes from the session user). Never throws for those
+ * cases and takes no client id from the request.
  */
 export async function getClientIdFromPortalSession(
   trx: Knex | Knex.Transaction,
-  user: { user_type?: string | null; contact_id?: string | null },
+  user: { user_type?: string | null; contact_id?: string | null; is_inactive?: boolean | null },
   tenant: string
 ): Promise<string | null> {
-  if (!isClientUserType(user.user_type) || !user.contact_id) return null;
+  if (!isClientUserType(user.user_type) || user.is_inactive || !user.contact_id) return null;
   const lookup = await lookupClientIdForContact(trx, user.contact_id, tenant);
   return lookup.status === 'ok' ? lookup.clientId : null;
 }
@@ -66,16 +70,16 @@ export async function getClientIdFromPortalSession(
  * The authenticated portal user's visibility context (client, group scopes and
  * reports-to subtree): the one way portal project / device reads learn who the
  * user is and what they may see, instead of a hand-rolled contact -> client_id
- * lookup. Returns null for a non-client user, a user with no contact, or a
- * contact with no client; resolver errors (bad group assignment) propagate so
+ * lookup. Returns null for a non-client or inactive user, a user with no contact, or a
+ * contact that is inactive or has no client; resolver errors (bad group assignment) propagate so
  * the caller fails closed.
  */
 export async function getPortalVisibilityForUser(
   trx: Knex.Transaction,
-  user: { user_type?: string | null; contact_id?: string | null },
+  user: { user_type?: string | null; contact_id?: string | null; is_inactive?: boolean | null },
   tenant: string
 ): Promise<ContactVisibilityContext | null> {
-  if (!isClientUserType(user.user_type) || !user.contact_id) return null;
+  if (!isClientUserType(user.user_type) || user.is_inactive || !user.contact_id) return null;
   try {
     return await getClientContactVisibilityContext(trx, tenant, user.contact_id);
   } catch (error) {
@@ -91,9 +95,9 @@ export async function getAuthenticatedPortalVisibility(
   tenant: string
 ): Promise<ContactVisibilityContext> {
   const userRecord = await tenantDb(trx, tenant).table('users')
-    .where({ user_id: userId })
+    .where({ user_id: userId, user_type: 'client' })
     .first();
-  if (!userRecord?.contact_id) {
+  if (!userRecord?.contact_id || userRecord.is_inactive) {
     throw new Error('User not associated with a contact');
   }
   return getClientContactVisibilityContext(trx, tenant, userRecord.contact_id);

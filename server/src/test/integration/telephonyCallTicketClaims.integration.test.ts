@@ -698,7 +698,13 @@ describe('saving the quick form after the technician corrects the caller to anot
   beforeEach(() => {
     vi.clearAllMocks();
     writes.addTicket.mockImplementation(async (form: FormData) => ({
-      ticket_id: await insertTicket(db, { ...fixture, clientId: String(form.get('client_id')) }), ticket_number: 'T-new',
+      // The requester follows the client the technician chose.
+      ticket_id: await insertTicket(db, {
+        ...fixture,
+        clientId: String(form.get('client_id')),
+        contactId: String(form.get('client_id')) === other.clientId ? other.contactId : fixture.contactId,
+      }),
+      ticket_number: 'T-new',
     }));
     writes.saveTimeEntry.mockResolvedValue({ entry_id: 'entry' });
     writes.updateTicket.mockResolvedValue({});

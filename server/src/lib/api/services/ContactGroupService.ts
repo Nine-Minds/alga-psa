@@ -1,12 +1,17 @@
 /**
  * Contact Group Service
  * A client's contact groups, their members and the groups a contact is in. Same storage path and rules
- * as the staff screens; a client or contact outside the caller's scope reads as missing.
+ * as the staff screens; a client or contact outside the caller's scope reads as missing. Writes go through
+ * the shared record authorizer: group writes need update on the owning client, membership writes on the
+ * client and then on each affected contact.
  */
 
 import type { Knex } from 'knex';
 import { runWithTenant, tenantDb, withTransaction, type ServiceContext } from '@alga-psa/db';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
+import { canonicalUuid } from '@alga-psa/types';
 import { isContactGroupInUse, readContactGroupUsage } from '@alga-psa/core/server';
 import {
   ContactGroupInputError,
@@ -49,12 +54,15 @@ interface Access {
   trx: Knex.Transaction;
   tenant: string;
   userId: string | null;
+  subject: ReturnType<typeof subjectFromServiceContext>;
+  requestCache: RequestLocalAuthorizationCache;
   scope: Awaited<ReturnType<typeof createClientScopeContext>>;
 }
 
 const clientNotFound = () => new NotFoundError('Client not found');
 const contactNotFound = () => new NotFoundError('Contact not found');
 const groupNotFound = () => new NotFoundError('Contact group not found');
+const memberNotFound = () => new NotFoundError('Contact is not a member of this group');
 
 function contactGroupApiError(error: unknown): unknown {
   if (error instanceof ContactGroupInputError) {
@@ -80,12 +88,18 @@ export class ContactGroupService {
     const { tenant } = context;
     const knex = await getConnection(tenant);
     try {
-      return await runWithTenant(tenant, () => withTransaction(knex, async (trx) => work({
-        trx,
-        tenant,
-        userId: typeof context.userId === 'string' && context.userId ? context.userId : null,
-        scope: await createClientScopeContext(trx, tenant, subjectFromServiceContext(context)),
-      })));
+      return await runWithTenant(tenant, () => withTransaction(knex, async (trx) => {
+        const subject = subjectFromServiceContext(context);
+        const requestCache = new RequestLocalAuthorizationCache();
+        return work({
+          trx,
+          tenant,
+          userId: typeof context.userId === 'string' && context.userId ? context.userId : null,
+          subject,
+          requestCache,
+          scope: await createClientScopeContext(trx, tenant, subject, requestCache),
+        });
+      }));
     } catch (error) {
       throw contactGroupApiError(error);
     }
@@ -109,6 +123,7 @@ export class ContactGroupService {
   async create(clientId: string, data: CreateContactGroupData, context: ServiceContext) {
     return this.run(context, async (access) => {
       await this.assertClient(access, clientId);
+      await this.authorizeWrite(access, 'client', clientId, clientNotFound);
       const { trx, tenant, userId } = access;
       const groupId = await insertContactGroup(trx, tenant, clientId, {
         name: data.name,
@@ -122,6 +137,7 @@ export class ContactGroupService {
       });
       if (data.contact_ids?.length) {
         await this.assertContactsInScope(access, data.contact_ids);
+        await this.authorizeContactWrites(access, data.contact_ids);
         await addContactsToGroup(trx, tenant, { groupId, contactIds: data.contact_ids, createdBy: userId });
       }
       if (data.is_client_default) {
@@ -134,6 +150,7 @@ export class ContactGroupService {
   async update(clientId: string, groupId: string, data: UpdateContactGroupData, context: ServiceContext) {
     return this.run(context, async (access) => {
       const group = await this.loadGroup(access, clientId, groupId);
+      await this.authorizeWrite(access, 'client', clientId, groupNotFound);
       await updateContactGroup(access.trx, access.tenant, group, {
         name: data.name ?? group.name,
         description: data.description === undefined ? group.description : data.description,
@@ -161,6 +178,7 @@ export class ContactGroupService {
     return this.run(context, async (access) => {
       const { trx, tenant, userId, scope } = access;
       const group = await this.loadGroup(access, clientId, groupId);
+      await this.authorizeWrite(access, 'client', clientId, groupNotFound);
       if (!force) {
         const usage = await readContactGroupUsage(trx, {
           tenant,
@@ -197,7 +215,9 @@ export class ContactGroupService {
   async addMembers(clientId: string, groupId: string, contactIds: string[], context: ServiceContext) {
     return this.run(context, async (access) => {
       await this.loadGroup(access, clientId, groupId);
+      await this.authorizeWrite(access, 'client', clientId, groupNotFound);
       await this.assertContactsInScope(access, contactIds);
+      await this.authorizeContactWrites(access, contactIds);
       await addContactsToGroup(access.trx, access.tenant, { groupId, contactIds, createdBy: access.userId });
       return this.loadMembers(access, clientId, groupId);
     });
@@ -208,8 +228,11 @@ export class ContactGroupService {
     return this.run(context, async (access) => {
       const { trx, tenant, userId } = access;
       await this.loadGroup(access, clientId, groupId);
+      await this.authorizeWrite(access, 'client', clientId, groupNotFound);
       await this.assertContactsInScope(access, contactIds);
       const visible = new Set((await this.loadMembers(access, clientId, groupId)).map((member) => member.contact_name_id));
+      // The contacts being removed (the visible members) are written too.
+      await this.authorizeContactWrites(access, [...contactIds, ...visible]);
       const all = await listMembersForGroups(trx, tenant, { clientId, groupIds: [groupId] });
       await replaceGroupMembers(trx, tenant, {
         groupId,
@@ -224,12 +247,10 @@ export class ContactGroupService {
   async removeMember(clientId: string, groupId: string, contactId: string, context: ServiceContext): Promise<void> {
     return this.run(context, async (access) => {
       await this.loadGroup(access, clientId, groupId);
-      if (
-        !(await access.scope.permits('contact', contactId)) ||
-        !(await removeContactFromGroup(access.trx, access.tenant, { groupId, contactId }))
-      ) {
-        throw new NotFoundError('Contact is not a member of this group');
-      }
+      await this.authorizeWrite(access, 'client', clientId, groupNotFound);
+      if (!(await access.scope.permits('contact', contactId))) throw memberNotFound();
+      await this.authorizeWrite(access, 'contact', contactId, memberNotFound);
+      if (!(await removeContactFromGroup(access.trx, access.tenant, { groupId, contactId }))) throw memberNotFound();
     });
   }
 
@@ -239,10 +260,36 @@ export class ContactGroupService {
 
   async replaceForContact(contactId: string, groupIds: string[], context: ServiceContext): Promise<ContactGroupSummary[]> {
     return this.run(context, async (access) => {
-      await this.assertContact(access, contactId);
+      const { client_id } = await this.assertContact(access, contactId);
+      if (client_id) await this.authorizeWrite(access, 'client', client_id, contactNotFound);
+      const contact = await this.authorizeWrite(access, 'contact', contactId, contactNotFound);
+      // Moved to another client while the first client was being locked.
+      if (contact.client_id !== client_id) throw contactNotFound();
       await replaceContactGroups(access.trx, access.tenant, { contactId, groupIds, createdBy: access.userId });
       return this.loadContactGroups(access, contactId);
     });
+  }
+
+  /** Locks the record and requires update on it; a refused record reads as the given "not found". */
+  private async authorizeWrite(
+    { trx, tenant, subject, requestCache }: Access,
+    resourceType: 'client' | 'contact',
+    recordId: string,
+    notFound: () => NotFoundError
+  ) {
+    try {
+      return await authorizeRecordMutation(trx, { tenant, user: subject, resourceType, action: 'update', recordId, requestCache });
+    } catch (error) {
+      if (error instanceof RecordMutationNotFoundError) throw notFound();
+      throw error;
+    }
+  }
+
+  /** One at a time in ID order, so two writers lock shared contacts in the same order. */
+  private async authorizeContactWrites(access: Access, contactIds: string[]): Promise<void> {
+    for (const contactId of [...new Set(contactIds.map((id) => canonicalUuid(id)))].sort()) {
+      await this.authorizeWrite(access, 'contact', contactId, contactNotFound);
+    }
   }
 
   private async assertClient({ trx, tenant, scope }: Access, clientId: string): Promise<void> {

@@ -1892,7 +1892,8 @@
       "teamLeadNotFound": "A equipe selecionada não tem líder. Escolha outra equipe ou defina um líder primeiro.",
       "commentNotFound": "Comentário não encontrado. Ele pode ter sido excluído. Atualize a página e tente novamente.",
       "boardNotFound": "Quadro não encontrado. Ele pode ter sido excluído. Atualize a página e tente novamente.",
-      "boardInactive": "O quadro de destino está inativo. Escolha um quadro ativo."
+      "boardInactive": "O quadro de destino está inativo. Escolha um quadro ativo.",
+      "contactClientMismatch": "O contato selecionado não pertence ao cliente do ticket"
     },
     "bundle": {
       "ambiguousNumber": "Mais de um ticket corresponde a este número. Selecione um ticket nas sugestões.",
@@ -3562,6 +3563,7 @@
     "events": {
       "created": "{{actor}} criou o ticket",
       "boardFieldAdjusted": "{{actor}} salvou este ticket com os valores próprios do painel",
+      "requesterDropped": "{{actor}} deixou de fora um solicitante que pertence a outro cliente",
       "createdFromTemplateNamed": "{{actor}} criou este ticket a partir do modelo \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} criou este ticket a partir de um modelo",
       "duplicatedFromNumber": "{{actor}} criou este ticket como uma cópia do ticket #{{ticketNumber}}",
@@ -3652,6 +3654,7 @@
         "inboundEmail": "Email recebido",
         "createdFromTemplate": "Criado a partir de modelo",
         "boardFieldAdjusted": "Valores do painel aplicados",
+        "requesterDropped": "Solicitante deixado de fora",
         "duplicatedFrom": "Duplicado de",
         "duplicatedTo": "Duplicado para",
         "bundleReopened": "Pacote reaberto",

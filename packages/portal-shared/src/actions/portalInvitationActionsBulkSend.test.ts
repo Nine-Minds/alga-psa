@@ -267,6 +267,7 @@ const knexStub: any = Object.assign(
 );
 
 vi.mock('@alga-psa/db', () => ({
+  lockClientPortalMutations: async () => undefined,
   createTenantKnex: async () => ({ knex: knexStub, tenant: 'tenant-1' }),
   tenantDb: () => scopedDb,
   runWithTenant: (_tenant: string, fn: () => unknown) => fn(),
@@ -294,6 +295,21 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
       resource !== 'client' || state.scopedClientIds === null || state.scopedClientIds.includes(id),
   }),
 }));
+
+// Stands in for the scoped contact lock: a missing or out-of-scope contact is not found.
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/recordMutationAuthorization')>();
+  return {
+    ...actual,
+    authorizeRecordMutation: async (_trx: unknown, { recordId }: { recordId: string }) => {
+      const contact = state.contacts.find((row) => row.contact_name_id === recordId);
+      if (!contact || (state.scopedContactIds !== null && !state.scopedContactIds.includes(recordId))) {
+        throw new actual.RecordMutationNotFoundError('contact');
+      }
+      return contact;
+    },
+  };
+});
 
 vi.mock('@alga-psa/email', () => ({
   TenantEmailService: { getInstance: () => ({ isConfigured: async () => true, getInitializationError: async () => null }) },

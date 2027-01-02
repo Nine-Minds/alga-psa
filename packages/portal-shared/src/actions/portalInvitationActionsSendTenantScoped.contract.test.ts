@@ -55,7 +55,7 @@ describe('portal invitation send flow tenant-scoped query contract', () => {
   it('adopts an orphaned portal account instead of refusing the invitation', () => {
     const section = sectionBetween('export const sendPortalInvitation', 'export async function verifyPortalToken');
 
-    expect(section).toContain('findPortalEmailOwner(knex, tenant, contact.email)');
+    expect(section).toContain('findPortalEmailOwner(trx, tenant, contact.email)');
     expect(section).toContain('classifyPortalEmailOwner(emailOwner, contactId)');
     expect(section).toContain("errorCode: 'PORTAL_USER_ALREADY_EXISTS'");
     // The relink shares the invitation transaction: a failed send must not leave
@@ -68,7 +68,8 @@ describe('portal invitation send flow tenant-scoped query contract', () => {
 
   it('rejects shared mailbox contacts in every portal invitation entry point', () => {
     expect(source).toContain('isSharedMailboxContact(knex, tenant, params.contactId)');
-    expect(source).toContain('isSharedMailboxContact(knex, tenant, contactId)');
+    expect(source).toContain('isSharedMailboxContact(trx, tenant, contactId)');
+    expect(source).toContain('assertContactIsNotSharedMailbox(trx, tenant, targetUser.contact_id)');
     expect(source).toContain("contact.contact_kind === 'shared_mailbox'");
     expect(source).toContain('isSharedMailboxContact(trx, tenant, contact.contact_name_id)');
   });

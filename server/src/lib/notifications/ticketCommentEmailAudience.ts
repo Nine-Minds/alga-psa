@@ -96,7 +96,7 @@ async function addressInTicketAudience(
   const db = tenantDb(conn, tenant);
   // The requester, and the client address a ticket without a contact is mailed at.
   if (ticket.contact_name_id) {
-    const contact = await db.table('contacts').where({ contact_name_id: ticket.contact_name_id }).first('email');
+    const contact = await db.table('contacts').where({ contact_name_id: ticket.contact_name_id, client_id: ticket.client_id }).first('email');
     if (normalize(contact?.email) === address) return true;
   }
   if (await clientDefaultAddressMatches(db, [ticket.client_id], address)) return true;
@@ -123,7 +123,7 @@ async function addressInTicketAudience(
   if (!children.length) return false;
   if (await contactGroupMember(conn, tenant, children, address)) return true;
   const childContactIds = children.map((child) => child.contact_name_id).filter(Boolean);
-  if (childContactIds.length && await db.table('contacts').whereIn('contact_name_id', childContactIds)
+  if (childContactIds.length && await db.table('contacts').where('client_id', ticket.client_id).whereIn('contact_name_id', childContactIds)
     .whereRaw('lower(email) = ?', [address]).first('contact_name_id')) return true;
   return clientDefaultAddressMatches(db, children.map((child) => child.client_id), address);
 }

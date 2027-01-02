@@ -836,6 +836,8 @@
     "noPhoneNumber": "Keine Telefonnummer",
     "contactSince": "Kontakt seit {{date}}",
     "lastTouch": "Letzter Kontakt",
+    "surveyRating_one": "Umfragebewertung {{rating}} ({{responseCount}} Antwort)",
+    "surveyRating_other": "Umfragebewertung {{rating}} ({{responseCount}} Antworten)",
     "editContact": "Kontakt bearbeiten",
     "openFullPage": "Vollständige Seite öffnen",
     "viewAll": "Alle anzeigen",

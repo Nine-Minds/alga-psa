@@ -1,3 +1,4 @@
+import { prepareTicketContactPatch, TicketContactClientMismatchError } from '@alga-psa/shared/models/ticketContactOwnership';
 import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { resolveVoicemailComments, restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
@@ -339,6 +340,11 @@ export function throwTicketModelCreateApiError(error: unknown): never {
 
   if (!(error instanceof Error)) {
     throw error;
+  }
+
+  // Every create path through the funnel answers a foreign requester as a field error.
+  if (error instanceof TicketContactClientMismatchError) {
+    throw new ValidationError(error.message, [{ path: ['contact_name_id'], message: error.message }]);
   }
 
   // R6: the create funnel refuses a priority or category that does not fit the board, naming the
@@ -2332,6 +2338,11 @@ export class TicketService extends BaseService<ITicket> {
         }
 
         return { fullTicket, externalLinks };
+      }).catch((error: unknown) => {
+        if (error instanceof TicketContactClientMismatchError) {
+          throw new ValidationError(error.message, [{ path: ['contact_name_id'], message: error.message }]);
+        }
+        throw error;
       });
 
       // Historical imports are silent: no TICKET_CREATED (SLA, notifications,
@@ -2441,6 +2452,15 @@ export class TicketService extends BaseService<ITicket> {
           delete (cleanedData as any)[key];
         }
       });
+
+      try {
+        await prepareTicketContactPatch(trx, context.tenant, currentTicket, cleanedData);
+      } catch (error) {
+        if (error instanceof TicketContactClientMismatchError) {
+          throw new ValidationError(error.message, [{ path: ['contact_name_id'], message: error.message }]);
+        }
+        throw error;
+      }
 
       // Close-rule override flags are request options, not ticket columns.
       const overrideCloseRules = (cleanedData as any).override_close_rules === true;

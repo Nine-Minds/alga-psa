@@ -20,7 +20,8 @@ import type {
   NormalizedRmmAlertSeverity,
   RmmAlertRuleActions,
 } from './contracts';
-import { resolveRmmTicketContactId } from './resolveContact';
+import { findForeignRmmMappingContactId, resolveRmmTicketContactId } from './resolveContact';
+import { recordDroppedRequester } from '../../lib/tickets/droppedRequesterTrace';
 import { associateAssetWithTicket } from '../../services/assets/assetTicketAssociation';
 import {
   assertBillingProfileForClient,
@@ -156,6 +157,11 @@ export async function createTicketForAlert(
     .returning(['ticket_id', 'ticket_number']);
 
   await TicketWatcherService.seedFromAttributes(trx, tenantId, ticket.ticket_id);
+
+  const droppedContactId = await findForeignRmmMappingContactId(trx, tenantId, params.clientId, params.mappingDefaultContactId);
+  if (droppedContactId) {
+    await recordDroppedRequester(trx, tenantId, { ticketId: ticket.ticket_id, contactId: droppedContactId });
+  }
 
   // R6/D7: this creator inserts its own row, so the fall-back's trace is written here — through the
   // same function the create funnel uses. A rule that names a priority of the other family is what

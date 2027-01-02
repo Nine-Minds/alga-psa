@@ -369,6 +369,29 @@ describe('recurring ticket generator (integration)', () => {
     expect(await countTickets(f)).toBe(0);
   });
 
+  it('creates the occurrence without a contact who now belongs to another client, and records it', async () => {
+    const f = await createFixture();
+    const otherClientId = await createClient(db, f.tenant, 'Other Co');
+    const contactId = uuidv4();
+    const scoped = tenantDb(db, f.tenant);
+    await scoped.table('contacts').insert({
+      tenant: f.tenant, contact_name_id: contactId, client_id: otherClientId,
+      full_name: 'Moved Person', email: `${contactId}@example.com`,
+    });
+    const { definitionClientId } = await createDefinition(f, { evaluatedThrough: '2026-02-28T12:00:00Z' });
+    await scoped.table('recurring_ticket_definition_clients')
+      .where({ definition_client_id: definitionClientId }).update({ contact_id: contactId });
+
+    const summary = await sweep(f, '2026-03-01T14:00:00Z');
+    expect(summary).toMatchObject({ created: 1, failed: 0 });
+    const [occurrence] = await occurrences(f, definitionClientId);
+    expect(await scoped.table('tickets').where({ ticket_id: occurrence.ticket_id }).first())
+      .toMatchObject({ client_id: f.clientId, contact_name_id: null });
+    const [trace] = await scoped.table('ticket_audit_logs')
+      .where({ ticket_id: occurrence.ticket_id, event_type: 'TICKET_REQUESTER_DROPPED' });
+    expect(trace.details).toMatchObject({ contact_id: contactId, contact_name: 'Moved Person' });
+  });
+
   describe('priority family must match the effective board (card d4555320)', () => {
     async function seedItilBoard(f: Fixture) {
       const scoped = tenantDb(db, f.tenant);

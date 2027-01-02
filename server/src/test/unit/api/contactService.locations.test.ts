@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) => ({
+  ...(await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>()),
+  authorizeRecordMutation: async () => ({ contact_name_id: CONTACT, client_id: CLIENT }),
+}));
+
 // Client-scope narrowing and the create gate are covered by the S18 integration test; this suite has no subject to resolve.
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({ createClientScopeContext: async () => ({ narrowing: async () => ({ narrowed: false, apply: (query: unknown) => query }), permits: async () => true }) }));
 vi.mock('@alga-psa/authorization/recordCreateAuthorization', async (importOriginal) => ({ ...(await importOriginal<any>()), assertRecordCreateAllowed: async () => undefined }));
@@ -24,6 +29,7 @@ vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<any>('@alga-psa/db');
   return {
     ...actual,
+    registerAfterCommit: vi.fn(),
     withTransaction: async (_knex: unknown, callback: (trx: any) => Promise<any>) =>
       callback({ transactionId: 'trx-1' }),
   };
@@ -54,10 +60,13 @@ vi.mock('@alga-psa/shared/models/contactGroupMembership', () => ({
 }));
 
 vi.mock('@alga-psa/shared/models/contactLocation', () => ({
+  getContactLocations: async (trx: unknown, tenant: string, id: string) =>
+    (await (getContactLocationsForContactsMock as any)(trx, tenant, [id])).get(id) ?? [],
   getContactLocationsForContacts: (...args: any[]) => getContactLocationsForContactsMock(...(args as [])),
 }));
 
-vi.mock('@alga-psa/clients/models/contactLocation', () => ({
+vi.mock('@alga-psa/clients/models/contactLocation', async (original) => ({
+  ...(await original<typeof import('@alga-psa/clients/models/contactLocation')>()),
   replaceContactLocations: (...args: any[]) => replaceContactLocationsMock(...(args as [])),
 }));
 

@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) => ({
+  ...(await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>()),
+  authorizeRecordMutation: async () => mocks.client ?? mocks.contact,
+}));
+
 const mocks = vi.hoisted(() => ({
   client: null as any,
   contact: null as any,
@@ -39,8 +44,10 @@ vi.mock('@alga-psa/db', () => ({
 }));
 vi.mock('@alga-psa/block-content/actions/blockContentActions', () => ({
   getBlockContent: mocks.getBlockContent,
-  updateBlockContent: mocks.updateBlockContent,
-  createBlockDocument: mocks.createBlockDocument,
+}));
+vi.mock('@alga-psa/block-content/lib/blockContentWrites', () => ({
+  updateBlockContentAs: mocks.updateBlockContent,
+  createBlockDocumentAs: mocks.createBlockDocument,
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishEvent: mocks.publishEvent,

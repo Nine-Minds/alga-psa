@@ -1226,6 +1226,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'tickets', parent: 'client_portal_visibility_groups', column: 'contact_group_id', deleteRule: 'NO ACTION', name: 'tickets_contact_group_foreign' },
   { child: 'tickets', parent: 'client_locations', column: 'location_id', deleteRule: 'RESTRICT', name: 'tickets_location_id_tenant_foreign' },
   { child: 'tickets', parent: 'clients', column: 'client_id', deleteRule: 'CASCADE', name: 'tickets_client_id_foreign' },
+  { child: 'tickets', parent: 'contacts', column: 'contact_name_id,client_id', deleteRule: 'NO ACTION', name: 'tickets_contact_same_client_fk' },
   { child: 'tickets', parent: 'contacts', column: 'contact_name_id', deleteRule: 'NO ACTION', name: 'tickets_tenant_contact_name_id_foreign' },
   { child: 'tickets', parent: 'impacts', column: 'impact_id', deleteRule: 'NO ACTION', name: 'tickets_tenant_impact_id_foreign' },
   { child: 'tickets', parent: 'severities', column: 'severity_id', deleteRule: 'NO ACTION', name: 'tickets_tenant_severity_id_foreign' },

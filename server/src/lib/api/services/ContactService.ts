@@ -3,20 +3,23 @@
  * Business logic for contact-related operations
  */
 
+import { unparseCSV } from '@alga-psa/core/csvParser';
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
+import { deleteContactAs, updateContactAs } from '@alga-psa/shared/models/contactMutationCommands';
+import { isRecordCreateDeniedError } from '@alga-psa/authorization/recordCreateAuthorization';
 import { Knex } from 'knex';
-import { BaseService, ListResult, ServiceContext, withTransaction, tenantDb, runWithTenant } from '@alga-psa/db';
+import { BaseService, ListResult, ServiceContext, withTransaction, tenantDb } from '@alga-psa/db';
 import { createClientScopeContext, permitsContactRecordRead } from '@alga-psa/authorization/clientScopeAuthorization';
 import { subjectFromServiceContext } from './serviceContextSubject';
 import { getContactAvatarUrl } from '@alga-psa/formatting/avatarUtils';
 import { displayTagKey, loadDisplayTagsForEntities } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
+import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
 import { deleteEntityImage, uploadEntityImage } from '@alga-psa/storage';
-import { ContactModel, deleteContactCascade } from '@alga-psa/shared/models/contactModel';
+import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import { ContactEmailInUseError, createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
 import { describeContactEmailConflict, isEmailOwnershipError } from '@alga-psa/shared/models/contactEmailOwnership';
 import enContactLocale from '../../../../public/locales/en/msp/contacts.json';
-import { deleteEntityWithValidation } from '@alga-psa/core/server';
-import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
 import { listGroupsForContacts, type ContactGroupSummary } from '@alga-psa/shared/models/contactGroupMembership';
 import { getContactLocationsForContacts } from '@alga-psa/shared/models/contactLocation';
 import {
@@ -26,12 +29,7 @@ import {
 } from '@alga-psa/clients/models/contactLocation';
 import type { ContactLocationInput, ContactWorkArrangement } from '@alga-psa/types';
 import { IContact } from 'server/src/interfaces/contact.interfaces';
-import { publishNonCatalogWorkflowEvent, publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
-import {
-  buildContactArchivedPayload,
-  buildContactUpdatedPayload,
-} from '@alga-psa/workflow-streams';
-import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
 import {
   ContactFilterData,
   ContactSearchData,
@@ -79,11 +77,6 @@ async function attachLinks<T extends IContact>(
     ...contact,
     contact_groups: byContact.get(contact.contact_name_id) ?? [],
   }));
-}
-
-function maybeUserActorFromContext(context: ServiceContext) {
-  if (typeof context.userId !== 'string' || !context.userId) return undefined;
-  return { actorType: 'USER' as const, actorUserId: context.userId };
 }
 
 function normalizePhoneForSearch(value: string): string {
@@ -202,6 +195,9 @@ function throwContactModelApiError(error: unknown): never {
     throw error;
   }
 
+  if (error instanceof RecordMutationNotFoundError) throw new NotFoundError(error.message);
+  if (isRecordCreateDeniedError(error)) throw new ForbiddenError(error.message);
+
   // A location of another client is a bad request, not a server fault: it carries a code rather
   // than a message prefix, so it would otherwise fall through to a 500.
   if (isContactLocationClientMismatch(error)) {
@@ -255,15 +251,6 @@ export class ContactService extends BaseService<IContact> {
    */
   private async contactNarrowing(conn: Knex | Knex.Transaction, context: ServiceContext, alias: string) {
     return (await createClientScopeContext(conn, context.tenant, subjectFromServiceContext(context))).narrowing('contact', alias);
-  }
-
-  // LEVERAGE: pattern rest-assert-in-scope — twin of ClientService.assertClientInScope.
-  /** 404 for a contact the caller may not read: an out-of-scope contact is indistinguishable from a missing one. */
-  private async assertContactInScope(conn: Knex | Knex.Transaction, contactId: string, context: ServiceContext): Promise<void> {
-    const scope = await createClientScopeContext(conn, context.tenant, subjectFromServiceContext(context));
-    if (!(await scope.permits('contact', contactId))) {
-      throw new NotFoundError('Contact not found');
-    }
   }
 
   async list(options: ListOptions, context: ServiceContext): Promise<ListResult<IContact>> {
@@ -466,11 +453,15 @@ export class ContactService extends BaseService<IContact> {
     file: File,
     context: ServiceContext
   ): Promise<{ success: boolean; message: string; avatarUrl?: string | null }> {
-    const existing = await this.getById(contactId, context);
-    if (!existing) {
-      throw new NotFoundError('Contact not found');
-    }
-    const result = await uploadEntityImage('contact', contactId, file, context.userId, context.tenant, 'contact_avatar', true);
+    const { knex } = await this.getKnex();
+    const result = await withTransaction(knex, async (trx) => {
+      await authorizeRecordMutation(trx, {
+        tenant: context.tenant, user: subjectFromServiceContext(context),
+        resourceType: 'contact', action: 'update', recordId: contactId,
+      });
+      return uploadEntityImage('contact', contactId, file, context.userId, context.tenant,
+        'contact_avatar', true, 'default', { transaction: trx });
+    }).catch(throwContactModelApiError);
     if (!result.success) {
       throw new ValidationError(result.message || 'Failed to upload contact avatar');
     }
@@ -478,11 +469,15 @@ export class ContactService extends BaseService<IContact> {
   }
 
   async deleteAvatar(contactId: string, context: ServiceContext): Promise<{ success: boolean; message: string }> {
-    const existing = await this.getById(contactId, context);
-    if (!existing) {
-      throw new NotFoundError('Contact not found');
-    }
-    await deleteEntityImage('contact', contactId, context.userId, context.tenant);
+    const { knex } = await this.getKnex();
+    await withTransaction(knex, async (trx) => {
+      await authorizeRecordMutation(trx, {
+        tenant: context.tenant, user: subjectFromServiceContext(context),
+        resourceType: 'contact', action: 'update', recordId: contactId,
+      });
+      const result = await deleteEntityImage('contact', contactId, context.userId, context.tenant, undefined, 'default', trx);
+      if (!result.success) throw new ValidationError(result.message || 'Failed to delete contact avatar');
+    }).catch(throwContactModelApiError);
     return { success: true, message: 'Avatar deleted successfully' };
   }
 
@@ -493,78 +488,24 @@ export class ContactService extends BaseService<IContact> {
   async update(id: string, data: UpdateContactData, context: ServiceContext): Promise<IContact> {
     const { knex } = await this.getKnex();
 
-    const result = await withTransaction(knex, async (trx) => {
-      await this.assertContactInScope(trx, id, context);
-      const before = await ContactModel.getContactById(id, context.tenant, trx);
-      if (!before) {
-        throw new NotFoundError('Contact not found');
-      }
-
-      // ContactModel already dropped the links when the client changed; an explicit `locations`
-      // then writes the new set, and an omitted one leaves whatever survived.
-      const updated = await ContactModel.updateContact(id, data, context.tenant, trx, {
-        actorUserId: typeof context.userId === 'string' ? context.userId : undefined,
-        source: 'rest_api',
-      });
+    return withTransaction(knex, async (trx) => {
+      const tenant = context.tenant;
       const locations = (data as { locations?: ContactLocationInput[] }).locations;
-      if (locations !== undefined) {
-        await replaceContactLocations(trx, context.tenant, id, locations, {
-          createdBy: typeof context.userId === 'string' ? context.userId : null,
-        });
-      }
-      const [after] = await attachLinks(trx, context.tenant, [updated]);
+      const updated = await updateContactAs(trx, {
+        tenant, user: subjectFromServiceContext(context), contactId: id, source: 'rest_api',
+        destination: data.client_id === undefined ? undefined : { clientId: data.client_id },
+        prepare: () => data,
+        updatedFieldKeys: Object.keys(data).filter((key) => (data as Record<string, unknown>)[key] !== undefined),
+        applyLocations: locations === undefined ? undefined : () =>
+          replaceContactLocations(trx, tenant, id, locations, { createdBy: context.userId ?? null }),
+      });
+      // The command already read the locations of the written contact; only groups are missing.
+      const groups = await listGroupsForContacts(trx, tenant, [updated]);
+      const after = { ...updated, contact_groups: groups.get(updated.contact_name_id) ?? [] };
+      if (data.tags) await this.handleTags(id, data.tags, context, trx);
 
-      if (data.tags) {
-        await this.handleTags(id, data.tags, context, trx);
-      }
-
-      const updatedFieldKeys = Object.keys(data).filter((key) => (data as Record<string, unknown>)[key] !== undefined);
-      return { before, after, updatedFieldKeys };
+      return after;
     }).catch((error) => throwContactModelApiErrorForCaller(error, context, knex));
-
-    const occurredAt = result.after.updated_at ?? new Date().toISOString();
-    const actor = maybeUserActorFromContext(context);
-    const clientId = result.after.client_id ?? result.before.client_id;
-
-    // Client-less contacts emit too: the webhook layer carries client_id only when present.
-    const wasInactive = Boolean(result.before.is_inactive);
-    const isInactive = Boolean(result.after.is_inactive);
-    if (!wasInactive && isInactive) {
-      await publishWorkflowEvent({
-        eventType: 'CONTACT_ARCHIVED',
-        payload: buildContactArchivedPayload({
-          contactId: id,
-          clientId,
-          archivedByUserId: typeof context.userId === 'string' ? context.userId : undefined,
-          archivedAt: occurredAt,
-        }),
-        ctx: { tenantId: context.tenant, occurredAt, actor },
-        idempotencyKey: `contact_archived:${id}:${occurredAt}`,
-      });
-    }
-
-    const updatedPayload = buildContactUpdatedPayload({
-      contactId: id,
-      clientId,
-      before: result.before as any,
-      after: result.after as any,
-      updatedFieldKeys: result.updatedFieldKeys,
-      updatedByUserId: typeof context.userId === 'string' ? context.userId : undefined,
-      updatedAt: occurredAt,
-    });
-
-    const updatedFields = (updatedPayload as any).updatedFields;
-    const changes = (updatedPayload as any).changes;
-    if ((Array.isArray(updatedFields) && updatedFields.length) || (changes && Object.keys(changes).length)) {
-      await publishWorkflowEvent({
-        eventType: 'CONTACT_UPDATED',
-        payload: updatedPayload,
-        ctx: { tenantId: context.tenant, occurredAt, actor },
-        idempotencyKey: `contact_updated:${id}:${occurredAt}`,
-      });
-    }
-
-    return result.after;
   }
 
   async getContactsByClient(clientId: string, context: ServiceContext): Promise<IContact[]> {
@@ -599,38 +540,10 @@ export class ContactService extends BaseService<IContact> {
   async delete(id: string, context: ServiceContext): Promise<void> {
     const { knex } = await this.getKnex();
 
-    const deletedContact = await withTransaction(knex, async (trx) => {
-      await this.assertContactInScope(trx, id, context);
-      const before = await ContactModel.getContactById(id, context.tenant, trx);
-      if (!before) {
-        throw new NotFoundError('Contact not found');
-      }
-      return before;
-    });
-
-    // Same dependency gate the MSP action runs: a contact with a portal user (or
-    // tickets, interactions, …) must not be deleted out from under it, or the
-    // account is stranded — unable to sign in and unable to be invited again.
-    // deleteEntityTags (inside deleteContactCascade) resolves its tenant from the
-    // AsyncLocalStorage context rather than the trx/tenant args, which the UI
-    // actions get for free from withAuth's runWithTenant wrapper; this REST path
-    // has no such wrapper, so it establishes the context itself.
-    const result = await runWithTenant(context.tenant, () =>
-      deleteEntityWithValidation(
-        'contact',
-        id,
-        knex,
-        context.tenant,
-        async (trx, tenant) => {
-          const deleted = await deleteContactCascade(trx, tenant, id, {
-            deleteTags: (tagTrx, contactId) => deleteEntityTags(tagTrx, contactId, 'contact'),
-          });
-          if (!deleted) {
-            throw new NotFoundError('Contact not found');
-          }
-        }
-      )
-    );
+    const result = await withTransaction(knex, (trx) => deleteContactAs(trx, {
+      tenant: context.tenant, user: subjectFromServiceContext(context), contactId: id,
+      deleteTags: (tagTrx, contactId) => deleteEntityTags(tagTrx, contactId, 'contact'),
+    })).catch(throwContactModelApiError);
 
     if (!result.deleted) {
       throw new ConflictError(
@@ -642,20 +555,6 @@ export class ContactService extends BaseService<IContact> {
         }
       );
     }
-
-    const occurredAt = new Date().toISOString();
-    const actor = maybeUserActorFromContext(context);
-    await publishNonCatalogWorkflowEvent({
-      eventType: 'CONTACT_DELETED',
-      payload: {
-        contactId: id,
-        ...(deletedContact.client_id ? { clientId: deletedContact.client_id } : {}),
-        ...(typeof context.userId === 'string' ? { deletedByUserId: context.userId } : {}),
-        deletedAt: occurredAt,
-      },
-      ctx: { tenantId: context.tenant, occurredAt, actor },
-      idempotencyKey: `contact_deleted:${id}:${occurredAt}`,
-    });
   }
 
   async search(searchData: ContactSearchData, context: ServiceContext): Promise<IContact[]> {
@@ -806,7 +705,7 @@ export class ContactService extends BaseService<IContact> {
       )
       .orderBy('c.full_name', 'asc');
 
-    const contacts = await attachLocations(knex, context.tenant, baseRows as IContact[]);
+    const contacts = await attachLocations(knex, context.tenant, baseRows as (IContact & { client_name?: string })[]);
 
     if (format === 'json') {
       return JSON.stringify(contacts, null, 2);
@@ -817,25 +716,21 @@ export class ContactService extends BaseService<IContact> {
       'Client', 'Inactive', 'Work Arrangement', 'Locations', 'Primary Location', 'Created At',
     ];
 
-    const rows = contacts.map((contact: any) => [
-      contact.contact_name_id,
-      contact.full_name,
-      contact.email,
-      contact.default_phone_number,
-      contact.default_phone_type || '',
-      contact.role || '',
-      contact.client_name || '',
-      contact.is_inactive ? 'Yes' : 'No',
-      contact.work_arrangement || '',
-      // "Warehouse; Head office" — the same separator CSV import reads back.
-      (contact.locations ?? []).map((location: any) => location.location_name ?? '').filter(Boolean).join('; '),
-      (contact.locations ?? []).find((location: any) => location.is_primary)?.location_name || '',
-      contact.created_at,
-    ]);
-
-    return [headers, ...rows]
-      .map((row) => row.map((field) => `"${String(field || '').replace(/"/g, '""')}"`).join(','))
-      .join('\n');
+    const rows = contacts.map((contact) => ({
+      ID: contact.contact_name_id,
+      'Full Name': contact.full_name,
+      Email: contact.email,
+      Phone: contact.default_phone_number,
+      'Phone Type': contact.default_phone_type,
+      Role: contact.role,
+      Client: contact.client_name,
+      Inactive: contact.is_inactive ? 'Yes' : 'No',
+      'Work Arrangement': contact.work_arrangement,
+      Locations: contact.locations?.map((location) => location.location_name).filter(Boolean).join('; '),
+      'Primary Location': contact.locations?.find((location) => location.is_primary)?.location_name,
+      'Created At': contact.created_at,
+    }));
+    return unparseCSV(rows, headers);
   }
 
   private applyContactFilters(query: Knex.QueryBuilder, filters: ContactFilterData, knex: Knex, tenant: string): Knex.QueryBuilder {

@@ -1,5 +1,7 @@
 'use server'
 
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -39,6 +41,7 @@ export interface PortalProfileAccessState {
 }
 
 function accessActionErrorFrom(error: unknown): PortalProfileAccessActionError | null {
+  if (error instanceof RecordMutationNotFoundError) return actionError(error.message);
   if (error instanceof Error && error.message.includes('Permission denied')) {
     return permissionError(error.message);
   }
@@ -54,6 +57,8 @@ export const getPortalUserBillingProfileAccess = withAuth(async (
     await assertMspPermission(user, 'client', 'read', 'Permission denied: Cannot read portal access');
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const scope = await createClientScopeContext(trx, tenant, user);
+      if (!await scope.permits('client', input.clientId)) throw new RecordMutationNotFoundError('client');
       const profiles = await listClientBillingProfiles(trx, tenant, input.clientId);
       const rows = await tenantDb(trx, tenant)
         .table(TABLE)
@@ -91,6 +96,13 @@ export const setPortalUserBillingProfileAccess = withAuth(async (
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const db = tenantDb(trx, tenant);
+      await authorizeRecordMutation(trx, { tenant, user, resourceType: 'client', action: 'update', recordId: input.clientId });
+      const portalUser = await db.table('users').where({ user_id: input.portalUserId, user_type: 'client' }).first('contact_id');
+      if (!portalUser?.contact_id) throw new RecordMutationNotFoundError('contact');
+      const contact = await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'contact', action: 'update', recordId: portalUser.contact_id,
+      });
+      if (contact.client_id !== input.clientId) throw new RecordMutationNotFoundError('contact');
       const profiles = await listClientBillingProfiles(trx, tenant, input.clientId);
       const validIds = new Set(profiles.map((profile) => profile.billing_profile_id));
 

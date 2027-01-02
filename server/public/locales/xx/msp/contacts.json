@@ -840,6 +840,8 @@
     "noPhoneNumber": "⟦Ƞȯ ƥħȯƞḗ ƞŭḿƀḗř⟧",
     "contactSince": "⟦Ƈȯƞŧȧƈŧ şīƞƈḗ {{date}}⟧",
     "lastTouch": "⟦Ŀȧşŧ ŧȯŭƈħ⟧",
+    "surveyRating_one": "⟦Şŭřṽḗẏ řȧŧīƞɠ {{rating}} ({{responseCount}} řḗşƥȯƞşḗ)⟧",
+    "surveyRating_other": "⟦Şŭřṽḗẏ řȧŧīƞɠ {{rating}} ({{responseCount}} řḗşƥȯƞşḗş)⟧",
     "editContact": "⟦Ḗḓīŧ ƈȯƞŧȧƈŧ⟧",
     "openFullPage": "⟦Ȯƥḗƞ ƒŭŀŀ ƥȧɠḗ⟧",
     "viewAll": "⟦Ṽīḗẇ ȧŀŀ⟧",

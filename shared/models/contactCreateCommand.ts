@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import type { IContact, IUser } from '@alga-psa/types';
+import { canonicalUuid, type IContact, type IUser } from '@alga-psa/types';
 import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { hasPermission } from '@alga-psa/authorization/rbac';
@@ -86,7 +86,7 @@ export async function assertContactCreateAllowed(
     tenant,
     user: actor,
     resourceType: 'contact',
-    record: { clientId: clientId ?? null },
+    record: { clientId: canonicalUuid(clientId) ?? null },
   }, 'contact');
 }
 
@@ -107,6 +107,15 @@ async function rbacSubjectOf(
     .where('user_id', actor.user_id)
     .first<{ user_type: ContactCreateActor['user_type'] } | undefined>('user_type');
   return { ...actor, tenant, user_type: row?.user_type as ContactCreateActor['user_type'] };
+}
+
+/** The candidate's client and manager are compared with stored (lower-case) IDs as strings. */
+function canonicalCreateInput(input: CreateContactInput): CreateContactInput {
+  return {
+    ...input,
+    ...(input.client_id ? { client_id: canonicalUuid(input.client_id) } : {}),
+    ...(input.manager_contact_id ? { manager_contact_id: canonicalUuid(input.manager_contact_id) } : {}),
+  };
 }
 
 type EmailHolder = { contact_name_id: string; client_id: string | null };
@@ -165,8 +174,9 @@ async function mayDiscloseHolder(
  */
 export async function createContactAs(
   trx: Knex.Transaction,
-  { tenant, actor, input, authorizeActor, allowMissingEmail }: CreateContactAsParams,
+  { tenant, actor, input: rawInput, authorizeActor, allowMissingEmail }: CreateContactAsParams,
 ): Promise<IContact> {
+  const input = canonicalCreateInput(rawInput);
   await assertContactCreateAllowed(trx, { tenant, actor, clientId: input.client_id, authorizeActor });
 
   const email = input.email?.trim().toLowerCase();
@@ -214,8 +224,9 @@ export interface FindOrCreateContactResult {
  */
 export async function findOrCreateContactAs(
   trx: Knex.Transaction,
-  { tenant, actor, input, authorizeActor }: CreateContactAsParams,
+  { tenant, actor, input: rawInput, authorizeActor }: CreateContactAsParams,
 ): Promise<FindOrCreateContactResult> {
+  const input = canonicalCreateInput(rawInput);
   await assertContactCreateAllowed(trx, { tenant, actor, clientId: input.client_id, authorizeActor });
 
   const email = input.email?.trim().toLowerCase();

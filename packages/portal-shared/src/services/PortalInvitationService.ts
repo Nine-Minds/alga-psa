@@ -438,10 +438,13 @@ export class PortalInvitationService {
   /**
    * Revoke an invitation
    */
-  static async revokeInvitation(invitationId: string): Promise<boolean> {
+  static async revokeInvitation(
+    invitationId: string,
+    transaction?: { trx: Knex.Transaction; tenant: string },
+  ): Promise<boolean> {
     try {
-      const { knex } = await createTenantKnex();
-      const tenant = await requireTenantId(knex);
+      const knex = transaction?.trx ?? (await createTenantKnex()).knex;
+      const tenant = transaction?.tenant ?? await requireTenantId(knex);
 
       const updateCount = await tenantDb(knex, tenant).table('portal_invitations')
         .where({

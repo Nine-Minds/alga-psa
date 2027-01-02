@@ -1,5 +1,6 @@
 'use server';
 
+import { authorizeRecordMutation } from '@alga-psa/authorization/recordMutationAuthorization';
 import { withAuth } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
@@ -105,6 +106,7 @@ export const addClientInboundEmailDomain = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeRecordMutation(trx, { tenant, user, resourceType: 'client', action: 'update', recordId: clientId });
       try {
         const id = uuidv4();
         const now = new Date().toISOString();
@@ -149,6 +151,7 @@ export const setClientInboundEmailDomainAutoCreateContacts = withAuth(async (
   }
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeRecordMutation(trx, { tenant, user, resourceType: 'client', action: 'update', recordId: clientId });
     const [row] = await tenantDb(trx, tenant).table('client_inbound_email_domains')
       .where({ client_id: clientId, id: domainId }).update({ auto_create_contacts: enabled, updated_at: new Date().toISOString() })
       .returning(['id', 'client_id', 'domain', 'created_at', 'auto_create_contacts']);
@@ -168,6 +171,7 @@ export const removeClientInboundEmailDomain = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeRecordMutation(trx, { tenant, user, resourceType: 'client', action: 'update', recordId: clientId });
     const deleted = await tenantDb(trx, tenant).table('client_inbound_email_domains')
       .where({ client_id: clientId, id: domainId })
       .delete();

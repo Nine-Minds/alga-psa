@@ -1892,7 +1892,8 @@
       "teamLeadNotFound": "El equipo seleccionado no tiene responsable. Elija otro equipo o asigne un responsable primero.",
       "commentNotFound": "Comentario no encontrado. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
       "boardNotFound": "Tablero no encontrado. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
-      "boardInactive": "El tablero de destino está inactivo. Elija un tablero activo."
+      "boardInactive": "El tablero de destino está inactivo. Elija un tablero activo.",
+      "contactClientMismatch": "El contacto seleccionado no pertenece al cliente del ticket"
     },
     "bundle": {
       "ambiguousNumber": "Más de un ticket coincide con este número. Seleccione un ticket de las sugerencias.",
@@ -3562,6 +3563,7 @@
     "events": {
       "created": "{{actor}} creó el ticket",
       "boardFieldAdjusted": "{{actor}} guardó este ticket con los valores propios del tablero",
+      "requesterDropped": "{{actor}} omitió un solicitante que pertenece a otro cliente",
       "createdFromTemplateNamed": "{{actor}} creó este ticket a partir de la plantilla \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} creó este ticket a partir de una plantilla",
       "duplicatedFromNumber": "{{actor}} creó este ticket como duplicado del #{{ticketNumber}}",
@@ -3652,6 +3654,7 @@
         "inboundEmail": "Correo electrónico entrante",
         "createdFromTemplate": "Creado a partir de una plantilla",
         "boardFieldAdjusted": "Valores del tablero aplicados",
+        "requesterDropped": "Solicitante omitido",
         "duplicatedFrom": "Duplicado de",
         "duplicatedTo": "Duplicado como",
         "bundleReopened": "Agrupación reabierta",

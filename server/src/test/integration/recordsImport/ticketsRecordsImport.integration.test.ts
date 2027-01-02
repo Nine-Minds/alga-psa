@@ -269,6 +269,14 @@ describe('tickets CSV import', () => {
     expect((await ticket('Wrong contact')).contact_name_id).toBeNull();
   });
 
+  it('imports a ticket without a contact who has no client, and says so', async () => {
+    const contactId = randomUUID();
+    await db('contacts').insert({ tenant, contact_name_id: contactId, full_name: 'Loose', client_id: null, email: 'loose@x.example', is_inactive: false });
+    const result = await run([{ title: 'Clientless contact', client_id: ids.alpha, contact_id: contactId }]);
+    expect(result.rows[0]).toMatchObject({ outcome: 'created', warnings: [{ key: key('contactCleared') }] });
+    expect((await ticket('Clientless contact')).contact_name_id).toBeNull();
+  });
+
   it('files a merged client\'s rows under the client it was merged into, and refuses an inactive client', async () => {
     const oldAlpha = await createClient(db, tenant, 'Old Alpha');
     const oldCharlie = await createClient(db, tenant, 'Old Charlie');

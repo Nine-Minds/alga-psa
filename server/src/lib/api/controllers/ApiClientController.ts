@@ -47,6 +47,7 @@ export class ApiClientController extends ApiBaseController {
     
     super(clientService, {
       resource: 'client',
+      checkExistenceBeforeDelete: false,
       createSchema: createClientSchema,
       updateSchema: updateClientSchema,
       querySchema: clientListQuerySchema,
@@ -100,6 +101,7 @@ export class ApiClientController extends ApiBaseController {
         // Run within tenant context
         return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
+          await this.checkPermission(apiRequest, 'read', 'contact');
 
           // Verify client exists
           const client = await this.clientService.getById(clientId, apiRequest.context!);

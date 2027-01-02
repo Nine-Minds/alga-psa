@@ -913,8 +913,14 @@ describe('service-request visibility across search and portal reads', () => {
       if (change === 'leaves the group') await setContactGroups(trx, tenant, contactIds.same);
       else if (change === 'loses the group') expect(await deleteClientContactGroup(group, { confirmed: true })).toEqual({ ok: true });
       else {
-        await ContactModel.updateContact(contactIds.same, { client_id: otherClient }, tenant, trx, { actorUserId: internal.user_id, source: 'ui' });
-        expect(await contactGroupIds(trx, tenant, contactIds.same)).toEqual([]);
+        // Submissions belong to the client they were made for, so the contact move rule refuses
+        // while the author has any, and leaves their groups alone.
+        await expect(ContactModel.updateContact(contactIds.same, { client_id: otherClient }, tenant, trx, { actorUserId: internal.user_id, source: 'ui' }))
+          .rejects.toThrow(/still referenced by client records/);
+        expect(await contactGroupIds(trx, tenant, contactIds.same)).toEqual([group]);
+        // A contact moved before that rule existed must still lose access.
+        await setContactGroups(trx, tenant, contactIds.same);
+        await trx('contacts').where({ tenant, contact_name_id: contactIds.same }).update({ client_id: otherClient });
       }
 
       await seenBy(firstMember, contactRows);

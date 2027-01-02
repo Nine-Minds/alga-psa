@@ -1,8 +1,9 @@
 'use server';
 
+import { authorizeRecordMutation } from '@alga-psa/authorization/recordMutationAuthorization';
 import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
+import { assertMspPermission } from '../lib/authHelpers';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientStatusChangedPayload } from '@alga-psa/workflow-streams';
 import type { ClientLifecycleStatus, IClient } from '@alga-psa/types';
@@ -15,15 +16,14 @@ export const setClientLifecycleStatus = withAuth(async (
   clientId: string,
   lifecycleStatus: ClientLifecycleStatus,
 ): Promise<IClient> => {
-  if (!await hasPermission(user as any, 'client', 'update')) {
-    throw new Error('Permission denied: client update required');
-  }
+  await assertMspPermission(user, 'client', 'update', 'Permission denied: client update required');
   const nextStatus = ClientLifecycleStatusSchema.parse(lifecycleStatus);
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, tenant);
-    const current = await db.table('clients').where({ client_id: clientId }).forUpdate().first<IClient>();
-    if (!current) throw new Error('Client not found');
+    const current = await authorizeRecordMutation(trx, {
+      tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+    }) as IClient;
     if (current.lifecycle_status === nextStatus) return withClientSinceDateString(current);
     const changedAt = new Date().toISOString();
     const [updated] = await db.table('clients').where({ client_id: clientId }).update({ lifecycle_status: nextStatus, updated_at: changedAt }).returning('*') as IClient[];

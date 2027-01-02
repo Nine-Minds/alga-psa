@@ -301,13 +301,13 @@ describe('ticket emails to the contact group (migrated database)', () => {
     afterEach(() => transport.mockRestore());
 
     /** Publishes what the auto-close engine publishes for the stored ticket. */
-    const warningEvent = async (ticketId: string) => {
+    const warningEvent = async (ticketId: string, stale: Record<string, unknown> = {}) => {
       const ticket = await table('tickets').where({ ticket_id: ticketId }).first();
       await warn({
         id: uuidv4(), eventType: 'TICKET_AUTO_CLOSE_WARNING', timestamp: new Date().toISOString(),
         payload: {
           tenantId: tenant, occurredAt: new Date().toISOString(), ticketId, ticketNumber: ticket.ticket_number, title: ticket.title,
-          scheduledCloseAt: '2027-03-05T12:00:00.000Z', contactNameId: ticket.contact_name_id, assignedTo: ticket.assigned_to, enteredBy: ticket.entered_by,
+          scheduledCloseAt: '2027-03-05T12:00:00.000Z', contactNameId: ticket.contact_name_id, assignedTo: ticket.assigned_to, enteredBy: ticket.entered_by, ...stale,
         },
       });
     };
@@ -324,6 +324,32 @@ describe('ticket emails to the contact group (migrated database)', () => {
         entity: 'ticket', entityId: ticketId, actor: 'system', source: 'system',
         group_id: fx.group, group_name: 'Approvers', notification: 'auto_close_warning', member_count: 2, notified_count: 2,
       }]);
+    });
+
+    it('mails the requester named by the event only while they are on the ticket’s client', async () => {
+      const otherClient = await createClient(db, tenant, `Former client ${uuidv4().slice(0, 6)}`);
+      const former = uuidv4();
+      await table('contacts').insert({ tenant, contact_name_id: former, client_id: otherClient, full_name: 'Former', email: 'former@other.example.com' });
+
+      // A payload published before the ticket changed client still names the old client's contact.
+      const alone = await insertTicket({ contact_group_id: null });
+      await warningEvent(alone, { contactNameId: former });
+      expect(recipients()).toEqual([]);
+
+      const shared = await insertTicket();
+      await warningEvent(shared, { contactNameId: former });
+      expect(recipients()).toEqual([ANN, BOB]);
+
+      sent.length = 0;
+      await warningEvent(await insertTicket({ contact_group_id: null }));
+      expect(recipients()).toEqual([REQUESTER]);
+    });
+
+    it('sends the requester nothing when the ticket is gone', async () => {
+      const ticketId = await insertTicket({ contact_group_id: null });
+      const gone = uuidv4();
+      await warningEvent(ticketId, { ticketId: gone });
+      expect(recipients()).toEqual([]);
     });
 
     it('writes once to a member who is the requester', async () => {

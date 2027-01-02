@@ -1,5 +1,6 @@
 'use server';
 
+import { prepareTicketContactPatch } from '@alga-psa/shared/models/ticketContactOwnership';
 import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
@@ -1713,6 +1714,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
 
       // Human-work guard: only when this write changes assigned_to (legacy references untouched).
       // The placement the write leaves behind is what scope is judged against, not the stored one.
+      await prepareTicketContactPatch(trx, tenant, currentTicket, updateData);
       const pendingPlacement = { clientId: updateData.client_id, boardId: updateData.board_id };
       if (isChangingAssignment && updateData.assigned_to) {
         await assertActorMayAssign(trx, tenant, user, [updateData.assigned_to]);

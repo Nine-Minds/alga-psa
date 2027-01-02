@@ -1892,7 +1892,8 @@
       "teamLeadNotFound": "The selected team does not have a team lead. Choose another team or assign a lead first.",
       "commentNotFound": "Comment not found. It may have been deleted. Please refresh and try again.",
       "boardNotFound": "Board not found. It may have been deleted. Please refresh and try again.",
-      "boardInactive": "The destination board is inactive. Choose an active board."
+      "boardInactive": "The destination board is inactive. Choose an active board.",
+      "contactClientMismatch": "The selected contact does not belong to the ticket client"
     },
     "bundle": {
       "ambiguousNumber": "More than one ticket matches this number. Select a ticket from the suggestions.",
@@ -3562,6 +3563,7 @@
     "events": {
       "created": "{{actor}} created the ticket",
       "boardFieldAdjusted": "{{actor}} saved this ticket with the board’s own values",
+      "requesterDropped": "{{actor}} left off a requester who belongs to another client",
       "createdFromTemplateNamed": "{{actor}} created this ticket from template \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} created this ticket from a template",
       "duplicatedFromNumber": "{{actor}} created this ticket as a duplicate of #{{ticketNumber}}",
@@ -3652,6 +3654,7 @@
         "inboundEmail": "Inbound email",
         "createdFromTemplate": "Created from template",
         "boardFieldAdjusted": "Board values applied",
+        "requesterDropped": "Requester left off",
         "duplicatedFrom": "Duplicated from",
         "duplicatedTo": "Duplicated to",
         "bundleReopened": "Bundle reopened",

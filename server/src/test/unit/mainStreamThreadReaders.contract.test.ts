@@ -311,6 +311,8 @@ const allow = (file: string, scope: string, reads: number, guards: number, reaso
   ({ file, scope, reads, guards, reason });
 
 const EXEMPT_READERS: Allowance[] = [
+  allow('shared/models/contactMoveReferences.ts', 'CONTACT_MOVE_PARENT_REFERENCES', 1, 0,
+    'Reference check: a contact move is blocked by their comments on any stream, named or not.'),
   allow('ee/server/src/lib/service-principals/service.ts', 'NON_FK_REFERENCES', 1, 0,
     LIFECYCLE),
   allow('ee/temporal-workflows/src/activities/tenant-deletion-activities.ts', 'TENANT_TABLES_DELETION_ORDER', 2, 0,
@@ -359,7 +361,7 @@ const EXEMPT_READERS: Allowance[] = [
     ONE_QUERY),
   allow('server/src/lib/co-managed/portalAttachments.ts', 'withPortalComment', 3, 1,
     ONE_QUERY),
-  allow('server/src/lib/eventBus/subscribers/ticketEmailSubscriber.ts', 'handleTicketCommentAdded', 2, 1,
+  allow('server/src/lib/eventBus/subscribers/ticketEmailSubscriber.ts', 'fetchTicketCommentAuthorForEmail', 2, 1,
     ONE_QUERY),
   allow('shared/lib/commentAudience.ts', 'mainStreamCommentRefCondition', 2, 1,
     ONE_QUERY),

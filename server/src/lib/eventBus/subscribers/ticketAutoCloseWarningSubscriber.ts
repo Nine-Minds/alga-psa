@@ -103,8 +103,10 @@ async function handleTicketAutoCloseWarningEvent(event: unknown): Promise<void> 
         return;
       }
 
-      const contact = contactNameId
-        ? await scopedDb.table('contacts').where({ contact_name_id: contactNameId }).first()
+      // The payload can be older than a change to the ticket's client, so the requester must
+      // still be on the client the ticket has now.
+      const contact = contactNameId && ticket
+        ? await scopedDb.table('contacts').where({ contact_name_id: contactNameId, client_id: ticket.client_id }).first()
         : null;
 
       if (!contact?.email && !ticket?.contact_group_id) {

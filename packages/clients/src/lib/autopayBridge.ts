@@ -1,3 +1,5 @@
+import type { Knex } from 'knex';
+
 /**
  * Server-internal bridge from the clients package to the EE auto-pay services.
  *
@@ -30,10 +32,10 @@ async function loadEnterpriseAutopay(): Promise<{ AutopayService?: any; SavedPay
   };
 }
 
-export async function startSavedPaymentMethodSetup(tenantId: string, clientId: string, billingProfileId: string, returnTo?: string, publicConfirmation = false): Promise<{ url: string } | null> {
+export async function startSavedPaymentMethodSetup(tenantId: string, clientId: string, billingProfileId: string, returnTo?: string, publicConfirmation = false, trx?: Knex.Transaction): Promise<{ url: string } | null> {
   const ee = await loadEnterpriseAutopay();
   if (!ee?.SavedPaymentMethodService) return null;
-  return (await ee.SavedPaymentMethodService.create(tenantId)).startSetup(clientId, billingProfileId, returnTo, publicConfirmation);
+  return (await ee.SavedPaymentMethodService.create(tenantId, ...(trx ? [trx] : []))).startSetup(clientId, billingProfileId, returnTo, publicConfirmation);
 }
 
 export async function getAutopayProfileOverview(tenantId: string, billingProfileId: string): Promise<AutopayOverviewResult | null> {
@@ -46,16 +48,16 @@ export async function getAutopayProfileOverview(tenantId: string, billingProfile
   return service.getProfileOverview(billingProfileId);
 }
 
-export async function enrollBillingProfileAutopay(tenantId: string, billingProfileId: string, paymentMethodId: string, authorization: Record<string, unknown>): Promise<boolean> {
+export async function enrollBillingProfileAutopay(tenantId: string, billingProfileId: string, paymentMethodId: string, authorization: Record<string, unknown>, trx?: Knex.Transaction): Promise<boolean> {
   const ee = await loadEnterpriseAutopay();
   if (!ee?.AutopayService) return false;
-  await (await ee.AutopayService.create(tenantId)).enroll(billingProfileId, paymentMethodId, authorization);
+  await (await ee.AutopayService.create(tenantId, ...(trx ? [trx] : []))).enroll(billingProfileId, paymentMethodId, authorization);
   return true;
 }
 
-export async function disableBillingProfileAutopay(tenantId: string, billingProfileId: string, reason: string, actor: string | null): Promise<boolean> {
+export async function disableBillingProfileAutopay(tenantId: string, billingProfileId: string, reason: string, actor: string | null, trx?: Knex.Transaction): Promise<boolean> {
   const ee = await loadEnterpriseAutopay();
   if (!ee?.AutopayService) return false;
-  await (await ee.AutopayService.create(tenantId)).disenroll(billingProfileId, reason, actor);
+  await (await ee.AutopayService.create(tenantId, ...(trx ? [trx] : []))).disenroll(billingProfileId, reason, actor);
   return true;
 }

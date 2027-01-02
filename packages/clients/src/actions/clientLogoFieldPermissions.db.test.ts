@@ -30,8 +30,19 @@ const revalidatePathMock = vi.hoisted(() => vi.fn());
 vi.mock('@alga-psa/db', async () => ({
   ...(await vi.importActual<typeof import('@alga-psa/db')>('@alga-psa/db')),
   createTenantKnex: vi.fn(async () => ({ knex: testState.trx, tenant: testState.tenant })),
-  withTransaction: vi.fn(async (_db: unknown, callback: (trx: Knex.Transaction) => Promise<unknown>) =>
-    testState.trx.transaction(callback)),
+  // The logo actions write inside one transaction while storage uses its own connection. Here both share
+  // the test transaction, which Knex holds while a savepoint is open, so expose the savepoint to both.
+  withTransaction: vi.fn(async (_db: unknown, callback: (trx: Knex.Transaction) => Promise<unknown>) => {
+    const outer = testState.trx;
+    return outer.transaction(async (inner: Knex.Transaction) => {
+      testState.trx = inner;
+      try {
+        return await callback(inner);
+      } finally {
+        testState.trx = outer;
+      }
+    });
+  }),
 }));
 
 vi.mock('@alga-psa/auth', () => ({

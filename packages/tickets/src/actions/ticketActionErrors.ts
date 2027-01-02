@@ -177,6 +177,20 @@ export function ticketActionErrorFrom(error: unknown): TicketActionError | null 
     return actionError(error.message, error.messageKey);
   }
 
+  // By name, not `instanceof`: the shared ownership module can be bundled more than once.
+  if ((error as { name?: unknown } | null)?.name === 'TicketContactClientMismatchError') {
+    return actionError(
+      'The selected contact does not belong to the ticket client',
+      'features/tickets:errors.action.contactClientMismatch',
+    );
+  }
+
+  // The destination gate refuses a foreign requester first; it is the same refusal.
+  const refused = error as { name?: unknown; field?: unknown; message?: string } | null;
+  if (refused?.name === 'TicketDestinationOwnershipError' && refused.field === 'contact_name_id') {
+    return actionError(refused.message!, 'features/tickets:errors.action.contactClientMismatch');
+  }
+
   if (error instanceof TicketBundleAssignmentLockedError) {
     return actionError(error.message, 'features/tickets:errors.action.bundledAssignmentLocked');
   }

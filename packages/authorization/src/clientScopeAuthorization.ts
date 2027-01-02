@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import type { SubjectUserInput } from './subject/assemble';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { isMspPrincipalUserType } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
@@ -79,7 +80,7 @@ const UNNARROWED_CONTEXT: ClientScopeContext = Object.freeze({
 export async function createClientScopeContext(
   conn: Knex | Knex.Transaction,
   tenant: string,
-  user: IUserWithRoles,
+  user: SubjectUserInput,
   requestCache: AuthorizationRequestCache = new RequestLocalAuthorizationCache()
 ): Promise<ClientScopeContext> {
   // The eager tenant probe, cached on the request. A probe that cannot be trusted reports the slow path, so this
@@ -92,7 +93,7 @@ export async function createClientScopeContext(
   // A failed resolution propagates: a subject that cannot be resolved gets no rows.
   let subjectPending: Promise<AuthorizationSubject> | undefined;
   const subjectOnce = (): Promise<AuthorizationSubject> => {
-    subjectPending ??= requestCache.getOrLoad(`authorization:client-scope-subject:${tenant}:${user.user_id}`, () =>
+    subjectPending ??= requestCache.getOrLoad(`authorization:client-scope-subject:${tenant}:${user.user_id}:${user.apiKeyId ?? user.api_key_id ?? ''}`, () =>
       resolveAuthorizationSubject(conn, { tenant, user, requestCache })
     );
     return subjectPending;

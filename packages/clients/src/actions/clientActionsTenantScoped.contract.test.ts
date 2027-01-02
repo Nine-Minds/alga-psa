@@ -42,7 +42,9 @@ describe('clientActions tenant-scoped query contract', () => {
 
     // Creation is delegated to the shared seam, which owns the tenant scoping
     // for the clients insert and the default_billing_settings lookup.
-    expect(createSection).toContain('createClientWithDefaults(trx, tenant, gated.data as CreateClientWithDefaultsData)');
+    expect(createSection).toContain('assertRecordCreateAllowed(trx, {');
+    expect(createSection).toContain('gateClientBillingOnCreate(clientData, () => canWriteClientBilling(user, trx))');
+    expect(createSection).toContain('createClientWithDefaults(trx, tenant, { ...gated.data, client_id: clientId } as CreateClientWithDefaultsData)');
     expect(createSection).not.toContain("tenantScopedTable(trx, 'clients', tenant)");
     expect(createSection).not.toContain("knex('default_billing_settings')");
     expect(createSection).not.toContain("trx<IClient>('clients')");
@@ -113,7 +115,8 @@ describe('clientActions tenant-scoped query contract', () => {
     expect(validateDeleteSection).not.toContain('.where({ client_id: clientId, tenant })');
     expect(validateDeleteSection).not.toContain('tenant,\n        is_default: true');
 
-    expect(deleteSection).toContain("tenantScopedTable(trx, 'clients', tenant)");
+    expect(deleteSection).toContain('authorizeRecordMutation(trx, {');
+    expect(deleteSection).toContain("tenantScopedTable(trx, 'clients', tenantId)");
     expect(deleteSection).toContain("tenantScopedTable(trx, 'tenant_companies', tenant)");
     expect(deleteSection).toContain("tenantScopedTable(trx, 'client_tax_settings', tenantId)");
     expect(deleteSection).toContain("tenantScopedTable(trx, 'client_tax_rates', tenantId)");

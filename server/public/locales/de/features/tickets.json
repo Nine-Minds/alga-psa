@@ -1762,7 +1762,8 @@
       "teamLeadNotFound": "Das ausgewählte Team hat keine Teamleitung. Wählen Sie ein anderes Team oder legen Sie zuerst eine Teamleitung fest.",
       "commentNotFound": "Kommentar nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "boardNotFound": "Board nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
-      "boardInactive": "Das Zielboard ist inaktiv. Wählen Sie ein aktives Board."
+      "boardInactive": "Das Zielboard ist inaktiv. Wählen Sie ein aktives Board.",
+      "contactClientMismatch": "Der ausgewählte Kontakt gehört nicht zum Kunden des Tickets"
     },
     "bundle": {
       "ambiguousNumber": "Mehrere Tickets stimmen mit dieser Nummer überein. Wählen Sie ein Ticket aus den Vorschlägen aus.",
@@ -3412,6 +3413,7 @@
     "events": {
       "created": "{{actor}} hat das Ticket erstellt",
       "boardFieldAdjusted": "{{actor}} hat dieses Ticket mit den eigenen Werten des Boards gespeichert",
+      "requesterDropped": "{{actor}} hat einen Anfragenden weggelassen, der zu einem anderen Kunden gehört",
       "createdFromTemplateNamed": "{{actor}} hat dieses Ticket aus der Vorlage „{{templateName}}“ erstellt",
       "createdFromTemplate": "{{actor}} hat dieses Ticket aus einer Vorlage erstellt",
       "duplicatedFromNumber": "{{actor}} hat dieses Ticket als Duplikat von #{{ticketNumber}} erstellt",
@@ -3502,6 +3504,7 @@
         "inboundEmail": "Eingehende E-Mail",
         "createdFromTemplate": "Aus Vorlage erstellt",
         "boardFieldAdjusted": "Board-Werte angewendet",
+        "requesterDropped": "Anfragende Person weggelassen",
         "duplicatedFrom": "Duplikat von",
         "duplicatedTo": "Dupliziert als",
         "bundleReopened": "Bündel wieder geöffnet",

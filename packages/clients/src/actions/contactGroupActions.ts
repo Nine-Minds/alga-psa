@@ -4,6 +4,8 @@ import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { isContactGroupInUse, readContactGroupUsage, type ContactGroupUsage } from '@alga-psa/core/server';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { setClientDefaultContactGroup as storeClientDefaultContactGroup } from '@alga-psa/shared/models/clientDefaultContactGroup';
@@ -36,7 +38,8 @@ import type { ContactGroupPayload } from '../lib/contactGroupValidation';
 /**
  * MSP management of a client's contact groups (`client_portal_visibility_groups`), keyed by client or
  * group. Staff limited to certain clients get the same "not found" for another client's group as for a
- * missing one.
+ * missing one. Writes go through the shared record authorizer: group writes on the owning client,
+ * membership writes on the client and then the contact (the lock order of the contact lifecycle command).
  */
 
 type ContactGroupActionError = ActionMessageError | ActionPermissionError;
@@ -130,12 +133,30 @@ async function assertPermission(user: IUserWithRoles, action: 'read' | 'update',
 
 type Access = { trx: Knex.Transaction; tenant: string; user: IUserWithRoles };
 
+/** Locks the record and requires update on it; a refused record reads as the given "not found". */
+async function authorizeGroupRecordWrite(
+  { trx, tenant, user }: Access,
+  resourceType: 'client' | 'contact',
+  recordId: string,
+  notFound: () => ExpectedError,
+  requestCache = new RequestLocalAuthorizationCache()
+) {
+  try {
+    return await authorizeRecordMutation(trx, { tenant, user, resourceType, action: 'update', recordId, requestCache });
+  } catch (error) {
+    if (error instanceof RecordMutationNotFoundError) throw notFound();
+    throw error;
+  }
+}
+
+const clientInvalid = () => fail('The selected client is no longer valid', 'clientInvalid');
+
 async function assertClientAccess({ trx, tenant, user }: Access, clientId: string, action: 'read' | 'update'): Promise<void> {
   await assertPermission(user, action, trx);
   const scope = await createClientScopeContext(trx, tenant, user);
   const client = await tenantDb(trx, tenant).table('clients').where({ client_id: clientId }).first('client_id');
   if (!client || !(await scope.permits('client', clientId))) {
-    throw fail('The selected client is no longer valid', 'clientInvalid');
+    throw clientInvalid();
   }
 }
 
@@ -209,7 +230,8 @@ export const setClientDefaultContactGroup = withAuth(async (
   clientId: string,
   groupId: string | null
 ): Promise<{ group_id: string | null } | ContactGroupActionError> => run(async (trx) => {
-  await assertClientAccess({ trx, tenant, user }, clientId, 'update');
+  await assertPermission(user, 'update', trx);
+  await authorizeGroupRecordWrite({ trx, tenant, user }, 'client', clientId, clientInvalid);
   await storeClientDefaultContactGroup(trx, tenant, { clientId, groupId, actorUserId: user.user_id });
   return { group_id: groupId };
 }));
@@ -249,7 +271,8 @@ export const createClientContactGroup = withAuth(async (
   input: ContactGroupPayload
 ): Promise<{ group_id: string } | ContactGroupActionError> => run(async (trx) => {
   const access = { trx, tenant, user };
-  await assertClientAccess(access, clientId, 'update');
+  await assertPermission(user, 'update', trx);
+  await authorizeGroupRecordWrite(access, 'client', clientId, clientInvalid);
   return { group_id: await insertContactGroup(trx, tenant, clientId, input) };
 }));
 
@@ -261,6 +284,7 @@ export const updateClientContactGroup = withAuth(async (
 ): Promise<{ group_id: string } | ContactGroupActionError> => run(async (trx) => {
   const access = { trx, tenant, user };
   const group = await loadGroupForUpdate(access, groupId);
+  await authorizeGroupRecordWrite(access, 'client', group.client_id, groupNotFound);
   await updateContactGroup(trx, tenant, group, input);
   return { group_id: groupId };
 }));
@@ -291,6 +315,7 @@ export const deleteClientContactGroup = withAuth(async (
 ): Promise<DeleteContactGroupResult | ContactGroupActionError> => run<DeleteContactGroupResult>(async (trx) => {
   const access = { trx, tenant, user };
   const group = await loadGroupForUpdate(access, groupId);
+  await authorizeGroupRecordWrite(access, 'client', group.client_id, groupNotFound);
   if (options.confirmed !== true) {
     const usage = await readDeleteUsage(access, groupId);
     if (isContactGroupInUse(usage)) {
@@ -302,17 +327,13 @@ export const deleteClientContactGroup = withAuth(async (
   return { ok: true };
 }));
 
-async function assertContactOfGroup(
-  { trx, tenant, user }: Access,
-  group: GroupRow,
-  contactId: string
-): Promise<void> {
-  const contact = await tenantDb(trx, tenant).table('contacts')
-    .where({ contact_name_id: contactId, client_id: group.client_id })
-    .first('contact_name_id');
-  if (!contact) throw contactNotFound();
-  const scope = await createClientScopeContext(trx, tenant, user);
-  if (!(await scope.permits('contact', contactId))) throw contactNotFound();
+/** Locks the group's client and then the contact, which must still belong to that client. */
+async function authorizeMembershipWrite(access: Access, groupId: string, contactId: string): Promise<void> {
+  const group = await loadGroupForUpdate(access, groupId);
+  const requestCache = new RequestLocalAuthorizationCache();
+  await authorizeGroupRecordWrite(access, 'client', group.client_id, groupNotFound, requestCache);
+  const contact = await authorizeGroupRecordWrite(access, 'contact', contactId, contactNotFound, requestCache);
+  if (contact.client_id !== group.client_id) throw contactNotFound();
 }
 
 /** Adds to whatever groups the contact is already in; adding a member again changes nothing. */
@@ -323,7 +344,7 @@ export const addContactToGroup = withAuth(async (
   contactId: string
 ): Promise<{ ok: true } | ContactGroupActionError> => run<{ ok: true }>(async (trx) => {
   const access = { trx, tenant, user };
-  await assertContactOfGroup(access, await loadGroupForUpdate(access, groupId), contactId);
+  await authorizeMembershipWrite(access, groupId, contactId);
   await addContactsToGroup(trx, tenant, { groupId, contactIds: [contactId], createdBy: user.user_id });
   return { ok: true };
 }));
@@ -335,7 +356,7 @@ export const removeContactFromGroup = withAuth(async (
   contactId: string
 ): Promise<{ ok: true } | ContactGroupActionError> => run<{ ok: true }>(async (trx) => {
   const access = { trx, tenant, user };
-  await assertContactOfGroup(access, await loadGroupForUpdate(access, groupId), contactId);
+  await authorizeMembershipWrite(access, groupId, contactId);
   await deleteMembership(trx, tenant, { groupId, contactId });
   return { ok: true };
 }));

@@ -11,6 +11,11 @@ const contactActionsSource = readFileSync(
   'utf8'
 );
 
+const contactCommandsSource = readFileSync(
+  new URL('../../../../../shared/models/contactMutationCommands.ts', import.meta.url),
+  'utf8'
+);
+
 describe('Contact inbound destination wiring', () => {
   it('T026: contact UI can set/clear override and persists through updateContact', () => {
     expect(contactDetailsEditSource).toContain("id={`${id}-inbound-ticket-destination-select`}");
@@ -19,25 +24,16 @@ describe('Contact inbound destination wiring', () => {
     expect(contactDetailsEditSource).toContain('allowClear={true}');
     expect(contactDetailsEditSource).toContain('onSave(updatedContact);');
 
-    // updateContact validates a submitted override against inbound_ticket_defaults
-    // and surfaces a FOREIGN_KEY_ERROR when the destination no longer exists.
-    // The message is localized (server-side translation path), but the
-    // FOREIGN_KEY_ERROR prefix and the errors.contact.destinationMissing key
-    // it resolves through must still be wired up.
-    expect(contactActionsSource).toContain(
-      'const inboundDestinationIdRaw = (contactData as any).inbound_ticket_defaults_id;'
-    );
+    expect(contactActionsSource).toContain("tenantScopedTable(trx, 'inbound_ticket_defaults', tenant)");
     expect(contactActionsSource).toContain(
       "throw await contactError('errors.contact.destinationMissing', 'FOREIGN_KEY_ERROR: ');"
     );
 
-    // Regression guard (BUG-1): the validated override must be PERSISTED through
-    // ContactModel.updateContact, not silently dropped. An empty string clears it.
-    expect(contactActionsSource).toContain(
-      "(contactData as any).inbound_ticket_defaults_id === ''"
-    );
+    // The action clears an empty override and delegates the prepared patch to the shared writer.
     expect(contactActionsSource).toMatch(
-      /ContactModel\.updateContact\([\s\S]*inbound_ticket_defaults_id:[\s\S]*\}, tenant, trx, \{ actorUserId: user\?\.user_id, source: 'ui' \}\)/
+      /updateContactAs\(trx, \{[\s\S]*prepare: async[\s\S]*inbound_ticket_defaults_id: inboundId === '' \? null : inboundId \?\? undefined/
     );
+    expect(contactCommandsSource).toContain('ContactModel.updateContact(contactId, data, tenant, trx, {');
+    expect(contactActionsSource).toContain("source: 'ui'");
   });
 });

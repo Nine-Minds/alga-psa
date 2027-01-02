@@ -1,5 +1,5 @@
 import { assembleAuthorizationSubject } from './subject/assemble';
-import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
+import { canonicalUuid, isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import type { ITicket, IUserWithRoles } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
@@ -450,8 +450,9 @@ export async function assertTicketDestinationAllowed(input: {
   const changed = new Set<keyof TicketDestinationPatch>();
   for (const key of ['client_id', 'contact_name_id', 'location_id', 'billing_profile_id'] as const) {
     if (proposed[key] === undefined) continue;
-    const value = proposed[key] || null;
-    if (value !== (current[key] ?? null)) changed.add(key);
+    // Canonical spelling: the same id in another case is not a move, and must not clear the linked records.
+    const value = canonicalUuid(proposed[key] || null);
+    if (value !== canonicalUuid(current[key] ?? null)) changed.add(key);
     next[key] = value;
   }
   if (changed.size === 0) return {};

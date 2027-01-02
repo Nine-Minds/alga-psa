@@ -14,6 +14,18 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({ permits: async (_resource: string, clientId: string) => readable.has(clientId) }),
 }));
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) => {
+  const actual = await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>();
+  return {
+    ...actual,
+    // Stands in for the scoped lock the merge takes: an out-of-scope client is not found.
+    authorizeRecordMutation: async (_trx: unknown, { recordId }: { recordId: string }) => {
+      if (!readable.has(recordId)) throw new actual.RecordMutationNotFoundError('client');
+    },
+  };
+});
+vi.mock('@alga-psa/shared/billingClients/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
+vi.mock('@alga-psa/shared/models/contactMutationCommands', () => ({ authorizeContactReparenting: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn() }));
 vi.mock('@alga-psa/workflow-streams', () => ({ buildClientMergedPayload: vi.fn() }));
 vi.mock('../lib/authHelpers', () => ({ assertMspPermission: vi.fn(), getAnalyticsAsync: vi.fn() }));
@@ -31,8 +43,9 @@ beforeEach(() => {
 describe('client scope of a merge', () => {
   it.each(['source', 'target'])('refuses the preview and the merge when only the %s client is in scope', async (clientId) => {
     readable.add(clientId);
-    expect(await previewClientMerge(input)).toHaveProperty('permissionError');
-    expect(await mergeClientIntoParent(input)).toHaveProperty('permissionError');
+    const notFound = { messageKey: 'msp/clients:errors.client.notFound' };
+    expect(await previewClientMerge(input)).toMatchObject(notFound);
+    expect(await mergeClientIntoParent(input)).toMatchObject(notFound);
     expect(engine.previewClientMerge).not.toHaveBeenCalled();
     expect(engine.executeClientMerge).not.toHaveBeenCalled();
   });

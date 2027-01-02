@@ -840,6 +840,8 @@
     "noPhoneNumber": "Sem número de telefone",
     "contactSince": "Contato desde {{date}}",
     "lastTouch": "Última interação",
+    "surveyRating_one": "Avaliação da pesquisa {{rating}} ({{responseCount}} resposta)",
+    "surveyRating_other": "Avaliação da pesquisa {{rating}} ({{responseCount}} respostas)",
     "editContact": "Editar contato",
     "openFullPage": "Abrir página completa",
     "viewAll": "Ver tudo",
