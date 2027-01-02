@@ -2642,60 +2642,9 @@ describe('S25 inbound email conversations', () => {
     }
   });
 
-  it('S27 works when the server actions load a second copy of the engine', async () => {
-    // Boot (instrumentation) registers the kind and the inbound publisher through this copy.
-    const f = { ...await sendFixture(), address: 'support@example.test' };
-    removeMatcher = registerEmailConversationInboundRuntime();
-    await f.table('imap_email_provider_config').where({ email_provider_id: f.sender.providerId })
-      .update({ trusted_authserv_ids: JSON.stringify(['inbound.example.test']) });
-
-    vi.resetModules();
-    const second = await import('@alga-psa/ee-email-conversations');
-    const engine = await import('@alga-psa/conversations/server');
-    expect(second.prepareEmailConversationSend).not.toBe(prepareEmailConversationSend);
-
-    const relay = await startSmtpCapture();
-    try {
-      await f.transport('smtp', true, relay);
-      const run = async (revision: number) => {
-        await engine.saveConversationDraft(app, f.actor, f.owner, f.conversationId,
-          { expectedRevision: revision, payload: f.payload });
-        const review = await second.prepareEmailConversationSend(app, f.actor,
-          { conversationId: f.conversationId, revision: revision + 1 }, f.storage);
-        await second.confirmEmailConversationSend(app, f.actor,
-          { operationId: review.operationId, envelopeHash: review.envelopeHash }, f.storage);
-        return second.deliverEmailConversationSend(app, f.tenant, review.operationId, f.storage);
-      };
-      expect(await run(0)).toMatchObject({ status: 'sent' });
-      second.registerEmailConversationKind();
-      expect(await run(2)).toMatchObject({ status: 'sent' });
-      // The publisher bound at boot still publishes after the second copy registered.
-      const token = /\[ALGA-REPLY-TOKEN (tc1:[a-f0-9]{64})\]/.exec(relay.messages[0].text)![1];
-      expect(await processInboundEmailInApp((await message(f, { from: 'vendor@example.test', token })).input)).toEqual(enabled);
-      expect(await f.table('comments')).toHaveLength(3);
-    } finally {
-      await relay.close();
-    }
-  });
-
-  it('S27 stores reply files when a second copy of the engine registers the inbound runtime', async () => {
-    const f = await world();
-
-    vi.resetModules();
-    const second = await import('../../lib/conversations/registerEmailConversationKind');
-    const inbound = await import('@alga-psa/shared/services/email/processInboundEmailInApp');
-    expect(second.registerEmailConversationInboundRuntime).not.toBe(registerEmailConversationInboundRuntime);
-    const removeSecond = second.registerEmailConversationInboundRuntime();
-    try {
-      const msg = await fileReply(f, {
-        references: [f.a.issued], attachments: [{ name: 'quote.txt', type: 'text/plain', body: 'quote' }],
-      });
-      expect(await inbound.processInboundEmailInApp(msg.input)).toEqual(enabled);
-      expect((await recorded(f, msg.id)).names).toEqual(['quote.txt']);
-    } finally {
-      removeSecond();
-    }
-  });
+  // Dual-bundle tests that call vi.resetModules() live in
+  // emailConversationDualBundle.integration.test.ts so clearing the module cache
+  // cannot split dynamic imports from top-level imports for sibling tests here.
 
   it('S27 carries a shared message into an email draft as plain text', async () => {
     const f = await sendFixture();
