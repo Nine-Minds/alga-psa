@@ -1399,7 +1399,12 @@ export const getTicketTemplateDraftFromTicket = withAuth(async (
       });
 
       return {
-        draft,
+        draft: {
+          ...draft,
+          tag_definitions: tagRows.map(({ tag_id, tag_text, background_color, text_color }) => ({
+            tag_id, tag_text, background_color, text_color,
+          })),
+        },
         source_ticket_id: source.ticket_id,
         source_ticket_number: source.ticket_number,
         has_inline_images: descriptionHasInlineImages(draft.description),

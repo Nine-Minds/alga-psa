@@ -1,3 +1,4 @@
+import { resolveWorkflowTags, workflowRequiredTagSchema, workflowTagSchema, type WorkflowTagValue } from '../workflowTagValues';
 import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '../../../../billingClients/paymentTermRules';
 import { lockTenantBilling } from '../../../../billingClients/billingMutationLock';
 import {
@@ -169,7 +170,7 @@ const clientCreateInputSchema = z.object({
   parent_client_id: withWorkflowPicker(nullableUuidSchema.optional(), 'Parent client id', 'client'),
   contract_line_id: nullableUuidSchema.optional(),
   is_default: z.boolean().optional(),
-  tags: z.array(z.string()).optional(),
+  tags: z.array(workflowTagSchema).optional(),
   idempotency_key: z.string().optional().describe('Optional external idempotency key'),
 });
 
@@ -560,13 +561,14 @@ async function upsertDefaultClientLocation(
 async function ensureClientTagMappings(
   tx: TenantTxContext,
   clientId: string,
-  tags: string[]
+  tags: WorkflowTagValue[]
 ): Promise<{
   added: Array<z.infer<typeof tagResultSchema>>;
   existing: Array<z.infer<typeof tagResultSchema>>;
 }> {
-  const normalizedTags = uniqueNormalizedTags(tags);
-  if (normalizedTags.length === 0) {
+  const selected = await resolveWorkflowTags(tx.trx, tx.tenantId, 'client', tags, true);
+  const normalizedTags = uniqueNormalizedTags(selected.texts);
+  if (normalizedTags.length === 0 && selected.definitions.length === 0) {
     return { added: [], existing: [] };
   }
 
@@ -575,6 +577,7 @@ async function ensureClientTagMappings(
   const tagDefinitionColumns = await getTableColumns(tx, 'tag_definitions');
   const tagMappingColumns = await getTableColumns(tx, 'tag_mappings');
 
+  const definitions = [...selected.definitions];
   for (const tagText of normalizedTags) {
     const { backgroundColor, textColor } = generateTagColors(tagText);
 
@@ -586,6 +589,7 @@ async function ensureClientTagMappings(
         tagged_type: 'client',
         background_color: backgroundColor,
         text_color: textColor,
+        created_by: tx.actorUserId,
         created_at: new Date().toISOString(),
       },
       tagDefinitionColumns,
@@ -596,6 +600,7 @@ async function ensureClientTagMappings(
         'tagged_type',
         'background_color',
         'text_color',
+        'created_by',
         'created_at',
       ])
     );
@@ -612,10 +617,14 @@ async function ensureClientTagMappings(
       })
       .first();
 
-    if (!definition?.tag_id) {
-      throw new Error(`Failed to resolve tag definition for \"${tagText}\"`);
-    }
+    if (!definition?.tag_id) throw new Error('Failed to resolve tag definition');
+    definitions.push(definition);
+  }
 
+  const mappedIds = new Set<string>();
+  for (const definition of definitions) {
+    if (mappedIds.has(definition.tag_id)) continue;
+    mappedIds.add(definition.tag_id);
     const mappingId = uuidv4();
     const mappingRow = pickExistingFields(
       {
@@ -1264,7 +1273,7 @@ export function registerClientActions(): void {
       filters: z
         .object({
           include_inactive: z.boolean().optional(),
-          tags: z.array(z.string()).optional(),
+          tags: z.array(workflowTagSchema).optional(),
           sort_by: z.enum(['name', 'updated_at']).optional(),
           sort_order: z.enum(['asc', 'desc']).optional(),
         })
@@ -1311,15 +1320,17 @@ export function registerClientActions(): void {
           });
         }
 
-        base = base.andWhereRaw(`client_name ILIKE ? ESCAPE '\\\\'`, [pattern]);
+        base = base.andWhereRaw('clients.client_name ILIKE ? ESCAPE ?', [pattern, '\\']);
 
         if (filters.tags?.length) {
           const db = tenantDb(tx.trx, tx.tenantId);
           db.tenantJoin(base, 'tag_mappings as tm', 'tm.tagged_id', 'clients.client_id');
           db.tenantJoin(base, 'tag_definitions as td', 'td.tag_id', 'tm.tag_id');
-          base = base
-            .where('tm.tagged_type', 'client')
-            .whereIn('td.tag_text', filters.tags);
+          const selection = await resolveWorkflowTags(tx.trx, tx.tenantId, 'client', filters.tags);
+          base = base.where('tm.tagged_type', 'client').where('td.tagged_type', 'client').where((query) => {
+            query.whereIn('td.tag_text', selection.texts)
+              .orWhereIn('td.tag_id', selection.definitions.map((tag) => tag.tag_id));
+          });
         }
 
         const countRow = await base.clone().clearSelect().clearOrder().countDistinct({ count: 'clients.client_id' }).first();
@@ -2055,7 +2066,7 @@ export function registerClientActions(): void {
     version: 1,
     inputSchema: z.object({
       client_id: withWorkflowPicker(uuidSchema, 'Client id', 'client'),
-      tags: z.array(z.string().min(1)).min(1).describe('One or more tags to attach to the client'),
+      tags: z.array(workflowRequiredTagSchema).min(1).describe('One or more tags to attach to the client'),
       idempotency_key: z.string().optional().describe('Optional external idempotency key'),
     }),
     outputSchema: z.object({

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const getDraftMock = vi.fn();
+const addTagMock = vi.fn();
 const getPrioritiesMock = vi.fn();
 const createTemplateMock = vi.fn();
 const getTemplateMock = vi.fn();
@@ -56,7 +57,12 @@ vi.mock('../../recurring/RecurringFieldGroups', () => ({
   ),
 }));
 vi.mock('@alga-psa/tags/components/QuickAddTagPicker', () => ({
-  QuickAddTagPicker: ({ pendingTags }: any) => <div data-testid="tags-value">{pendingTags.map((tag: any) => tag.tag_text).join(',')}</div>,
+  QuickAddTagPicker: ({ pendingTags, onPendingTagsChange }: any) => (
+    <>
+      <div data-testid="tags-value">{pendingTags.map((tag: any) => tag.tag_text).join(',')}</div>
+      <button type="button" onClick={() => onPendingTagsChange([...pendingTags, addTagMock()])}>Add test tag</button>
+    </>
+  ),
 }));
 vi.mock('@alga-psa/ui/editor', () => ({
   TextEditor: ({ id, initialContent }: any) => (
@@ -109,6 +115,8 @@ const makeDraft = (overrides: Record<string, unknown> = {}) => ({
 
 describe('TicketTemplateEditor with ?fromTicket', () => {
   beforeEach(() => {
+    addTagMock.mockReset();
+    updateTemplateMock.mockReset();
     getDraftMock.mockReset();
     getPrioritiesMock.mockReset();
     createTemplateMock.mockReset();
@@ -182,6 +190,7 @@ describe('TicketTemplateEditor with ?fromTicket', () => {
       itil_impact: null,
       itil_urgency: null,
       tags: ['onboarding', 'hardware'],
+      tag_definition_ids: [],
       custom_fields: { department: 'Sales' },
       checklist: [
         { item_name: 'Create accounts', description: 'AD', is_required: false, checklist_template_id: UUID(7) },
@@ -223,6 +232,34 @@ describe('TicketTemplateEditor with ?fromTicket', () => {
     fireEvent.click(document.getElementById('ticket-template-save') as HTMLElement);
     await waitFor(() => expect(document.getElementById('ticket-template-errors')).toHaveTextContent(/name/i));
     expect(createTemplateMock).not.toHaveBeenCalled();
+  });
+
+  it('allows a mixed selection of 50 and shows validation feedback for the 51st tag', async () => {
+    const tagDefinitions = Array.from({ length: 49 }, (_, index) => ({ tag_id: UUID(index + 100), tag_text: `Tag ${index}` }));
+    getTemplateMock.mockResolvedValue({
+      ...makeDraft().draft,
+      template_id: UUID(40),
+      tags: tagDefinitions.map((tag) => tag.tag_text),
+      tag_definitions: tagDefinitions,
+      referenceProblems: [],
+    });
+    updateTemplateMock.mockResolvedValue({ template_id: UUID(40) });
+    render(<TicketTemplateEditor templateId={UUID(40)} />);
+    await screen.findByTestId('tags-value');
+
+    addTagMock.mockReturnValueOnce({ tag_text: 'New tag', isNew: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Add test tag' }));
+    fireEvent.click(document.getElementById('ticket-template-save') as HTMLElement);
+    await waitFor(() => expect(updateTemplateMock).toHaveBeenCalledWith(UUID(40), expect.objectContaining({
+      tag_definition_ids: tagDefinitions.map((tag) => tag.tag_id),
+      tags: ['New tag'],
+    })));
+
+    addTagMock.mockReturnValueOnce({ tag_text: 'One too many', isNew: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Add test tag' }));
+    fireEvent.click(document.getElementById('ticket-template-save') as HTMLElement);
+    expect(document.getElementById('ticket-template-errors')).toHaveTextContent('Select at most 50 distinct tags');
+    expect(updateTemplateMock).toHaveBeenCalledTimes(1);
   });
 
   it('looks up a deleted stored priority once and keeps its missing-reference warning visible', async () => {

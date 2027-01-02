@@ -3216,6 +3216,7 @@
       "priorityTypeMismatchCustom": "Die prioriteit “{{priority}}” is ’n pasgemaakte prioriteit, maar die bord “{{board}}” gebruik ITIL-prioriteite. U kan eers stoor nadat u die prioriteit of die bord verander het."
     },
     "errors": {
+      "tagLimit": "Kies hoogstens {{max}} unieke etikette vir hierdie sjabloon.",
       "notFound": "Die sjabloon vir ondersteuningskaartjies is nie gevind nie.",
       "duplicateName": "’n Sjabloon met die naam {{name}} bestaan reeds.",
       "invalidReferences": "{{problems}}",
