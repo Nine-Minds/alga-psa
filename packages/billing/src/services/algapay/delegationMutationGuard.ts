@@ -12,6 +12,9 @@ import {
 } from '@alga-psa/db';
 import type { PaymentRequest } from '@alga-psa/shared/lib/algapay';
 import { computeBalanceDue } from '../../lib/balanceDue';
+import {
+  listOutstandingInvoicePaymentLinks,
+} from '../accountingSync/invoiceTerminalStatusHandlers';
 import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
 import { isValidAlgaPayHostedUrl } from './publishPolicy';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
@@ -112,6 +115,8 @@ export interface AlgaPayDelegationMutationGuardInput {
   tenant: string;
   invoiceId: string;
   mutationKind: AlgaPayInvoiceMutationKind;
+  /** The worker is resolving the locked initial publication hold. */
+  initialCreditResolution?: boolean;
   /** Post-mutation (or current) invoice total in integer minor units. */
   totalAmount?: number;
   /** Post-mutation (or current) applied credit in integer minor units. */
@@ -770,7 +775,9 @@ async function cancelUnsentCommandsInTx(
   now: Date,
 ): Promise<void> {
   const unsentIds = commands
-    .filter((c) => operations.has(c.operation) && c.status === 'pending' && c.attempt_count === 0)
+    .filter((c) => operations.has(c.operation)
+      && (c.status === 'pending' || c.status === 'held_for_credit')
+      && c.attempt_count === 0)
     .map((c) => c.command_id);
   if (unsentIds.length === 0) return;
 
@@ -924,7 +931,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
     tenantDb(trx, tenant)
       .table<AlgapayCommandOutboxRow>('algapay_command_outbox')
       .where({ connection_id: connectionId, delegation_id: delegationId })
-      .whereIn('status', ['pending', 'in_flight'])
+      .whereIn('status', ['pending', 'in_flight', 'held_for_credit'])
       .orderBy('created_at', 'asc'),
     tenantDb(trx, tenant)
       .table<AlgapayConnectionRow>('algapay_connections')
@@ -948,15 +955,59 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
     (c) => c.operation === OPERATION_PAYMENT_REQUEST_PUBLISH,
   );
   const unsentPublish = publishCommands.find(
-    (c) => c.status === 'pending' && c.attempt_count === 0,
+    (c) => (c.status === 'pending' || c.status === 'held_for_credit') && c.attempt_count === 0,
   );
   const sentOrInFlightPublish = publishCommands.some(
     (c) => c.status === 'in_flight' || c.attempt_count > 0,
   );
+  const isHeldForCredit = unsentPublish?.status === 'held_for_credit';
   const isUnsentPrePublish =
     delegation.remote_request_id === null && Boolean(unsentPublish) && !sentOrInFlightPublish;
 
   const prevCoord = normalizeCoordinationState(delegation.coordination_state);
+  const recoveredCredit = Boolean(prevCoord.initial_credit_resolved || prevCoord.initial_credit_released_to_direct);
+  if (mutationKind === 'credit_apply' && (recoveredCredit || isHeldForCredit)) {
+    // The caller holds the invoice lock also used to claim recovered Stripe
+    // collection. Check for the EE tables without aborting a CE transaction.
+    const { rows: [tables] } = await trx.raw(
+      `SELECT to_regclass('public.invoice_autopay_attempts') IS NOT NULL AS has_attempts,
+              to_regclass('public.invoice_payment_links') IS NOT NULL AS has_links,
+              to_regclass('public.payment_webhook_events') IS NOT NULL AS has_payment_events`,
+    );
+    const directDebit = tables?.has_attempts && await tenantDb(trx, tenant).table('invoice_autopay_attempts')
+      .where({ invoice_id: invoiceId, status: 'processing' })
+      .modify((attempt) => {
+        if (!input.initialCreditResolution || !isHeldForCredit || recoveredCredit) return;
+        // The recovered invoice retains the existing processing hold. Only
+        // initial automatic drawdown can proceed past an unmarked attempt.
+        attempt.where((marked) => marked.whereNotNull('payment_intent_id')
+          // Missing columns on a pre-migration schema leave the old hold intact.
+          .orWhereRaw("to_jsonb(invoice_autopay_attempts)->'submission_pending' IS DISTINCT FROM 'null'::jsonb")
+          .orWhereRaw("to_jsonb(invoice_autopay_attempts)->'submission_reservation' IS DISTINCT FROM 'null'::jsonb")
+          .orWhereNot({ provider_type: 'stripe' }).orWhere({ failure_code: 'stripe_observation_unrecorded' })
+          // A submitted bank debit marks its own column and leaves the card markers empty.
+          .orWhereRaw("to_jsonb(invoice_autopay_attempts)->>'stripe_submission_started_at' IS NOT NULL")
+          .modify((evidence) => {
+            if (!tables.has_payment_events) return;
+            evidence.orWhereExists(tenantDb(trx, tenant).table('payment_webhook_events')
+              .where({ provider_type: 'stripe', event_type: 'payment_intent.succeeded' })
+              .whereRaw("event_data #>> '{data,object,metadata,autopay_attempt_id}' = invoice_autopay_attempts.attempt_id::text")
+              .select('event_id'));
+          }));
+      }).first('attempt_id');
+    const checkout = tables?.has_links && await listOutstandingInvoicePaymentLinks(trx, tenant, invoiceId).first('link.link_id');
+    if (directDebit || checkout) {
+      return {
+        delegated: true,
+        allowed: false,
+        delegationId,
+        connectionId,
+        code: 'payment_pending',
+        message: 'Wait for the direct payment or Checkout session to finish before applying credit.',
+      };
+    }
+  }
+
   const isPaymentPending = isCollectionPending || Boolean(prevCoord.pending_payment);
   if (
     isPaymentPending &&
@@ -1080,7 +1131,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
   };
 
   const updateUnsentPublishAmount = async (nextAmount: number): Promise<void> => {
-    if (!unsentPublish) return;
+    if (!unsentPublish || isHeldForCredit) return;
     const updatedPayload = {
       ...(unsentPublish.payload ?? {}),
       amount: nextAmount,
@@ -1133,11 +1184,11 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       mismatchCode = 'outside_payment_collection_pending';
       discrepancyDetail =
         'Outside payment recorded while an AlgaPay collection is pending settlement; reconciliation required.';
-    } else if (authorityExpired) {
+    } else if (authorityExpired && !isHeldForCredit) {
       mismatchCode = 'outside_payment_authority_expired';
       discrepancyDetail =
         'Outside payment recorded after AlgaPay collection authority expired; reconcile before renewing.';
-    } else if (!connectionUsable) {
+    } else if (!connectionUsable && !isHeldForCredit) {
       mismatchCode = 'outside_payment_connection_unavailable';
       discrepancyDetail =
         'Outside payment recorded while AlgaPay connection was offline or unavailable; reconcile before renewing.';
@@ -1207,7 +1258,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           ...(isUnsentPrePublish && mismatchCode === 'outside_payment_overpayment'
             ? { state: 'withdrawn', effective_amount_minor: 0 }
             : {}),
-          pending_amount_minor: newBalanceDue,
+          pending_amount_minor: isHeldForCredit ? null : newBalanceDue,
           hosted_url: null,
           coordination_state: nextCoord,
         },
@@ -1234,7 +1285,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         action: 'flagged_reconciliation',
         commandId,
-        pendingAmountMinor: newBalanceDue,
+        pendingAmountMinor: isHeldForCredit ? null : newBalanceDue,
         effectiveAmountMinor,
         reconciliationRequired: true,
         mismatchCode,
@@ -1266,6 +1317,8 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
             coordination_state: {
               ...prevCoord,
               pending_local_change_version: nextChangeVersion,
+              // A fully paid unpublished invoice has no remaining credit headroom.
+              ...(isHeldForCredit && { initial_credit_resolved: true }),
               pending_action: null,
               blocked_reason: null,
               last_local_mutation_kind: 'outside_payment',
@@ -1293,7 +1346,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         delegationId,
         {
-          pending_amount_minor: newBalanceDue,
+          pending_amount_minor: isHeldForCredit ? null : newBalanceDue,
           hosted_url: null,
           coordination_state: {
             ...prevCoord,
@@ -1311,7 +1364,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         action: 'amended_pre_publish',
         commandId: unsentPublish?.command_id ?? null,
-        pendingAmountMinor: newBalanceDue,
+        pendingAmountMinor: isHeldForCredit ? null : newBalanceDue,
         effectiveAmountMinor,
         reconciliationRequired: Boolean(prevCoord.reconciliation_required),
       };
@@ -1772,7 +1825,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         delegationId,
         {
-          pending_amount_minor: newBalanceDue,
+          pending_amount_minor: isHeldForCredit ? null : newBalanceDue,
           hosted_url: null,
           coordination_state: {
             ...prevCoord,
@@ -1790,7 +1843,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         action: 'amended_pre_publish',
         commandId: unsentPublish?.command_id ?? null,
-        pendingAmountMinor: newBalanceDue,
+        pendingAmountMinor: isHeldForCredit ? null : newBalanceDue,
         effectiveAmountMinor,
         reconciliationRequired: Boolean(prevCoord.reconciliation_required),
       };
@@ -1908,7 +1961,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         delegationId,
         {
-          pending_amount_minor: newBalanceDue,
+          pending_amount_minor: isHeldForCredit ? null : newBalanceDue,
           hosted_url: null,
           coordination_state: {
             ...prevCoord,
@@ -1941,7 +1994,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         delegationId,
         connectionId,
         action: 'flagged_reconciliation',
-        pendingAmountMinor: newBalanceDue,
+        pendingAmountMinor: isHeldForCredit ? null : newBalanceDue,
         effectiveAmountMinor,
         reconciliationRequired: true,
         mismatchCode: 'remote_already_settled',
@@ -1998,7 +2051,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         delegationId,
         {
-          pending_amount_minor: newBalanceDue,
+          pending_amount_minor: isHeldForCredit ? null : newBalanceDue,
           hosted_url: null,
           coordination_state: {
             ...prevCoord,
@@ -2016,7 +2069,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         action: 'amended_pre_publish',
         commandId: unsentPublish?.command_id ?? null,
-        pendingAmountMinor: newBalanceDue,
+        pendingAmountMinor: isHeldForCredit ? null : newBalanceDue,
         effectiveAmountMinor,
         reconciliationRequired: Boolean(prevCoord.reconciliation_required),
       };
@@ -2218,7 +2271,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           connectionId,
           delegationId,
           {
-            pending_amount_minor: newBalanceDue,
+            pending_amount_minor: isHeldForCredit ? null : newBalanceDue,
             hosted_url: null,
             coordination_state: {
               ...prevCoord,
@@ -2236,7 +2289,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           connectionId,
           action: 'amended_pre_publish',
           commandId: unsentPublish?.command_id ?? null,
-          pendingAmountMinor: newBalanceDue,
+          pendingAmountMinor: isHeldForCredit ? null : newBalanceDue,
           effectiveAmountMinor,
           reconciliationRequired: Boolean(prevCoord.reconciliation_required),
         };

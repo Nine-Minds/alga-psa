@@ -293,7 +293,11 @@
       "validUntil": "Válido até",
       "loadFailed": "Falha ao carregar os detalhes da cotação. Talvez você não tenha acesso a esta cotação.",
       "acceptFailed": "Falha ao aceitar a cotação. Tente novamente.",
-      "rejectFailed": "Falha ao rejeitar a cotação. Tente novamente."
+      "rejectFailed": "Falha ao rejeitar a cotação. Tente novamente.",
+      "totalChanged": {
+        "title": "O total mudou",
+        "body": "O total mudou de {{previous}} para {{total}}. Esta cotação não foi aceita. Para aceitá-la com o novo total, selecione Aceitar cotação novamente."
+      }
     },
     "publicDecision": {
       "accepted": {

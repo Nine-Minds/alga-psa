@@ -133,14 +133,14 @@ describe("resolveContractLineCharges", () => {
     expect(report).toHaveBeenCalledWith({ unhandledLineType: "Weird", unhandledServices: [] });
   });
 
-  it("tolerates unrecognised service kinds on an Hourly line with no Hourly config (legacy fallback)", async () => {
+  it("flags unknown service kinds even when the Hourly fallback used to claim them", async () => {
     const { source } = fakeSource({
       services: [{ serviceId: "svc-t", configurationType: "Time" }],
     });
     withLine(source, "Hourly");
     const { diagnostics } = await resolveContractLineChargesWithDiagnostics(source);
-    expect(diagnostics.unhandledServices).toEqual([]);
-    // ...but not once the line has a real Hourly config alongside it.
+    expect(diagnostics.unhandledServices).toEqual([{ serviceId: "svc-t", configurationType: "Time" }]);
+    // A valid Hourly member does not hide the unknown configuration either.
     const mixed = fakeSource({
       services: [
         { serviceId: "svc-t", configurationType: "Time" },
@@ -152,13 +152,13 @@ describe("resolveContractLineCharges", () => {
     expect(result.diagnostics.unhandledServices.map((service) => service.serviceId)).toEqual(["svc-t"]);
   });
 
-  it("does not flag a service a pool absorbed", async () => {
+  it("flags an unsupported configuration even if the pool covers the service", async () => {
     const { source } = fakeSource({
       pools: [POOL],
       services: [{ serviceId: "svc-a", configurationType: "Mystery" }],
     });
     const { diagnostics } = await resolveContractLineChargesWithDiagnostics(source);
-    expect(diagnostics.unhandledServices).toEqual([]);
+    expect(diagnostics.unhandledServices).toEqual([{ serviceId: "svc-a", configurationType: "Mystery" }]);
   });
 
   it("a claimed hourly service with no activity resolves to [] without throwing", async () => {

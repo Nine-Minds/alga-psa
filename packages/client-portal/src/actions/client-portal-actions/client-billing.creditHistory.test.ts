@@ -44,9 +44,6 @@ vi.mock('@alga-psa/billing/actions/invoiceQueries', () => ({
   getInvoiceLineItems: vi.fn().mockResolvedValue([]),
   getInvoiceForRendering: vi.fn(),
 }));
-vi.mock('@alga-psa/billing/actions/invoiceTemplates', () => ({
-  getInvoiceTemplates: vi.fn().mockResolvedValue([]),
-}));
 vi.mock('@alga-psa/billing/actions/invoiceModification', () => ({
   finalizeInvoice: vi.fn(),
   unfinalizeInvoice: vi.fn(),

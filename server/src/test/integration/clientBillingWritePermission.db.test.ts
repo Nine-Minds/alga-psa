@@ -432,6 +432,172 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     expect((await copyList(c.id)).map((entry: any) => entry.email)).toEqual(['copy@bw.example']);
   });
 
+  const foreignTemplate = async () => {
+    const other = await createTenant(db, `BW other ${randomUUID().slice(0, 8)}`, { productCode: 'psa' });
+    const id = randomUUID();
+    await db('invoice_templates').insert({ tenant: other, template_id: id, name: 'Foreign', version: 1, templateAst: {} });
+    return id;
+  };
+  const standardTemplate = async () => (await db('standard_invoice_templates').first('template_id')).template_id as string;
+  const restClients = async (as: any = billingEditor) => {
+    const { ClientService } = await import('../../lib/api/services/ClientService');
+    const { runWithTenant } = await import('@alga-psa/db');
+    const inner = new ClientService();
+    vi.spyOn(inner as any, 'getKnex').mockResolvedValue({ knex: db, tenant });
+    const context = { tenant, userId: as.user_id, user: as, viaPrincipalUserId: null } as any;
+    return {
+      create: (data: any) => runWithTenant(tenant, () => inner.create(data, context)),
+      update: (id: string, data: any) => runWithTenant(tenant, () => inner.update(id, data, context)),
+    };
+  };
+
+  it('updateClient and REST update store only a layout the tenant can use, and keep an unchanged value', async () => {
+    const { updateClient } = await import('../../../../packages/clients/src/actions/clientActions');
+    const rest = await restClients();
+    const c = await billedClient('layout');
+    const standard = await standardTemplate();
+    actor.user = billingEditor;
+    const before = await row(c.id);
+    for (const id of [await foreignTemplate(), randomUUID()]) {
+      expect(await updateClient(c.id, { invoice_template_id: id, notes: 'not stored' } as any))
+        .toMatchObject({ messageKey: 'msp/invoicing:errors.template.notFoundRefresh' });
+      await expect(rest.update(c.id, { invoice_template_id: id, notes: 'not stored' })).rejects.toMatchObject({ statusCode: 400 });
+    }
+    expect(await row(c.id)).toEqual(before);
+
+    const own = await seedTemplate();
+    for (const save of [updateClient, rest.update]) {
+      for (const id of [own, standard]) {
+        await save(c.id, { invoice_template_id: id } as any);
+        expect((await row(c.id)).invoice_template_id).toBe(id);
+      }
+    }
+    await updateClient(c.id, { invoice_template_id: '' } as any);
+    expect((await row(c.id)).invoice_template_id).toBeNull();
+
+    const stale = randomUUID();
+    await db('clients').where({ tenant, client_id: c.id }).update({ invoice_template_id: stale });
+    await updateClient(c.id, { invoice_template_id: stale, notes: 'action round trip' } as any);
+    expect(await row(c.id)).toMatchObject({ invoice_template_id: stale, notes: 'action round trip' });
+    await rest.update(c.id, { invoice_template_id: stale, notes: 'rest round trip' });
+    expect(await row(c.id)).toMatchObject({ invoice_template_id: stale, notes: 'rest round trip' });
+  });
+
+  // A fresh MSP user holding exactly these grants.
+  const mspUser = async (grants: Array<[string, string]>) => {
+    const tag = randomUUID().slice(0, 6);
+    const id = await createUser(db, tenant, { user_type: 'internal', username: `creator.${tag}` });
+    await grantRole(id, await makeRole(`BW Creator ${tag}`, grants));
+    return db('users').where({ tenant, user_id: id }).first();
+  };
+  const creator = () => mspUser([['client', 'read'], ['client', 'create']]);
+  const billingCreator = () => mspUser([['client', 'read'], ['client', 'create'], ['billing', 'update']]);
+  const named = (name: string) => db('clients').where({ tenant, client_name: name });
+  const freshName = (label: string) => `${label} ${randomUUID().slice(0, 6)}`;
+
+  it('client create with an invoice layout requires billing:update', async () => {
+    const { createClient: createClientAction } = await import('../../../../packages/clients/src/actions/clientActions');
+    const user = await creator();
+    const rest = await restClients(user);
+    actor.user = user;
+
+    const actionWarnings: string[][] = [];
+    const restWarnings: string[][] = [];
+    for (const id of [await seedTemplate(), await standardTemplate(), await foreignTemplate(), randomUUID()]) {
+      const viaAction = freshName('Action refused');
+      const actionResult: any = await createClientAction({ client_name: viaAction, invoice_template_id: id } as any);
+      expect(actionResult, JSON.stringify(actionResult)).toMatchObject({
+        success: true,
+        warnings: [expect.stringContaining('invoice template')],
+      });
+      expect((await named(viaAction))[0].invoice_template_id).toBeNull();
+      actionWarnings.push(actionResult.warnings);
+
+      const viaRest = freshName('Rest refused');
+      const restResult: any = await rest.create({ client_name: viaRest, invoice_template_id: id });
+      expect(restResult.warnings).toEqual([expect.stringContaining('invoice_template_id')]);
+      expect((await named(viaRest))[0].invoice_template_id).toBeNull();
+      restWarnings.push(restResult.warnings);
+    }
+    // Own, standard, foreign and unknown ids all produce the same warning; no layout lookup ran.
+    expect(new Set(actionWarnings.map((w) => JSON.stringify(w))).size).toBe(1);
+    expect(new Set(restWarnings.map((w) => JSON.stringify(w))).size).toBe(1);
+
+    for (const layout of [{}, { invoice_template_id: '' }, { invoice_template_id: null }]) {
+      for (const [label, create] of [
+        ['Action', (data: any) => createClientAction(data)],
+        ['Rest', (data: any) => rest.create(data)],
+      ] as const) {
+        const name = freshName(`${label} plain`);
+        const result: any = await create({ client_name: name, ...layout } as any);
+        expect(result, `${label} ${JSON.stringify(layout)}`).not.toHaveProperty('warnings');
+        expect((await named(name))[0], `${label} ${JSON.stringify(layout)}`).toMatchObject({ invoice_template_id: null });
+      }
+    }
+  });
+
+  it('client create with billing:update stores only a layout the tenant can use', async () => {
+    const { createClient: createClientAction } = await import('../../../../packages/clients/src/actions/clientActions');
+    const user = await billingCreator();
+    const rest = await restClients(user);
+    actor.user = user;
+
+    const missing = freshName('Missing');
+    for (const id of [await foreignTemplate(), randomUUID()]) {
+      const result: any = await createClientAction({ client_name: missing, invoice_template_id: id } as any);
+      expect(result).toMatchObject({ success: false, error: expect.stringContaining('Invoice template not found') });
+      await expect(rest.create({ client_name: missing, invoice_template_id: id })).rejects.toMatchObject({ statusCode: 400 });
+    }
+    expect(await named(missing)).toEqual([]);
+
+    for (const id of [await seedTemplate(), await standardTemplate()]) {
+      const viaAction = freshName('Action');
+      const viaRest = freshName('Rest');
+      const actionResult = await createClientAction({ client_name: viaAction, invoice_template_id: id } as any);
+      expect(actionResult).toMatchObject({ success: true });
+      expect(actionResult).not.toHaveProperty('warnings');
+      const restResult = await rest.create({ client_name: viaRest, invoice_template_id: id });
+      expect(restResult).not.toHaveProperty('warnings');
+      expect((await named(viaAction))[0].invoice_template_id).toBe(id);
+      expect((await named(viaRest))[0].invoice_template_id).toBe(id);
+    }
+  });
+
+  it('integration client create never stores an invoice layout or looks it up', async () => {
+    const { createIntegrationClient } = await import('../../../../packages/integrations/src/actions/clientLookupActions');
+    const layouts = [await seedTemplate(), await standardTemplate(), await foreignTemplate(), randomUUID()];
+
+    // A client portal user holding client:create in the portal.
+    const portal = await portalAdmin(await billedClient('integration'));
+    const roleId = (await db('user_roles').where({ tenant, user_id: portal.user_id }).first('role_id')).role_id;
+    const { hasPermission } = await import('@alga-psa/auth/rbac');
+    if (!await hasPermission(portal, 'client', 'create', db)) {
+      const permissionId = randomUUID();
+      await db('permissions').insert({ tenant, permission_id: permissionId, resource: 'client', action: 'create', msp: false, client: true });
+      await db('role_permissions').insert({ tenant, role_id: roleId, permission_id: permissionId });
+    }
+    expect(await hasPermission(portal, 'client', 'create', db)).toBe(true);
+
+    for (const [label, user] of [
+      ['creator', await creator()],
+      ['portal', portal],
+      ['billingCreator', await billingCreator()],
+    ] as const) {
+      actor.user = user;
+      for (const id of layouts) {
+        const name = freshName(`Integration ${label}`);
+        expect(await createIntegrationClient({ client_name: name, invoice_template_id: id } as any), `${label} ${id}`)
+          .toMatchObject({ success: true });
+        expect((await named(name))[0].invoice_template_id, `${label} ${id}`).toBeNull();
+      }
+    }
+
+    actor.user = await creator();
+    const plain = freshName('Integration plain');
+    expect(await createIntegrationClient({ client_name: plain })).toMatchObject({ success: true });
+    expect((await named(plain))[0].invoice_template_id).toBeNull();
+  });
+
   // A registered workflow action, run as the publisher of the version it executes.
   const runPublishedBy = async (publisher: any) => {
     const { registerClientActions } = await import('../../../../shared/workflow/runtime/actions/businessOperations/clients');

@@ -73,7 +73,8 @@ export async function verifyNonPlatformStripeAccount(stripe: Stripe): Promise<st
   return id;
 }
 
-type VerifiedStripeConnection = { stripe: Stripe; accountId: string };
+/** `keyMode` is absent for a key without the standard Stripe live/test prefix. */
+type VerifiedStripeConnection = { stripe: Stripe; accountId: string; keyMode?: string };
 
 /** For anything that can charge, save a payment method or import: the connection must be enabled. */
 export async function verifyStripeTenantConfiguration(
@@ -149,5 +150,5 @@ async function verifyStripeConnection(
       if (!updated) throw new Error('Could not persist verified Stripe account binding');
     });
   }
-  return { stripe, accountId };
+  return { stripe, accountId, keyMode: /^(?:sk|rk)_(live|test)_/.exec(secretKey)?.[1] };
 }

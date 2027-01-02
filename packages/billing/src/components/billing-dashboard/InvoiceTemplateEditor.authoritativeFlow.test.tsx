@@ -209,6 +209,19 @@ describe('InvoiceTemplateEditor authoritative preview flow', () => {
     vi.restoreAllMocks();
   });
 
+  it('shows the returned message when the layout cannot be loaded', async () => {
+    getInvoiceTemplateMock.mockResolvedValue({ permissionError: 'Permission denied: billing read required' });
+
+    render(<InvoiceTemplateEditor templateId="tpl-refused" />);
+
+    await waitFor(() =>
+      expect(document.getElementById('template-editor-error-alert')?.textContent).toContain(
+        'Permission denied: billing read required'
+      )
+    );
+    expect((document.getElementById('templateName') as HTMLInputElement).value).toBe('');
+  });
+
   it('covers design edit -> authoritative preview -> save', async () => {
     render(<InvoiceTemplateEditor templateId="tpl-flow" />);
 

@@ -151,6 +151,9 @@ describe('payment confirmation subscriber (database-backed)', () => {
       path.join(repoRoot, 'ee/server/migrations/20251124120000_create_payment_provider_tables.cjs')
     );
     await eeMigration.up(db);
+    await requireCjs(
+      path.join(repoRoot, 'ee/server/migrations/20261222150000_track_legacy_checkout_credit_recovery.cjs')
+    ).up(db);
     process.env.NEXT_PUBLIC_BASE_URL = FALLBACK_BASE_URL;
   }, HOOK_TIMEOUT);
 
