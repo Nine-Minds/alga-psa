@@ -42,7 +42,7 @@ import QuoteLineItemsEditor from './QuoteLineItemsEditor';
 import { QuoteTaxUnresolvedNote } from './QuoteTaxUnresolvedNote';
 import { QuoteTaxAreaNotice } from './QuoteTaxAreaNotice';
 import { useQuoteDraftTax } from './useQuoteDraftTax';
-import { buildQuoteHeaderPayload, buildQuoteSaveItems, hasTermsContent, quoteDraftFingerprint, savedQuoteTotals, savedRowTaxById, type QuoteEditorDraft } from './quoteSavedFigures';
+import { buildQuoteHeaderPayload, buildQuoteSaveItems, compareSavedTotalWithPreview, hasTermsContent, quoteDraftFingerprint, savedQuoteTotals, savedRowTaxById, type QuoteEditorDraft } from './quoteSavedFigures';
 import { getTaxRegions } from '../../../actions/taxSettingsActions';
 import {
   pickDefaultLocation,
@@ -52,6 +52,7 @@ import {
 } from '../locations/locationGrouping';
 import { QuoteSendRecipientsField, type QuoteRecipient } from './QuoteSendRecipientsField';
 import QuoteMarkAcceptedDialog from './QuoteMarkAcceptedDialog';
+import QuoteUnsavedChangesDialog, { type QuoteUnsavedGateAction } from './QuoteUnsavedChangesDialog';
 import QuoteSoleApproverNotice from './QuoteSoleApproverNotice';
 import QuoteStatusBadge from './QuoteStatusBadge';
 import { quoteBillingMethodLabel } from './quoteBillingMethodLabel';
@@ -307,6 +308,11 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   const [isMarkAcceptedOpen, setIsMarkAcceptedOpen] = useState(false);
   const [markAcceptedNote, setMarkAcceptedNote] = useState('');
   const [isSendDialogOpen, setIsSendDialogOpen] = useState(false);
+  const [unsavedGate, setUnsavedGate] = useState<
+    | { action: QuoteUnsavedGateAction; step: 'save' }
+    | { action: QuoteUnsavedGateAction; step: 'confirmTotal'; quoteId: string; savedTotalText: string }
+    | null
+  >(null);
   const [quoteSenders, setQuoteSenders] = useState<Array<{ sender_id: string; email_address: string }>>([]);
   const [quoteEffectiveSenderAddress, setQuoteEffectiveSenderAddress] = useState('');
   const [quoteSenderId, setQuoteSenderId] = useState(DEFAULT_SENDER_SELECTION);
@@ -764,8 +770,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     }
   };
 
-  const handleSubmit = async () => {
-    if (isSaveHeld) return;
+  const handleSubmit = async (options?: { skipOnSaved?: boolean }): Promise<IQuote | undefined> => {
+    if (isSaveHeld || isSaving) return;
     setError(null);
 
     const unresolvedPrice = lineItems.find((item) => !item.is_discount && item.needs_price === true);
@@ -917,7 +923,10 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         setPickedLocationLineIds(new Set());
       }
 
-      onSaved(isEditMode && quoteId ? quoteId : result.quote_id);
+      if (!options?.skipOnSaved) {
+        onSaved(isEditMode && quoteId ? quoteId : result.quote_id);
+      }
+      return result;
     } catch (submitError) {
       console.error('Error saving quote:', submitError);
       setError(
@@ -925,6 +934,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           ? submitError.message
           : t('quoteForm.errors.save', { defaultValue: 'Failed to save quote' }),
       );
+      return undefined;
     } finally {
       setIsSaving(false);
     }
@@ -1006,7 +1016,12 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   };
 
   const handleSendQuote = async () => {
-    if (!quote) return;
+    if (!quote || isSaving || isWorking) return;
+    if (quoteStatus === 'draft' && hasUnsavedChanges) {
+      setIsSendDialogOpen(false);
+      setUnsavedGate({ action: 'send', step: 'save' });
+      return;
+    }
     const typedEmails = sendAdditionalEmails.split(',').map((e) => e.trim()).filter(Boolean);
     const pickedEmails = sendRecipients.map((r) => r.email);
     const seen = new Set<string>();
@@ -1089,13 +1104,12 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     }
   };
 
-  const handleSubmitForApproval = async () => {
-    if (!quote) return;
+  const submitQuoteNow = async (targetQuoteId: string) => {
     const result = await runWorkflowAction(
       t('quoteForm.errorActions.submitForApproval', {
         defaultValue: 'submit for approval',
       }),
-      () => submitQuoteForApproval(quote.quote_id),
+      () => submitQuoteForApproval(targetQuoteId),
     );
     if (result) {
       setNotice(
@@ -1104,6 +1118,29 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         }),
       );
     }
+    return result;
+  };
+
+  const requestDraftAction = (action: QuoteUnsavedGateAction) => {
+    if (!quote || isSaving || isWorking) return;
+    if (quoteStatus === 'draft' && hasUnsavedChanges) {
+      setUnsavedGate({ action, step: 'save' });
+      return;
+    }
+    if (action === 'submit') {
+      void submitQuoteNow(quote.quote_id);
+    } else {
+      setIsSendDialogOpen(true);
+    }
+  };
+
+  const handleSubmitForApproval = async () => {
+    if (!quote || isSaving || isWorking) return;
+    if (quoteStatus === 'draft' && hasUnsavedChanges) {
+      setUnsavedGate({ action: 'submit', step: 'save' });
+      return;
+    }
+    await submitQuoteNow(quote.quote_id);
   };
 
   const handleApproveQuote = async () => {
@@ -1603,14 +1640,14 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           ? {
               id: 'quote-form-submit-approval',
               label: t('common.actions.submitForApproval', { defaultValue: 'Submit for approval' }),
-              onClick: () => void handleSubmitForApproval(),
-              disabled: isWorking,
+              onClick: () => requestDraftAction('submit'),
+              disabled: isWorking || isSaving,
             }
           : {
               id: 'quote-form-send',
               label: t('quoteForm.actions.sendToClient', { defaultValue: 'Send to client' }),
-              onClick: () => setIsSendDialogOpen(true),
-              disabled: isWorking,
+              onClick: () => requestDraftAction('send'),
+              disabled: isWorking || isSaving,
             };
       case 'pending_approval':
         return {
@@ -1752,6 +1789,68 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     && (previewTotalAmount !== savedTotalAmount || form.currency_code !== savedTotalCurrency)
     ? formatDraftQuoteMoney(savedTotalAmount, savedTotalCurrency)
     : null;
+
+  const handleConfirmUnsavedGate = async () => {
+    if (!unsavedGate || isSaving || isWorking) return;
+
+    if (unsavedGate.step === 'confirmTotal') {
+      if (unsavedGate.action === 'submit') {
+        try {
+          await submitQuoteNow(unsavedGate.quoteId);
+        } finally {
+          setUnsavedGate(null);
+        }
+      } else {
+        setUnsavedGate(null);
+        setIsSendDialogOpen(true);
+      }
+      return;
+    }
+
+    if (isSaveHeld) return;
+
+    const shownSnapshot = {
+      amount: previewTotalAmount,
+      currencyCode: form.currency_code,
+      isHidden: hiddenTotals.total_amount,
+      isLoading: previewPending,
+      failed: previewFailed,
+    };
+    const action = unsavedGate.action;
+
+    const saved = await handleSubmit({ skipOnSaved: true });
+    if (!saved) {
+      setUnsavedGate(null);
+      return;
+    }
+
+    const comparison = compareSavedTotalWithPreview(saved, shownSnapshot);
+    const targetQuoteId = saved.quote_id || quote?.quote_id || '';
+    if (comparison === 'same' || comparison === 'hidden') {
+      if (action === 'submit') {
+        try {
+          await submitQuoteNow(targetQuoteId);
+        } finally {
+          setUnsavedGate(null);
+        }
+      } else {
+        setUnsavedGate(null);
+        setIsSendDialogOpen(true);
+      }
+      return;
+    }
+
+    const storedTotal = savedQuoteTotals(saved).total_amount;
+    const savedTotalText = storedTotal === undefined
+      ? hiddenAmountLabel
+      : formatDraftQuoteMoney(storedTotal, saved.currency_code || form.currency_code);
+    setUnsavedGate({
+      action,
+      step: 'confirmTotal',
+      quoteId: targetQuoteId,
+      savedTotalText,
+    });
+  };
   const formattedSubtotal = formatTotal('subtotal');
   const formattedDiscount = formatTotal('discount_total', (shownTotals?.discount_total ?? 0) > 0 ? '−' : '');
   const formattedTax = formatTotal('tax');
@@ -2277,8 +2376,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
               variant="outline"
               size="sm"
               className="mt-head w-full"
-              onClick={() => void handleSubmitForApproval()}
-              disabled={isWorking}
+              onClick={() => requestDraftAction('submit')}
+              disabled={isWorking || isSaving}
             >
               {t('common.actions.submitForApproval', { defaultValue: 'Submit for approval' })}
             </Button>
@@ -2443,6 +2542,25 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       </div>
 
       {isTemplate ? mainColumn : <BentoBoard id="quote-form-board" main={mainColumn} tiles={sideTiles} />}
+
+      {/* Unsaved-changes gate dialog */}
+      <QuoteUnsavedChangesDialog
+        isOpen={unsavedGate !== null}
+        action={unsavedGate?.action ?? 'submit'}
+        step={unsavedGate?.step ?? 'save'}
+        newTotalText={formattedTotal}
+        savedTotalText={replacedTotal}
+        storedTotalText={unsavedGate?.step === 'confirmTotal' ? unsavedGate.savedTotalText : formattedTotal}
+        previewPending={previewPending}
+        previewFailed={previewFailed}
+        isBusy={isSaving || isWorking}
+        isSaveHeld={isSaveHeld}
+        onConfirm={() => void handleConfirmUnsavedGate()}
+        onClose={() => {
+          if (isSaving || isWorking) return;
+          setUnsavedGate(null);
+        }}
+      />
 
       {/* Send dialog */}
       <Dialog

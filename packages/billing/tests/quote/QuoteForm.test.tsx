@@ -52,6 +52,7 @@ const getDefaultBillingSettingsMock = vi.hoisted(() => vi.fn());
 const quickAddClientMock = vi.hoisted(() => ({ current: null as null | Record<string, any> }));
 const lineItemsEditorMock = vi.hoisted(() => ({ current: null as null | { items?: unknown[] } }));
 const termsEditorMock = vi.hoisted(() => ({ current: null as null | { onContentChange?: (blocks: unknown[]) => void } }));
+const dialogCloseHandlers = vi.hoisted(() => new Map<string, () => void>());
 
 vi.mock('../../src/actions/quoteActions', () => actions);
 vi.mock('../../src/actions/quoteDocumentTemplates', () => ({
@@ -176,8 +177,34 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   // Render open dialogs (children + sticky footer) so status-changing dialog
   // confirmations stay drivable in tests. Closed dialogs render nothing.
-  Dialog: ({ children, footer, isOpen }: any) =>
-    isOpen ? React.createElement('div', null, children, footer) : null,
+  Dialog: ({ children, footer, isOpen, id, title, onClose, hideCloseButton }: any) => {
+    if (id) {
+      if (isOpen && onClose) dialogCloseHandlers.set(id, onClose);
+      else dialogCloseHandlers.delete(id);
+    }
+    return isOpen
+      ? React.createElement(
+          'div',
+          {
+            id,
+            role: 'dialog',
+            'aria-label': title,
+            'data-hide-close-button': hideCloseButton ? 'true' : 'false',
+          },
+          title ? React.createElement('h2', null, title) : null,
+          !hideCloseButton && onClose
+            ? React.createElement('button', {
+                type: 'button',
+                'data-dialog-close-button': 'true',
+                'aria-label': 'Close dialog',
+                onClick: onClose,
+              })
+            : null,
+          children,
+          footer,
+        )
+      : null;
+  },
   DialogContent: ({ children }: any) => React.createElement('div', null, children),
   DialogDescription: ({ children }: any) => React.createElement('div', null, children),
   DialogHeader: ({ children }: any) => React.createElement('div', null, children),
@@ -1234,23 +1261,37 @@ describe('QuoteForm shows the saved total (alga-2027-0003963)', () => {
     expect(figures()).toEqual(CALCULATED);
   });
 
-  it('shows the saved lines and total after submitting with unsaved edits, and the edits return with the draft', async () => {
+  it('saves unsaved edits before submitting and shows the newly saved lines and total on the locked quote', async () => {
     actions.getQuoteApprovalSettings.mockResolvedValue({ approvalRequired: true });
     await open(savedQuote());
     await setQuantity(3);
     await settle();
 
+    const updatedQuote = savedQuote({
+      subtotal: 52000,
+      discount_total: 2000,
+      tax: 3000,
+      total_amount: 53000,
+      quote_items: [line('l-1', { quantity: 3 }), line('l-2')],
+    });
+    actions.saveQuoteWithItems.mockResolvedValue(updatedQuote);
     // The workflow action returns only the header row.
-    const { quote_items: _items, ...header } = savedQuote({ status: 'pending_approval' });
+    const { quote_items: _items, ...header } = { ...updatedQuote, status: 'pending_approval' };
     actions.submitQuoteForApproval.mockResolvedValue(header);
     await act(async () => {
       fireEvent.click(document.getElementById('quote-form-submit-approval-footer') as HTMLButtonElement);
     });
+    expect(document.getElementById('quote-form-unsaved-dialog')).not.toBeNull();
+    await act(async () => {
+      fireEvent.click(document.getElementById('quote-form-unsaved-dialog-confirm') as HTMLButtonElement);
+    });
     await settle();
-    expect(figures()).toEqual(SAVED);
-    expect(editor().items.map((item: any) => item.quantity)).toEqual([1, 1]);
+    expect(actions.saveQuoteWithItems).toHaveBeenCalledTimes(1);
+    expect(actions.submitQuoteForApproval).toHaveBeenCalledTimes(1);
+    expect(figures()).toEqual(CALCULATED);
+    expect(editor().items.map((item: any) => item.quantity)).toEqual([3, 1]);
 
-    const { quote_items: _again, ...draftHeader } = savedQuote();
+    const { quote_items: _again, ...draftHeader } = updatedQuote;
     actions.requestQuoteApprovalChanges.mockResolvedValue(draftHeader);
     await act(async () => {
       fireEvent.click(document.getElementById('quote-form-request-changes-menu-item') as HTMLButtonElement);
@@ -1278,17 +1319,30 @@ describe('QuoteForm shows the saved total (alga-2027-0003963)', () => {
       expect(row('Optional if selected')).toBe('$77.00');
     });
 
-    it('estimates it from the saved lines once the quote is locked with unsaved edits', async () => {
+    it('estimates it from the newly saved lines once edits are saved and submitted', async () => {
       actions.getQuoteApprovalSettings.mockResolvedValue({ approvalRequired: true });
       await open(withOptional('draft'));
       await setQuantity(3);
       await settle();
-      actions.submitQuoteForApproval.mockResolvedValue(withOptional('pending_approval'));
+      const savedUpdated = savedQuote({
+        status: 'draft',
+        subtotal: 52000,
+        discount_total: 2000,
+        tax: 3000,
+        total_amount: 53000,
+        quote_items: [line('l-1', { quantity: 3 }), line('l-2', { is_optional: true, is_selected: false })],
+      });
+      actions.saveQuoteWithItems.mockResolvedValue(savedUpdated);
+      actions.submitQuoteForApproval.mockResolvedValue({ ...savedUpdated, status: 'pending_approval' });
       await act(async () => {
         fireEvent.click(document.getElementById('quote-form-submit-approval-footer') as HTMLButtonElement);
       });
+      await act(async () => {
+        fireEvent.click(document.getElementById('quote-form-unsaved-dialog-confirm') as HTMLButtonElement);
+      });
       await settle();
-      expect(actions.calculateQuoteDraftTax.mock.calls.at(-1)![0].items[0].quantity).toBe(1);
+      expect(actions.saveQuoteWithItems).toHaveBeenCalledTimes(1);
+      expect(actions.calculateQuoteDraftTax.mock.calls.at(-1)![0].items[0].quantity).toBe(3);
     });
 
     it('hides only that row when its calculation fails', async () => {
@@ -1482,5 +1536,539 @@ describe('QuoteForm shows the saved total (alga-2027-0003963)', () => {
     actions.calculateQuoteDraftTax.mockResolvedValue(calculated({}, rows));
     await open(savedQuote({ is_template: true }));
     expect(editor().rowTaxById).toEqual(rows);
+  });
+
+  describe('unsaved changes gate before submit and send', () => {
+    type DraftActionKind = 'submit' | 'send';
+
+    const gateDialog = () => document.getElementById('quote-form-unsaved-dialog');
+    const gateTotal = () => document.getElementById('quote-form-unsaved-dialog-total');
+    const gateSavedTotal = () => document.getElementById('quote-form-unsaved-dialog-saved-total');
+    const gateBack = () => document.getElementById('quote-form-unsaved-dialog-back') as HTMLButtonElement;
+    const gateConfirm = () => document.getElementById('quote-form-unsaved-dialog-confirm') as HTMLButtonElement;
+    const sendDialog = () => document.getElementById('quote-form-send-dialog');
+
+    const forceClick = async (element: Element) => {
+      const key = Object.keys(element).find((name) => name.startsWith('__reactProps'))!;
+      await act(async () => { (element as any)[key].onClick(); });
+    };
+
+    const openForAction = async (
+      action: DraftActionKind,
+      quoteOverrides: Record<string, unknown> = {},
+      formProps: Record<string, unknown> = {},
+    ) => {
+      actions.getQuoteApprovalSettings.mockResolvedValue({ approvalRequired: action === 'submit' });
+      actions.getQuote.mockResolvedValue(savedQuote(quoteOverrides));
+      const rendered = renderForm({ quoteId: 'quote-1', ...formProps });
+      await screen.findByLabelText('Title');
+      await settle();
+      return rendered;
+    };
+
+    const triggerAction = async (action: DraftActionKind, buttonId?: string) => {
+      const id = buttonId ?? (action === 'submit' ? 'quote-form-submit-approval' : 'quote-form-send');
+      await act(async () => {
+        fireEvent.click(document.getElementById(id) as HTMLButtonElement);
+      });
+    };
+
+    const rename = async (title: string) => {
+      await act(async () => {
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: title } });
+      });
+    };
+
+    const editTerms = async (text: string) => {
+      await act(async () => {
+        termsEditorMock.current!.onContentChange!([
+          { type: 'paragraph', content: [{ type: 'text', text, styles: {} }] },
+        ]);
+      });
+    };
+
+    const matchingSavedQuote = (overrides: Record<string, unknown> = {}) =>
+      savedQuote({
+        subtotal: 52000,
+        discount_total: 2000,
+        tax: 3000,
+        total_amount: 53000,
+        quote_items: [line('l-1', { quantity: 2 }), line('l-2')],
+        ...overrides,
+      });
+
+    // Case 1: No edits (submit & send)
+    it.each<DraftActionKind>(['submit', 'send'])('proceeds without gate or save on an unchanged draft (%s)', async (action) => {
+      actions.submitQuoteForApproval.mockResolvedValue(savedQuote({ status: 'pending_approval' }));
+      await openForAction(action);
+
+      await triggerAction(action);
+
+      expect(gateDialog()).toBeNull();
+      expect(actions.saveQuoteWithItems).not.toHaveBeenCalled();
+      if (action === 'submit') {
+        expect(actions.submitQuoteForApproval).toHaveBeenCalledWith('quote-1');
+      } else {
+        expect(sendDialog()).not.toBeNull();
+      }
+    });
+
+    // Case 2: Edited line, title, or terms (submit & send)
+    it.each<[DraftActionKind, 'line' | 'title' | 'terms']>([
+      ['submit', 'line'],
+      ['submit', 'title'],
+      ['submit', 'terms'],
+      ['send', 'line'],
+      ['send', 'title'],
+      ['send', 'terms'],
+    ])('opens the unsaved dialog without writing when %s is clicked after editing %s', async (action, editKind) => {
+      await openForAction(action);
+      if (editKind === 'line') await setQuantity(2);
+      else if (editKind === 'title') await rename('Updated title');
+      else await editTerms('Net 15');
+      await settle();
+
+      await triggerAction(action);
+
+      expect(gateDialog()).not.toBeNull();
+      expect(gateDialog()?.textContent).toContain('Save changes first?');
+      expect(actions.saveQuoteWithItems).not.toHaveBeenCalled();
+      expect(actions.submitQuoteForApproval).not.toHaveBeenCalled();
+      expect(actions.sendQuote).not.toHaveBeenCalled();
+      expect(sendDialog()).toBeNull();
+    });
+
+    // Case 3: Preview total & saved total displayed before confirming (submit & send)
+    it.each<DraftActionKind>(['submit', 'send'])('shows new and saved totals before confirming with no writes (%s)', async (action) => {
+      await openForAction(action);
+      await setQuantity(2);
+      await settle();
+
+      await triggerAction(action);
+
+      expect(gateTotal()?.textContent).toBe('New total: $530.00');
+      expect(gateSavedTotal()?.textContent).toBe('Saved total: $500.00');
+      expect(actions.saveQuoteWithItems).not.toHaveBeenCalled();
+      expect(actions.submitQuoteForApproval).not.toHaveBeenCalled();
+      expect(actions.sendQuote).not.toHaveBeenCalled();
+    });
+
+    it('omits the saved total line when the preview total matches the saved total', async () => {
+      actions.calculateQuoteDraftTax.mockResolvedValue(calculated({ total_amount: 50000 }));
+      await openForAction('submit');
+      await rename('Renamed');
+      await settle();
+
+      await triggerAction('submit');
+
+      expect(gateTotal()?.textContent).toBe('New total: $500.00');
+      expect(gateSavedTotal()).toBeNull();
+    });
+
+    // Case 4: Confirm call order (submit & send)
+    it.each<DraftActionKind>(['submit', 'send'])('saves first and only then continues on confirm (%s)', async (action) => {
+      const order: string[] = [];
+      let resolveSave!: (value: unknown) => void;
+      actions.saveQuoteWithItems.mockImplementation(
+        () => new Promise((resolve) => {
+          order.push('save:start');
+          resolveSave = (value) => {
+            order.push('save:done');
+            resolve(value);
+          };
+        }),
+      );
+      actions.submitQuoteForApproval.mockImplementation(async () => {
+        order.push('submit');
+        return matchingSavedQuote({ status: 'pending_approval' });
+      });
+
+      await openForAction(action);
+      await setQuantity(2);
+      await settle();
+      await triggerAction(action);
+
+      expect(gateConfirm().textContent).toBe(action === 'submit' ? 'Save and submit' : 'Save and continue');
+
+      const confirmPromise = act(async () => {
+        fireEvent.click(gateConfirm());
+      });
+      await waitFor(() => expect(actions.saveQuoteWithItems).toHaveBeenCalledTimes(1));
+      expect(actions.submitQuoteForApproval).not.toHaveBeenCalled();
+      expect(sendDialog()).toBeNull();
+
+      await act(async () => {
+        resolveSave(matchingSavedQuote());
+      });
+      await confirmPromise;
+
+      expect(gateDialog()).toBeNull();
+      if (action === 'submit') {
+        expect(order).toEqual(['save:start', 'save:done', 'submit']);
+      } else {
+        expect(order).toEqual(['save:start', 'save:done']);
+        expect(sendDialog()).not.toBeNull();
+      }
+    });
+
+    // Case 5: Go back (submit & send)
+    it.each<DraftActionKind>(['submit', 'send'])('closes dialog without writing and preserves edits on Go back (%s)', async (action) => {
+      await openForAction(action);
+      await setQuantity(4);
+      await settle();
+      await triggerAction(action);
+
+      await act(async () => {
+        fireEvent.click(gateBack());
+      });
+
+      expect(gateDialog()).toBeNull();
+      expect(actions.saveQuoteWithItems).not.toHaveBeenCalled();
+      expect(actions.submitQuoteForApproval).not.toHaveBeenCalled();
+      expect(actions.sendQuote).not.toHaveBeenCalled();
+      expect(sendDialog()).toBeNull();
+      expect(editor().items[0].quantity).toBe(4);
+    });
+
+    // Case 6: Failed save — returned error, thrown error, validation failure (submit & send)
+    it.each<[DraftActionKind, 'returned' | 'thrown' | 'validation']>([
+      ['submit', 'returned'],
+      ['submit', 'thrown'],
+      ['submit', 'validation'],
+      ['send', 'returned'],
+      ['send', 'thrown'],
+      ['send', 'validation'],
+    ])('closes dialog, skips follow-up, shows alert, and keeps edits on %s save failure (%s)', async (action, failureKind) => {
+      await openForAction(action);
+      if (failureKind === 'validation') {
+        await rename('');
+      } else {
+        await setQuantity(3);
+      }
+      await settle();
+
+      if (failureKind === 'returned') {
+        actions.saveQuoteWithItems.mockResolvedValue({ actionError: 'Save rejected' });
+      } else if (failureKind === 'thrown') {
+        actions.saveQuoteWithItems.mockRejectedValue(new Error('Network down'));
+      }
+
+      await triggerAction(action);
+      await act(async () => {
+        fireEvent.click(gateConfirm());
+      });
+
+      expect(gateDialog()).toBeNull();
+      expect(actions.submitQuoteForApproval).not.toHaveBeenCalled();
+      expect(actions.sendQuote).not.toHaveBeenCalled();
+      expect(sendDialog()).toBeNull();
+      if (failureKind === 'validation') {
+        expect(actions.saveQuoteWithItems).not.toHaveBeenCalled();
+        expect(document.body.textContent).toContain('Title is required unless creating from template');
+        expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('');
+      } else {
+        expect(document.body.textContent).toContain(failureKind === 'returned' ? 'error' : 'Network down');
+        expect(editor().items[0].quantity).toBe(3);
+      }
+    });
+
+    // Case 7: Held save while preview is loading (submit & send)
+    it.each<DraftActionKind>(['submit', 'send'])('holds confirm while preview is loading and enables once preview resolves (%s)', async (action) => {
+      let resolvePreview!: (value: unknown) => void;
+      actions.calculateQuoteDraftTax.mockImplementation(
+        () => new Promise((resolve) => { resolvePreview = resolve; }),
+      );
+      await openForAction(action);
+      await setQuantity(2);
+      await triggerAction(action);
+
+      expect(gateTotal()?.getAttribute('aria-busy')).toBe('true');
+      expect(gateConfirm().disabled).toBe(true);
+      await forceClick(gateConfirm());
+      expect(actions.saveQuoteWithItems).not.toHaveBeenCalled();
+
+      // Advance past debounce so the deferred tax promise is requested, then resolve it.
+      await settle();
+      expect(gateConfirm().disabled).toBe(true);
+      await act(async () => {
+        resolvePreview(calculated());
+      });
+
+      expect(gateTotal()?.getAttribute('aria-busy')).toBe('false');
+      expect(gateTotal()?.textContent).toBe('New total: $530.00');
+      expect(gateConfirm().disabled).toBe(false);
+    });
+
+    // Case 8: Stored total differs from shown preview (submit & send)
+    it.each<DraftActionKind>(['submit', 'send'])('pauses at confirmTotal when stored total differs from preview (%s)', async (action) => {
+      const differentSaved = matchingSavedQuote({ total_amount: 54500 });
+      actions.saveQuoteWithItems.mockResolvedValue(differentSaved);
+      actions.submitQuoteForApproval.mockResolvedValue({ ...differentSaved, status: 'pending_approval' });
+
+      await openForAction(action);
+      await setQuantity(2);
+      await settle();
+      await triggerAction(action);
+
+      await act(async () => {
+        fireEvent.click(gateConfirm());
+      });
+
+      expect(actions.saveQuoteWithItems).toHaveBeenCalledTimes(1);
+      expect(actions.submitQuoteForApproval).not.toHaveBeenCalled();
+      expect(sendDialog()).toBeNull();
+      expect(gateDialog()).not.toBeNull();
+      expect(gateTotal()?.textContent).toBe('Changes saved. The total is now $545.00.');
+      expect(gateBack().textContent).toBe('Close');
+      expect(gateConfirm().textContent).toBe(action === 'submit' ? 'Submit for approval' : 'Continue to send');
+      expect(gateConfirm().disabled).toBe(false);
+
+      await act(async () => {
+        fireEvent.click(gateConfirm());
+      });
+
+      expect(gateDialog()).toBeNull();
+      if (action === 'submit') {
+        expect(actions.submitQuoteForApproval).toHaveBeenCalledWith('quote-1');
+      } else {
+        expect(sendDialog()).not.toBeNull();
+      }
+    });
+
+    it.each<DraftActionKind>(['submit', 'send'])('leaves edits saved without continuing when Close is clicked on confirmTotal (%s)', async (action) => {
+      actions.saveQuoteWithItems.mockResolvedValue(matchingSavedQuote({ total_amount: 54500 }));
+      await openForAction(action);
+      await setQuantity(2);
+      await settle();
+      await triggerAction(action);
+      await act(async () => {
+        fireEvent.click(gateConfirm());
+      });
+      expect(gateTotal()?.textContent).toBe('Changes saved. The total is now $545.00.');
+
+      await act(async () => {
+        fireEvent.click(gateBack());
+      });
+
+      expect(gateDialog()).toBeNull();
+      expect(actions.submitQuoteForApproval).not.toHaveBeenCalled();
+      expect(sendDialog()).toBeNull();
+      expect((document.getElementById('quote-form-save') as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    // Case 9: Preview calculation failed (submit & send)
+    it.each<DraftActionKind>(['submit', 'send'])('allows save when preview fails and pauses at confirmTotal to show stored total (%s)', async (action) => {
+      actions.calculateQuoteDraftTax.mockRejectedValue(new Error('boom'));
+      const savedAfterFailure = matchingSavedQuote({ total_amount: 53000 });
+      actions.saveQuoteWithItems.mockResolvedValue(savedAfterFailure);
+      actions.submitQuoteForApproval.mockResolvedValue({ ...savedAfterFailure, status: 'pending_approval' });
+
+      await openForAction(action);
+      await setQuantity(2);
+      await settle();
+      await triggerAction(action);
+
+      expect(gateDialog()?.textContent).toContain(
+        'The new total could not be calculated. You will see it after saving, before anything is submitted or sent.',
+      );
+      expect(gateConfirm().disabled).toBe(false);
+
+      await act(async () => {
+        fireEvent.click(gateConfirm());
+      });
+
+      expect(actions.saveQuoteWithItems).toHaveBeenCalledTimes(1);
+      expect(actions.submitQuoteForApproval).not.toHaveBeenCalled();
+      expect(sendDialog()).toBeNull();
+      expect(gateTotal()?.textContent).toBe('Changes saved. The total is now $530.00.');
+
+      await act(async () => {
+        fireEvent.click(gateConfirm());
+      });
+
+      expect(gateDialog()).toBeNull();
+      if (action === 'submit') {
+        expect(actions.submitQuoteForApproval).toHaveBeenCalledWith('quote-1');
+      } else {
+        expect(sendDialog()).not.toBeNull();
+      }
+    });
+
+    // Case 10: Unreadable stored total
+    it.each<DraftActionKind>(['submit', 'send'])('shows Hidden and continues directly when the stored total is unreadable (%s)', async (action) => {
+      const { total_amount: _hidden, ...unreadable } = savedQuote();
+      const { total_amount: _savedHidden, ...unreadableSaved } = matchingSavedQuote();
+      actions.saveQuoteWithItems.mockResolvedValue(unreadableSaved);
+      actions.submitQuoteForApproval.mockResolvedValue({ ...unreadableSaved, status: 'pending_approval' });
+
+      await openForAction(action, unreadable);
+      await edit((items) => items.map((item) => ({ ...item, price_hidden: true, unit_price: undefined })));
+      await settle();
+      await triggerAction(action);
+
+      expect(gateTotal()?.textContent).toBe('New total: Hidden');
+      expect(gateSavedTotal()).toBeNull();
+
+      await act(async () => {
+        fireEvent.click(gateConfirm());
+      });
+
+      expect(gateDialog()).toBeNull();
+      expect(actions.saveQuoteWithItems).toHaveBeenCalledTimes(1);
+      if (action === 'submit') {
+        expect(actions.submitQuoteForApproval).toHaveBeenCalledWith('quote-1');
+      } else {
+        expect(sendDialog()).not.toBeNull();
+      }
+    });
+
+    // Case 11: Save succeeds, submit fails
+    it('shows error, stays a draft, and disables Save when save succeeds but submit fails', async () => {
+      actions.saveQuoteWithItems.mockResolvedValue(matchingSavedQuote());
+      actions.submitQuoteForApproval.mockResolvedValue({ actionError: 'Submit blocked' });
+
+      await openForAction('submit');
+      await setQuantity(2);
+      await settle();
+      await triggerAction('submit');
+      await act(async () => {
+        fireEvent.click(gateConfirm());
+      });
+
+      expect(gateDialog()).toBeNull();
+      expect(actions.saveQuoteWithItems).toHaveBeenCalledTimes(1);
+      expect(actions.submitQuoteForApproval).toHaveBeenCalledTimes(1);
+      expect(document.body.textContent).toContain('error');
+      // Quote remains a draft and Save is disabled because nothing remains unsaved.
+      expect(document.getElementById('quote-form-submit-approval')).not.toBeNull();
+      expect((document.getElementById('quote-form-save') as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    // Case 12: All 5 draft buttons open the gate when dirty
+    it.each<[DraftActionKind, string]>([
+      ['submit', 'quote-form-submit-approval'],
+      ['submit', 'quote-form-submit-approval-footer'],
+      ['submit', 'quote-form-sidebar-submit-approval'],
+      ['send', 'quote-form-send'],
+      ['send', 'quote-form-send-footer'],
+    ])('opens the gate from %s button #%s when draft has unsaved changes', async (action, buttonId) => {
+      await openForAction(action);
+      await setQuantity(2);
+      await settle();
+
+      await triggerAction(action, buttonId);
+
+      expect(gateDialog()).not.toBeNull();
+      expect(actions.saveQuoteWithItems).not.toHaveBeenCalled();
+      expect(actions.submitQuoteForApproval).not.toHaveBeenCalled();
+      expect(sendDialog()).toBeNull();
+    });
+
+    // Case 13: Busy state — dialog cannot be closed while saving/submitting; Submit/Send disabled during normal save
+    it('blocks closing the gate while saving or submitting', async () => {
+      let resolveSave!: (value: unknown) => void;
+      let resolveSubmit!: (value: unknown) => void;
+      actions.saveQuoteWithItems.mockImplementation(() => new Promise((resolve) => { resolveSave = resolve; }));
+      actions.submitQuoteForApproval.mockImplementation(() => new Promise((resolve) => { resolveSubmit = resolve; }));
+
+      await openForAction('submit');
+      await setQuantity(2);
+      await settle();
+      await triggerAction('submit');
+
+      const confirmPromise = act(async () => {
+        fireEvent.click(gateConfirm());
+      });
+      await waitFor(() => expect(gateBack().disabled).toBe(true));
+      expect(gateConfirm().disabled).toBe(true);
+      expect(gateDialog()?.getAttribute('data-hide-close-button')).toBe('true');
+      expect(gateDialog()?.querySelector('[data-dialog-close-button="true"]')).toBeNull();
+      await act(async () => {
+        dialogCloseHandlers.get('quote-form-unsaved-dialog')?.();
+      });
+      expect(gateDialog()).not.toBeNull();
+
+      // Finish save -> now submitting; still busy and close-blocked.
+      await act(async () => {
+        resolveSave(matchingSavedQuote());
+      });
+      await waitFor(() => expect(actions.submitQuoteForApproval).toHaveBeenCalledTimes(1));
+      expect(gateBack().disabled).toBe(true);
+      expect(gateDialog()?.getAttribute('data-hide-close-button')).toBe('true');
+      await act(async () => {
+        dialogCloseHandlers.get('quote-form-unsaved-dialog')?.();
+      });
+      expect(gateDialog()).not.toBeNull();
+
+      await act(async () => {
+        resolveSubmit(matchingSavedQuote({ status: 'pending_approval' }));
+      });
+      await confirmPromise;
+      expect(gateDialog()).toBeNull();
+    });
+
+    it.each<DraftActionKind>(['submit', 'send'])('disables all draft %s buttons during a normal save', async (action) => {
+      let resolveSave!: (value: unknown) => void;
+      actions.saveQuoteWithItems.mockImplementation(() => new Promise((resolve) => { resolveSave = resolve; }));
+
+      await openForAction(action);
+      await setQuantity(2);
+      await settle();
+
+      const savePromise = act(async () => {
+        fireEvent.click(document.getElementById('quote-form-save') as HTMLButtonElement);
+      });
+      await waitFor(() => expect(actions.saveQuoteWithItems).toHaveBeenCalledTimes(1));
+
+      if (action === 'submit') {
+        expect((document.getElementById('quote-form-submit-approval') as HTMLButtonElement).disabled).toBe(true);
+        expect((document.getElementById('quote-form-submit-approval-footer') as HTMLButtonElement).disabled).toBe(true);
+        expect((document.getElementById('quote-form-sidebar-submit-approval') as HTMLButtonElement).disabled).toBe(true);
+      } else {
+        expect((document.getElementById('quote-form-send') as HTMLButtonElement).disabled).toBe(true);
+        expect((document.getElementById('quote-form-send-footer') as HTMLButtonElement).disabled).toBe(true);
+      }
+
+      await act(async () => {
+        resolveSave(matchingSavedQuote());
+      });
+      await savePromise;
+    });
+
+    // Case 14: Opened from an opportunity — onSaved is NOT called
+    it.each<DraftActionKind>(['submit', 'send'])('does not call onSaved on the save-and-%s path when opened from an opportunity', async (action) => {
+      const onSaved = vi.fn();
+      actions.saveQuoteWithItems.mockResolvedValue(matchingSavedQuote());
+      actions.submitQuoteForApproval.mockResolvedValue(matchingSavedQuote({ status: 'pending_approval' }));
+
+      await openForAction(action, {}, { initialContext: { opportunityId: 'opp-1' }, onSaved });
+      await setQuantity(2);
+      await settle();
+      await triggerAction(action);
+      await act(async () => {
+        fireEvent.click(gateConfirm());
+      });
+
+      expect(actions.saveQuoteWithItems).toHaveBeenCalledTimes(1);
+      expect(onSaved).not.toHaveBeenCalled();
+      if (action === 'submit') {
+        expect(actions.submitQuoteForApproval).toHaveBeenCalledWith('quote-1');
+      } else {
+        expect(sendDialog()).not.toBeNull();
+      }
+    });
+
+    // Case 15: Approved quote Send skips the gate
+    it('opens the send dialog directly for an approved quote without the unsaved gate', async () => {
+      await openForAction('send', { status: 'approved' });
+
+      await act(async () => {
+        fireEvent.click(document.getElementById('quote-form-send-approved') as HTMLButtonElement);
+      });
+
+      expect(gateDialog()).toBeNull();
+      expect(sendDialog()).not.toBeNull();
+      expect(actions.saveQuoteWithItems).not.toHaveBeenCalled();
+    });
   });
 });
