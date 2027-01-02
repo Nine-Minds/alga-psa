@@ -1,5 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knex, { type Knex } from 'knex';
+import Handlebars from 'handlebars';
+import { inspect } from 'node:util';
+import logger from '@alga-psa/core/logger';
 import { getSecret } from '../../lib/utils/getSecret';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
@@ -7,6 +10,11 @@ import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { __testHooks } from '../../lib/eventBus/subscribers/surveySubscriber';
 import type { Event } from '@alga-psa/event-schemas';
+import {
+  DelayedEmailQueue, StaticTemplateProcessor, SystemEmailService, TenantEmailService,
+  sendPortalInvitationEmail, sendTeamInvitationEmail, type RedisClientLike,
+} from '@alga-psa/email';
+import { publishWorkflowEvent } from '../../lib/eventBus/publishers';
 import type { SendSurveyInvitationResult } from '../../services/surveyService';
 
 type TestState = {
@@ -59,6 +67,13 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
   return {
     ...actual,
+    getConnection: vi.fn(async () => {
+      const state = (globalThis as any)['__surveyTriggerDispatchTestState__'] as TestState;
+      if (!state.integrationDb) {
+        throw new Error('Test database connection is not initialised');
+      }
+      return state.integrationDb;
+    }),
     createTenantKnex: vi.fn(async () => {
       const state = (globalThis as any)['__surveyTriggerDispatchTestState__'] as TestState;
       if (!state.integrationDb) {
@@ -72,6 +87,15 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
     runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<unknown>) => fn()),
   };
 });
+
+vi.mock('../../lib/eventBus/publishers', () => ({
+  publishWorkflowEvent: vi.fn(async () => undefined),
+}));
+
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/event-bus/publishers')>(),
+  publishWorkflowEvent: vi.fn(async () => undefined),
+}));
 
 vi.mock('../../services/surveyService', () => ({
   sendSurveyInvitation: (globalThis as any)['__surveyTriggerDispatchTestState__'].sendMock,
@@ -107,7 +131,7 @@ describe('Survey trigger dispatch integration', () => {
     initialization = createTestDbConnection({ databaseName, runSeeds: false });
     db = await initialization;
     getState().integrationDb = db;
-  }, 60000); // 60 second timeout for migrations
+  }, 120_000);
 
   afterAll(async () => {
     try {
@@ -149,6 +173,8 @@ describe('Survey trigger dispatch integration', () => {
       return;
     }
 
+    await tenantTable('survey_invitations').delete();
+    await tenantTable('tenant_email_templates').delete();
     await tenantTable('survey_triggers').delete().catch(() => undefined);
     await tenantTable('survey_templates').delete().catch(() => undefined);
     await tenantTable('tickets').delete().catch(() => undefined);
@@ -217,6 +243,290 @@ describe('Survey trigger dispatch integration', () => {
         contactId,
       })
     );
+  });
+
+  describe('outbound template queue', () => {
+    const fields = [
+      ['subject', 'subject'],
+      ['html', 'html_content'],
+      ['text', 'text_content'],
+    ] as const;
+    const secretMarker = 'synthetic-private-template-marker';
+    const literal = 'Fixture & Co {{literal}}';
+
+    function invite(name: 'portal-invitation' | 'team-invitation') {
+      const common = { tenant: tenantId, email: 'contact@example.com', validityDays: 7 };
+      const link = `https://example.invalid/invite/${secretMarker}`;
+      return name === 'portal-invitation'
+        ? sendPortalInvitationEmail({ ...common, clientId, contactName: literal, clientName: literal, portalLink: link })
+        : sendTeamInvitationEmail({
+          ...common, teamMemberName: literal, tenantName: literal,
+          roleName: 'Fixture role', invitedByName: 'Fixture inviter', inviteLink: link,
+        });
+    }
+
+    async function readyQueue(allowed = false) {
+      const service = TenantEmailService.getInstance(tenantId);
+      const rate = vi.spyOn(service as any, 'checkRateLimits').mockResolvedValue({ allowed, reason: 'quota' });
+      const provider = vi.fn(async (_message: unknown) => ({
+        success: true, providerId: 'fixture-smtp', providerType: 'smtp', sentAt: new Date(),
+      }));
+      vi.spyOn(service as any, 'refreshProviderState').mockResolvedValue({
+        emailProvider: { providerId: 'fixture-smtp', providerType: 'smtp', sendEmail: provider },
+        providerInitError: null,
+        fromAddress: { email: 'notifications@example.invalid' },
+        settings: null,
+      });
+      const systemProvider = vi.fn(async (_message: unknown) => ({
+        success: true, providerId: 'system-fixture-smtp', providerType: 'smtp', sentAt: new Date(),
+      }));
+      vi.spyOn(SystemEmailService.prototype as any, 'refreshProviderState').mockResolvedValue({
+        emailProvider: { providerId: 'system-fixture-smtp', providerType: 'smtp', sendEmail: systemProvider },
+        fromAddress: { email: 'system@example.invalid' },
+      });
+
+      const stored = new Map<string, string>();
+      const scheduled = new Map<string, number>();
+      const redis: RedisClientLike = {
+        set: vi.fn(async (key, value) => stored.set(key, value)),
+        get: async (key) => stored.get(key) ?? null,
+        del: async (key) => Number(stored.delete(String(key))),
+        zAdd: async (_key, { value, score }) => { scheduled.set(value, score); return 1; },
+        zRangeByScore: async (_key, min, max) => [...scheduled]
+          .filter(([, score]) => score >= min && score <= max).map(([id]) => id),
+        zRem: async (_key, id) => Number(scheduled.delete(id)),
+        zCard: async () => scheduled.size,
+      };
+      const queue = DelayedEmailQueue.getInstance({ baseDelayMs: 0, checkIntervalMs: 3_600_000 });
+      await queue.initialize(async () => redis, async (retryTenant, params) => {
+        const result = await TenantEmailService.getInstance(retryTenant).sendEmail(params);
+        if (!result.success) throw new Error(result.error || 'Delayed delivery failed');
+      });
+      expect(queue.isReady()).toBe(true);
+      return { service, rate, provider, systemProvider, queue, stored, redis };
+    }
+
+    afterEach(async () => {
+      await DelayedEmailQueue.getInstance().shutdown();
+      vi.restoreAllMocks();
+      vi.mocked(publishWorkflowEvent).mockClear();
+    });
+
+    async function storedTemplate(name: string, row: Record<string, string>, language_code = 'en') {
+      await tenantTable('tenant_email_templates').insert({ tenant: tenantId, name, language_code, ...row });
+    }
+
+    const invitationFields = {
+      subject: '{{tenantName}}',
+      html_content: '<p>{{expirationTime}} {{tenantName}}</p>',
+      text_content: '{{expirationTime}} {{tenantName}}',
+    };
+
+    async function surveyFixture(subject: 'ticket' | 'project') {
+      const isProject = subject === 'project';
+      if (isProject) await seedTenantGraphWithProject();
+      else await seedTenantGraph();
+
+      const closedAt = new Date('2026-12-22T12:00:00Z');
+      if (isProject) {
+        await tenantTable('projects').where({ project_id: projectId }).update({
+          completion_timestamps: [new Date('2026-12-01T12:00:00Z'), closedAt],
+        });
+      } else {
+        await tenantTable('tickets').where({ ticket_id: ticketId }).update({ closed_at: closedAt });
+      }
+      const name = isProject ? 'SURVEY_PROJECT_CLOSED' : 'SURVEY_TICKET_CLOSED';
+      const title = isProject ? '{{project_name}}' : '{{ticket_subject}}';
+      const closeDate = isProject ? '{{project_closed_at}}' : '{{ticket_closed_at}}';
+      const body = `${closeDate} {{expires_at}} {{#each rating_options}}{{this.rating}};{{/each}}`;
+      const { sendSurveyInvitation } = await vi.importActual<typeof import('../../services/surveyService')>(
+        '../../services/surveyService',
+      );
+      return {
+        name,
+        row: { subject: title, html_content: `<p>${body}</p>`, text_content: body },
+        send: () => sendSurveyInvitation({
+          tenantId, templateId, locale: 'fr', ...(isProject ? { projectId } : { ticketId }),
+        }),
+      };
+    }
+
+    function captureDiagnostics() {
+      return {
+        warn: vi.spyOn(logger, 'warn').mockImplementation(() => logger),
+        error: vi.spyOn(logger, 'error').mockImplementation(() => logger),
+      };
+    }
+
+    function expectSafeWarning({ warn, error }: ReturnType<typeof captureDiagnostics>, name: string, field: string) {
+      expect(warn).toHaveBeenCalledWith('Email template rendering failed',
+        expect.objectContaining({ templateName: name, field, line: expect.any(Number) }));
+      expect(inspect([warn.mock.calls, error.mock.calls], { depth: null })).not.toContain(secretMarker);
+    }
+
+    async function expectRoundTrip(
+      fixture: Awaited<ReturnType<typeof readyQueue>>,
+      renderedTemplate: { subject: string; html: string; text: string },
+    ) {
+      expect(fixture.stored.size).toBe(1);
+      expect(fixture.provider).not.toHaveBeenCalled();
+      const [{ params }] = [...fixture.stored.values()].map(value => JSON.parse(value));
+      expect(Object.hasOwn(params, 'templateProcessor')).toBe(false);
+      expect(Object.hasOwn(params, 'templateData')).toBe(false);
+      expect(params.renderedTemplate).toEqual(renderedTemplate);
+
+      fixture.rate.mockResolvedValue({ allowed: true });
+      const processed = await Promise.all([fixture.queue.processReady(), fixture.queue.processReady()]);
+      expect(processed.sort()).toEqual([0, 1]);
+      expect(fixture.stored.size).toBe(0);
+      expect(fixture.provider).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(renderedTemplate), tenantId);
+      expect(fixture.systemProvider).not.toHaveBeenCalled();
+    }
+
+    describe.each(['portal-invitation', 'team-invitation'] as const)('%s', (name) => {
+      it.each(fields)('rejects malformed %s before spending quota or committing the caller transaction', async (field, column) => {
+        await seedTenantGraph();
+        await storedTemplate(name, { ...invitationFields, [column]: `{{#if ${secretMarker}}}` });
+        const fixture = await readyQueue();
+        const diagnostics = captureDiagnostics();
+        const action = db.transaction(async (trx) => {
+          await tenantDb(trx, tenantId).table('contacts').where({ contact_name_id: contactId })
+            .update({ full_name: 'Uncommitted change' });
+          await invite(name);
+        });
+        await expect(action).rejects.toThrow(`Cannot render ${name} ${field}`);
+        expectSafeWarning(diagnostics, name, field);
+        expect(fixture.rate).not.toHaveBeenCalled();
+        expect(fixture.redis.set).not.toHaveBeenCalled();
+        expect(fixture.provider).not.toHaveBeenCalled();
+        expect(fixture.systemProvider).not.toHaveBeenCalled();
+        const contact = await tenantTable('contacts').where({ contact_name_id: contactId }).first();
+        expect(contact.full_name).toBe('Integration Contact');
+      });
+
+      it.each([['en', '7 days'], ['de', '7 Tagen']])('drains one message in the selected %s language', async (language, validity) => {
+        await seedTenantGraph();
+        await tenantTable('tenant_settings').insert({ tenant: tenantId, settings: { defaultLocale: 'de' } });
+        await storedTemplate(name, invitationFields, language);
+        const fixture = await readyQueue();
+        const compile = vi.spyOn(Handlebars, 'compile');
+        expect(await invite(name)).toBe(true);
+        await expectRoundTrip(fixture, {
+          subject: literal,
+          html: `<p>${validity} Fixture &amp; Co {{literal}}</p>`,
+          text: `${validity} ${literal}`,
+        });
+        expect(compile).toHaveBeenCalledTimes(3);
+      });
+
+      it('reuses the rendered message for provider fallback', async () => {
+        await seedTenantGraph();
+        await storedTemplate(name, invitationFields);
+        const fixture = await readyQueue(true);
+        fixture.provider.mockImplementationOnce(async () => { throw new Error('Provider rejected the fixture'); });
+        const compile = vi.spyOn(Handlebars, 'compile');
+        expect(await invite(name)).toBe(true);
+        expect(fixture.provider).toHaveBeenCalledTimes(1);
+        expect(fixture.systemProvider).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+          subject: literal, html: '<p>7 days Fixture &amp; Co {{literal}}</p>', text: `7 days ${literal}`,
+        }), tenantId);
+        expect(compile).toHaveBeenCalledTimes(3);
+      });
+    });
+
+    describe.each(['ticket', 'project'] as const)('%s survey', (subject) => {
+      it.each(fields)('rejects malformed %s before using quota and removes the invitation', async (field, column) => {
+        const { name, row, send } = await surveyFixture(subject);
+        await storedTemplate(name, { ...row, [column]: `{{#if ${secretMarker}}}` });
+        const fixture = await readyQueue();
+        const diagnostics = captureDiagnostics();
+        const remove = vi.spyOn(db.client, 'query');
+        await expect(send()).rejects.toThrow(`Cannot render ${name} ${field}`);
+        expectSafeWarning(diagnostics, name, field);
+        expect(fixture.rate).not.toHaveBeenCalled();
+        expect(fixture.redis.set).not.toHaveBeenCalled();
+        expect(fixture.provider).not.toHaveBeenCalled();
+        expect(fixture.systemProvider).not.toHaveBeenCalled();
+        expect(vi.mocked(publishWorkflowEvent).mock.calls.some(([event]) => event.eventType === 'SURVEY_SENT')).toBe(false);
+        expect(remove.mock.calls.some(([, query]) => query.sql.startsWith('delete from "survey_invitations"'))).toBe(true);
+        expect(await tenantTable('survey_invitations').select('invitation_id')).toHaveLength(0);
+      });
+
+      it('drains one message with the selected-language date, ISO expiry and five ratings', async () => {
+        const { name, row, send } = await surveyFixture(subject);
+        // The English tenant override wins over the requested French system template.
+        await storedTemplate(name, row);
+        const fixture = await readyQueue();
+        const compile = vi.spyOn(Handlebars, 'compile');
+        const result = await send();
+        expect(result.contactEmail).toBe('contact@example.com');
+        const text = `December 22, 2026 ${result.expiresAt.toISOString()} 1;2;3;4;5;`;
+        await expectRoundTrip(fixture, {
+          subject: subject === 'project' ? 'Integration Project' : 'Integration Ticket',
+          html: `<p>${text}</p>`,
+          text,
+        });
+        expect(compile).toHaveBeenCalledTimes(3);
+        expect(vi.mocked(publishWorkflowEvent).mock.calls.filter(([event]) => event.eventType === 'SURVEY_SENT')).toHaveLength(1);
+      });
+    });
+
+    it('evaluates an unevaluated processor only once across repeated rate denials', async () => {
+      await seedTenantGraph();
+      const fixture = await readyQueue();
+      const process = vi.fn(async () => ({ subject: literal, html: literal, text: literal }));
+      expect(await fixture.service.sendEmail({
+        mailClass: 'general', tenantId, to: 'contact@example.com',
+        templateProcessor: { process }, templateData: { value: literal },
+      })).toMatchObject({ success: true, queued: true });
+      expect(process).toHaveBeenCalledTimes(1);
+      expect(await fixture.queue.processReady()).toBe(1);
+      await expectRoundTrip(fixture, { subject: literal, html: literal, text: literal });
+      expect(process).toHaveBeenCalledTimes(1);
+    });
+
+    it('validates service-side templates before applying the fail-on-denial policy', async () => {
+      await seedTenantGraph();
+      const fixture = await readyQueue();
+      vi.spyOn(logger, 'warn').mockImplementation(() => logger);
+      const params = {
+        mailClass: 'general' as const, rateLimitBehavior: 'fail' as const,
+        tenantId, to: 'contact@example.com', templateData: { item: 'fixture' },
+        attachments: [{ filename: 'report.txt', content: Buffer.from('fixture') }],
+      };
+
+      const malformed = new StaticTemplateProcessor('Subject', '{{#if item}}', 'Body', 'report-fixture');
+      await expect(fixture.service.sendEmail({ ...params, templateProcessor: malformed })).resolves.toMatchObject({
+        success: false, error: 'Cannot render report-fixture html',
+        metadata: { definitelyNotSent: true, retryable: false, errorCode: 'EMAIL_TEMPLATE_RENDER_FAILED' },
+      });
+      expect(fixture.rate).not.toHaveBeenCalled();
+
+      const valid = new StaticTemplateProcessor('Subject', '<p>{{item}}</p>', 'Body');
+      const process = vi.spyOn(valid, 'process');
+      await expect(fixture.service.sendEmail({ ...params, templateProcessor: valid })).resolves.toMatchObject({
+        success: false, metadata: { errorCode: 'RATE_LIMITED' },
+      });
+      expect(process).toHaveBeenCalledTimes(1);
+      expect(process.mock.invocationCallOrder[0]).toBeLessThan(fixture.rate.mock.invocationCallOrder[0]);
+
+      await expect(fixture.queue.enqueue(tenantId, { ...params, templateProcessor: valid }))
+        .rejects.toThrow('Delayed email requires rendered content');
+      expect(fixture.redis.set).not.toHaveBeenCalled();
+      expect(fixture.provider).not.toHaveBeenCalled();
+    });
+
+    it('preserves static template syntax literally when data is omitted', async () => {
+      await seedTenantGraph();
+      const fixture = await readyQueue();
+      const compile = vi.spyOn(Handlebars, 'compile');
+      expect(await fixture.service.sendEmail({
+        mailClass: 'general', tenantId, to: 'contact@example.com',
+        templateProcessor: new StaticTemplateProcessor(literal, literal, literal),
+      })).toMatchObject({ success: true, queued: true });
+      await expectRoundTrip(fixture, { subject: literal, html: literal, text: literal });
+      expect(compile).not.toHaveBeenCalled();
+    });
   });
 
   async function seedTenantGraph() {

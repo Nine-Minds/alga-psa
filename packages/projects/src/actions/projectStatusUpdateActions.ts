@@ -1,6 +1,6 @@
 'use server';
 
-import Handlebars from 'handlebars';
+import { renderEmailTemplateFields } from '@alga-psa/email/renderEmailTemplate';
 import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
@@ -485,11 +485,9 @@ export const sendProjectStatusUpdate = withAuth(
     };
 
     try {
-      // Subject and plain text are not HTML — disable Handlebars' escape so a
-      // project name with an apostrophe does not render as `&#x27;`.
-      const subject = Handlebars.compile(template.subject, { noEscape: true })(context);
-      const html = Handlebars.compile(template.html_content)(context);
-      const text = Handlebars.compile(template.text_content, { noEscape: true })(context);
+      const { subject, html, text } = renderEmailTemplateFields({
+        subject: template.subject, html: template.html_content, text: template.text_content,
+      }, context, TEMPLATE_NAME);
 
       const result = await TenantEmailService.getInstance(tenant).sendEmail({
         tenantId: tenant,

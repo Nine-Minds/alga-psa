@@ -55,10 +55,11 @@ describe('project status update tenant-scoped query contract', () => {
     expect(source).toContain("'projects:errors.statusUpdate.templateMissing'");
   });
 
-  it('renders subject and text without HTML escaping', () => {
-    expect(source).toContain("Handlebars.compile(template.subject, { noEscape: true })(context)");
-    expect(source).toContain("Handlebars.compile(template.text_content, { noEscape: true })(context)");
-    expect(source).toContain('Handlebars.compile(template.html_content)(context)');
+  it('renders subject, HTML, and text through the shared template field renderer', () => {
+    expect(source).toContain("import { renderEmailTemplateFields } from '@alga-psa/email/renderEmailTemplate'");
+    expect(source).toContain('renderEmailTemplateFields({');
+    expect(source).toContain('subject: template.subject, html: template.html_content, text: template.text_content,');
+    expect(source).not.toContain('Handlebars.compile(');
   });
 
   it('returns typed action errors instead of throwing at the boundary', () => {

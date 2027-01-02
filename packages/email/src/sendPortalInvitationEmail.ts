@@ -1,5 +1,4 @@
-'use server'
-
+import { EMAIL_TEMPLATE_RENDER_FAILED } from './renderEmailTemplate';
 import { getSystemEmailService, TenantEmailService } from './index';
 import { LanguageAwareTemplateProcessor } from './templateProcessors';
 import { getConnection, runWithTenant } from '@alga-psa/db';
@@ -85,35 +84,28 @@ export async function sendPortalInvitationEmail({
         clientLocationPhone: resolvedSupportPhone
       };
 
-      const tenantEmailService = TenantEmailService.getInstance(tenant);
-      // `expirationTime` is written in the language of the row the lookup picks
-      // (tenant locale -> tenant en -> system locale -> system en), not in the
-      // recipient's resolved locale: a tenant with an English-only copy of
-      // 'portal-invitation' sends an English body, and that body must say
-      // "14 days", not "14 Tagen". One processor instance serves both providers,
-      // so a system-provider retry renders the same row in the same language.
+      // Derive validity wording from the database row selected by locale lookup.
+      const processor = new LanguageAwareTemplateProcessor(knex, 'portal-invitation', (language) => ({
+        expirationTime: formatValidityDuration(language, validityDays),
+      }));
+      const renderedTemplate = await processor.process({ tenantId: tenant, locale: recipientLocale, templateData });
       const emailParams = {
         mailClass: 'account' as const,
         to: email,
-        templateProcessor: new LanguageAwareTemplateProcessor(knex, 'portal-invitation', (templateLanguage) => {
-          logger.info('[SendPortalInvitationEmail] Selected template language:', {
-            templateLanguage,
-            recipientLocale
-          });
-          return { expirationTime: formatValidityDuration(templateLanguage, validityDays) };
-        }),
-        templateData,
+        renderedTemplate,
         locale: recipientLocale,
         fromName,
-        replyTo: supportEmail // MSP support email as reply-to
+        replyTo: supportEmail,
       };
 
+      const tenantEmailService = TenantEmailService.getInstance(tenant);
       let result = await tenantEmailService.sendEmail({
         ...emailParams,
         tenantId: tenant
       });
 
-      if (!result.success) {
+      if (!result.success && result.metadata?.errorCode !== EMAIL_TEMPLATE_RENDER_FAILED &&
+          result.metadata?.errorCode !== 'TENANT_SUSPENDED') {
         logger.warn('[SendPortalInvitationEmail] Tenant email provider failed, falling back to system provider', {
           tenant,
           error: result.error || 'unknown_error'

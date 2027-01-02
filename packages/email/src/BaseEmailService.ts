@@ -15,10 +15,10 @@ import {
   buildOutboundEmailQueuedPayload,
   buildOutboundEmailSentPayload,
 } from '@alga-psa/shared/workflow/streams/domainEventBuilders/emailLifecycleEventBuilders';
+import { EmailTemplateRenderError } from './renderEmailTemplate';
 import { sameMessageId } from './onWireMessageId';
 import { addGradientFallback } from './branding/gradientFallback';
 import { embedBrandLogo } from './inlineBrandLogo';
-import { SupportedLocale } from './lib/localeConfig';
 import type { Knex } from 'knex';
 import type { OutboundMailClass, TenantEmailSettings } from '@alga-psa/types';
 
@@ -62,7 +62,7 @@ export interface ITemplateProcessor {
 export interface TemplateProcessorOptions {
   templateData?: Record<string, any>;
   tenantId?: string;
-  locale?: SupportedLocale;
+  locale?: string;
 }
 
 export interface EmailTemplateContent {
@@ -90,6 +90,8 @@ export interface BaseEmailParams {
   replyTo?: string | EmailAddress;
   templateProcessor?: ITemplateProcessor;
   templateData?: Record<string, any>;
+  /** Finished template fields. These survive delayed queue serialization unchanged. */
+  renderedTemplate?: EmailTemplateContent;
   headers?: Record<string, string>;
   providerId?: string;
   userId?: string;  // For per-user rate limiting (optional)
@@ -670,6 +672,14 @@ export abstract class BaseEmailService {
     this.initialized = true;
   }
 
+  protected async renderTemplate(params: BaseEmailParams): Promise<EmailTemplateContent | undefined> {
+    return params.renderedTemplate ?? params.templateProcessor?.process({
+      templateData: params.templateData,
+      tenantId: params.tenantId,
+      locale: params.locale,
+    });
+  }
+
   /**
    * Send an email with optional template processing
    */
@@ -713,16 +723,9 @@ export abstract class BaseEmailService {
       let html: string;
       let text: string | undefined;
 
-      // Process template if processor is provided
-      if (params.templateProcessor) {
-        const templateContent = await params.templateProcessor.process({
-          templateData: params.templateData,
-          tenantId: params.tenantId,
-          locale: params.locale
-        });
-        subject = templateContent.subject;
-        html = templateContent.html;
-        text = templateContent.text;
+      const renderedTemplate = await this.renderTemplate(params);
+      if (renderedTemplate) {
+        ({ subject, html, text } = renderedTemplate);
       } else {
         // Expect subject, html, and text to be provided directly
         subject = params.subject || 'No Subject';
@@ -950,6 +953,14 @@ export abstract class BaseEmailService {
         metadata: result.metadata
       };
     } catch (error) {
+      if (error instanceof EmailTemplateRenderError) {
+        return {
+          success: false,
+          error: error.message,
+          metadata: { definitelyNotSent: true, retryable: false, errorCode: error.code },
+        };
+      }
+
       // Best-effort: log provider failure if we made it to message construction.
       if (emailMessage) {
         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -1190,25 +1201,5 @@ export abstract class BaseEmailService {
   ): ProviderEmailAddress[] {
     const addressArray = Array.isArray(addresses) ? addresses : [addresses];
     return addressArray.map(addr => this.convertToProviderAddress(addr));
-  }
-
-  /**
-   * Replace template variables with actual values
-   * Utility method for simple template processing
-   */
-  protected replaceTemplateVariables(
-    template: string,
-    data: Record<string, any>
-  ): string {
-    return template.replace(/\{\{(\w+(?:\.\w+)*)\}\}/g, (match, key) => {
-      const keys = key.split('.');
-      let value: any = data;
-      
-      for (const k of keys) {
-        value = value?.[k];
-      }
-      
-      return value !== undefined ? String(value) : match;
-    });
   }
 }

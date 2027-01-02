@@ -54,6 +54,28 @@ describe('SystemEmailService tenant appointment fallback', () => {
     expect(systemSend).not.toHaveBeenCalled();
   });
 
+  it('stops before system delivery when a stored verification template is malformed', async () => {
+    const fetchTemplate = vi.spyOn(service as any, 'fetchTemplate').mockResolvedValue({
+      subject: 'Verify your email',
+      html: '{{#if clientName}}broken',
+      text: 'Verify your email',
+    });
+    try {
+      await expect(service.sendEmailVerification({
+        email: 'recipient@example.invalid',
+        verificationUrl: 'https://example.invalid/verify',
+        clientName: 'Example & Co',
+      }, { locale: 'en' })).resolves.toEqual({
+        success: false,
+        error: 'Cannot render email-verification html',
+        metadata: { definitelyNotSent: true, retryable: false, errorCode: 'EMAIL_TEMPLATE_RENDER_FAILED' },
+      });
+      expect(systemSend).not.toHaveBeenCalled();
+    } finally {
+      fetchTemplate.mockRestore();
+    }
+  });
+
   it('returns provider failures without re-sending through the system provider', async () => {
     const failure = { success: false, error: 'provider rejected message' };
     tenant.send.mockResolvedValue(failure);

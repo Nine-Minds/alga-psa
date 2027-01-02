@@ -147,15 +147,11 @@ const params = {
   tenant: TENANT,
 };
 
-/** Render what a provider was handed, the way BaseEmailService would. */
+/** Read the finished content passed to the email service. */
 async function renderedBy(sendMock: typeof tenantSendMock) {
   const call = sendMock.mock.calls[0]?.[0];
   expect(call, 'expected the provider to be called').toBeTruthy();
-  return call.templateProcessor.process({
-    templateData: call.templateData,
-    tenantId: call.tenantId,
-    locale: call.locale,
-  });
+  return call.renderedTemplate;
 }
 
 /**
@@ -201,6 +197,17 @@ describe('sendTeamInvitationEmail validity wording', () => {
     await sendTeamInvitationEmail({ ...params, validityDays });
 
     expect(await expirationTimeOf()).toBe(expected);
+  });
+
+  it('preserves a render failure without falling back to the system provider', async () => {
+    tenantSendMock.mockResolvedValue({
+      success: false,
+      error: 'Cannot render team-invitation html',
+      metadata: { errorCode: 'EMAIL_TEMPLATE_RENDER_FAILED' },
+    });
+
+    await expect(sendTeamInvitationEmail(params)).rejects.toThrow('Cannot render team-invitation html');
+    expect(systemSendMock).not.toHaveBeenCalled();
   });
 
   it('never promises an expiry that already passed when handed a nonsense validity', async () => {

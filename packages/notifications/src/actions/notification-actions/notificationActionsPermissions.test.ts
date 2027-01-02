@@ -54,18 +54,13 @@ vi.mock('../../notifications/email', () => ({
   getEmailNotificationService: () => service,
 }));
 
-vi.mock('@alga-psa/email', () => ({
+vi.mock('@alga-psa/email', async () => ({
   TenantEmailService: {
     validateEmailSettings: async () => ({ valid: true }),
     getInstance: () => ({ sendEmail: sendEmailMock }),
   },
-  StaticTemplateProcessor: class {
-    constructor(
-      readonly subject: string,
-      readonly html: string,
-      readonly text: string,
-    ) {}
-  },
+  StaticTemplateProcessor: (await import('../../../../email/src/templateProcessors')).StaticTemplateProcessor,
+  EmailTemplateRenderError: (await import('../../../../email/src/renderEmailTemplate')).EmailTemplateRenderError,
 }));
 
 const tenantsTouched = () => tenantDbMock.mock.calls.map((call) => call[1]);
@@ -192,19 +187,21 @@ describe('notification settings and template actions require settings permission
     const result = await actions.sendTestEmailAction(1, 'tenant', {
       subject: 'Ticket {{ticket.title}}',
       html_content: '{{#if ticket.timeEntries}}<table>{{#each ticket.timeEntries}}<tr><td>{{date}}</td><td>{{this.worked}}</td></tr>{{/each}}</table>{{/if}}',
-      text_content: '{{#each ticket.timeEntries}}{{this.date}} {{worked}} {{ticket.title}}{{/each}}; {{specialMessage}}',
+      text_content: '{{#each ticket.timeEntries}}{{this.date}} {{worked}} {{@root.ticket.title}}{{/each}}; {{specialMessage}}',
     });
 
     expect(result).toEqual({ success: true, sentTo: 'agent@example.com' });
     expect(sendEmailMock).toHaveBeenCalledTimes(1);
     const sent = sendEmailMock.mock.calls[0][0];
-    expect(sent).toMatchObject({ tenantId: SESSION_TENANT, to: 'agent@example.com' });
-    expect(sent.templateProcessor.subject).toBe(`[TEST] Ticket ${sample['ticket.title']}`);
-    expect(sent.templateProcessor.html).toBe(
+    expect(sent).toMatchObject({ tenantId: SESSION_TENANT, to: 'agent@example.com', rateLimitBehavior: 'fail' });
+    expect(sent).not.toHaveProperty('templateData');
+    const rendered = await sent.templateProcessor.process(sent);
+    expect(rendered.subject).toBe(`[TEST] Ticket ${sample['ticket.title']}`);
+    expect(rendered.html).toBe(
       `<table><tr><td>${sample['ticket.timeEntries[].date']}</td><td>${sample['ticket.timeEntries[].worked']}</td></tr></table>`,
     );
-    expect(sent.templateProcessor.text).toBe(
-      `${sample['ticket.timeEntries[].date']} ${sample['ticket.timeEntries[].worked']} ${sample['ticket.title']}; Special Message`,
+    expect(rendered.text).toBe(
+      `${sample['ticket.timeEntries[].date']} ${sample['ticket.timeEntries[].worked']} ${sample['ticket.title']}; `,
     );
     expect(new Set(tenantsTouched())).toEqual(new Set([SESSION_TENANT]));
   });

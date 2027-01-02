@@ -1,5 +1,4 @@
-'use server'
-
+import { EMAIL_TEMPLATE_RENDER_FAILED } from './renderEmailTemplate';
 import { getSystemEmailService, TenantEmailService } from './index';
 import { DatabaseTemplateProcessor } from './templateProcessors';
 import { getConnection, runWithTenant } from '@alga-psa/db';
@@ -25,7 +24,7 @@ export async function sendPasswordResetEmail({
   supportEmail,
   clientName
 }: SendPasswordResetEmailParams): Promise<boolean> {
-  logger.info('[sendPasswordResetEmail] Starting email send', { email, tenant });
+  logger.info('[sendPasswordResetEmail] Starting email send', { tenant });
 
   try {
     return await runWithTenant(tenant, async () => {
@@ -43,7 +42,6 @@ export async function sendPasswordResetEmail({
 
       logger.info('[sendPasswordResetEmail] Resolved locale for password reset email:', {
         locale: recipientLocale,
-        email,
         userId: recipientInfo.userId,
         userType: recipientInfo.userType
       });
@@ -59,15 +57,19 @@ export async function sendPasswordResetEmail({
         currentYear: new Date().getFullYear()
       };
 
-      // Create database template processor to get the template from tenant DB
+      // Resolve the finished fields before the tenant service can queue the message.
       logger.info('[sendPasswordResetEmail] Creating template processor for password-reset template');
       const templateProcessor = new DatabaseTemplateProcessor(knex, 'password-reset');
+      const renderedTemplate = await templateProcessor.process({
+        templateData,
+        tenantId: tenant,
+        locale: recipientLocale,
+      });
 
       const emailParams = {
         mailClass: 'account' as const,
         to: email,
-        templateProcessor,
-        templateData,
+        renderedTemplate,
         locale: recipientLocale, // Pass resolved locale
         tenantId: tenant,
         userId: recipientInfo.userId,
@@ -97,6 +99,10 @@ export async function sendPasswordResetEmail({
         providerType: tenantResult.providerType ?? null,
         error: tenantResult.error || 'unknown_error'
       });
+
+      if (tenantResult.metadata?.errorCode === EMAIL_TEMPLATE_RENDER_FAILED) {
+        throw new Error(tenantResult.error);
+      }
 
       // The tenant service may already have attempted the system provider (e.g.
       // Enterprise fallback when no tenant provider is enabled). Retrying it

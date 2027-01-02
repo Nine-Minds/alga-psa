@@ -4,6 +4,9 @@
  * lookup with tenant/system + locale fallback.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BaseEmailService } from '../BaseEmailService';
+import * as tenantProcessors from '../tenant/templateProcessors';
+import { renderEmailTemplate } from '../renderEmailTemplate';
 
 const { warnMock } = vi.hoisted(() => ({ warnMock: vi.fn() }));
 vi.mock('@alga-psa/core/logger', () => ({
@@ -29,29 +32,6 @@ describe('StaticTemplateProcessor', () => {
     // A subject line / plain text must never gain &amp; or &lt;
     expect(result.subject).toBe(`Re: ${name}`);
     expect(result.text).toBe(name);
-  });
-
-  it('falls back to the legacy replace and logs when a template is malformed, for that piece only', async () => {
-    const processor = new StaticTemplateProcessor(
-      'Hi {{name}}',
-      '{{#if name}}<p>{{name}}</p>', // unclosed block: Handlebars cannot compile it
-      'Hi {{name}}'
-    );
-
-    const result = await processor.process({
-      tenantId: 'tenant-1',
-      templateData: { name: 'A & B' },
-    });
-
-    // html degraded to the legacy (unescaped) regex replace, never threw
-    expect(result.html).toBe('{{#if name}}<p>A & B</p>');
-    // subject/text still render through Handlebars
-    expect(result.subject).toBe('Hi A & B');
-    expect(warnMock).toHaveBeenCalledTimes(1);
-    expect(warnMock).toHaveBeenCalledWith(
-      expect.stringContaining('fall'),
-      expect.objectContaining({ field: 'html', tenantId: 'tenant-1', templateId: 'static' })
-    );
   });
 
   it('renders the escaped email fixture (acceptance snapshot)', async () => {
@@ -94,7 +74,7 @@ describe('StaticTemplateProcessor', () => {
     });
   });
 
-  it('flattens nested objects into dotted placeholder keys', async () => {
+  it('renders nested objects through dotted paths', async () => {
     const processor = new StaticTemplateProcessor(
       '{{ticket.priority}} ticket from {{user.profile.firstName}}',
       '<p>{{ticket.id}}</p>'
@@ -320,5 +300,111 @@ describe('DatabaseTemplateProcessor', () => {
     await expect(processor.process({ tenantId: 't1', locale: 'de' })).rejects.toThrow(
       "Template 'missing-template' not found"
     );
+  });
+});
+
+describe.each([
+  { scope: 'root', Database: DatabaseTemplateProcessor, Static: StaticTemplateProcessor, Custom: CustomTemplateProcessor },
+  { scope: 'tenant', Database: tenantProcessors.DatabaseTemplateProcessor, Static: tenantProcessors.StaticTemplateProcessor, Custom: tenantProcessors.CustomTemplateProcessor },
+])('$scope Handlebars processors', ({ Database, Static, Custom }) => {
+  const tenantId = 't1';
+  const templateName = 'email-verification';
+  const row = {
+    __table: 'tenant_email_templates',
+    tenant: tenantId,
+    name: templateName,
+    language_code: 'en',
+    subject: '{{user.name}} {{missing}}',
+    html_content: '<p>{{user.name}} {{missing}} {{{raw}}}</p>',
+    text_content: '{{user.name}} {{missing}} {{{raw}}}',
+  };
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it('renders nested data, missing keys and raw HTML in every processor', async () => {
+    const { knex } = createFakeKnex([row]);
+    const data = { user: { name: '<tag "X"> & Co' }, raw: '<b>prepared</b>' };
+    const input = { tenantId, templateData: data };
+    const expected = {
+      subject: '<tag "X"> & Co ',
+      html: '<p>&lt;tag &quot;X&quot;&gt; &amp; Co  <b>prepared</b></p>',
+      text: '<tag "X"> & Co  <b>prepared</b>',
+    };
+    for (const processor of [
+      new Database(knex, templateName),
+      new Static(row.subject, row.html_content, row.text_content),
+      new Custom(async () => ({ subject: row.subject, html: row.html_content, text: row.text_content })),
+    ]) {
+      await expect(processor.process(input)).resolves.toEqual(expected);
+    }
+  });
+
+  it('renders a database row with empty data and passes already rendered static content through', async () => {
+    const { knex } = createFakeKnex([row]);
+    await expect(new Database(knex, templateName).process({ tenantId })).resolves.toEqual({
+      subject: ' ', html: '<p>  </p>', text: '  ',
+    });
+    await expect(new Static('{{name}}', '<p>{{name}}</p>', '{{name}}').process({ tenantId })).resolves.toEqual({
+      subject: '{{name}}', html: '<p>{{name}}</p>', text: '{{name}}',
+    });
+  });
+
+  it.each([
+    ['subject', 'subject'],
+    ['html', 'html_content'],
+    ['text', 'text_content'],
+  ] as const)('returns a safe failure and never sends a malformed %s', async (field, column) => {
+    const secret = 'https://example.invalid/sensitive-link';
+    const { knex } = createFakeKnex([{ ...row, [column]: `{{#if user}}${secret}` }]);
+    const sendEmail = vi.fn();
+    class TestEmailService extends BaseEmailService {
+      protected async getEmailProvider() { return null; }
+      protected getFromAddress() { return 'sender@example.invalid'; }
+      protected getServiceName() { return 'TestEmailService'; }
+    }
+    const result = await new TestEmailService().sendEmail({
+      to: 'recipient@example.invalid',
+      mailClass: 'account',
+      tenantId,
+      templateData: { user: { name: secret } },
+      templateProcessor: new Database(knex, templateName),
+      resolvedEmailProvider: { providerId: 'test', providerType: 'smtp', sendEmail } as never,
+    });
+    expect(result).toEqual({
+      success: false,
+      error: `Cannot render email-verification ${field}`,
+      metadata: { definitelyNotSent: true, retryable: false, errorCode: 'EMAIL_TEMPLATE_RENDER_FAILED' },
+    });
+    expect(warnMock).toHaveBeenCalledExactlyOnceWith('Email template rendering failed', {
+      templateName, field, line: 1,
+    });
+    expect(JSON.stringify(warnMock.mock.calls)).not.toContain(secret);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+});
+
+it('keeps tenant-specific locale normalization and missing-template context', async () => {
+  const { knex } = createFakeKnex([{
+    __table: 'tenant_email_templates',
+    tenant: 't1',
+    name: 'welcome',
+    language_code: 'fr',
+    subject: 'Bonjour',
+    html_content: '<p>Bonjour</p>',
+    text_content: 'Bonjour',
+  }]);
+  await expect(new tenantProcessors.DatabaseTemplateProcessor(knex, 'welcome')
+    .process({ tenantId: 't1', locale: 'FR' })).resolves.toMatchObject({ subject: 'Bonjour' });
+  await expect(new tenantProcessors.DatabaseTemplateProcessor(knex, 'missing')
+    .process({ tenantId: 't1' })).rejects.toThrow("Template 'missing' not found for tenant t1");
+});
+
+it('sanitizes invocation failures as well as parse errors', () => {
+  warnMock.mockClear();
+  expect(() => renderEmailTemplate('{{broken value}}', { value: 'private' }, {
+    templateName: 'invocation', field: 'text',
+  })).toThrow('Cannot render invocation text');
+  expect(warnMock).toHaveBeenCalledExactlyOnceWith('Email template rendering failed', {
+    templateName: 'invocation', field: 'text', line: undefined,
   });
 });

@@ -542,7 +542,11 @@ export const sendTestEmailAction = withAuth(async (
     }
 
     // 2. Validate that email settings are configured
-    const { TenantEmailService: TenantEmailSvc } = await import('@alga-psa/email');
+    const {
+      TenantEmailService: TenantEmailSvc,
+      StaticTemplateProcessor,
+      EmailTemplateRenderError,
+    } = await import('@alga-psa/email');
     const validation = await TenantEmailSvc.validateEmailSettings(tenant);
     if (!validation.valid) {
       return { success: false, error: validation.error || 'Email settings are not configured.' };
@@ -561,30 +565,36 @@ export const sendTestEmailAction = withAuth(async (
     const htmlContent = overrideContent?.html_content ?? template.html_content;
     const textContent = overrideContent?.text_content ?? template.text_content;
 
-    // 5. Get sample data and substitute variables
-    const { getSampleDataForPreview, previewConditionPredicate, replaceTemplateSampleVariables } = await import('../../lib/templateSampleData');
-    const sampleData = getSampleDataForPreview(template.name, `${htmlContent}\n${textContent ?? ''}`, subject);
-    // Only blocks this row can fill, and never a flag the row sets to false.
-    const hasSampleData = previewConditionPredicate(template.name, sampleData);
+    const { getNestedTemplateExampleData } = await import('../../lib/templateVariables/exampleData');
+    const templateData = getNestedTemplateExampleData(template.name);
+    // Render before the service checks rate limits. The renderer logs safe field context.
+    const sourceProcessor = new StaticTemplateProcessor(subject, htmlContent, textContent ?? undefined, template.name);
+    let rendered;
+    try {
+      rendered = await sourceProcessor.process({ templateData });
+    } catch (error) {
+      if (error instanceof EmailTemplateRenderError) return { success: false, error: error.message };
+      throw error;
+    }
 
-    const { StaticTemplateProcessor } = await import('@alga-psa/email');
-    const renderedSubject = `[TEST] ${replaceTemplateSampleVariables(subject, sampleData, hasSampleData)}`;
-    const renderedHtml = replaceTemplateSampleVariables(htmlContent, sampleData, hasSampleData);
-    const renderedText = replaceTemplateSampleVariables(textContent ?? '', sampleData, hasSampleData);
-
-    const templateProcessor = new StaticTemplateProcessor(renderedSubject, renderedHtml, renderedText);
-
-    // 6. Send the test email
+    // Send rendered fields without template data so they pass through unchanged.
+    const templateProcessor = new StaticTemplateProcessor(
+      `[TEST] ${rendered.subject}`, rendered.html, rendered.text, template.name, { preserveEmptyText: true },
+    );
     const service = TenantEmailSvc.getInstance(tenant);
     const result = await service.sendEmail({
       mailClass: 'general',
       to: userRecord.email,
       templateProcessor,
       tenantId: tenant,
+      rateLimitBehavior: 'fail',
     });
 
     if (!result.success) {
       return { success: false, error: result.error || 'Failed to send test email.' };
+    }
+    if (result.queued) {
+      return { success: false, error: 'Test email was queued. Delivery has not been confirmed.' };
     }
 
     return { success: true, sentTo: userRecord.email };

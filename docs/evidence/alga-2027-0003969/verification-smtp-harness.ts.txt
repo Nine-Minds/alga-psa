@@ -1,0 +1,111 @@
+import { randomUUID } from 'node:crypto';
+import { appendFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import type { Readable } from 'node:stream';
+import knex from 'knex';
+import { simpleParser } from 'mailparser';
+import { expect, it, vi } from 'vitest';
+import { DatabaseTemplateProcessor } from '../templateProcessors';
+import { TenantEmailService } from '../TenantEmailService';
+import { SMTPEmailProvider } from '../providers/SMTPEmailProvider';
+import { sendVerificationEmail } from '../sendVerificationEmail';
+
+const require = createRequire(import.meta.url);
+const { SMTPServer } = require('smtp-server');
+const { getTemplate } = require('../../../../server/migrations/utils/templates/email/auth/emailVerification.cjs');
+const runtime = vi.hoisted(() => ({ db: undefined as unknown }));
+vi.mock('@alga-psa/db', async (original) => ({
+  ...(await original<typeof import('@alga-psa/db')>()),
+  getConnection: async () => runtime.db,
+  createTenantKnex: async () => ({ knex: runtime.db }),
+  isTenantSuspended: async () => false,
+  runWithTenant: (_tenant: string, fn: () => unknown) => fn(),
+}));
+vi.mock('../emailLocaleResolver', () => ({
+  getUserInfoForEmail: async () => null,
+  resolveEmailLocale: async () => 'en',
+}));
+vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn() }));
+vi.mock('@alga-psa/core/logger', () => ({
+  default: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}));
+
+it('captures the real verification sender and omitted-client service send over SMTP', async () => {
+  const database = process.env.HANDLEBARS_DB_NAME;
+  const evidencePath = process.env.HANDLEBARS_EVIDENCE_PATH;
+  if (!database?.startsWith('test_handlebars_smtp_') || !evidencePath) {
+    throw new Error('Provide a disposable test_handlebars_smtp_ database and an evidence output path.');
+  }
+  const db = knex({
+    client: 'pg',
+    connection: {
+      host: '127.0.0.1',
+      port: Number(process.env.HANDLEBARS_DB_PORT ?? '5432'),
+      user: 'postgres',
+      password: process.env.HANDLEBARS_DB_PASSWORD,
+      database,
+    },
+  });
+  runtime.db = db;
+  const tenantId = randomUUID();
+  const inbox: Awaited<ReturnType<typeof simpleParser>>[] = [];
+  const smtp = new SMTPServer({
+    disabledCommands: ['AUTH', 'STARTTLS'],
+    onData(stream: Readable, _session: unknown, done: (error?: Error) => void) {
+      simpleParser(stream).then((mail) => { inbox.push(mail); done(); }, done);
+    },
+  });
+  const from = 'verification@example.invalid';
+  const email = 'recipient@example.invalid';
+  const subjectPrefix = 'Verify your email';
+  const intro = 'Welcome! Please verify your email address to activate your account';
+  const provider = new SMTPEmailProvider('verification-smtp-capture');
+  const service = TenantEmailService.getInstance(tenantId);
+  try {
+    await db.raw('create table if not exists tenants (tenant uuid primary key, client_name text, name text)');
+    await db.raw('create table if not exists clients (tenant uuid, client_name text)');
+    await db.raw('alter table clients add column if not exists client_id uuid');
+    await db.raw('create table if not exists tenant_companies (tenant uuid, client_id uuid, is_default boolean, deleted_at timestamptz)');
+    await db.raw('create table if not exists tenant_email_templates (tenant uuid, name text, language_code text, subject text, html_content text, text_content text)');
+    await db.raw('create table if not exists system_email_templates (name text, language_code text, subject text, html_content text, text_content text, primary key (name, language_code))');
+    const canonical = getTemplate().translations.find(({ language }: { language: string }) => language === 'en');
+    await db('tenants').insert({ tenant: tenantId, client_name: 'Example MSP', name: 'Fixture' });
+    await db('clients').insert({ tenant: tenantId, client_name: 'Example & Co' });
+    await db('system_email_templates').insert({
+      name: 'email-verification', language_code: 'en', subject: canonical.subject,
+      html_content: canonical.htmlContent, text_content: canonical.textContent,
+    }).onConflict(['name', 'language_code']).ignore();
+    const processor = new DatabaseTemplateProcessor(db, 'email-verification');
+    expect(await processor.resolveTemplate({ tenantId, locale: 'en' })).toEqual({
+      subject: canonical.subject, html: canonical.htmlContent, text: canonical.textContent, language: 'en',
+    });
+    await new Promise<void>((resolve) => smtp.listen(0, '127.0.0.1', resolve));
+    await provider.initialize({ host: '127.0.0.1', port: smtp.server.address().port, from, secure: false });
+    vi.spyOn(service as any, 'refreshProviderState').mockResolvedValue({ emailProvider: provider, fromAddress: from });
+    vi.spyOn(service as any, 'checkRateLimits').mockResolvedValue({ allowed: true });
+    vi.spyOn(service as any, 'logEmailSendResult').mockResolvedValue(undefined);
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://example.invalid');
+    expect(await sendVerificationEmail({ tenant: tenantId, email, token: 'synthetic', registrationId: 'synthetic' })).toBe(true);
+    const result = await TenantEmailService.sendEmail({
+      tenantId, mailClass: 'account', to: email, locale: 'en', templateProcessor: processor,
+      templateData: { email, tenantClientName: 'Example MSP', currentYear: 2027, verificationUrl: 'https://example.invalid/verify' },
+    });
+    expect(result.success, result.error).toBe(true);
+    expect(inbox).toHaveLength(2);
+    for (const [index, mail] of inbox.entries()) {
+      const named = index === 0;
+      const htmlIntro = intro + (named ? ' for <strong>Example &amp; Co</strong>.' : '.');
+      const textIntro = intro + (named ? ' for Example & Co.' : '.');
+      expect(mail.subject).toBe(subjectPrefix + (named ? ' for Example & Co' : ''));
+      expect(mail.html).toContain(htmlIntro);
+      expect(mail.text).toContain(textIntro);
+      expect([mail.subject, mail.html, mail.text].join('')).not.toContain('{{');
+      appendFileSync(evidencePath, JSON.stringify({ subject: mail.subject, htmlIntro, textIntro, templateTags: false }) + "\n");
+    }
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    await new Promise<void>((resolve) => smtp.close(resolve));
+    await db.destroy();
+  }
+}, 30000);

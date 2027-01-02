@@ -237,6 +237,10 @@ export class DelayedEmailQueue {
       return;
     }
 
+    if (params.templateProcessor || params.templateData) {
+      throw new Error('Delayed email requires rendered content');
+    }
+
     const id = this.generateId();
     const now = Date.now();
     const delay = this.calculateDelayInternal(retryCount);
@@ -499,6 +503,11 @@ export class DelayedEmailQueue {
         }
 
         try {
+          // Older entries may contain a processor stripped of its methods by JSON.
+          if (entry.params.templateProcessor || entry.params.templateData) {
+            throw new Error('Delayed email contains an unfinished template');
+          }
+
           // We successfully claimed this item, now process it
           logger.info('[DelayedEmailQueue] Processing queued email', {
             id: entry.id,

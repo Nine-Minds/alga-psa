@@ -284,7 +284,6 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
       contact_name: contact.full_name ?? '',
       company_name: subject.client_name ?? '',
       expires_at: expiresAt.toISOString(),
-      ...(await languageData(locale ?? 'en')),
     };
 
     if (!contact.email) {
@@ -305,6 +304,7 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
         isProject ? 'SURVEY_PROJECT_CLOSED' : SURVEY_EMAIL_TEMPLATE_CODE,
         languageData,
       );
+      const renderedTemplate = await processor.process({ tenantId: params.tenantId, locale, templateData });
       const emailService = TenantEmailService.getInstance(params.tenantId);
 
       // TODO: Queue invitation delivery through Temporal survey workflow once available.
@@ -313,8 +313,7 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
         ...(!isProject && subject.board_id ? { boardId: subject.board_id } : {}),
         to: contact.email,
         tenantId: params.tenantId,
-        templateProcessor: processor,
-        templateData,
+        renderedTemplate,
         locale,
         // RFC 3834: survey invitations are auto-generated; suppress recipient auto-replies.
         headers: { ...AUTO_GENERATED_MAIL_HEADERS },
@@ -451,7 +450,9 @@ async function loadSubject(
       't.contact_name_id',
       ...(!isProject ? ['t.board_id'] : []),
       't.assigned_to',
-      isProject ? knex.raw('NULL as closed_at') : 't.closed_at',
+      isProject
+        ? knex.raw('t.completion_timestamps[cardinality(t.completion_timestamps)] as closed_at')
+        : 't.closed_at',
       'c.client_name',
       'u.first_name as technician_first_name',
       'u.last_name as technician_last_name'

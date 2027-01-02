@@ -348,6 +348,54 @@ describe('DelayedEmailQueue', () => {
       expect(tenantsSent.has('tenant-1')).toBe(true);
       expect(tenantsSent.has('tenant-2')).toBe(true);
     });
+
+    it('rejects enqueueing emails with an unevaluated template processor or template data', async () => {
+      const queue = DelayedEmailQueue.getInstance({ checkIntervalMs: 100000 });
+      await queue.initialize(async () => mockRedis, mockSendCallback);
+
+      await expect(queue.enqueue('tenant-1', {
+        mailClass: 'general',
+        to: 'test@example.com',
+        templateProcessor: { process: async () => ({ subject: 'S', html: '<p>H</p>', text: 'T' }) },
+      })).rejects.toThrow('Delayed email requires rendered content');
+
+      await expect(queue.enqueue('tenant-1', {
+        mailClass: 'general',
+        to: 'test@example.com',
+        templateData: { name: 'Ada' },
+      })).rejects.toThrow('Delayed email requires rendered content');
+
+      expect(mockRedis._sortedSet.size).toBe(0);
+      expect(mockRedis._data.size).toBe(0);
+    });
+
+    it('drops stale Redis entries containing an unfinished template without calling the send callback', async () => {
+      const queue = DelayedEmailQueue.getInstance({ checkIntervalMs: 100000 });
+      await queue.initialize(async () => mockRedis, mockSendCallback);
+
+      for (const [id, extra] of [
+        ['stale-processor', { templateProcessor: {} }],
+        ['stale-data', { templateData: { name: 'Ada' } }],
+      ] as const) {
+        const entry = {
+          id,
+          params: { mailClass: 'general', to: 'test@example.com', ...extra },
+          tenantId: `tenant-${id}`,
+          retryCount: 0,
+          originalTimestamp: Date.now(),
+          queuedAt: Date.now(),
+        };
+        mockRedis._data.set(`alga-psa:email-ratelimit:data:${id}`, JSON.stringify(entry));
+        mockRedis._sortedSet.set(id, Date.now() - 1000);
+      }
+
+      const processed = await queue.processReady();
+      expect(processed).toBe(0);
+      expect(sentEmails).toHaveLength(0);
+      expect(mockSendCallback).not.toHaveBeenCalled();
+      expect(mockRedis._sortedSet.size).toBe(0);
+      expect(mockRedis._data.size).toBe(0);
+    });
   });
 
   describe('Retry Count Tracking', () => {

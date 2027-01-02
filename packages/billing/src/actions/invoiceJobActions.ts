@@ -11,6 +11,7 @@ import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
 import { formatCurrency, formatCurrencyFromMinorUnits, formatLocalizedCalendarDate, isValidEmail, enqueueImmediateJob } from '@alga-psa/core';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import Handlebars from 'handlebars';
+import { renderEmailTemplateFields } from '@alga-psa/email/renderEmailTemplate';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { isMspPrincipalUserType } from '@alga-psa/types';
@@ -1015,12 +1016,11 @@ export const sendInvoiceEmailAction = withAuth(async (
       const linkContext = { ...rawLinkContext };
       if (suppressPaymentLink) linkContext.paymentUrl = undefined;
 
-      const emailTemplate = await getInvoiceEmailTemplate(
-        knex,
-        tenant,
-        recipientLocale,
-        isPaidReceipt || rawLinkContext.paidReceiptAmountMinor !== undefined ? 'invoice-receipt-email' : 'invoice-email',
-      );
+      const templateName =
+        isPaidReceipt || rawLinkContext.paidReceiptAmountMinor !== undefined
+          ? 'invoice-receipt-email'
+          : 'invoice-email';
+      const emailTemplate = await getInvoiceEmailTemplate(knex, tenant, recipientLocale, templateName);
       const currentCollection = await verifyDelivery();
       if (currentCollection?.suppressPaymentLink ||
           (currentCollection?.delegation && !linkContext.durablePaymentLink && linkContext.paymentUrl !== currentCollection.delegation.hosted_url)) {
@@ -1056,11 +1056,11 @@ export const sendInvoiceEmailAction = withAuth(async (
         customMessage: customMessage || '',
       };
 
-      // Subject and plain-text are not HTML — disable Handlebars' HTML escape
-      // so characters like `"` in client/invoice names don't render as `&quot;`.
-      const subject = Handlebars.compile(emailTemplate.subject, { noEscape: true })(templateContext);
-      let renderedHtml = Handlebars.compile(emailTemplate.html_content)(templateContext);
-      let renderedText = Handlebars.compile(emailTemplate.text_content, { noEscape: true })(templateContext);
+      const rendered = renderEmailTemplateFields({
+        subject: emailTemplate.subject, html: emailTemplate.html_content, text: emailTemplate.text_content,
+      }, templateContext, templateName);
+      const { subject } = rendered;
+      let { html: renderedHtml, text: renderedText } = rendered;
       if (receiptAmounts && receiptAmounts.creditApplied > 0) {
         const { t } = await getServerTranslation(recipientLocale, 'msp/credits');
         const creditLine = t('expiration.creditsAppliedToInvoice', {

@@ -6,7 +6,7 @@
 import { createRequire } from 'node:module';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ html: '', subject: 'New Ticket' }));
+const state = vi.hoisted(() => ({ html: '', subject: 'New Ticket', text: '' }));
 const sendEmail = vi.fn();
 
 vi.mock('@alga-psa/db', () => {
@@ -15,7 +15,7 @@ vi.mock('@alga-psa/db', () => {
       get(_target, prop) {
         if (prop === 'then') {
           const rows: Record<string, unknown> = {
-            tenant_email_templates: { id: 't1', name: 'tpl', html_content: state.html, subject: state.subject },
+            tenant_email_templates: { id: 't1', name: 'tpl', html_content: state.html, subject: state.subject, text_content: state.text, language_code: 'en' },
           };
           return (resolve: (v: unknown) => unknown) => resolve(rows[table]);
         }
@@ -35,17 +35,18 @@ vi.mock('../../../lib/db/db', () => ({
     raw: () => 'raw',
   }),
 }));
-vi.mock('@alga-psa/email', () => ({
+vi.mock('@alga-psa/email', async () => ({
+  renderEmailTemplate: (await import('../../../../../packages/email/src/renderEmailTemplate')).renderEmailTemplate,
   TenantEmailService: { getInstance: () => ({ sendEmail }) },
-  StaticTemplateProcessor: class {
-    constructor(public subject: string, public html: string, public text: string) {}
-  },
+  StaticTemplateProcessor: (await import('../../../../../packages/email/src/templateProcessors')).StaticTemplateProcessor,
 }));
 vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({
   getUserInfoForEmail: async () => null,
   resolveEmailLocale: async () => 'en',
 }));
 
+import { DatabaseTemplateProcessor } from '../../../../../packages/email/src/templateProcessors';
+import { getConnection } from '../../../lib/db/db';
 import { sendEventEmail } from '../../../lib/notifications/sendEventEmail';
 
 const require = createRequire(import.meta.url);
@@ -142,5 +143,45 @@ describe('sendEventEmail rich-text normalisation', () => {
     expect(strip(a)).toEqual(strip(b));
     expect(a.templateProcessor.subject).toBe(b.templateProcessor.subject);
     expect(a.mailClass).toBe(b.mailClass);
+  });
+});
+
+describe('database and event rendering parity', () => {
+  const block = '{{#if show}}{{#each items}}{{this.name}} {{/each}}{{else}}empty {{/if}}';
+  const template = 'render-parity';
+  const base = { ...params(false), replyContext: undefined, template, mailClass: 'general' as const };
+
+  beforeEach(() => {
+    sendEmail.mockReset().mockResolvedValue({ success: true });
+    state.subject = block + '{{{raw}}}';
+    state.html = '<p>' + state.subject + '</p>';
+    state.text = block + 'prepared';
+  });
+
+  it.each([
+    { show: true, subject: '"A" & Co B', html: '&quot;A&quot; &amp; Co B' },
+    { show: false, subject: 'empty', html: 'empty' },
+  ])('renders the same message with condition $show', async ({ show, subject, html }) => {
+    const context = { show, items: [{ name: '"A" & Co' }, { name: 'B' }], raw: '<strong>prepared</strong>' };
+    const expected = {
+      subject: subject + ' <strong>prepared</strong>',
+      html: '<p>' + html + ' <strong>prepared</strong></p>',
+      text: subject + ' prepared',
+    };
+    const db = new DatabaseTemplateProcessor(await getConnection(base.tenantId), template);
+    await expect(db.process({ tenantId: base.tenantId, templateData: context })).resolves.toEqual(expected);
+
+    await sendEventEmail({ ...base, context });
+    expect(sendEmail).toHaveBeenCalledOnce();
+    const delivery = sendEmail.mock.calls[0][0];
+    expect(delivery.templateData).toBeUndefined();
+    await expect(delivery.templateProcessor.process({})).resolves.toEqual(expected);
+  });
+
+  it.each(['subject', 'html'] as const)('does not deliver a malformed event %s', async (field) => {
+    state[field] = '{{#if show}}invalid';
+    await expect(sendEventEmail({ ...base, context: { show: true } }))
+      .rejects.toThrow(`Cannot render ${template} ${field}`);
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 });

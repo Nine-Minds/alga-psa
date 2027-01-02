@@ -4,7 +4,8 @@ import { getSystemEmailService } from './system/SystemEmailService';
 import logger from '@alga-psa/core/logger';
 import { getConnection, tenantDb } from '@alga-psa/db';
 import { SupportedLocale, LOCALE_CONFIG } from './lib/localeConfig';
-import { replaceTemplateVariables as replaceVariables } from './lib/replaceTemplateVariables';
+import Handlebars from 'handlebars';
+import { renderEmailTemplateFields } from './renderEmailTemplate';
 import { resolveEmailLocale } from './emailLocaleResolver';
 
 const SYSTEM_EMAIL_TEMPLATE_LOOKUP_TENANT = '__system_email_template_lookup__';
@@ -117,19 +118,23 @@ async function fetchTemplate(
  * Generate HTML for tenant login links
  */
 function generateTenantLinksHtml(tenantLoginInfos: TenantLoginInfo[]): string {
-  return tenantLoginInfos.map((info) => `
+  return tenantLoginInfos.map((info) => {
+    const name = Handlebars.escapeExpression(info.tenantName);
+    const url = Handlebars.escapeExpression(info.loginUrl);
+    return `
     <tr>
       <td style="padding: 15px; border-bottom: 1px solid #e5e7eb;">
         <div style="font-size: 16px; font-weight: 600; color: #111827; margin-bottom: 5px;">
-          ${info.tenantName}
+          ${name}
         </div>
-        <a href="${info.loginUrl}"
+        <a href="${url}"
            style="display: inline-block; padding: 10px 20px; background-color: #4f46e5; color: white; text-decoration: none; border-radius: 6px; font-weight: 500; margin-top: 8px;">
-          Sign In to ${info.tenantName}
+          Sign In to ${name}
         </a>
       </td>
     </tr>
-  `).join('');
+    `;
+  }).join('');
 }
 
 /**
@@ -187,16 +192,13 @@ async function generateEmailContent(
       platformName,
       currentYear,
       tenantCount: tenantLoginInfos.length,
-      tenantLinksHtml,
+      // Existing stock rows use double braces for this prepared HTML.
+      tenantLinksHtml: new Handlebars.SafeString(tenantLinksHtml),
       tenantLinksText,
       isMultiple: tenantLoginInfos.length > 1
     };
 
-    return {
-      subject: replaceVariables(dbTemplate.subject, variables),
-      html: replaceVariables(dbTemplate.html, variables),
-      text: replaceVariables(dbTemplate.text, variables)
-    };
+    return renderEmailTemplateFields(dbTemplate, variables, templateName);
   }
 
   // Fallback to hardcoded English template (emergency only)
@@ -309,11 +311,7 @@ async function generateNoAccountEmailContent(
       currentYear
     };
 
-    return {
-      subject: replaceVariables(dbTemplate.subject, variables),
-      html: replaceVariables(dbTemplate.html, variables),
-      text: replaceVariables(dbTemplate.text, variables)
-    };
+    return renderEmailTemplateFields(dbTemplate, variables, 'no-account-found');
   }
 
   // Fallback to hardcoded English template (emergency only)

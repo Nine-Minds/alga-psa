@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
-import { replaceTemplateVariables } from '@alga-psa/email/lib/replaceTemplateVariables';
+import { renderEmailTemplate } from '@alga-psa/email/renderEmailTemplate';
 
 // Lives in server for the same Nx-graph reason as clientPortalTenantRecoveryEmail.test.ts.
 const require = createRequire(import.meta.url);
@@ -42,7 +42,7 @@ describe('msp-tenant-recovery template', () => {
         isMultiple,
       };
       for (const raw of [en.subject, en.htmlContent, en.textContent]) {
-        const out = replaceTemplateVariables(raw, vars);
+        const out = renderEmailTemplate(raw, vars);
         for (const literal of ['{{else}}', '{{#if', '{{/if}}']) expect(out).not.toContain(literal);
       }
     }

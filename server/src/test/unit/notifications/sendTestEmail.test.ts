@@ -1,141 +1,200 @@
-import { describe, it, expect } from 'vitest';
-import { replaceTemplateSampleVariables } from '@alga-psa/notifications/lib/templateSampleData';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import logger from '@alga-psa/core/logger';
+import { TenantEmailService } from '@alga-psa/email';
+import { DelayedEmailQueue } from '../../../../../packages/email/src/DelayedEmailQueue';
+import { sendTestEmailAction } from '@alga-psa/notifications/actions/notification-actions/notificationActions';
 
-/**
- * Unit tests for sendTestEmailAction concepts.
- *
- * The actual server action requires database, auth, and email service mocking,
- * making it suitable for integration testing. These unit tests verify the core
- * logic: variable replacement, subject prefixing, and template type validation.
- */
+const state = vi.hoisted(() => ({
+  rows: {} as Record<string, Record<string, unknown>>,
+  tables: [] as string[],
+  enqueue: vi.fn(),
+  deliver: vi.fn(),
+}));
 
-describe('sendTestEmail concepts', () => {
-  function replaceVars(content: string, data: Record<string, string>): string {
-    return replaceTemplateSampleVariables(content, data, (condition) => Object.hasOwn(data, condition));
-  }
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (action: (...args: unknown[]) => unknown) =>
+    (...args: unknown[]) => action({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+}));
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/db')>(),
+  createTenantKnex: async () => ({ knex: {} }),
+  getConnection: async () => ({}),
+  isTenantSuspended: async () => false,
+  withTransaction: (_knex: unknown, callback: (trx: object) => unknown) => callback({}),
+  tenantDb: (_trx: unknown, tenant: string) => ({
+    tenantJoin: vi.fn(),
+    table: (table: string) => {
+      expect(tenant).toBe('tenant-1');
+      state.tables.push(table);
+      const query = {
+        where: () => query,
+        whereNull: () => query,
+        select: () => query,
+        first: async () => state.rows[table],
+      };
+      return query;
+    },
+  }),
+}));
+vi.mock('@alga-psa/core/logger', () => ({
+  default: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}));
+vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn() }));
+vi.mock('../../../../../packages/email/src/inlineBrandLogo', () => ({
+  embedBrandLogo: async (html: string) => ({ html, attachments: [] }),
+}));
+vi.mock('@alga-psa/notifications/notifications/email', () => ({ getEmailNotificationService: vi.fn() }));
 
-  describe('variable replacement for test emails', () => {
-    it('should replace all known variables', () => {
-      const html = '<p>Hello {{userName}}, click <a href="{{resetLink}}">here</a></p>';
-      const data = { userName: 'John Doe', resetLink: 'https://example.com/reset' };
-      const result = replaceVars(html, data);
+const service = TenantEmailService.getInstance('tenant-1');
+const templateName = 'SURVEY_PROJECT_CLOSED';
+const recipient = 'editor@example.invalid';
+const fields = [
+  ['subject', 'subject'],
+  ['html_content', 'html'],
+  ['text_content', 'text'],
+] as const;
 
-      expect(result).toBe('<p>Hello John Doe, click <a href="https://example.com/reset">here</a></p>');
+describe('sendTestEmailAction', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.tables = [];
+    const stored = {
+      name: templateName,
+      subject: 'Saved {{project_name}}',
+      html_content: '<p>Saved</p>',
+      text_content: 'Saved',
+    };
+    state.rows = {
+      users: { email: recipient },
+      system_email_templates: { ...stored },
+      tenant_email_templates: { ...stored },
+    };
+    vi.spyOn(TenantEmailService, 'validateEmailSettings').mockResolvedValue({ valid: true });
+    vi.spyOn(DelayedEmailQueue, 'getInstance').mockReturnValue({
+      isReady: () => true,
+      enqueue: state.enqueue,
+    } as unknown as DelayedEmailQueue);
+    vi.spyOn(service as any, 'checkRateLimits').mockResolvedValue({ allowed: true });
+    vi.spyOn(service as any, 'refreshProviderState').mockResolvedValue({
+      emailProvider: { providerId: 'fixture-smtp', providerType: 'smtp', sendEmail: state.deliver },
+      fromAddress: { email: 'sender@example.invalid' },
     });
+    vi.spyOn(service as any, 'logEmailSendResult').mockResolvedValue(undefined);
+    state.deliver.mockResolvedValue({ success: true, providerId: 'fixture-smtp', providerType: 'smtp' });
+  });
 
-    it('should leave unknown variables unchanged', () => {
-      const html = '<p>Hello {{userName}}, your {{unknownField}} is ready</p>';
-      const data = { userName: 'John Doe' };
-      const result = replaceVars(html, data);
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
-      expect(result).toBe('<p>Hello John Doe, your {{unknownField}} is ready</p>');
-    });
+  describe.each(['draft', 'stored'] as const)('malformed %s', (source) => {
+    it.each(fields)('rejects %s before rate limiting or delivery', async (key, field) => {
+      const rateLimit = vi.mocked((service as any).checkRateLimits);
+      rateLimit.mockResolvedValue({ allowed: false, reason: 'tenant limit' });
+      const secretContent = ['credential-sentinel', 'https://secret.example.invalid/token'];
+      const malformed = `{{#if rating_compact}} {{project_name}} ${secretContent.join(' ')}`;
+      if (source === 'stored') state.rows.tenant_email_templates[key] = malformed;
 
-    it('should process {{#if}} blocks - show content when condition has data', () => {
-      const html = '<p>{{#if supportEmail}}Contact {{supportEmail}}{{/if}}</p>';
-      const data = { supportEmail: 'help@example.com' };
-      const result = replaceVars(html, data);
+      const result = await (source === 'draft'
+        ? sendTestEmailAction(1, 'system', { [key]: malformed })
+        : sendTestEmailAction(2, 'tenant'));
 
-      expect(result).toBe('<p>Contact help@example.com</p>');
-    });
-
-    it('should process {{#if}} blocks - hide content when condition has no data', () => {
-      const html = '<p>Hello{{#if phone}} Call {{phone}}{{/if}}</p>';
-      const data = {};
-      const result = replaceVars(html, data);
-
-      expect(result).toBe('<p>Hello</p>');
-    });
-
-    it('should handle dotted variable names', () => {
-      const html = '<p>Client: {{client.name}}, Amount: {{credits.totalAmount}}</p>';
-      const data = { 'client.name': 'Acme Corp', 'credits.totalAmount': '$1,500.00' };
-      const result = replaceVars(html, data);
-
-      expect(result).toBe('<p>Client: Acme Corp, Amount: $1,500.00</p>');
+      expect.soft(state.enqueue).toHaveBeenCalledTimes(0);
+      expect.soft(state.deliver).toHaveBeenCalledTimes(0);
+      expect.soft(result).toEqual({ success: false, error: `Cannot render ${templateName} ${field}` });
+      expect(rateLimit).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+        'Email template rendering failed',
+        expect.objectContaining({ templateName, field }),
+      );
+      const diagnostics = JSON.stringify({
+        result,
+        logs: [logger.debug, logger.info, logger.warn, logger.error].map((log) => vi.mocked(log).mock.calls),
+      });
+      for (const sentinel of [...secretContent, 'Office 365 migration']) {
+        expect(diagnostics).not.toContain(sentinel);
+      }
     });
   });
 
-  describe('test email subject prefixing', () => {
-    it('should prefix subject with [TEST]', () => {
-      const subject = 'Password Reset Request';
-      const testSubject = `[TEST] ${subject}`;
-
-      expect(testSubject).toBe('[TEST] Password Reset Request');
-    });
-
-    it('should prefix subject with variables already replaced', () => {
-      const subject = 'Ticket {{ticketNumber}} Updated';
-      const data = { ticketNumber: 'TCK-1234' };
-      const rendered = replaceVars(subject, data);
-      const testSubject = `[TEST] ${rendered}`;
-
-      expect(testSubject).toBe('[TEST] Ticket TCK-1234 Updated');
-    });
+  it('renders draft overrides with a false flag and all five survey rows', async () => {
+    const rows = '{{#each rating_options}}{{this.rating}}={{this.label}};{{/each}}';
+    const conditional = '{{#if rating_compact}}compact{{else}}standard{{/if}}';
+    await expect(sendTestEmailAction(1, 'system', {
+      subject: 'Draft {{missing}}' + conditional,
+      html_content: '<p>' + conditional + ' ' + rows + '</p>',
+      text_content: conditional + ' ' + rows,
+    })).resolves.toEqual({ success: true, sentTo: recipient });
+    expect(state.tables.slice(0, 2)).toEqual(['users', 'system_email_templates']);
+    const ratings = '1=Very Poor;2=Poor;3=Average;4=Good;5=Excellent;';
+    expect(state.deliver).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      subject: '[TEST] Draft standard',
+      html: '<p>standard ' + ratings + '</p>',
+      text: 'standard ' + ratings,
+    }), 'tenant-1');
+    expect(state.enqueue).toHaveBeenCalledTimes(0);
   });
 
-  describe('template type validation', () => {
-    it('should only accept system or tenant as template types', () => {
-      const validTypes = ['system', 'tenant'] as const;
-
-      expect(validTypes).toContain('system');
-      expect(validTypes).toContain('tenant');
-      expect(validTypes).not.toContain('custom');
-    });
-
-    it('should use correct table name for system templates', () => {
-      const templateType = 'system' as const;
-      const table = templateType === 'system' ? 'system_email_templates' : 'tenant_email_templates';
-
-      expect(table).toBe('system_email_templates');
-    });
-
-    it('should use correct table name for tenant templates', () => {
-      const templateType = 'tenant' as const;
-      const table = templateType === 'system' ? 'system_email_templates' : 'tenant_email_templates';
-
-      expect(table).toBe('tenant_email_templates');
-    });
-
-    it('should include tenant in where clause for tenant templates only', () => {
-      const tenant = 'test-tenant-id';
-
-      const systemWhere = { id: 1 };
-      const tenantWhere = { id: 1, tenant };
-
-      expect(systemWhere).not.toHaveProperty('tenant');
-      expect(tenantWhere).toHaveProperty('tenant', tenant);
-    });
+  it('uses stored tenant content when no draft is supplied', async () => {
+    await expect(sendTestEmailAction(2, 'tenant')).resolves.toEqual({ success: true, sentTo: recipient });
+    expect(state.tables.slice(0, 2)).toEqual(['users', 'tenant_email_templates']);
+    expect(state.deliver).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      subject: '[TEST] Saved Office 365 migration',
+      html: '<p>Saved</p>',
+      text: 'Saved',
+    }), 'tenant-1');
+    expect(state.enqueue).toHaveBeenCalledTimes(0);
   });
 
-  describe('override content merging', () => {
-    it('should use override subject when provided', () => {
-      const templateSubject = 'Original Subject';
-      const overrideSubject = 'Modified Subject';
-      const effective = overrideSubject ?? templateSubject;
+  it('delivers literal Handlebars-like text in each field after one evaluation', async () => {
+    const literal = '{{project_name}}';
+    // Handlebars emits the escaped expression literally on its first pass.
+    const escaped = '\\' + literal;
+    await expect(sendTestEmailAction(2, 'tenant', {
+      subject: escaped, html_content: '<p>' + escaped + '</p>', text_content: escaped,
+    })).resolves.toEqual({ success: true, sentTo: recipient });
+    expect(state.deliver).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      subject: '[TEST] ' + literal, html: '<p>' + literal + '</p>', text: literal,
+    }), 'tenant-1');
+    expect(state.enqueue).toHaveBeenCalledTimes(0);
+  });
 
-      expect(effective).toBe('Modified Subject');
+  it('reports rate limiting for a valid test send without queueing', async () => {
+    const rateLimit = vi.mocked((service as any).checkRateLimits);
+    rateLimit.mockResolvedValue({ allowed: false, reason: 'tenant limit' });
+    const result = await sendTestEmailAction(2, 'tenant');
+
+    expect.soft(state.enqueue).toHaveBeenCalledTimes(0);
+    expect.soft(state.deliver).toHaveBeenCalledTimes(0);
+    expect(result).toEqual({ success: false, error: 'Email rate limited' });
+    expect(rateLimit).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves a plain-text field that renders empty', async () => {
+    await expect(sendTestEmailAction(2, 'tenant', {
+      text_content: '{{#if rating_compact}}Compact{{/if}}',
+    })).resolves.toEqual({ success: true, sentTo: recipient });
+    expect(state.deliver).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      html: '<p>Saved</p>', text: '',
+    }), 'tenant-1');
+    expect(state.enqueue).toHaveBeenCalledTimes(0);
+  });
+
+  it('does not confirm delivery if the service returns a queued result', async () => {
+    vi.spyOn(service, 'sendEmail').mockResolvedValue({ success: true, queued: true });
+
+    await expect(sendTestEmailAction(2, 'tenant')).resolves.toEqual({
+      success: false,
+      error: 'Test email was queued. Delivery has not been confirmed.',
     });
+    expect(state.deliver).toHaveBeenCalledTimes(0);
+  });
 
-    it('should fall back to template subject when no override', () => {
-      const templateSubject = 'Original Subject';
-      const overrideSubject = undefined;
-      const effective = overrideSubject ?? templateSubject;
+  it('returns the existing provider failure', async () => {
+    state.deliver.mockResolvedValue({ success: false, providerType: 'smtp', error: 'Delivery rejected' });
 
-      expect(effective).toBe('Original Subject');
-    });
-
-    it('should support sending current draft content (not saved)', () => {
-      // When editing, the user can send a test of their current edits
-      const savedHtml = '<p>Original content</p>';
-      const draftHtml = '<p>Modified content with {{userName}}</p>';
-      const data = { userName: 'Test User' };
-
-      const override = { html_content: draftHtml };
-      const effectiveHtml = override.html_content ?? savedHtml;
-      const rendered = replaceVars(effectiveHtml, data);
-
-      expect(rendered).toBe('<p>Modified content with Test User</p>');
-    });
+    await expect(sendTestEmailAction(2, 'tenant')).resolves.toEqual({ success: false, error: 'Delivery rejected' });
+    expect(state.deliver).toHaveBeenCalledTimes(1);
+    expect(state.enqueue).toHaveBeenCalledTimes(0);
   });
 });

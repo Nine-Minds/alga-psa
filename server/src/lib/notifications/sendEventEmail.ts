@@ -7,14 +7,13 @@ import { type TenantDb, tenantDb } from '@alga-psa/db';
 import { getConnection } from '../db/db';
 // Note: Email sending is routed through TenantEmailService
 import logger from '@alga-psa/core/logger';
-import { TenantEmailService } from '@alga-psa/email';
+import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
+import { renderEmailTemplate } from '@alga-psa/email/renderEmailTemplate';
 import { normalizeRichTextVariables } from './normalizeRichTextVariables';
-import { StaticTemplateProcessor } from '@alga-psa/email';
 import { EmailProviderError } from '@alga-psa/types';
 import type { OutboundMailClass } from '@alga-psa/types';
 import { getUserInfoForEmail, resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { SupportedLocale } from '@alga-psa/core/i18n/config';
-import Handlebars from 'handlebars';
 import { EmailAddress, EmailAttachment } from '../../types/email.types';
 import { buildUniformTicketSubject, normalizeTicketSubject } from './ticketSubject';
 import { htmlToVisibleText } from '@shared/lib/email/replyParser';
@@ -510,7 +509,6 @@ export async function sendEventEmail(
     }
     logger.info('[SendEventEmail] 🚀 NEW EMAIL PROVIDER MANAGER VERSION - Preparing to send email:', {
       to: params.to,
-      subject: params.subject,
       tenantId: params.tenantId,
       template: params.template,
       contextKeys: Object.keys(params.context),
@@ -545,8 +543,7 @@ export async function sendEventEmail(
         templateId: found.template.id,
         templateName: found.template.name,
         languageCode: found.template.language_code,
-        htmlContentLength: found.template.html_content?.length,
-        subject: found.template.subject
+        htmlContentLength: found.template.html_content?.length
       });
       templateContent = found.template.html_content;
       emailSubject = found.template.subject || params.subject;
@@ -604,19 +601,8 @@ export async function sendEventEmail(
     logger.debug('[SendEventEmail] Using template:', {
       template: params.template,
       source: templateSource,
-      contentLength: templateContent.length,
-      subject: emailSubject
+      contentLength: templateContent.length
     });
-
-    // Build template content below and send via TenantEmailService
-
-    // Use Handlebars to compile and render the template with context
-    const htmlTemplate = Handlebars.compile(templateContent);
-    // Subject and plain-text fall-back are NOT HTML — compile with noEscape so
-    // interpolated values like a ticket/task title containing `"` render
-    // literally instead of as `&quot;`. Handlebars' default HTML-escape is
-    // correct for the HTML body only.
-    const subjectTemplate = Handlebars.compile(emailSubject, { noEscape: true });
 
     const commentTemplate = isTicketCommentTemplate(params.template);
     const quotedTarget: QuotedCommentTarget = params.quotedComment?.contextTarget ?? 'comment';
@@ -729,8 +715,12 @@ export async function sendEventEmail(
     }
 
     // Rich-text variables (`{{{ }}}`) are normalised so none can widen the email card.
-    let html = htmlTemplate(await normalizeRichTextVariables(templateContent, params.context));
-    let subject = subjectTemplate(params.context).replace(/[\r\n]+/g, ' ').trim();
+    let html = renderEmailTemplate(templateContent, await normalizeRichTextVariables(templateContent, params.context), {
+      templateName: params.template, field: 'html',
+    });
+    let subject = renderEmailTemplate(emailSubject, params.context, {
+      templateName: params.template, field: 'subject', noEscape: true,
+    }).replace(/[\r\n]+/g, ' ').trim();
     if (params.coManagedRecipient && isTicketCommentTemplate(params.template)) {
       const title = (params.context.ticket as Record<string, unknown> | undefined)?.title;
       subject = `New Comment on Ticket: ${typeof title === 'string' ? title : 'Shared ticket'}`;
@@ -770,7 +760,6 @@ export async function sendEventEmail(
     logger.debug('[SendEventEmail] Template rendered with Handlebars:', {
       originalContentLength: templateContent.length,
       finalContentLength: html.length,
-      originalSubject: emailSubject,
       finalSubject: subject,
       contextKeys: Object.keys(params.context)
     });
@@ -1013,7 +1002,6 @@ export async function sendEventEmail(
     logger.error('[SendEventEmail] Failed to publish email event:', {
       error,
       to: params.to,
-      subject: params.subject,
       tenantId: params.tenantId,
       template: params.template,
       errorMessage,

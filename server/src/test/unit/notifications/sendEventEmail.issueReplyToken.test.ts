@@ -41,7 +41,8 @@ vi.mock('../../../lib/db/db', () => ({
   }),
 }));
 
-vi.mock('@alga-psa/email', () => ({
+vi.mock('@alga-psa/email', async () => ({
+  renderEmailTemplate: (await import('../../../../../packages/email/src/renderEmailTemplate')).renderEmailTemplate,
   TenantEmailService: { getInstance: () => ({ sendEmail }) },
   StaticTemplateProcessor: class {
     constructor(public subject: string, public html: string, public text: string) {}
