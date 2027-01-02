@@ -68,6 +68,7 @@ function createChainableQuery<T>(result: T, whereCalls: Array<unknown[]>): any {
   builder.andWhere = vi.fn(handleWhere);
   builder.orWhere = vi.fn(handleWhere);
   builder.whereIn = vi.fn(() => builder);
+  builder.orderBy = vi.fn(() => builder);
   builder.whereNull = vi.fn(() => builder);
   builder.whereNotNull = vi.fn(() => builder);
   builder.whereRaw = vi.fn((...args: any[]) => { whereCalls.push(['whereRaw', ...args]); return builder; });
@@ -153,6 +154,7 @@ describe('BillingEngine end-exclusive query boundaries', () => {
     const clientContractLine = {
       client_contract_line_id: 'ccl-1',
       contract_line_id: 'cl-1',
+      contract_line_type: 'Usage',
       currency_code: 'USD',
       client_contract_id: 'cc-1',
       contract_name: 'Contract',

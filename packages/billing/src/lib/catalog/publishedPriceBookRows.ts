@@ -98,6 +98,31 @@ export function latestEffectivePriceRowsIncludingRetiredByCurrency<T extends Eff
   return latest;
 }
 
+/** Current published prices for authoring in one contract currency. */
+export async function loadPublishedCatalogRates(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  serviceIds: string[],
+  currency: string,
+  asOf = new Date().toISOString().slice(0, 10),
+): Promise<Map<string, number>> {
+  if (serviceIds.length === 0 || !currency) return new Map();
+  const rows = await publishedServicePriceRows(knex, tenant)
+    .where('currency_code', currency)
+    .whereIn('service_id', serviceIds)
+    .where('effective_date', '<=', asOf)
+    .select('service_id', 'currency_code', 'effective_date', 'display_order', 'is_retired', 'rate');
+  const rates = new Map<string, number>();
+  for (const row of latestEffectivePriceRowsByCurrency(
+    rows.map((row) => ({ ...row, effective_date: row.effective_date })), asOf,
+  ).values()) {
+    if (row.rate == null) continue;
+    const rate = Number(row.rate);
+    if (Number.isFinite(rate) && rate >= 0) rates.set(row.service_id, rate);
+  }
+  return rates;
+}
+
 /** Primary currency is the currency whose own effective row has display_order 0. */
 export function primaryCurrencyFromEffectiveRows<T extends EffectivePriceRow>(
   rows: Iterable<T>,

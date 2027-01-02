@@ -40,6 +40,7 @@ import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
 import { wholeMinutes } from '../../../lib/billing/compute/hourlyTerms';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
 import { PrepaidBlockConfigFields } from './PrepaidBlockConfigFields';
+import { resolveContractAuthoringRate } from '../../../lib/contractAuthoringRate';
 import {
   draftToInput,
   emptyPrepaidBlockDraft,
@@ -116,6 +117,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     service_id: string;
     service_name: string;
     hourly_rate: number | undefined;
+    /** Catalog price per hour in the contract currency today, for the prepaid block estimate. */
+    catalog_rate?: number;
     bucket_overlay?: BucketOverlayInput | null;
   }>>([]);
   const [usageServices, setUsageServices] = useState<Array<{
@@ -155,12 +158,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     if (hasAttemptedSubmit) {
       setValidationErrors([]);
     }
-  };
-
-  const prepaidBlockSoldAsRate = (): number | undefined => {
-    const priced = hourlyServices.filter((service) => service.service_id);
-    const target = priced.find((service) => service.service_id === prepaidBlockDraft.soldAsServiceId) ?? priced[0];
-    return target?.hourly_rate || undefined;
   };
 
   const prepaidBlockErrorText = (code: PrepaidBlockDraftErrorCode): string => {
@@ -242,7 +239,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             defaultValue: 'The contract needs a currency before a prepaid block can be priced.',
           }));
         }
-        const parsed = draftToInput(prepaidBlockDraft, prepaidBlockSoldAsRate());
+        const parsed = draftToInput(prepaidBlockDraft);
         if ('errors' in parsed) {
           parsed.errors.forEach((code) => errors.push(prepaidBlockErrorText(code)));
         }
@@ -348,7 +345,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
       let prepaidBlockInput: CreateCustomContractLineInput['prepaid_block'] = null;
       if (planType === 'PrepaidBlock') {
-        const parsed = draftToInput(prepaidBlockDraft, prepaidBlockSoldAsRate());
+        const parsed = draftToInput(prepaidBlockDraft);
         if ('errors' in parsed) {
           setValidationErrors(parsed.errors.map(prepaidBlockErrorText));
           return;
@@ -675,13 +672,15 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   <ServiceCatalogPicker
                     value={service.service_id}
                     selectedLabel={service.service_name}
+                    currencyCode={currencyCode}
                     onSelect={(item) => {
                       const next = [...hourlyServices];
                       next[index] = {
                         ...next[index],
                         service_id: item.service_id,
                         service_name: item.service_name,
-                        hourly_rate: item.default_rate || undefined
+                        hourly_rate: item.default_rate || undefined,
+                        catalog_rate: resolveContractAuthoringRate(item, currencyCode).rate ?? undefined,
                       };
                       setHourlyServices(next);
                     }}
@@ -1375,7 +1374,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 </h3>
                 <p className="text-sm text-muted-foreground">
                   {t('createCustomLine.prepaidBlockDescription', {
-                    defaultValue: 'Set the block size and price. The price defaults to hours x the service rate and is saved as an explicit amount.',
+                    defaultValue: 'Set the block size. Each block follows the catalog price (hours x the service catalog price) unless you type a custom price.',
                   })}
                 </p>
               </div>
@@ -1394,6 +1393,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                       service_id: service.service_id,
                       service_name: service.service_name,
                       hourly_rate: service.hourly_rate,
+                      catalog_hourly_rate: service.catalog_rate,
                     }))}
                 />
               ) : (

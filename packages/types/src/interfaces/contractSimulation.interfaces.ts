@@ -92,6 +92,12 @@ export interface ScenarioUsageConfig extends ScenarioPoolRef {
   /** Cents per unit. */
   base_rate: number | null;
   tiers: ScenarioRateTier[];
+  /** Saved Usage pricing changes, latest service-period boundary first. */
+  pricing_revisions?: Array<{
+    effective_date: string;
+    custom_rate?: number | null;
+    terms: Partial<Pick<ScenarioUsageConfig, "unit_of_measure" | "minimum_usage" | "enable_tiered_pricing" | "base_rate" | "tiers">>;
+  }>;
 }
 
 export interface ScenarioBucketConfig extends ScenarioPoolRef {
@@ -122,6 +128,20 @@ export interface ScenarioLineService {
   default_rate: number | null;
   /** Currency-agnostic legacy catalog rate, retained for display/audit only. */
   legacy_default_rate?: number | null;
+  /** Published hourly catalog history, latest date first. Null marks a retirement. */
+  hourly_catalog_prices?: Array<{ effective_date: string; rate: number | null }>;
+  /** Published Usage catalog history for a live member, latest date first. Null marks a retirement. */
+  usage_catalog_prices?: ScenarioLineService['hourly_catalog_prices'];
+  /** A synthesized live Usage member without a typed Usage configuration. */
+  usage_membership_fallback?: boolean;
+  /**
+   * A synthesized live Hourly member with no Hourly configuration. Billing
+   * bills it from membership and no catch-all pool covers it until a
+   * configuration exists.
+   */
+  hourly_membership_fallback?: boolean;
+  /** Legacy Bucket member whose allowance and coverage live entirely on the line pools. */
+  bucket_membership_only?: boolean;
   service_quantity?: number | null;
   service_custom_rate?: number | null;
   configuration_quantity?: number | null;
@@ -219,14 +239,34 @@ export interface ScenarioPool {
 }
 
 /**
+ * Catalog terms a scenario Prepaid Block that follows the catalog is priced
+ * from: each simulated issue resolves block hours x the sold-as service's
+ * hourly catalog price on its own date, as invoicing does.
+ */
+export interface ScenarioPrepaidBlockCatalog {
+  /** Published `service_prices` rows of the sold-as service (any currency). */
+  catalog_prices: ScenarioCatalogPrice[];
+  tenant_default_currency: string;
+  /** False for pricebook-created items, whose legacy `default_rate` is only a mirror. */
+  legacy_catalog_rate_eligible: boolean;
+}
+
+/**
  * Prepaid Block overlay on an Hourly scenario line (contract_line_prepaid_blocks).
  * Present only on block lines; the line stays contract_line_type "Hourly".
  */
 export interface ScenarioPrepaidBlockConfig {
   /** Block size in minutes. */
   block_minutes: number;
-  /** Cents, in the scenario currency. */
-  block_price: number;
+  /**
+   * Cents, in the scenario currency. Null follows the sold-as service's catalog
+   * price on each issue date (see `catalog`).
+   */
+  block_price: number | null;
+  /** Rate provenance of block_price; absent on older scenarios, whose stored price then wins. */
+  block_price_provenance?: "custom" | "inherited" | "unreviewed";
+  /** Catalog terms for a block that follows the catalog; absent on older scenarios. */
+  catalog?: ScenarioPrepaidBlockCatalog;
   /** Catalog service the block invoice line is sold as (tax, GL, export mapping). */
   sold_as_service_id: string | null;
   /** Null = never expires. */
@@ -258,7 +298,7 @@ export interface ScenarioLine {
   start_date?: ISO8601String | null;
   end_date?: ISO8601String | null;
   contract_line_name: string;
-  contract_line_type: "Fixed" | "Hourly" | "Usage";
+  contract_line_type: "Fixed" | "Hourly" | "Usage" | "Bucket";
   billing_frequency: string;
   billing_timing: "arrears" | "advance";
   cadence_owner: CadenceOwner;
@@ -288,7 +328,29 @@ export interface ScenarioLine {
   prepaid_block?: ScenarioPrepaidBlockConfig | null;
   services: ScenarioLineService[];
   /** Line-owned pools; see ScenarioPool. */
+  /** On legacy Bucket lines, a defined list is the complete pool inventory. */
   pools?: ScenarioPool[];
+  /**
+   * The line as billing saw it before each contract line service repair started,
+   * by ascending repair start day (`YYYY-MM-DD`). A billing period that starts
+   * before a repair's start day is simulated on the first view whose `before`
+   * is later than it; choose through `selectRepairView` in
+   * `@alga-psa/shared/billingClients/repairCutover`, never by comparing dates.
+   * Absent when no repaired configuration exists.
+   */
+  repair_views?: Array<{
+    before: string;
+    view: {
+      services: ScenarioLineService[];
+      pools?: ScenarioPool[];
+      /**
+       * Set on a Fixed line's view that has no billable service solely because
+       * the repaired configurations start later: the first day one bills
+       * (`fixedLineRepairDeferral`). The fee is then skipped, not refused.
+       */
+      repair_deferred_from?: string;
+    };
+  }>;
 }
 
 export interface ScenarioPricingSchedule {
@@ -566,7 +628,8 @@ export interface ContractDraftPrepaidBlockLine {
   services: Array<{ service_id: string; service_name?: string; hourly_rate?: number }>;
   block: {
     block_minutes: number;
-    block_price: number;
+    /** Null follows the sold-as service's catalog price, as the save stores it. */
+    block_price: number | null;
     sold_as_service_id?: string | null;
     expiry_months?: number | null;
     trigger_on_exhaustion?: boolean;

@@ -60,6 +60,7 @@ import {
     buildRecurringServicePeriodScheduleKey,
 } from '@alga-psa/shared/billingClients/recurringServicePeriodKeys';
 import { loadLineCycleOverridesByClient } from '@alga-psa/shared/billingClients/billingProfileCadence';
+import { loadPrepaidBlockPriceTerms, tryResolvePrepaidBlockPrice } from '@alga-psa/shared/billingClients/prepaidBlockPrice';
 import {
     loadClientCadenceLineRules,
     isClientCadenceLineExpectedInWindow,
@@ -1360,7 +1361,8 @@ async function attachFixedContractLineAmountsToRows(
 }
 
 /**
- * A cadence Prepaid Block bills its configured block price once per service
+ * A cadence Prepaid Block bills its block price (resolved on the service-period
+ * start) once per service
  * period, so the listing shows it as a known amount (plan D8) instead of
  * "Calculated at generation". Proration scales the price by the period's
  * coverage ratio, which the listing does not carry; so a proration-enabled line
@@ -1403,12 +1405,12 @@ async function attachCadencePrepaidBlockAmountsToRows(
             .where('pb.tenant', tenant)
             .whereIn('pb.contract_line_id', lineIds)
             .where('pb.issue_mode', 'cadence')
-            .select('pb.contract_line_id', 'pb.block_price', 'cl.enable_proration') as Array<{
+            .select('pb.contract_line_id', 'cl.enable_proration') as Array<{
                 contract_line_id: string;
-                block_price: string | number | null;
                 enable_proration: boolean | null;
             }>;
         const configByLineId = new Map(configs.map((config) => [String(config.contract_line_id), config] as const));
+        const pricingByLineId = await loadPrepaidBlockPriceTerms(knex, tenant, configs.map((config) => config.contract_line_id));
 
         const prorated = candidates.filter((candidate) => configByLineId.get(candidate.lineId)?.enable_proration);
         const contractIds = Array.from(
@@ -1428,12 +1430,19 @@ async function attachCadencePrepaidBlockAmountsToRows(
 
         for (const { row, dbRow, lineId } of candidates) {
             const config = configByLineId.get(lineId);
-            const price = config ? Number(config.block_price) : NaN;
-            if (!config || !Number.isFinite(price)) {
+            const pricing = pricingByLineId.get(lineId);
+            const periodStart = normalizeDateOnly(dbRow.service_period_start);
+            // Priced on the service-period start, as the engine prices the block.
+            const price = config && pricing && periodStart
+                ? tryResolvePrepaidBlockPrice(pricing, {
+                    currencyCode: row.currencyCode ?? dbRow.currency_code,
+                    asOf: periodStart,
+                })?.priceCents
+                : undefined;
+            if (!config || typeof price !== 'number' || !Number.isFinite(price)) {
                 continue;
             }
             if (config.enable_proration) {
-                const periodStart = normalizeDateOnly(dbRow.service_period_start);
                 const periodEnd = normalizeDateOnly(dbRow.service_period_end);
                 const coversWholePeriod = assignments.some((assignment) => {
                     if (assignment.contract_id !== dbRow.contract_id || assignment.client_id !== dbRow.client_id) {

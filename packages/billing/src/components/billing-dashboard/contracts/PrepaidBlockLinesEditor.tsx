@@ -15,7 +15,6 @@ import {
   emptyPrepaidBlockLineDraft,
   majorToMinor,
   minorToMajor,
-  prepaidLineSoldAsRate,
   type PrepaidBlockDraftErrorCode,
   type PrepaidBlockLineDraft,
 } from './prepaidBlockConfigDraft';
@@ -86,6 +85,7 @@ export function PrepaidBlockLinesEditor({
       service_id: item.service_id,
       service_name: item.service_name,
       hourly_rate: resolved.rate ?? undefined,
+      catalog_rate: resolved.rate ?? undefined,
     });
   };
 
@@ -114,8 +114,9 @@ export function PrepaidBlockLinesEditor({
             service_id: s.service_id,
             service_name: s.service_name || s.service_id,
             hourly_rate: s.hourly_rate,
+            catalog_hourly_rate: s.catalog_rate,
           }));
-        const parsed = draftToInput(line.block, prepaidLineSoldAsRate(line));
+        const parsed = draftToInput(line.block);
         const draftErrors =
           line.services.some((s) => s.service_id) && 'errors' in parsed ? parsed.errors.map(errorText) : [];
 

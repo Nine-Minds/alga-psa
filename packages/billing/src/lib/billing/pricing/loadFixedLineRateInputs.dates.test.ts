@@ -40,7 +40,7 @@ describe('fixed line preview schedule dates', () => {
       return query;
     });
 
-    const bundle = (await loadFixedLineRateInputs({} as any, 'tenant-1', ['line-1'])).get('line-1')!;
+    const bundle = (await loadFixedLineRateInputs({ raw: vi.fn((sql: string) => sql) } as any, 'tenant-1', ['line-1'])).get('line-1')!;
     expect(bundle.schedules[0]).toMatchObject({ effective_date: '2026-06-01', end_date: '2026-07-01' });
     expect(bundle.schedules[1]).toMatchObject({ effective_date: '2026-06-01', end_date: null });
     expect(selectActivePricingSchedule(bundle.schedules, 'line-1', { start: '2026-05-01', end: '2026-06-01' })).toBeNull();

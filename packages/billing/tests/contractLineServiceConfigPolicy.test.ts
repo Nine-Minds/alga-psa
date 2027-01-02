@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveContractLineServiceConfig } from '../src/lib/contractLineServiceConfigPolicy';
+import { resolveContractLineServiceConfig, readStoredHourlyRate, resolveHourlyServiceRate, selectHourlyMemberIds } from '../src/lib/contractLineServiceConfigPolicy';
 
 /**
  * One policy decides the configuration type and the per-type defaults for both
@@ -55,6 +55,28 @@ describe('contract line service configuration policy', () => {
     expect(() =>
       resolveContractLineServiceConfig('Hourly', undefined, service({ default_rate: 'abc' })),
     ).toThrow(/must be a numeric value/);
+  });
+
+  it('keeps catalog inheritance and explicit zero distinct for live memberships', () => {
+    expect(resolveContractLineServiceConfig('Hourly', undefined, service(), undefined, 'catalog').typeConfig)
+      .toMatchObject({ hourly_rate: null });
+    expect(resolveContractLineServiceConfig('Hourly', undefined, service(), { hourly_rate: 0 }, 'catalog').typeConfig)
+      .toMatchObject({ hourly_rate: 0 });
+    expect(resolveHourlyServiceRate(null, null, 13700)).toBe(13700);
+    expect(resolveHourlyServiceRate(readStoredHourlyRate('0.00'), 0, 13700)).toBe(13700);
+    expect(resolveHourlyServiceRate(readStoredHourlyRate('0.00', true), 15000, 13700)).toBe(0);
+    expect(resolveHourlyServiceRate(null, null, null)).toBeUndefined();
+  });
+
+  it('keeps Bucket and Hourly members eligible once the line has an Hourly configuration', () => {
+    const config = (serviceId: string, configuration_type: string) => ({ serviceId, baseConfig: { configuration_type } });
+    const members = ['bucket', 'existing', 'orphan', 'invalid', 'bucket'];
+    expect(selectHourlyMemberIds(members, [config('bucket', 'Bucket')]))
+      .toEqual(['bucket', 'existing', 'orphan', 'invalid']);
+    expect(selectHourlyMemberIds(members, [
+      config('bucket', 'Bucket'), config('existing', 'Hourly'), config('existing', 'Bucket'),
+      config('invalid', 'Usage'), config('not-a-member', 'Hourly'),
+    ])).toEqual(['bucket', 'existing']);
   });
 
   it('defaults the bucket overage rate from the catalog rate', () => {

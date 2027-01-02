@@ -594,6 +594,9 @@ describe('billing details of a full transfer', () => {
       uncarried.push(...uncarriedBillingColumns(entity, Object.keys(await db(table).columnInfo())).map(column => `${table}.${column}`));
     }
     expect(uncarried.sort()).toEqual([
+      'contract_line_service_configuration.bucket_membership_only', 'contract_line_service_configuration.repair_effective_from',
+      'contract_line_service_configuration.usage_pool_only', 'contract_template_line_service_configuration.bucket_membership_only',
+      'contract_template_line_service_configuration.usage_pool_only', 'contract_template_line_service_hourly_config.hourly_rate_explicit_zero',
       'credit_tracking.refund_origin_leg_id', 'invoices.refund_origin_leg_id', 'transactions.refund_origin_leg_id',
     ]);
     expect(uncarried.filter(column => !Object.hasOwn(BILLING_DETAIL_OF, column.split('.')[1])), 'details an admin cannot be told by name').toEqual([]);

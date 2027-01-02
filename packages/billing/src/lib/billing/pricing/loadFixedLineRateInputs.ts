@@ -227,7 +227,7 @@ export async function loadFixedLineRateInputs(
       "clsfc.base_rate_basis as base_rate_basis",
       "clsfc.rate_provenance as base_rate_provenance",
       "clsfc.pricing_basis as pricing_basis",
-      "hcfg.hourly_rate as hourly_rate",
+      trx.raw("case when hcfg.hourly_rate = 0 and not hcfg.hourly_rate_explicit_zero then null else hcfg.hourly_rate end as hourly_rate"),
       "ucfg.enable_tiered_pricing as usage_tiered",
     );
 

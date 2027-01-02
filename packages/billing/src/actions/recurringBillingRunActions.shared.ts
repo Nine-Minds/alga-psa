@@ -5,6 +5,7 @@ import {
   RecurringRunExecutionWindowKind,
   type RecurringInvoiceFailureCode,
 } from '@alga-psa/types';
+import type { IFixedLineSkip } from '@alga-psa/types';
 import type { IExpectedUsagePeriodTotal } from '../lib/billing/usagePeriodTotalIdentity';
 import type { IExpectedRecurringPricingSource } from '../lib/billing/recurringPricingIdentity';
 
@@ -79,6 +80,8 @@ export type RecurringBillingRunResult = {
   invoicesCreated: number;
   failedCount: number;
   failures: RecurringBillingRunInvoiceFailure[];
+  /** Fixed lines the run did not charge because their repaired settings start later. */
+  fixedLineSkips?: IFixedLineSkip[];
 };
 
 export function mapClientCadenceInvoiceCandidatesToRecurringRunTargets(

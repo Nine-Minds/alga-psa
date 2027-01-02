@@ -68,7 +68,7 @@ them in the background, so a refusal that used to be an upload response is now a
 | --- | --- |
 | Create a job from a file not ending in `.amp` for source type `amp` | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". No job is created. |
 | Upload an AMP 1 bare SQLite file renamed `.amp` | The job fails with `failure_code` `unsupported_format`: the prepare job recognises the SQLite header and refuses before validation. The detail view says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
-| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.19.x` are accepted. |
+| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.20.x` are accepted. |
 | Create an upload session or a job without `import_export:manage` | `403` (`FORBIDDEN` from the upload API, `IMPORT_EXPORT_PERMISSION_DENIED` from the job endpoint) |
 | A file type that is not a migration source (`.csv`, `.xlsx`, `.json`, `.amp`) | `415 {"error":{"code":"UPLOAD_TYPE_NOT_ALLOWED"}}` when the session is created, before any byte is sent. |
 | `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP ZIP (2.13, or the higher minor its data needs) named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
@@ -357,6 +357,12 @@ clients, or private to the workspace. An unknown audience makes the package inva
 (`quote_items.catalog_description_edited`, AMP 2.17). A package older than 2.17, or one without the column, restores
 every line as not edited: the column is left to the destination's default, `false`, never `NULL`. A destination
 older than 2.17 refuses a package that holds an edited line.
+
+**Prepaid block prices.** A prepaid block of a contract line, a contract template line or a line preset keeps where
+its price came from (`price_provenance`, AMP 2.20): chosen by hand, following the catalog without a price of its own,
+or unreviewed. A package older than 2.20, or one without the column, restores every block without a provenance, so it
+bills its stored price as before. A destination older than 2.20 refuses a package that holds a block priced by hand
+or from the catalog.
 
 **Tax provider settings.** The workspace's tax provider and default tax code, each client's choice (including `none`),
 the provider of each invoice and each service's tax code travel (AMP 2.16). A destination older than that refuses a
@@ -815,7 +821,7 @@ Review the first report before running the second command. If its `notCarried`
 list is not empty, add `--accept-not-carried` once the source tenant agrees to it. Exit 2 means
 blocked. Check the version pair, limits, package counts, staged counts
 (including direct attachment files and associations), exclusions and domain
-diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.18 from
+diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.20 from
 `alga-export` 1.0.0 with files and complete financial tables is eligible.
 A package older than 2.17 is checked against the tables and columns of its own version.
 Package claims grant no authority. Versions 2.0–2.3 remain readable for

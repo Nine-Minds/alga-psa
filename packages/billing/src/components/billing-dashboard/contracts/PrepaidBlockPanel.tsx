@@ -95,12 +95,6 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
     }
   };
 
-  const soldAsRate = (d: PrepaidBlockConfigDraft): number | undefined => {
-    const services = summary?.covered_services ?? [];
-    const id = d.soldAsServiceId ?? services[0]?.service_id;
-    return services.find((s) => s.service_id === id)?.hourly_rate;
-  };
-
   const startEdit = () => {
     if (!config) return;
     setDraft(draftFromConfig(config));
@@ -111,7 +105,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
 
   const save = async () => {
     if (!draft) return;
-    const parsed = draftToInput(draft, soldAsRate(draft));
+    const parsed = draftToInput(draft);
     if ('errors' in parsed) {
       setDraftErrors(parsed.errors.map(draftErrorText));
       return;
@@ -289,8 +283,39 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
         <dl id={`${idPrefix}-config`} className="grid gap-x-field gap-y-field text-sm md:grid-cols-3">
           <div>
             <dt className="text-muted-foreground">{t('prepaidBlock.summary.block', { defaultValue: 'Block' })}</dt>
-            <dd id={`${idPrefix}-config-block`}>
-              {hours(Number(config.block_minutes))} / {money(Number(config.block_price))}
+            <dd id={`${idPrefix}-config-block`} className="flex flex-wrap items-center gap-toolbar">
+              <span>
+                {hours(Number(config.block_minutes))} / {summary.resolved_block_price
+                  ? money(summary.resolved_block_price.price_cents)
+                  : config.block_price != null
+                    ? money(Number(config.block_price))
+                    : t('prepaidBlock.summary.noCatalogPrice', { defaultValue: 'No catalog price' })}
+              </span>
+              <Badge
+                id={`${idPrefix}-config-price-provenance`}
+                variant={config.block_price == null
+                  ? 'default-muted'
+                  : config.block_price_provenance === 'unreviewed' ? 'warning' : 'secondary'}
+              >
+                {config.block_price == null
+                  ? t('contractLines.rateProvenance.standard', { defaultValue: 'Standard' })
+                  : config.block_price_provenance === 'unreviewed'
+                    ? t('contractLines.rateProvenance.unreviewed', { defaultValue: 'Unreviewed' })
+                    : t('contractLines.rateProvenance.custom', { defaultValue: 'Custom' })}
+              </Badge>
+              {summary.resolved_block_price && summary.resolved_block_price.source !== 'block_price' && (
+                <span id={`${idPrefix}-config-price-as-of`} className="w-full text-xs text-muted-foreground">
+                  {summary.resolved_block_price.source === 'pricing_schedule'
+                    ? t('prepaidBlock.summary.scheduledPriceOn', {
+                      defaultValue: 'Pricing schedule price for a block issued {{date}}',
+                      date: dateText(summary.resolved_block_price.as_of),
+                    })
+                    : t('prepaidBlock.summary.catalogPriceOn', {
+                      defaultValue: 'Catalog price for a block issued {{date}}',
+                      date: dateText(summary.resolved_block_price.as_of),
+                    })}
+                </span>
+              )}
             </dd>
           </div>
           <div>

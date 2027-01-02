@@ -18,6 +18,7 @@ export default defineConfig({
     'lib/catalog/catalogItemKey': 'src/lib/catalog/catalogItemKey.ts',
     'lib/catalog/catalogItemIndex': 'src/lib/catalog/catalogItemIndex.ts',
     'lib/catalog/previewCatalogPriceChanges': 'src/lib/catalog/previewCatalogPriceChanges.ts',
+    'lib/billing/contractLineMembership': 'src/lib/billing/contractLineMembership.ts',
     'lib/catalog/priceBooks': 'src/lib/catalog/priceBooks.ts',
     'lib/catalog/publishedPriceBookRows': 'src/lib/catalog/publishedPriceBookRows.ts',
     'lib/catalog/tenantDefaultCurrency': 'src/lib/catalog/tenantDefaultCurrency.ts',

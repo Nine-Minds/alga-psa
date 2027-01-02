@@ -1,4 +1,4 @@
-# AMP format v2.19.0
+# AMP format v2.20.0
 
 ## Container
 
@@ -33,7 +33,8 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-(`2.19.0` for a package in which a time sheet holds the audit of a reversal, else `2.18.0` for a package in which a quote decision holds signed content, else `2.17.0` for one in which a quote
+(`2.20.0` for a package in which a prepaid block's price was chosen by hand or follows the catalog, else
+`2.19.0` for a package in which a time sheet holds the audit of a reversal, else `2.18.0` for a package in which a quote decision holds signed content, else `2.17.0` for one in which a quote
 line's description was edited for its quote, else `2.16.0` for one in which a record holds a tax provider setting, else `2.15.0` for one in which a
 document or folder names its `audience`, else `2.14.0` for one with `protected_files` rows, otherwise `2.13.0`), package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
@@ -101,7 +102,7 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x` through `2.19.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x` through `2.20.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
@@ -173,6 +174,14 @@ AMP 2.19 adds to `time_sheets` the audit of a reversed approval: `reversal_reaso
 `reversed_by_package_record_id`. It adds no table. Only a package in which one of these columns holds a value declares
 `2.19.0`, whatever lower minors its other data needs. A writer that declares an older version leaves these columns out
 and refuses a value it would have to drop.
+
+AMP 2.20 adds the optional column `price_provenance` to `prepaid_block_terms`, `contract_template_prepaid_blocks`
+and `contract_line_preset_prepaid_blocks` (`custom`, `inherited` or `unreviewed`), and makes their `price_minor`
+optional: a block that is `inherited` has no price and is priced from the catalog at each issuance. Only a package
+in which a block is `custom` or `inherited`, or has no price, declares `2.20.0`, whatever lower minors its other data needs; in every other package the column
+is left out. An older destination refuses such a package, because it would bill the block at no price or treat a
+chosen price as unreviewed. A package without the column restores every block without a provenance, which bills its
+stored price as before.
 
 A minor version can add optional tables or columns while preserving the
 meaning of existing fields. A column a later minor added (`AMP_ADDITIVE_COLUMNS`) is

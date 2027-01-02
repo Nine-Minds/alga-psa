@@ -353,7 +353,8 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
       client_id: context.clientId, contract_name: "Engineering draft", start_date: "2025-01-15",
       currency_code: "USD", billing_frequency: "monthly", cadence_owner: "contract",
       enable_proration: false, fixed_lines: [], product_services: [],
-      hourly_services: [{ service_id: contract.hourlyServiceId, hourly_rate: 0 }],
+      // No override: the draft follows the catalog. A typed 0 is an explicit free rate, as the save stores it.
+      hourly_services: [{ service_id: contract.hourlyServiceId }],
     });
     expect(draft.lines[0].services[0].default_rate).toBeNull();
     draft.horizon = { start_date: "2025-01-15", period_count: 2 };

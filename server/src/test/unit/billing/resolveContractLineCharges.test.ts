@@ -237,7 +237,15 @@ describe("resolveContractLineCharges", () => {
     const supply = {
       contractLineId: "cl-1",
       blockMinutes: 600,
-      blockPrice: 150000,
+      pricing: {
+        contractLineId: "cl-1",
+        blockMinutes: 600,
+        storedPrice: 150000,
+        provenance: "custom",
+        soldAsServiceId: "svc-sold",
+        catalogPrices: [],
+        schedules: [],
+      },
       rolloverPeriods: 1,
       scopeServiceIds: ["svc-a"],
       soldAsServiceId: "svc-sold",
@@ -287,6 +295,31 @@ describe("resolveContractLineCharges", () => {
       expect(block.validFrom).toBe("2026-07-01");
       expect(block.expirationDate).toBe("2026-08-31");
       expect(block.currencyCode).toBe("EUR");
+      expect(block.blockPrice).toBe(150000);
+    });
+
+    it("prices a catalog-following block at the catalog price on its service-period start", async () => {
+      const { source } = fakeSource();
+      source.line = blockLine;
+      source.cadencePrepaidBlock = async () => ({
+        ...supply,
+        pricing: {
+          ...supply.pricing,
+          storedPrice: null,
+          provenance: "inherited",
+          catalogPrices: [
+            { price_id: "p-old", service_id: "svc-sold", currency_code: "EUR", rate: 11000, effective_date: "2026-01-01" },
+            { price_id: "p-new", service_id: "svc-sold", currency_code: "EUR", rate: 12000, effective_date: "2026-07-01" },
+            { price_id: "p-usd", service_id: "svc-sold", currency_code: "USD", rate: 99000, effective_date: "2026-07-01" },
+          ],
+        },
+      });
+      (source.resolveTiming as any).mockImplementation(async (request: any) =>
+        (onlyBlockStreamDue() as any)(request),
+      );
+      const [charge] = await resolveContractLineCharges(source);
+      // 10 h x the EUR catalog price in force on 2026-07-01, not the earlier one.
+      expect((charge.obligation as any).facts.block.blockPrice).toBe(120000);
     });
 
     it("refuses a block with no sold-as service rather than dropping it", async () => {

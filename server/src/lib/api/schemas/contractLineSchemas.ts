@@ -35,7 +35,9 @@ export const contractStatusSchema = z.enum(['active', 'draft', 'terminated', 'ex
 // ============================================================================
 
 // Prepaid Block config overlay for Hourly lines (contract_line_prepaid_blocks).
-// block_price is in minor units of the contract's currency.
+// block_price is in minor units of the contract's currency, or null to follow the catalog:
+// each block is then priced at issuance as block hours x the sold-as service's hourly
+// catalog price on that date.
 // issue_mode 'cadence' bills one block per service period, in advance; rollover_periods (0..12)
 // is how many further periods unused hours stay valid and applies to cadence only. The
 // consumption triggers and expiry_months cannot be combined with cadence.
@@ -43,7 +45,7 @@ export const prepaidBlockConfigSchema = z.object({
   issue_mode: z.enum(['consumption', 'cadence']).optional(),
   rollover_periods: z.number().int().min(0).max(12).optional(),
   block_minutes: z.number().int().min(1),
-  block_price: z.number().int().min(0),
+  block_price: z.number().int().min(0).nullable(),
   sold_as_service_id: uuidSchema.nullable().optional(),
   expiry_months: z.number().int().min(1).max(120).nullable().optional(),
   trigger_on_exhaustion: z.boolean().optional(),

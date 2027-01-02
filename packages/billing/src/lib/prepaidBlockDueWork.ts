@@ -7,6 +7,7 @@ import { getClientBillingCycleAnchor } from '@alga-psa/shared/billingClients/bil
 import { loadLineCycleOverrides } from '@alga-psa/shared/billingClients/billingProfileCadence';
 import { ensureUtcMidnightIsoDate, getBillingPeriodForDate, withBillingCycle } from '@alga-psa/shared/billingClients/billingCycleAnchors';
 import { buildClientCadenceDueSelectionInput } from '@alga-psa/shared/billingClients/recurringRunExecutionIdentity';
+import { loadPrepaidBlockPriceTerms, tryResolvePrepaidBlockPrice } from '@alga-psa/shared/billingClients/prepaidBlockPrice';
 import { Temporal } from '@js-temporal/polyfill';
 import { dateOnlyToUtcMidnightIso, toDateOnly as toDateOnlyValue } from './prepaidBlockDates';
 
@@ -17,7 +18,7 @@ import { dateOnlyToUtcMidnightIso, toDateOnly as toDateOnlyValue } from './prepa
  * 'use server' module) so it is not exposed as an unauthenticated server action.
  *
  * Each scheduled issuance becomes ONE row (chargeType 'PrepaidBlock', amount =
- * block_price) whose selector rides in a client_cadence_window carrying
+ * the block price resolved on its due date) whose selector rides in a client_cadence_window carrying
  * `schedule:{tenant}:prepaid_block:{issuanceId}`. The window is the invoice
  * window CONTAINING the issuance's due date (half-open [start, end)), derived
  * the way persisted recurring rows derive theirs, never from client_billing_cycles:
@@ -173,9 +174,13 @@ export async function fetchPrepaidBlockIssuanceDueWorkRows(
       'cl.contract_line_name',
       'cl.cadence_owner',
       'cc.po_required',
-      'cfg.block_price',
     ) as Array<Record<string, any>>;
   if (issuances.length === 0) return [];
+  const pricingByLine = await loadPrepaidBlockPriceTerms(
+    trx,
+    tenant,
+    issuances.map((issuance) => issuance.contract_line_id),
+  );
 
   const searchTerm = params.options?.searchTerm?.trim().toLowerCase() ?? '';
   const rangeTo = params.options?.dateRange?.to ?? null;
@@ -184,6 +189,11 @@ export async function fetchPrepaidBlockIssuanceDueWorkRows(
   // source the issuance due dates and the billing engine's "not due until" guard
   // use), not the user-chosen range end.
   const businessToday = toDateOnly(asOf)!;
+  const blockAmountCents = (issuance: Record<string, any>, dueDate: string): number | null => {
+    const pricing = pricingByLine.get(issuance.contract_line_id);
+    if (!pricing) return null;
+    return tryResolvePrepaidBlockPrice(pricing, { currencyCode: issuance.currency_code, asOf: dueDate })?.priceCents ?? null;
+  };
 
   for (const issuance of issuances) {
     if (searchTerm && !String(issuance.client_name ?? '').toLowerCase().includes(searchTerm)) continue;
@@ -302,7 +312,10 @@ export async function fetchPrepaidBlockIssuanceDueWorkRows(
         // null on purpose: approval blockers scope hourly time by it and a block
         // charge does not depend on time approval.
         contractId: issuance.contract_id ?? null,
-        amountCents: Number(issuance.block_price),
+        // Priced on the due date like the invoice will be. An unresolvable price
+        // (e.g. a retired catalog price) keeps the row listed with no amount; the
+        // generate path refuses it with the resolver's message.
+        amountCents: blockAmountCents(issuance, dueDate),
         chargeType: 'PrepaidBlock',
         blockDueDate: dueDate,
         blockTriggerKind: issuance.trigger_kind,

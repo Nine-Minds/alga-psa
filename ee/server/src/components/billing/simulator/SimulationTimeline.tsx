@@ -3,6 +3,7 @@
 import React from "react";
 import { Badge, type BadgeVariant } from "@alga-psa/ui/components/Badge";
 import { cn } from "@alga-psa/ui/lib/utils";
+import { fromMinorUnits } from "@alga-psa/core";
 import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import type { SimulatedPeriod, SimulatedPeriodMarker } from "@alga-psa/types";
 
@@ -55,6 +56,9 @@ const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
   const { t } = useTranslation("msp/contracts");
   const { formatCurrency, formatDate } = useFormatters();
 
+  const money = (minorUnits: number) =>
+    formatCurrency(fromMinorUnits(minorUnits, undefined, currencyCode), currencyCode);
+
   const dateRange = (period: SimulatedPeriod) => {
     const options: Intl.DateTimeFormatOptions = {
       month: "short",
@@ -70,10 +74,7 @@ const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
     if (previous) {
       const previousDelta = period.total - previous.total;
       if (previousDelta !== 0) {
-        const amount = formatCurrency(
-          Math.abs(previousDelta) / 100,
-          currencyCode,
-        );
+        const amount = money(Math.abs(previousDelta));
         labels.push(
           t("contractSimulator.timeline.previousDelta", {
             defaultValue: "{{sign}}{{amount}} from {{period}} invoice",
@@ -88,7 +89,7 @@ const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
     if (!baseline) return labels;
     const delta = period.total - baseline.total;
     if (delta === 0) return labels;
-    const formatted = formatCurrency(Math.abs(delta) / 100, currencyCode);
+    const formatted = money(Math.abs(delta));
     labels.push(
       delta > 0
         ? t("contractSimulator.timeline.deltaUp", {
@@ -123,7 +124,7 @@ const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
               aria-label={t("contractSimulator.timeline.periodAria", {
                 defaultValue: "{{period}}, {{total}}",
                 period: period.label,
-                total: formatCurrency(period.total / 100, currencyCode),
+                total: money(period.total),
               })}
               onClick={() => onSelectPeriod(period.index)}
               className={cn(
@@ -140,7 +141,7 @@ const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
                 {dateRange(period)}
               </div>
               <div className="mt-fact tabular-nums text-lg font-medium text-[rgb(var(--color-text-900))]">
-                {formatCurrency(period.total / 100, currencyCode)}
+                {money(period.total)}
               </div>
               {deltas.map((delta) => (
                 <div

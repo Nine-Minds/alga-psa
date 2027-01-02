@@ -30,10 +30,6 @@ vi.mock('@alga-psa/billing/hooks/useBillingEnumOptions', () => ({
   useFormatBillingFrequency: () => (value: string) => value,
 }));
 
-vi.mock('@alga-psa/core', () => ({
-  getCurrencySymbol: () => '$',
-}));
-
 const translate = (key: string, options?: Record<string, unknown>) => {
   let value = String(options?.defaultValue ?? key);
   for (const [name, replacement] of Object.entries(options ?? {})) {
@@ -62,11 +58,12 @@ const baseData = (): any => ({
   billing_timing: 'arrears',
 });
 
-function Harness({ initial = baseData() }: { initial?: any }) {
+function Harness({ initial = baseData(), rates = {} }: { initial?: any; rates?: Record<string, number | null> }) {
   const [data, setData] = useState(initial);
   return (
     <HourlyServicesStep
       data={data}
+      catalogRates={rates}
       updateData={(patch) => setData((prev) => ({ ...prev, ...patch }))}
     />
   );
@@ -82,7 +79,7 @@ describe('HourlyServicesStep catalog rate resolution', () => {
     picker.nextItem = null;
   });
 
-  it('prefills default_rate and labels the catalog-default source when no currency price exists', async () => {
+  it('leaves inheritance blank when only an untagged default exists', async () => {
     render(<Harness />);
     addServiceRow();
 
@@ -99,14 +96,14 @@ describe('HourlyServicesStep catalog rate resolution', () => {
     };
     fireEvent.click(document.getElementById('hourly-service-0')!);
 
-    await waitFor(() => expect(rateInput(0).value).toBe('180.00'));
+    await waitFor(() => expect(rateInput(0).value).toBe(''));
     expect(
-      screen.getByText('No USD catalog price; using the catalog default rate.'),
+      screen.getByText('Enter an hourly rate for Endpoint or publish a current USD catalog price.'),
     ).not.toBeNull();
   });
 
-  it('prefers the exact contract-currency price and emits no fallback hint', async () => {
-    render(<Harness />);
+  it('uses the effective catalog rate for blank, whitespace and a lone decimal', async () => {
+    render(<Harness rates={{ 'service-1': 25000 }} />);
     addServiceRow();
 
     picker.nextItem = {
@@ -114,21 +111,31 @@ describe('HourlyServicesStep catalog rate resolution', () => {
       service_name: 'Endpoint',
       billing_method: 'hourly',
       unit_of_measure: 'hour',
-      item_kind: 'service',
-      sku: null,
       default_rate: 18000,
-      currency_rate: 25000,
-      description: null,
+      currency_rate: 90000,
     };
     fireEvent.click(document.getElementById('hourly-service-0')!);
 
-    await waitFor(() => expect(rateInput(0).value).toBe('250.00'));
-    expect(
-      screen.queryByText('No USD catalog price; using the catalog default rate.'),
-    ).toBeNull();
+    expect(rateInput(0).value).toBe('');
+    for (const value of ['', '   ', '.']) {
+      fireEvent.change(rateInput(0), { target: { value: '75.00' } });
+      fireEvent.change(rateInput(0), { target: { value } });
+      fireEvent.blur(rateInput(0));
+      expect(rateInput(0).value).toBe('');
+      expect(screen.getByText('Leave blank to use the catalog price of $250.00/hour.')).toBeTruthy();
+    }
   });
 
-  it('requires a manual rate when nothing resolves and drops the hint once edited', async () => {
+  it('shows a current JPY price with zero decimal places', () => {
+    render(<Harness initial={{
+      ...baseData(), currency_code: 'JPY',
+      hourly_services: [{ service_id: 'service-1', service_name: 'Support' }],
+    }} rates={{ 'service-1': 125 }} />);
+    expect(rateInput(0).value).toBe('');
+    expect(screen.getByText(/catalog price of .*125\/hour/)).toBeTruthy();
+  });
+
+  it('requires a rate for an unpriced service and accepts deliberate zero', async () => {
     render(<Harness />);
     addServiceRow();
 
@@ -147,15 +154,15 @@ describe('HourlyServicesStep catalog rate resolution', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByText('No USD price in the catalog. Enter an hourly rate.'),
+        screen.getByText('Enter an hourly rate for Unpriced or publish a current USD catalog price.'),
       ).not.toBeNull(),
     );
 
-    fireEvent.change(rateInput(0), { target: { value: '75.00' } });
+    fireEvent.change(rateInput(0), { target: { value: '0' } });
     fireEvent.blur(rateInput(0));
 
     await waitFor(() =>
-      expect(screen.queryByText('No USD price in the catalog. Enter an hourly rate.')).toBeNull(),
+      expect(screen.getByText('$0.00/hour')).toBeTruthy(),
     );
   });
 });

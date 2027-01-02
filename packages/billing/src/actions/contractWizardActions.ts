@@ -1,5 +1,6 @@
 'use server';
 
+import { readStoredHourlyRate, resolveHourlyServiceRate } from '../lib/contractLineServiceConfigPolicy';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { wizardLineBillingFrequency } from '../lib/wizardLineBillingFrequency';
 
@@ -29,7 +30,7 @@ import {
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { ClientContractError, createClientContractAssignment, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
 import { RenewalAssignmentActivationRequiredError } from '@alga-psa/shared/billingClients/clientContracts';
-import { publishedServicePriceRows } from '../lib/catalog/publishedPriceBookRows';
+import { loadPublishedCatalogRates, publishedServicePriceRows } from '../lib/catalog/publishedPriceBookRows';
 import {
   listTemplateCurrencies,
   resolveTemplateAmounts,
@@ -413,6 +414,7 @@ type ClientHourlyServiceInput = {
   service_name?: string;
   source_template_line_id?: string;
   hourly_rate?: number;
+  follows_catalog_hourly_rate?: boolean;
   bucket_overlay?: BucketOverlayInput | null;
 };
 
@@ -1108,7 +1110,7 @@ export const createContractTemplateFromWizard = withAuth(async (
       const templateLineId = await recordTemplateMapping(hourlyPlanId, null);
 
       for (const service of filteredHourlyServices) {
-        const normalizedHourlyRate = firstPositiveRateInCents(
+        const normalizedHourlyRate = service.hourly_rate === 0 ? 0 : firstPositiveRateInCents(
           service.hourly_rate,
           hourlyCatalog.modeDefaults.get(service.service_id),
           hourlyCatalog.currentPrices.get(service.service_id)
@@ -1144,6 +1146,7 @@ export const createContractTemplateFromWizard = withAuth(async (
           tenant,
           config_id: configId,
           hourly_rate: normalizedHourlyRate ?? null,
+          hourly_rate_explicit_zero: normalizedHourlyRate === 0,
           minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
           round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
           enable_overtime: false,
@@ -1202,7 +1205,7 @@ export const createContractTemplateFromWizard = withAuth(async (
       const blockTemplateLineId = await recordTemplateMapping(blockPlanId, null);
 
       for (const service of entry.services) {
-        const normalizedHourlyRate = firstPositiveRateInCents(
+        const normalizedHourlyRate = service.hourly_rate === 0 ? 0 : firstPositiveRateInCents(
           service.hourly_rate,
           hourlyModeDefaultsByServiceId.get(service.service_id),
           serviceCatalogById.get(service.service_id)?.default_rate
@@ -1233,6 +1236,7 @@ export const createContractTemplateFromWizard = withAuth(async (
           tenant,
           config_id: configId,
           hourly_rate: normalizedHourlyRate ?? null,
+          hourly_rate_explicit_zero: normalizedHourlyRate === 0,
           minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
           round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
           enable_overtime: false,
@@ -1531,6 +1535,13 @@ async function runClientContractWizardSave(
     }
 
     let baselineMonthlyCents: number | null = null;
+    const poolOnlyDraftMembers = new Set<string>();
+    const isPoolOnlyDraftMember = (service: ClientUsageServiceInput) =>
+      poolOnlyDraftMembers.has(`${service.source_contract_line_id}/${service.service_id}`);
+    const savedUsagePools = new Map<string, Array<{
+      pool: Parameters<typeof createBucketPoolInTransaction>[3];
+      members: Parameters<typeof createBucketPoolInTransaction>[4];
+    }>>();
 
     // LEVERAGE: friction wizard-delete-and-rebuild — the wizard deletes every line and rebuilds from its
     // own smaller model, so anything it cannot hold is lost (the monthly-value guard below is the safety net).
@@ -1552,9 +1563,31 @@ async function runClientContractWizardSave(
         .whereIn('contract_line_id', contractLineIds)
         .update({ contract_line_id: null });
 
-      const configIds = await tenantDb(trx, tenant).table('contract_line_service_configuration')
+      const configs = await tenantDb(trx, tenant).table('contract_line_service_configuration')
         .whereIn('contract_line_id', contractLineIds)
-        .pluck('config_id');
+        .select('config_id', 'contract_line_id', 'service_id', 'usage_pool_only');
+      const poolOnlyConfigs = configs.filter((config) => config.usage_pool_only);
+      for (const config of poolOnlyConfigs) {
+        poolOnlyDraftMembers.add(`${config.contract_line_id}/${config.service_id}`);
+      }
+      if (poolOnlyConfigs.length > 0) {
+        // The wizard rebuilds live lines and its resume form does not represent
+        // their stored weighted pools. Keep the pools with their source line.
+        const savedDb = tenantDb(trx, tenant);
+        const lineIds = [...new Set(poolOnlyConfigs.map((config) => config.contract_line_id))];
+        const pools = await savedDb.table('contract_line_buckets').whereIn('contract_line_id', lineIds);
+        const members = await savedDb.table('contract_line_bucket_services').whereIn('contract_line_id', lineIds);
+        for (const { tenant: _tenant, bucket_id, contract_line_id, ...pool } of pools) {
+          const group = savedUsagePools.get(contract_line_id) ?? [];
+          group.push({
+            pool,
+            members: members.filter((member) => member.contract_line_id === contract_line_id && member.bucket_id === bucket_id)
+              .map(({ service_id, burn_multiplier }) => ({ service_id, burn_multiplier: Number(burn_multiplier) })),
+          });
+          savedUsagePools.set(contract_line_id, group);
+        }
+      }
+      const configIds = configs.map((config) => config.config_id);
 
       if (configIds.length > 0) {
         await tenantDb(trx, tenant).table('contract_line_service_bucket_config')
@@ -1749,13 +1782,13 @@ async function runClientContractWizardSave(
       .filter((entry) => entry.services.length > 0);
     const prepaidBlockServices = prepaidBlockLineInputs.flatMap((entry) => entry.services);
 
-    const allServiceIds = [
+    const nonUsageServiceIds = [
       ...filteredFixedServices.map((s) => s.service_id),
       ...filteredProductServices.map((s) => s.service_id),
       ...filteredHourlyServices.map((s) => s.service_id),
-      ...filteredUsageServices.map((s) => s.service_id),
       ...prepaidBlockServices.map((s) => s.service_id),
     ];
+    const allServiceIds = [...nonUsageServiceIds, ...filteredUsageServices.map((s) => s.service_id)];
     const serviceCatalogById = new Map<string, any>();
     const contractCurrency = resolvedCurrencyCode || 'USD';
     let fixedModeDefaultsByServiceId = new Map<string, number>();
@@ -1797,12 +1830,35 @@ async function runClientContractWizardSave(
       // Build a map of services with custom rates (user-entered rates override the need for currency prices)
       const servicesWithCustomRates = new Set<string>();
 
-      // Hourly services with hourly_rate specified
-      filteredHourlyServices.forEach(s => {
-        if (toPositiveCentsOrUndefined(s.hourly_rate) !== undefined) {
-          servicesWithCustomRates.add(s.service_id);
+      const inheritedHourlyIds = new Set<string>();
+      for (const service of filteredHourlyServices) {
+        const rate = service.hourly_rate;
+        if (rate != null && (!Number.isSafeInteger(rate) || rate < 0)) {
+          throw new Error('Hourly rate must be a non-negative amount in minor units.');
         }
-      });
+        if (service.follows_catalog_hourly_rate ||
+            (rate == null && !hourlyModeDefaultsByServiceId.has(service.service_id))) {
+          inheritedHourlyIds.add(service.service_id);
+        } else {
+          servicesWithCustomRates.add(service.service_id);
+        }
+      }
+
+      // Validate inheritance per membership, even if the same service has an
+      // override on another line. A future price or a retired price cannot
+      // supply the current rate.
+      if (inheritedHourlyIds.size > 0) {
+        const effectiveRates = await loadPublishedCatalogRates(trx, tenant, [...inheritedHourlyIds], contractCurrency);
+        const missing = [...inheritedHourlyIds]
+          .filter((id) => serviceCatalogById.has(id) && !effectiveRates.has(id));
+        if (missing.length > 0) {
+          throw currencyPricingMissingError(
+            contractCurrency,
+            missing.map((id) => `"${serviceCatalogById.get(id).service_name}"`),
+          );
+        }
+        for (const id of inheritedHourlyIds) servicesWithCustomRates.add(id);
+      }
 
       // Prepaid block services with an entered hourly rate (the overage rate) need no currency price either
       prepaidBlockServices.forEach((s) => {
@@ -1852,11 +1908,6 @@ async function runClientContractWizardSave(
           servicesWithCustomRates.add(service.service_id);
         }
       });
-      filteredHourlyServices.forEach((service) => {
-        if (firstPositiveRateInCents(hourlyModeDefaultsByServiceId.get(service.service_id)) !== undefined) {
-          servicesWithCustomRates.add(service.service_id);
-        }
-      });
       prepaidBlockServices.forEach((service) => {
         if (firstPositiveRateInCents(hourlyModeDefaultsByServiceId.get(service.service_id)) !== undefined) {
           servicesWithCustomRates.add(service.service_id);
@@ -1869,7 +1920,10 @@ async function runClientContractWizardSave(
       });
 
       // Only check currency prices for services WITHOUT custom rates
-      const serviceIdsNeedingCurrencyCheck = allServiceIds.filter(
+      const serviceIdsNeedingCurrencyCheck = [
+        ...nonUsageServiceIds,
+        ...filteredUsageServices.filter((service) => !isPoolOnlyDraftMember(service)).map((s) => s.service_id),
+      ].filter(
         (id) =>
           !servicesWithCustomRates.has(id) ||
           (fixedUncoveredInSomeLine.has(id) &&
@@ -2320,12 +2374,9 @@ async function runClientContractWizardSave(
 
       for (const service of hourlyServices) {
         mapSourceTemplateLine(service.source_template_line_id, hourlyPlanId);
-        const normalizedHourlyRate =
-          firstPositiveRateInCents(
-            service.hourly_rate,
-            hourlyModeDefaultsByServiceId.get(service.service_id),
-            serviceCatalogById.get(service.service_id)?.default_rate
-          ) ?? 0;
+        const normalizedHourlyRate = service.follows_catalog_hourly_rate
+          ? null
+          : service.hourly_rate ?? hourlyModeDefaultsByServiceId.get(service.service_id) ?? null;
         await tenantDb(trx, tenant).table('contract_line_services').insert({
           tenant,
           contract_line_id: hourlyPlanId,
@@ -2403,11 +2454,19 @@ async function runClientContractWizardSave(
           service_id: service.service_id,
         });
 
-        await planServiceConfigService.upsertPlanServiceUsageConfiguration(usagePlanId, service.service_id, {
-          unit_of_measure: service.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label,
-          unit_rate: normalizedUnitRate,
-          enable_tiered_pricing: false,
-        }, user);
+        if (isPoolOnlyDraftMember(service)) {
+          const override = service.unit_rate === 0 ? 0 : firstPositiveRateInCents(service.unit_rate) ?? null;
+          await planServiceConfigService.createConfiguration({
+            tenant, contract_line_id: usagePlanId, service_id: service.service_id,
+            configuration_type: 'Usage', usage_pool_only: true, custom_rate: override,
+          }, { unit_of_measure: service.unit_of_measure, base_rate: override });
+        } else {
+          await planServiceConfigService.upsertPlanServiceUsageConfiguration(usagePlanId, service.service_id, {
+            unit_of_measure: service.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label,
+            unit_rate: normalizedUnitRate,
+            enable_tiered_pricing: false,
+          }, user);
+        }
 
         if (service.bucket_overlay) {
           await upsertBucketOverlayInTransaction(
@@ -2420,6 +2479,14 @@ async function runClientContractWizardSave(
             null,
             null
           );
+        }
+      }
+
+      const retainedServices = new Set(usageServices.map((service) => service.service_id));
+      for (const { pool, members } of savedUsagePools.get(usageServices[0].source_contract_line_id ?? '') ?? []) {
+        const retainedMembers = members.filter((member) => retainedServices.has(member.service_id));
+        if (pool.covers_all_services || retainedMembers.length > 0) {
+          await createBucketPoolInTransaction(trx, tenant, usagePlanId, pool, retainedMembers);
         }
       }
 
@@ -2476,11 +2543,7 @@ async function runClientContractWizardSave(
 
       for (const service of entry.services) {
         const normalizedHourlyRate =
-          firstPositiveRateInCents(
-            service.hourly_rate,
-            hourlyModeDefaultsByServiceId.get(service.service_id),
-            serviceCatalogById.get(service.service_id)?.default_rate
-          ) ?? 0;
+          service.hourly_rate ?? hourlyModeDefaultsByServiceId.get(service.service_id) ?? null;
         await tenantDb(trx, tenant).table('contract_line_services').insert({
           tenant,
           contract_line_id: blockLineId,
@@ -3260,6 +3323,7 @@ export type DraftContractWizardData = {
     source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
+    follows_catalog_hourly_rate?: boolean;
     hourly_rate?: number;
     bucket_overlay?: BucketOverlayInput | null;
   }>;
@@ -3446,6 +3510,17 @@ export const getDraftContractForResume = withAuth(async (
     contractCurrencyCode
   );
 
+  const resolveResumedUsageRate = ({ service, configuration, typeConfig }: LineServicesWithConfig[number]) => {
+    const usageConfig = isUsageConfig(typeConfig) ? typeConfig : null;
+    const storedRate = usageConfig?.base_rate ?? configuration?.custom_rate;
+    // A pool-only rate remains inherited unless it was overridden explicitly.
+    if (configuration?.usage_pool_only) return storedRate == null ? undefined : Number(storedRate);
+    return firstPositiveRateInCents(
+      usageConfig?.base_rate, configuration?.custom_rate,
+      usageModeDefaultsByServiceId.get(service.service_id), service.default_rate,
+    );
+  };
+
   // Cadence owner comes from the first non-fixed line when there is one, else the first fixed
   // line, instead of whichever line happens to be last. Billing timing uses the persisted
   // contract-wide default when stored, falling back to Fixed-first line inference for legacy drafts.
@@ -3485,7 +3560,7 @@ export const getDraftContractForResume = withAuth(async (
           issue_mode: prepaidConfig.issue_mode ?? 'consumption',
           rollover_periods: Number(prepaidConfig.rollover_periods ?? 0),
           block_minutes: Number(prepaidConfig.block_minutes),
-          block_price: Number(prepaidConfig.block_price),
+          block_price: prepaidConfig.block_price == null ? null : Number(prepaidConfig.block_price),
           sold_as_service_id: prepaidConfig.sold_as_service_id ?? null,
           expiry_months: prepaidConfig.expiry_months ?? null,
           trigger_on_exhaustion: Boolean(prepaidConfig.trigger_on_exhaustion),
@@ -3526,26 +3601,22 @@ export const getDraftContractForResume = withAuth(async (
       location_id: line.location_id ?? null,
       enable_proration: Boolean(line.enable_proration),
       custom_rate: line.rate != null ? Math.round(Number(line.rate)) : null,
-      members: servicesWithConfig.map(({ service, configuration, typeConfig, bucketConfig }) => {
+      members: servicesWithConfig.map(({ service, configuration, typeConfig, bucketConfig, effective_hourly_rate }) => {
         const fixedTypeConfig =
           typeConfig && 'pricing_basis' in typeConfig ? (typeConfig as IContractLineServiceFixedConfig) : null;
         const hourlyCfg = isHourlyConfig(typeConfig) ? typeConfig : null;
         const usageCfg = isUsageConfig(typeConfig) ? typeConfig : null;
         const resolvedRate =
           line.contract_line_type === 'Hourly'
-            ? firstPositiveRateInCents(
-                hourlyCfg?.hourly_rate,
+            ? resolveHourlyServiceRate(
+                readStoredHourlyRate(hourlyCfg?.hourly_rate, hourlyCfg?.hourly_rate_explicit_zero),
                 configuration?.custom_rate,
+              ) ?? effective_hourly_rate ?? firstPositiveRateInCents(
                 hourlyModeDefaultsByServiceId.get(service.service_id),
                 service.default_rate
               )
             : line.contract_line_type === 'Usage'
-              ? firstPositiveRateInCents(
-                  usageCfg?.base_rate,
-                  configuration?.custom_rate,
-                  usageModeDefaultsByServiceId.get(service.service_id),
-                  service.default_rate
-                )
+              ? resolveResumedUsageRate({ service, configuration, typeConfig, bucketConfig, effective_hourly_rate })
               : null;
         return {
           service_id: service.service_id,
@@ -3586,14 +3657,14 @@ export const getDraftContractForResume = withAuth(async (
         enableProration = enableProration || mapped.fixedLine.enable_proration;
       }
     } else if (line.contract_line_type === 'Hourly') {
-      servicesWithConfig.forEach(({ service, configuration, typeConfig, bucketConfig }) => {
+      servicesWithConfig.forEach(({ service, configuration, typeConfig, bucketConfig, effective_hourly_rate }) => {
         const hourlyConfig = isHourlyConfig(typeConfig) ? typeConfig : null;
-        const hourlyRateCents = firstPositiveRateInCents(
-          hourlyConfig?.hourly_rate,
+        const override = resolveHourlyServiceRate(
+          readStoredHourlyRate(hourlyConfig?.hourly_rate, hourlyConfig?.hourly_rate_explicit_zero),
           configuration?.custom_rate,
-          hourlyModeDefaultsByServiceId.get(service.service_id),
-          service.default_rate
         );
+        const modePrefill = hourlyModeDefaultsByServiceId.get(service.service_id);
+        const hourlyRateCents = override ?? effective_hourly_rate ?? modePrefill;
 
         // Resumed terms are the ones the line bills under: the line's own value
         // (an explicit 0 included), else the per-service copy — the engine's
@@ -3614,6 +3685,7 @@ export const getDraftContractForResume = withAuth(async (
           service_id: service.service_id,
           service_name: service.service_name,
           hourly_rate: hourlyRateCents,
+          follows_catalog_hourly_rate: override == null && (effective_hourly_rate != null || modePrefill == null),
           bucket_overlay:
             bucketConfig && isBucketConfig(bucketConfig)
               ? {
@@ -3627,14 +3699,9 @@ export const getDraftContractForResume = withAuth(async (
         });
       });
     } else if (line.contract_line_type === 'Usage') {
-      servicesWithConfig.forEach(({ service, configuration, typeConfig, bucketConfig }) => {
+      servicesWithConfig.forEach((member) => {
+        const { service, typeConfig, bucketConfig } = member;
         const usageConfig = isUsageConfig(typeConfig) ? typeConfig : null;
-        const unitRateCents = firstPositiveRateInCents(
-          usageConfig?.base_rate,
-          configuration?.custom_rate,
-          usageModeDefaultsByServiceId.get(service.service_id),
-          service.default_rate
-        );
 
         usageServices.push({
           cadence_owner: line.cadence_owner,
@@ -3642,7 +3709,7 @@ export const getDraftContractForResume = withAuth(async (
           source_contract_line_id: line.contract_line_id,
           service_id: service.service_id,
           service_name: service.service_name,
-          unit_rate: unitRateCents,
+          unit_rate: resolveResumedUsageRate(member),
           unit_of_measure:
             usageConfig?.unit_of_measure ||
             service.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label,

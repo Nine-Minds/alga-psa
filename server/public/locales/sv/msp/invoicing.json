@@ -260,6 +260,7 @@
       "servicePeriodRange": "Tjänsteperiod: {{start}} till {{end}}",
       "invoiceWindowRange": "Faktureringsperiod: {{start}} till {{end}}"
     },
+    "fixedLineSkipped": "Debiteras inte: {{lines}} faktureras från {{date}}, och den här perioden ligger före det datumet.",
     "errors": {
       "title": "Fel uppstod när fakturorna fastställdes:",
       "titleFinalize": "Fel uppstod när fakturorna fastställdes:",
@@ -456,6 +457,7 @@
       "NOTHING_TO_BILL": "Det finns inget att fakturera för den här perioden. Rader som faktureras i efterskott kan bara faktureras efter att deras tjänsteperiod har avslutats, så kontrollera faktureringstidpunkten och datumen.",
       "FIXED_LINE_RATE_UNRESOLVED": "Avtalsraden med fast avgift {{lines}} saknar avgift. Ange en avgift på avtalsraden (eller ett pris för dess tjänster i avtalsvalutan) och försök igen.",
       "FIXED_LINE_NO_SERVICES": "Avtalsraden med fast avgift {{lines}} har en avgift men ingen tjänst att debitera den på. Lägg till en tjänst på avtalsraden och försök igen.",
+      "FIXED_LINE_REPAIR_NOT_IN_EFFECT": "{{lines}} debiteras inte för den här perioden eftersom perioden ligger före startdatumet {{date}}. Inget annat ska faktureras i det här fönstret.",
       "SOURCE_ALREADY_BILLED": "Vissa valda poster kan inte längre faktureras (redan fakturerade, inte godkända eller borttagna). Ladda om sidan och försök igen.",
       "SOURCE_CHANGED": "En produkt eller tjänst med fast avgift har ändrats eller redan fakturerats. Uppdatera debiteringarna och försök igen.",
       "SOURCE_NOT_ELIGIBLE": "En vald post hör inte till det här ärendets debiterbara poster eller kan inte längre faktureras. Ladda om sidan och försök igen.",

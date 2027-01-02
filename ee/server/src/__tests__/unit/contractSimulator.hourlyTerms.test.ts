@@ -9,6 +9,7 @@
  * Pure: the scenario is built in memory and the tax ports are fakes.
  */
 
+import { selectHourlyMemberIds } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
 import { describe, expect, it } from "vitest";
 import type {
   ContractScenario,
@@ -133,7 +134,9 @@ function scenarioFor(line: ScenarioLine): ContractScenario {
     lines: [line],
     pricing_schedules: [],
     assumptions: {
-      [assumptionKey(LINE_KEY, SERVICE_ID)]: { flat: ASSUMED_HOURS },
+      ...Object.fromEntries(line.services.map((service) => [
+        assumptionKey(LINE_KEY, service.service_id), { flat: ASSUMED_HOURS },
+      ])),
     },
     horizon: { start_date: "2026-08-01", period_count: 1 },
   };
@@ -369,6 +372,72 @@ describe("simulated hourly minimum / rounding", () => {
   });
 });
 
+describe("hourly membership repair pricing", () => {
+  it.each([
+    { mixed: false, repaired: false, expected: [1370] },
+    { mixed: false, repaired: true, expected: [1370] },
+    { mixed: true, repaired: false, expected: [0] },
+    { mixed: true, repaired: true, expected: [0, 1370] },
+  ])("matches live charges with mixed=$mixed and repaired=$repaired", async ({ mixed, repaired, expected }) => {
+    const configuredService = { ...hourlyService({ minimum: 0, roundUp: 0 }), service_id: "configured" };
+    if (configuredService.configuration.configuration_type !== "Hourly") throw new Error("expected hourly config");
+    configuredService.configuration.hourly_rate = 0;
+    const orphanService = { ...hourlyService({ minimum: 0, roundUp: 0 }), service_id: "orphan" };
+    if (orphanService.configuration.configuration_type !== "Hourly") throw new Error("expected hourly config");
+    orphanService.configuration.hourly_rate = null;
+    // The future rate and the snapshot display rate must both lose to the
+    // published currency price at the actual covered period start.
+    orphanService.hourly_catalog_prices = [
+      { effective_date: "2026-09-01", rate: 22000 },
+      { effective_date: "2026-07-01", rate: 13700 },
+    ];
+    const configured = [ ...(mixed ? [configuredService] : []), ...(repaired ? [orphanService] : []) ];
+    const members = [ ...(mixed ? [configuredService] : []), orphanService ];
+    const eligible = selectHourlyMemberIds(
+      members.map((service) => service.service_id),
+      configured.map((service) => ({ serviceId: service.service_id, baseConfig: service.configuration })),
+    );
+    const selected = members.filter((service) => eligible.includes(service.service_id));
+    const terms = { minimum_billable_time: 0, round_up_to_nearest: 0 };
+    const { charges } = await simulatedHourlyCharge(scenarioLine({ ...terms, services: selected }));
+    const live = computeTimeBasedCharges({
+      billingPeriod: BILLING_PERIOD,
+      clientContractLine: {
+        client_contract_line_id: LINE_KEY, contract_line_id: LINE_KEY,
+        client_id: "client-1", contract_line_type: "Hourly",
+      } as never,
+      timing: TIMING,
+      client: { client_id: "client-1", is_tax_exempt: false },
+      plan: terms,
+      serviceConfigMap: new Map(configured.map(({ service_id, configuration }) => [
+        service_id,
+        {
+          config: {
+            config_id: service_id,
+            hourly_rate: configuration.configuration_type === "Hourly" ? configuration.hourly_rate : null,
+            ...terms,
+          },
+          userTypeRates: new Map(),
+        },
+      ])),
+      timeEntries: selected.map((service) => ({
+        entry_id: service.service_id,
+        user_id: "simulated-user",
+        start_time: new Date("2026-08-01T00:00:00Z"),
+        end_time: new Date("2026-08-01T00:06:00Z"),
+        service_id: service.service_id,
+        service_name: service.service_name,
+        tax_rate_id: null,
+        currency_rate: 13700,
+        billable_duration: 6,
+      })),
+      contractCurrency: "CAD",
+    }, NO_TAX).charges;
+    expect(charges.map((charge) => charge.total)).toEqual(expected);
+    expect(billedShape(charges)).toEqual(billedShape(live));
+  });
+});
+
 it("resizes a usage pool beside an edited usage rate, and ignores an hourly activity shape", async () => {
   const usage = member("usage", SERVICE_ID, "Backup", 200);
   applyScenarioUsageRate(usage, 500);
@@ -398,7 +467,7 @@ it("resizes a usage pool beside an edited usage rate, and ignores an hourly acti
   const [pool] = await source.pools();
   const state = await source.poolPeriodState(pool, TIMING);
   expect(state.periods[0]).toMatchObject({ minutesUsed: 14, overageMinutes: 0 });
-  const supplied = await source.usage(TIMING);
+  const supplied = await source.usage(TIMING, []);
   const { charges } = calculateNormalizedContractCharge(supplied!.facts, "simulate", supplied!.taxContext);
   expect(charges.map((charge) => [charge.rate, charge.total])).toEqual([[500, 7_000]]);
 });
@@ -473,7 +542,7 @@ async function billPeriods(kind: "hourly" | "usage", services: ScenarioLineServi
   for (const periodIndex of [0, 1, 2]) {
     const source = chargeSource(line, diagnostics, periodIndex, scenario);
     const supplied =
-      kind === "hourly" ? await source.hourly(TIMING, null) : await source.usage(TIMING);
+      kind === "hourly" ? await source.hourly(TIMING, null) : await source.usage(TIMING, []);
     const charges = supplied
       ? calculateNormalizedContractCharge(supplied.facts, "simulate", supplied.taxContext).charges
       : [];

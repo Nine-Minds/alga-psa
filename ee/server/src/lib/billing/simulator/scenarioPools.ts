@@ -1,14 +1,18 @@
 import type { ScenarioBucketConfig, ScenarioLine, ScenarioLineService, ScenarioPool } from "@alga-psa/types";
 import { resolvePoolForService } from "@alga-psa/billing/lib/billing/chargeResolution/poolCoverage";
 import type { PoolDefinition } from "@alga-psa/billing/lib/billing/chargeResolution";
+import { lineOwnedBucketPools } from "./scenarioPoolCoverage";
 
 export function scenarioPoolSpecs(line: ScenarioLine): Map<string, ScenarioPool> {
   const specs = new Map<string, ScenarioPool>();
   for (const pool of line.pools ?? []) specs.set(pool.pool_id, pool);
+  // A legacy Bucket snapshot can declare its complete pool inventory,
+  // including an empty inventory. Older template terms still need a pool.
+  if (lineOwnedBucketPools(line) !== undefined) return specs;
   for (const service of line.services) {
     if (service.item_kind === "product") continue;
     const config = service.configuration;
-    if (config.configuration_type !== "Bucket") continue;
+    if (config.configuration_type !== "Bucket" || service.bucket_membership_only) continue;
     if (config.pool_id && specs.has(config.pool_id)) continue;
     const poolId =
       config.pool_id ?? `${line.key}:${service.service_id}`;

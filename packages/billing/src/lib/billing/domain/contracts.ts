@@ -132,6 +132,8 @@ export type ResolvedContractBillingChargeFacts =
       } | null;
       /** Every member is a product/license billed by its own charge family. */
       hasProductMembers?: boolean;
+      /** See FixedChargeComputeInputs.repairDeferredFrom. */
+      repairDeferredFrom?: string | null;
     })
   | (ContractChargeFactsBase & {
       kind: "hourly";
@@ -412,6 +414,8 @@ export interface CalculationDiagnostic {
   /** Present for line-scoped diagnostics. */
   contractLineId?: string;
   contractLineName?: string;
+  /** FIXED_LINE_REPAIR_NOT_IN_EFFECT: the day the repaired configuration bills. */
+  effectiveFrom?: string;
 }
 
 export interface ContractBillingCalculationResult {

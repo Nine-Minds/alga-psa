@@ -1,4 +1,6 @@
+import { inEffectForPeriod, repairDay } from '@alga-psa/shared/billingClients/repairCutover';
 import { Knex } from 'knex';
+import { readStoredHourlyRate } from '../lib/contractLineServiceConfigPolicy';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import {
   IContractLineServiceConfiguration,
@@ -36,6 +38,9 @@ type DbNumeric = number | string;
 type ContractLineConfigJoinRow = {
   config_id: string;
   configuration_type: IContractLineServiceConfiguration['configuration_type'];
+  usage_pool_only: boolean;
+  bucket_membership_only: boolean;
+  repair_effective_from: string | Date | null;
   custom_rate: DbNumeric | null;
   quantity: DbNumeric | null;
   created_at: Date;
@@ -53,6 +58,7 @@ type ContractLineServiceHourlyCoreRow = Omit<
   'hourly_rate' | 'minimum_billable_time' | 'round_up_to_nearest'
 > & {
   hourly_rate?: DbNumeric | null;
+  hourly_rate_explicit_zero?: boolean;
   minimum_billable_time?: DbNumeric | null;
   round_up_to_nearest?: DbNumeric | null;
 };
@@ -122,7 +128,16 @@ export class ClientContractServiceConfigurationService {
     return tenantDb(this.knex, this.tenant).table<Row>(tableExpression);
   }
 
-  async getConfigurationsForClientContractLine(clientContractLineId: string): Promise<ClientConfigDetails[]> {
+  /**
+   * With `periodStart`, returns the configuration the billing period starting
+   * that day was billed on: a row the contract line service repair created
+   * counts only from its start date (see shared/billingClients/repairCutover).
+   * Without it, every row, for the screens and the simulator snapshot.
+   */
+  async getConfigurationsForClientContractLine(
+    clientContractLineId: string,
+    options: { periodStart?: string } = {},
+  ): Promise<ClientConfigDetails[]> {
     await this.initKnex();
 
     // Use contract_line_services and contract_line_service_configuration tables
@@ -143,22 +158,29 @@ export class ClientContractServiceConfigurationService {
       .select<ContractLineConfigJoinRow[]>(
         'clsc.config_id as config_id',
         'clsc.configuration_type as configuration_type',
+        'clsc.usage_pool_only',
+        'clsc.bucket_membership_only',
+        'clsc.repair_effective_from',
         'clsc.custom_rate as custom_rate',
         'clsc.quantity as quantity',
         'clsc.created_at as created_at',
         'clsc.updated_at as updated_at',
         'cls.contract_line_id as contract_line_id',
         'cls.service_id as service_id'
-      );
+      ).orderBy('clsc.config_id');
 
     const results: ClientConfigDetails[] = [];
 
-    for (const row of rows) {
+    const billed = options.periodStart === undefined ? rows : inEffectForPeriod(rows, options.periodStart);
+    for (const row of billed) {
       const baseConfig: IContractLineServiceConfiguration = {
         config_id: row.config_id,
         contract_line_id: clientContractLineId,
         service_id: row.service_id,
         configuration_type: row.configuration_type,
+        usage_pool_only: row.usage_pool_only,
+        bucket_membership_only: row.bucket_membership_only,
+        repair_effective_from: repairDay(row.repair_effective_from),
         custom_rate: row.custom_rate != null ? Number(row.custom_rate) : undefined,
         quantity: row.quantity != null ? Number(row.quantity) : undefined,
         instance_name: undefined,
@@ -202,6 +224,9 @@ export class ClientContractServiceConfigurationService {
       .select<ContractLineConfigJoinRow[]>(
         'clsc.config_id as config_id',
         'clsc.configuration_type as configuration_type',
+        'clsc.usage_pool_only',
+        'clsc.bucket_membership_only',
+        'clsc.repair_effective_from',
         'clsc.custom_rate as custom_rate',
         'clsc.quantity as quantity',
         'clsc.created_at as created_at',
@@ -220,6 +245,9 @@ export class ClientContractServiceConfigurationService {
       contract_line_id: clientContractLineId,
       service_id: row.service_id,
       configuration_type: row.configuration_type,
+      usage_pool_only: row.usage_pool_only,
+      bucket_membership_only: row.bucket_membership_only,
+      repair_effective_from: repairDay(row.repair_effective_from),
       custom_rate: row.custom_rate != null ? Number(row.custom_rate) : undefined,
       quantity: row.quantity != null ? Number(row.quantity) : undefined,
       instance_name: undefined,
@@ -296,7 +324,7 @@ export class ClientContractServiceConfigurationService {
           config_id: baseConfig.config_id,
           minimum_billable_time: (hourlyCore?.minimum_billable_time ?? hourlyMeta?.minimum_billable_time) ?? 0,
           round_up_to_nearest: (hourlyCore?.round_up_to_nearest ?? hourlyMeta?.round_up_to_nearest) ?? 0,
-          hourly_rate: hourlyCore?.hourly_rate != null ? Number(hourlyCore.hourly_rate) : null,
+          hourly_rate: readStoredHourlyRate(hourlyCore?.hourly_rate, hourlyCore?.hourly_rate_explicit_zero),
           enable_overtime: Boolean(hourlyMeta?.enable_overtime),
           overtime_rate: hourlyMeta?.overtime_rate != null ? Number(hourlyMeta.overtime_rate) : null,
           overtime_threshold: hourlyMeta?.overtime_threshold ?? null,
@@ -359,6 +387,7 @@ export class ClientContractServiceConfigurationService {
         break;
       }
       case 'Bucket': {
+        if (baseConfig.bucket_membership_only) break;
         // Weighted-burn model: the bucket config for a (line, service) lives on
         // the pool the service belongs to (membership, else line catch-all).
         const member = await this.table<{ bucket_id: string; contract_line_id: string; service_id: string; tenant: string }>('contract_line_bucket_services')

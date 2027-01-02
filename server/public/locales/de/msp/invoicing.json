@@ -260,6 +260,7 @@
       "servicePeriodRange": "Servicezeitraum: {{start}} bis {{end}}",
       "invoiceWindowRange": "Rechnungsfenster: {{start}} bis {{end}}"
     },
+    "fixedLineSkipped": "Nicht berechnet: {{lines}} wird ab {{date}} abgerechnet, und dieser Zeitraum liegt vor diesem Datum.",
     "errors": {
       "title": "Beim Abschluss der Rechnungen sind Fehler aufgetreten:",
       "titleFinalize": "Beim Abschluss der Rechnungen sind Fehler aufgetreten:",
@@ -456,6 +457,7 @@
       "NOTHING_TO_BILL": "Für dieses Fenster ist nichts abrechenbar. Positionen mit nachträglicher Abrechnung können erst nach Ende ihres Leistungszeitraums abgerechnet werden. Prüfen Sie daher den Abrechnungszeitpunkt und die Daten.",
       "FIXED_LINE_RATE_UNRESOLVED": "Für die Festpreis-Vertragsposition {{lines}} ist kein Preis hinterlegt. Lege einen Preis für die Vertragsposition fest (oder einen Preis für ihre Dienste in der Vertragswährung) und versuche es erneut.",
       "FIXED_LINE_NO_SERVICES": "Die Festpreis-Position {{lines}} hat einen Preis, aber keine Leistung, auf die er abgerechnet werden kann. Fügen Sie der Vertragsposition eine Leistung hinzu und versuchen Sie es erneut.",
+      "FIXED_LINE_REPAIR_NOT_IN_EFFECT": "{{lines}} wird für diesen Zeitraum nicht berechnet, weil der Zeitraum vor dem Startdatum {{date}} liegt. In diesem Fenster ist nichts anderes fällig.",
       "SOURCE_ALREADY_BILLED": "Einige ausgewählte Positionen sind nicht mehr abrechenbar (bereits abgerechnet, nicht genehmigt oder entfernt). Aktualisieren und erneut versuchen.",
       "SOURCE_CHANGED": "Ein Produkt oder ein Dienst mit Festpreis wurde geändert oder bereits abgerechnet. Aktualisieren Sie die Positionen und versuchen Sie es erneut.",
       "SOURCE_NOT_ELIGIBLE": "Eine ausgewählte Position gehört nicht zu den abrechenbaren Positionen dieses Tickets oder ist nicht mehr zulässig. Aktualisieren und erneut versuchen.",

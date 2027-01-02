@@ -94,14 +94,15 @@ vi.mock('@alga-psa/ui/components/SwitchWithLabel', () => ({
 vi.mock('@alga-psa/billing/actions/contractLinePresetActions', () => ({ createCustomContractLine: actionMocks.createCustomContractLine }));
 vi.mock('@alga-psa/billing/hooks/useBillingEnumOptions', () => ({ useBillingFrequencyOptions: () => [{value: 'monthly', label: 'Monthly'}] }));
 vi.mock('../src/components/billing-dashboard/contracts/ServiceCatalogPicker', () => ({
-  ServiceCatalogPicker: ({ onSelect }: any) => <button type="button" onClick={() => onSelect({service_id: 'svc-1', service_name: 'Seats', default_rate: 10000, unit_of_measure: 'seat'})}>Select Seats</button>,
+  ServiceCatalogPicker: ({ onSelect, currencyCode }: any) => <button type="button" data-currency={currencyCode} onClick={() => onSelect({service_id: 'svc-1', service_name: 'Seats', default_rate: 10000, currency_rate: currencyCode ? 12000 : null, unit_of_measure: 'seat'})}>Select Seats</button>,
 }));
 vi.mock('../src/components/billing-dashboard/contracts/BucketOverlayFields', () => ({BucketOverlayFields: () => null}));
 vi.mock('@alga-psa/ui/components/CurrencyInput', () => ({
-  CurrencyInput: ({ id, value, onChange, currencyCode }: any) => (
+  CurrencyInput: ({ id, value, onChange, currencyCode, readOnly }: any) => (
     <input
       id={id}
       data-currency={currencyCode}
+      readOnly={readOnly}
       value={value ?? ''}
       onChange={(event) => onChange?.(event.target.value === '' ? undefined : Number(event.target.value))}
     />
@@ -145,7 +146,7 @@ describe('Create Custom dialog: Prepaid Block option', () => {
     expect((document.getElementById('custom-line-prepaid-block-price') as HTMLInputElement).dataset.currency).toBe('EUR');
   });
 
-  it('saves an Hourly line with a prepaid_block whose price defaults to hours x rate, stored explicitly', async () => {
+  it('saves an Hourly line with a prepaid_block that follows the catalog price (null) by default', async () => {
     openPrepaid();
     change('custom-line-prepaid-block-hours', '40');
     save();
@@ -154,15 +155,42 @@ describe('Create Custom dialog: Prepaid Block option', () => {
       contract_line_type: 'Hourly',
       services: [expect.objectContaining({ service_id: 'svc-1', custom_rate: 10000, bucket_overlay: null })],
       prepaid_block: expect.objectContaining({
-        block_minutes: 2400, block_price: 400000, expiry_months: 12, trigger_on_expiry: true,
+        block_minutes: 2400, block_price: null, expiry_months: 12, trigger_on_expiry: true,
         trigger_on_exhaustion: true, replenishment_tier: 'draft',
       }),
     }));
   });
 
+  it('estimates a catalog block from the service catalog price in the contract currency, read-only while it follows the catalog', () => {
+    openPrepaid();
+    expect(screen.getByText('Select Seats').dataset.currency).toBe('EUR');
+    change('custom-line-prepaid-block-hours', '5');
+    const price = document.getElementById('custom-line-prepaid-block-price') as HTMLInputElement;
+    expect((document.getElementById('custom-line-prepaid-block-follow-catalog') as HTMLInputElement).checked).toBe(true);
+    expect(price.readOnly).toBe(true);
+    expect(price.value).toBe('600');
+  });
+
+  it('switching off Follow the catalog price keeps the estimate as a custom price, and switching back on follows the catalog again', async () => {
+    openPrepaid();
+    change('custom-line-prepaid-block-hours', '5');
+    const followCatalog = document.getElementById('custom-line-prepaid-block-follow-catalog') as HTMLInputElement;
+    fireEvent.click(followCatalog);
+    expect((document.getElementById('custom-line-prepaid-block-price') as HTMLInputElement).readOnly).toBe(false);
+    save();
+    await waitFor(() => expect(actionMocks.createCustomContractLine).toHaveBeenCalledTimes(1));
+    expect(actionMocks.createCustomContractLine.mock.calls[0][1].prepaid_block).toMatchObject({ block_price: 60000 });
+
+    fireEvent.click(followCatalog);
+    save();
+    await waitFor(() => expect(actionMocks.createCustomContractLine).toHaveBeenCalledTimes(2));
+    expect(actionMocks.createCustomContractLine.mock.calls[1][1].prepaid_block).toMatchObject({ block_price: null });
+  });
+
   it('lets the user type an explicit price and a fractional block size', async () => {
     openPrepaid();
     change('custom-line-prepaid-block-hours', '1.5');
+    fireEvent.click(document.getElementById('custom-line-prepaid-block-follow-catalog')!);
     change('custom-line-prepaid-block-price', '123.45');
     fireEvent.click(document.getElementById('custom-line-prepaid-block-trigger-renewal')!);
     save();

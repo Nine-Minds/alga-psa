@@ -15,6 +15,7 @@ import type {
 import { tenantDb } from "@alga-psa/db";
 import { toISODate, toPlainDate } from "@alga-psa/core";
 import { loadClientInvoiceSchedule } from "./clientInvoiceSchedule";
+import { loadScenarioPrepaidBlockCatalog } from "./loadScenarioPrepaidBlockCatalog";
 import { resolveUnitOfMeasure } from "@alga-psa/core/unitOfMeasure";
 import { resolveEffectiveBillingTiming } from "@alga-psa/shared/billingClients/contractLineTimingRule";
 import { hourlyMinutesOrNull } from "@alga-psa/billing/lib/billing/compute/hourlyTerms";
@@ -407,7 +408,9 @@ export async function draftContractToScenario(
       ),
       prepaid_block: {
         block_minutes: Number(block.block_minutes),
-        block_price: Math.round(Number(block.block_price)),
+        // The save's writer rule: a typed price is custom, none follows the catalog.
+        block_price: block.block_price == null ? null : Math.round(Number(block.block_price)),
+        block_price_provenance: block.block_price == null ? "inherited" : "custom",
         sold_as_service_id: block.sold_as_service_id ?? services[0].service_id,
         expiry_months: expiryMonths,
         trigger_on_exhaustion: Boolean(block.trigger_on_exhaustion),
@@ -420,6 +423,7 @@ export async function draftContractToScenario(
       },
     });
   });
+  await loadScenarioPrepaidBlockCatalog(knex, tenant, lines);
 
   const invoiceSchedule = await loadClientInvoiceSchedule(
     knex,

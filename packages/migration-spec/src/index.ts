@@ -56,6 +56,9 @@ export {
   AMP_219_COLUMNS,
   AMP_TIME_SHEET_REVERSAL_VERSION,
   AMP_QUOTE_DESCRIPTION_EDITED_VERSION,
+  AMP_220_COLUMNS,
+  AMP_PREPAID_BLOCK_PRICE_PROVENANCE_VERSION,
+  prepaidBlockNeedsProvenance,
   parseFormatVersion,
   tablesRequiringAmp23,
   tablesRequiringAmp27,
@@ -77,6 +80,7 @@ export {
   columnsRequiringAmp217,
   columnsRequiringAmp218,
   columnsRequiringAmp219,
+  columnsRequiringAmp220,
   isSupportedFormatVersion,
   unsupportedVersionReason,
 } from './compatibility';

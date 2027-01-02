@@ -64,6 +64,9 @@ export function calculateContractBilling(
     if (calculated.kind === "fixed" && calculated.blockers) {
       diagnostics.push(...calculated.blockers);
     }
+    if (calculated.kind === "fixed" && calculated.skips) {
+      diagnostics.push(...calculated.skips);
+    }
     for (const { charge, explanation } of calculated.chargeExplanations) {
       const netAmount = charge.total ?? 0;
       const taxAmount = charge.tax_amount ?? 0;

@@ -5,6 +5,7 @@ import { buildInvoiceProfileScope, resolveRecurringLineLandingProfile } from './
 import { tenantDb } from '@alga-psa/db';
 import { effectiveBillingCadence } from './clientCadenceFrequencyRule';
 import { loadLineCycleOverrides } from './billingProfileCadence';
+import { loadPrepaidBlockPriceTerms, tryResolvePrepaidBlockPrice } from './prepaidBlockPrice';
 import { toCalendarDateString } from '@alga-psa/core';
 import { fixedMemberContributionCents, fixedRateBasisOf } from './fixedMemberRate';
 import {
@@ -520,21 +521,29 @@ async function computeContractValuations(
   }
 
   // A cadence-mode Prepaid Block bills its block fee in advance every billing
-  // period of its line, on top of whatever the line itself bills.
+  // period of its line, on top of whatever the line itself bills. The fee is
+  // the block price resolved on the line's price date in the contract currency;
+  // an unresolvable price (no catalog price yet) contributes nothing.
   const cadenceBlockFeeByLine = new Map<string, number>();
   const cadenceBlockServiceByLine = new Map<string, string>();
   if (lines.length > 0) {
     const blockRows = (await db.table('contract_line_prepaid_blocks')
       .where('issue_mode', 'cadence')
       .whereIn('contract_line_id', lines.map((line) => line.contract_line_id))
-      .select('contract_line_id', 'block_price', 'sold_as_service_id')) as Array<{
+      .select('contract_line_id', 'sold_as_service_id')) as Array<{
       contract_line_id: string;
-      block_price: number | string | null;
       sold_as_service_id: string | null;
     }>;
-    for (const row of blockRows) {
-      cadenceBlockFeeByLine.set(row.contract_line_id, toCents(row.block_price) ?? 0);
-      if (row.sold_as_service_id) cadenceBlockServiceByLine.set(row.contract_line_id, row.sold_as_service_id);
+    if (blockRows.length > 0) {
+      const blockPricing = await loadPrepaidBlockPriceTerms(conn, tenant, blockRows.map((row) => row.contract_line_id));
+      for (const row of blockRows) {
+        const pricing = blockPricing.get(row.contract_line_id);
+        const fee = pricing
+          ? tryResolvePrepaidBlockPrice(pricing, { asOf: priceDateOf(row.contract_line_id) })?.priceCents
+          : undefined;
+        cadenceBlockFeeByLine.set(row.contract_line_id, fee ?? 0);
+        if (row.sold_as_service_id) cadenceBlockServiceByLine.set(row.contract_line_id, row.sold_as_service_id);
+      }
     }
   }
 

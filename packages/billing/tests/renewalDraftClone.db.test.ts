@@ -69,7 +69,7 @@ interface World {
   scheduleId: string;
 }
 
-async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean } = {}): Promise<World> {
+async function setup(opts: { withSchedule?: boolean; withBlockSchedule?: boolean; usageModeRevision?: boolean } = {}): Promise<World> {
   principalOverride = null;
   scopedClientId = null;
   db = knexLib({ client: 'pg', connection: config, pool: { min: 0, max: 4 } });
@@ -220,6 +220,21 @@ async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean
     { tenant, tier_id: uuidv4(), config_id: usageConfigId, min_quantity: 101, max_quantity: null, rate: 450 },
   ]);
 
+  // A second Usage member is covered exclusively by the line's pool.
+  const poolOnlyConfigId = uuidv4();
+  const usagePoolId = uuidv4();
+  const poolOnlyMember = { tenant, contract_line_id: usageLineId, service_id: otherServiceId };
+  await db('contract_line_services').insert(poolOnlyMember);
+  await db('contract_line_service_configuration').insert({
+    ...poolOnlyMember, config_id: poolOnlyConfigId, configuration_type: 'Usage', usage_pool_only: true,
+  });
+  await db('contract_line_service_usage_config').insert({ tenant, config_id: poolOnlyConfigId, unit_code: 'C62' });
+  await db('contract_line_buckets').insert({
+    tenant, bucket_id: usagePoolId, contract_line_id: usageLineId, bucket_name: 'Usage pool',
+    total_minutes: 2, overage_rate: 100, allow_rollover: false, billing_period: 'monthly', covers_all_services: false,
+  });
+  await db('contract_line_bucket_services').insert({ ...poolOnlyMember, bucket_id: usagePoolId, burn_multiplier: 1 });
+
   if (opts.usageModeRevision) {
     // The mode (and its pricing) can live on a dated revision instead of the config
     // row: the state in force on the successor's first day is what must carry over.
@@ -250,6 +265,14 @@ async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean
     await db('contract_pricing_schedules').insert({
       tenant, schedule_id: scheduleId, contract_id: contractId, contract_line_id: fixedLineId,
       effective_date: '2026-07-01', end_date: null, custom_rate: 275000,
+    });
+  }
+
+  if (opts.withBlockSchedule) {
+    // A Prepaid Block line's own schedule prices its blocks, never the line rate.
+    await db('contract_pricing_schedules').insert({
+      tenant, schedule_id: uuidv4(), contract_id: contractId, contract_line_id: blockLineId,
+      effective_date: '2026-07-01', end_date: null, custom_rate: 120000,
     });
   }
 
@@ -458,15 +481,27 @@ describe.runIf(enabled)('renewal draft content', () => {
       }
       const sourceConfigs = await db('contract_line_service_configuration').where({ tenant, ...sourceLine }).orderBy('service_id');
       const draftConfigs = await db('contract_line_service_configuration').where({ tenant, ...draftLine }).orderBy('service_id');
-      expect(draftConfigs).toHaveLength(sourceConfigs.length);
-      for (let j = 0; j < sourceConfigs.length; j++) {
-        identities.set(draftConfigs[j].config_id, sourceConfigs[j].config_id);
+      const sourceMemberships = await db('contract_line_services').where({ tenant, ...sourceLine });
+      const orphanServiceIds = sourceMemberships.map((member) => member.service_id)
+        .filter((serviceId) => !sourceConfigs.some((config) => config.service_id === serviceId));
+      expect(draftConfigs).toHaveLength(sourceConfigs.length + orphanServiceIds.length);
+      for (const serviceId of orphanServiceIds) {
+        expect(draftConfigs.find((config) => config.service_id === serviceId)).toMatchObject({
+          configuration_type: source.contract_line_type,
+          custom_rate: null,
+        });
+      }
+      for (const sourceConfig of sourceConfigs) {
+        const draftConfig = draftConfigs.find((config) => config.service_id === sourceConfig.service_id
+          && config.configuration_type === sourceConfig.configuration_type);
+        expect(draftConfig).toBeDefined();
+        identities.set(draftConfig.config_id, sourceConfig.config_id);
         for (const table of [
           'contract_line_service_configuration', 'contract_line_service_fixed_config',
           'contract_line_service_hourly_configs', 'contract_line_service_hourly_config',
           'user_type_rates', 'contract_line_service_usage_config', 'contract_line_service_rate_tiers',
         ]) {
-          await compare(table, { config_id: sourceConfigs[j].config_id }, { config_id: draftConfigs[j].config_id });
+          await compare(table, { config_id: sourceConfig.config_id }, { config_id: draftConfig.config_id });
         }
       }
       const sourcePools = await db('contract_line_buckets').where({ tenant, ...sourceLine }).orderBy('bucket_name');
@@ -560,7 +595,7 @@ describe.runIf(enabled)('renewal draft content', () => {
     expect(draftUsageLine.billing_profile_id).toBe(w.profileId);
 
     const draftUsageConfig = await db('contract_line_service_configuration')
-      .where({ tenant, contract_line_id: draftUsageLine.contract_line_id }).first();
+      .where({ tenant, contract_line_id: draftUsageLine.contract_line_id, service_id: w.usageServiceId }).first();
     expect(Number(draftUsageConfig.custom_rate)).toBe(600);
 
     const draftUsage = await db('contract_line_service_usage_config')
@@ -598,7 +633,7 @@ describe.runIf(enabled)('renewal draft content', () => {
     const draftUsageLine = await db('contract_lines')
       .where({ tenant, contract_id: result.created_draft_contract_id, contract_line_name: 'Backup Storage' }).first();
     const draftUsageConfig = await db('contract_line_service_configuration')
-      .where({ tenant, contract_line_id: draftUsageLine.contract_line_id }).first();
+      .where({ tenant, contract_line_id: draftUsageLine.contract_line_id, service_id: w.usageServiceId }).first();
     const draftUsage = await db('contract_line_service_usage_config')
       .where({ tenant, config_id: draftUsageConfig.config_id }).first();
 
@@ -629,6 +664,20 @@ describe.runIf(enabled)('renewal draft content', () => {
     expect(sourceSchedules).toHaveLength(1);
     expect(Number(sourceSchedules[0].custom_rate)).toBe(275000);
     expect(await db('contract_pricing_schedules').where({ tenant, contract_id: result.created_draft_contract_id })).toHaveLength(0);
+  });
+
+  it('bakes a Prepaid Block line\'s own schedule step into the successor block price, not the line rate', async () => {
+    const w = await setup({ withBlockSchedule: true });
+    const result = await createDraft(w.clientContractId);
+
+    const draftBlockLine = await db('contract_lines')
+      .where({ tenant, contract_id: result.created_draft_contract_id, contract_line_name: 'Block Line' }).first();
+    expect(draftBlockLine.custom_rate).toBeNull();
+    expect(draftBlockLine.rate_provenance).toBe('inherited');
+    const draftBlock = await db('contract_line_prepaid_blocks')
+      .where({ tenant, contract_line_id: draftBlockLine.contract_line_id }).first();
+    expect(Number(draftBlock.block_price)).toBe(120000);
+    expect(draftBlock.block_price_provenance).toBe('custom');
   });
 
   it('refuses to draft from a system-managed default contract, in the operator\'s language', async () => {

@@ -260,6 +260,7 @@
       "servicePeriodRange": "Période de service : du {{start}} au {{end}}",
       "invoiceWindowRange": "Fenêtre de facturation : du {{start}} au {{end}}"
     },
+    "fixedLineSkipped": "Non facturé : {{lines}} commence à être facturée le {{date}}, et cette période précède cette date.",
     "errors": {
       "title": "Des erreurs se sont produites lors de la finalisation des factures :",
       "titleFinalize": "Des erreurs se sont produites lors de la finalisation des factures :",
@@ -456,6 +457,7 @@
       "NOTHING_TO_BILL": "Rien n'est prêt à être facturé pour cette fenêtre. Les lignes facturées à terme échu ne peuvent l'être qu'après la fin de leur période de service ; vérifiez donc l'échéance de facturation et les dates.",
       "FIXED_LINE_RATE_UNRESOLVED": "La ligne à tarif forfaitaire {{lines}} n'a pas de tarif. Définissez un tarif sur la ligne de contrat (ou un prix pour ses services dans la devise du contrat), puis réessayez.",
       "FIXED_LINE_NO_SERVICES": "La ligne à tarif fixe {{lines}} a un tarif mais aucun service sur lequel le facturer. Ajoutez un service à la ligne de contrat, puis réessayez.",
+      "FIXED_LINE_REPAIR_NOT_IN_EFFECT": "{{lines}} n'est pas facturée pour cette période, car la période précède la date de début {{date}}. Rien d'autre n'est dû dans cette fenêtre.",
       "SOURCE_ALREADY_BILLED": "Certains éléments sélectionnés ne sont plus facturables (déjà facturés, non approuvés ou supprimés). Actualisez et réessayez.",
       "SOURCE_CHANGED": "Un produit ou un service à tarif fixe a été modifié ou déjà facturé. Actualisez les éléments facturables et réessayez.",
       "SOURCE_NOT_ELIGIBLE": "Un élément sélectionné n'appartient pas à ce ticket ou n'est plus éligible. Actualisez et réessayez.",

@@ -104,6 +104,7 @@ export default class ContractLineServiceConfiguration {
       contract_line_id: data.contract_line_id,
       service_id: data.service_id,
       configuration_type: data.configuration_type,
+      ...(data.usage_pool_only ? { usage_pool_only: true } : {}),
       custom_rate: data.custom_rate,
       quantity: data.quantity,
       tenant: this.tenant,
@@ -132,6 +133,14 @@ export default class ContractLineServiceConfiguration {
       .update(updateData);
     
     return result > 0;
+  }
+
+  /** Called by explicit Usage creation after writing the authored pricing in the same transaction. */
+  async promotePoolOnlyUsage(configId: string): Promise<void> {
+    await this.initKnex();
+    await this.table('contract_line_service_configuration')
+      .where({ config_id: configId, configuration_type: 'Usage', usage_pool_only: true })
+      .update({ usage_pool_only: false, updated_at: new Date() });
   }
 
   /** Dedicated identity mutation for the authorized rebind service operation. */

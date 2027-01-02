@@ -13,6 +13,7 @@
  */
 
 import type { Knex } from 'knex';
+import { resolveHourlyServiceRate } from '../contractLineServiceConfigPolicy';
 import { tenantDb } from '@alga-psa/db';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { normalizeCadenceBillingCycle } from '../cadenceVocabulary';
@@ -792,11 +793,9 @@ export async function previewCatalogPriceChanges(
         if (!member) return [];
         const userTypeRates = isHourly ? member.user_type_rates ?? [] : [];
         const tierRates = isUsage && member.usage_tiered === true ? member.usage_tiers ?? [] : [];
-        const configuredRate = isHourly && Number(member.hourly_rate) > 0
-          ? Number(member.hourly_rate)
-          : Number(member.configuration_custom_rate) > 0
-            ? Number(member.configuration_custom_rate)
-            : null;
+        const configuredRate = isHourly
+          ? resolveHourlyServiceRate(member.hourly_rate, member.configuration_custom_rate) ?? null
+          : Number(member.configuration_custom_rate) > 0 ? Number(member.configuration_custom_rate) : null;
         const configuredOverride = configuredRate !== null || tierRates.length > 0;
         if (configuredOverride) {
           return [{

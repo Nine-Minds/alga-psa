@@ -42,10 +42,11 @@ interface PricingScheduleDialogProps {
   /** Currency the owning contract is denominated in; custom_rate is stored in its minor units. */
   currencyCode?: string;
   /**
-   * Fixed-fee lines a schedule rate actually reprices — the lines offered in the
-   * picker and the ones a whole-contract schedule applies to. Unit-priced lines
-   * are not in here: the engine prices their members from their own unit rates,
-   * so a schedule would change nothing on them.
+   * Lines a schedule rate actually reprices — fixed-fee lines (also the ones a
+   * whole-contract schedule applies to) and Prepaid Block lines (block price,
+   * line-scoped only). Unit-priced lines are not in here: the engine prices
+   * their members from their own unit rates, so a schedule would change nothing
+   * on them.
    */
   eligibleLines: PricingScheduleLineScope[];
   /** Stored binding's name, including lines no longer eligible for new schedules. */
@@ -103,7 +104,7 @@ export function PricingScheduleDialog({
   // provides a fallback for active fixed-fee lines and is kept as stored unless
   // the user re-scopes it.
   const [scope, setScope] = useState<string>(() => initialScope(schedule, eligibleLines));
-  const activeBundleFeeLineCount = eligibleLines.filter((line) => line.is_active).length;
+  const activeBundleFeeLineCount = eligibleLines.filter((line) => line.has_bundle_fee && line.is_active).length;
   const isWholeContract = Boolean(schedule?.schedule_id && !schedule.contract_line_id && !scope);
   const selectedLine = eligibleLines.find((line) => line.contract_line_id === scope) ?? null;
 
@@ -478,15 +479,21 @@ export function PricingScheduleDialog({
           {!useDefaultRate && (
             <div>
               <Label htmlFor="custom-rate">
-                {t('pricingSchedules.dialog.fields.lineFee', {
-                  defaultValue: 'Fee per billing period',
-                })} *
+                {selectedLine?.is_prepaid_block
+                  ? t('pricingSchedules.dialog.fields.blockPrice', { defaultValue: 'Price per block' })
+                  : t('pricingSchedules.dialog.fields.lineFee', {
+                    defaultValue: 'Fee per billing period',
+                  })} *
               </Label>
               <p className="text-xs text-[rgb(var(--color-text-600))]">
                 {isWholeContract
                   ? t('pricingSchedules.dialog.fields.lineFeeHelpWholeContract', {
                     defaultValue: 'Fallback fee for each active fixed-fee line in the billing periods covered. Line-specific schedules take precedence.',
                   })
+                  : selectedLine?.is_prepaid_block
+                    ? t('pricingSchedules.dialog.fields.blockPriceHelp', {
+                      defaultValue: 'What each prepaid block issued while the schedule is active costs, replacing the catalog price or the block price set on the line. Blocks already issued keep their price.',
+                    })
                   : selectedLine?.has_unit_priced_members
                     ? t('pricingSchedules.dialog.fields.lineFeeHelpMixed', {
                       defaultValue: 'Replaces the bundle fee of this line in every billing period the schedule covers. Members priced per unit keep their own unit price.',

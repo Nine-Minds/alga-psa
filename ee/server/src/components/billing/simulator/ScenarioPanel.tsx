@@ -1,5 +1,7 @@
 "use client";
 
+import { lineOwnedBucketPoolForService, lineOwnedBucketPools } from "../../../lib/billing/simulator/scenarioPoolCoverage";
+import { resolveScenarioServiceRateDisplay } from "../../../lib/billing/simulator/scenarioServicePricing";
 import { isSupportedContractCadenceFrequency } from "@alga-psa/shared/billingClients/clientCadenceFrequencyRule";
 
 import React, { useEffect, useRef, useState } from "react";
@@ -16,7 +18,12 @@ import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import { CreateButton } from "@alga-psa/ui/components/CreateButton";
 import { DatePicker } from "@alga-psa/ui/components/DatePicker";
 import { UnitOfMeasureInput } from "@alga-psa/ui/components/UnitOfMeasureInput";
-import { currencyFractionDigits, toCalendarDateString } from "@alga-psa/core";
+import {
+  currencyFractionDigits,
+  fromMinorUnits,
+  toCalendarDateString,
+  toMinorUnits,
+} from "@alga-psa/core";
 import { labelForUnitCode } from "@alga-psa/core/unitOfMeasure";
 import { dateFromString, dateToString } from "@alga-psa/ui/lib/dateInput";
 import { cn } from "@alga-psa/ui/lib/utils";
@@ -66,6 +73,8 @@ interface ScenarioPanelProps {
    * offering a frequency the simulation will not use.
    */
   clientBillingCycle?: string | null;
+  /** Covered service-period starts billed on the selected invoice, per dated line. */
+  ratePeriodStarts?: ReadonlyMap<string, readonly string[]>;
   modifiedLineKeys: Set<string>;
   hasModifications: boolean;
   focusedLineKey: string | null;
@@ -131,28 +140,34 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
 }) => {
   const { t } = useTranslation("msp/contracts");
   const { formatCurrency } = useFormatters();
-  const [editing, setEditing] = useState(false);
-  const [amount, setAmount] = useState<number | undefined>();
+  const { symbol } = useCurrencyFormat();
+  const [edit, setEdit] = useState<{ initialCents: number | null; amount: number | undefined } | null>(null);
 
   const commit = () => {
-    setEditing(false);
-    onCommit(amount === undefined ? null : Math.round(amount * 100));
+    if (!edit) return;
+    setEdit(null);
+    const rate = edit.amount === undefined ? null : toMinorUnits(edit.amount, undefined, currencyCode);
+    // Compare against what opened in the input, even if invoice selection or
+    // scenario pricing changed while it was open.
+    if (rate !== edit.initialCents) onCommit(rate);
   };
 
-  if (!editing) {
+  if (!edit) {
     return (
       <button
         id={id}
         type="button"
         aria-label={label}
         onClick={() => {
-          setAmount(cents !== null ? cents / 100 : undefined);
-          setEditing(true);
+          setEdit({
+            initialCents: cents,
+            amount: cents !== null ? fromMinorUnits(cents, undefined, currencyCode) : undefined,
+          });
         }}
         className="ml-auto rounded border border-dashed border-transparent px-fact py-px tabular-nums text-xs text-[rgb(var(--color-text-800))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]"
       >
         {cents !== null
-          ? formatCurrency(cents / 100, currencyCode)
+          ? formatCurrency(fromMinorUnits(cents, undefined, currencyCode), currencyCode)
           : (emptyLabel ??
             t("contractSimulator.scenario.catalogRate", {
               defaultValue: "Catalog rate",
@@ -166,20 +181,25 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
 
   return (
     <span className="ml-auto inline-flex items-center gap-toolbar">
-      <CurrencyInput
+      <NumericInput
         id={`${id}-input`}
         aria-label={label}
         autoFocus
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") commit();
-          if (event.key === "Escape") setEditing(false);
-        }}
-        currencyCode={currencyCode}
         size="sm"
         containerClassName="w-28"
-        value={amount}
-        onChange={setAmount}
+        min={0}
+        precision={currencyFractionDigits(currencyCode)}
+        leadingAdornment={symbol(currencyCode)}
+        value={edit.amount}
+        onChange={(amount) => setEdit({ ...edit, amount })}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            commit();
+          }
+          if (event.key === "Escape") setEdit(null);
+        }}
       />
       {suffix && (
         <span className="text-[10px] text-[rgb(var(--color-text-400))]">
@@ -219,81 +239,42 @@ const leaveUnitPricing = (service: ScenarioLineService, terms: BundleTerms) => {
   delete service.unit_pricing;
 };
 
-const serviceRateEditor = (
+function serviceRateEditor(
   line: ScenarioLine,
   service: ScenarioLineService,
   currencyCode: string,
   onRateChange: ScenarioPanelProps["onRateChange"],
   label: string,
-): React.ReactNode => {
+  labels: { unavailable: string; varies: string },
+  ratePeriodStarts: readonly string[] | undefined,
+): React.ReactNode {
   const configuration = service.configuration;
-  if (configuration.configuration_type === "Hourly") {
-    return (
-      <InlineRateEditor
-        id={`edit-rate-${line.key}-${service.service_id}`}
-        label={label}
-        cents={
-          configuration.hourly_rate ??
-          service.custom_rate ??
-          service.default_rate
-        }
-        suffix="/hr"
-        currencyCode={currencyCode}
-        onCommit={(cents) =>
-          onRateChange(line.key, service.service_id, "Hourly", cents)
-        }
-      />
-    );
+  const type = configuration.configuration_type;
+  const editorProps = {
+    id: `edit-rate-${line.key}-${service.service_id}`,
+    label,
+    currencyCode,
+    onCommit: (cents: number | null) => onRateChange(line.key, service.service_id, type, cents),
+  };
+
+  if (type === "Bucket") {
+    const cents = lineOwnedBucketPools(line) === undefined
+      ? configuration.overage_rate
+      : lineOwnedBucketPoolForService(line, service)?.overage_rate;
+    if (cents === undefined) return <span>{labels.unavailable}</span>;
+    return <InlineRateEditor {...editorProps} cents={cents} suffix="/hr" />;
   }
-  if (configuration.configuration_type === "Usage") {
-    const shownUsageRate = scenarioUsageRateCents(service) ?? service.default_rate;
-    return (
-      <InlineRateEditor
-        id={`edit-rate-${line.key}-${service.service_id}`}
-        label={label}
-        cents={shownUsageRate}
-        suffix={`/${configuration.unit_of_measure}`}
-        currencyCode={currencyCode}
-        onCommit={(cents) => {
-          // An untouched field must not store the catalog price as an override.
-          if (cents === shownUsageRate) return;
-          onRateChange(line.key, service.service_id, "Usage", cents);
-        }}
-      />
-    );
-  }
-  if (configuration.configuration_type === "Bucket") {
-    return (
-      <InlineRateEditor
-        id={`edit-rate-${line.key}-${service.service_id}`}
-        label={label}
-        cents={configuration.overage_rate}
-        suffix="/hr"
-        currencyCode={currencyCode}
-        onCommit={(cents) =>
-          onRateChange(line.key, service.service_id, "Bucket", cents)
-        }
-      />
-    );
-  }
-  const effective = shownUnitPricing(service, currencyCode);
-  const shown = effective ? effective.rateCents : baselineFixedRateCents(service);
+
+  const { rate, varies } = resolveScenarioServiceRateDisplay(service, currencyCode, ratePeriodStarts);
   return (
     <InlineRateEditor
-      id={`edit-rate-${line.key}-${service.service_id}`}
-      label={label}
-      cents={shown}
-      currencyCode={currencyCode}
-      onCommit={(cents) => {
-        // Leaving the field untouched must not count as a what-if edit: it
-        // would flatten a saved schedule, or turn the shown rate into a base
-        // rate that reprices the line.
-        if (cents === shown) return;
-        onRateChange(line.key, service.service_id, "Fixed", cents);
-      }}
+      {...editorProps}
+      cents={rate}
+      emptyLabel={varies ? labels.varies : labels.unavailable}
+      suffix={varies ? undefined : type === "Hourly" ? "/hr" : type === "Usage" ? `/${configuration.unit_of_measure}` : undefined}
     />
   );
-};
+}
 
 function defaultConfiguration(
   type: ScenarioServiceConfig["configuration_type"],
@@ -432,6 +413,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
   adjustments,
   currencyCode,
   clientBillingCycle = null,
+  ratePeriodStarts,
   modifiedLineKeys,
   hasModifications,
   focusedLineKey,
@@ -652,6 +634,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
         tax_rate_id: catalog.tax_rate_id,
         item_kind: catalog.item_kind,
         is_license: catalog.is_license,
+        ...(configType === "Bucket" ? { bucket_membership_only: true } : {}),
         unit_code: catalog.unit_code,
         unit_of_measure: catalog.unit_of_measure,
         configuration: defaultConfiguration(configType),
@@ -951,6 +934,9 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             defaultValue: "Usage",
                           })}
                         </option>
+                        {line.contract_line_type === "Bucket" && (
+                          <option value="Bucket" disabled>{t("contractSimulator.invoiceDetail.chargeTypes.bucket", { defaultValue: "Bucket" })}</option>
+                        )}
                       </select>
                     </label>
                     {resolveCadenceOwner(line.cadence_owner) === "client" ? (
@@ -1298,10 +1284,20 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     const updateService = (
                       update: (draft: ScenarioLineService) => void,
                     ) =>
-                      updateLine(line.key, (draft) =>
-                        update(draft.services[serviceIndex]),
-                      );
-                    // Per-unit pricing only bills on a Fixed line.
+                      updateLine(line.key, (draft) => {
+                        const edited = draft.services[serviceIndex];
+                        update(edited);
+                        const editedConfig = edited.configuration;
+                        if (config.configuration_type !== "Usage" || editedConfig.configuration_type !== "Usage") return;
+                        const changedTiers = JSON.stringify(config.tiers) !== JSON.stringify(editedConfig.tiers);
+                        for (const revision of editedConfig.pricing_revisions ?? []) {
+                          if (config.minimum_usage !== editedConfig.minimum_usage) delete revision.terms.minimum_usage;
+                          if (config.enable_tiered_pricing !== editedConfig.enable_tiered_pricing) delete revision.terms.enable_tiered_pricing;
+                          if (config.unit_of_measure !== editedConfig.unit_of_measure) delete revision.terms.unit_of_measure;
+                          if (changedTiers) delete revision.terms.tiers;
+                        }
+                      });
+                                    // Per-unit pricing only bills on a Fixed line.
                     const offersPricingBasis =
                       service.item_kind !== "product" &&
                       config.configuration_type === "Fixed" &&
@@ -1345,8 +1341,13 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     const shownProductRate = effective
                       ? effective.rateCents
                       : (service.custom_rate ?? service.default_rate);
+                    // A legacy Bucket line that owns its pools keeps the inline overage
+                    // rate of the pool that covers this service.
+                    const lineOwnedPoolRateEditable =
+                      config.configuration_type === "Bucket" &&
+                      lineOwnedBucketPoolForService(line, service) !== undefined;
                     const editor =
-                      fixedServiceRateIsOverridden || shadowedBucket ? null : service.item_kind ===
+                      fixedServiceRateIsOverridden || (shadowedBucket && !lineOwnedPoolRateEditable) ? null : service.item_kind ===
                         "product" ? (
                         <InlineRateEditor
                           id={`edit-rate-${line.key}-${service.service_id}`}
@@ -1369,6 +1370,13 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           currencyCode,
                           onRateChange,
                           rateLabel,
+                          {
+                            unavailable: t("common.empty.notAvailable", { defaultValue: "N/A" }),
+                            varies: t("contractSimulator.scenario.rateVariesByServicePeriod", {
+                              defaultValue: "Varies by service period",
+                            }),
+                          },
+                          ratePeriodStarts?.get(line.key),
                         )
                       );
                     return (
@@ -1390,9 +1398,9 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                       "Rate replaced by recurring line price",
                                   },
                                 )
-                              : rateLabel}
+                              : service.bucket_membership_only ? null : rateLabel}
                           </span>
-                          {editor}
+                          {!service.bucket_membership_only && editor}
                           <button
                             type="button"
                             className="text-[10px] text-red-600"
@@ -1426,7 +1434,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                 "contractSimulator.scenario.fields.configurationType",
                                 { defaultValue: "Service billing method" },
                               )}
-                              disabled={service.item_kind === "product"}
+                              disabled={service.item_kind === "product" || service.bucket_membership_only}
                               className={fieldClass}
                               value={config.configuration_type}
                               onChange={(event) =>
@@ -1813,7 +1821,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             />
                           </div>
                         )}
-                        {config.configuration_type === "Bucket" && !shadowedBucket && (
+                        {config.configuration_type === "Bucket" && !service.bucket_membership_only &&
+                          lineOwnedBucketPools(line) === undefined && !shadowedBucket && (
                           <div className="mt-fact grid grid-cols-2 gap-field">
                             <label className={fieldLabelClass}>
                               {t(

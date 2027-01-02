@@ -13,6 +13,8 @@
  * for a stored line.
  */
 
+import { resolveHourlyServiceRate } from '@alga-psa/shared/billingClients/contractLineServiceConfigPolicy';
+
 /** null/undefined mean "unset"; an explicit 0 is a real value ("none"). */
 export const hourlyMinutesOrNull = (value: unknown): number | null => {
   if (value == null) return null;
@@ -67,18 +69,15 @@ export const resolveLineHourlyMinutes = (
   return resolved.size === 1 ? [...resolved][0] : null;
 };
 
-const positiveOrUndefined = (value: unknown): number | undefined => {
-  if (value == null) return undefined;
-  const numeric = Number(value);
-  return Number.isFinite(numeric) && numeric > 0 ? numeric : undefined;
-};
-
 /**
- * A zero or unset contract rate leaves pricing to the next source. Lives here,
- * not in computeTimeBasedCharges, because the simulator's client bundle uses it.
+ * The contract's own hourly rate, else its configured custom rate. An unset
+ * rate or a zero custom rate leaves pricing to the catalog. A zero hourly rate
+ * is a real rate: loaders pass stored rates through `readStoredHourlyRate`, so
+ * a 0 reaches here only when it was entered on purpose. Lives here, not in
+ * computeTimeBasedCharges, because the simulator's client bundle uses it.
  */
 export function resolveConfiguredHourlyRate(
   config?: { hourly_rate?: number | null; custom_rate?: number | null },
 ): number | undefined {
-  return positiveOrUndefined(config?.hourly_rate) ?? positiveOrUndefined(config?.custom_rate);
+  return resolveHourlyServiceRate(config?.hourly_rate, config?.custom_rate);
 }

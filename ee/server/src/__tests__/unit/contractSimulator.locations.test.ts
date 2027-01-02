@@ -185,6 +185,15 @@ describe('simulated invoice location groups', () => {
           ['line', {
             config: { block_minutes: 600, block_price: 100_000 },
             soldAs: { service_id: 'svc', service_name: 'Block' },
+            pricing: {
+              contractLineId: 'line',
+              blockMinutes: 600,
+              storedPrice: 100_000,
+              provenance: 'custom',
+              soldAsServiceId: 'svc',
+              catalogPrices: [],
+              schedules: [],
+            },
             issuesByPeriod: new Map([[0, [{ blockOrdinal: 1, issueDate: window.startDate }]]]),
           }],
         ]),

@@ -7,6 +7,7 @@
 
 import { Temporal } from "@js-temporal/polyfill";
 import { nthCadenceBoundaryAfter } from "@alga-psa/shared/billingClients/cadenceBoundaryAdvance";
+import { resolvePrepaidBlockPrice } from "@alga-psa/shared/billingClients/prepaidBlockPrice";
 import type {
   CadencePrepaidBlockInput,
   HourBlockDrawRow,
@@ -61,12 +62,17 @@ export function selectIssuableBlocks(
         `Contract for prepaid block line ${supply.contractLineId} has no currency.`,
       );
     }
-    const { billingProfile, dueDate, status, readyAsOf, ...issuance } = supply;
+    const { billingProfile, dueDate, status, readyAsOf, pricing, ...issuance } = supply;
     void status;
     void readyAsOf;
+    const blockPrice = resolvePrepaidBlockPrice(pricing, {
+      currencyCode: supply.currencyCode,
+      asOf: dueDate,
+    }).priceCents;
     return {
       issuance: {
         ...issuance,
+        blockPrice,
         soldAsServiceId: supply.soldAsServiceId,
         currencyCode: supply.currencyCode,
       },
@@ -196,7 +202,10 @@ export function planCadenceBlock(
     contractName: line.contractName,
     tenant: line.tenantId,
     blockMinutes: supply.blockMinutes,
-    blockPrice: supply.blockPrice,
+    blockPrice: resolvePrepaidBlockPrice(supply.pricing, {
+      currencyCode: line.currencyCode,
+      asOf: timing.servicePeriodStart,
+    }).priceCents,
     rolloverPeriods: supply.rolloverPeriods,
     scopeServiceIds: supply.scopeServiceIds,
     soldAsServiceId: supply.soldAsServiceId,

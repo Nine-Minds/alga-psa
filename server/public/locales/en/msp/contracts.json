@@ -702,6 +702,7 @@
     "serviceCountPlural": "{{count}} services",
     "serviceCountSingle": "{{count}} service",
     "services": {
+      "unknown": "Unknown service",
       "empty": "No services configured for this contract line.",
       "hourlyRate": "Hourly rate",
       "quantity": "Quantity",
@@ -716,6 +717,7 @@
       "missingConfigurationType": "missing type",
       "repairConfiguration": "Repair service configuration",
       "typeLabel": "{{type}} service",
+      "usagePoolOnly": "Usage, billed as recorded unless a pool covers it",
       "unitOfMeasure": "Unit of measure",
       "unitPlaceholder": "unit",
       "unitRate": "Unit rate",
@@ -724,7 +726,8 @@
       "recurringUnits": "Recurring seats/units",
       "semanticsEffectiveFrom": "Service pricing and measurement changes effective from",
       "prospectiveSemanticsHelp": "Changes apply at this service-period boundary; earlier quantities, measurement and pricing are preserved. Changing the date reloads the applicable settings for review.",
-      "upcomingRate": "{{rate}} starts {{date}}"
+      "upcomingRate": "{{rate}} starts {{date}}",
+      "repairStartsFrom": "Charged from the first billing period that starts on or after {{date}}. Earlier periods keep their previous charges."
     },
     "title": "Contract lines",
     "rateProvenance": {
@@ -1036,7 +1039,7 @@
     "startDateLabel": "Line start date",
     "endDateLabel": "Line end date",
     "prepaidBlockTitle": "Prepaid block",
-    "prepaidBlockDescription": "Set the block size and price. The price defaults to hours x the service rate and is saved as an explicit amount.",
+    "prepaidBlockDescription": "Set the block size. Each block follows the catalog price (hours x the service catalog price) unless you type a custom price.",
     "hourlyTermsZeroHint": "Enter 0 for no minimum or no rounding."
   },
   "pricingSchedules": {
@@ -1111,7 +1114,9 @@
         "lineFee": "Fee per billing period",
         "lineFeeHelp": "What this line bills in every billing period the schedule covers, replacing its usual fee.",
         "lineFeeHelpMixed": "Replaces the bundle fee of this line in every billing period the schedule covers. Members priced per unit keep their own unit price.",
-        "lineFeeHelpWholeContract": "Fallback fee for each active fixed-fee line in the billing periods covered. Line-specific schedules take precedence."
+        "lineFeeHelpWholeContract": "Fallback fee for each active fixed-fee line in the billing periods covered. Line-specific schedules take precedence.",
+        "blockPrice": "Price per block",
+        "blockPriceHelp": "What each prepaid block issued while the schedule is active costs, replacing the catalog price or the block price set on the line. Blocks already issued keep their price."
       },
       "title": {
         "addPricingSchedule": "Add pricing schedule",
@@ -1544,7 +1549,8 @@
     },
     "prepaidBlock": {
       "setup": "Sell as a prepaid block",
-      "blockNeutral": "{{hours}} h / {{price}} (in the client's currency)"
+      "blockNeutral": "{{hours}} h / {{price}} (in the client's currency)",
+      "blockCatalog": "{{hours}} h / catalog price (hours x the service's catalog price in the client's currency)"
     },
     "recommendedServices": {
       "title": "Recommended services",
@@ -1974,6 +1980,11 @@
       "enterHourlyRate": "Enter the hourly rate",
       "hourlyRate": "Hourly rate",
       "hourlyRatePerHour": "{{rate}}/hour",
+      "inheritPublishedHourlyRate": "Leave blank to use the catalog price of {{rate}}/hour.",
+      "hourlyRateRequiredForServices": "Enter an hourly rate for {{services}} or publish a current {{currency}} catalog price.",
+      "catalogLookupPending": "Checking published hourly catalog prices…",
+      "catalogLookupFailed": "Hourly catalog prices could not be verified. Enter an explicit rate or reopen the wizard to try again.",
+      "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Hourly services",
       "selectServicePlaceholder": "Select a service",
       "serviceItem": "Service {{index}}",
@@ -2211,7 +2222,9 @@
       "expiresAfter_other": "expires after {{count}} months",
       "neverExpires": "never expires",
       "cadenceSummary": "{{hours}} h every billing period for {{price}}",
-      "overageRate": "overage {{rate}}/h"
+      "overageRate": "overage {{rate}}/h",
+      "catalogPrice": "the catalog price",
+      "catalogPriceEstimate": "{{price}} (follows the catalog)"
     },
     "billingTiming": {
       "label": "Billing timing:",
@@ -2529,7 +2542,8 @@
     },
     "prepaid": {
       "blockSummaryNeutral": "{{hours}} hours for {{price}} (in the client's currency)",
-      "cadenceSummaryNeutral": "{{hours}} h every billing period for {{price}} (in the client's currency)"
+      "cadenceSummaryNeutral": "{{hours}} h every billing period for {{price}} (in the client's currency)",
+      "catalogPrice": "the catalog price"
     }
   },
   "templatePreview": {
@@ -2673,9 +2687,11 @@
       "scheduleWithoutService": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. The line has no service to bill the fee on, so nothing is invoiced at that rate.",
       "missingPrice": "{{serviceName}} has no {{currencyCode}} price for {{period}}, so it is omitted there and the total is incomplete. Add a catalog or service rate to include it.",
       "missingHourlyRate": "{{serviceName}} has no {{currencyCode}} hourly rate, so its hours are omitted. Add a catalog or service rate to include it.",
+      "missingPrepaidBlockPrice": "{{serviceName}} has no {{currencyCode}} catalog price on {{date}}, so this line's prepaid blocks are not simulated. Add a catalog price or set a block price on the line.",
       "missingUsageRate": "{{serviceName}} has no {{currencyCode}} usage rate, so its activity is omitted. Add a catalog or service rate to include it.",
       "missingProductPrice": "{{serviceName}} has no {{currencyCode}} product price. Add a catalog or service rate to include it.",
       "missingLicensePrice": "{{serviceName}} has no {{currencyCode}} license price. Add a catalog or service rate to include it.",
+      "repairNotInEffect": "{{lineName}} is not charged for periods before {{date}}, when its repaired service settings start.",
       "unnamedLine": "Contract line"
     },
     "explanation": {
@@ -2850,6 +2866,7 @@
       "overageRate": "Overage rate",
       "serviceBaseRate": "Service base rate",
       "rateOverriddenByLine": "Rate replaced by recurring line price",
+      "rateVariesByServicePeriod": "Varies by service period",
       "fromServiceRates": "From service rates",
       "proration": "proration",
       "removeAdjustment": "Remove adjustment",
@@ -3199,6 +3216,9 @@
     },
     "summary": {
       "block": "Block",
+      "noCatalogPrice": "No catalog price",
+      "scheduledPriceOn": "Pricing schedule price for a block issued {{date}}",
+      "catalogPriceOn": "Catalog price for a block issued {{date}}",
       "expiry": "Expiry",
       "neverExpires": "Never expires",
       "expiresAfterMonths": "{{months}} months",
@@ -3244,9 +3264,10 @@
       "blockHours": "Block size (hours)",
       "blockHoursHelp": "Fractions are fine, for example 1.5 for 90 minutes.",
       "blockPrice": "Block price ({{currency}})",
-      "blockPriceManualHelp": "Set explicitly. It is stored as entered and does not follow the hourly rate.",
-      "blockPriceDefaultHelp": "Defaults to hours x the service rate. It is saved as an explicit price.",
-      "useRateTimesHours": "Use hours x rate",
+      "blockPriceCustomHelp": "Custom price. It is stored as entered and catalog price changes do not touch it.",
+      "blockPriceCatalogHelp": "Follows the catalog. Each block is priced at hours x the sold-as service's catalog price on the day it is issued, so scheduled price changes reach later blocks. Switch this off to set a custom price.",
+      "blockPriceNoCatalog": "The sold-as service has no catalog price in this currency yet. Add one, or switch off \"Follow the catalog price\" to set a custom one.",
+      "followCatalogPrice": "Follow the catalog price",
       "soldAs": "Invoice line is sold as",
       "soldAsHelp": "Drives tax, GL and accounting export mapping for the block invoice line.",
       "expiryMonths": "Expires after (months)",

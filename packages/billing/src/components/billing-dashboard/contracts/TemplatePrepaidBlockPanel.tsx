@@ -106,8 +106,9 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
 
   const save = async () => {
     if (!draft) return;
-    // Template services carry no required rate, so the price must be entered explicitly.
-    const parsed = draftToInput(draft, undefined);
+    // Templates are currency-neutral: a typed price is a plain amount, and an
+    // untyped one follows the catalog in the client's currency once the template is used.
+    const parsed = draftToInput(draft);
     if ('errors' in parsed) {
       setDraftErrors(parsed.errors.map(errorText));
       return;
@@ -213,11 +214,16 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
             <div>
               <dt className="text-muted-foreground">{t('prepaidBlock.summary.block', { defaultValue: 'Block' })}</dt>
               <dd id={`${idPrefix}-config-block`}>
-                {t('templateDetail.prepaidBlock.blockNeutral', {
-                  defaultValue: "{{hours}} h / {{price}} (in the client's currency)",
-                  hours: minutesToHoursText(Number(config.block_minutes)),
-                  price: formatTemplateAmount(Number(config.block_price)),
-                })}
+                {config.block_price == null
+                  ? t('templateDetail.prepaidBlock.blockCatalog', {
+                    defaultValue: "{{hours}} h / catalog price (hours x the service's catalog price in the client's currency)",
+                    hours: minutesToHoursText(Number(config.block_minutes)),
+                  })
+                  : t('templateDetail.prepaidBlock.blockNeutral', {
+                    defaultValue: "{{hours}} h / {{price}} (in the client's currency)",
+                    hours: minutesToHoursText(Number(config.block_minutes)),
+                    price: formatTemplateAmount(Number(config.block_price)),
+                  })}
               </dd>
             </div>
             <div>

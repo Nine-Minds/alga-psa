@@ -2073,6 +2073,7 @@ describe("BillingEngine", () => {
           { startDate: mockStartDate, endDate: mockEndDate },
           {
             service_category: "test_category",
+            contract_line_type: "Usage",
             contract_line_id: "test_contract_line_id",
             client_contract_line_id: "contract_line_1",
           },
@@ -2145,6 +2146,7 @@ describe("BillingEngine", () => {
           { startDate: mockStartDate, endDate: mockEndDate },
           {
             service_category: "test_category",
+            contract_line_type: "Usage",
             contract_line_id: "test_contract_line_id",
             client_contract_line_id: "contract_line_1",
           },
@@ -2340,7 +2342,7 @@ describe("BillingEngine", () => {
         const result = await (billingEngine as any).calculateUsageBasedCharges(
           mockClientId,
           { startDate: mockStartDate, endDate: mockEndDate },
-          { service_category: "test_category" },
+          { service_category: "test_category", contract_line_type: "Usage" },
         );
 
         expect(result).toMatchObject([
@@ -2469,6 +2471,7 @@ describe("BillingEngine", () => {
           { startDate: mockStartDate, endDate: mockEndDate },
           {
             service_category: "test_category",
+            contract_line_type: "Usage",
             contract_line_id: "contract-line-1",
             client_contract_line_id: "contract-line-1",
           },

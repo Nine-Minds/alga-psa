@@ -33,8 +33,17 @@ export interface IPrepaidBlockConfigFields {
   rollover_periods?: number;
   /** Block size in minutes (> 0). */
   block_minutes: number;
-  /** Price in minor units of the contract currency. */
-  block_price: number;
+  /**
+   * Price in minor units of the contract currency, or null when the block
+   * follows the catalog (priced at each issuance from the sold-as service's
+   * hourly catalog price on that date).
+   */
+  block_price: number | null;
+  /**
+   * Who owns `block_price`. `inherited` (block_price NULL) follows the catalog;
+   * `custom`/`unreviewed` take the stored number. See the rate-provenance plan.
+   */
+  block_price_provenance?: 'custom' | 'inherited' | 'unreviewed' | null;
   /** Null = never expires. 1-120 otherwise. */
   expiry_months?: number | null;
   trigger_on_exhaustion: boolean;

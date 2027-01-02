@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   tables: [] as string[],
   predicates: [] as unknown[][],
   profileCycles: new Map<string, string>(),
+  blockPrices: new Map<string, number>(),
+  termsCalls: [] as unknown[][],
 }));
 vi.mock('../../../shared/billingClients/billingProfileCadence', () => ({
   loadLineCycleOverrides: async () => mocks.profileCycles,
@@ -36,6 +38,16 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('../../../shared/billingClients/contractMonthlyValue', () => ({
   getContractMonthlyFixedValuesByContract: mocks.values,
 }));
+vi.mock('../../../shared/billingClients/prepaidBlockPrice', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../shared/billingClients/prepaidBlockPrice')>()),
+  loadPrepaidBlockPriceTerms: async (_conn: unknown, tenant: string, lineIds: string[]) => {
+    mocks.termsCalls.push([tenant, lineIds]);
+    return new Map([...mocks.blockPrices].filter(([lineId]) => lineIds.includes(lineId)).map(([lineId, price]) => [lineId, {
+      contractLineId: lineId, blockMinutes: 600, storedPrice: price, provenance: 'custom' as const,
+      soldAsServiceId: null, catalogPrices: [], schedules: [],
+    }]));
+  },
+}));
 
 import { getClientCadenceRateImpact } from '../../../shared/billingClients/clientCadenceLineFrequency';
 
@@ -48,6 +60,8 @@ describe('client cycle change per-period fees', () => {
     vi.clearAllMocks();
     mocks.rows = [];
     mocks.profileCycles.clear();
+    mocks.blockPrices.clear();
+    mocks.termsCalls.length = 0;
     mocks.tables.length = 0;
     mocks.predicates.length = 0;
     mocks.values.mockResolvedValue(new Map());
@@ -55,15 +69,18 @@ describe('client cycle change per-period fees', () => {
 
   it('counts an Hourly cadence block and uses its block fee, not its hourly rate', async () => {
     mocks.rows = [{ contract_line_id: 'block', contract_line_type: 'Hourly',
-      custom_rate: 15000, prepaid_issue_mode: 'cadence', prepaid_block_price: '90000' }];
-    expect(await impact()).toEqual({ clientCadenceLineCount: 1, exampleLinePeriodCents: 90000 });
+      custom_rate: 15000, prepaid_issue_mode: 'cadence' }];
+    mocks.blockPrices.set('block', 90000);
+    expect(await impact('2026-12-02')).toEqual({ clientCadenceLineCount: 1, exampleLinePeriodCents: 90000 });
+    expect(mocks.termsCalls).toEqual([['tenant-1', ['block']]]);
     expect(mocks.joins).toHaveBeenCalledWith(expect.anything(), 'contract_line_prepaid_blocks as pb',
       'pb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
   });
 
   it('excludes a line that bills on the cycle of its billing profile', async () => {
     mocks.rows = [{ contract_line_id: 'block', contract_line_type: 'Hourly',
-      custom_rate: 15000, prepaid_issue_mode: 'cadence', prepaid_block_price: '90000' }];
+      custom_rate: 15000, prepaid_issue_mode: 'cadence' }];
+    mocks.blockPrices.set('block', 90000);
     mocks.profileCycles.set('block', 'quarterly');
     expect(await impact()).toMatchObject({ clientCadenceLineCount: 0 });
   });
@@ -71,7 +88,7 @@ describe('client cycle change per-period fees', () => {
   it('excludes consumption-issued blocks and ordinary hourly or usage charges', async () => {
     mocks.rows = [
       { contract_line_type: 'Hourly', custom_rate: 15000 },
-      { contract_line_type: 'Hourly', prepaid_issue_mode: 'consumption', prepaid_block_price: 90000 },
+      { contract_line_type: 'Hourly', prepaid_issue_mode: 'consumption' },
       { contract_line_type: 'Usage', custom_rate: 2000 },
     ];
     expect(await impact()).toEqual({ clientCadenceLineCount: 0, exampleLinePeriodCents: null });
@@ -79,13 +96,15 @@ describe('client cycle change per-period fees', () => {
 
   it('uses resolved fixed member valuation for the example and counts each fee line once', async () => {
     mocks.rows = [{ contract_line_id: 'mixed', contract_id: 'contract-1', contract_line_type: 'Fixed', custom_rate: 60000 },
-      { contract_line_id: 'block', contract_line_type: 'Hourly', prepaid_issue_mode: 'cadence', prepaid_block_price: 90000 }];
+      { contract_line_id: 'block', contract_line_type: 'Hourly', prepaid_issue_mode: 'cadence' }];
+    mocks.blockPrices.set('block', 90000);
     mocks.values.mockResolvedValue(new Map([['contract-1', { linePeriodCentsByLine: new Map([['mixed', 70000]]) }]]));
     expect(await impact()).toEqual({ clientCadenceLineCount: 2, exampleLinePeriodCents: 70000 });
   });
 
   it('keeps the warning count when the example fee is unavailable or zero', async () => {
-    mocks.rows = [{ contract_line_type: 'Hourly', prepaid_issue_mode: 'cadence', prepaid_block_price: 0 }];
+    mocks.rows = [{ contract_line_id: 'block', contract_line_type: 'Hourly', prepaid_issue_mode: 'cadence' }];
+    mocks.blockPrices.set('block', 0);
     expect(await impact()).toEqual({ clientCadenceLineCount: 1, exampleLinePeriodCents: null });
   });
 

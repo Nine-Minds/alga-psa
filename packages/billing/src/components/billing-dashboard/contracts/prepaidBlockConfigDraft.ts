@@ -12,9 +12,11 @@ import type { PrepaidBlockConfigInput } from '../../../services/prepaidBlockConf
 /**
  * UI draft for the Prepaid Block config editor. Hours are free text so
  * fractional blocks ("1.5") can be typed; the stored unit is integer minutes.
- * Money stays in minor units of the contract currency end to end; the price
- * defaults to hours x the covered service's rate until the user types one, but
- * is always submitted (and stored) explicitly.
+ * Money stays in minor units of the contract currency end to end. Until the
+ * user types a price the block follows the catalog: it is submitted as a null
+ * price (`inherited`), and each block is priced at hours x the sold-as
+ * service's catalog price on the day it is issued. A typed price is stored as
+ * a custom price that no catalog change touches.
  */
 export interface PrepaidBlockConfigDraft {
   /** 'cadence' = one block per billing period, billed in advance; the consumption triggers and expiry do not apply. */
@@ -24,6 +26,7 @@ export interface PrepaidBlockConfigDraft {
   hours: string;
   /** Minor units; only meaningful when priceManual. */
   priceMinor: number | undefined;
+  /** False = follows the catalog price (submitted as null); true = custom price `priceMinor`. */
   priceManual: boolean;
   soldAsServiceId: string | null;
   /** '' = never expires. */
@@ -80,8 +83,8 @@ export function draftFromConfig(config: IPrepaidBlockConfigFields & { sold_as_se
     issueMode: config.issue_mode === 'cadence' ? 'cadence' : 'consumption',
     rolloverPeriods: String(config.rollover_periods ?? 0),
     hours: minutesToHoursText(Number(config.block_minutes)),
-    priceMinor: Number(config.block_price),
-    priceManual: true,
+    priceMinor: config.block_price == null ? undefined : Number(config.block_price),
+    priceManual: config.block_price != null,
     soldAsServiceId: config.sold_as_service_id ?? null,
     expiryMonths: config.expiry_months == null ? '' : String(config.expiry_months),
     triggerOnExhaustion: Boolean(config.trigger_on_exhaustion),
@@ -102,22 +105,26 @@ export function defaultBlockPriceMinor(
   return Math.round((minutes * hourlyRateMinor) / 60);
 }
 
+/**
+ * The block price the draft stands for: the custom price, or (when it follows
+ * the catalog) an estimate of hours x `catalogRateMinor`. The server prices a
+ * catalog block itself on each issue date, so the estimate is display only.
+ */
 export function effectiveBlockPriceMinor(
   draft: PrepaidBlockConfigDraft,
-  hourlyRateMinor: number | undefined,
+  catalogRateMinor: number | undefined,
 ): number | undefined {
-  return draft.priceManual ? draft.priceMinor : defaultBlockPriceMinor(draft.hours, hourlyRateMinor);
+  return draft.priceManual ? draft.priceMinor : defaultBlockPriceMinor(draft.hours, catalogRateMinor);
 }
 
 export function draftToInput(
   draft: PrepaidBlockConfigDraft,
-  hourlyRateMinor: number | undefined,
 ): { input: PrepaidBlockConfigInput } | { errors: PrepaidBlockDraftErrorCode[] } {
   const errors: PrepaidBlockDraftErrorCode[] = [];
   const minutes = hoursTextToMinutes(draft.hours);
   if (minutes === null) errors.push('hoursInvalid');
-  const price = effectiveBlockPriceMinor(draft, hourlyRateMinor);
-  if (price === undefined || !Number.isSafeInteger(price) || price < 0) errors.push('priceInvalid');
+  const price = draft.priceManual ? draft.priceMinor : null;
+  if (price === undefined || (price !== null && (!Number.isSafeInteger(price) || price < 0))) errors.push('priceInvalid');
 
   if (draft.issueMode === 'cadence') {
     const rolloverText = draft.rolloverPeriods.trim();
@@ -131,7 +138,7 @@ export function draftToInput(
         issue_mode: 'cadence',
         rollover_periods: rollover,
         block_minutes: minutes as number,
-        block_price: price as number,
+        block_price: price as number | null,
         sold_as_service_id: draft.soldAsServiceId,
         expiry_months: null,
         trigger_on_exhaustion: false,
@@ -155,7 +162,7 @@ export function draftToInput(
   return {
     input: {
       block_minutes: minutes as number,
-      block_price: price as number,
+      block_price: price as number | null,
       sold_as_service_id: draft.soldAsServiceId,
       expiry_months: expiry,
       trigger_on_exhaustion: draft.triggerOnExhaustion,
@@ -221,7 +228,11 @@ export function majorToMinor(major: number | undefined, currencyCode: string, lo
  */
 export interface PrepaidBlockLineDraft {
   name?: string;
-  services: Array<{ service_id: string; service_name?: string; hourly_rate?: number }>;
+  /**
+   * `catalog_rate` is the service's catalog price in the contract currency when it was
+   * picked; it only feeds the follow-catalog block price estimate and is never submitted.
+   */
+  services: Array<{ service_id: string; service_name?: string; hourly_rate?: number; catalog_rate?: number }>;
   block: PrepaidBlockConfigDraft;
   /**
    * The block line's OWN schedule, carried through the editable draft so a resumed
@@ -238,11 +249,33 @@ export function emptyPrepaidBlockLineDraft(): PrepaidBlockLineDraft {
   return { name: '', services: [{ service_id: '', service_name: '', hourly_rate: undefined }], block: emptyPrepaidBlockDraft() };
 }
 
-/** Rate used for "hours x rate" and the sold-as default: the sold-as service's rate, else the first service's. */
+/** Rate used for the overage display and the sold-as default: the sold-as service's rate, else the first service's. */
 export function prepaidLineSoldAsRate(line: PrepaidBlockLineDraft): number | undefined {
   const picked = line.services.filter((s) => s.service_id);
   const target = picked.find((s) => s.service_id === line.block.soldAsServiceId) ?? picked[0];
   return target?.hourly_rate || undefined;
+}
+
+/**
+ * Per-hour rate behind the follow-catalog block price estimate: the sold-as service's
+ * catalog price when it was picked in this session, else its hourly rate (a resumed
+ * draft carries no catalog price; the wizard prefills the hourly rate from the catalog).
+ */
+export function prepaidLineCatalogRate(line: PrepaidBlockLineDraft): number | undefined {
+  const picked = line.services.filter((s) => s.service_id);
+  const target = picked.find((s) => s.service_id === line.block.soldAsServiceId) ?? picked[0];
+  return target?.catalog_rate || target?.hourly_rate || undefined;
+}
+
+/**
+ * Block price of a parsed line for display: its custom price, or the follow-catalog
+ * estimate (hours x catalog rate). Undefined when the catalog rate is unknown.
+ */
+export function prepaidLineBlockPriceMinor(
+  line: PrepaidBlockLineDraft,
+  input: PrepaidBlockConfigInput,
+): number | undefined {
+  return input.block_price ?? defaultBlockPriceMinor(line.block.hours, prepaidLineCatalogRate(line));
 }
 
 /** The contract-wide answer a block line without its own schedule inherits. */
@@ -269,8 +302,9 @@ function effectivePrepaidBlockFrequency(
 
 /**
  * Per-period fee of each cadence-mode Prepaid Block line (one block per billing period, billed in
- * advance), tagged with the cadence it bills on, for the wizard's total. Consumption blocks bill
- * when issued, not on a cadence, so they add nothing; a draft that does not validate adds nothing yet.
+ * advance), tagged with the cadence it bills on, for the wizard's total. A block that follows the
+ * catalog adds its estimate (hours x catalog rate). Consumption blocks bill when issued, not on a
+ * cadence, so they add nothing; a draft that does not validate or price yet adds nothing.
  */
 export function cadencePrepaidBlockPeriodAmounts(
   lines: ReadonlyArray<PrepaidBlockLineDraft>,
@@ -280,10 +314,12 @@ export function cadencePrepaidBlockPeriodAmounts(
   const out: RecurringPeriodAmount[] = [];
   for (const line of lines) {
     if (line.block.issueMode !== 'cadence' || !line.services.some((service) => service.service_id)) continue;
-    const parsed = draftToInput(line.block, prepaidLineSoldAsRate(line));
+    const parsed = draftToInput(line.block);
     if (!('input' in parsed)) continue;
+    const periodCents = prepaidLineBlockPriceMinor(line, parsed.input);
+    if (periodCents === undefined) continue;
     out.push({
-      periodCents: parsed.input.block_price,
+      periodCents,
       frequency: effectivePrepaidBlockFrequency(line, billingFrequency, cadence),
     });
   }
@@ -324,7 +360,7 @@ export function prepaidLineDraftsToSubmission(
   (lines ?? []).forEach((line, lineIndex) => {
     const services = line.services.filter((s) => s.service_id);
     if (services.length === 0) return;
-    const parsed = draftToInput(line.block, prepaidLineSoldAsRate(line));
+    const parsed = draftToInput(line.block);
     if ('errors' in parsed) {
       errors.push({ lineIndex, codes: parsed.errors });
       return;
@@ -358,8 +394,8 @@ export function prepaidLineDraftFromSubmission(entry: PrepaidBlockLineSubmission
       issueMode: block.issue_mode === 'cadence' ? 'cadence' : 'consumption',
       rolloverPeriods: String(block.rollover_periods ?? 0),
       hours: minutesToHoursText(block.block_minutes),
-      priceMinor: block.block_price,
-      priceManual: true,
+      priceMinor: block.block_price ?? undefined,
+      priceManual: block.block_price != null,
       soldAsServiceId: block.sold_as_service_id ?? null,
       expiryMonths: block.expiry_months == null ? '' : String(block.expiry_months),
       triggerOnExhaustion: Boolean(block.trigger_on_exhaustion),

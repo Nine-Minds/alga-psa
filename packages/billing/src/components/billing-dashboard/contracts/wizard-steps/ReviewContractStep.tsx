@@ -18,7 +18,13 @@ import {
   Wallet,
 } from 'lucide-react';
 import { CURRENCY_OPTIONS, fromMinorUnits } from '@alga-psa/core';
-import { cadencePrepaidBlockPeriodAmounts, draftToInput, minutesToHoursText, prepaidLineSoldAsRate } from '../prepaidBlockConfigDraft';
+import {
+  cadencePrepaidBlockPeriodAmounts,
+  draftToInput,
+  minutesToHoursText,
+  prepaidLineBlockPriceMinor,
+  prepaidLineSoldAsRate,
+} from '../prepaidBlockConfigDraft';
 import { describeRollover } from '../prepaidBlockLabels';
 import { parse } from 'date-fns';
 import { getClientByIdForBilling } from '@alga-psa/billing/actions/billingClientsActions';
@@ -54,10 +60,12 @@ import {
 const loadBillingProfiles = (clientId: string) => getClientBillingProfilesForBilling(clientId);
 
 interface ReviewContractStepProps {
+  catalogPricesUnverified?: boolean;
   data: ContractWizardData;
+  hourlyCatalogRates?: Readonly<Record<string, number | null>>;
 }
 
-export function ReviewContractStep({ data }: ReviewContractStepProps) {
+export function ReviewContractStep({ data, hourlyCatalogRates = {}, catalogPricesUnverified = false }: ReviewContractStepProps) {
   const { t } = useTranslation('msp/contracts');
   const { formatCurrency, formatNumber, formatDate: formatDateInLocale } = useFormatters();
   const billingFrequencyOptions = useBillingFrequencyOptions();
@@ -819,23 +827,37 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                 {t('wizardReview.hourly.servicesAndRates', { defaultValue: 'Services and rates' })}
               </p>
               <ul className="list-disc list-inside space-y-fact ml-toolbar">
-                {data.hourly_services.map((service, idx) => (
-                  <li key={idx} className="space-y-fact">
-                    <span className="font-medium">
-                      {t('wizardReview.hourly.serviceRateRow', {
-                        serviceName: service.service_name || service.service_id,
-                        rate: formatMinorCurrency(service.hourly_rate),
-                        defaultValue: '{{serviceName}} - {{rate}}/hour',
-                      })}
-                    </span>
-                    {formatBucketSummary(service.bucket_overlay, 'hours') && (
-                      <p className="text-xs text-[rgb(var(--color-secondary-600))] pl-indent">
-                        {t('wizardReview.common.bucketLabel', { defaultValue: 'Bucket:' })}{' '}
-                        {formatBucketSummary(service.bucket_overlay, 'hours')}
-                      </p>
-                    )}
-                  </li>
-                ))}
+                {data.hourly_services.map((service, idx) => {
+                  const inherited = service.follows_catalog_hourly_rate || service.hourly_rate == null;
+                  const rate = inherited ? hourlyCatalogRates[service.service_id] : service.hourly_rate;
+                  const serviceName = service.service_name || t('wizardHourly.labels.hourlyServices', {
+                    defaultValue: 'Hourly services',
+                  });
+                  return (
+                    <li key={idx} className="space-y-fact">
+                      <span className="font-medium">
+                        {rate == null && catalogPricesUnverified ? serviceName : rate == null ? t('wizardHourly.labels.hourlyRateRequiredForServices', {
+                          defaultValue: 'Enter an hourly rate for {{services}} or publish a current {{currency}} catalog price.',
+                          services: serviceName,
+                          currency: currencyCode,
+                        }) : t('wizardReview.hourly.serviceRateRow', {
+                          serviceName,
+                          rate: formatCurrency(fromMinorUnits(rate, undefined, currencyCode), currencyCode),
+                          defaultValue: '{{serviceName}} - {{rate}}/hour',
+                        })}
+                        {inherited && rate != null && <> · {t('contractLines.recurringSchedule.inherited', {
+                          defaultValue: 'Inherited from catalog',
+                        })}</>}
+                      </span>
+                      {formatBucketSummary(service.bucket_overlay, 'hours') && (
+                        <p className="text-xs text-[rgb(var(--color-secondary-600))] pl-indent">
+                          {t('wizardReview.common.bucketLabel', { defaultValue: 'Bucket:' })}{' '}
+                          {formatBucketSummary(service.bucket_overlay, 'hours')}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
             {/* The minimum and rounding always show: these lines bill under them whether or not
@@ -897,9 +919,18 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
           </div>
           <ul className="space-y-block text-sm">
             {prepaidBlockLines.map((line, idx) => {
-              const parsed = draftToInput(line.block, prepaidLineSoldAsRate(line));
+              const parsed = draftToInput(line.block);
               const config = 'input' in parsed ? parsed.input : null;
               const overageRateMinor = prepaidLineSoldAsRate(line);
+              const blockPriceMinor = config ? prepaidLineBlockPriceMinor(line, config) : undefined;
+              const blockPriceText = blockPriceMinor === undefined
+                ? t('wizardReview.prepaid.catalogPrice', { defaultValue: 'the catalog price' })
+                : config?.block_price == null
+                  ? t('wizardReview.prepaid.catalogPriceEstimate', {
+                    price: formatCurrency(fromMinorUnits(blockPriceMinor, undefined, currencyCode), currencyCode),
+                    defaultValue: '{{price}} (follows the catalog)',
+                  })
+                  : formatCurrency(fromMinorUnits(blockPriceMinor, undefined, currencyCode), currencyCode);
               return (
                 <li key={idx} id={`wizard-review-prepaid-block-${idx}`} className="space-y-fact">
                   <p className="font-medium">
@@ -923,7 +954,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                     <p id={`wizard-review-prepaid-block-${idx}-summary`} className="text-[rgb(var(--color-text-500))]">
                       {t('wizardReview.prepaid.cadenceSummary', {
                         hours: minutesToHoursText(config.block_minutes),
-                        price: formatCurrency(fromMinorUnits(config.block_price, undefined, currencyCode), currencyCode),
+                        price: blockPriceText,
                         defaultValue: '{{hours}} h every billing period for {{price}}',
                       })}
                       {`, ${describeRollover(t, config.rollover_periods ?? 0)}`}
@@ -938,7 +969,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                     <p className="text-[rgb(var(--color-text-500))]">
                       {t('wizardReview.prepaid.blockSummary', {
                         hours: minutesToHoursText(config.block_minutes),
-                        price: formatCurrency(fromMinorUnits(config.block_price, undefined, currencyCode), currencyCode),
+                        price: blockPriceText,
                         defaultValue: '{{hours}} hours for {{price}}',
                       })}
                       {config.expiry_months

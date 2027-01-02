@@ -150,7 +150,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/billing/src/components/billing-dashboard/contracts/template-wizard/steps/TemplateUsageBasedServicesStep.tsx', 1],
   ['packages/billing/src/components/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx', 4],
   ['packages/billing/src/components/billing-dashboard/contracts/wizard-steps/FixedLineEditor.tsx', 1],
-  ['packages/billing/src/components/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.tsx', 1],
   ['packages/billing/src/components/billing-dashboard/contracts/wizard-steps/ProductsStep.tsx', 1],
   ['packages/billing/src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.tsx', 2],
   ['packages/billing/src/components/billing-dashboard/contracts/wizard-steps/UsageBasedServicesStep.tsx', 1],

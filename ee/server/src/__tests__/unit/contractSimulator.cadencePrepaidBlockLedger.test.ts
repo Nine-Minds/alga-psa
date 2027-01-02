@@ -5,6 +5,7 @@
  */
 
 import { nthCadenceBoundaryAfter } from '@alga-psa/shared/billingClients/cadenceBoundaryAdvance';
+import { resolvePrepaidBlockPrice } from '@alga-psa/shared/billingClients/prepaidBlockPrice';
 import { describe, expect, it } from 'vitest';
 import { buildCadencePrepaidBlockLedger, cadenceRuleForLine } from '@ee/lib/billing/simulator/prepaidBlockLedger';
 
@@ -17,11 +18,19 @@ const MONTHS = [
   ['2027-01-01', '2027-01-31'],
 ];
 
-function ledgerFor(opts: { rollover: number; hours: Record<number, number>; enableProration?: boolean; ratios?: number[] }) {
+function ledgerFor(opts: {
+  rollover: number;
+  hours: Record<number, number>;
+  enableProration?: boolean;
+  ratios?: number[];
+  block?: Record<string, unknown>;
+}) {
   const scenario = {
     contract_start_date: '2026-11-01T00:00:00Z',
     horizon: { start_date: '2026-11-01T00:00:00Z', period_count: 3 },
     invoice_schedule: { anchor: { day_of_month: 1, month_of_year: null, day_of_week: null, reference_date: null } },
+    currency_code: 'USD',
+    pricing_schedules: [],
     assumptions: {
       'line-1:svc-h': { flat: 0, overrides: opts.hours },
     },
@@ -45,6 +54,7 @@ function ledgerFor(opts: { rollover: number; hours: Record<number, number>; enab
       sold_as_service_id: 'svc-h',
       issue_mode: 'cadence',
       rollover_periods: opts.rollover,
+      ...opts.block,
     },
   } as any;
   const diagnostics: any[] = [];
@@ -61,6 +71,39 @@ function ledgerFor(opts: { rollover: number; hours: Record<number, number>; enab
 }
 
 describe('buildCadencePrepaidBlockLedger', () => {
+  const catalogPrice = (price_id: string, rate: number, effective_date: string) => ({
+    price_id, service_id: 'svc-h', currency_code: 'USD', rate, effective_date,
+    created_at: null, display_order: 0, is_retired: false,
+  });
+  const followsCatalog = (catalog_prices: unknown[]) => ({
+    block_price: null,
+    block_price_provenance: 'inherited',
+    catalog: { catalog_prices, tenant_default_currency: 'USD', legacy_catalog_rate_eligible: false },
+  });
+
+  it('prices a catalog-following block at the catalog price on its issue date', () => {
+    const { ledger, diagnostics } = ledgerFor({
+      rollover: 0, hours: {},
+      block: followsCatalog([catalogPrice('p-2026', 15000, '2026-01-01'), catalogPrice('p-2027', 16000, '2027-01-01')]),
+    });
+    expect(diagnostics).toEqual([]);
+    expect(resolvePrepaidBlockPrice(ledger.pricing, { currencyCode: 'USD', asOf: '2026-12-01' }).priceCents).toBe(150000);
+    expect(resolvePrepaidBlockPrice(ledger.pricing, { currencyCode: 'USD', asOf: '2027-01-01' }).priceCents).toBe(160000);
+  });
+
+  it('simulates no blocks, with a diagnostic, when an issue date has no catalog price', () => {
+    const { ledger, diagnostics } = ledgerFor({
+      rollover: 0, hours: {},
+      block: followsCatalog([catalogPrice('p-2027', 16000, '2027-01-01')]),
+    });
+    expect(ledger).toBeNull();
+    expect(diagnostics).toEqual([
+      expect.objectContaining({
+        message_key: 'contractSimulator.diagnostics.missingPrepaidBlockPrice',
+        message_params: { serviceName: 'Support', currencyCode: 'USD', date: '2026-11-01' },
+      }),
+    ]);
+  });
   it('draws the block first and leaves the excess as uncovered demand', () => {
     const { ledger } = ledgerFor({ rollover: 0, hours: { 1: 14 } });
     expect(ledger.drawsByPeriod.get(1)).toEqual([

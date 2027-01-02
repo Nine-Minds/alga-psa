@@ -702,6 +702,7 @@
     "serviceCountPlural": "{{count}} dienste",
     "serviceCountSingle": "{{count}} diens",
     "services": {
+      "unknown": "Onbekende diens",
       "empty": "Geen dienste vir hierdie kontrakreël opgestel nie.",
       "hourlyRate": "Uurtarief",
       "quantity": "Hoeveelheid",
@@ -716,6 +717,7 @@
       "missingConfigurationType": "tipe ontbreek",
       "repairConfiguration": "Herstel dienskonfigurasie",
       "typeLabel": "Diens van tipe {{type}}",
+      "usagePoolOnly": "Gebruik, gefaktureer soos aangeteken tensy 'n poel dit dek",
       "unitOfMeasure": "Maateenheid",
       "unitPlaceholder": "eenheid",
       "unitRate": "Eenheidstarief",
@@ -724,7 +726,8 @@
       "recurringUnits": "Herhalende gebruikersplekke/eenhede",
       "semanticsEffectiveFrom": "Wysigings aan dienspryse en meetmetodes geld vanaf",
       "prospectiveSemanticsHelp": "Wysigings geld vanaf die begin van hierdie dienstydperk. Vorige hoeveelhede, meetmetodes en pryse bly behoue. As u die datum verander, word die toepaslike instellings vir hersiening herlaai.",
-      "upcomingRate": "{{rate}} geld vanaf {{date}}"
+      "upcomingRate": "{{rate}} geld vanaf {{date}}",
+      "repairStartsFrom": "Word gehef vanaf die eerste faktureringstydperk wat op of na {{date}} begin. Vroeëre tydperke behou hul vorige heffings."
     },
     "title": "Kontrakreëls",
     "rateProvenance": {
@@ -1036,7 +1039,7 @@
     "startDateLabel": "Begindatum van reël",
     "endDateLabel": "Einddatum van reël",
     "prepaidBlockTitle": "Vooruitbetaalde blok",
-    "prepaidBlockDescription": "Stel die blokgrootte en prys in. Die verstekprys is die aantal ure × die dienstarief en word as ’n spesifieke bedrag gestoor.",
+    "prepaidBlockDescription": "Stel die blokgrootte. Elke blok volg die katalogusprys (ure × die diens se katalogusprys), tensy u ’n pasgemaakte prys intik.",
     "hourlyTermsZeroHint": "Voer 0 in vir geen minimum of geen afronding nie."
   },
   "pricingSchedules": {
@@ -1111,7 +1114,9 @@
         "lineFee": "Fooi per faktureringstydperk",
         "lineFeeHelp": "Hierdie bedrag vervang die reël se gewone fooi vir elke faktureringstydperk wat die skedule dek.",
         "lineFeeHelpMixed": "Vervang die reël se bondelfooi vir elke faktureringstydperk wat die skedule dek. Items met pryse per eenheid behou hul eie eenheidsprys.",
-        "lineFeeHelpWholeContract": "Verstekfooi vir elke aktiewe reël met ’n vaste fooi gedurende die gedekte faktureringstydperke. Skedules vir individuele reëls geniet voorrang."
+        "lineFeeHelpWholeContract": "Verstekfooi vir elke aktiewe reël met ’n vaste fooi gedurende die gedekte faktureringstydperke. Skedules vir individuele reëls geniet voorrang.",
+        "blockPrice": "Prys per blok",
+        "blockPriceHelp": "Wat elke vooruitbetaalde blok kos wat uitgereik word terwyl die skedule aktief is, in plaas van die katalogusprys of die blokprys wat op die reël gestel is. Blokke wat reeds uitgereik is, behou hul prys."
       },
       "title": {
         "addPricingSchedule": "Voeg prysskedule by",
@@ -1544,7 +1549,8 @@
     },
     "prepaidBlock": {
       "setup": "Verkoop as ’n vooruitbetaalde blok",
-      "blockNeutral": "{{hours}} h / {{price}} (in die kliënt se geldeenheid)"
+      "blockNeutral": "{{hours}} h / {{price}} (in die kliënt se geldeenheid)",
+      "blockCatalog": "{{hours}} h / katalogusprys (ure × die diens se katalogusprys in die kliënt se geldeenheid)"
     },
     "recommendedServices": {
       "title": "Aanbevole dienste",
@@ -1974,6 +1980,11 @@
       "enterHourlyRate": "Voer die uurtarief in",
       "hourlyRate": "Uurtarief",
       "hourlyRatePerHour": "{{rate}}/uur",
+      "inheritPublishedHourlyRate": "Laat leeg om die katalogusprys van {{rate}} per uur te gebruik.",
+      "hourlyRateRequiredForServices": "Voer ’n uurtarief vir {{services}} in of publiseer ’n geldige katalogusprys in {{currency}}.",
+      "catalogLookupPending": "Gepubliseerde uurtariewe word nagegaan…",
+      "catalogLookupFailed": "Gepubliseerde uurtariewe kon nie bevestig word nie. Voer ’n tarief in of heropen die assistent om weer te probeer.",
+      "hourlyRatePlaceholder": "0,00",
       "hourlyServices": "Dienste per uur",
       "selectServicePlaceholder": "Kies ’n diens",
       "serviceItem": "Diens {{index}}",
@@ -2211,7 +2222,9 @@
       "expiresAfter_other": "verval ná {{count}} maande",
       "neverExpires": "verval nooit nie",
       "cadenceSummary": "{{hours}} h elke faktureringstydperk vir {{price}}",
-      "overageRate": "oorskrydingstarief van {{rate}}/h"
+      "overageRate": "oorskrydingstarief van {{rate}}/h",
+      "catalogPrice": "die katalogusprys",
+      "catalogPriceEstimate": "{{price}} (volg die katalogus)"
     },
     "billingTiming": {
       "label": "Faktureringstydstip:",
@@ -2529,7 +2542,8 @@
     },
     "prepaid": {
       "blockSummaryNeutral": "{{hours}} uur vir {{price}} (in die kliënt se geldeenheid)",
-      "cadenceSummaryNeutral": "{{hours}} h elke faktureringstydperk vir {{price}} (in die kliënt se geldeenheid)"
+      "cadenceSummaryNeutral": "{{hours}} h elke faktureringstydperk vir {{price}} (in die kliënt se geldeenheid)",
+      "catalogPrice": "die katalogusprys"
     }
   },
   "templatePreview": {
@@ -2673,9 +2687,11 @@
       "scheduleWithoutService": "{{period}}: Die geskeduleerde tarief van {{rate}} het niks aan {{line}} verander nie. Die reël het geen diens waarteen die fooi gefaktureer kan word nie. Niks word dus teen dié tarief gefaktureer nie.",
       "missingPrice": "{{serviceName}} het geen prys in {{currencyCode}} vir die tydperk {{period}} nie en word dus daar weggelaat, sodat die totaal onvolledig is. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
       "missingHourlyRate": "{{serviceName}} het geen uurtarief in {{currencyCode}} nie, dus word die ure daarvan weggelaat. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
+      "missingPrepaidBlockPrice": "{{serviceName}} het op {{date}} geen katalogusprys in {{currencyCode}} nie, dus word hierdie reël se vooruitbetaalde blokke nie gesimuleer nie. Voeg ’n katalogusprys by of stel ’n blokprys op die reël.",
       "missingUsageRate": "{{serviceName}} het geen verbruikstarief in {{currencyCode}} nie, dus word die aktiwiteit daarvan weggelaat. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
       "missingProductPrice": "{{serviceName}} het geen produkprys in {{currencyCode}} nie. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
       "missingLicensePrice": "{{serviceName}} het geen lisensieprys in {{currencyCode}} nie. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
+      "repairNotInEffect": "{{lineName}} word nie gehef vir tydperke voor {{date}} nie, wanneer die herstelde diensinstellings begin.",
       "unnamedLine": "Kontrakreël"
     },
     "explanation": {
@@ -2850,6 +2866,7 @@
       "overageRate": "Oorskrydingstarief",
       "serviceBaseRate": "Basistarief vir diens",
       "rateOverriddenByLine": "Tarief deur herhalende reëlprys vervang",
+      "rateVariesByServicePeriod": "Wissel per diensperiode",
       "fromServiceRates": "Volgens dienstariewe",
       "proration": "proporsionele berekening",
       "removeAdjustment": "Verwyder aanpassing",
@@ -3199,6 +3216,9 @@
     },
     "summary": {
       "block": "Blok",
+      "noCatalogPrice": "Geen katalogusprys nie",
+      "scheduledPriceOn": "Skeduleprys vir ’n blok uitgereik op {{date}}",
+      "catalogPriceOn": "Katalogusprys vir ’n blok uitgereik op {{date}}",
       "expiry": "Verval",
       "neverExpires": "Verval nooit nie",
       "expiresAfterMonths": "{{months}} mnd.",
@@ -3244,9 +3264,10 @@
       "blockHours": "Blokgrootte (ure)",
       "blockHoursHelp": "Breukdele word toegelaat, byvoorbeeld 1,5 vir 90 minute.",
       "blockPrice": "Blokprys ({{currency}})",
-      "blockPriceManualHelp": "Stel die prys self in. Dit word gestoor soos ingevoer en verander nie saam met die uurtarief nie.",
-      "blockPriceDefaultHelp": "Die verstekprys is die aantal ure × die dienstarief. Dit word as ’n spesifieke prys gestoor.",
-      "useRateTimesHours": "Gebruik ure × tarief",
+      "blockPriceCustomHelp": "Pasgemaakte prys. Dit word gestoor soos ingevoer en katalogusprysveranderinge raak dit nie.",
+      "blockPriceCatalogHelp": "Volg die katalogus. Elke blok kos ure × die verkoopte diens se katalogusprys op die dag wat dit uitgereik word, sodat geskeduleerde prysveranderinge latere blokke bereik. Skakel dit af om ’n pasgemaakte prys te stel.",
+      "blockPriceNoCatalog": "Die verkoopte diens het nog geen katalogusprys in hierdie geldeenheid nie. Voeg een by, of skakel \"Volg die katalogusprys\" af om ’n pasgemaakte prys te stel.",
+      "followCatalogPrice": "Volg die katalogusprys",
       "soldAs": "Faktuurreël word verkoop as",
       "soldAsHelp": "Bepaal hoe die blok se faktuurreël vir belasting, die grootboek (GL) en die uitvoer van rekeningkundige data gekarteer word.",
       "expiryMonths": "Verval ná (maande)",

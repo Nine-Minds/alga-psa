@@ -1,5 +1,6 @@
 'use server';
 
+import { ensureContractLineServiceConfiguration } from '@alga-psa/shared/billingClients/ensureContractLineServiceConfiguration';
 import {
   BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
   assertBundledServiceRatesAreBilled,
@@ -333,6 +334,8 @@ export async function upsertBucketOverlayInTransaction(
   if (customRate != null && (storedService?.custom_rate == null || Number(storedService.custom_rate) !== Number(customRate))) {
     await assertBundledServiceRatesAreBilled(trx, tenant, contractLineId, [serviceId]);
   }
+
+  await ensureContractLineServiceConfiguration(trx, tenant, contractLineId, serviceId);
 
   return bucketId;
 }

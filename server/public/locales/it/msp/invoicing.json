@@ -260,6 +260,7 @@
       "servicePeriodRange": "Periodo di servizio: dal {{start}} al {{end}}",
       "invoiceWindowRange": "Finestra fattura: dal {{start}} al {{end}}"
     },
+    "fixedLineSkipped": "Non addebitato: {{lines}} inizia a essere fatturata il {{date}} e questo periodo precede tale data.",
     "errors": {
       "title": "Si sono verificati errori durante la finalizzazione delle fatture:",
       "titleFinalize": "Si sono verificati errori durante la finalizzazione delle fatture:",
@@ -456,6 +457,7 @@
       "NOTHING_TO_BILL": "Per questa finestra non c'è nulla pronto da fatturare. Le righe fatturate a posticipo possono essere fatturate solo dopo la fine del periodo di servizio: controlla la tempistica di fatturazione e le date.",
       "FIXED_LINE_RATE_UNRESOLVED": "La linea a tariffa fissa {{lines}} non ha una tariffa. Imposta una tariffa sulla linea di contratto (o un prezzo per i suoi servizi nella valuta del contratto) e riprova.",
       "FIXED_LINE_NO_SERVICES": "La riga a tariffa fissa {{lines}} ha una tariffa ma nessun servizio su cui fatturarla. Aggiungi un servizio alla riga del contratto e riprova.",
+      "FIXED_LINE_REPAIR_NOT_IN_EFFECT": "{{lines}} non viene addebitata per questo periodo perché il periodo precede la data di inizio {{date}}. In questa finestra non c'è altro da fatturare.",
       "SOURCE_ALREADY_BILLED": "Alcuni elementi selezionati non sono più fatturabili (già fatturati, non approvati o rimossi). Aggiorna e riprova.",
       "SOURCE_CHANGED": "Un prodotto o un servizio a tariffa fissa è stato modificato o è già stato fatturato. Aggiorna gli addebiti e riprova.",
       "SOURCE_NOT_ELIGIBLE": "Un elemento selezionato non appartiene a questo ticket o non è più idoneo. Aggiorna e riprova.",

@@ -11,6 +11,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { NextRequest } from 'next/server';
 
 import { BaseService, tenantDb } from '@alga-psa/db';
+import { loadContractLineServiceRoster } from '../../../../packages/billing/src/lib/billing/contractLineServiceRoster';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../test-utils/testMocks';
 import {
@@ -772,7 +773,9 @@ describe('create a client contract from a template (alga-2026-0002371)', () => {
     const line = (await liveLinesByName(ok.contract_id)).get('Unrated Hourly Line');
     const cfg = (await memberRows(line.contract_line_id)).configs[0];
     const rate = await t('contract_line_service_hourly_configs').where({ config_id: cfg.config_id }).first();
-    expect(Number(rate.hourly_rate)).toBe(8800);
+    expect(rate).toMatchObject({ hourly_rate: null, hourly_rate_explicit_zero: false });
+    const roster = await loadContractLineServiceRoster(db, tenantId, line.contract_line_id, 'Hourly', 'CAD', today());
+    expect(roster).toEqual([expect.objectContaining({ effectiveHourlyRate: 8800 })]);
   });
 
   it('the picker lists published templates only, and drafts cannot be instantiated', async () => {

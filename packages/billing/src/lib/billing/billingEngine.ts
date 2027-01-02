@@ -1,3 +1,5 @@
+import { fixedLineRepairDeferral, inEffectForPeriod, repairFirstPeriodStart } from '@alga-psa/shared/billingClients/repairCutover';
+import { billsOrdinaryUsage, isUsagePoolOnly, selectHourlyMemberIds, selectMeteredMemberIds, selectUsageConfigurations } from '../contractLineServiceConfigPolicy';
 import { loadClientBillingBusinessHoursSchedule } from "@alga-psa/shared/billingClients/bucketUsageService";
 import { blockOwnerAtDate } from "@alga-psa/shared/billingClients/hourBlockService";
 import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
@@ -173,6 +175,10 @@ import {
   resolveMemberRate,
 } from "@alga-psa/shared/billingClients/resolveFixedLineRate";
 import { whereLiveRecurringContractLine } from "@alga-psa/shared/billingClients/liveClientCadenceRecurringLine";
+import {
+  loadPrepaidBlockPriceTerms,
+  loadPrepaidBlockPriceTermsForLine,
+} from "@alga-psa/shared/billingClients/prepaidBlockPrice";
 import {
   buildContractLineAttributionDecision,
   resolveDeterministicContractLineSelection,
@@ -378,6 +384,12 @@ type FixedChargeLineStaticInputs = {
   fallbackService: any | null;
   /** planServices is empty because every member is a product/license. */
   hasProductMembers: boolean;
+  /**
+   * First day the line's repaired configuration bills, when the line has no
+   * billable service for this period solely because that is later
+   * (`fixedLineRepairDeferral`). The fee is then skipped, not refused.
+   */
+  repairDeferredFrom: string | null;
   /**
    * True when no base rate resolves from any source for this service period
    * and currency (see computeFixedCharges' base-rate resolution).
@@ -2237,7 +2249,25 @@ export class BillingEngine {
             ]
           : [],
     );
+    // Fixed lines not charged because their repair starts later: shown, never refused.
+    const fixedLineSkips = (canonical.diagnostics ?? []).flatMap((diagnostic) =>
+      diagnostic.code === "FIXED_LINE_REPAIR_NOT_IN_EFFECT" &&
+      diagnostic.contractLineId &&
+      diagnostic.effectiveFrom
+        ? [
+            {
+              code: "FIXED_LINE_REPAIR_NOT_IN_EFFECT" as const,
+              message: diagnostic.message,
+              contractLineId: diagnostic.contractLineId,
+              contractLineName:
+                diagnostic.contractLineName ?? diagnostic.contractLineId,
+              effectiveFrom: diagnostic.effectiveFrom,
+            },
+          ]
+        : [],
+    );
     const usageStatusField = {
+      ...(fixedLineSkips.length > 0 ? { fixedLineSkips } : {}),
       ...(usageServicePeriodStatuses.length > 0
         ? { usageServicePeriodStatuses }
         : {}),
@@ -3600,6 +3630,42 @@ export class BillingEngine {
    * period, oldest block first. Which of them count is the resolver's call.
    */
   /**
+   * Work dated before the first period the contract line service repair applies
+   * to stays unbilled, as the earlier period left it. Returns, per repaired
+   * service, the earliest date its work may bill on: a later invoice must not
+   * carry that work forward.
+   */
+  private async repairedWorkFloors(
+    clientContractLine: IClientContractLine,
+    configs: Array<{ serviceId: string; baseConfig: { repair_effective_from?: string | null } }>,
+    servicePeriodStart: string,
+  ): Promise<Map<string, string>> {
+    const floors = new Map<string, string>();
+    const anchors = [...new Set(configs.flatMap(({ baseConfig }) =>
+      baseConfig.repair_effective_from ? [baseConfig.repair_effective_from] : []))];
+    if (anchors.length === 0) return floors;
+    const db = tenantDb(this.knex, this.tenant!);
+    const byAnchor = new Map<string, string>();
+    for (const anchor of anchors) {
+      const periods = await db.table("recurring_service_periods")
+        .where({ obligation_id: clientContractLine.client_contract_line_id })
+        .where("service_period_start", ">=", anchor)
+        .whereNotIn("lifecycle_state", ["archived", "superseded"])
+        .min({ first: "service_period_start" })
+        .first();
+      byAnchor.set(anchor, repairFirstPeriodStart(
+        anchor,
+        periods?.first ? [toISODate(toPlainDate(periods.first))] : [],
+        servicePeriodStart,
+      ));
+    }
+    for (const { serviceId, baseConfig } of configs) {
+      if (baseConfig.repair_effective_from) floors.set(serviceId, byAnchor.get(baseConfig.repair_effective_from)!);
+    }
+    return floors;
+  }
+
+  /**
    * Earlier invoice-claimed windows whose approved time rides this line's
    * next invoice (see lateHourlyTime.ts). The hourly load and the block draw
    * lines read the same windows, so late time is priced, covered and shown on
@@ -3759,7 +3825,6 @@ export class BillingEngine {
         "cbi.status",
         "cbi.due_date",
         "cfg.block_minutes",
-        "cfg.block_price",
         "cfg.expiry_months",
         "cfg.sold_as_service_id",
         "ct.currency_code as contract_currency_code",
@@ -3783,6 +3848,11 @@ export class BillingEngine {
     // Both sides of the readiness check are on the tenant business date; the
     // due date is read TZ-independently from the date column.
     const readyAsOf = await resolvePrepaidBlockBusinessDate(this.knex, tenant);
+    const pricingByLine = await loadPrepaidBlockPriceTerms(
+      this.knex,
+      tenant,
+      issuances.map((row: any) => row.contract_line_id),
+    );
 
     const supplies: PrepaidBlockIssuanceSupply[] = [];
     for (const row of issuances) {
@@ -3790,13 +3860,19 @@ export class BillingEngine {
         .table("contract_line_services")
         .where({ contract_line_id: row.contract_line_id })
         .select("service_id");
+      const pricing = pricingByLine.get(row.contract_line_id);
+      if (!pricing) {
+        throw new Error(
+          `Prepaid block line ${row.contract_line_id} no longer has a prepaid block configuration.`,
+        );
+      }
       supplies.push({
         issuanceId: row.issuance_id,
         contractLineId: row.contract_line_id,
         clientContractId: row.client_contract_id,
         contractName: row.contract_name,
         blockMinutes: Number(row.block_minutes),
-        blockPrice: Number(row.block_price),
+        pricing,
         expiryMonths:
           row.expiry_months === null || row.expiry_months === undefined
             ? null
@@ -3852,7 +3928,6 @@ export class BillingEngine {
       .where("cfg.issue_mode", "cadence")
       .first(
         "cfg.block_minutes",
-        "cfg.block_price",
         "cfg.rollover_periods",
         "cfg.sold_as_service_id",
         "sc.service_name as sold_as_service_name",
@@ -3918,7 +3993,11 @@ export class BillingEngine {
     return {
       contractLineId: line.contract_line_id,
       blockMinutes: Number(cfg.block_minutes),
-      blockPrice: Number(cfg.block_price),
+      pricing: await loadPrepaidBlockPriceTermsForLine(
+        this.knex,
+        this.tenant,
+        line.contract_line_id,
+      ),
       rolloverPeriods: Number(cfg.rollover_periods ?? 0),
       scopeServiceIds: scopeRows.map((scope: any) => scope.service_id),
       soldAsServiceId: cfg.sold_as_service_id ?? null,
@@ -4604,6 +4683,20 @@ export class BillingEngine {
   }
 
   /**
+   * Rows the contract line service repair created count from its start date.
+   * For an earlier billing period the member has no configuration, as before
+   * the repair. The marker is removed so it never reaches the charge math.
+   */
+  private billedConfigurationRows<T extends { repair_effective_from?: string | null }>(
+    rows: T[],
+    periodStart: string,
+  ): Array<Omit<T, "repair_effective_from">> {
+    return inEffectForPeriod(rows, periodStart).map(
+      ({ repair_effective_from: _marker, ...row }) => row,
+    );
+  }
+
+  /**
    * Batched twin of calculateFixedPriceCharges' per-line load phase: contract
    * line details and plan services (plus the product-only fallback service) for
    * every line in one invoice window, in three queries instead of three per
@@ -4695,7 +4788,7 @@ export class BillingEngine {
       "sc.service_id",
     );
 
-    const planServiceRows = await planServicesQuery
+    const planServiceRows = this.billedConfigurationRows(await planServicesQuery
       .whereIn("cls.contract_line_id", serviceLineIds)
       .where({
         "cls.tenant": this.tenant,
@@ -4721,7 +4814,8 @@ export class BillingEngine {
         "clsfc.base_rate as service_base_rate",
         "clsfc.base_rate_basis as base_rate_basis",
         "clsfc.pricing_basis as pricing_basis",
-      );
+        "clsc.repair_effective_from",
+      ), asOf);
 
     await this.suppressForeignOrNonDefaultFallbackRates(
       db,
@@ -4742,6 +4836,7 @@ export class BillingEngine {
       (lineId) => (planServicesByLineId.get(lineId) ?? []).length === 0,
     );
     const fallbackServiceByLineId = new Map<string, any>();
+    const repairDeferredByLineId = new Map<string, string>();
     let productMemberLineIds = new Set<string>();
     if (fallbackLineIds.length > 0) {
       const fallbackServiceQuery = db.table<any>(
@@ -4769,7 +4864,7 @@ export class BillingEngine {
         "cls_fallback.service_id",
       );
 
-      const fallbackRows = await fallbackServiceQuery
+      const allFallbackRows = await fallbackServiceQuery
         .whereIn("cls_fallback.contract_line_id", fallbackLineIds)
         .where({ "cls_fallback.tenant": this.tenant })
         .whereNot("sc.item_kind", "product")
@@ -4780,7 +4875,19 @@ export class BillingEngine {
           "sc.service_name",
           "sc.tax_rate_id",
           "clsc_fallback.config_id",
+          "clsc_fallback.repair_effective_from",
         );
+      const fallbackRows = this.billedConfigurationRows(allFallbackRows, asOf);
+      const allRowsByLine = new Map<string, any[]>();
+      for (const row of allFallbackRows as any[]) {
+        const rows = allRowsByLine.get(row.batched_contract_line_id) ?? [];
+        rows.push(row);
+        allRowsByLine.set(row.batched_contract_line_id, rows);
+      }
+      for (const [lineId, rows] of allRowsByLine) {
+        const deferredFrom = fixedLineRepairDeferral(rows, asOf);
+        if (deferredFrom) repairDeferredByLineId.set(lineId, deferredFrom);
+      }
 
       for (const row of fallbackRows) {
         const { batched_contract_line_id: lineId, ...fallbackService } =
@@ -4813,12 +4920,19 @@ export class BillingEngine {
         hasProductMembers:
           planServices.length === 0 &&
           productMemberLineIds.has(line.client_contract_line_id),
+        repairDeferredFrom:
+          planServices.length === 0 &&
+          !fallbackServiceByLineId.has(line.client_contract_line_id)
+            ? (repairDeferredByLineId.get(line.client_contract_line_id) ?? null)
+            : null,
         unpriceable: isFixedLineUnpriceable(
           line,
           contractLineDetails,
           planServices,
         ),
       };
+      // A deferred line is skipped, not refused, so it is never unpriceable.
+      if (staticInputs.repairDeferredFrom) staticInputs.unpriceable = false;
       staticInputsByLineId.set(line.client_contract_line_id, staticInputs);
       session?.set(sessionKey(line.client_contract_line_id), staticInputs);
     }
@@ -4862,6 +4976,7 @@ export class BillingEngine {
     planServices: any[];
     fallbackService: any | null;
     hasProductMembers: boolean;
+    repairDeferredFrom: string | null;
   }> {
     const db = tenantDb(this.knex, this.tenant!);
     const tenant = this.tenant;
@@ -4910,7 +5025,7 @@ export class BillingEngine {
       "sc.service_id",
     );
 
-    const planServices = await planServicesQuery
+    const planServices = this.billedConfigurationRows(await planServicesQuery
       .where({
         "cls.contract_line_id": clientContractLine.client_contract_line_id,
         "cls.tenant": tenant,
@@ -4937,8 +5052,9 @@ export class BillingEngine {
         "clsfc.base_rate as service_base_rate",
         "clsfc.base_rate_basis as base_rate_basis",
         "clsfc.pricing_basis as pricing_basis",
+        "clsc.repair_effective_from",
         // Note: enable_proration is on contract_lines, not service config
-      );
+      ), asOf);
 
     await this.suppressForeignOrNonDefaultFallbackRates(
       db,
@@ -4947,7 +5063,8 @@ export class BillingEngine {
       asOf,
     );
 
-    let fallbackService = null;
+    let fallbackService: any = null;
+    let repairDeferredFrom: string | null = null;
     if (planServices.length === 0) {
       // config_id lives on contract_line_service_configuration, not on
       // contract_line_services; selecting it from cls_fallback raised
@@ -4978,21 +5095,26 @@ export class BillingEngine {
         "cls_fallback.service_id",
       );
 
+      const allFallbackRows = await fallbackServiceQuery
+        .where({
+          "cls_fallback.contract_line_id":
+            clientContractLine.client_contract_line_id,
+          "cls_fallback.tenant": tenant,
+        })
+        .whereNot("sc.item_kind", "product")
+        .orderBy("sc.service_id", "asc")
+        .select(
+          "sc.service_id",
+          "sc.service_name",
+          "sc.tax_rate_id",
+          "clsc_fallback.config_id",
+          "clsc_fallback.repair_effective_from",
+        );
       fallbackService =
-        (await fallbackServiceQuery
-          .where({
-            "cls_fallback.contract_line_id":
-              clientContractLine.client_contract_line_id,
-            "cls_fallback.tenant": tenant,
-          })
-          .whereNot("sc.item_kind", "product")
-          .orderBy("sc.service_id", "asc")
-          .first(
-            "sc.service_id",
-            "sc.service_name",
-            "sc.tax_rate_id",
-            "clsc_fallback.config_id",
-          )) ?? null;
+        this.billedConfigurationRows(allFallbackRows, asOf)[0] ?? null;
+      if (fallbackService === null) {
+        repairDeferredFrom = fixedLineRepairDeferral(allFallbackRows, asOf);
+      }
     }
 
     const hasProductMembers =
@@ -5004,7 +5126,7 @@ export class BillingEngine {
         ])
       ).has(clientContractLine.client_contract_line_id);
 
-    return { planServices, fallbackService, hasProductMembers };
+    return { planServices, fallbackService, hasProductMembers, repairDeferredFrom };
   }
 
   /** Load every pricing schedule for the window's contracts in one query. */
@@ -5212,7 +5334,7 @@ export class BillingEngine {
               sink,
               exclusion,
             ),
-          usage: (timing, sink) =>
+          usage: (timing, pooledServiceIds, sink) =>
             this.loadUsageBasedObligation(
               clientId,
               billingPeriod,
@@ -5221,6 +5343,7 @@ export class BillingEngine {
               asRecurring(timing),
               input.timingSource,
               sink,
+              pooledServiceIds,
             ),
           recurringQuantity: (kind, timing, sink) =>
             this.loadRecurringQuantityObligation(
@@ -5583,7 +5706,7 @@ export class BillingEngine {
           })
           .first();
 
-    const { planServices, fallbackService, hasProductMembers } =
+    const { planServices, fallbackService, hasProductMembers, repairDeferredFrom } =
       preloaded ??
       (await this.queryFixedChargeLineServices(
         clientContractLine,
@@ -5774,6 +5897,7 @@ export class BillingEngine {
         planServices: effectivePlanServices,
         fallbackService,
         hasProductMembers,
+        repairDeferredFrom,
         billingProfile: periodValueProjection ? null : await this.loadChargeProfileAssignments(
           clientId,
           clientContractLine,
@@ -6397,10 +6521,6 @@ export class BillingEngine {
       this.knex,
       tenant,
     );
-    const clientServiceConfigs =
-      await clientConfigService.getConfigurationsForClientContractLine(
-        clientContractLine.client_contract_line_id,
-      );
 
     const resolvedBillingCycle =
       billingCycle ??
@@ -6433,6 +6553,14 @@ export class BillingEngine {
       return;
     }
 
+    // A configuration the contract line service repair created counts only from
+    // its start date, judged by the service period these charges cover.
+    const clientServiceConfigs =
+      await clientConfigService.getConfigurationsForClientContractLine(
+        clientContractLine.client_contract_line_id,
+        { periodStart: timingResolution.servicePeriodStart },
+      );
+
     const servicePeriodStartExclusive =
       timingResolution.servicePeriodStartExclusive;
     const servicePeriodEndExclusive =
@@ -6442,7 +6570,7 @@ export class BillingEngine {
     const serviceConfigMap = new Map<string, HourlyServiceConfigEntry>();
 
     for (const configDetails of clientServiceConfigs) {
-      if (configDetails.baseConfig.configuration_type !== "Hourly") {
+      if (configDetails.baseConfig.configuration_type !== "Hourly" || serviceConfigMap.has(configDetails.serviceId)) {
         continue;
       }
       const hourlyDetails = configDetails.typeConfig as
@@ -6466,12 +6594,7 @@ export class BillingEngine {
       const combinedConfig = {
         config_id: configDetails.baseConfig.config_id,
         custom_rate: configDetails.baseConfig.custom_rate ?? null,
-        // A stored 0 or unset rate is "no contract rate": null lets it fall
-        // through to the catalog price instead of billing at zero.
-        hourly_rate:
-          hourlyDetails.hourly_rate != null && Number(hourlyDetails.hourly_rate) > 0
-            ? Number(hourlyDetails.hourly_rate)
-            : null,
+        hourly_rate: hourlyDetails.hourly_rate ?? null,
         minimum_billable_time: hourlyDetails.minimum_billable_time ?? 0,
         round_up_to_nearest: hourlyDetails.round_up_to_nearest ?? 0,
         enable_after_hours_rate: afterHours.enabled,
@@ -6483,12 +6606,10 @@ export class BillingEngine {
         userTypeRates: userRateMap,
       });
     }
-    let configuredServiceIds = Array.from(serviceConfigMap.keys());
-    if (configuredServiceIds.length === 0) {
-      configuredServiceIds = await this.getServiceIdsForContractLine(
-        clientContractLine.contract_line_id,
-      );
-    }
+    const memberServiceIds = await this.getServiceIdsForContractLine(
+      clientContractLine.contract_line_id,
+    );
+    const configuredServiceIds = selectHourlyMemberIds(memberServiceIds, clientServiceConfigs);
     if (configuredServiceIds.length === 0) {
       return;
     }
@@ -6660,6 +6781,20 @@ export class BillingEngine {
               .where("time_entries.start_time", "<", window.endExclusive);
           });
         }
+      });
+    }
+
+    const repairFloors = projectTarget
+      ? new Map<string, string>()
+      : await this.repairedWorkFloors(
+          clientContractLine,
+          clientServiceConfigs,
+          timingResolution.servicePeriodStart,
+        );
+    for (const floor of new Set(repairFloors.values())) {
+      const serviceIds = [...repairFloors].filter(([, start]) => start === floor).map(([id]) => id);
+      query.where(function (this: Knex.QueryBuilder) {
+        this.whereNotIn("time_entries.service_id", serviceIds).orWhere("time_entries.start_time", ">=", floor);
       });
     }
 
@@ -6888,6 +7023,7 @@ export class BillingEngine {
     recurringTimingSelection: ResolvedRecurringChargeTiming | undefined,
     recurringTimingSelectionSource: CalculateBillingOptions["recurringTimingSelectionSource"],
     obligationSink: ContractObligationSink,
+    pooledServiceIds: readonly string[],
   ): Promise<void> {
     await this.initKnex();
     if (!this.tenant) {
@@ -6912,10 +7048,6 @@ export class BillingEngine {
       this.knex,
       tenant,
     );
-    const clientServiceConfigs =
-      await clientConfigService.getConfigurationsForClientContractLine(
-        clientContractLine.client_contract_line_id,
-      );
 
     const resolvedBillingCycle =
       billingCycle ??
@@ -6935,6 +7067,14 @@ export class BillingEngine {
       return;
     }
 
+    // A configuration the contract line service repair created counts only from
+    // its start date, judged by the service period these charges cover.
+    const clientServiceConfigs =
+      await clientConfigService.getConfigurationsForClientContractLine(
+        clientContractLine.client_contract_line_id,
+        { periodStart: timingResolution.servicePeriodStart },
+      );
+
     const servicePeriodStartExclusive =
       timingResolution.servicePeriodStartExclusive;
     const servicePeriodEndExclusive =
@@ -6952,16 +7092,9 @@ export class BillingEngine {
       }
     >();
 
-    for (const configDetails of clientServiceConfigs) {
-      if (configDetails.baseConfig.configuration_type !== "Usage") {
-        continue;
-      }
-      const usageDetails = configDetails.typeConfig as
-        | (IContractLineServiceUsageConfig & { base_rate?: number | null })
-        | null;
-      if (!usageDetails) {
-        continue;
-      }
+    const selectedUsage = selectUsageConfigurations(clientServiceConfigs);
+    for (const configDetails of selectedUsage.values()) {
+      const usageDetails = configDetails.typeConfig as IContractLineServiceUsageConfig;
       const rateTiers = configDetails.rateTiers ?? [];
       const normalizedConfig = {
         config_id: configDetails.baseConfig.config_id,
@@ -6995,35 +7128,29 @@ export class BillingEngine {
         rateTiers: measurementRevision?.pricing?.rateTiers ?? rateTiers,
       });
     }
-    let configuredServiceIds = Array.from(serviceConfigMap.keys());
-    if (configuredServiceIds.length === 0) {
-      configuredServiceIds = await this.getServiceIdsForContractLine(
-        clientContractLine.contract_line_id,
-      );
-    }
-    if (configuredServiceIds.length === 0) {
-      return;
-    }
+    if (clientContractLine.is_system_managed_default === true) return;
+
+    const memberIds = await this.getServiceIdsForContractLine(clientContractLine.contract_line_id);
+    const eligibleIds = clientContractLine.contract_line_type === "Usage"
+      ? selectMeteredMemberIds("Usage", memberIds, clientServiceConfigs.filter((config) =>
+          config.baseConfig.configuration_type !== "Usage" || selectedUsage.get(config.serviceId) === config,
+        ))
+      : memberIds.filter((id) => serviceConfigMap.has(id));
+    const pooled = new Set(pooledServiceIds);
+    const usageBilledServiceIds = eligibleIds.filter((id) => {
+      const config = selectedUsage.get(id);
+      return billsOrdinaryUsage(Boolean(config && !isUsagePoolOnly(config.baseConfig)), pooled.has(id));
+    });
+    if (usageBilledServiceIds.length === 0) return;
+
     const uniquelyAssignableServiceIds =
       await this.getUniquelyAssignableServiceIdsForLine({
         clientId,
-        serviceIds: configuredServiceIds,
+        serviceIds: usageBilledServiceIds,
         contractLineId: clientContractLine.contract_line_id,
         servicePeriodStartExclusive,
         servicePeriodEndExclusive,
       });
-
-    // Which services are genuinely usage-billed for this line. System-managed
-    // default lines are attribution-only catch-alls, not authored usage
-    // commitments; absence of a report there is normal and never surfaced.
-    const usageBilledServiceIds =
-      clientContractLine.is_system_managed_default === true
-        ? []
-        : serviceConfigMap.size > 0
-          ? Array.from(serviceConfigMap.keys())
-          : clientContractLine.contract_line_type === "Usage"
-            ? configuredServiceIds
-            : [];
 
     // Split usage-billed services by measurement mode. The mode is an explicit
     // property of each service configuration (legacy rows resolve to
@@ -7180,22 +7307,20 @@ export class BillingEngine {
     // while invoice generation refuses the window rather than silently
     // omitting a recorded charge.
     const calculationErrorServiceIds = new Set<string>();
-    if (clientContractLine.is_system_managed_default !== true) {
-      for (const record of fetchedUsageRecords) {
-        const recordServiceId = record.service_id as string;
-        if (!modeForService.has(recordServiceId)) {
-          continue;
-        }
-        const entry = serviceConfigMap.get(recordServiceId);
-        const hasCustomRate = Boolean(entry?.config.custom_rate);
-        const hasCurrencyRate = record.currency_rate != null;
-        const tiered = Boolean(
-          entry?.config.enable_tiered_pricing &&
-            (entry?.rateTiers.length ?? 0) > 0,
-        );
-        if (!hasCustomRate && !hasCurrencyRate && !tiered) {
-          calculationErrorServiceIds.add(recordServiceId);
-        }
+    for (const record of fetchedUsageRecords) {
+      const recordServiceId = record.service_id as string;
+      if (!modeForService.has(recordServiceId)) {
+        continue;
+      }
+      const entry = serviceConfigMap.get(recordServiceId);
+      const hasCustomRate = Boolean(entry?.config.custom_rate);
+      const hasCurrencyRate = record.currency_rate != null;
+      const tiered = Boolean(
+        entry?.config.enable_tiered_pricing &&
+          (entry?.rateTiers.length ?? 0) > 0,
+      );
+      if (!hasCustomRate && !hasCurrencyRate && !tiered) {
+        calculationErrorServiceIds.add(recordServiceId);
       }
     }
     const usageRecords: any[] =
@@ -7752,7 +7877,7 @@ export class BillingEngine {
       });
     }
 
-    const planServices = await planServicesQuery.select(
+    const planServices = this.billedConfigurationRows(await planServicesQuery.select(
       "sc.service_id",
       "sc.service_name",
       this.knex.raw(
@@ -7768,7 +7893,8 @@ export class BillingEngine {
       "sp.is_retired as price_retired",
       "sp.price_id as price_id",
       "sp.effective_date as price_effective_date",
-    );
+      "clsc.repair_effective_from",
+    ), timingResolution.servicePeriodStart);
 
     if (planServices.length === 0) {
       return;

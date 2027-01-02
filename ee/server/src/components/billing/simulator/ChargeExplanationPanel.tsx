@@ -4,6 +4,7 @@ import React, { useRef } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { cn } from '@alga-psa/ui/lib/utils';
+import { fromMinorUnits } from '@alga-psa/core';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { SimulatedInvoiceLine } from '@alga-psa/types';
 import { chargeTypeLabel } from './chargeTypeLabel';
@@ -129,7 +130,7 @@ const ChargeExplanationPanel: React.FC<ChargeExplanationPanelProps> = ({
                   {t('contractSimulator.explanation.amount', { defaultValue: 'Amount' })}
                 </span>
                 <span className="tabular-nums text-lg font-semibold text-[rgb(var(--color-primary-700))]">
-                  {formatCurrency(displayLine.net_amount / 100, currencyCode)}
+                  {formatCurrency(fromMinorUnits(displayLine.net_amount, undefined, currencyCode), currencyCode)}
                 </span>
               </div>
             )}

@@ -702,6 +702,7 @@
     "serviceCountPlural": "{{count}} servicios",
     "serviceCountSingle": "{{count}} servicio",
     "services": {
+      "unknown": "Servicio desconocido",
       "empty": "No hay servicios configurados para esta línea de contrato.",
       "hourlyRate": "Tarifa por hora",
       "quantity": "Cantidad",
@@ -716,6 +717,7 @@
       "missingConfigurationType": "falta el tipo",
       "repairConfiguration": "Reparar configuración del servicio",
       "typeLabel": "Servicio {{type}}",
+      "usagePoolOnly": "Uso, facturado según lo registrado salvo que un fondo lo cubra",
       "unitOfMeasure": "Unidad de medida",
       "unitPlaceholder": "unidad",
       "unitRate": "Tarifa por unidad",
@@ -724,7 +726,8 @@
       "recurringUnits": "Puestos/unidades recurrentes",
       "semanticsEffectiveFrom": "Cambios de precios y medición del servicio en vigor desde",
       "prospectiveSemanticsHelp": "Los cambios se aplican en este límite del período de servicio; las cantidades, la medición y los precios anteriores se conservan. Al cambiar la fecha se vuelve a cargar la configuración aplicable para revisarla.",
-      "upcomingRate": "{{rate}} a partir del {{date}}"
+      "upcomingRate": "{{rate}} a partir del {{date}}",
+      "repairStartsFrom": "Se cobra desde el primer período de facturación que comienza el {{date}} o después. Los períodos anteriores conservan sus cargos previos."
     },
     "title": "Líneas de contrato",
     "rateProvenance": {
@@ -1036,7 +1039,7 @@
     "startDateLabel": "Fecha de inicio de la línea",
     "endDateLabel": "Fecha de fin de la línea",
     "prepaidBlockTitle": "Bloque prepagado",
-    "prepaidBlockDescription": "Defina el tamaño y el precio del bloque. El precio por defecto es horas x tarifa del servicio y se guarda como un importe explícito.",
+    "prepaidBlockDescription": "Defina el tamaño del bloque. Cada bloque sigue el precio de catálogo (horas x precio de catálogo del servicio) salvo que introduzca un precio personalizado.",
     "hourlyTermsZeroHint": "Introduzca 0 para no aplicar mínimo ni redondeo."
   },
   "pricingSchedules": {
@@ -1111,7 +1114,9 @@
         "lineFee": "Tarifa por período de facturación",
         "lineFeeHelp": "Lo que factura esta línea en cada período de facturación que cubre el programa, en lugar de su tarifa habitual.",
         "lineFeeHelpMixed": "Reemplaza la tarifa del paquete de esta línea en cada período de facturación que cubre el programa. Los servicios con precio por unidad conservan su precio unitario.",
-        "lineFeeHelpWholeContract": "Tarifa de respaldo para cada línea activa de tarifa fija en los períodos de facturación cubiertos. Los programas específicos de cada línea tienen prioridad."
+        "lineFeeHelpWholeContract": "Tarifa de respaldo para cada línea activa de tarifa fija en los períodos de facturación cubiertos. Los programas específicos de cada línea tienen prioridad.",
+        "blockPrice": "Precio por bloque",
+        "blockPriceHelp": "Lo que cuesta cada bloque prepagado emitido mientras el programa está activo, en lugar del precio de catálogo o del precio de bloque definido en la línea. Los bloques ya emitidos conservan su precio."
       },
       "title": {
         "addPricingSchedule": "Agregar programa de precios",
@@ -1544,7 +1549,8 @@
     },
     "prepaidBlock": {
       "setup": "Vender como bloque prepagado",
-      "blockNeutral": "{{hours}} h / {{price}} (en la moneda del cliente)"
+      "blockNeutral": "{{hours}} h / {{price}} (en la moneda del cliente)",
+      "blockCatalog": "{{hours}} h / precio de catálogo (horas x el precio de catálogo del servicio en la moneda del cliente)"
     },
     "recommendedServices": {
       "title": "Servicios recomendados",
@@ -1974,6 +1980,11 @@
       "enterHourlyRate": "Ingrese la tarifa por hora",
       "hourlyRate": "Tarifa por hora",
       "hourlyRatePerHour": "{{rate}}/hora",
+      "inheritPublishedHourlyRate": "Deje el campo en blanco para usar el precio de catálogo de {{rate}} por hora.",
+      "hourlyRateRequiredForServices": "Introduzca una tarifa por hora para {{services}} o publique un precio de catálogo vigente en {{currency}}.",
+      "catalogLookupPending": "Comprobando las tarifas por hora publicadas…",
+      "catalogLookupFailed": "No se pudieron verificar las tarifas por hora del catálogo. Introduce una tarifa o vuelve a abrir el asistente.",
+      "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Servicios por hora",
       "selectServicePlaceholder": "Seleccione un servicio",
       "serviceItem": "Servicio {{index}}",
@@ -2211,7 +2222,9 @@
       "expiresAfter_other": "caduca tras {{count}} meses",
       "neverExpires": "no caduca",
       "cadenceSummary": "{{hours}} h cada periodo de facturación por {{price}}",
-      "overageRate": "exceso {{rate}}/h"
+      "overageRate": "exceso {{rate}}/h",
+      "catalogPrice": "el precio de catálogo",
+      "catalogPriceEstimate": "{{price}} (sigue el catálogo)"
     },
     "billingTiming": {
       "label": "Momento de facturación:",
@@ -2529,7 +2542,8 @@
     },
     "prepaid": {
       "blockSummaryNeutral": "{{hours}} horas por {{price}} (en la moneda del cliente)",
-      "cadenceSummaryNeutral": "{{hours}} h cada periodo de facturación por {{price}} (en la moneda del cliente)"
+      "cadenceSummaryNeutral": "{{hours}} h cada periodo de facturación por {{price}} (en la moneda del cliente)",
+      "catalogPrice": "el precio de catálogo"
     }
   },
   "templatePreview": {
@@ -2647,9 +2661,11 @@
       "scheduleWithoutService": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. La línea no tiene ningún servicio sobre el que facturar la cuota, por lo que no se factura nada a esa tarifa.",
       "missingPrice": "{{serviceName}} no tiene precio en {{currencyCode}} para el periodo {{period}}, por lo que se omite en él y el total está incompleto. Agregue una tarifa de catálogo o de servicio para incluirlo.",
       "missingHourlyRate": "{{serviceName}} no tiene tarifa por hora en {{currencyCode}}, por lo que se omiten sus horas. Agregue una tarifa de catálogo o de servicio para incluirlo.",
+      "missingPrepaidBlockPrice": "{{serviceName}} no tiene precio de catálogo en {{currencyCode}} el {{date}}, por lo que no se simulan los bloques prepagados de esta línea. Agregue un precio de catálogo o defina un precio de bloque en la línea.",
       "missingUsageRate": "{{serviceName}} no tiene tarifa de uso en {{currencyCode}}, por lo que se omite su actividad. Agregue una tarifa de catálogo o de servicio para incluirlo.",
       "missingProductPrice": "{{serviceName}} no tiene precio de producto en {{currencyCode}}. Agregue una tarifa de catálogo o de servicio para incluirlo.",
       "missingLicensePrice": "{{serviceName}} no tiene precio de licencia en {{currencyCode}}. Agregue una tarifa de catálogo o de servicio para incluirlo.",
+      "repairNotInEffect": "{{lineName}} no se cobra en los períodos anteriores al {{date}}, cuando empieza su configuración de servicios reparada.",
       "unnamedLine": "Línea de contrato"
     },
     "emptyScenario": {
@@ -2849,6 +2865,7 @@
       "productUnitPrice": "Precio unitario",
       "proration": "prorrateo",
       "rateOverriddenByLine": "Tarifa reemplazada por el precio recurrente de la línea",
+      "rateVariesByServicePeriod": "Varía según el período de servicio",
       "recurringLinePrice": "Precio recurrente de la línea",
       "removeAdjustment": "Eliminar ajuste",
       "removeDiscount": "Eliminar descuento",
@@ -3199,6 +3216,9 @@
     },
     "summary": {
       "block": "Bloque",
+      "noCatalogPrice": "Sin precio de catálogo",
+      "scheduledPriceOn": "Precio del programa para un bloque emitido el {{date}}",
+      "catalogPriceOn": "Precio de catálogo para un bloque emitido el {{date}}",
       "expiry": "Vencimiento",
       "neverExpires": "No vence nunca",
       "expiresAfterMonths": "{{months}} meses",
@@ -3244,9 +3264,10 @@
       "blockHours": "Tamaño del bloque (horas)",
       "blockHoursHelp": "Se admiten fracciones, por ejemplo 1,5 para 90 minutos.",
       "blockPrice": "Precio del bloque ({{currency}})",
-      "blockPriceManualHelp": "Establecido explícitamente. Se guarda tal como se introdujo y no sigue la tarifa por hora.",
-      "blockPriceDefaultHelp": "Por defecto, horas x tarifa del servicio. Se guarda como un precio explícito.",
-      "useRateTimesHours": "Usar horas x tarifa",
+      "blockPriceCustomHelp": "Precio personalizado. Se guarda tal como se introdujo y los cambios de precio del catálogo no lo modifican.",
+      "blockPriceCatalogHelp": "Sigue el catálogo. Cada bloque cuesta horas x el precio de catálogo del servicio vendido el día en que se emite, por lo que los cambios de precio programados se aplican a los bloques posteriores. Desactive esta opción para fijar un precio personalizado.",
+      "blockPriceNoCatalog": "El servicio vendido aún no tiene precio de catálogo en esta moneda. Agregue uno o desactive \"Seguir el precio de catálogo\" para fijar un precio personalizado.",
+      "followCatalogPrice": "Seguir el precio de catálogo",
       "soldAs": "La línea de factura se vende como",
       "soldAsHelp": "Determina el impuesto, el libro mayor y la asignación de exportación contable de la línea de factura del bloque.",
       "expiryMonths": "Vence tras (meses)",

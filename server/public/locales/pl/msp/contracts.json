@@ -702,6 +702,7 @@
     "serviceCountPlural": "Liczba usług: {{count}}",
     "serviceCountSingle": "Liczba usług: {{count}}",
     "services": {
+      "unknown": "Nieznana usługa",
       "empty": "Nie skonfigurowano usług dla tej linii kontraktowej.",
       "hourlyRate": "Stawka godzinowa",
       "quantity": "Ilość",
@@ -716,6 +717,7 @@
       "missingConfigurationType": "brak typu",
       "repairConfiguration": "Napraw konfigurację usługi",
       "typeLabel": "Usługa {{type}}",
+      "usagePoolOnly": "Użycie rozliczane wg zapisów, chyba że pokrywa je pula",
       "unitOfMeasure": "Jednostka miary",
       "unitPlaceholder": "jednostka",
       "unitRate": "Stawka jednostkowa",
@@ -724,7 +726,8 @@
       "recurringUnits": "Cykliczne stanowiska/jednostki",
       "semanticsEffectiveFrom": "Zmiany cen i sposobu pomiaru usługi obowiązują od",
       "prospectiveSemanticsHelp": "Zmiany obowiązują od tej granicy okresu usługi; wcześniejsze ilości, sposób pomiaru i ceny pozostają bez zmian. Zmiana daty ponownie wczytuje obowiązujące ustawienia do przeglądu.",
-      "upcomingRate": "{{rate}} od {{date}}"
+      "upcomingRate": "{{rate}} od {{date}}",
+      "repairStartsFrom": "Naliczane od pierwszego okresu rozliczeniowego, który zaczyna się {{date}} lub później. Wcześniejsze okresy zachowują swoje dotychczasowe opłaty."
     },
     "title": "Linie kontraktowe",
     "rateProvenance": {
@@ -1036,7 +1039,7 @@
     "startDateLabel": "Data rozpoczęcia wiersza",
     "endDateLabel": "Data zakończenia wiersza",
     "prepaidBlockTitle": "Blok przedpłacony",
-    "prepaidBlockDescription": "Ustaw rozmiar i cenę bloku. Cena domyślnie to godziny x stawka usługi i jest zapisywana jako jawna kwota.",
+    "prepaidBlockDescription": "Ustaw rozmiar bloku. Każdy blok podąża za ceną katalogową (godziny x cena katalogowa usługi), chyba że wpiszesz cenę niestandardową.",
     "hourlyTermsZeroHint": "Wprowadź 0, aby wyłączyć minimum i zaokrąglanie."
   },
   "pricingSchedules": {
@@ -1111,7 +1114,9 @@
         "lineFee": "Opłata za okres rozliczeniowy",
         "lineFeeHelp": "Kwota, którą ta linia nalicza w każdym okresie rozliczeniowym objętym harmonogramem, zamiast zwykłej opłaty.",
         "lineFeeHelpMixed": "Zastępuje opłatę pakietową tej linii w każdym okresie rozliczeniowym objętym harmonogramem. Usługi wycenione za jednostkę zachowują swoją cenę jednostkową.",
-        "lineFeeHelpWholeContract": "Opłata rezerwowa za każdą aktywną linię z opłatą stałą w objętych okresach rozliczeniowych. Harmonogramy przypisane do poszczególnych linii mają pierwszeństwo."
+        "lineFeeHelpWholeContract": "Opłata rezerwowa za każdą aktywną linię z opłatą stałą w objętych okresach rozliczeniowych. Harmonogramy przypisane do poszczególnych linii mają pierwszeństwo.",
+        "blockPrice": "Cena za blok",
+        "blockPriceHelp": "Koszt każdego bloku przedpłaconego wydanego, gdy harmonogram jest aktywny, zamiast ceny katalogowej lub ceny bloku ustawionej w linii. Już wydane bloki zachowują swoją cenę."
       },
       "title": {
         "addPricingSchedule": "Dodaj harmonogram cenowy",
@@ -1544,7 +1549,8 @@
     },
     "prepaidBlock": {
       "setup": "Sprzedaj jako blok przedpłacony",
-      "blockNeutral": "{{hours}} godz. / {{price}} (w walucie klienta)"
+      "blockNeutral": "{{hours}} godz. / {{price}} (w walucie klienta)",
+      "blockCatalog": "{{hours}} godz. / cena katalogowa (godziny x cena katalogowa usługi w walucie klienta)"
     },
     "recommendedServices": {
       "title": "Zalecane usługi",
@@ -1978,6 +1984,11 @@
       "enterHourlyRate": "Wprowadź stawkę godzinową",
       "hourlyRate": "Stawka godzinowa",
       "hourlyRatePerHour": "{{rate}}/godz.",
+      "inheritPublishedHourlyRate": "Pozostaw pole puste, aby użyć ceny katalogowej {{rate}} za godzinę.",
+      "hourlyRateRequiredForServices": "Wprowadź stawkę godzinową dla {{services}} lub opublikuj aktualną cenę katalogową w walucie {{currency}}.",
+      "catalogLookupPending": "Sprawdzanie opublikowanych stawek godzinowych…",
+      "catalogLookupFailed": "Nie udało się zweryfikować katalogowych stawek godzinowych. Wprowadź stawkę lub otwórz kreator ponownie.",
+      "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Usługi godzinowe",
       "selectServicePlaceholder": "Wybierz usługę",
       "serviceItem": "Usługa {{index}}",
@@ -2219,7 +2230,9 @@
       "expiresAfter_few": "wygasa po {{count}} miesiącach",
       "expiresAfter_many": "wygasa po {{count}} miesiącach",
       "cadenceSummary": "{{hours}} godz. w każdym okresie rozliczeniowym za {{price}}",
-      "overageRate": "nadwyżka {{rate}}/godz."
+      "overageRate": "nadwyżka {{rate}}/godz.",
+      "catalogPrice": "cenę katalogową",
+      "catalogPriceEstimate": "{{price}} (zgodnie z katalogiem)"
     },
     "billingTiming": {
       "label": "Moment rozliczenia:",
@@ -2539,7 +2552,8 @@
     },
     "prepaid": {
       "blockSummaryNeutral": "{{hours}} godz. za {{price}} (w walucie klienta)",
-      "cadenceSummaryNeutral": "{{hours}} godz. w każdym okresie rozliczeniowym za {{price}} (w walucie klienta)"
+      "cadenceSummaryNeutral": "{{hours}} godz. w każdym okresie rozliczeniowym za {{price}} (w walucie klienta)",
+      "catalogPrice": "cenę katalogową"
     }
   },
   "templatePreview": {
@@ -2657,9 +2671,11 @@
       "scheduleWithoutService": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Linia nie ma usługi, na której można rozliczyć opłatę, więc nic nie jest fakturowane w tej stawce.",
       "missingPrice": "Brak ceny w walucie {{currencyCode}} dla pozycji {{serviceName}} w okresie {{period}}, dlatego została w nim pominięta, a suma jest niepełna. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
       "missingHourlyRate": "Brak stawki godzinowej w walucie {{currencyCode}} dla pozycji {{serviceName}}, dlatego jej godziny zostały pominięte. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
+      "missingPrepaidBlockPrice": "Brak ceny katalogowej w walucie {{currencyCode}} dla pozycji {{serviceName}} na dzień {{date}}, dlatego bloki przedpłacone tej linii nie są symulowane. Dodaj cenę katalogową lub ustaw cenę bloku w linii.",
       "missingUsageRate": "Brak stawki za zużycie w walucie {{currencyCode}} dla pozycji {{serviceName}}, dlatego jej aktywność została pominięta. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
       "missingProductPrice": "Brak ceny produktu w walucie {{currencyCode}} dla pozycji {{serviceName}}. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
       "missingLicensePrice": "Brak ceny licencji w walucie {{currencyCode}} dla pozycji {{serviceName}}. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
+      "repairNotInEffect": "Pozycja {{lineName}} nie jest naliczana za okresy przed {{date}}, kiedy zaczynają obowiązywać naprawione ustawienia usług.",
       "unnamedLine": "Linia umowy"
     },
     "emptyScenario": {
@@ -2863,6 +2879,7 @@
       "productUnitPrice": "Cena jednostkowa",
       "proration": "rozliczenie proporcjonalne",
       "rateOverriddenByLine": "Stawka zastąpiona cykliczną ceną linii",
+      "rateVariesByServicePeriod": "Zależy od okresu świadczenia usługi",
       "recurringLinePrice": "Cykliczna cena linii",
       "removeAdjustment": "Usuń korektę",
       "removeDiscount": "Usuń rabat",
@@ -3213,6 +3230,9 @@
     },
     "summary": {
       "block": "Blok",
+      "noCatalogPrice": "Brak ceny katalogowej",
+      "scheduledPriceOn": "Cena z harmonogramu dla bloku wydanego {{date}}",
+      "catalogPriceOn": "Cena katalogowa dla bloku wydanego {{date}}",
       "expiry": "Wygaśnięcie",
       "neverExpires": "Nigdy nie wygasa",
       "expiresAfterMonths": "{{months}} mies.",
@@ -3258,9 +3278,10 @@
       "blockHours": "Rozmiar bloku (godziny)",
       "blockHoursHelp": "Ułamki są dozwolone, np. 1,5 dla 90 minut.",
       "blockPrice": "Cena bloku ({{currency}})",
-      "blockPriceManualHelp": "Ustawiona jawnie. Jest zapisywana w podanej postaci i nie podąża za stawką godzinową.",
-      "blockPriceDefaultHelp": "Domyślnie godziny x stawka usługi. Zapisywana jako jawna cena.",
-      "useRateTimesHours": "Użyj godzin x stawka",
+      "blockPriceCustomHelp": "Cena niestandardowa. Jest zapisywana w podanej postaci i zmiany cen w katalogu jej nie dotyczą.",
+      "blockPriceCatalogHelp": "Podąża za katalogiem. Każdy blok kosztuje godziny x cenę katalogową sprzedawanej usługi w dniu wydania, więc zaplanowane zmiany cen obejmują późniejsze bloki. Wyłącz tę opcję, aby ustawić cenę niestandardową.",
+      "blockPriceNoCatalog": "Sprzedawana usługa nie ma jeszcze ceny katalogowej w tej walucie. Dodaj ją lub wyłącz opcję \"Podążaj za ceną katalogową\", aby ustawić cenę niestandardową.",
+      "followCatalogPrice": "Podążaj za ceną katalogową",
       "soldAs": "Pozycja faktury jest sprzedawana jako",
       "soldAsHelp": "Określa podatek, księgę główną i mapowanie eksportu księgowego dla pozycji faktury bloku.",
       "expiryMonths": "Wygasa po (miesiącach)",

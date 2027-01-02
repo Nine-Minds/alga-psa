@@ -49,6 +49,10 @@
       "types": "./src/lib/catalog/previewCatalogPriceChanges.ts",
       "import": "./dist/lib/catalog/previewCatalogPriceChanges.mjs"
     },
+    "./lib/billing/contractLineMembership": {
+      "types": "./src/lib/billing/contractLineMembership.ts",
+      "import": "./dist/lib/billing/contractLineMembership.mjs"
+    },
     "./lib/catalog/priceBooks": {
       "types": "./src/lib/catalog/priceBooks.ts",
       "import": "./dist/lib/catalog/priceBooks.mjs"

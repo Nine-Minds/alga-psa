@@ -281,7 +281,7 @@ export const CHARGE_FAMILY_REGISTRY: readonly FamilyEntry[] = [
     family: "usage",
     handles: { configurationTypes: ["Usage"], lineTypes: ["Usage"] },
     timing: { policy: "service-driven", stream: LINE_STREAM },
-    collect: async ({ source, timing }) => single(await source.usage(timing!)),
+    collect: async ({ source, timing, pooledServiceIds }) => single(await source.usage(timing!, pooledServiceIds)),
   },
   {
     family: "bucket",

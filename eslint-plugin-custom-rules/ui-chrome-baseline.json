@@ -827,8 +827,7 @@
     "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/PrepaidBlockConfigFields.tsx": {
-    "ui-error-text": 1,
-    "ui-raw-button": 1
+    "ui-error-text": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/PricingScheduleDialog.tsx": {
     "ui-dialog-footer": 1,

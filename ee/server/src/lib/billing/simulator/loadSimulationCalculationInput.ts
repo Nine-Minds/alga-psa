@@ -1,3 +1,4 @@
+import { repairPeriodStart, selectRepairView } from "@alga-psa/shared/billingClients/repairCutover";
 import {
   resolveUnitOfMeasure,
   type UnitOfMeasure,
@@ -30,8 +31,6 @@ import type {
   IHourBlockCharge,
   IPrepaidBlockCharge,
   IRecurringActivityWindow,
-  IRecurringServicePeriod,
-  IRecurringServicePeriodRecord,
   ISO8601String,
   ITimeBasedCharge,
   ScenarioBucketConfig,
@@ -44,18 +43,13 @@ import type {
   SimulationDiagnostic,
   WasmInvoiceLineItemLocation,
 } from "@alga-psa/types";
-import { RECURRING_RANGE_SEMANTICS } from "@alga-psa/types";
 import { toISODate, toPlainDate } from "@alga-psa/core";
 import { formatCurrencyFromMinorUnits } from "@alga-psa/core/formatters";
 import { tenantDb } from "@alga-psa/db";
 import {
-  calculateServicePeriodCoverage,
-  intersectActivityWindow,
-} from "@alga-psa/shared/billingClients/recurringTiming";
-import {
-  assignServicePeriodsToInvoicePeriods,
+  assignLineServiceTimings,
+  resolveLineActivityWindow,
   buildInvoicePeriods,
-  generateLineServicePeriods,
   isSupportedBillingFrequency,
   normalizeBillingCycle,
   normalizeClientBillingCycle,
@@ -69,7 +63,6 @@ import {
   type ResolvedLineCharge,
   type StreamTimings,
 } from "@alga-psa/billing/lib/billing/chargeResolution";
-import { resolveContractLineBillingWindow } from "@alga-psa/billing/lib/billing/contractLineWindow";
 import {
   ScenarioChargeSource,
   createScenarioRunState,
@@ -95,7 +88,6 @@ import {
   type ResolvedContractLineFacts,
   type ResolvedContractBillingChargeFacts,
   type UnpricedContractBillingObligation,
-  type ResolvedBillingTiming,
   type ResolvedChargeTaxPolicy,
   calculateContractBucketPeriodState,
 } from "@alga-psa/billing/lib/billing/domain";
@@ -275,16 +267,26 @@ export async function loadSimulationCalculationInput(
 
   const priceLineAt = async (line: ScenarioLine, date: string): Promise<ScenarioLine> => {
     const prices = await catalogPricesAt(date);
+    const priceServices = (services: ScenarioLine["services"]) => services.map((service) => {
+      const price = prices.get(service.service_id);
+      return {
+        ...service,
+        default_rate: price?.rate ?? null,
+        legacy_default_rate: price?.retired ? null : service.legacy_default_rate,
+      };
+    });
     return {
       ...line,
-      services: line.services.map((service) => {
-        const price = prices.get(service.service_id);
-        return {
-          ...service,
-          default_rate: price?.rate ?? null,
-          legacy_default_rate: price?.retired ? null : service.legacy_default_rate,
-        };
-      }),
+      services: priceServices(line.services),
+      // A period before a repair bills from its pre-repair view, priced on the same date.
+      ...(line.repair_views
+        ? {
+            repair_views: line.repair_views.map((repair) => ({
+              ...repair,
+              view: { ...repair.view, services: priceServices(repair.view.services) },
+            })),
+          }
+        : {}),
     };
   };
 
@@ -297,15 +299,11 @@ export async function loadSimulationCalculationInput(
 
     // The same per-line window billing uses: line dates narrow coverage, and
     // the contract start stays the period anchor.
-    const billingWindow = resolveContractLineBillingWindow(
-      { start_date: contractStartDate, end_date: contractEndDate },
+    const { billingWindow, activityWindow } = resolveLineActivityWindow(
+      contractStartDate,
+      contractEndDate,
       line,
     );
-    const activityWindow: IRecurringActivityWindow = {
-      start: billingWindow.coverageStart ?? undefined,
-      end: billingWindow.coverageEndExclusive ?? undefined,
-      semantics: RECURRING_RANGE_SEMANTICS,
-    };
 
     const lineFacts = buildResolvedContractLineFacts(
       tenant,
@@ -315,12 +313,15 @@ export async function loadSimulationCalculationInput(
       billingWindow.inclusiveEnd,
     );
 
-    const streamPeriods = generateLineServicePeriods({
+    const streamPeriods = assignLineServiceTimings({
       line,
       horizon: scenario.horizon,
       invoiceSchedule: scenario.invoice_schedule,
       contractStartDate: scenario.contract_start_date,
+      contractEndDate: scenario.contract_end_date,
+      activityWindow,
       scenarioId: scenario.scenario_id,
+      invoicePeriods,
     });
 
     // Per invoice window, the line's due timing per stream. A window normally
@@ -329,14 +330,10 @@ export async function loadSimulationCalculationInput(
     // projection has always priced each period).
     const roundsByWindow = new Map<number, StreamTimings[]>();
     let assignedPeriods = 0;
-    for (const { stream, records } of streamPeriods) {
+    for (const { stream, assignments } of streamPeriods) {
       const countByWindow = new Map<number, number>();
-      for (const { periodIndex, record } of assignServicePeriodsToInvoicePeriods(
-        records,
-        invoicePeriods,
-      )) {
+      for (const { periodIndex, timing } of assignments) {
         assignedPeriods += 1;
-        const timing = buildChargeTiming(record, activityWindow);
         if (!timing) {
           // Service period falls entirely outside the contract's active window;
           // production settlement drops it the same way.
@@ -411,7 +408,12 @@ export async function loadSimulationCalculationInput(
       const sourceFor = (timings: StreamTimings, pricedLine = line) =>
         new ScenarioChargeSource({
           scenario,
-          line: pricedLine,
+          // The line as billing saw it for this period, before any repair that
+          // has not started yet.
+          ...lineForPeriod(
+            pricedLine,
+            repairPeriodStart(timings.line?.servicePeriodStart, billingPeriod.startDate),
+          ),
           lineFacts,
           client,
           billingPeriod,
@@ -521,59 +523,6 @@ export function reportMissingRecurringPrices(
       message_params: { serviceName: service.service_name, currencyCode },
     });
   }
-}
-
-/* ------------------------------------------------------------------ */
-/* Timing                                                             */
-/* ------------------------------------------------------------------ */
-
-/**
- * Builds the ChargeComputeTiming for one hypothetical service period,
- * mirroring how the engine derives ResolvedRecurringChargeTiming from a
- * settled service period (billingEngine.buildRecurringChargeTimingSelection /
- * buildRecurringTimingSelectionsFromPersistedRecords): the covered period
- * (service period ∩ contract activity window) supplies both the half-open
- * exclusive range and the inclusive start/end (end = day before the exclusive
- * boundary); coverageRatio is coveredDays / totalDays.
- */
-function buildChargeTiming(
-  record: IRecurringServicePeriodRecord,
-  activityWindow: IRecurringActivityWindow,
-): ResolvedBillingTiming | null {
-  const servicePeriod: IRecurringServicePeriod = {
-    kind: "service_period",
-    cadenceOwner: record.cadenceOwner,
-    duePosition: record.duePosition,
-    sourceObligation: record.sourceObligation,
-    start: record.servicePeriod.start,
-    end: record.servicePeriod.end,
-    semantics: RECURRING_RANGE_SEMANTICS,
-  };
-
-  const covered = intersectActivityWindow(servicePeriod, activityWindow);
-  if (!covered) {
-    return null;
-  }
-
-  const coverage = calculateServicePeriodCoverage(servicePeriod, covered);
-  if (coverage.coveredDays <= 0) {
-    return null;
-  }
-
-  return {
-    duePosition: record.duePosition,
-    servicePeriodStart: toISODate(toPlainDate(coverage.coveredPeriod.start)),
-    servicePeriodEnd: toISODate(
-      toPlainDate(coverage.coveredPeriod.end).subtract({ days: 1 }),
-    ),
-    servicePeriodStartExclusive: toISODate(
-      toPlainDate(coverage.coveredPeriod.start),
-    ),
-    servicePeriodEndExclusive: toISODate(
-      toPlainDate(coverage.coveredPeriod.end),
-    ),
-    coverageRatio: coverage.coverageRatio,
-  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -934,4 +883,21 @@ function formatPeriodLabel(
   }
   const endLabel = formatter.format(new Date(`${endInclusive}T00:00:00Z`));
   return startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
+}
+
+function lineForPeriod(
+  line: ScenarioLine,
+  periodStart: string,
+): { line: ScenarioLine; repairDeferredFrom: string | null } {
+  const view = selectRepairView(
+    line.repair_views,
+    { services: line.services, pools: line.pools } as NonNullable<ScenarioLine["repair_views"]>[number]["view"],
+    periodStart,
+  );
+  return {
+    line: view.services === line.services
+      ? line
+      : { ...line, services: view.services, ...(view.pools ? { pools: view.pools } : {}) },
+    repairDeferredFrom: view.repair_deferred_from ?? null,
+  };
 }

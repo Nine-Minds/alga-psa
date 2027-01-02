@@ -18,6 +18,7 @@
  * an intentional snapshot. A field the base leaves empty ("follow the catalog")
  * has no slot in any currency.
  */
+import { isUsagePoolOnly, readStoredHourlyRate } from './contractLineServiceConfigPolicy';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 
@@ -180,12 +181,15 @@ export function templateMemberRateCents(
   const { configuration, service, hourly, usage, serviceFixed } = parts;
   if (lineType === 'Hourly') {
     return (
-      positiveCentsOrNull(hourly?.hourly_rate) ??
+      readStoredHourlyRate(hourly?.hourly_rate, hourly?.hourly_rate_explicit_zero) ??
       positiveCentsOrNull(configuration?.custom_rate) ??
       positiveCentsOrNull(service.custom_rate)
     );
   }
   if (lineType === 'Usage') {
+    if (configuration && isUsagePoolOnly(configuration)) {
+      return nonNegativeCentsOrNull(usage?.base_rate ?? configuration.custom_rate);
+    }
     return (
       positiveCentsOrNull(usage?.base_rate) ??
       positiveCentsOrNull(configuration?.custom_rate) ??

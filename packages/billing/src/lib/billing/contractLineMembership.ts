@@ -1,8 +1,13 @@
+import {
+  ensureContractLineServiceConfiguration,
+  ensureTemplateBucketMembershipConfiguration,
+} from '@alga-psa/shared/billingClients/ensureContractLineServiceConfiguration';
 // Not a 'use server' module: these helpers take a caller-owned transaction and a
 // tenant id, so they must never be reachable as action endpoints. The actions in
 // ../../actions/contractLineServiceActions.ts own auth and wrap these.
 import { assertContractLineClientScope } from './contractLineClientScope';
 import { lockTenantBilling } from './billingMutationLock';
+import { removeUnconfiguredLiveServiceMembership } from './removeUnconfiguredLiveServiceMembership';
 import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { Knex } from 'knex';
@@ -86,6 +91,13 @@ async function addServiceToTemplateLine(
     service,
     typeConfig,
   );
+
+  if (lineType === 'Bucket' && configurationType === 'Bucket' && !(typeConfig && 'total_minutes' in typeConfig)) {
+    await tenantScopedTable(trx, tenant, 'contract_template_line_services')
+      .insert({ tenant, template_line_id: templateLine.template_line_id, service_id: serviceId, quantity })
+      .onConflict(['tenant', 'template_line_id', 'service_id']).ignore();
+    return ensureTemplateBucketMembershipConfiguration(trx, tenant, templateLine.template_line_id, serviceId);
+  }
 
   let resolvedTypeConfig: Record<string, any> = { ...policyTypeConfig };
   if (configurationType === 'Bucket') {
@@ -192,6 +204,7 @@ async function addServiceToTemplateLine(
       .where({ config_id: existingConfig.config_id })
       .update({
         configuration_type: configurationType,
+        ...(lineType === 'Bucket' ? { bucket_membership_only: false } : {}),
         custom_rate: resolvedRate,
         quantity: resolvedQuantity,
         updated_at: now,
@@ -274,6 +287,7 @@ async function addServiceToLiveContractLine(
     configType,
     service,
     typeConfig,
+    'catalog',
   );
 
   let resolvedTypeConfig = policyTypeConfig;
@@ -295,7 +309,12 @@ async function addServiceToLiveContractLine(
       tenant,
       contract_line_id: contractLineId,
       service_id: serviceId,
+      ...(contractLine.contract_line_type === 'Bucket' ? { quantity } : {}),
     });
+  }
+
+  if (contractLine.contract_line_type === 'Bucket' && configurationType === 'Bucket' && !(typeConfig && 'total_minutes' in typeConfig)) {
+    return ensureContractLineServiceConfiguration(trx, tenant, contractLineId, serviceId);
   }
 
   const configurationService = new ContractLineServiceConfigurationService(trx, tenant);
@@ -320,7 +339,7 @@ async function addServiceToLiveContractLine(
         custom_rate: customRate,
         quantity: configurationType === 'Usage' ? undefined : quantity ?? 1,
       },
-      resolvedTypeConfig,
+      configurationType === 'Hourly' ? typeConfig : resolvedTypeConfig,
       rateTiers,
     );
     return existingConfig.config_id;
@@ -412,9 +431,9 @@ async function removeServiceFromLiveContractLine(
       await configurationService.deleteConfiguration(configuration.config_id);
     }
   }
-  await tenantScopedTable(trx, tenant, 'contract_line_services')
-    .where({ contract_line_id: contractLineId, service_id: serviceId })
-    .delete();
+  await removeUnconfiguredLiveServiceMembership(trx, tenant, {
+    contract_line_id: contractLineId, service_id: serviceId,
+  });
 }
 
 export interface MembershipWriteState {
@@ -573,8 +592,9 @@ export async function removeServiceFromContractLineInTransaction(
   tenant: string,
   contractLineId: string,
   serviceId: string,
+  mode: 'auto' | 'live' = 'auto',
 ): Promise<void> {
-  const target = await lockMembershipTarget(trx, tenant, contractLineId, 'auto');
+  const target = await lockMembershipTarget(trx, tenant, contractLineId, mode);
   if (target.kind === 'template') {
     await removeServiceFromTemplateLine(trx, tenant, contractLineId, serviceId);
     return;

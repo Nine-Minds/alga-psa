@@ -55,7 +55,7 @@ import {
   DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES,
 } from '@alga-psa/types';
 import { WasmInvoiceViewModel } from '@alga-psa/types';
-import { IBillingResult, IBillingCharge, IBucketCharge, IUsageBasedCharge, ITimeBasedCharge, IFixedPriceCharge, IProductCharge, ILicenseCharge, IPrepaidBlockCharge, IUsageServicePeriodStatus, IFixedLineBlocker, BillingCycleType } from '@alga-psa/types';
+import { IBillingResult, IBillingCharge, IBucketCharge, IUsageBasedCharge, ITimeBasedCharge, IFixedPriceCharge, IProductCharge, ILicenseCharge, IPrepaidBlockCharge, IUsageServicePeriodStatus, IFixedLineBlocker, IFixedLineSkip, BillingCycleType } from '@alga-psa/types';
 import { IClient, IClientWithLocation } from '@alga-psa/types';
 import Invoice from '@alga-psa/billing/models/invoice';
 import { applyInvoiceDiscountSummary, attachInvoiceTimeCollections } from '../lib/adapters/invoiceAdapters';
@@ -744,6 +744,28 @@ function buildFixedLineBlockerError(
   });
 }
 
+/**
+ * The preview of a window whose only Fixed lines are skipped because their
+ * repaired service settings start later has nothing to show. The coded reason
+ * names the lines and the first day they bill. It is not a refusal to
+ * generate: generation carries the same skips on the invoice it produces.
+ */
+function buildFixedLineSkippedError(skips: IFixedLineSkip[]): ManualInvoiceError {
+  const lines = Array.from(new Map(skips.map((skip) => [skip.contractLineId, skip])).values());
+  const lineNames = lines.map((skip) => skip.contractLineName);
+  const date = lines.map((skip) => skip.effectiveFrom).sort()[0];
+  return new ManualInvoiceError(
+    'FIXED_LINE_REPAIR_NOT_IN_EFFECT',
+    `Fixed fee line ${lineNames.join(', ')} is not charged for this period because it is before the start date ${date}.`,
+    {
+      lines: lineNames.join(', '),
+      lineIds: lines.map((skip) => skip.contractLineId).join(','),
+      count: String(lines.length),
+      date,
+    },
+  );
+}
+
 export type { IExpectedUsagePeriodTotal } from '../lib/billing/usagePeriodTotalIdentity';
 export type { IExpectedRecurringPricingSource } from '../lib/billing/recurringPricingIdentity';
 
@@ -753,6 +775,13 @@ export type { IExpectedRecurringPricingSource } from '../lib/billing/recurringPr
  * existing recompute-from-database behavior.
  */
 export interface IInvoiceGenerationRequestOptions {
+  /**
+   * Out parameter for in-process callers: generation appends the Fixed lines it
+   * did not charge because their repaired service settings start later
+   * (FIXED_LINE_REPAIR_NOT_IN_EFFECT). It reports them even when the window
+   * then produces no invoice. Ignored when not supplied.
+   */
+  fixedLineSkips?: IFixedLineSkip[];
   /** Explicit invoice destination, validated against the client and every selected charge. */
   billingProfileId?: string;
   allowPoOverage?: boolean;
@@ -938,7 +967,8 @@ function previewInvoiceErrorInfo(error: unknown): {
       error.code === 'USAGE_RECORDS_MISSING' ||
       error.code === 'USAGE_CALCULATION_ERROR' ||
       error.code === 'FIXED_LINE_RATE_UNRESOLVED' ||
-      error.code === 'FIXED_LINE_NO_SERVICES')
+      error.code === 'FIXED_LINE_NO_SERVICES' ||
+      error.code === 'FIXED_LINE_REPAIR_NOT_IN_EFFECT')
   ) {
     return {
       message: error.message,
@@ -1983,6 +2013,12 @@ interface BuiltPreviewInvoice {
    */
   usageServicePeriodStatuses?: IUsageServicePeriodStatus[];
   /**
+   * Fixed-fee lines the preview does not charge because their repaired service
+   * settings start after the period. Not a refusal: the rest of the invoice is
+   * unchanged and the UI says why each line is missing.
+   */
+  fixedLineSkips?: IFixedLineSkip[];
+  /**
    * Full previewed identity (row, revision, quantity, priced amount) of every
    * period-total-backed usage charge, for the caller to hand back to
    * generation so finalization refuses when a report or its pricing changed
@@ -2108,6 +2144,14 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
       // masquerade as missing usage.
       throw withRecurringWindowErrorContext(
         buildMissingUsageRecordsError(missingUsageStatuses),
+        canonicalSelection,
+      );
+    }
+    // Nothing else is due and a Fixed line was skipped only because its repair
+    // starts later: say that, rather than a bare "Nothing to bill".
+    if (usageStatuses.length === 0 && (billingResult.fixedLineSkips?.length ?? 0) > 0) {
+      throw withRecurringWindowErrorContext(
+        buildFixedLineSkippedError(billingResult.fixedLineSkips!),
         canonicalSelection,
       );
     }
@@ -2408,6 +2452,9 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
     ...(usageServicePeriodStatuses && usageServicePeriodStatuses.length > 0
       ? { usageServicePeriodStatuses }
       : {}),
+    ...(billingResult.fixedLineSkips && billingResult.fixedLineSkips.length > 0
+      ? { fixedLineSkips: billingResult.fixedLineSkips }
+      : {}),
     ...(expectedUsagePeriodTotals.length > 0 ? { expectedUsagePeriodTotals } : {}),
     expectedRecurringPricingSources,
     ...(billingEmailWarning ? { billingEmailWarning } : {}),
@@ -2625,6 +2672,8 @@ export type RecurringGroupedPreviewResponse = {
      * charges are never mistaken for "all usage billed".
      */
     usageServicePeriodStatuses?: IUsageServicePeriodStatus[];
+    /** Fixed lines this preview does not charge because their repaired settings start later. */
+    fixedLineSkips?: IFixedLineSkip[];
     /**
      * Full previewed identity of every period-total-backed usage charge, to
      * pass back through generation as expectedUsagePeriodTotals.
@@ -2707,6 +2756,7 @@ export const previewGroupedInvoicesForSelectionInputs = withAuth(async (
           ...(preview.usageServicePeriodStatuses
             ? { usageServicePeriodStatuses: preview.usageServicePeriodStatuses }
             : {}),
+          ...(preview.fixedLineSkips ? { fixedLineSkips: preview.fixedLineSkips } : {}),
           ...(preview.expectedUsagePeriodTotals
             ? { expectedUsagePeriodTotals: preview.expectedUsagePeriodTotals }
             : {}),
@@ -2787,6 +2837,7 @@ export const previewInvoiceForSelectionInput = withAuth(async (
       ...(preview.usageServicePeriodStatuses
         ? { usageServicePeriodStatuses: preview.usageServicePeriodStatuses }
         : {}),
+      ...(preview.fixedLineSkips ? { fixedLineSkips: preview.fixedLineSkips } : {}),
       ...(preview.expectedUsagePeriodTotals
         ? { expectedUsagePeriodTotals: preview.expectedUsagePeriodTotals }
         : {}),
@@ -2879,6 +2930,7 @@ export const previewInvoice = withAuth(async (
       ...(preview.usageServicePeriodStatuses
         ? { usageServicePeriodStatuses: preview.usageServicePeriodStatuses }
         : {}),
+      ...(preview.fixedLineSkips ? { fixedLineSkips: preview.fixedLineSkips } : {}),
       ...(preview.expectedUsagePeriodTotals
         ? { expectedUsagePeriodTotals: preview.expectedUsagePeriodTotals }
         : {}),
@@ -3352,6 +3404,13 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
       buildFixedLineBlockerError(billingResult.fixedLineBlockers),
       normalizedSelectorInput,
     );
+  }
+
+  // A Fixed line skipped because its repaired settings start later adds no
+  // charge. Generation reports why to the caller, whether or not the window
+  // still produces an invoice (a window with nothing else may be suppressed).
+  if (billingResult.fixedLineSkips && billingResult.fixedLineSkips.length > 0) {
+    params.options?.fixedLineSkips?.push(...billingResult.fixedLineSkips);
   }
 
   // Preview/generation consistency for scheduled recurring pricing: when the

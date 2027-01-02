@@ -16,12 +16,14 @@ import type {
   FixedPricingBasis,
 } from "@alga-psa/types";
 import { Dialog } from "@alga-psa/ui/components/Dialog";
+import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import { WizardProgress } from "@alga-psa/ui/components/onboarding/WizardProgress";
 import { WizardNavigation } from "@alga-psa/ui/components/onboarding/WizardNavigation";
 import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import { billsOnProfileCycle, lineBillingCycleOf, useBillingClient } from "../../../hooks/useBillingClient";
+import { getPublishedHourlyCatalogRates } from "../../../actions/serviceActions";
 import { useProductCatalogRates } from "../../../hooks/useProductCatalogRates";
 import { ContractBasicsStep } from "./wizard-steps/ContractBasicsStep";
 import { FixedFeeServicesStep } from "./wizard-steps/FixedFeeServicesStep";
@@ -261,6 +263,7 @@ export interface ContractWizardData {
     service_id: string;
     service_name?: string;
     hourly_rate?: number;
+    follows_catalog_hourly_rate?: boolean;
     bucket_overlay?: BucketOverlayInput | null;
   }>;
   hourly_billing_frequency?: string;
@@ -605,6 +608,72 @@ export function ContractWizard({
     open && !isTemplateMode ? wizardData.currency_code : null,
     productServiceIds,
   );
+
+  const hourlyCurrency = open && !isTemplateMode ? wizardData.currency_code : null;
+  const hourlyIdsKey = Array.from(new Set(wizardData.hourly_services
+    .filter((service) => service.follows_catalog_hourly_rate || service.hourly_rate == null)
+    .map((service) => service.service_id).filter(Boolean))).sort().join(",");
+  const hourlyLookupKey = `${hourlyCurrency}:${hourlyIdsKey}`;
+  const [hourlyCatalog, setHourlyCatalog] = useState<{
+    key: string;
+    status: "pending" | "failed";
+  } | {
+    key: string;
+    status: "ready";
+    rates: Record<string, number | null>;
+  } | null>(null);
+  const [hourlyValidationKey, setHourlyValidationKey] = useState<string | null>(null);
+  const currentHourlyCatalog = hourlyCatalog?.key === hourlyLookupKey ? hourlyCatalog : null;
+  const hourlyCatalogRates = currentHourlyCatalog?.status === "ready" ? currentHourlyCatalog.rates : {};
+  const hourlyCatalogNotice = hourlyCurrency && hourlyIdsKey && currentHourlyCatalog?.status !== "ready"
+    ? currentHourlyCatalog?.status === "failed"
+      ? t("wizardHourly.labels.catalogLookupFailed", {
+        defaultValue: "Hourly catalog prices could not be verified. Enter an explicit rate or reopen the wizard to try again.",
+      })
+      : t("wizardHourly.labels.catalogLookupPending", {
+        defaultValue: "Checking published hourly catalog prices…",
+      })
+    : null;
+  useEffect(() => {
+    if (!hourlyCurrency || !hourlyIdsKey) {
+      setHourlyCatalog(null);
+      return;
+    }
+    let active = true;
+    setHourlyCatalog({ key: hourlyLookupKey, status: "pending" });
+    const fail = () => {
+      if (active) setHourlyCatalog({ key: hourlyLookupKey, status: "failed" });
+    };
+    getPublishedHourlyCatalogRates(hourlyIdsKey.split(","), hourlyCurrency)
+      .then((rates) => {
+        if (!active) return;
+        if (isActionMessageError(rates) || isActionPermissionError(rates)) {
+          fail();
+        } else {
+          setHourlyCatalog({ key: hourlyLookupKey, status: "ready", rates });
+        }
+      })
+      .catch(fail);
+    return () => { active = false; };
+  }, [hourlyCurrency, hourlyIdsKey, hourlyLookupKey]);
+
+  const hourlyPricingError = () => {
+    const missing = wizardData.hourly_services.filter((service) => service.service_id &&
+      (service.follows_catalog_hourly_rate || service.hourly_rate == null) &&
+      hourlyCatalogRates[service.service_id] == null);
+    if (missing.length === 0) return null;
+    return t("wizardHourly.labels.hourlyRateRequiredForServices", {
+      defaultValue: "Enter an hourly rate for {{services}} or publish a current {{currency}} catalog price.",
+      services: missing.map((service) => service.service_name || t("wizardHourly.labels.hourlyServices", {
+        defaultValue: "Hourly services",
+      })).join(", "),
+      currency: wizardData.currency_code,
+    });
+  };
+
+  const confirmedHourlyPricingError = hourlyValidationKey === hourlyLookupKey && currentHourlyCatalog?.status === "ready"
+    ? hourlyPricingError()
+    : null;
 
   const stepLabels = useMemo(
     () =>
@@ -1125,6 +1194,15 @@ export function ContractWizard({
     if (isClientCycleUnknown) return false;
     setErrors((prev) => ({ ...prev, [errorKey]: "" }));
 
+    if (!isTemplateMode && (stepIndex === 3 || stepIndex === 5)) {
+      if (hourlyCatalogNotice) return false;
+      if (hourlyPricingError()) {
+        setHourlyValidationKey(hourlyLookupKey);
+        return false;
+      }
+      setHourlyValidationKey(null);
+    }
+
     switch (stepIndex) {
       case 0:
         if (!wizardData.client_id) {
@@ -1512,7 +1590,7 @@ export function ContractWizard({
   })();
 
   const handleSkip = () => {
-    if (templateSkipBlocked || productSkipBlocked) return;
+    if (templateSkipBlocked || productSkipBlocked || (activeStep === 3 && !validateStep(3))) return;
     if (
       currentStep < stepLabels.length - 1 &&
       !REQUIRED_STEPS.includes(activeStep)
@@ -1523,6 +1601,7 @@ export function ContractWizard({
 
   const handleStepClick = (stepIndex: number) => {
     if (stepIndex !== 0 && isClientCycleUnknown) return;
+    if (!isTemplateMode && stepIndex === 5 && !validateStep(3)) return;
     if (
       stepIndex === 0 ||
       stepIndex === currentStep ||
@@ -1740,7 +1819,7 @@ export function ContractWizard({
       case 2:
         return <ProductsStep data={wizardData} updateData={updateData} />;
       case 3:
-        return <HourlyServicesStep data={wizardData} updateData={updateData} />;
+        return <HourlyServicesStep data={wizardData} updateData={updateData} catalogRates={hourlyCatalogRates} catalogPricesUnverified={Boolean(hourlyCatalogNotice)} />;
       case 4:
         return (
           <UsageBasedServicesStep data={wizardData} updateData={updateData} />
@@ -1788,7 +1867,7 @@ export function ContractWizard({
         }
         return (
           <div className="space-y-block">
-            <ReviewContractStep data={effectiveWizardData} />
+            <ReviewContractStep data={effectiveWizardData} hourlyCatalogRates={hourlyCatalogRates} catalogPricesUnverified={Boolean(hourlyCatalogNotice)} />
             <ContractDiscountsPanel
               discounts={wizardData.discounts ?? []}
               currencyCode={wizardData.currency_code}
@@ -1905,6 +1984,14 @@ export function ContractWizard({
 
             {wizardData.client_id && !billingClient.isLoading && !clientBillingCycle && (
               <ClientCadenceCycleUnavailableNotice automationId="contract-wizard-client-cycle-unavailable" />
+            )}
+            {hourlyCatalogNotice && (activeStep === 3 || activeStep === 5) && (
+              <p role="status" className="mb-block text-sm">{hourlyCatalogNotice}</p>
+            )}
+            {confirmedHourlyPricingError && (activeStep === 3 || activeStep === 5) && (
+              <Alert variant="destructive" showIcon={false} className="mb-block">
+                <AlertDescription>{confirmedHourlyPricingError}</AlertDescription>
+              </Alert>
             )}
             {errors[currentStep] && (
               <div className="mb-block p-tile bg-[rgb(var(--color-destructive)/0.1)] border border-[rgb(var(--color-destructive)/0.3)] rounded-md">

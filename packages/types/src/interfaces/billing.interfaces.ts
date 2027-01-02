@@ -484,6 +484,13 @@ export interface IBillingResult extends TenantEntity {
    */
   fixedLineBlockers?: IFixedLineBlocker[];
   /**
+   * Fixed-fee lines this result does not charge because their repaired service
+   * settings start after the period (FIXED_LINE_REPAIR_NOT_IN_EFFECT). Not a
+   * refusal: the line adds no charge, no other amount changes, and preview and
+   * generation show why. Absent when no line is skipped.
+   */
+  fixedLineSkips?: IFixedLineSkip[];
+  /**
    * Dependent-only marketplace billing holds (EE) for explicitly bound contract
    * items whose required quantity or derived-price evidence was unavailable,
    * stale, overlapping, or had conflicting identity claims. Absent when no
@@ -539,6 +546,15 @@ export interface IFixedLineBlocker {
   message: string;
   contractLineId: string;
   contractLineName: string;
+}
+
+export interface IFixedLineSkip {
+  code: 'FIXED_LINE_REPAIR_NOT_IN_EFFECT';
+  message: string;
+  contractLineId: string;
+  contractLineName: string;
+  /** First day the repaired configuration bills (`YYYY-MM-DD`). */
+  effectiveFrom: string;
 }
 
 export interface IClientContractLine extends TenantEntity {

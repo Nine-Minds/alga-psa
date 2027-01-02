@@ -3,6 +3,8 @@ import { calculateTaxAfterCommit, inCommitHookTransaction } from '../lib/tax-pro
 import { resolveUnitOfMeasure, withUnitCode } from '@alga-psa/core/unitOfMeasure';
 import { resolveUsageMeasurementRevision, setUsageMeasurementModeInTransaction } from '../lib/billing/usageMeasurementTransitions';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { removeUnconfiguredLiveServiceMembership } from '../lib/billing/removeUnconfiguredLiveServiceMembership';
+import { resolveBucketForLine } from '@alga-psa/shared/billingClients/bucketUsageService';
 import {
   resolveNextUnbilledSeatBoundary,
   resolveMidPeriodServicePeriod,
@@ -39,7 +41,9 @@ import ContractLineServiceUsageConfig from '../models/contractLineServiceUsageCo
 import ContractLineServiceBucketConfig from '../models/contractLineServiceBucketConfig';
 import {
   assertServiceEligibleForContractLine,
+  isUsagePoolOnly,
   resolveContractLineServiceConfigurationType,
+  resolveContractLineServiceConfig,
 } from '../lib/contractLineServiceConfigPolicy';
 import {
   RecurringUnitRevisionError,
@@ -47,6 +51,10 @@ import {
 } from '../lib/billing/recurringUnitRevisionError';
 
 export { RecurringUnitRevisionError, isRecurringUnitRevisionError };
+
+function duplicateConfigurationError() {
+  return Object.assign(new Error('This service configuration already exists for the selected contract line.'), { code: '23505' });
+}
 
 /** Machine-readable failures of a REST mid-period true-up. `status` is the intended HTTP status. */
 export type MidPeriodTrueUpErrorCode =
@@ -296,6 +304,26 @@ export class ContractLineServiceConfigurationService {
     // Use transaction to ensure all operations succeed or fail together
     return await this.knex.transaction(async (trx) => {
       await lockTenantBilling(trx, this.tenant);
+      const db = tenantDb(trx, this.tenant);
+      const line = await db.table('contract_lines')
+        .where({ contract_line_id: baseConfig.contract_line_id }).first('contract_line_type');
+      if (!line) throw new Error('Contract line not found');
+      const { typeConfig: resolved } = resolveContractLineServiceConfig(
+        line.contract_line_type, baseConfig.configuration_type, {}, typeConfig, 'catalog',
+      );
+      typeConfig = resolved;
+      const identity = { contract_line_id: baseConfig.contract_line_id, service_id: baseConfig.service_id };
+      const currentUsage = baseConfig.configuration_type === 'Usage'
+        ? await db.table('contract_line_service_configuration')
+          .where({ ...identity, configuration_type: 'Usage' })
+          .orderBy('usage_pool_only').orderBy('config_id').first<IContractLineServiceConfiguration>()
+        : undefined;
+      if (currentUsage && (!isUsagePoolOnly(currentUsage) || isUsagePoolOnly(baseConfig))) {
+        throw duplicateConfigurationError();
+      }
+      await db.table('contract_line_services')
+        .insert({ tenant: this.tenant, ...identity })
+        .onConflict(['tenant', 'contract_line_id', 'service_id']).ignore();
       // Create models with transaction
       const planServiceConfigModel = new ContractLineServiceConfiguration(trx, this.tenant);
       const fixedConfigModel = new ContractLineServiceFixedConfig(trx, this.tenant);
@@ -303,8 +331,8 @@ export class ContractLineServiceConfigurationService {
       const usageConfigModel = new ContractLineServiceUsageConfig(trx);
       const bucketConfigModel = new ContractLineServiceBucketConfig(trx, this.tenant);
       
-      // Create base configuration
-      const configId = await planServiceConfigModel.create(baseConfig);
+      // Explicit Usage creation adopts an existing pool-only configuration ID.
+      const configId = currentUsage?.config_id ?? await planServiceConfigModel.create(baseConfig);
       // Create type-specific configuration
       switch (baseConfig.configuration_type) {
         case 'Fixed':
@@ -342,15 +370,27 @@ export class ContractLineServiceConfigurationService {
           // if (userTypeRates && userTypeRates.length > 0) { ... }
           break;
           
-        case 'Usage':
-          await usageConfigModel.create({
-            config_id: configId,
-            unit_of_measure: (typeConfig as IContractLineServiceUsageConfig)?.unit_of_measure ?? resolveUnitOfMeasure({ fallback: 'C62' }).label,
-            measurement_mode: (typeConfig as IContractLineServiceUsageConfig)?.measurement_mode ?? 'additive',
-            enable_tiered_pricing: (typeConfig as IContractLineServiceUsageConfig)?.enable_tiered_pricing ?? false,
-            minimum_usage: (typeConfig as IContractLineServiceUsageConfig)?.minimum_usage ?? 0,
-            base_rate: (typeConfig as IContractLineServiceUsageConfig)?.base_rate ?? null,
-          });
+        case 'Usage': {
+          const usage = typeConfig as Partial<IContractLineServiceUsageConfig>;
+          const pricing = {
+            unit_of_measure: usage.unit_of_measure ?? resolveUnitOfMeasure({ fallback: 'C62' }).label,
+            enable_tiered_pricing: usage.enable_tiered_pricing ?? false,
+            minimum_usage: usage.minimum_usage ?? 0,
+            base_rate: usage.base_rate ?? null,
+          };
+          const storedUsage = currentUsage ? await usageConfigModel.getByConfigId(configId) : null;
+          if (currentUsage) {
+            await planServiceConfigModel.update(configId, {
+              custom_rate: baseConfig.custom_rate ?? null,
+              quantity: baseConfig.quantity,
+            });
+            await usageConfigModel.deleteRateTiersByConfigId(configId);
+          }
+          if (storedUsage) {
+            await usageConfigModel.update(configId, pricing);
+          } else {
+            await usageConfigModel.create({ config_id: configId, ...pricing, measurement_mode: usage.measurement_mode ?? 'additive' });
+          }
           
           // Add rate tiers if provided
           if (rateTiers && rateTiers.length > 0) {
@@ -363,7 +403,17 @@ export class ContractLineServiceConfigurationService {
               });
             }
           }
+          if (currentUsage) {
+            if (storedUsage && usage.measurement_mode && usage.measurement_mode !== storedUsage.measurement_mode) {
+              const transition = await setUsageMeasurementModeInTransaction({ trx, tenant: this.tenant, input: {
+                ...identity, config_id: configId, measurement_mode: usage.measurement_mode,
+              }});
+              if (transition.ok === false) throw new Error(transition.error);
+            }
+            await planServiceConfigModel.promotePoolOnlyUsage(configId);
+          }
           break;
+        }
           
         case 'Bucket':
           // Fetch service default rate for defaulting
@@ -847,9 +897,7 @@ export class ContractLineServiceConfigurationService {
       assertServiceEligibleForContractLine(targetService, checkedLines.get(input.targetContractLineId).contract_line_type);
       const targetConfig = await configModel.getByContractLineIdAndServiceId(input.targetContractLineId, input.targetServiceId);
       if (targetConfig && targetConfig.config_id !== configId) {
-        const duplicate = new Error('This service configuration already exists for the selected contract line.') as Error & { code: string };
-        duplicate.code = '23505';
-        throw duplicate;
+        throw duplicateConfigurationError();
       }
 
       const targetType = input.configurationType ?? current.configuration_type;
@@ -860,6 +908,13 @@ export class ContractLineServiceConfigurationService {
       const sourceMembership = { contract_line_id: current.contract_line_id, service_id: current.service_id };
       const targetMembership = { contract_line_id: input.targetContractLineId, service_id: input.targetServiceId };
       const identityChanges = sourceMembership.contract_line_id !== targetMembership.contract_line_id || sourceMembership.service_id !== targetMembership.service_id;
+      if (identityChanges && compatibleType === 'Usage' && isUsagePoolOnly(current)) {
+        const coverage = await resolveBucketForLine(trx, this.tenant, input.targetContractLineId, input.targetServiceId);
+        // A pool-only configuration cannot make its target eligible for a catch-all pool.
+        if (coverage?.bucket.contract_line_id !== input.targetContractLineId) {
+          throw new Error('Moving a pool-only service requires explicit Usage pool coverage for the target service.');
+        }
+      }
       if (identityChanges || compatibleType !== current.configuration_type) {
         const deletionGuard = await configurationDeletionGuard({ trx, tenant: this.tenant, configId });
         if (deletionGuard) throw new Error(deletionGuard);
@@ -869,13 +924,12 @@ export class ContractLineServiceConfigurationService {
       if (identityChanges) {
         const targetMembershipRow = await membershipTable().where(targetMembership).first('service_id');
         if (!targetMembershipRow) await membershipTable().insert({ tenant: this.tenant, ...targetMembership });
-        await membershipTable().where(sourceMembership).delete();
       }
 
       if (compatibleType !== current.configuration_type) {
         const transactionService = new ContractLineServiceConfigurationService(trx, this.tenant);
         await transactionService.deleteConfiguration(configId);
-        return transactionService.createConfiguration({
+        const replacementId = await transactionService.createConfiguration({
           tenant: this.tenant,
           contract_line_id: input.targetContractLineId,
           service_id: input.targetServiceId,
@@ -883,10 +937,13 @@ export class ContractLineServiceConfigurationService {
           custom_rate: input.mutableValues?.custom_rate !== undefined ? input.mutableValues.custom_rate : current.custom_rate,
           quantity: input.mutableValues?.quantity !== undefined ? input.mutableValues.quantity : current.quantity,
         }, input.typeConfig ?? {}, input.rateTiers as any);
+        if (identityChanges) await removeUnconfiguredLiveServiceMembership(trx, this.tenant, sourceMembership);
+        return replacementId;
       }
 
       if (identityChanges) {
         await configModel.rebindIdentity(configId, input.targetContractLineId, input.targetServiceId);
+        await removeUnconfiguredLiveServiceMembership(trx, this.tenant, sourceMembership);
       }
       if (input.typeConfig || input.rateTiers) {
         await new ContractLineServiceConfigurationService(trx, this.tenant)
@@ -909,18 +966,15 @@ export class ContractLineServiceConfigurationService {
   async deleteConfiguration(configId: string): Promise<boolean> {
     await this.initKnex();
     
-    // Get current configuration to determine type
-    const currentConfig = await this.planServiceConfigModel.getById(configId);
-    if (!currentConfig) {
-      throw new Error(`Configuration with ID ${configId} not found`);
-    }
-    
     // Use transaction to ensure all operations succeed or fail together
     return await this.knex.transaction(async (trx) => {
       // Serialize against billing writes and refuse to erase an item that has
       // issued-invoice provenance or scheduled effective history. The operator
       // stops such an item with a zero revision instead of deleting it.
       await lockTenantBilling(trx, this.tenant);
+      const planServiceConfigModel = new ContractLineServiceConfiguration(trx, this.tenant);
+      const currentConfig = await planServiceConfigModel.getById(configId);
+      if (!currentConfig) throw new Error(`Configuration with ID ${configId} not found`);
       const deletionGuard = await configurationDeletionGuard({
         trx,
         tenant: this.tenant,
@@ -931,7 +985,6 @@ export class ContractLineServiceConfigurationService {
       }
 
       // Create models with transaction
-      const planServiceConfigModel = new ContractLineServiceConfiguration(trx, this.tenant);
       const fixedConfigModel = new ContractLineServiceFixedConfig(trx, this.tenant);
       const hourlyConfigModel = new ContractLineServiceHourlyConfig(trx);
       const usageConfigModel = new ContractLineServiceUsageConfig(trx);
@@ -943,7 +996,8 @@ export class ContractLineServiceConfigurationService {
           await fixedConfigModel.delete(configId);
           break;
         case 'Hourly':
-          // Explicitly delete from contract_line_service_hourly_configs first
+          await tenantDb(trx, this.tenant).table('user_type_rates').where({ config_id: configId }).delete();
+          await tenantDb(trx, this.tenant).table('contract_line_service_hourly_config').where({ config_id: configId }).delete();
           await hourlyConfigModel.delete(configId);
           break;
         case 'Usage':
@@ -1112,6 +1166,7 @@ export class ContractLineServiceConfigurationService {
         'hourly_rate', 'minimum_billable_time', 'round_up_to_nearest', 'enable_overtime',
         'overtime_rate', 'overtime_threshold', 'enable_after_hours_rate', 'after_hours_multiplier',
       ]);
+      if (values.hourly_rate !== undefined) values.hourly_rate_explicit_zero = values.hourly_rate === 0;
       createDefaults = {
         minimum_billable_time: DEFAULT_HOURLY_MINUTES,
         round_up_to_nearest: DEFAULT_HOURLY_MINUTES,
@@ -1489,16 +1544,15 @@ export class ContractLineServiceConfigurationService {
       if (!updatedCount) { // Check if update returned false (no rows affected)
         // If update didn't affect any rows (meaning it didn't exist), create it
         console.log(`No existing hourly config for ${configId}. Creating.`);
-        // Ensure all required fields for creation are present
-        if (typeof hourlyConfigData.hourly_rate === 'undefined') {
-          throw new Error('Hourly rate is required when creating hourly configuration.');
-        }
-        const createData: Omit<IContractLineServiceHourlyConfig, 'created_at' | 'updated_at'> = {
-            config_id: configId,
-            hourly_rate: hourlyConfigData.hourly_rate,
-            minimum_billable_time: hourlyConfigData.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
-            round_up_to_nearest: hourlyConfigData.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
-            tenant: this.tenant,
+        const { typeConfig } = resolveContractLineServiceConfig(
+          'Hourly', 'Hourly', {}, hourlyConfigData, 'catalog',
+        );
+        const hourly = typeConfig as IContractLineServiceHourlyConfig;
+        const createData = {
+          config_id: configId,
+          hourly_rate: hourly.hourly_rate,
+          minimum_billable_time: hourly.minimum_billable_time,
+          round_up_to_nearest: hourly.round_up_to_nearest,
         };
         await hourlyConfigModel.create(createData);
       } else {

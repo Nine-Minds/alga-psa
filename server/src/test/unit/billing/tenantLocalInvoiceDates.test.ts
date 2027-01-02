@@ -49,6 +49,19 @@ vi.mock('../../../../../packages/billing/src/services/prepaidBlockLifecycleServi
   EXPIRY_REPLACED_BY_USAGE_BLOCK_REASON: 'replaced_by_usage',
   supersedeExpiryIssuancesForLine: vi.fn(async () => undefined),
 }));
+vi.mock('@alga-psa/shared/billingClients/prepaidBlockPrice', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  loadPrepaidBlockPriceTermsForLine: vi.fn(async () => ({
+    contractLineId: 'line-1',
+    blockMinutes: 600,
+    storedPrice: 150000,
+    provenance: 'explicit',
+    soldAsServiceId: 'service-1',
+    contractCurrency: 'AUD',
+    catalogPrices: [],
+    schedules: [],
+  })),
+}));
 
 function makeDb() {
   const fn: any = (table: string) => {
@@ -112,6 +125,7 @@ function makeDb() {
             client_contract_id: 'cc-1',
             client_id: 'client-1',
             status: 'scheduled',
+            due_date: state.insertedIssuances.at(-1)?.due_date ?? '2026-10-19',
           };
         }
         if (baseTable === 'contract_line_prepaid_blocks') {

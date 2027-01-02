@@ -375,8 +375,11 @@ export function TemplateReviewContractStep({
             </CardHeader>
             <CardContent className="space-y-block text-sm">
               {prepaidBlockLines.map((line, index) => {
-                const parsed = draftToInput(line.block, undefined);
+                const parsed = draftToInput(line.block);
                 const config = 'input' in parsed ? parsed.input : null;
+                const priceText = config?.block_price == null
+                  ? t('templateReview.prepaid.catalogPrice', { defaultValue: 'the catalog price' })
+                  : money(config.block_price);
                 return (
                   <div
                     key={index}
@@ -397,7 +400,7 @@ export function TemplateReviewContractStep({
                       <p id={`template-review-prepaid-block-${index}-summary`} className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                         {t('templateReview.prepaid.cadenceSummaryNeutral', {
                           hours: minutesToHoursText(config.block_minutes),
-                          price: money(config.block_price),
+                          price: priceText,
                           defaultValue: "{{hours}} h every billing period for {{price}} (in the client's currency)",
                         })}
                         {`, ${describeRollover(t, config.rollover_periods ?? 0)}`}
@@ -407,7 +410,7 @@ export function TemplateReviewContractStep({
                       <p className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                         {t('templateReview.prepaid.blockSummaryNeutral', {
                           hours: minutesToHoursText(config.block_minutes),
-                          price: money(config.block_price),
+                          price: priceText,
                           defaultValue: "{{hours}} hours for {{price}} (in the client's currency)",
                         })}
                       </p>

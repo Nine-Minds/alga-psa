@@ -3,6 +3,11 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
+import {
+  loadPrepaidBlockPriceTermsForLine,
+  resolvePrepaidBlockPrice,
+} from '@alga-psa/shared/billingClients/prepaidBlockPrice';
+import { toCalendarDate } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
 import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
 import { calculateTaxAfterCommit } from '../lib/tax-provider/calculateAfterCommit';
 import * as invoiceService from './invoiceService';
@@ -20,8 +25,9 @@ export interface CreatePrepaidBlockFollowOnInvoiceInput {
 
 /**
  * Standalone draft invoice for a usage-triggered (exhaustion / threshold /
- * manual) Prepaid Block follow-on. One line, priced from the line's block
- * config in the CONTRACT currency (never the client default), linked to the
+ * manual) Prepaid Block follow-on. One line, priced on the issuance's due date
+ * through the shared block price resolver in the CONTRACT currency (never the
+ * client default), linked to the
  * `scheduled` issuance. Everything block-side (pending block with D6 expiry,
  * issuance -> invoiced, gap-draw re-draw of the line) is
  * `persistPrepaidBlockIssuance`, the same routine the invoice generation path
@@ -45,7 +51,7 @@ export async function createPrepaidBlockFollowOnInvoice(
 
   const configQuery = db.table('contract_line_prepaid_blocks as cfg')
     .select(
-      'cfg.block_minutes', 'cfg.block_price', 'cfg.sold_as_service_id', 'cfg.expiry_months',
+      'cfg.block_minutes', 'cfg.sold_as_service_id', 'cfg.expiry_months',
       'ct.currency_code as contract_currency_code',
       'sc.service_name as sold_as_service_name',
     );
@@ -62,10 +68,14 @@ export async function createPrepaidBlockFollowOnInvoice(
     .select('service_id');
 
   const blockMinutes = Number(config.block_minutes);
-  const blockPrice = Number(config.block_price);
+  const currencyCode = config.contract_currency_code as string;
+  const dueDate = toCalendarDate(issuance.due_date);
+  if (!dueDate) throw new Error(`Prepaid block issuance ${issuanceId} has no due date`);
+  const pricing = await loadPrepaidBlockPriceTermsForLine(trx, tenant, issuance.contract_line_id);
+  // Priced on the issuance's own date, so a catalog or scheduled price change reaches it.
+  const blockPrice = resolvePrepaidBlockPrice(pricing, { currencyCode, asOf: dueDate }).priceCents;
   const hours = blockMinutes / 60;
   const rate = Math.round(blockPrice / hours);
-  const currencyCode = config.contract_currency_code as string;
 
   const invoiceId = uuidv4();
   const { invoiceDate, billingTerms } = await resolveInvoiceDates(trx, tenant, {

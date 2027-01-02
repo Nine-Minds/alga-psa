@@ -1,6 +1,9 @@
 // server/src/lib/actions/contractLineMappingActions.ts
 'use server'
 
+import { ensureTemplateBucketMembershipConfiguration } from '@alga-psa/shared/billingClients/ensureContractLineServiceConfiguration';
+
+import { readStoredHourlyRate } from '../lib/contractLineServiceConfigPolicy';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { listIgnoredBundledServiceRates } from '@alga-psa/shared/billingClients/bundledServiceRateRule';
 import { resolveContractLineDisplayKinds, resolveTemplateLineDisplayKinds } from '../services/prepaidBlockConfigService';
@@ -273,7 +276,9 @@ export async function ensureTemplateLineSnapshot(
   const configs = await tenantScopedTable(knex, tenant, 'contract_line_service_configuration')
     .where({ contract_line_id: contractLineId });
 
+  const poolOnlyConfigIds = new Set<string>();
   for (const config of configs) {
+    if (config.usage_pool_only) poolOnlyConfigIds.add(config.config_id);
     await tenantScopedTable(knex, tenant, 'contract_template_line_service_configuration')
       .insert({
         tenant,
@@ -281,6 +286,8 @@ export async function ensureTemplateLineSnapshot(
         template_line_id: contractLineId,
         service_id: config.service_id,
         configuration_type: config.configuration_type,
+        ...(config.usage_pool_only ? { usage_pool_only: true } : {}),
+        ...(config.bucket_membership_only ? { bucket_membership_only: true } : {}),
         custom_rate: config.custom_rate ?? null,
         quantity: config.quantity ?? null,
         created_at: config.created_at ?? now,
@@ -291,10 +298,18 @@ export async function ensureTemplateLineSnapshot(
         template_line_id: contractLineId,
         service_id: config.service_id,
         configuration_type: config.configuration_type,
+        usage_pool_only: config.usage_pool_only ?? false,
+        bucket_membership_only: config.bucket_membership_only ?? false,
         custom_rate: config.custom_rate ?? null,
         quantity: config.quantity ?? null,
         updated_at: now,
       });
+  }
+
+  if (contractLine.contract_line_type === 'Bucket') {
+    for (const service of services) {
+      await ensureTemplateBucketMembershipConfiguration(knex, tenant, contractLineId, service.service_id);
+    }
   }
 
   // Weighted-burn pools: snapshot the line's FULL pool configuration (scope
@@ -393,30 +408,51 @@ export async function ensureTemplateLineSnapshot(
     const hourlyConfigs = await tenantScopedTable(knex, tenant, 'contract_line_service_hourly_config')
       .whereIn('config_id', configIds);
 
-    for (const hourly of hourlyConfigs) {
+    const hourlyCore = await tenantScopedTable(knex, tenant, 'contract_line_service_hourly_configs')
+      .whereIn('config_id', configIds)
+      .select('config_id', 'hourly_rate', 'hourly_rate_explicit_zero',
+        'minimum_billable_time', 'round_up_to_nearest') as Array<{
+          config_id: string;
+          hourly_rate: number | string | null;
+          hourly_rate_explicit_zero: boolean;
+          minimum_billable_time: number;
+          round_up_to_nearest: number;
+        }>;
+    const hourlyCoreById = new Map(hourlyCore.map((row) => [row.config_id, row]));
+    const termsById = new Map<string, typeof hourlyConfigs[number]>(
+      hourlyConfigs.map((row: { config_id: string }) => [row.config_id, row]),
+    );
+    for (const configId of new Set([...termsById.keys(), ...hourlyCoreById.keys()])) {
+      const hourly = termsById.get(configId);
+      const core = hourlyCoreById.get(configId);
+      const rate = readStoredHourlyRate(core?.hourly_rate, core?.hourly_rate_explicit_zero);
+      const rateFields = core ? { hourly_rate: rate, hourly_rate_explicit_zero: rate === 0 } : {};
+
       await tenantScopedTable(knex, tenant, 'contract_template_line_service_hourly_config')
         .insert({
           tenant,
-          config_id: hourly.config_id,
-          minimum_billable_time: hourly.minimum_billable_time,
-          round_up_to_nearest: hourly.round_up_to_nearest,
-          enable_overtime: hourly.enable_overtime,
-          overtime_rate: hourly.overtime_rate,
-          overtime_threshold: hourly.overtime_threshold,
-          enable_after_hours_rate: hourly.enable_after_hours_rate,
-          after_hours_multiplier: hourly.after_hours_multiplier,
-          created_at: hourly.created_at ?? now,
+          config_id: configId,
+          ...rateFields,
+          minimum_billable_time: core?.minimum_billable_time ?? hourly?.minimum_billable_time ?? 0,
+          round_up_to_nearest: core?.round_up_to_nearest ?? hourly?.round_up_to_nearest ?? 0,
+          enable_overtime: hourly?.enable_overtime,
+          overtime_rate: hourly?.overtime_rate,
+          overtime_threshold: hourly?.overtime_threshold,
+          enable_after_hours_rate: hourly?.enable_after_hours_rate,
+          after_hours_multiplier: hourly?.after_hours_multiplier,
+          created_at: hourly?.created_at ?? now,
           updated_at: now,
         })
         .onConflict(['tenant', 'config_id'])
         .merge({
-          minimum_billable_time: hourly.minimum_billable_time,
-          round_up_to_nearest: hourly.round_up_to_nearest,
-          enable_overtime: hourly.enable_overtime,
-          overtime_rate: hourly.overtime_rate,
-          overtime_threshold: hourly.overtime_threshold,
-          enable_after_hours_rate: hourly.enable_after_hours_rate,
-          after_hours_multiplier: hourly.after_hours_multiplier,
+          ...rateFields,
+          minimum_billable_time: core?.minimum_billable_time ?? hourly?.minimum_billable_time ?? 0,
+          round_up_to_nearest: core?.round_up_to_nearest ?? hourly?.round_up_to_nearest ?? 0,
+          enable_overtime: hourly?.enable_overtime,
+          overtime_rate: hourly?.overtime_rate,
+          overtime_threshold: hourly?.overtime_threshold,
+          enable_after_hours_rate: hourly?.enable_after_hours_rate,
+          after_hours_multiplier: hourly?.after_hours_multiplier,
           updated_at: now,
         });
     }
@@ -425,11 +461,15 @@ export async function ensureTemplateLineSnapshot(
       .whereIn('config_id', configIds);
 
     for (const usage of usageConfigs) {
+      const fallbackTerms = poolOnlyConfigIds.has(usage.config_id)
+        ? { base_rate: usage.base_rate, minimum_usage: usage.minimum_usage }
+        : {};
       await tenantScopedTable(knex, tenant, 'contract_template_line_service_usage_config')
         .insert({
           tenant,
           config_id: usage.config_id,
           unit_of_measure: usage.unit_of_measure,
+          ...fallbackTerms,
           enable_tiered_pricing: usage.enable_tiered_pricing,
           created_at: usage.created_at ?? now,
           updated_at: now,
@@ -437,6 +477,7 @@ export async function ensureTemplateLineSnapshot(
         .onConflict(['tenant', 'config_id'])
         .merge({
           unit_of_measure: usage.unit_of_measure,
+          ...fallbackTerms,
           enable_tiered_pricing: usage.enable_tiered_pricing,
           updated_at: now,
         });

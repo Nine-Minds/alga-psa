@@ -129,6 +129,7 @@ const fixedLine = (id: string, name: string, overrides: Partial<PricingScheduleL
   is_active: true,
   has_bundle_fee: true,
   has_unit_priced_members: false,
+  is_prepaid_block: false,
   ...overrides,
 });
 
@@ -611,5 +612,19 @@ describe('PricingScheduleDialog scope', () => {
     expect(
       screen.getByText(/Replaces the bundle fee of this line/)
     ).toBeInTheDocument();
+  });
+
+  it('prices each issued block on a Prepaid Block line, which never counts toward the whole-contract fallback', () => {
+    renderDialog({
+      schedule: schedule({ contract_line_id: 'block-line' }),
+      eligibleLines: [fixedLine('block-line', 'Prepaid hours', {
+        has_bundle_fee: false,
+        is_prepaid_block: true,
+      })],
+    });
+
+    expect(screen.getByText(/Price per block/)).toBeInTheDocument();
+    expect(screen.getByText(/What each prepaid block issued while the schedule is active costs/)).toBeInTheDocument();
+    expect(screen.queryByText(/Fee per billing period/)).not.toBeInTheDocument();
   });
 });
