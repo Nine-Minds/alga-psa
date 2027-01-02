@@ -39,7 +39,7 @@ describe('external link uniqueness rule (migration ↔ code)', () => {
   });
 
   it.each(INDEXES)('%s and the pre-check identify a record by the same nullable fields', (name) => {
-    const source = fs.readFileSync(path.resolve(__dirname, '../externalLinkPersistence.ts'), 'utf8');
+    const source = fs.readFileSync(path.resolve(__dirname, '../../externalLinks/externalLinkPersistence.ts'), 'utf8');
     for (const field of ['realm', 'external_parent_id']) {
       expect(SPECS[name].key).toContain(`COALESCE(${field}, '')`);
     }

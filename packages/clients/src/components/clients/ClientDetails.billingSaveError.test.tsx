@@ -76,6 +76,7 @@ vi.mock('@alga-psa/clients/actions', () => ({
   uploadClientLogo: vi.fn(),
   deleteClientLogo: vi.fn(),
   recropClientLogo: vi.fn(),
+  getClientLogoChangeAccess: vi.fn().mockResolvedValue(true),
   deleteClient: vi.fn(),
   validateClientDeletion: vi.fn(),
   reactivateClientContacts: vi.fn(),

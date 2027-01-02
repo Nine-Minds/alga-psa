@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import jwt from 'jsonwebtoken';
 import type { Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import User from '@alga-psa/db/models/user';
@@ -152,8 +153,11 @@ describe('T008/T009/T013: non-interactive users never log in', () => {
       });
     }
     async function jwtFor(email: string, userType?: string) {
-      const { createToken } = await import('../../../../packages/auth/src/lib/tokenizer');
-      return createToken({ username: '', email, password: '', clientName: '', user_type: userType as never });
+      return jwt.sign(
+        { username: '', email, password: '', clientName: '', user_type: userType },
+        process.env.SECRET_KEY || 'default',
+        { expiresIn: '1h' },
+      );
     }
 
     it('refuses to set a password for a service user and leaves the hash untouched', async () => {

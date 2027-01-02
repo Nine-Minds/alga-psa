@@ -206,7 +206,7 @@ This document provides a high-level architectural overview of the open-source MS
     - `server/src/app/api/auth/[...nextauth]/route.ts`: NextAuth configuration
     - `server/src/app/auth/msp/signin/page.tsx`: MSP login page
     - `server/src/app/auth/client-portal/signin/page.tsx`: Client portal login page
-    - `packages/auth/src/actions/useRegister.tsx`: Registration and password reset logic
+    - `packages/auth/src/actions/useRegister.tsx`: Password reset logic
   * Tenant Login Policy (EE; all-off default, so CE behaves as before):
     - Configured in the **Sign-in policy** card under Settings > Security > Single Sign-On (`ee/server/src/components/settings/security/LoginPolicySettings.tsx`, actions in `ee/server/src/lib/actions/auth/loginPolicy.ts`; CE stub renders nothing). Stored in `tenant_settings.settings.sso`.
     - Options: require SSO for all internal users (any configured Google, Microsoft or Keycloak provider), require TOTP for internal and/or client password sign-in, and allow the per-user known-device skip under a 2FA policy.

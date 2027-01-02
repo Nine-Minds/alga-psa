@@ -5334,7 +5334,8 @@
             "s4": "Importera Xeros kontakt-CSV tillbaka till Alga för att synkronisera uppdateringar"
           },
           "workflowTitle": "Arbetsflöde för kundsynkronisering",
-          "permissionNotice": "Behörigheten execute-exports krävs för att exportera och importera kunder. Be en administratör att ge dig den."
+          "permissionNotice": "Behörigheten execute-exports krävs för att exportera och importera kunder. Be en administratör att ge dig den.",
+          "warningsTitle": "Varningar ({{count}})"
         },
         "settings": {
           "dateFormat": "Datumformat",

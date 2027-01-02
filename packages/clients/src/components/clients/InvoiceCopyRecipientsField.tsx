@@ -226,7 +226,7 @@ export function InvoiceCopyRecipientsField({
               <div className="min-w-0 text-sm">
                 <span className="font-medium text-[rgb(var(--color-text-900))]">{row.name || row.email}</span>
                 {row.name && row.email && (
-                  <span className="ml-2 break-all text-[rgb(var(--color-text-500))]">{row.email}</span>
+                  <span className="ml-toolbar break-all text-[rgb(var(--color-text-500))]">{row.email}</span>
                 )}
                 {row.skipReason && (
                   <p className="text-xs text-[rgb(var(--color-text-500))]">{skipText(row.skipReason)}</p>
@@ -235,7 +235,7 @@ export function InvoiceCopyRecipientsField({
               <Button
                 id={`${id}-remove-${index}`}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 aria-label={t('invoiceCopyRecipients.remove', {
                   name: row.name || row.email || '',
                   defaultValue: 'Remove {{name}}',

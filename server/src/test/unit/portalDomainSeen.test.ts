@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// Fake Redis client capturing setEx/get/del and tracking quit().
+// Fake shared Redis client capturing setEx/get/del.
 const store = new Map<string, string>();
 const fakeClient = {
   setEx: vi.fn(async (key: string, _ttl: number, value: string) => { store.set(key, value); }),
@@ -8,8 +8,8 @@ const fakeClient = {
   del: vi.fn(async (key: string) => { store.delete(key); }),
   quit: vi.fn(async () => undefined),
 };
-const getRedisClient = vi.hoisted(() => vi.fn());
-vi.mock('@/config/redisConfig', () => ({ getRedisClient }));
+const getSharedRedisClient = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/core/redis', () => ({ getSharedRedisClient }));
 
 import {
   recordPortalDomainSeen,
@@ -20,7 +20,7 @@ import {
 beforeEach(() => {
   store.clear();
   vi.clearAllMocks();
-  getRedisClient.mockResolvedValue(fakeClient);
+  getSharedRedisClient.mockResolvedValue(fakeClient);
 });
 
 describe('portalDomainSeen', () => {
@@ -29,7 +29,8 @@ describe('portalDomainSeen', () => {
     expect(fakeClient.setEx).toHaveBeenCalledTimes(1);
     const lastSeen = await getPortalDomainLastSeen('portal.acme.com');
     expect(typeof lastSeen).toBe('number');
-    expect(fakeClient.quit).toHaveBeenCalled();
+    // The shared client belongs to the process; callers never close it.
+    expect(fakeClient.quit).not.toHaveBeenCalled();
   });
 
   it('returns null when a host has never been seen', async () => {
@@ -45,13 +46,13 @@ describe('portalDomainSeen', () => {
   it('ignores empty/missing hostnames without touching Redis', async () => {
     await recordPortalDomainSeen('');
     await recordPortalDomainSeen(null);
-    expect(getRedisClient).not.toHaveBeenCalled();
+    expect(getSharedRedisClient).not.toHaveBeenCalled();
   });
 
   it('never throws when Redis is unavailable (best-effort)', async () => {
-    getRedisClient.mockRejectedValueOnce(new Error('redis down'));
+    getSharedRedisClient.mockRejectedValueOnce(new Error('redis down'));
     await expect(recordPortalDomainSeen('portal.acme.com')).resolves.toBeUndefined();
-    getRedisClient.mockRejectedValueOnce(new Error('redis down'));
+    getSharedRedisClient.mockRejectedValueOnce(new Error('redis down'));
     await expect(getPortalDomainLastSeen('portal.acme.com')).resolves.toBeNull();
   });
 });

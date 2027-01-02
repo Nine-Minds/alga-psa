@@ -953,7 +953,8 @@
         "invoice_finalized": "Slutförd",
         "invoice_unfinalized": "Återöppnad",
         "invoice_deleted": "Borttagen",
-        "invoice_tax_refreshed_external": "Skatt uppdaterad"
+        "invoice_tax_refreshed_external": "Skatt uppdaterad",
+        "invoice_auto_finalize_refused": "Inte slutförd automatiskt"
       },
       "change": "{{from}} → {{to}}",
       "none": "ingen",

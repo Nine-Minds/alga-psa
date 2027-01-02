@@ -587,7 +587,7 @@ export function StockUnitsManager({
       kind: 'status',
       keep: 2,
       render: (v: any, record: IStockUnit) => (
-        <div className="flex flex-col items-start gap-0.5">
+        <div className="flex flex-col items-start gap-title">
           <Badge variant={statusVariant(v)} size="sm">
             {humanizeStatus(v)}
           </Badge>
@@ -650,7 +650,7 @@ export function StockUnitsManager({
       headerClassName: 'text-right',
       sortable: false,
       render: (_value: unknown, rec: IStockUnit) => (
-        <div className="flex justify-end gap-1">
+        <div className="flex justify-end gap-toolbar">
           {restockReturnWithFee && (rec.status === 'delivered' || rec.status === 'returned') && (
             <Button
               id={`unit-restock-${rec.unit_id}`}

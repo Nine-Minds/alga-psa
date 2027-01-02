@@ -5311,7 +5311,8 @@
             "s4": "De Xero-contacten-CSV terugimporteren in Alga om updates te synchroniseren"
           },
           "workflowTitle": "Klantsynchronisatie-workflow",
-          "permissionNotice": "Het exporteren en importeren van klanten vereist de mogelijkheid execute-exports. Vraag een beheerder om deze te verlenen."
+          "permissionNotice": "Het exporteren en importeren van klanten vereist de mogelijkheid execute-exports. Vraag een beheerder om deze te verlenen.",
+          "warningsTitle": "Waarschuwingen ({{count}})"
         },
         "settings": {
           "dateFormat": "Datumnotatie",

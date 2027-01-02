@@ -68,7 +68,7 @@ export function ServiceBucketConfigForm({
     <div className="space-y-field">
       {/* Total Hours Input */}
       <div>
-        <div className="flex items-center space-x-1">
+        <div className="flex items-center space-x-toolbar">
           <Label htmlFor={`total-${unitNamePluralLower}-input-${serviceId}`}>
             {t('forms.bucketConfig.labels.totalInBucket', {
               defaultValue: 'Total {{units}} in bucket',
@@ -79,7 +79,7 @@ export function ServiceBucketConfigForm({
             defaultValue: 'The total number of {{units}} included in this bucket per billing period.',
             units: unitNamePluralLower,
           })}>
-             <Info className="h-4 w-4 text-muted-foreground ml-1 cursor-help" />
+             <Info className="h-4 w-4 text-muted-foreground ml-toolbar cursor-help" />
           </Tooltip>
         </div>
         <NumericInput
@@ -87,7 +87,7 @@ export function ServiceBucketConfigForm({
           data-testid={`total-${unitNamePluralLower}-input-${serviceId}`}
           name="total_minutes"
           disabled={disabled}
-          className={`mt-1 ${hasError('total_minutes') ? 'border-red-500' : ''}`}
+          className={`mt-fact ${hasError('total_minutes') ? 'border-red-500' : ''}`}
           aria-invalid={hasError('total_minutes')}
           aria-describedby={hasError('total_minutes') ? `total-minutes-error-${serviceId}` : undefined}
           min={0}
@@ -103,7 +103,7 @@ export function ServiceBucketConfigForm({
 
       {/* Overage Rate Input */}
       <div>
-        <div className="flex items-center space-x-1">
+        <div className="flex items-center space-x-toolbar">
           <Label htmlFor={`overage-rate-${unitNameSingularLower}-input-${serviceId}`}>
             {t('forms.bucketConfig.labels.overageRatePerUnit', {
               defaultValue: 'Overage rate per {{unit}}',
@@ -114,7 +114,7 @@ export function ServiceBucketConfigForm({
              defaultValue: 'The rate charged for each {{unit}} used beyond the included amount. (e.g., $)',
              unit: unitNameSingularLower,
            })}>
-             <Info className="h-4 w-4 text-muted-foreground ml-1 cursor-help" />
+             <Info className="h-4 w-4 text-muted-foreground ml-toolbar cursor-help" />
           </Tooltip>
         </div>
         <CurrencyInput
@@ -122,7 +122,7 @@ export function ServiceBucketConfigForm({
           data-testid={`overage-rate-${unitNameSingularLower}-input-${serviceId}`}
           name="overage_rate"
           disabled={disabled}
-          className={`mt-1 ${hasError('overage_rate') ? 'border-red-500' : ''}`}
+          className={`mt-fact ${hasError('overage_rate') ? 'border-red-500' : ''}`}
           aria-invalid={hasError('overage_rate')}
           aria-describedby={hasError('overage_rate') ? `overage-rate-error-${serviceId}` : undefined}
           min={0}
@@ -137,7 +137,7 @@ export function ServiceBucketConfigForm({
       </div>
 
       {/* Allow Rollover Checkbox */}
-      <div className="flex items-center space-x-toolbar pt-2">
+      <div className="flex items-center space-x-toolbar pt-head">
         <Checkbox
           id={`allow-rollover-${unitNamePluralLower}-checkbox-${serviceId}`}
           data-testid={`allow-rollover-${unitNamePluralLower}-checkbox-${serviceId}`}
@@ -146,7 +146,7 @@ export function ServiceBucketConfigForm({
           onChange={handleCheckboxChange} // Use standard onChange
           disabled={disabled}
         />
-        <div className="flex items-center space-x-1">
+        <div className="flex items-center space-x-toolbar">
           <Label htmlFor={`allow-rollover-${unitNamePluralLower}-checkbox-${serviceId}`} className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
             {t('forms.bucketConfig.labels.allowRollover', {
               defaultValue: 'Allow unused {{units}} to roll over',
@@ -157,7 +157,7 @@ export function ServiceBucketConfigForm({
              defaultValue: 'If checked, unused {{units}} from one period can be used in the next.',
              units: unitNamePluralLower,
            })}>
-             <Info className="h-4 w-4 text-muted-foreground ml-1 cursor-help" />
+             <Info className="h-4 w-4 text-muted-foreground ml-toolbar cursor-help" />
           </Tooltip>
         </div>
       </div>

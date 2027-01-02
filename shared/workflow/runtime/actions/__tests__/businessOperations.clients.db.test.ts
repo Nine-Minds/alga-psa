@@ -633,6 +633,18 @@ describe('client workflow runtime DB-backed action handlers', () => {
     expect(mappings.map((row) => (row as unknown as { tag_text: string }).tag_text).sort()).toEqual(['automation', 'vip']);
   });
 
+  it('creates and finds clients by the same definition after it is renamed', async () => {
+    const seed = await invokeAction('clients.create', { client_name: 'Stable tag seed', tags: ['Client before rename'] });
+    const tagId = seed.tags[0].tag_id;
+    await tenantTable(db, runtimeState.tenantId, 'tag_definitions')
+      .where({ tag_id: tagId }).update({ tag_text: 'Client after rename' });
+    const tags = [{ tag_ids: { client: tagId } }];
+    const created = await invokeAction('clients.create', { client_name: 'Stable tag target', tags });
+    expect(created.tags[0]).toMatchObject({ tag_id: tagId, tag_text: 'Client after rename' });
+    const result = await invokeAction('clients.search', { query: 'Stable tag target', filters: { tags } });
+    expect(result.clients.map((client: { client_id: string }) => client.client_id)).toEqual([created.client.client_id]);
+  });
+
   it('T005: clients.update applies patch and rejects cross-tenant client id as not found', async () => {
     const ownClientId = await createClient(db, runtimeState.tenantId, 'Own Client');
 
@@ -797,7 +809,13 @@ describe('client workflow runtime DB-backed action handlers', () => {
     expect(first.added_count).toBe(2);
     expect(first.existing_count).toBe(0);
 
-    const second = await invokeAction('clients.add_tag', { client_id: clientId, tags: ['priority'] });
+    const definition = first.added.find((tag: { tag_text: string }) => tag.tag_text === 'priority');
+    await tenantTable(db, runtimeState.tenantId, 'tag_definitions').where({ tag_id: definition.tag_id })
+      .update({ tag_text: 'escalated' });
+    const second = await invokeAction('clients.add_tag', {
+      client_id: clientId, tags: [{ tag_ids: { client: definition.tag_id } }],
+    });
+    expect(second.existing[0]).toMatchObject({ tag_id: definition.tag_id, tag_text: 'escalated' });
     expect(second.added_count).toBe(0);
     expect(second.existing_count).toBe(1);
 
@@ -809,7 +827,7 @@ describe('client workflow runtime DB-backed action handlers', () => {
       })
       .select('td.tag_text');
 
-    expect(mappings.map((row) => (row as unknown as { tag_text: string }).tag_text).sort()).toEqual(['managed', 'priority']);
+    expect(mappings.map((row) => (row as unknown as { tag_text: string }).tag_text).sort()).toEqual(['escalated', 'managed']);
     expect(mappings.length).toBe(2);
   });
 

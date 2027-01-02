@@ -6,35 +6,21 @@
  * only used when Redis is unavailable (same trade-off as the Microsoft email
  * nonce store).
  */
-import { createClient, type RedisClientType } from 'redis';
+import { getSharedRedisClient, type SharedRedisClient } from '@alga-psa/core/redis';
 import logger from '@alga-psa/core/logger';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { getRedisConfig } from '@alga-psa/event-bus';
 
 const DEFAULT_TTL_SECONDS = 10 * 60;
 
-let redisClientPromise: Promise<RedisClientType | null> | null = null;
 const memoryStore = new Map<string, { consumed: boolean; expiresAt: number }>();
 
-async function getRedisClient(): Promise<RedisClientType | null> {
-  if (!redisClientPromise) {
-    redisClientPromise = (async () => {
-      try {
-        const config = getRedisConfig();
-        const secretProvider = await getSecretProviderInstance();
-        const password =
-          (await secretProvider.getAppSecret('redis_password')) || process.env.REDIS_PASSWORD || undefined;
-        const client = createClient({ url: config.url, password });
-        client.on('error', (error) => logger.error('[OAuthNonceStore] Redis client error', error));
-        await client.connect();
-        return client as RedisClientType;
-      } catch (error) {
-        logger.error('[OAuthNonceStore] Failed to create Redis client', error);
-        return null;
-      }
-    })();
+async function getNonceRedisClient(): Promise<SharedRedisClient | null> {
+  try {
+    return await getSharedRedisClient();
+  } catch (error) {
+    logger.error('[OAuthNonceStore] Redis unavailable', error instanceof Error ? error.message : error);
+    return null;
   }
-  return redisClientPromise;
 }
 
 const key = (namespace: string, nonce: string) => `oauth_state:${namespace}:${nonce}`;
@@ -46,7 +32,7 @@ export async function storeOAuthNonce(
 ): Promise<void> {
   const k = key(namespace, nonce);
   try {
-    const client = await getRedisClient();
+    const client = await getNonceRedisClient();
     if (client) {
       await client.set(k, '1', { EX: ttlSeconds });
       return;
@@ -61,9 +47,11 @@ export async function storeOAuthNonce(
 export async function consumeOAuthNonce(namespace: string, nonce: string): Promise<boolean> {
   const k = key(namespace, nonce);
   try {
-    const client = await getRedisClient();
+    const client = await getNonceRedisClient();
     if (client) {
-      return (await client.del(k)) === 1;
+      if ((await client.del(k)) === 1) return true;
+      // Already consumed or never stored, unless it was stored in memory during
+      // an outage. Unknown nonces still fail below.
     }
   } catch (error) {
     logger.warn('[OAuthNonceStore] Redis unavailable while consuming nonce', error instanceof Error ? error.message : error);

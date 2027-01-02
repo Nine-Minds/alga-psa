@@ -652,7 +652,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
 
   if (!invoiceId) {
     return (
-      <Card className="h-full">
+      <Card>
         <div className="p-card flex items-center justify-center h-64 text-muted-foreground">
           <div className="text-center">
             <FileText className="h-12 w-12 mx-auto mb-head text-muted-foreground" />
@@ -668,7 +668,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
   }
 
   return (
-    <Card className="h-full">
+    <Card>
       <div className="p-card" ref={containerRef}>
         {previewAuthenticationExpired ? (
           <Alert variant="warning" className="mb-block">
@@ -1401,7 +1401,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                 </p>
                 <textarea
                   id="void-invoice-reason"
-                  className="w-full rounded border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full rounded border border-input bg-background px-control-x py-fact text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                   rows={3}
                   placeholder={t('invoicePreview.voidDialog.reasonPlaceholder', { defaultValue: 'Reason for voiding...' })}
                   value={voidReason}
@@ -1418,7 +1418,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     <label htmlFor="void-invoice-alga-only" className="flex items-start gap-toolbar text-sm">
                       <Checkbox
                         id="void-invoice-alga-only"
-                        className="mt-0.5"
+                        className="mt-title"
                         checked={voidAlgaOnly}
                         onChange={(e) => setVoidAlgaOnly(e.target.checked)}
                         disabled={voidLoading}
@@ -1477,7 +1477,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     <div
                       key={anchorId}
                       id={anchorId}
-                      className={`scroll-mt-24 rounded px-2 py-1 text-xs ${
+                      className={`scroll-mt-24 rounded px-inset-x py-fact text-xs ${
                         isHighlighted
                           ? 'search-highlight mb-head border border-yellow-400 bg-yellow-50 text-yellow-900'
                           : 'sr-only'
@@ -1494,7 +1494,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     <div
                       key={anchorId}
                       id={anchorId}
-                      className={`scroll-mt-24 rounded px-2 py-1 text-xs ${
+                      className={`scroll-mt-24 rounded px-inset-x py-fact text-xs ${
                         isHighlighted
                           ? 'search-highlight mb-head border border-yellow-400 bg-yellow-50 text-yellow-900'
                           : 'sr-only'

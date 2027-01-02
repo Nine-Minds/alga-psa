@@ -30,6 +30,7 @@ interface TaskEditProps {
   inDrawer?: boolean;
   projectTreeData?: any[]; // Add projectTreeData prop
   onCommentCountChange?: (taskId: string, count: number) => void;
+  onExternalLinksChanged?: React.ComponentProps<typeof TaskForm>['onExternalLinksChanged'];
   confirmBeforeSave?: React.ComponentProps<typeof TaskForm>['confirmBeforeSave'];
 }
 
@@ -44,6 +45,7 @@ export default function TaskEdit({
   inDrawer = false,
   projectTreeData = [],
   onCommentCountChange,
+  onExternalLinksChanged,
   confirmBeforeSave
 }: TaskEditProps): React.JSX.Element {
   const { t } = useTranslation('projects');
@@ -140,6 +142,7 @@ export default function TaskEdit({
         inDrawer={inDrawer}
         projectTreeData={projectTreeData}
         onCommentCountChange={onCommentCountChange}
+        onExternalLinksChanged={onExternalLinksChanged}
         confirmBeforeSave={confirmBeforeSave}
         printButton={printButton}
         printableHeader={printableHeader}

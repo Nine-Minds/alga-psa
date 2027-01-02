@@ -53,4 +53,5 @@ export async function prepareConversationShare(...args: Parameters<typeof import
 }
 export { listConversationShareDetails, getConversationShareOrigin, type ConversationShareDetails, type ConversationShareOrigin } from './shareLineage';
 export { listConversationShareFiles, readReadableTicketDocuments } from './shareFiles';
-export { missingInboundFileNames } from './files/inboundMessageFile';
+export { missingInboundFileNames, refusedInboundFiles } from './files/inboundMessageFile';
+export type { InboundFileRefusal } from '@alga-psa/shared/services/email/inboundFileRefusal';

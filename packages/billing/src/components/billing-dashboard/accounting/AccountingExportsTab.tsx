@@ -932,7 +932,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                       <li key={artifact.artifact_id} className="flex items-center justify-between gap-toolbar text-sm">
                         <span className="truncate">
                           {artifact.filename}
-                          {artifact.storage_fallback ? <span className="ml-2 text-amber-700 dark:text-amber-300">{t('accountingExports.artifacts.storageFallback', { defaultValue: 'Stored in database backup' })}</span> : null}
+                          {artifact.storage_fallback ? <span className="ml-toolbar text-amber-700 dark:text-amber-300">{t('accountingExports.artifacts.storageFallback', { defaultValue: 'Stored in database backup' })}</span> : null}
                         </span>
                         <Button id={`download-export-artifact-${index + 1}`} variant="outline" onClick={() => void onDownloadArtifact(selectedBatch.batch_id, artifact.artifact_id)}>
                           {t('accountingExports.artifacts.download', { defaultValue: 'Download' })}
@@ -950,7 +950,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                   <div className="text-xs text-muted-foreground">
                     {t('accountingExports.detailDialog.errorDetails', { defaultValue: 'Error details' })}
                   </div>
-                  <div className="mt-1 max-h-48 space-y-fact overflow-y-auto rounded-md border p-2">
+                  <div className="mt-fact max-h-48 space-y-fact overflow-y-auto rounded-md border p-inset">
                     {(selectedDetail?.errors ?? []).map((error) => (
                       <div key={error.error_id} className="text-sm">
                         <div className="flex items-center gap-toolbar">

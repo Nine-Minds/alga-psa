@@ -32,6 +32,7 @@ import {
 } from './inboundEmailSourceStager';
 import {
   processInboundEmailArtifactsBestEffort,
+  type InboundArtifactDestination,
   type ProcessInboundEmailArtifactsResult,
 } from './processInboundEmailArtifacts';
 import { applyEmbeddedImageUrlMappingsToStoredBodies } from './inboundEmbeddedImageUrlRewrite';
@@ -162,10 +163,11 @@ export async function processInboundArtifactJob(
 
   let processError: string | null = null;
   let artifactsResult: ProcessInboundEmailArtifactsResult | null = null;
+  let destination: InboundArtifactDestination | null = null;
   try {
     const target = { tenantId: inbox.tenant, providerId: inbox.provider_id, emailData: parsed.emailData };
     if (conversationReply) {
-      const destination = await openTicketConversationArtifactDestination(target);
+      destination = await openTicketConversationArtifactDestination(target);
       if (!destination) {
         await transitionArtifact(db, {
           tenant: job.tenantId,
@@ -208,6 +210,21 @@ export async function processInboundArtifactJob(
   }
 
   const status = mirror?.status ?? 'failed';
+  // A final outcome the message has not recorded would read "Not saved" later: run the job again.
+  if (destination && (status === 'success' || status === 'skipped')) {
+    let unrecorded: string | null = null;
+    try {
+      if ((await destination.pending()).includes(legacyAttachmentId)) unrecorded = 'conversation_file_notice_not_recorded';
+    } catch (error: any) {
+      unrecorded = error?.message || String(error);
+    }
+    if (unrecorded) {
+      const failure = await markArtifactRetryable(db, artifact, { owner, token, version }, unrecorded);
+      if (failure.terminal) return { disposition: 'ack', outcome: 'terminal_failed', reason: 'max_attempts_exhausted' };
+      return { disposition: 'retry', error: unrecorded };
+    }
+  }
+
   if (status === 'success' && mirror) {
     const written = await transitionArtifact(db, {
       tenant: job.tenantId,

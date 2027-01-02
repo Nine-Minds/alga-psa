@@ -5334,7 +5334,8 @@
             "s4": "Importe o CSV de contatos do Xero de volta para o Alga para sincronizar atualizações"
           },
           "workflowTitle": "Fluxo de trabalho de sincronização do cliente",
-          "permissionNotice": "Exportar e importar clientes requer a capacidade execute-exports. Peça a um administrador para concedê-la."
+          "permissionNotice": "Exportar e importar clientes requer a capacidade execute-exports. Peça a um administrador para concedê-la.",
+          "warningsTitle": "Avisos ({{count}})"
         },
         "settings": {
           "dateFormat": "Formato de data",

@@ -16,6 +16,7 @@ import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomat
 import { searchUsersForMentions } from '@alga-psa/user-composition/actions';
 import { ReactionDisplay } from '@alga-psa/ui/components/ReactionDisplay';
 import type { IAggregatedReaction } from '@alga-psa/types';
+import { ExternalLinkChip, type ExternalLinkChipItem } from '@alga-psa/ui/components/externalLinks';
 import { toast } from 'react-hot-toast';
 import { useTaskCommentUploadSession } from './useTaskCommentUploadSession';
 import {
@@ -33,6 +34,7 @@ interface TaskCommentProps {
   reactions?: IAggregatedReaction[];
   onToggleReaction?: (taskCommentId: string, emoji: string) => void;
   userNames?: Record<string, string>;
+  externalLinks?: readonly ExternalLinkChipItem[];
 }
 
 const AUDIENCE_DEFAULTS: Record<string, string> = {
@@ -50,6 +52,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
   reactions,
   onToggleReaction,
   userNames,
+  externalLinks,
 }) => {
   const { t } = useTranslation('common');
   const { t: taskT } = useTranslation('features/projects');
@@ -216,14 +219,14 @@ const TaskComment: React.FC<TaskCommentProps> = ({
     <div
       id={searchAnchorId}
       data-automation-id={commentId}
-      className={`group/comment rounded-lg p-2 mb-2 card-elevated border bg-[rgb(var(--color-card))] ${
+      className={`group/comment rounded-lg p-inset mb-head card-elevated border bg-[rgb(var(--color-card))] ${
         isSearchHighlighted
           ? 'search-highlight border-yellow-400 bg-yellow-50'
           : 'border-gray-200 dark:border-[rgb(var(--color-border-200))] hover:border-gray-300 dark:hover:border-[rgb(var(--color-border-300))]'
       }`}
     >
       <div className="flex items-start mb-fact">
-        <div className="mr-2">
+        <div className="mr-toolbar">
           {comment.userId ? <UserAvatar
             {...withDataAutomationId({ id: `${commentId}-avatar` })}
             userId={comment.userId}
@@ -235,13 +238,16 @@ const TaskComment: React.FC<TaskCommentProps> = ({
         <div className="flex-grow">
           <div className="flex justify-between items-start">
             <div>
-              <div className="flex items-center gap-toolbar">
+              <div className="flex flex-wrap items-center gap-toolbar">
                 <p
                   {...withDataAutomationId({ id: `${commentId}-author-name` })}
                   className="font-semibold text-gray-800 dark:text-[rgb(var(--color-text-900))]"
                 >
                   {authorName}
                 </p>
+                {externalLinks?.map((link) => (
+                  <ExternalLinkChip key={link.link_id} id={`${commentId}-external-link-${link.link_id}`} link={link} />
+                ))}
               </div>
               {comment.organizationName && <p className="text-sm text-[rgb(var(--color-text-500))]">{comment.organizationName}</p>}
               {comment.audience && <p className="text-xs text-[rgb(var(--color-text-500))]">{taskT(`comments.audiences.${comment.audience}`, AUDIENCE_DEFAULTS[comment.audience])}</p>}
@@ -275,7 +281,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
                   <Button
                     id={`reply-comment-${comment.taskCommentId}-button`}
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     onClick={() => onReply(comment)}
                     aria-label={t('common.replyComment', 'Reply to comment')}
                   >
@@ -287,7 +293,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
                     <Button
                       id={`edit-comment-${comment.taskCommentId}-button`}
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => setIsEditing(true)}
                       aria-label={t('common.editComment', 'Edit comment')}
                     >
@@ -296,7 +302,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
                     <Button
                       id={`delete-comment-${comment.taskCommentId}-button`}
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => setIsDeleteDialogOpen(true)}
                       aria-label={t('common.deleteCommentAriaLabel', 'Delete comment')}
                     >
@@ -324,7 +330,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
                 searchMentions={searchUsersForMentions}
                 uploadFile={uploadSession.uploadFile}
               />
-              <div className="flex justify-end space-x-toolbar mt-1">
+              <div className="flex justify-end space-x-toolbar mt-fact">
                 <Button
                   id={`${commentId}-cancel-btn`}
                   variant="outline"
@@ -345,7 +351,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
           ) : (
             <div
               {...withDataAutomationId({ id: `${commentId}-content` })}
-              className="prose max-w-none mt-1"
+              className="prose max-w-none mt-fact"
             >
               <RichTextViewer
                 key={`${comment.taskCommentId}-${comment.updatedAt || comment.createdAt}`}

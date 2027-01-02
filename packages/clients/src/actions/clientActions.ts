@@ -2,6 +2,7 @@
 
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { assertAssignableInvoiceTemplate } from '@alga-psa/shared/billingClients/invoiceTemplates';
 import {
   normalizeBillingCurrencyCode,
   syncSystemManagedDefaultContractCurrency,
@@ -14,7 +15,7 @@ import {
   type InvoiceCopyRecipientInput,
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { copyRecipientErrorFrom } from '../lib/invoiceCopyRecipientErrors';
-import { CLIENT_BILLING_PERMISSION, CLIENT_BILLING_COLUMNS, canWriteClientBilling, partitionClientBillingWrite, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
+import { CLIENT_BILLING_PERMISSION, CLIENT_BILLING_COLUMNS, canWriteClientBilling, gateClientBillingOnCreate, type ClientBillingColumn, partitionClientBillingWrite, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
 import { deactivateClientScopedTicketTemplates } from '@alga-psa/shared/lib/ticketTemplates';
@@ -26,15 +27,15 @@ import { assertClientPatchKeepsSeatArrangement, ClientSeatArrangementError } fro
 import { preCheckDeletion } from '@alga-psa/auth';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { revalidatePath } from 'next/cache';
-import { localizeActionError, withAuth } from '@alga-psa/auth';
+import { createMessageTranslator, localizeActionError, withAuth } from '@alga-psa/auth';
 import {
   assertMspOrClientPortalOwnClientPermission,
   assertMspPermission,
-  hasMspOrClientPortalOwnClientPermission,
   hasMspPermission,
   hasMspPermissions,
   isClientPortalUser,
 } from '../lib/authHelpers';
+import { authorizeClientLogoChange } from '../lib/clientLogoAuthorization';
 import { getClientLogoUrlAsync, getClientLogoUrlsBatchAsync, getClientWideLogoUrlAsync } from '../lib/documentsHelpers';
 import { uploadEntityImage, deleteEntityImage, recropEntityLogo, parseLogoCrop } from '@alga-psa/storage';
 import type { LogoCropRect } from '@alga-psa/storage';
@@ -102,6 +103,8 @@ function tenantScopedTable(
   return tenantDb(conn, tenant).table(table);
 }
 
+const TEMPLATE_NOT_FOUND_MESSAGE = 'Invoice template not found. It may have been updated or deleted. Please refresh and try again.';
+
 function updateClientExpectedErrorFrom(error: unknown, clientName?: string | null): ClientUpdateActionError | null {
   if (error instanceof InvalidPaymentTermError) return actionError(error.message, 'msp/clients:errors.billingProfile.invalidPaymentTerms');
   if (error instanceof ClientSeatArrangementError) {
@@ -119,6 +122,9 @@ function updateClientExpectedErrorFrom(error: unknown, clientName?: string | nul
     }
     if (error.message === 'Client not found') {
       return actionError('Client not found', 'msp/clients:errors.client.notFound');
+    }
+    if (error.message === 'TEMPLATE_NOT_FOUND') {
+      return actionError(TEMPLATE_NOT_FOUND_MESSAGE, 'msp/invoicing:errors.template.notFoundRefresh');
     }
   }
 
@@ -434,6 +440,17 @@ export const updateClient = withAuth(async (
       await assertPaymentTermAssignment(trx, tenant, updateObject.payment_terms, currentClient.payment_terms);
       await assertClientPatchKeepsSeatArrangement(trx, tenant, clientId, updateObject);
 
+      // A changed layout needs the client in the caller's scope and a layout the tenant can use.
+      if (changedBillingFields.includes('invoice_template_id')) {
+        const scope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+        if (!(await scope.permits('client', clientId))) {
+          throw new Error('Client not found');
+        }
+        if (updateObject.invoice_template_id) {
+          await assertAssignableInvoiceTemplate(trx, tenant, updateObject.invoice_template_id);
+        }
+      }
+
       const previousCurrencyCode = normalizeBillingCurrencyCode(currentClient.default_currency_code);
       const nextCurrencyCode = typeof updateObject.default_currency_code === 'string'
         ? updateObject.default_currency_code
@@ -622,7 +639,22 @@ export const updateClient = withAuth(async (
   }
 });
 
-export const createClient = withAuth(async (user, { tenant }, client: Omit<IClient, 'client_id' | 'created_at' | 'updated_at' | 'account_manager_full_name'>): Promise<{ success: true; data: IClient } | { success: false; error: string }> => {
+/** Names the billing settings a create did not save, in the caller's language. Never their values. */
+async function billingValuesNotSavedWarning(columns: ClientBillingColumn[]): Promise<string> {
+  const translate = createMessageTranslator();
+  const fields: string[] = [];
+  for (const column of columns) {
+    fields.push(await translate(`msp/clients:errors.client.billingFields.${column}`, column));
+  }
+  const list = fields.join(', ');
+  return translate(
+    'msp/clients:errors.client.billingValuesNotSaved',
+    `The client was created with default billing settings. You do not have permission to set: ${list}.`,
+    { fields: list },
+  );
+}
+
+export const createClient = withAuth(async (user, { tenant }, client: Omit<IClient, 'client_id' | 'created_at' | 'updated_at' | 'account_manager_full_name'>): Promise<{ success: true; data: IClient; warnings?: string[] } | { success: false; error: string }> => {
   try {
     await assertMspPermission(user, 'client', 'create', 'Permission denied: Cannot create clients');
 
@@ -658,9 +690,13 @@ export const createClient = withAuth(async (user, { tenant }, client: Omit<IClie
     // The shared seam owns the row insert and every default a client needs:
     // tenant currency, default billing profile, system-managed default contract
     // and default tax settings, all in this transaction.
-    const createdClient = await withTransaction(knex, async (trx: Knex.Transaction) =>
-      createClientWithDefaults(trx, tenant, clientData as CreateClientWithDefaultsData)
-    );
+    const { createdClient, refused } = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const gated = await gateClientBillingOnCreate(clientData, () => canWriteClientBilling(user, trx));
+      return {
+        createdClient: await createClientWithDefaults(trx, tenant, gated.data as CreateClientWithDefaultsData),
+        refused: gated.refused,
+      };
+    });
 
     if (!createdClient) {
       throw new Error('Client insert completed without returning the created record.');
@@ -689,7 +725,9 @@ export const createClient = withAuth(async (user, { tenant }, client: Omit<IClie
       idempotencyKey: `client_created:${createdClient.client_id}`,
     });
 
-    return { success: true, data: withClientSinceDateString(createdClient) };
+    const data = await projectClientForSubject(user, withClientSinceDateString(createdClient), knex);
+    if (refused.length === 0) return { success: true, data };
+    return { success: true, data, warnings: [await billingValuesNotSavedWarning(refused)] };
   } catch (error: any) {
     console.error('Error creating client:', error);
 
@@ -1776,19 +1814,40 @@ const revalidateClientLogoPaths = (clientId: string) => {
   revalidatePath('/'); // Main dashboard that might show client info
 };
 
+async function canAuthorizeClientLogoChange(
+  user: IUserWithRoles,
+  tenant: string,
+  clientId: string
+): Promise<boolean> {
+  try {
+    return await authorizeClientLogoChange(user, tenant, clientId);
+  } catch (error) {
+    console.error('[clientLogoAuthorization] Failed to evaluate client logo access:', error);
+    return false;
+  }
+}
+
+export const getClientLogoChangeAccess = withAuth(async (
+  user,
+  { tenant },
+  clientId: string
+): Promise<boolean> => {
+  return canAuthorizeClientLogoChange(user, tenant, clientId);
+});
+
 export const uploadClientLogo = withAuth(async (
   user,
   { tenant },
   clientId: string,
   formData: FormData
 ): Promise<{ success: boolean; message?: string; imageUrl?: string | null; wideImageUrl?: string | null }> => {
+  if (!await canAuthorizeClientLogoChange(user, tenant, clientId)) {
+    return { success: false, message: 'Permission denied: Cannot update client logo' };
+  }
+
   const file = formData.get('logo') as File;
   if (!file) {
     return { success: false, message: 'No logo file provided' };
-  }
-
-  if (!await hasMspOrClientPortalOwnClientPermission(user, tenant, clientId, 'client', 'update')) {
-    return { success: false, message: 'Permission denied: Cannot update client logo' };
   }
 
   let crop: LogoCropRect | null;
@@ -1819,7 +1878,6 @@ export const uploadClientLogo = withAuth(async (
 
     revalidateClientLogoPaths(clientId);
 
-    console.log(`[uploadClientLogo] Upload process finished successfully for client ${clientId}. Returning URL: ${result.imageUrl}`);
     return { success: true, imageUrl: result.imageUrl, wideImageUrl: result.sourceImageUrl ?? null };
   } catch (error) {
     console.error('[uploadClientLogo] Error during upload process:', error);
@@ -1838,7 +1896,7 @@ export const recropClientLogo = withAuth(async (
   clientId: string,
   crop: LogoCropRect
 ): Promise<{ success: boolean; message?: string; imageUrl?: string | null }> => {
-  if (!await hasMspOrClientPortalOwnClientPermission(user, tenant, clientId, 'client', 'update')) {
+  if (!await canAuthorizeClientLogoChange(user, tenant, clientId)) {
     return { success: false, message: 'Permission denied: Cannot update client logo' };
   }
 
@@ -1877,7 +1935,7 @@ export const deleteClientLogo = withAuth(async (
   { tenant },
   clientId: string
 ): Promise<{ success: boolean; message?: string }> => {
-  if (!await hasMspOrClientPortalOwnClientPermission(user, tenant, clientId, 'client', 'update')) {
+  if (!await canAuthorizeClientLogoChange(user, tenant, clientId)) {
     return { success: false, message: 'Permission denied: Cannot delete client logo' };
   }
 

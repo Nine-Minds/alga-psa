@@ -203,21 +203,23 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
             required
             className="w-full"
             autoComplete="current-password"
+            trailingAdornment={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-bare"
+                className="hover:bg-transparent"
+                onClick={() => setShowPassword(!showPassword)}
+                id="msp-toggle-password-visibility"
+              >
+                {showPassword ? (
+                  <Eye className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                ) : (
+                  <EyeOff className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                )}
+              </Button>
+            }
           />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="absolute inset-y-0 right-0 pr-3 flex items-center hover:bg-transparent"
-            onClick={() => setShowPassword(!showPassword)}
-            id="msp-toggle-password-visibility"
-          >
-            {showPassword ? (
-              <Eye className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
-            ) : (
-              <EyeOff className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
-            )}
-          </Button>
         </div>
       </div>
 

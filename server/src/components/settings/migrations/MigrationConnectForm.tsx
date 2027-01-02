@@ -57,7 +57,7 @@ const MigrationConnectForm = ({
   const set = (name: string, value: string | boolean) => onChange({ ...values, [name]: value });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       <WhatYouNeed source={source} capabilities={capabilities} />
 
       {source.fields.map((field) => (
@@ -78,7 +78,7 @@ const MigrationConnectForm = ({
         is recoverable by design.
       */}
       <Alert id="amp-pull-credential-notice" data-testid="amp-pull-credential-notice">
-        <AlertDescription className="space-y-2 text-sm">
+        <AlertDescription className="space-y-head text-sm">
           <p>
             {t('importExport.migration.pull.connect.credentialNotice', {
               defaultValue: 'The credentials you enter are saved to this account\'s secret store, encrypted at rest, and are read only by the import that uses them. They are kept until you remove the connection, which you can do from Saved connections below.',
@@ -115,13 +115,13 @@ const WhatYouNeed = ({
   });
 
   return (
-    <div className="rounded-md border border-border bg-muted/40 p-4 text-sm" data-testid="amp-pull-what-you-need">
+    <div className="rounded-md border border-border bg-muted/40 p-tile text-sm" data-testid="amp-pull-what-you-need">
       <h4 className="font-semibold text-foreground">
         {t('importExport.migration.pull.connect.whatYouNeed', { defaultValue: 'What you need' })}
       </h4>
-      <p className="mt-1 text-muted-foreground">{permission}</p>
+      <p className="mt-title text-muted-foreground">{permission}</p>
       {source.needsOutboundAddresses && (
-        <div className="mt-3 space-y-1">
+        <div className="mt-block space-y-fact">
           {capabilities.outboundAddresses.length > 0 ? (
             <>
               <p className="text-muted-foreground">
@@ -148,7 +148,7 @@ const WhatYouNeed = ({
         </div>
       )}
       {capabilities.allowPrivateAddresses && (
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="mt-block text-xs text-muted-foreground">
           {t('importExport.migration.pull.connect.privateAllowed', {
             defaultValue: 'This installation is configured to reach source systems on private networks as well as public ones.',
           })}
@@ -228,12 +228,12 @@ const ConnectionField = ({
   }, [disabled, field, id, label, onChange, t, value]);
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-fact">
       {field.kind !== 'toggle' && (
         <Label htmlFor={id}>
           {label}
           {!field.required && (
-            <span className="ml-1 text-xs font-normal text-muted-foreground">
+            <span className="ml-toolbar text-xs font-normal text-muted-foreground">
               {t('importExport.migration.pull.connect.optional', { defaultValue: '(optional)' })}
             </span>
           )}

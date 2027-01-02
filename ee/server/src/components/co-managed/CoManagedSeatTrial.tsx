@@ -98,7 +98,7 @@ export default function CoManagedSeatTrial({ offer, onReload, clientId, onChange
   return <Card id={prefix}>
     <CardHeader className="gap-toolbar space-y-0 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 items-start gap-toolbar">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[rgb(var(--color-primary-500)/0.12)] text-[rgb(var(--color-text-900))]" aria-hidden>
+        <div className="flex h-control-lg w-control-lg shrink-0 items-center justify-center rounded-lg bg-[rgb(var(--color-primary-500)/0.12)] text-[rgb(var(--color-text-900))]" aria-hidden>
           <UserPlus className="h-5 w-5" />
         </div>
         <div className="min-w-0 space-y-title">
@@ -124,7 +124,7 @@ export default function CoManagedSeatTrial({ offer, onReload, clientId, onChange
         {pilot.conversionFailed && <DetailRow tone="warning" icon={<AlertTriangle className="h-4 w-4" />}>{t('coManaged.trial.conversionFailed')}</DetailRow>}
       </div>}
       {terms && <p className="flex items-start gap-toolbar text-sm text-[rgb(var(--color-text-600))]">
-        <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-[rgb(var(--color-text-400))]" aria-hidden />
+        <CreditCard className="mt-title h-4 w-4 shrink-0 text-[rgb(var(--color-text-400))]" aria-hidden />
         <span>{t('coManaged.trial.terms', { amount: terms })}</span>
       </p>}
       {!clientId && offer.canStart && <div className="max-w-md">
@@ -138,7 +138,7 @@ export default function CoManagedSeatTrial({ offer, onReload, clientId, onChange
       {(setupClientId || hasSetupActions || pilot) && <div className="flex flex-wrap items-center gap-toolbar border-t border-border pt-block">
         {setupClientId && <Button id={prefix + '-setup'} variant="outline" asChild>
           <Link href={'/msp/clients/' + encodeURIComponent(setupClientId) + '?tab=co-managed'}>
-            {t('coManaged.trial.openSetup')}<ArrowRight className="ml-toolbar h-4 w-4" aria-hidden />
+            {t('coManaged.trial.openSetup')}<ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </Button>}
         {hasSetupActions && <>
@@ -183,7 +183,7 @@ export default function CoManagedSeatTrial({ offer, onReload, clientId, onChange
           </Button>}
         </>}
         {pilot && <Button id={prefix + '-refresh'} variant="outline" disabled={busy} onClick={() => void run(async () => {})}>
-          <RefreshCw className={'mr-toolbar h-4 w-4' + (busy ? ' animate-spin' : '')} aria-hidden />{t('coManaged.trial.refresh')}
+          <RefreshCw className={'h-4 w-4' + (busy ? ' animate-spin' : '')} aria-hidden />{t('coManaged.trial.refresh')}
         </Button>}
       </div>}
       {hasPurchaseActions &&
@@ -202,7 +202,7 @@ export default function CoManagedSeatTrial({ offer, onReload, clientId, onChange
 
 function DetailRow({ icon, tone, children }: { icon: React.ReactNode; tone?: 'warning'; children: React.ReactNode }) {
   return <p className={'flex items-start gap-toolbar ' + (tone === 'warning' ? 'text-[rgb(var(--color-accent-700))] sm:col-span-2' : 'text-[rgb(var(--color-text-700))]')}>
-    <span className="mt-0.5 shrink-0 text-[rgb(var(--color-text-400))]" aria-hidden>{icon}</span>
+    <span className="mt-title shrink-0 text-[rgb(var(--color-text-400))]" aria-hidden>{icon}</span>
     <span>{children}</span>
   </p>;
 }

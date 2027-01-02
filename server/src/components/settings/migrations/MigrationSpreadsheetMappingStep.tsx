@@ -97,7 +97,7 @@ export function MigrationSpreadsheetMappingStep({ entityType, columns, mapping, 
   };
 
   return (
-    <fieldset id="amp-spreadsheet-mapping" disabled={disabled} className="m-0 min-w-0 space-y-4 border-0 p-0">
+    <fieldset id="amp-spreadsheet-mapping" disabled={disabled} className="m-0 min-w-0 space-y-block border-0 p-0">
       <p className="text-sm text-muted-foreground">
         {t('importExport.migration.spreadsheet.mapping.help', {
           defaultValue: 'Check which field each column goes to. Columns without a field are kept as extra fields.',
@@ -149,11 +149,11 @@ export function MigrationSpreadsheetMappingStep({ entityType, columns, mapping, 
             <p className="font-medium">
               {t('importExport.migration.spreadsheet.mapping.amounts', { defaultValue: 'This is how the first amounts will be read:' })}
             </p>
-            <ul className="mt-1 text-sm">
+            <ul className="mt-fact text-sm">
               {amounts.map(({ header, value, reading }, index) => <li key={index}>{header}: {value} → {readingText(reading)}</li>)}
             </ul>
             {minorHeaders.length > 0 && (
-              <p id="amp-spreadsheet-mapping-minor" className="mt-1">
+              <p id="amp-spreadsheet-mapping-minor" className="mt-fact">
                 {t('importExport.migration.spreadsheet.mapping.minorUnits', {
                   defaultValue: 'Amounts are read as decimal amounts, not as cents, also in these columns: {{columns}}.',
                   columns: minorHeaders.join(', '),
@@ -161,7 +161,7 @@ export function MigrationSpreadsheetMappingStep({ entityType, columns, mapping, 
               </p>
             )}
             {savedWithZero && (
-              <p id="amp-spreadsheet-mapping-price-zero" className="mt-1">
+              <p id="amp-spreadsheet-mapping-price-zero" className="mt-fact">
                 {t('importExport.migration.spreadsheet.mapping.priceZero', {
                   defaultValue: 'A new product whose price cannot be read is saved with a price of 0.',
                 })}

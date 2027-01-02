@@ -168,7 +168,7 @@ export function PostsQueue({
       minWidth: '520px',
       sortable: false,
       render: (_value: string, record: ISocialPostQueueItem) => (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-toolbar">
           <CopyTextButton id={`marketing-posts-copy-${record.target_id}`} text={record.rendered_text} />
           {record.status === 'awaiting-manual-publish' && (
             <>

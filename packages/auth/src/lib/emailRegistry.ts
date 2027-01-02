@@ -23,22 +23,6 @@ export interface AuthEmailProvider {
     clientName: string;
   }): Promise<boolean>;
 
-  /**
-   * True when the environment-backed system email provider is configured and
-   * not disabled (resolved by @alga-psa/email's resolveSystemEmailState).
-   */
-  isSystemEmailConfigured(): boolean;
-
-  getSystemEmailService(): Promise<{
-    isConfigured(): Promise<boolean>;
-    sendEmailVerification(params: {
-      email: string;
-      verificationUrl: string;
-      clientName: string;
-      expirationTime: string;
-    }): Promise<{ success: boolean; error?: string }>;
-  }>;
-
   getTenantEmailService(tenant: string): Promise<{
     isConfigured(): Promise<boolean>;
   }>;
@@ -47,14 +31,6 @@ export interface AuthEmailProvider {
 const defaultRegistry: AuthEmailProvider = {
   sendPasswordResetEmail: async () => {
     throw new Error('Email provider not configured: sendPasswordResetEmail not registered');
-  },
-
-  isSystemEmailConfigured: () => {
-    throw new Error('Email provider not configured: isSystemEmailConfigured not registered');
-  },
-
-  getSystemEmailService: async () => {
-    throw new Error('Email provider not configured: getSystemEmailService not registered');
   },
 
   getTenantEmailService: async () => {
@@ -76,13 +52,8 @@ function getOrCreateRegistry(): AuthEmailProvider {
 
 /**
  * Register email provider implementations (called at app startup).
- * isSystemEmailConfigured is required so the compiler flags any registration
- * that would leave registerUser hitting the throwing default.
  */
-export type AuthEmailProviderRegistration = Partial<AuthEmailProvider> &
-  Pick<AuthEmailProvider, 'isSystemEmailConfigured'>;
-
-export function registerAuthEmailProvider(impl: AuthEmailProviderRegistration): void {
+export function registerAuthEmailProvider(impl: Partial<AuthEmailProvider>): void {
   const current = getOrCreateRegistry();
   globalThis.__algaAuthEmailRegistry = { ...current, ...impl };
 }

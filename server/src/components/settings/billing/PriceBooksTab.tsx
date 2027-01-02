@@ -76,7 +76,7 @@ export default function PriceBooksTab({
     { title: t('priceBooks.reactivate.columns.currency', { defaultValue: 'Currency' }), dataIndex: 'currency', kind: 'identifier', keep: 6 },
     { title: t('priceBooks.reactivate.columns.basis', { defaultValue: 'Pricing basis' }), dataIndex: 'pricingBasis', kind: 'text', keep: 5, render: (value: string | undefined) => value ? t(`priceBooks.import.basis.${value}`, { defaultValue: value }) : '—' },
     { title: t('priceBooks.reactivate.columns.rate', { defaultValue: 'Current → restored' }), dataIndex: 'currentRateCents', kind: 'text', keep: 2, render: (_: number | null, row) => `${row.currentRateCents === null ? '—' : format.money(row.currentRateCents, row.currency)} → ${row.newRateCents === null ? '—' : format.money(row.newRateCents, row.currency)}${row.currentRateCents === null && row.newRateCents === null ? ` (${row.reason ?? '—'})` : ''}` },
-    { title: t('priceBooks.reactivate.columns.rateDetails', { defaultValue: 'Hourly and usage rates' }), dataIndex: 'rateImpacts', kind: 'longText', keep: 7, render: (_: unknown, row) => row.rateImpacts?.length ? <div className="space-y-1">{row.rateImpacts.map((impact) => <div key={`${impact.serviceId}-${impact.rateUnit}-${impact.rateSource ?? ''}`}>
+    { title: t('priceBooks.reactivate.columns.rateDetails', { defaultValue: 'Hourly and usage rates' }), dataIndex: 'rateImpacts', kind: 'longText', keep: 7, render: (_: unknown, row) => row.rateImpacts?.length ? <div className="space-y-fact">{row.rateImpacts.map((impact) => <div key={`${impact.serviceId}-${impact.rateUnit}-${impact.rateSource ?? ''}`}>
       <div>{t('priceBooks.reactivate.rateLine', {
         defaultValue: '{{current}} → {{next}} / {{unit}} · {{source}}',
         current: impact.currentRateCents === null ? '—' : format.money(impact.currentRateCents, row.currency),
@@ -180,7 +180,7 @@ export default function PriceBooksTab({
       render: (_: string, book: PriceBookSummary) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button id={`price-book-actions-${book.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} variant="ghost" className="h-8 w-8 p-0" aria-label={t('priceBooks.actions.menu', { defaultValue: 'Price book actions' })}><MoreVertical className="h-4 w-4" /></Button>
+            <Button id={`price-book-actions-${book.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} variant="ghost" size="icon-xs" aria-label={t('priceBooks.actions.menu', { defaultValue: 'Price book actions' })}><MoreVertical className="h-4 w-4" /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {book.displayStatus !== 'draft' && <DropdownMenuItem id="price-book-download" onClick={() => download(book)}>{t('priceBooks.actions.download', { defaultValue: 'Download' })}</DropdownMenuItem>}
@@ -244,7 +244,7 @@ export default function PriceBooksTab({
                 {(reactivate.preview.conflicts?.length ?? 0) > 0 && (
                   <Alert id="price-book-reactivate-conflicts" variant="destructive">
                     <AlertDescription>
-                      <ul className="list-disc pl-4">{reactivate.preview.conflicts.map((conflict) => <li key={conflict.code}>{conflict.message}</li>)}</ul>
+                      <ul className="list-disc pl-indent">{reactivate.preview.conflicts.map((conflict) => <li key={conflict.code}>{conflict.message}</li>)}</ul>
                     </AlertDescription>
                   </Alert>
                 )}

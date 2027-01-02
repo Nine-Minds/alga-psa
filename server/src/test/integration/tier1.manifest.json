@@ -8,6 +8,7 @@
     "src/test/integration/api/workflowTaskActivityActions.test.ts",
     "src/test/integration/api/workflowTaskConcurrency.test.ts",
     "src/test/integration/api/workflowTaskSyncExceptions.test.ts",
+    "src/test/integration/api/accountingExceptionRepair.test.ts",
     "src/test/integration/permissionCatalogSync.integration.test.ts",
     "src/test/integration/remainingBucketUnits.integration.test.ts",
     "src/test/integration/billing",

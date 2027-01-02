@@ -424,7 +424,12 @@
       "answersTitle": "Ingediende antwoorde",
       "noResponse": "Geen antwoord",
       "unnamedAttachment": "Aanhangsel",
-      "lookupUnavailable": "(nie meer beskikbaar nie)"
+      "lookupUnavailable": "(nie meer beskikbaar nie)",
+      "paymentLink": "Betalingskakel",
+      "getPaymentLink": "Kry betalingskakel",
+      "loadingPaymentLink": "Laai betalingskakel…",
+      "retryPaymentLink": "Probeer weer",
+      "paymentLinkUnavailable": "Die betalingskakel is nie beskikbaar nie. Die betaalproses het dalk verval of is reeds betaal, of Stripe kon nie bereik word nie."
     },
     "answerMapping": {
       "title": "Antwoordkartering",
@@ -1033,6 +1038,16 @@
     "awaitingPaymentBody": "Die bestelling is eers voltooi wanneer die kliënt betaal het en die lisensie uitgereik is.",
     "unpaidTitle": "Versoek gestoor, nie betaal nie",
     "unpaidBody": "Die betaalproses het sonder betaling geëindig. Die versoek kan weer ingedien word.",
-    "cancelledTitle": "Hierdie versoek is gekanselleer"
+    "cancelledTitle": "Hierdie versoek is gekanselleer",
+    "paymentLinkUnavailable": "Die betalingskakel kon nie gelaai word nie. Maak die versoek se indiening oop om weer te probeer."
+  },
+  "paymentLink": {
+    "instructionsWithExpiry": "Stuur hierdie skakel aan die kliënt. Dit kan tot {{date}} gebruik word.",
+    "instructions": "Stuur hierdie skakel aan die kliënt.",
+    "urlLabel": "Betalingskakel",
+    "copy": "Kopieer betalingskakel",
+    "open": "Maak betaalbladsy oop",
+    "copied": "Betalingskakel gekopieer.",
+    "copyFailed": "Die betalingskakel kon nie gekopieer word nie. Kies die skakel hierbo en kopieer dit self."
   }
 }

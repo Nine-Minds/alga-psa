@@ -600,9 +600,12 @@
     "availableByLocation": "Stock libre par emplacement",
     "freeOfOnHand": "{{free}} libres sur {{onHand}}",
     "stockHeld": "Seulement {{free}} disponibles. {{held}} en stock sont bloqués fermement pour des commandes clients ou des projets et ne peuvent pas être utilisés ici.",
+    "stockHeldRedacted": "Le stock libre disponible est insuffisant. Du stock est bloqué fermement pour des commandes clients ou des projets et ne peut pas être utilisé ici.",
     "stockInsufficient": "Seulement {{onHand}} en stock, {{requested}} demandés.",
+    "stockInsufficientRedacted": "Le stock disponible est insuffisant.",
     "reservedStockTitle": "Le stock est réservé pour une commande client ou un projet",
     "reservedStockMessage": "Seulement {{free}} de ce produit sont libres. {{reserved}} en stock sont réservés pour des commandes clients ou des projets et vous en avez demandé {{requested}}. L'ajouter quand même prélève du stock sur lequel une commande client ou un projet compte et peut le laisser incomplet.",
+    "reservedStockMessageRedacted": "Le stock libre disponible est insuffisant car du stock est réservé pour des commandes clients ou des projets. L'ajouter quand même prélève du stock sur lequel une commande client ou un projet compte et peut le laisser incomplet.",
     "reservedStockConfirm": "Ajouter quand même",
     "fromStaging": "Depuis la préparation"
   },
@@ -914,7 +917,8 @@
         "projectNumbering": "Numérotation du projet",
         "projectStatuses": "Statuts du projet",
         "taskStatuses": "Statuts de tâche",
-        "taskPriorities": "Priorités de tâche"
+        "taskPriorities": "Priorités de tâche",
+        "externalSystems": "Systèmes externes"
       }
     },
     "statuses": {
@@ -1503,7 +1507,9 @@
     "saveAsTemplate": "Enregistrer comme modèle",
     "materials": "Matériaux",
     "shareTooltip": "Imprimer, importer et exporter",
-    "staging": "Préparation"
+    "staging": "Préparation",
+    "externalLinks": "Liens externes",
+    "externalLinksLabel": "Liens externes :"
   },
   "projectPhases": {
     "addTask": "Ajouter une tâche",
@@ -2188,7 +2194,9 @@
       "quantityMin": "La quantité doit être d'au moins 1.",
       "failed": "Impossible de réserver le stock.",
       "conflictOnHand": "Seulement {{onHand}} disponible(s), {{requested}} demandé(s). Rien n'a été réservé.",
+      "conflictOnHandRedacted": "Le stock disponible est insuffisant. Rien n'a été réservé.",
       "conflictFree": "Seulement {{free}} disponible(s) : {{reserved}} réservé(s) et {{held}} en blocage ferme pour des commandes de vente ou des projets. Vous avez demandé {{requested}}. Rien n'a été réservé.",
+      "conflictFreeRedacted": "Le stock libre disponible est insuffisant car du stock est réservé ou en blocage ferme. Rien n'a été réservé.",
       "title": "Réserver du stock",
       "intro": "Réserver retient du stock pour ce projet sans le consommer. Le stock n'est utilisé, et facturé, que lorsque vous l'installez.",
       "product": "Produit",
@@ -2299,5 +2307,25 @@
     "hiddenName": "Nom de la tâche masqué",
     "clickToEdit": "Cliquer pour modifier"
   },
-  "taskCompletionHelp": "Affiche le pourcentage de tâches terminées sur l’ensemble du projet"
+  "taskCompletionHelp": "Affiche le pourcentage de tâches terminées sur l’ensemble du projet",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Où cette tâche a commencé. Chaque tâche peut avoir un lien d’origine.",
+        "mirror": "Un autre enregistrement qui suit le même travail que cette tâche.",
+        "reference": "Informations complémentaires pour cette tâche."
+      },
+      "originExistsHint": "Cette tâche possède déjà un lien d'origine.",
+      "removeMessage": "Supprimer ce lien externe de la tâche ?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Où ce projet a commencé. Chaque projet peut avoir un lien d’origine.",
+        "mirror": "Un autre enregistrement qui suit le même travail que ce projet.",
+        "reference": "Informations complémentaires pour ce projet."
+      },
+      "originExistsHint": "Ce projet possède déjà un lien d'origine.",
+      "removeMessage": "Supprimer ce lien externe du projet ?"
+    }
+  }
 }

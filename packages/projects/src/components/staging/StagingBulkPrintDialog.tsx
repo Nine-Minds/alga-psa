@@ -94,7 +94,7 @@ export default function StagingBulkPrintDialog({ isOpen, onClose, boxes, lines, 
       <DialogContent className="space-y-field">
         <div className="space-y-field">
           <Label>{st('boxes', 'Boxes')}</Label>
-          <div className="max-h-56 overflow-y-auto rounded border p-2 space-y-fact">
+          <div className="max-h-56 overflow-y-auto rounded border p-inset space-y-fact">
             {boxes.length === 0 && <p className="text-sm text-muted-foreground">{st('noBoxes', 'No boxes yet.')}</p>}
             {boxes.map((box) => (
               <Checkbox
@@ -180,7 +180,7 @@ export default function StagingBulkPrintDialog({ isOpen, onClose, boxes, lines, 
           {t('common:actions.cancel', 'Cancel')}
         </Button>
         <Button id="staging-print-submit" onClick={() => void handlePrint()} disabled={isPrinting || plan.labels.length === 0 || plan.overCap}>
-          {isPrinting && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+          {isPrinting && <Loader2 className="w-4 h-4 animate-spin" />}
           {st('submit', 'Print')}
         </Button>
       </DialogFooter>

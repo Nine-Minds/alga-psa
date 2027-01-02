@@ -424,7 +424,12 @@
       "answersTitle": "Submitted answers",
       "noResponse": "No response",
       "unnamedAttachment": "Attachment",
-      "lookupUnavailable": "(no longer available)"
+      "lookupUnavailable": "(no longer available)",
+      "paymentLink": "Payment link",
+      "getPaymentLink": "Get payment link",
+      "loadingPaymentLink": "Loading payment link…",
+      "retryPaymentLink": "Try again",
+      "paymentLinkUnavailable": "The payment link is unavailable. The checkout may have expired or been paid, or Stripe could not be reached."
     },
     "answerMapping": {
       "title": "Answer mapping",
@@ -1033,6 +1038,16 @@
     "awaitingPaymentBody": "The order is not complete until the customer pays and the license is issued.",
     "unpaidTitle": "Request saved, not paid",
     "unpaidBody": "The checkout ended without payment. The request can be submitted again.",
-    "cancelledTitle": "This request was cancelled"
+    "cancelledTitle": "This request was cancelled",
+    "paymentLinkUnavailable": "The payment link could not be loaded. Open the request's submission to try again."
+  },
+  "paymentLink": {
+    "instructionsWithExpiry": "Send this link to the customer. It can be used until {{date}}.",
+    "instructions": "Send this link to the customer.",
+    "urlLabel": "Payment link",
+    "copy": "Copy payment link",
+    "open": "Open payment page",
+    "copied": "Payment link copied.",
+    "copyFailed": "Could not copy the payment link. Select the link above and copy it manually."
   }
 }

@@ -1,4 +1,4 @@
-import type { IComment, IProject, IProjectTask, ITicket, ITimeEntry } from '@alga-psa/types';
+import type { IComment, IExternalEntityLink, IProject, IProjectTask, ITicket, ITimeEntry } from '@alga-psa/types';
 
 /**
  * Realistic domain fixtures for the emitter contract cases. Builders are fed values read off
@@ -194,4 +194,51 @@ export const projectTask: IProjectTask = {
   start_date: null,
   due_date: new Date('2026-08-15T00:00:00.000Z'),
   task_type_key: 'task',
+};
+
+export const ticketExternalLink: IExternalEntityLink = {
+  tenant: IDS.tenant,
+  link_id: IDS.externalMapping,
+  entity_type: 'ticket',
+  entity_id: IDS.ticket,
+  ticket_id: IDS.ticket,
+  project_id: null,
+  task_id: null,
+  system: 'jira',
+  external_id: 'OPS-42',
+  external_parent_id: null,
+  realm: 'acme.atlassian.net',
+  url: null,
+  title: 'Replace the core switch',
+  relationship: 'origin',
+  external_status: 'In Progress',
+  // The driver returns timestamps as Date objects.
+  external_updated_at: new Date('2026-07-01T10:00:00.000Z') as unknown as string,
+};
+
+export const projectExternalLink: IExternalEntityLink = {
+  ...ticketExternalLink,
+  entity_type: 'project',
+  entity_id: IDS.project,
+  ticket_id: null,
+  project_id: IDS.project,
+  external_id: 'OPS',
+  url: 'https://acme.atlassian.net/projects/OPS',
+};
+
+export const taskExternalLink: IExternalEntityLink = {
+  ...ticketExternalLink,
+  entity_type: 'project_task',
+  entity_id: IDS.task,
+  ticket_id: null,
+  project_id: IDS.project,
+  task_id: IDS.task,
+};
+
+export const taskCommentExternalLink: IExternalEntityLink = {
+  ...taskExternalLink,
+  entity_type: 'project_task_comment',
+  entity_id: IDS.taskComment,
+  external_id: '10100',
+  external_parent_id: 'OPS-42',
 };

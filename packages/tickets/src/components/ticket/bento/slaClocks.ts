@@ -44,8 +44,7 @@ export interface SlaClock {
 
 type SlaLabelTranslator = (
   key: string,
-  fallback: string,
-  options?: Record<string, unknown>,
+  ...args: [fallback: string] | [fallback: string, options: Record<string, unknown>]
 ) => string;
 
 /** Render a {@link SlaClockLabel} to a localized string via a `t` function. */
