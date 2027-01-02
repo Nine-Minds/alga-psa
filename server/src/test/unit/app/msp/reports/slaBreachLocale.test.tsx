@@ -99,7 +99,7 @@ it('keeps hub print disabled when a report is refused', async () => {
     );
     expect(view.container.querySelector('.app-print-root')).toBeNull();
     await waitFor(() => {
-      expect(view.container.querySelector('#sla-breach-error')).toBeTruthy();
+      expect(view.container.querySelector('#sla-breach-no-access')).toBeTruthy();
       expect(view.container.querySelector('#ar-aging-error')).toBeTruthy();
     });
     expect(view.container.querySelector('.app-print-root')).toBeNull();

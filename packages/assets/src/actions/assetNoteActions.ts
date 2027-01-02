@@ -13,7 +13,7 @@ import { Knex } from 'knex';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { v4 as uuidv4 } from 'uuid';
 import type { IDocument } from '@alga-psa/types';
-import { authorizeAndRedactDocuments } from '@shared/lib/documentAuthorization';
+import { authorizeAndRedactDocumentsForAction, authorizeAssetNoteDocumentCreate, type DocumentAuthorizationAction } from '@shared/lib/documentAuthorization';
 import { createAssetReadContext, isAssetActionAllowed } from '../lib/assetReadAuthorization';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
@@ -54,13 +54,16 @@ async function authorizedLinkedDocument(
   tenant: string,
   user: any,
   documentId: string,
+  action: DocumentAuthorizationAction = 'read',
 ): Promise<IDocument | null> {
   const document = await tenantScopedTable(trx, tenant, 'documents')
     .where({ document_id: documentId })
+    .modify((query) => { if (action !== 'read') query.forUpdate(); })
     .first() as IDocument | undefined;
   if (!document || !await hasPermission(user, 'document', 'read', trx)) return null;
 
-  const [authorizedDocument] = await authorizeAndRedactDocuments(trx, tenant, user, [document]);
+  if (action !== 'read' && !await hasPermission(user, 'document', action, trx)) return null;
+  const [authorizedDocument] = await authorizeAndRedactDocumentsForAction(trx, tenant, user, [document], action);
   return authorizedDocument ?? null;
 }
 
@@ -134,6 +137,7 @@ export const saveAssetNote = withAuth(async (
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const asset = await tenantScopedTable(trx, tenant, 'assets')
         .where({ asset_id: assetId })
+        .forUpdate()
         .select('asset_id', 'name', 'client_id', 'notes_document_id')
         .first();
       if (!asset) return assetActionErrorFrom(new Error('Asset not found'))!;
@@ -142,10 +146,7 @@ export const saveAssetNote = withAuth(async (
       }
 
       if (asset.notes_document_id) {
-        if (!await hasPermission(user, 'document', 'update', trx)) {
-          return denied('Permission denied: Cannot update asset note document');
-        }
-        const document = await authorizedLinkedDocument(trx, tenant, user, asset.notes_document_id);
+        const document = await authorizedLinkedDocument(trx, tenant, user, asset.notes_document_id, 'update');
         if (!document) return denied('Permission denied: Cannot update asset note document');
 
         const serialized = typeof blockData === 'string' ? blockData : JSON.stringify(blockData);
@@ -167,7 +168,8 @@ export const saveAssetNote = withAuth(async (
         return { document_id: document.document_id };
       }
 
-      if (!await hasPermission(user, 'document', 'create', trx)) {
+      if (!await hasPermission(user, 'document', 'create', trx)
+        || !await authorizeAssetNoteDocumentCreate(trx, tenant, user, asset.client_id)) {
         return denied('Permission denied: Cannot create asset note document');
       }
       const documentId = uuidv4();
@@ -215,6 +217,7 @@ export const deleteAssetNote = withAuth(async (
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const asset = await tenantScopedTable(trx, tenant, 'assets')
         .where({ asset_id: assetId })
+        .forUpdate()
         .select('asset_id', 'client_id', 'notes_document_id')
         .first();
       if (!asset) return assetActionErrorFrom(new Error('Asset not found'))!;
@@ -223,15 +226,10 @@ export const deleteAssetNote = withAuth(async (
       }
       if (!asset.notes_document_id) return;
 
-      const document = await authorizedLinkedDocument(trx, tenant, user, asset.notes_document_id);
+      const document = await authorizedLinkedDocument(
+        trx, tenant, user, asset.notes_document_id, deleteDocument ? 'delete' : 'update'
+      );
       if (!document) return denied('Permission denied: Cannot access asset note document');
-      if (deleteDocument) {
-        if (!await hasPermission(user, 'document', 'delete', trx)) {
-          return denied('Permission denied: Cannot delete asset note document');
-        }
-      } else if (!await hasPermission(user, 'document', 'update', trx)) {
-        return denied('Permission denied: Cannot unlink asset note document');
-      }
 
       await tenantScopedTable(trx, tenant, 'assets')
         .where({ asset_id: asset.asset_id })

@@ -12,6 +12,7 @@ import { SYSTEM_DATE_FORMAT } from "@alga-psa/core/i18n/countryDateFormat";
 import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { getClientPortalFeatureSettings } from '@alga-psa/client-portal/actions/client-portal-actions/clientPortalFeatureSettingsActions';
+import { getActiveClientPortalNotices } from '@alga-psa/client-portal/actions/client-portal-actions/clientPortalNoticeActions';
 
 const CLIENT_SIDEBAR_COOKIE = 'client_portal_sidebar_collapsed';
 
@@ -87,6 +88,11 @@ export default async function Layout({
   // The portal writes dates the way the CLIENT does, falling back to the tenant.
   const dateFormat = await getDateFormatPreference().catch(() => SYSTEM_DATE_FORMAT);
   const portalFeatureSettings = await getClientPortalFeatureSettings();
+  // Notices are decoration: a failed load must never take the portal layout down.
+  const notices = await getActiveClientPortalNotices().catch((error) => {
+    console.error('[client-portal-layout] Failed to load portal notices', error);
+    return [];
+  });
 
   return (
     <ClientPortalLayoutClient
@@ -98,6 +104,7 @@ export default async function Layout({
       dateFormat={dateFormat}
       initialLocale={locale}
       initialSidebarCollapsed={initialSidebarCollapsed}
+      notices={notices}
     >
       {children}
     </ClientPortalLayoutClient>

@@ -17,6 +17,7 @@ import type { ActionMessageError } from '@alga-psa/ui/lib/errorHandling';
 import {
   TICKET_ACTIVITY_ACTOR,
   TICKET_ACTIVITY_SOURCE,
+  recordBundleMembershipChanges,
 } from '@alga-psa/shared/lib/ticketActivity';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
 import {
@@ -24,6 +25,8 @@ import {
   revertBundlePropagationForChild,
   revertBundlePropagationsForMaster,
   attachChildrenToBundle,
+  bundleTicketsUnderRequestedMaster,
+  promoteBundleMaster,
   changeBundleSettings,
   getBundleMasterClosedContext,
   type BundleAfterCommitPublication,
@@ -168,6 +171,11 @@ function bundleAttachFailureToActionError(
         'The master cannot be reopened because no open ticket status is configured.',
         'features/tickets:errors.bundle.reopenUnavailable',
       );
+    case 'master_closed_state_mismatch':
+      return actionError(
+        'The existing bundle master and the ticket chosen as the new master must both be open or both be closed. Reopen or close one of them first.',
+        'features/tickets:errors.bundle.masterClosedStateMismatch',
+      );
   }
 }
 
@@ -218,7 +226,7 @@ export const findTicketByNumberAction = withAuth(async (user, { tenant }, input:
   const data = findTicketByNumberSchema.parse(input);
   const { knex: db } = await createTenantKnex();
 
-  return withTransaction(db, async (trx) => {
+  return await withTransaction(db, async (trx) => {
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }
@@ -277,7 +285,7 @@ export const bundleTicketsAction = withAuth(async (
       throw new Error('Permission denied: Cannot bundle tickets');
     }
 
-    const result = await attachChildrenToBundle(trx, tenant, {
+    const result = await bundleTicketsUnderRequestedMaster(trx, tenant, {
       masterTicketId: data.masterTicketId,
       childTicketIds: uniqueChildIds,
       mode: data.mode,
@@ -286,6 +294,7 @@ export const bundleTicketsAction = withAuth(async (
       source: TICKET_ACTIVITY_SOURCE.UI,
       occurredAt,
       mergedReason: `bundle:${data.mode}`,
+      actorUserId: user.user_id,
     });
     if (result.ok) {
       registerBundlePublications(trx, workflowCtx, result.value.publications);
@@ -308,7 +317,7 @@ export const bundleTicketsAction = withAuth(async (
   // loading state when the refreshed data arrives).
   revalidatePath('/msp/tickets');
 
-  return { masterTicketId: result.masterTicketId, childTicketIds: result.childTicketIds, mode: data.mode };
+  return { masterTicketId: result.masterTicketId, childTicketIds: result.childTicketIds, mode: result.mode ?? data.mode };
   } catch (error) {
     if (error instanceof BundleConcurrentModificationError) {
       return actionError(error.message, 'features/tickets:errors.bundle.concurrent');
@@ -408,7 +417,7 @@ export const getBundleMasterClosedContextAction = withAuth(async (
   const data = getBundleMasterClosedContextSchema.parse(input);
   const { knex: db } = await createTenantKnex();
 
-  return withTransaction(db, async (trx) => {
+  return await withTransaction(db, async (trx) => {
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }
@@ -458,79 +467,13 @@ export const promoteBundleMasterAction = withAuth(async (user, { tenant }, input
       throw new Error('Permission denied: Cannot modify ticket bundles');
     }
 
-    const oldMaster = await tenantScopedTable(trx, 'tickets', tenant)
-      .select('ticket_id', 'master_ticket_id')
-      .where({ ticket_id: data.oldMasterTicketId })
-      .first();
-    if (!oldMaster) throw new Error('Old master ticket not found');
-    if (oldMaster.master_ticket_id) throw new Error('Old master ticket is not a master');
-
-    const newMaster = await tenantScopedTable(trx, 'tickets', tenant)
-      .select('ticket_id', 'master_ticket_id')
-      .where({ ticket_id: data.newMasterTicketId })
-      .first();
-    if (!newMaster) throw new Error('New master ticket not found');
-    if (newMaster.master_ticket_id !== data.oldMasterTicketId) {
-      throw new Error('New master ticket must be a child of the current master');
-    }
-
-    const now = nowIso();
-
-    // Prevent nesting bundles: the promoted ticket cannot itself have children
-    const promotedMasterConflicts = await findBundleMasterIds(trx, tenant, [data.newMasterTicketId]);
-    if (promotedMasterConflicts.length > 0) {
-      throw new Error('Promoted ticket already has children of its own.');
-    }
-
-    // Move bundle settings to new master
-    const settings = await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
-      .where({ master_ticket_id: data.oldMasterTicketId })
-      .first();
-    if (settings) {
-      await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
-        .where({ master_ticket_id: data.oldMasterTicketId })
-        .delete();
-      await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
-        .insert({
-          ...settings,
-          master_ticket_id: data.newMasterTicketId,
-        })
-        .onConflict(['tenant', 'master_ticket_id'])
-        .merge({
-          mode: settings.mode,
-          reopen_on_child_reply: settings.reopen_on_child_reply,
-        });
-    }
-
-    // Re-point children to new master (including old master)
-    await tenantScopedTable(trx, 'tickets', tenant)
-      .where({ master_ticket_id: data.oldMasterTicketId })
-      .andWhereNot({ ticket_id: data.newMasterTicketId })
-      .update({
-        master_ticket_id: data.newMasterTicketId,
-        updated_by: user.user_id,
-        updated_at: now,
-      });
-
-    // New master becomes root
-    await tenantScopedTable(trx, 'tickets', tenant)
-      .where({ ticket_id: data.newMasterTicketId })
-      .update({
-        master_ticket_id: null,
-        updated_by: user.user_id,
-        updated_at: now,
-      });
-
-    // Old master becomes child
-    await tenantScopedTable(trx, 'tickets', tenant)
-      .where({ ticket_id: data.oldMasterTicketId })
-      .update({
-        master_ticket_id: data.newMasterTicketId,
-        updated_by: user.user_id,
-        updated_at: now,
-      });
-
-    return { oldMasterTicketId: data.oldMasterTicketId, newMasterTicketId: data.newMasterTicketId };
+    return promoteBundleMaster(trx, tenant, {
+      oldMasterTicketId: data.oldMasterTicketId,
+      newMasterTicketId: data.newMasterTicketId,
+      actorUserId: user.user_id,
+      actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+      source: TICKET_ACTIVITY_SOURCE.UI,
+    });
   });
 
   await publishWorkflowEvent({
@@ -632,13 +575,22 @@ export const removeChildFromBundleAction = withAuth(async (user, { tenant }, inp
 
     const masterTicketId = child.master_ticket_id;
 
+    const removedAt = nowIso();
     await tenantScopedTable(trx, 'tickets', tenant)
       .where({ ticket_id: data.childTicketId })
       .update({
         master_ticket_id: null,
         updated_by: user.user_id,
-        updated_at: nowIso(),
+        // Timeline: recordBundleMembershipChanges writes this ticket's entry at this exact stamp.
+        updated_at: removedAt,
       });
+    await recordBundleMembershipChanges(trx, {
+      tenant,
+      moves: [{ ticketId: data.childTicketId, fromMasterId: masterTicketId, toMasterId: null }],
+      actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+      source: TICKET_ACTIVITY_SOURCE.UI,
+      occurredAt: removedAt,
+    });
 
     // A detached child is no longer closed "by" this master: revert its active
     // propagation row so a later master reopen cannot reopen it.
@@ -695,7 +647,7 @@ export const getBundleMasterStatusAction = withAuth(async (
   const data = getBundleMasterStatusSchema.parse(input);
   const { knex: db } = await createTenantKnex();
 
-  return withTransaction(db, async (trx) => {
+  return await withTransaction(db, async (trx) => {
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }
@@ -729,7 +681,7 @@ export const searchEligibleChildTicketsAction = withAuth(async (user, { tenant }
   const data = searchEligibleChildTicketsSchema.parse(input);
   const { knex: db } = await createTenantKnex();
 
-  return withTransaction(db, async (trx) => {
+  return await withTransaction(db, async (trx) => {
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }
@@ -814,13 +766,22 @@ export const unbundleMasterTicketAction = withAuth(async (user, { tenant }, inpu
       .where({ master_ticket_id: data.masterTicketId });
     const childTicketIds = childTicketRows.map((r: any) => r.ticket_id);
 
+    const unbundledAt = nowIso();
     await tenantScopedTable(trx, 'tickets', tenant)
       .where({ master_ticket_id: data.masterTicketId })
       .update({
         master_ticket_id: null,
         updated_by: user.user_id,
-        updated_at: nowIso(),
+        // Timeline: recordBundleMembershipChanges writes this ticket's entry at this exact stamp.
+        updated_at: unbundledAt,
       });
+    await recordBundleMembershipChanges(trx, {
+      tenant,
+      moves: childTicketIds.map((childId: string) => ({ ticketId: childId, fromMasterId: data.masterTicketId, toMasterId: null })),
+      actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+      source: TICKET_ACTIVITY_SOURCE.UI,
+      occurredAt: unbundledAt,
+    });
 
     // Unbundling detaches every child: revert their active propagation rows so
     // a later reopen of this (now standalone) ticket cannot touch them.

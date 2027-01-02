@@ -33,7 +33,15 @@ export interface MatchedRefund {
 }
 
 type Correlation =
-  | { kind: 'legacy' | 'conflict' }
+  | { kind: 'conflict' }
+  /**
+   * A legacy refund command owns this refund. `claimedCommandId` marks evidence
+   * that arrived before the command recorded its remote identities: ownership
+   * is provisional until the command is acknowledged or rejected.
+   */
+  | { kind: 'legacy'; claimedCommandId?: string }
+  /** Nothing in Alga asked for this refund. */
+  | { kind: 'unmatched' }
   | { kind: 'awaiting_identity'; delegation: AlgapayInvoiceDelegationRow }
   | { kind: 'matched'; match: MatchedRefund };
 
@@ -66,6 +74,7 @@ export async function correlateAdjustmentRefund(
   const claims: RefundCommandClaim[] = [];
   const awaitingIdentity: RefundCommandClaim[] = [];
   let legacyClaim = false;
+  const unacknowledgedLegacy: AlgapayCommandOutboxRow[] = [];
   for (const command of commands) {
     const remoteMatch = command.payload.remote_transaction_id === evidence.transactionId ||
       command.payload.remote_allocation_id === evidence.allocationId ||
@@ -73,6 +82,15 @@ export async function correlateAdjustmentRefund(
     const attempt = await ledger.attempts().findOne({ connection_id: connectionId, command_id: command.command_id });
     if (!attempt) {
       legacyClaim ||= remoteMatch;
+      // Only a dispatched command that can still be acknowledged may have caused
+      // a refund whose identities it does not know yet.
+      if (!remoteMatch && !command.payload.remote_transaction_id && !command.payload.remote_refund_id &&
+        (command.status === 'in_flight' || (command.status === 'pending' && command.attempt_count > 0)) &&
+        command.payload.original_transaction_id === evidence.originalTransactionId &&
+        command.payload.payment_id === evidence.paymentId && command.payload.amount === evidence.amount &&
+        command.payload.currency === evidence.currency) {
+        unacknowledgedLegacy.push(command);
+      }
       continue;
     }
 
@@ -101,7 +119,8 @@ export async function correlateAdjustmentRefund(
       transaction_kind: 'payment', currency_code: evidence.currency,
     }).first();
     if (!settlement?.applied_at || !settlement.delegation_id || settlement.original_transaction_id ||
-      settlement.metadata?.status !== 'succeeded' || settlement.metadata?.payment_id !== evidence.paymentId) {
+      settlement.metadata?.status !== 'succeeded' || settlement.metadata?.payment_id !== evidence.paymentId ||
+      (evidence.requestId && settlement.metadata?.request_id && settlement.metadata.request_id !== evidence.requestId)) {
       return { kind: 'conflict' };
     }
 
@@ -110,7 +129,8 @@ export async function correlateAdjustmentRefund(
     }).first();
     if (!originalDelegation ||
       (delegation && delegation.delegation_id !== originalDelegation.delegation_id) ||
-      (evidence.requestId && originalDelegation.remote_request_id && evidence.requestId !== originalDelegation.remote_request_id) ||
+      (evidence.requestId && originalDelegation.remote_request_id && evidence.requestId !== originalDelegation.remote_request_id &&
+        !originalDelegation.coordination_state?.repayment_retired_request_ids?.includes(evidence.requestId)) ||
       (evidence.externalReference && evidence.externalReference !== originalDelegation.invoice_id &&
         evidence.externalReference !== originalDelegation.delegation_id &&
         evidence.externalReference !== externalReferenceResolver?.(originalDelegation))) {
@@ -138,8 +158,18 @@ export async function correlateAdjustmentRefund(
   }
 
   if (claims.length === 0) {
-    return awaitingIdentity.length && !legacyClaim
-      ? deferAgainstOriginalSettlement(awaitingIdentity) : { kind: 'legacy' };
+    if (awaitingIdentity.length && !legacyClaim) return deferAgainstOriginalSettlement(awaitingIdentity);
+    if (legacyClaim) return { kind: 'legacy' };
+    // One command causes at most one refund, so a second lookalike is external.
+    for (const { command_id } of unacknowledgedLegacy) {
+      const claimed = await pay.transactionIdentities()
+        .where({ connection_id: connectionId })
+        .whereNot('transaction_id', evidence.transactionId)
+        .whereRaw("metadata->>'legacy_refund_command_id' = ?", [command_id])
+        .first('transaction_id');
+      if (!claimed) return { kind: 'legacy', claimedCommandId: command_id };
+    }
+    return { kind: 'unmatched' };
   }
   if (claims.length !== 1 || legacyClaim) return { kind: 'conflict' };
 
@@ -158,7 +188,8 @@ export async function correlateAdjustmentRefund(
   // Command replay may see the same incomplete envelope after acknowledgment.
   // Keep it deferred until evidence supplies a request to validate.
   if (!evidence.requestId) return deferAgainstOriginalSettlement(claims);
-  if (!delegation || (delegation.remote_request_id && delegation.remote_request_id !== evidence.requestId)) {
+  if (!delegation || (delegation.remote_request_id && delegation.remote_request_id !== evidence.requestId &&
+    !delegation.coordination_state?.repayment_retired_request_ids?.includes(evidence.requestId))) {
     return { kind: 'conflict' };
   }
 
@@ -169,6 +200,11 @@ export async function correlateAdjustmentRefund(
     adjustment.source_transaction_id !== evidence.originalTransactionId ||
     adjustment.source_allocation_id === evidence.allocationId || Number(adjustment.cash_minor) !== evidence.amount ||
     adjustment.currency_code !== evidence.currency) return { kind: 'conflict' };
+
+  const source = await pay.transactionIdentities().where({
+    connection_id: connectionId, transaction_id: evidence.originalTransactionId,
+  }).first('metadata');
+  if (source?.metadata?.request_id && source.metadata.request_id !== evidence.requestId) return { kind: 'conflict' };
 
   const duplicateCommand = await pay.commandOutbox().where({
     connection_id: connectionId, operation: ALGAPAY_OPERATION_REFUND_CREATE,

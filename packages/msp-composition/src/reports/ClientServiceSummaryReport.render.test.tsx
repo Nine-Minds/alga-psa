@@ -165,6 +165,22 @@ describe('Client Service Summary (MSP) rendering', () => {
     expect(screen.getByText(/—.*Rolled over.*7/)).toBeTruthy();
   });
 
+  it('links actual and target timing values to their separate ticket samples', async () => {
+    const data = summary();
+    const hrefs = {
+      avgResponse: '/msp/tickets?reportWhere=actual-response',
+      avgResolution: '/msp/tickets?reportWhere=actual-resolution',
+      targetResponse: '/msp/tickets?reportWhere=target-response',
+      targetResolution: '/msp/tickets?reportWhere=target-resolution',
+    };
+    getClientServiceSummaryReport.mockResolvedValue({ ...data, sla: { ...data.sla, links: hrefs } });
+    render(<ClientServiceSummaryReport range={90} clientId="client-a" />);
+    expect((await screen.findByRole('link', { name: '18m' })).getAttribute('href')).toBe(hrefs.avgResponse);
+    expect(screen.getByRole('link', { name: '4h 35m' }).getAttribute('href')).toBe(hrefs.avgResolution);
+    expect(screen.getByRole('link', { name: '30m' }).getAttribute('href')).toBe(hrefs.targetResponse);
+    expect(screen.getByRole('link', { name: '8h' }).getAttribute('href')).toBe(hrefs.targetResolution);
+  });
+
   it('renders every section for a fixed client', async () => {
     getClientServiceSummaryReport.mockResolvedValue(summary());
 

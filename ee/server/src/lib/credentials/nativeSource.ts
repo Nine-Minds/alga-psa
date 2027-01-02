@@ -34,6 +34,7 @@ import {
 import {
   decryptCredentialValue,
   encryptCredentialValues,
+  ensureCredentialEncryptionAvailable,
   isCredentialEncryptionScheme,
   type CredentialEncryptionScheme,
 } from './encryption';
@@ -509,6 +510,7 @@ export class NativeCredentialSource implements CredentialSource {
       const reencryptPassword = input.password !== undefined;
       const reencryptOtp = input.otpSecret !== undefined;
       if (reencryptPassword || reencryptOtp) {
+        await ensureCredentialEncryptionAvailable();
         const nextOtpSecret = reencryptOtp
           ? input.otpSecret
             ? normalizeOtpSecret(input.otpSecret)

@@ -1,3 +1,4 @@
+import { onQuoteSent } from '@alga-psa/opportunities/lib/quoteLifecycleHooks';
 /**
  * Workflow Worker Entry Point
  *
@@ -13,6 +14,7 @@ dotenv.config();
 import {
   initializeWorkflowRuntimeV2,
   registerWorkflowDocumentPreviewGenerator,
+  registerWorkflowQuotePublication,
   registerWorkflowEmailProvider,
   registerWorkflowInAppNotificationEventPublisher,
 } from '@alga-psa/workflows/runtime/worker';
@@ -22,7 +24,7 @@ import { WorkflowRuntimeV2TemporalWorker } from './v2/WorkflowRuntimeV2TemporalW
 import logger from '@alga-psa/core/logger';
 import { registerFeatureFlagChecker } from '@alga-psa/core/features';
 import { featureFlags } from '@alga-psa/core/server';
-import { TenantEmailService, StaticTemplateProcessor, EmailProviderManager } from '@alga-psa/email';
+import { TenantEmailService, StaticTemplateProcessor, EmailProviderManager, warnOnceIfSystemEmailIntendedButMissing } from '@alga-psa/email';
 // LEVERAGE: friction tenancy-server-barrel — the '@alga-psa/tenancy/server' barrel mixes next/auth-dependent and pure code; import the auth-free subpath.
 import { buildTenantPortalUrl } from '@alga-psa/tenancy/lib/tenantPortalUrl';
 import { coManagedWorkflowTicketSeam } from '@alga-psa/shared/lib/coManagedDelivery';
@@ -86,6 +88,14 @@ async function startServices() {
 
     // Workflow actions resolve email integrations through a runtime registry.
     // The API server registers this during app bootstrap; the worker must do the same.
+    // Warn (once, warn-only, never blocks boot) if mail looks intended but its credential is
+    // missing. The worker otherwise reaches the system provider factory only on its first email.
+    try {
+      warnOnceIfSystemEmailIntendedButMissing();
+    } catch {
+      // never block boot
+    }
+    registerWorkflowQuotePublication(onQuoteSent);
     registerWorkflowEmailProvider({
       TenantEmailService: Object.assign(TenantEmailService, { resolveOutboundSenderForTenant: TenantEmailService.resolveOutboundSenderForTenant }) as any,
       StaticTemplateProcessor: StaticTemplateProcessor as any,

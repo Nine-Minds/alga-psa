@@ -1224,6 +1224,7 @@
       "conversation_reply_evidence_invalid": "Gespreksantwoord kon niet veilig worden gekoppeld",
       "conversation_reply_sender_unauthenticated": "Afzender van gespreksantwoord niet geauthenticeerd",
       "conversation_reply_identity_conflict": "Gespreksantwoord conflicteert met een al geaccepteerd bericht",
+      "conversation_reply_follow_up_unavailable": "Vervolgticket niet beschikbaar",
       "co_managed_token_refused": "Co-managed antwoordlink geweigerd",
       "co_managed_token_unserved": "Co-managed thread hier niet geaccepteerd",
       "co_managed_sender_unauthenticated": "Co-managed afzender niet geverifieerd"

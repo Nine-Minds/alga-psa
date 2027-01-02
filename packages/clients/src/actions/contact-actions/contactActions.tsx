@@ -59,6 +59,16 @@ import {
 import { CONTACT_EMAIL_IN_USE_MESSAGE_KEY } from '../../lib/contactActionErrorCodes';
 import { collectReportContactIds } from '../../lib/managerSubtree';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import {
+  EmailOwnershipError,
+  describeContactEmailConflict,
+  isEmailOwnershipError,
+  resolveContactEmailOwnership,
+} from '@alga-psa/shared/models/contactEmailOwnership';
+import {
+  isConflictClientVisible,
+  type ContactEmailConflictCaller,
+} from '../../lib/contactEmailConflict';
 import { attachContactLocations } from '../../lib/contactLocations';
 import {
   getContactLocationCount as readContactLocationCount,
@@ -185,7 +195,29 @@ async function contactEmailConflictMessageFrom(error: unknown): Promise<string |
   return null;
 }
 
-async function contactUpdateActionErrorFrom(error: unknown): Promise<ContactUpdateActionError | null> {
+/**
+ * The sentence for an email owned by another contact, only when this caller may read that contact and
+ * its client. Otherwise null, and the error falls through to the same branches it always did: an
+ * `EmailOwnershipError` carries main's generic text, so a caller who may not read the owner gets
+ * exactly what they got before, byte for byte.
+ */
+async function namedEmailOwnerMessage(
+  error: unknown,
+  caller: ContactEmailConflictCaller | undefined
+): Promise<string | null> {
+  if (!isEmailOwnershipError(error)) return null;
+  if (!(await isConflictClientVisible(caller, error.conflict))) return null;
+  const { t } = await getServerTranslation(undefined, 'msp/contacts');
+  return describeContactEmailConflict(error.conflict, true, t);
+}
+
+async function contactUpdateActionErrorFrom(
+  error: unknown,
+  caller?: ContactEmailConflictCaller
+): Promise<ContactUpdateActionError | null> {
+  const owned = await namedEmailOwnerMessage(error, caller);
+  if (owned) return actionError(owned);
+
   // Before the generic EMAIL_EXISTS handling: the create command's in-use refusal carries an English
   // message and no key, and names no one.
   if (isContactEmailInUseError(error)) {
@@ -275,7 +307,14 @@ async function contactActionResultErrorFrom(error: unknown, fallback: string): P
   return fallback;
 }
 
-async function prefixedContactActionErrorFrom(error: unknown, fallback: string): Promise<string> {
+async function prefixedContactActionErrorFrom(
+  error: unknown,
+  fallback: string,
+  caller?: ContactEmailConflictCaller
+): Promise<string> {
+  const owned = await namedEmailOwnerMessage(error, caller);
+  if (owned) return `EMAIL_EXISTS: ${owned}`;
+
   // Create and CSV import go through here, so the cross-client location refusal has to be named
   // on this path too — otherwise it reaches the caller as the generic "failed to create" fallback.
   if (isContactLocationClientMismatch(error)) {
@@ -642,6 +681,7 @@ export const addContact = withAuth(async (
       error: await prefixedContactActionErrorFrom(
         err,
         `SYSTEM_ERROR: ${await contactText('errors.contact.createFailed')}`,
+        { tenant, user },
       ),
     };
   }
@@ -739,15 +779,15 @@ export const updateContact = withAuth(async (
     await assertMspPermission(user, 'contact', 'update', `Permission denied: ${await contactText('errors.contact.permissions.updateContacts')}`, db);
 
     if (contactData.email) {
-      const existingContact = await withTransaction(db, async (trx: Knex.Transaction) => {
-        return await tenantScopedTable(trx, 'contacts', tenant)
-          .where({ email: contactData.email!.trim().toLowerCase() })
-          .whereNot({ contact_name_id: contactData.contact_name_id })
-          .first();
-      });
+      // Primary or additional address of ANOTHER contact. The message is main's own; the owner rides
+      // along so the catch below can name it for a caller who may read it.
+      const emailOwner = await withTransaction(db, async (trx: Knex.Transaction) =>
+        resolveContactEmailOwnership(tenant, contactData.email!, trx)
+      );
 
-      if (existingContact) {
-        throw await contactError('errors.contact.emailExists', 'EMAIL_EXISTS: ');
+      if (emailOwner && emailOwner.contactNameId !== contactData.contact_name_id) {
+        const generic = await contactError('errors.contact.emailExists', 'EMAIL_EXISTS: ');
+        throw new EmailOwnershipError(emailOwner, generic.message);
       }
     }
 
@@ -907,7 +947,7 @@ export const updateContact = withAuth(async (
   } catch (err) {
     console.error('Error updating contact:', err);
 
-    const expected = await contactUpdateActionErrorFrom(err);
+    const expected = await contactUpdateActionErrorFrom(err, { tenant, user });
     if (expected) return expected;
 
     throw err;
@@ -1372,6 +1412,11 @@ export const createClientContact = withAuth(async (
     return contact;
   } catch (error) {
     console.error('Error creating client contact:', error);
+    // An owned email is an expected answer, not a failure: return it so the caller can show who
+    // owns the address, when this caller may read that contact. A thrown message never reaches the
+    // screen (callers toast a fixed fallback), so a caller who may not read it gets main's throw below.
+    const owned = await namedEmailOwnerMessage(error, { tenant, user, ownClientId: clientId });
+    if (owned) return actionError(owned);
     if (error instanceof Error && error.message.startsWith('EMAIL_EXISTS:')) {
       throw await contactError('errors.contact.emailExists', 'EMAIL_EXISTS: ');
     }
@@ -1660,7 +1705,7 @@ export const getClientPortalVisibilityGroupsForContact = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const clientId = await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
 
       const groups = await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
@@ -1735,7 +1780,7 @@ export const getContactReportCount = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const clientId = await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
 
       const edges = await tenantScopedTable(trx, 'contacts', tenant)

@@ -31,10 +31,14 @@ export default defineConfig({
       // Subpath-only package whose bare specifier has no runtime entry; the
       // edition-neutral OSS entry is what the other package configs resolve.
       { find: /^@alga-psa\/product-extension-actions$/, replacement: path.resolve(__dirname, '../product-extension-actions/oss/entry.ts') },
-      // The clients context subpath's package exports point its "import"
-      // condition at a dist build this package's test runs do not produce;
-      // resolve it to source like the other aliased workspace packages.
+      // Mount the source components and context together instead of requiring a prebuilt Clients package.
+      { find: /^@alga-psa\/clients\/components\/clients\/ClientQuickView$/, replacement: path.resolve(__dirname, '../clients/src/components/clients/ClientQuickView.tsx') },
+      { find: /^@alga-psa\/clients\/components\/contacts\/ContactDetailsView$/, replacement: path.resolve(__dirname, '../clients/src/components/contacts/ContactDetailsView.tsx') },
       { find: /^@alga-psa\/clients\/context\/ClientCrossFeatureContext$/, replacement: path.resolve(__dirname, '../clients/src/context/ClientCrossFeatureContext.tsx') },
+      // Plain list-query bodies behind loadReferenceLists: subpaths the packages' exports maps do not list.
+      { find: /^@alga-psa\/reference-data\/lib\/(.*)$/, replacement: path.resolve(__dirname, '../reference-data/src/lib/$1') },
+      { find: /^@alga-psa\/tags\/lib\/(.*)$/, replacement: path.resolve(__dirname, '../tags/src/lib/$1') },
+      { find: /^@alga-psa\/projects\/lib\/(.*)$/, replacement: path.resolve(__dirname, '../projects/src/lib/$1') },
       // Server loaders import single clients action modules (never the /actions barrel, which lint
       // forbids); the exports map lists only a few, so resolve them to source as tsconfig paths do.
       { find: /^@alga-psa\/clients\/actions\/(.*)$/, replacement: path.resolve(__dirname, '../clients/src/actions/$1') },

@@ -18,6 +18,7 @@ import {
 } from '@alga-psa/projects/actions/projectTaskStatusActions';
 import { getProjectMetadata } from '@alga-psa/projects/actions/projectActions';
 import type { IProjectPhase, IProjectStatusMapping, IStatus } from '@alga-psa/types';
+import type { ProjectStatusChanges } from '../../../lib/projectStatusMutations';
 import { toast } from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -30,6 +31,7 @@ import {
   StatusColumnsEditor,
   type DeleteStatusColumnRequest,
 } from '../../status-columns';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface ProjectTaskStatusSettingsProps {
   projectId: string;
@@ -45,6 +47,7 @@ interface ProjectTaskStatusSettingsProps {
  */
 export interface ProjectTaskStatusSettingsHandle {
   hasPendingChanges: () => boolean;
+  getPendingChanges: () => ProjectStatusChanges | undefined;
   /** Writes the staged edits. Returns false when something failed (already toasted). */
   commitPendingChanges: () => Promise<boolean>;
 }
@@ -242,6 +245,7 @@ export const ProjectTaskStatusSettings = forwardRef<
         toast.error(getErrorMessage(result));
         return false;
       }
+      invalidateReferenceList('projectsWithPhases');
       return true;
     } catch (error) {
       console.error('Failed to reorder statuses:', error);
@@ -285,6 +289,7 @@ export const ProjectTaskStatusSettings = forwardRef<
         toast.error(getErrorMessage(result));
         return;
       }
+      invalidateReferenceList('projectsWithPhases');
       toast.success(t('settings.statuses.removed_success', 'Status removed successfully'));
       setDeleteRequest(null);
       await loadStatuses({ silent: true });
@@ -305,6 +310,7 @@ export const ProjectTaskStatusSettings = forwardRef<
         toast.error(getErrorMessage(result));
         return;
       }
+      invalidateReferenceList('projectsWithPhases');
       toast.success(t('settings.statuses.added_success', 'Status added successfully'));
       await loadStatuses({ silent: true });
     } catch (error) {
@@ -392,8 +398,15 @@ export const ProjectTaskStatusSettings = forwardRef<
 
   useImperativeHandle(ref, () => ({
     hasPendingChanges: () => hasPendingChanges,
+    getPendingChanges: () => hasPendingChanges ? {
+      phaseScopes: Object.entries(pendingScopeModes).map(([phaseId, mode]) => ({ phaseId, mode })),
+      orders: Object.entries(pendingOrders).map(([key, mappingIds]) => ({
+        phaseId: key === DEFAULT_SCOPE ? null : key,
+        mappingIds,
+      })),
+    } : undefined,
     commitPendingChanges,
-  }), [commitPendingChanges, hasPendingChanges]);
+  }), [commitPendingChanges, hasPendingChanges, pendingOrders, pendingScopeModes]);
 
   if (loading) {
     return <div className="p-4 text-sm text-gray-500">{t('common:status.loading')}</div>;

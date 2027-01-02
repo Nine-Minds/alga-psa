@@ -98,6 +98,7 @@ function SelfManagedActivitiesDataTableSection(props: ActivitiesDataTableSection
   // Explicit "View All"-style filters count as an override for this visit.
   const hasExplicitFilters = !!initialFilters.types && initialFilters.types.length > 0;
   const ownState = useActivityFilterState({
+    enabled: props.filterState === undefined,
     initialOverride: hasExplicitFilters ? initialFilters : undefined,
   });
   const filterState = props.filterState ?? ownState;
@@ -158,6 +159,7 @@ function formatActivityPrintDate(dateString?: string): string {
   const viewingOther = canViewOthers && targetUserId !== '';
 
   // Flat vs grouped mode (persisted per user)
+  // LEVERAGE: friction preference-lane — each useUserPreference runs two serial server actions (getCurrentUser, then getUserPreference) on the one serial server-action lane, so this page's preferences queue behind each other; useUserPreferencesBatch would collapse them.
   const { value: savedListViewMode, setValue: setListViewMode } = useUserPreference<ListViewMode>(
     'activitiesListViewMode',
     {
@@ -199,6 +201,7 @@ function formatActivityPrintDate(dateString?: string): string {
   } = useActivitiesCache();
 
   // Ungrouped collapse state (read here for print view, owned by UngroupedSection)
+  // LEVERAGE: friction preference-lane — each useUserPreference runs two serial server actions (getCurrentUser, then getUserPreference) on the one serial server-action lane, so this page's preferences queue behind each other; useUserPreferencesBatch would collapse them.
   const { value: ungroupedCollapsed } = useUserPreference<boolean>(
     'activitiesUngroupedCollapsed',
     { defaultValue: false, localStorageKey: 'activitiesUngroupedCollapsed' }

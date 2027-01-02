@@ -7,7 +7,8 @@ const PNG_URI = `data:image/png;base64,${PNG.toString('base64')}`;
 const mocks = vi.hoisted(() => ({
   getConnection: vi.fn(),
   getInvoiceForRendering: vi.fn(),
-  getInvoiceTemplates: vi.fn(),
+  getAllTemplates: vi.fn(),
+  mspGetInvoiceTemplates: vi.fn(),
   getResolvedInvoiceTemplateId: vi.fn(),
   download: vi.fn(),
   findById: vi.fn(),
@@ -66,7 +67,9 @@ vi.mock('./clientBillingPermissions', () => ({
 }));
 
 vi.mock('@alga-psa/billing/actions/invoiceJobActions', () => ({ scheduleInvoiceEmailAction: vi.fn() }));
-vi.mock('@alga-psa/billing/models/invoice', () => ({ default: {} }));
+vi.mock('@alga-psa/billing/models/invoice', () => ({
+  default: { getAllTemplates: (...a: any[]) => mocks.getAllTemplates(...a) },
+}));
 vi.mock('@alga-psa/billing/models/quote', () => ({ default: {} }));
 vi.mock('@alga-psa/billing/models/quoteActivity', () => ({ default: {} }));
 vi.mock('@alga-psa/billing/services', () => ({ recalculateQuoteFinancials: vi.fn(), getStoredInvoicePdf: vi.fn() }));
@@ -77,7 +80,7 @@ vi.mock('@alga-psa/billing/actions/invoiceQueries', () => ({
   getResolvedInvoiceTemplateId: (...a: any[]) => mocks.getResolvedInvoiceTemplateId(...a),
 }));
 vi.mock('@alga-psa/billing/actions/invoiceTemplates', () => ({
-  getInvoiceTemplates: (...a: any[]) => mocks.getInvoiceTemplates(...a),
+  getInvoiceTemplates: mocks.mspGetInvoiceTemplates,
 }));
 vi.mock('@alga-psa/billing/actions/invoiceModification', () => ({ finalizeInvoice: vi.fn(), unfinalizeInvoice: vi.fn() }));
 vi.mock('@alga-psa/jobs', () => ({ JobService: class {}, JobStatus: {} }));
@@ -120,7 +123,7 @@ describe('getClientInvoicePreview', () => {
       invoice_id: 'inv-1',
       tenantClient: { name: 'MSP', address: null, logoUrl: '/api/documents/view/aaaa1111-0000-4000-8000-000000000001?t=123' },
     });
-    mocks.getInvoiceTemplates.mockResolvedValue([templateWith('tpl-std', { isStandard: true }), templateWith('tpl-custom')]);
+    mocks.getAllTemplates.mockResolvedValue([templateWith('tpl-std', { isStandard: true }), templateWith('tpl-custom')]);
     mocks.getResolvedInvoiceTemplateId.mockResolvedValue(null);
   });
 
@@ -199,6 +202,8 @@ describe('getClientInvoicePreview', () => {
       const { getClientInvoicePreview } = await import('./client-billing');
       const result: any = await getClientInvoicePreview('inv-1');
       expect(result.template.template_id).toBe('tpl-custom');
+      expect(mocks.getAllTemplates).toHaveBeenCalledWith(expect.anything(), 'tenant-1');
+      expect(mocks.mspGetInvoiceTemplates).not.toHaveBeenCalled();
     });
 
     it('falls back to the first standard template, then the first template', async () => {
@@ -206,12 +211,12 @@ describe('getClientInvoicePreview', () => {
       const { getClientInvoicePreview } = await import('./client-billing');
       expect(((await getClientInvoicePreview('inv-1')) as any).template.template_id).toBe('tpl-std');
 
-      mocks.getInvoiceTemplates.mockResolvedValue([templateWith('tpl-a'), templateWith('tpl-b')]);
+      mocks.getAllTemplates.mockResolvedValue([templateWith('tpl-a'), templateWith('tpl-b')]);
       expect(((await getClientInvoicePreview('inv-1')) as any).template.template_id).toBe('tpl-a');
     });
 
     it('returns a null template when none exist', async () => {
-      mocks.getInvoiceTemplates.mockResolvedValue([]);
+      mocks.getAllTemplates.mockResolvedValue([]);
       const { getClientInvoicePreview } = await import('./client-billing');
       expect(((await getClientInvoicePreview('inv-1')) as any).template).toBeNull();
     });

@@ -14,8 +14,20 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@alga-psa/core/logger', () => ({ default: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => ({})),
-  tenantDb: vi.fn(() => ({ table: () => ({ where: () => ({ whereIn: () => ({ first: async () => undefined }), first: async () => undefined }) }) })),
-  algapayTables: () => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => mocks.delegation }) }) }),
+  tenantDb: vi.fn(() => ({
+    table: (name: string) => {
+      const query = {
+        where: () => query,
+        whereIn: () => query,
+        whereRaw: () => query,
+        select: () => query,
+        limit: () => query,
+        as: () => query,
+        first: async () => name === 'algapay_invoice_delegations as d' ? mocks.delegation : undefined,
+      };
+      return query;
+    },
+  })),
 }));
 vi.mock('@enterprise/lib/payments', () => ({
   AutopayService: { startInvoiceAutopay: mocks.startInvoiceAutopay, chargeInvoiceNow: mocks.chargeInvoiceNow },
