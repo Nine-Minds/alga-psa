@@ -246,9 +246,21 @@ export interface AlgapayDelegationCoordinationStateJson {
   /** Latest posted repayment requiring a fresh, manual collection request. */
   repayment_hold_adjustment_id?: string;
   repayment_outstanding_minor?: number;
+  /**
+   * Retired remote payment-request IDs replaced by a newer manual request.
+   * Intentionally reused by both repayment release and external-refund resume
+   * so settlement, retired-request withdrawal, and autopay guards share one field.
+   */
   repayment_retired_request_ids?: string[];
+  /**
+   * Revision of the latest manual replacement request (repayment release or
+   * external-refund resume). Intentionally reused so autopay suppression and
+   * per-request paid-amount checks apply identically to both replacement flows.
+   */
   repayment_manual_request_revision?: number;
   repayment_release_command_id?: string;
+  /** Command ID of the latest external-refund resume command that activated or adopted the request. */
+  external_refund_resume_command_id?: string;
   /** Canonical request evidence, tied to the hold and remote revision. */
   repayment_remote_status?: {
     adjustment_id: string;
