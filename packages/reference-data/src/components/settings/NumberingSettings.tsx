@@ -164,9 +164,9 @@ const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettings
   const previewNumber = `${prefix}${expandedDate}${paddedNumber}`;
 
   const InfoTooltip: React.FC<{ text: string }> = ({ text }) => (
-    <div className="group relative inline-block ml-1">
+    <div className="group relative inline-block ml-toolbar">
       <Info className="h-4 w-4 text-gray-400 cursor-help" />
-      <div className="hidden group-hover:block absolute z-10 w-64 p-2 mt-1 text-sm text-white bg-gray-900 rounded-lg shadow-lg -left-28">
+      <div className="hidden group-hover:block absolute z-10 w-64 p-inset mt-fact text-sm text-white bg-gray-900 rounded-lg shadow-lg -left-28">
         {text}
       </div>
     </div>
@@ -201,7 +201,7 @@ const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettings
             <Button
               id={`edit-${entityId}-settings-button`}
               variant="ghost"
-              className="w-control p-0"
+              size="icon"
               onClick={() => setIsEditing(true)}
             >
               <Edit2 className="h-4 w-4" />
@@ -294,7 +294,7 @@ const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettings
           </Label>
           <p className="text-xs text-gray-500 mt-help">{t('numbering.fields.nextPreview.help')}</p>
         </div>
-        <div className="inline-block px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg">
+        <div className="inline-block p-tile bg-gray-50 border border-gray-200 rounded-lg">
           <span className="text-lg font-identifier">{previewNumber}</span>
         </div>
       </div>

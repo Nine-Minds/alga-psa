@@ -138,6 +138,8 @@ export interface AlgaPaySyncEngineDeps {
     accessToken?: string,
     options?: { writerGeneration?: number; retry?: AlgaPayRetryConfig },
   ) => AlgaPayClient;
+  /** Local recovery for held initial publications, before remote dispatch. */
+  recoverInvoiceCredit?: (tenant: string, now: Date) => Promise<void>;
   outboxPolicy?: Partial<AlgaPayOutboxRetryPolicy>;
   pollerOptions?: Partial<AlgaPayEventPollerOptions>;
   snapshotOptions?: Partial<AlgaPaySnapshotRepairOptions>;
@@ -264,6 +266,7 @@ export async function enqueueAlgaPayCommandInTx(
     idempotencyKey: input.idempotencyKey.trim(),
     payload: input.payload,
     nextAttemptAt: input.nextAttemptAt,
+    initialStatus: input.initialStatus,
   });
 }
 
@@ -753,6 +756,7 @@ export class AlgaPaySyncEngine {
   }> {
     let capturedContext: AlgaPayCommandHandlerContext | null = null;
     try {
+      const collectionEnabled = await this.deps.isCollectionEnabled?.(tenant);
       const runWithContext = async (client: AlgaPayClient, route: ResolvedAlgaPayRoute) => {
         const ctx: AlgaPayCommandHandlerContext = {
           tenant,
@@ -764,6 +768,7 @@ export class AlgaPaySyncEngine {
           referenceConfig: this.deps.config,
           clock: this.clock,
           externalReferenceResolver: this.deps.externalReferenceResolver,
+          collectionEnabled,
         };
         capturedContext = ctx;
         return handler.execute(ctx);
@@ -1171,7 +1176,12 @@ export class AlgaPaySyncEngine {
     discrepancy?: AlgaPaySnapshotDiscrepancyInput,
   ): Promise<void> {
     await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
-      await tx.updateCommand(tenant, connectionId, commandId, patch);
+      const command = await tx.updateCommand(tenant, connectionId, commandId, patch);
+      if (patch.status === 'failed' || patch.status === 'cancelled') {
+        await this.registry.getCommandHandler(command.operation)?.onAbandoned?.(
+          { tenant, connectionId, command, tx, clock: () => this.clock() },
+        );
+      }
       if (delegationId && delegationPatch && Object.keys(delegationPatch).length > 0) {
         await tx.updateDelegationReconciliation(tenant, connectionId, delegationId, delegationPatch);
       }
@@ -2098,6 +2108,7 @@ export class AlgaPaySyncEngine {
       outboxLimit?: number;
     } = {},
   ): Promise<AlgaPayTenantSyncResult> {
+    await this.deps.recoverInvoiceCredit?.(tenant, this.clock());
     const connections = await this.deps.store.listConnections(tenant);
     const eligible = connections.filter(
       (c) =>

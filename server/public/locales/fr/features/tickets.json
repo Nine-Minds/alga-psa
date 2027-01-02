@@ -285,6 +285,7 @@
     "matchMode": "Correspondance",
     "excludingLabel": "Hors {{label}}",
     "droppedFromLink": "Certains filtres de ce lien ne sont pas valides et ont été ignorés.",
+    "invalidReportLink": "Ce lien de rapport est invalide. Ouvrez le rapport pour obtenir un nouveau lien.",
     "clearFilters": "Effacer les filtres",
     "location": "Site",
     "requesterLocation": "Site du demandeur"
@@ -725,6 +726,19 @@
     "uploadFile": "Téléverser un fichier"
   },
   "dashboard": {
+    "stats": {
+      "title": "Statistiques des tickets",
+      "open": "Ouverts",
+      "unassigned": "Non attribués",
+      "slaAtRisk": "SLA à risque",
+      "slaBreached": "SLA dépassé",
+      "awaitingCustomer": "En attente du client",
+      "clear": "Effacer le filtre « {{filter}} »",
+      "loading": "Chargement des compteurs de tickets…",
+      "unavailable": "Les compteurs de tickets sont indisponibles dans cette vue.",
+      "reports": "Rapports",
+      "reportFilter": "Filtre du rapport actif"
+    },
     "title": "Tableau de bord des tickets",
     "addTicket": "Nouveau ticket",
     "shareTooltip": "Imprimer, importer et exporter",
@@ -3917,6 +3931,15 @@
       "aiAuthor": "IA",
       "unknownAuthor": "Utilisateur inconnu",
       "filesMissing": "Non enregistré : {{names}}. Demandez à l’expéditeur de l’envoyer à nouveau.",
+      "filesRefused": {
+        "title": "Fichiers non acceptés :",
+        "tooLarge": "{{name}} : le fichier est trop volumineux.",
+        "tooMany": "{{name}} : la réponse contenait trop de fichiers.",
+        "type": "{{name}} : ce type de fichier n’est pas autorisé.",
+        "security": "{{name}} : n’a pas pu être conservé pour des raisons de sécurité.",
+        "invalid": "{{name}} : le nom ou le type du fichier n’est pas valide."
+      },
+      "unnamedFile": "Fichier sans nom",
       "reply": "Répondre",
       "replyingTo": "Réponse à {{name}}",
       "replyParentUnavailable": "Réponse à un message qui n'est plus disponible.",

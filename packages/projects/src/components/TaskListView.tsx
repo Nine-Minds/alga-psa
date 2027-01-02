@@ -43,6 +43,7 @@ import { ExternalLinkChips } from '@alga-psa/ui/components/externalLinks';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTaskSelection } from './TaskSelectionContext';
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
 
@@ -820,14 +821,14 @@ export default function TaskListView({
     }
 
     return (
-      <div className="text-xs space-y-2 min-w-[220px]">
+      <div className="text-xs space-y-head min-w-[220px]">
         {deps.predecessors.length > 0 && (
           <div>
             <div className="font-medium text-gray-300 mb-label">{t('taskDependencies.dependsOn', 'Depends on:')}</div>
             {deps.predecessors.map((d, i) => {
               const info = getDependencyTypeInfo(d.dependency_type);
               return (
-                <div key={i} className="flex items-center gap-1.5 ml-2">
+                <div key={i} className="flex items-center gap-toolbar ml-toolbar">
                   <span className={info.color}>{info.icon}</span>
                   <span>{d.predecessor_task?.task_name || t('taskDependencies.unknownTask', 'Unknown task')}</span>
                   <span className="text-gray-400">({info.label})</span>
@@ -842,7 +843,7 @@ export default function TaskListView({
             {deps.successors.map((d, i) => {
               const info = getDependencyTypeInfo(d.dependency_type);
               return (
-                <div key={i} className="flex items-center gap-1.5 ml-2">
+                <div key={i} className="flex items-center gap-toolbar ml-toolbar">
                   <span className={info.color}>{info.icon}</span>
                   <span>{d.successor_task?.task_name || t('taskDependencies.unknownTask', 'Unknown task')}</span>
                   <span className="text-gray-400">({info.label})</span>
@@ -1239,7 +1240,7 @@ export default function TaskListView({
   return (
     <div
       ref={containerRef}
-      className="project-task-list-density relative isolate flex flex-col bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-xl card-elevated overflow-hidden min-h-[400px] grow basis-0"
+      className="project-task-list-density relative isolate flex flex-col bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-xl card-elevated overflow-hidden min-h-96 grow basis-0"
       style={{ ['--tl-font' as string]: `${densityFontPx}px`, ['--tl-cell-pad' as string]: densityCellPadding }}
     >
       {/*
@@ -1295,7 +1296,7 @@ export default function TaskListView({
         showAll={showAllColumns}
         onShowAllChange={setShowAllColumns}
         // As high as the header cells, and opaque: the headers scroll under it.
-        className="h-[35px] bg-[rgb(var(--color-card))] bg-[image:linear-gradient(rgb(var(--color-border-50)/0.55),rgb(var(--color-border-50)/0.55))]"
+        className="h-control bg-[rgb(var(--color-card))] bg-[image:linear-gradient(rgb(var(--color-border-50)/0.55),rgb(var(--color-border-50)/0.55))]"
       />
       {/* Horizontal-scroll wrapper keeps the sticky header and body columns
           aligned, and lets the table scroll sideways when all columns show. */}
@@ -1318,10 +1319,10 @@ export default function TaskListView({
                     return (
                       <th
                         key={col.key}
-                        className={`group relative px-3 py-list-row text-[12px] font-medium text-[rgb(var(--color-text-500))] whitespace-nowrap ${alignClass} ${index === 0 ? 'pl-4' : ''} ${labelBesideToggle ? 'pr-14' : ''} ${isLastColumn ? '' : 'border-r border-[rgb(var(--color-border-100)/0.82)]'}`}
+                        className={`group relative px-cell-x py-list-row text-[12px] font-medium text-[rgb(var(--color-text-500))] whitespace-nowrap ${alignClass} ${isLastColumn ? '' : 'border-r border-[rgb(var(--color-border-100)/0.82)]'}`}
                       >
                         {besideToggle ? (
-                          <OverflowTooltipSpan className={labelBesideToggle ? 'block truncate' : 'sr-only'} text={label}>{label}</OverflowTooltipSpan>
+                          <OverflowTooltipSpan className={labelBesideToggle ? 'block max-w-[calc(100%-2.75rem)] truncate' : 'sr-only'} text={label}>{label}</OverflowTooltipSpan>
                         ) : label}
                         {col.resizable && !isLastColumn && (
                           <div
@@ -1379,8 +1380,8 @@ export default function TaskListView({
                     onClick={() => togglePhase(phaseGroup.phase.phase_id)}
                   >
                     <td className="py-list-row" colSpan={visibleColumnCount}>
-                      <div className="flex items-start gap-toolbar px-3">
-                        <div className="pt-1 text-[rgb(var(--color-text-400))]">
+                      <div className="flex items-start gap-toolbar px-inset-x">
+                        <div className="pt-fact text-[rgb(var(--color-text-400))]">
                           {isPhaseExpanded ? (
                             <ChevronDown className="h-5 w-5" />
                           ) : (
@@ -1392,15 +1393,15 @@ export default function TaskListView({
                             <div>
                               <div className="flex items-center gap-toolbar">
                                 <h4 className="font-semibold text-[rgb(var(--color-text-900))]">{phaseGroup.phase.phase_name}</h4>
-                                <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium">
+                                <Badge className="chip-primary border-transparent">
                                   {phaseGroup.totalTasks} {t(phaseGroup.totalTasks === 1 ? 'task' : 'tasks.title', phaseGroup.totalTasks === 1 ? 'task' : 'Tasks')}
-                                </span>
+                                </Badge>
                                 {phaseBillingBadges?.[phaseGroup.phase.phase_id] && (
                                   <Tooltip content={money(
                                     phaseBillingBadges[phaseGroup.phase.phase_id].amountCents,
                                     phaseBillingBadges[phaseGroup.phase.phase_id].currency ?? undefined,
                                   )}>
-                                    <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold ${phaseBadgeClasses(phaseBillingBadges[phaseGroup.phase.phase_id].status)}`}>{symbol()}</span>
+                                    <Badge size="sm" className={`border-transparent ${phaseBadgeClasses(phaseBillingBadges[phaseGroup.phase.phase_id].status)}`}>{symbol()}</Badge>
                                   </Tooltip>
                                 )}
                                 {phaseGroup.phase.completed_at && (
@@ -1414,7 +1415,7 @@ export default function TaskListView({
                                     id={`phase-complete-nudge-list-${phaseGroup.phase.phase_id}`}
                                     onClick={(e) => { e.stopPropagation(); onMarkPhaseComplete?.(phaseGroup.phase); }}
                                     disabled={!canCompletePhase}
-                                    className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 hover:bg-amber-100 disabled:cursor-default dark:bg-amber-500/10 dark:text-amber-300"
+                                    className="inline-flex items-center gap-toolbar rounded-full bg-amber-50 px-inset-x py-title text-[11px] font-semibold text-amber-700 hover:bg-amber-100 disabled:cursor-default dark:bg-amber-500/10 dark:text-amber-300"
                                   >
                                     <CheckCircle2 className="h-3 w-3" />
                                     {t('phases.allTasksClosedNudge', 'All tasks done — mark complete?')}
@@ -1431,13 +1432,13 @@ export default function TaskListView({
                               {(phaseGroup.phase.start_date || phaseGroup.phase.end_date) && (
                                 <div className="flex items-center gap-block mt-fact text-sm text-[rgb(var(--color-text-500))]">
                                   {phaseGroup.phase.start_date && (
-                                    <span className="flex items-center gap-1">
+                                    <span className="flex items-center gap-toolbar">
                                       <Calendar className="w-3.5 h-3.5" />
                                       {t('startDate', 'Start date')}: {format(new Date(phaseGroup.phase.start_date), 'PP')}
                                     </span>
                                   )}
                                   {phaseGroup.phase.end_date && (
-                                    <span className="flex items-center gap-1">
+                                    <span className="flex items-center gap-toolbar">
                                       <Calendar className="w-3.5 h-3.5" />
                                       {t('endDate', 'End date')}: {format(new Date(phaseGroup.phase.end_date), 'PP')}
                                     </span>
@@ -1467,7 +1468,7 @@ export default function TaskListView({
                                   size="sm"
                                   onClick={(e) => { e.stopPropagation(); onReopenPhase?.(phaseGroup.phase); }}
                                 >
-                                  <RotateCcw className="h-4 w-4 mr-1" />
+                                  <RotateCcw className="h-4 w-4" />
                                   {t('phases.reopen', 'Reopen')}
                                 </Button>
                               ) : (
@@ -1477,7 +1478,7 @@ export default function TaskListView({
                                   size="sm"
                                   onClick={(e) => { e.stopPropagation(); onMarkPhaseComplete?.(phaseGroup.phase); }}
                                 >
-                                  <CheckCircle2 className="h-4 w-4 mr-1" />
+                                  <CheckCircle2 className="h-4 w-4" />
                                   {t('phases.markComplete', 'Mark complete')}
                                 </Button>
                               ))}
@@ -1542,8 +1543,8 @@ export default function TaskListView({
                               }
                             }}
                           >
-                            <td className="py-1.5" colSpan={visibleColumnCount}>
-                              <div className="flex items-center gap-toolbar pl-8">
+                            <td className="px-cell-x py-list-row" colSpan={visibleColumnCount}>
+                              <div className="flex items-center gap-toolbar pl-indent">
                                 {isStatusExpanded ? (
                                   <ChevronDown className="h-3.5 w-3.5 text-[rgb(var(--color-text-400))]" />
                                 ) : (
@@ -1561,8 +1562,8 @@ export default function TaskListView({
                                     />
                                   </div>
                                 )}
-                                <span
-                                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium"
+                                <Badge
+                                  className="border-transparent"
                                   style={{
                                     backgroundColor: statusGroup.status.color ? `${statusGroup.status.color}20` : '#6B728020',
                                     color: statusGroup.status.color || '#6B7280',
@@ -1574,7 +1575,7 @@ export default function TaskListView({
                                     style={{ backgroundColor: statusGroup.status.color || '#6B7280' }}
                                   />
                                   {statusGroup.status.custom_name || statusGroup.status.name}
-                                </span>
+                                </Badge>
                                 <span className="text-xs text-[rgb(var(--color-text-500))]">
                                   ({statusGroup.tasks.length})
                                 </span>
@@ -1599,7 +1600,7 @@ export default function TaskListView({
                                 {showDropIndicator && (
                                   <tr className="h-0">
                                     <td colSpan={visibleColumnCount} className="p-0">
-                                      <div className="h-0.5 bg-primary-500 mx-2" />
+                                      <div className="h-0.5 bg-primary-500 mx-toolbar" />
                                     </td>
                                   </tr>
                                 )}
@@ -1621,8 +1622,8 @@ export default function TaskListView({
                                   switch (col.key) {
                                     case 'drag':
                                       return (
-                                        <td key="drag" className={`py-list-row px-3 align-middle ${tdBorder}`}>
-                                          <div className="flex items-center gap-1">
+                                        <td key="drag" className={`py-list-row px-cell-x align-middle ${tdBorder}`}>
+                                          <div className="flex items-center gap-toolbar">
                                             <div onClick={(e) => e.stopPropagation()}>
                                               <Checkbox
                                                 id={`select-task-${task.task_id}`}
@@ -1667,7 +1668,7 @@ export default function TaskListView({
                                                       return newSet;
                                                     });
                                                   }}
-                                                  className="text-xs text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium mt-0.5"
+                                                  className="text-xs text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium mt-title"
                                                 >
                                                   {expandedTitles.has(task.task_id)
                                                     ? t('projectDetail.seeLess', 'See less')
@@ -1686,7 +1687,7 @@ export default function TaskListView({
                                               </div>
                                             )}
                                             {descText && (
-                                              <div className="mt-0.5">
+                                              <div className="mt-title">
                                                 <p
                                                   className={`text-xs text-[rgb(var(--color-text-500))] ${!expandedDescriptions.has(task.task_id) ? 'line-clamp-1' : ''}`}
                                                   title={!expandedDescriptions.has(task.task_id) ? descText : undefined}
@@ -1708,7 +1709,7 @@ export default function TaskListView({
                                                         return newSet;
                                                       });
                                                     }}
-                                                    className="text-xs text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium mt-0.5"
+                                                    className="text-xs text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium mt-title"
                                                   >
                                                     {expandedDescriptions.has(task.task_id)
                                                       ? t('projectDetail.seeLess', 'See less')
@@ -1727,7 +1728,7 @@ export default function TaskListView({
                                       if (onTaskUpdate) {
                                         const phaseStatusOptions = phaseGroup.statusGroups.map(sg => sg.status);
                                         return (
-                                          <td key="status" className={`py-list-row px-3 align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
+                                          <td key="status" className={`py-list-row px-cell-x align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
                                             <TaskStatusSelect
                                               value={task.project_status_mapping_id}
                                               statuses={phaseStatusOptions}
@@ -1737,9 +1738,9 @@ export default function TaskListView({
                                         );
                                       }
                                       return (
-                                        <td key="status" className={`py-list-row px-3 align-middle ${tdBorder}`}>
-                                          <span
-                                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium max-w-full"
+                                        <td key="status" className={`py-list-row px-cell-x align-middle ${tdBorder}`}>
+                                          <Badge
+                                            className="max-w-full border-transparent"
                                             style={{
                                               backgroundColor: `${statusColor}20`,
                                               color: statusColor,
@@ -1748,7 +1749,7 @@ export default function TaskListView({
                                           >
                                             <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: statusColor }} />
                                             <span className="truncate">{status.custom_name || status.name}</span>
-                                          </span>
+                                          </Badge>
                                         </td>
                                       );
                                     }
@@ -1761,7 +1762,7 @@ export default function TaskListView({
                                           color: p.color,
                                         }));
                                         return (
-                                          <td key="priority" className={`py-list-row px-3 align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
+                                          <td key="priority" className={`py-list-row px-cell-x align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
                                             <PrioritySelect
                                               value={task.priority_id ?? null}
                                               options={priorityOptions}
@@ -1772,9 +1773,9 @@ export default function TaskListView({
                                         );
                                       }
                                       return (
-                                        <td key="priority" className={`py-list-row px-3 align-middle ${tdBorder}`}>
+                                        <td key="priority" className={`py-list-row px-cell-x align-middle ${tdBorder}`}>
                                           {taskPriority ? (
-                                            <div className="flex items-center gap-1.5">
+                                            <div className="flex items-center gap-toolbar">
                                               <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: taskPriority.color || '#6B7280' }} />
                                               <span className="text-[13px] text-[rgb(var(--color-text-700))] truncate">{taskPriority.priority_name}</span>
                                             </div>
@@ -1789,7 +1790,7 @@ export default function TaskListView({
                                       const TaskTypeIcon = taskTypeIcons[task.task_type_key] || ClipboardList;
                                       if (onTaskUpdate && !statusOnlyUpdate && taskTypes.length > 0) {
                                         return (
-                                          <td key="task_type" className={`py-list-row px-3 align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
+                                          <td key="task_type" className={`py-list-row px-cell-x align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
                                             <TaskTypeSelector
                                               value={task.task_type_key}
                                               taskTypes={taskTypes}
@@ -1799,8 +1800,8 @@ export default function TaskListView({
                                         );
                                       }
                                       return (
-                                        <td key="task_type" className={`py-list-row px-3 align-middle ${tdBorder}`}>
-                                          <div className="flex items-center gap-1.5">
+                                        <td key="task_type" className={`py-list-row px-cell-x align-middle ${tdBorder}`}>
+                                          <div className="flex items-center gap-toolbar">
                                             <TaskTypeIcon className="h-3.5 w-3.5 shrink-0" style={{ color: taskType?.color || '#6B7280' }} />
                                             <span className="text-[13px] text-[rgb(var(--color-text-700))] truncate">{taskTypeLabel(taskType, task.task_type_key)}</span>
                                           </div>
@@ -1809,8 +1810,8 @@ export default function TaskListView({
                                     }
                                     case 'assignee':
                                       return (
-                                        <td key="assignee" className={`py-list-row px-3 align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
-                                          <div className="flex items-center gap-1.5">
+                                        <td key="assignee" className={`py-list-row px-cell-x align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
+                                          <div className="flex items-center gap-toolbar">
                                             {onAssigneeChange ? (
                                               <UserAndTeamPicker
                                                 value={task.assigned_to || ''}
@@ -1894,15 +1895,15 @@ export default function TaskListView({
                                                   </div>
                                                 }
                                               >
-                                                <span
-                                                  className="text-xs font-medium cursor-help px-1.5 py-0.5 rounded"
+                                                <Badge
+                                                  className="cursor-help border-transparent"
                                                   style={{
                                                     color: 'rgb(var(--color-primary-500))',
                                                     backgroundColor: 'rgb(var(--color-primary-50))'
                                                   }}
                                                 >
                                                   +{additionalCount}
-                                                </span>
+                                                </Badge>
                                               </Tooltip>
                                             )}
                                           </div>
@@ -1911,7 +1912,7 @@ export default function TaskListView({
                                     case 'start_date':
                                       if (onTaskUpdate && !statusOnlyUpdate) {
                                         return (
-                                          <td key="start_date" className={`py-list-row px-3 align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
+                                          <td key="start_date" className={`py-list-row px-cell-x align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
                                             <DatePicker
                                               value={task.start_date ? new Date(task.start_date) : undefined}
                                               onChange={(date) => onTaskUpdate(task.task_id, { start_date: date ?? null })}
@@ -1923,7 +1924,7 @@ export default function TaskListView({
                                         );
                                       }
                                       return (
-                                        <td key="start_date" className={`py-list-row px-3 align-middle ${tdBorder}`}>
+                                        <td key="start_date" className={`py-list-row px-cell-x align-middle ${tdBorder}`}>
                                           {task.start_date && (
                                             <span className="text-[13px] text-[rgb(var(--color-text-700))]">
                                               {format(new Date(task.start_date), 'MMM d, yyyy')}
@@ -1934,7 +1935,7 @@ export default function TaskListView({
                                     case 'due_date':
                                       if (onTaskUpdate && !statusOnlyUpdate) {
                                         return (
-                                          <td key="due_date" className={`py-list-row px-3 align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
+                                          <td key="due_date" className={`py-list-row px-cell-x align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
                                             <DatePicker
                                               value={task.due_date ? new Date(task.due_date) : undefined}
                                               onChange={(date) => onTaskUpdate(task.task_id, { due_date: date ?? null })}
@@ -1945,7 +1946,7 @@ export default function TaskListView({
                                         );
                                       }
                                       return (
-                                        <td key="due_date" className={`py-list-row px-3 align-middle ${tdBorder}`}>
+                                        <td key="due_date" className={`py-list-row px-cell-x align-middle ${tdBorder}`}>
                                           {task.due_date && (
                                             <span className="text-[13px] text-[rgb(var(--color-text-700))]">
                                               {format(new Date(task.due_date), 'MMM d, yyyy')}
@@ -1955,7 +1956,7 @@ export default function TaskListView({
                                       );
                                     case 'tags':
                                       return (
-                                        <td key="tags" className={`py-list-row px-3 align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
+                                        <td key="tags" className={`py-list-row px-cell-x align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
                                           {onTaskTagsChange ? (
                                             <TagManager
                                               id={`task-tags-list-${task.task_id}`}
@@ -1976,7 +1977,7 @@ export default function TaskListView({
                                       );
                                     case 'est_hours':
                                       return (
-                                        <td key="est_hours" className={`py-list-row px-3 align-middle ${tdBorder}`}>
+                                        <td key="est_hours" className={`py-list-row px-cell-x align-middle ${tdBorder}`}>
                                           {onTaskUpdate && !statusOnlyUpdate ? (
                                             <InlineHoursEdit
                                               minutes={task.estimated_hours}
@@ -1991,7 +1992,7 @@ export default function TaskListView({
                                       );
                                     case 'actual_hours':
                                       return (
-                                        <td key="actual_hours" className={`py-list-row px-3 align-middle ${tdBorder}`}>
+                                        <td key="actual_hours" className={`py-list-row px-cell-x align-middle ${tdBorder}`}>
                                           <span className="text-[13px] text-[rgb(var(--color-text-700))]">
                                             {task.actual_hours != null ? (task.actual_hours / 60).toFixed(1) : '-'}
                                           </span>
@@ -1999,7 +2000,7 @@ export default function TaskListView({
                                       );
                                     case 'checklist':
                                       return (
-                                        <td key="checklist" className={`py-list-row px-3 align-middle ${tdBorder}`}>
+                                        <td key="checklist" className={`py-list-row px-cell-x align-middle ${tdBorder}`}>
                                           {checklist && checklist.total > 0 && (
                                             <Tooltip
                                               content={
@@ -2007,7 +2008,7 @@ export default function TaskListView({
                                                   <div className="text-xs space-y-fact max-w-xs">
                                                     <div className="font-medium text-gray-300 mb-label">{t('projectDetail.checklistItems', 'Checklist items:')}</div>
                                                     {checklist.items.map((item, i) => (
-                                                      <div key={i} className="flex items-center gap-1.5">
+                                                      <div key={i} className="flex items-center gap-toolbar">
                                                         {item.completed ? (
                                                           <CheckSquare className="h-3 w-3 text-green-400" />
                                                         ) : (
@@ -2025,7 +2026,7 @@ export default function TaskListView({
                                                 )
                                               }
                                             >
-                                              <div className="flex items-center gap-1 text-[rgb(var(--color-text-600))] cursor-help">
+                                              <div className="flex items-center gap-toolbar text-[rgb(var(--color-text-600))] cursor-help">
                                                 <CheckSquare className="h-3.5 w-3.5" />
                                                 <span className="text-xs">
                                                   {checklist.completed}/{checklist.total}
@@ -2037,7 +2038,7 @@ export default function TaskListView({
                                       );
                                     case 'deps':
                                       return (
-                                        <td key="deps" className={`py-list-row px-3 align-middle ${tdBorder}`}>
+                                        <td key="deps" className={`py-list-row px-cell-x align-middle ${tdBorder}`}>
                                           {(() => {
                                             const deps = taskDependencies[task.task_id];
                                             const hasDependencies = deps && (deps.predecessors.length > 0 || deps.successors.length > 0);
@@ -2045,7 +2046,7 @@ export default function TaskListView({
                                             if (!hasDependencies || !dependencyTooltipContent) return null;
                                             return (
                                               <Tooltip content={dependencyTooltipContent}>
-                                                <div className="flex items-center gap-1 cursor-help">
+                                                <div className="flex items-center gap-toolbar cursor-help">
                                                   {getDependencyIcon(task.task_id)}
                                                   <span className="text-xs text-[rgb(var(--color-text-500))]">
                                                     {(deps?.predecessors.length || 0) + (deps?.successors.length || 0)}
@@ -2058,9 +2059,9 @@ export default function TaskListView({
                                       );
                                     case 'attachments':
                                       return (
-                                        <td key="attachments" className={`py-list-row px-3 align-middle ${tdBorder}`}>
+                                        <td key="attachments" className={`py-list-row px-cell-x align-middle ${tdBorder}`}>
                                           {docCount > 0 && (
-                                            <div className="flex items-center gap-1 text-[rgb(var(--color-text-600))]">
+                                            <div className="flex items-center gap-toolbar text-[rgb(var(--color-text-600))]">
                                               <Paperclip className="h-3.5 w-3.5" />
                                               <span className="text-xs">{docCount}</span>
                                             </div>
@@ -2087,7 +2088,7 @@ export default function TaskListView({
                             >
                               <td colSpan={visibleColumnCount} className="h-2">
                                 {isDropTarget && dropIndicatorIndex === -1 && (
-                                  <div className="h-0.5 bg-primary-400 ml-10" />
+                                  <div className="h-0.5 bg-primary-400 ml-indent" />
                                 )}
                               </td>
                             </tr>

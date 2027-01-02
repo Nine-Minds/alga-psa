@@ -678,7 +678,9 @@
       "protectedEndDate": "La fecha de fin debe ser el {{boundary}} o posterior para incluir el historial protegido.",
       "protectedCadenceOwner": "Esta línea de contrato ya se ha facturado o bloqueado, por lo que no se puede cambiar el calendario según el que se factura. Su frecuencia de facturación todavía se puede confirmar como el ciclo de facturación con el que se factura.",
       "cannotEditWithInvoices": "No se puede editar la línea de contrato: este contrato tiene facturas asociadas. Las líneas de contrato no se pueden editar una vez que se han generado facturas.",
-      "reloadLatest": "Cargar la última versión"
+      "reloadLatest": "Cargar la última versión",
+      "ignoredRatesChanged": "Los precios de servicios ignorados cambiaron desde que se mostraron. No se cambió nada. Revíselos e inténtelo de nuevo.",
+      "failedToClearIgnoredRates": "No se pudieron borrar los precios de servicios ignorados"
     },
     "loading": {
       "contractLines": "Cargando líneas de contrato",
@@ -708,6 +710,11 @@
       "rateTaxAllocation": "Tarifa (para asignación de impuestos)",
       "shareOfLineFee": "Parte de la tarifa de la línea",
       "title": "Servicios ({{count}})",
+      "configurationRepairNeedsReview": "Vuelva a cargar la línea del contrato. Si sigue apareciendo un tipo incompatible, quite el servicio, guarde la línea y vuelva a añadir el servicio con el tipo de facturación y las tarifas correctos. Si no puede editar la línea, póngase en contacto con soporte.",
+      "configurationRepaired": "Se ha reparado la configuración del servicio",
+      "unsupportedConfiguration": "Configuración de facturación incompatible ({{type}})",
+      "missingConfigurationType": "falta el tipo",
+      "repairConfiguration": "Reparar configuración del servicio",
       "typeLabel": "Servicio {{type}}",
       "unitOfMeasure": "Unidad de medida",
       "unitPlaceholder": "unidad",
@@ -805,6 +812,12 @@
     "inactive": "Inactiva",
     "marketplaceBinding": {
       "openPanel": "Vinculación de mercado, reglas de precios y vista previa de impacto"
+    },
+    "ignoredRates": {
+      "notice": "La facturación ignora estos precios personalizados de los servicios del paquete. Borrarlos no cambia la factura. Mientras no se borren, esta línea no se puede renovar ni copiar.",
+      "clear": "Borrar precios ignorados",
+      "resetIntro": "Tras el restablecimiento, la facturación ignora estos precios personalizados de los servicios del paquete. Borrarlos no cambia la factura.",
+      "alsoClear": "Borrar también estos precios"
     }
   },
   "contractLineEdit": {
@@ -2647,6 +2660,7 @@
       "title": "No se puede ejecutar la simulación",
       "baselineTitle": "No se puede simular el contrato actual, así que no hay nada con lo que comparar",
       "unsupportedLineType": "La línea de contrato \"{{lineName}}\" tiene el tipo de línea \"{{lineType}}\", que el simulador no puede calcular. Cambie la línea a Fija, Por horas o De uso y vuelva a simular.",
+      "hourlyPricingBlocked": "{{detail}}",
       "unsupportedServiceConfiguration": "\"{{serviceName}}\" en la línea de contrato \"{{lineName}}\" tiene el tipo de configuración \"{{configurationType}}\", que el simulador no puede calcular. Configure el servicio como Fijo, Por horas, De uso o Bolsa y vuelva a simular.",
       "serviceNotInCatalog": "La línea de contrato \"{{lineName}}\" usa un servicio que ya no está en el catálogo de servicios ({{serviceId}}). Quítelo de la línea o restaure el servicio y vuelva a simular.",
       "poolMissing": "\"{{serviceName}}\" en la línea de contrato \"{{lineName}}\" está configurado como bolsa, pero no tiene un fondo de horas incluidas. Añada las horas incluidas del fondo en la línea de contrato y vuelva a simular.",

@@ -113,7 +113,7 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
         <SettingsList>
           <ListFilterToolbar controller={list} end={(
             <Button id="xcitium-refresh-devices" variant="outline" disabled={loading || importing} onClick={() => void load()}>
-              <RefreshCw className="h-4 w-4 mr-toolbar" />{label('refresh', 'Refresh list')}</Button>
+              <RefreshCw className="h-4 w-4" />{label('refresh', 'Refresh list')}</Button>
           )} />
           <div className="flex flex-wrap items-center gap-toolbar text-sm">
             <Button id="xcitium-select-filtered" size="sm" variant="outline" disabled={!canImport || !list.rows.some(selectable)} onClick={() => {
@@ -148,7 +148,7 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
               await onImported();
             } catch { setError(label('importFailed', 'Could not complete the import or refresh the result. Refresh the list before retrying.')); }
             finally { setImporting(false); }
-          }}><Download className="h-4 w-4 mr-toolbar" />{importing ? label('importing', 'Importing…') : label('importSelected', 'Import selected ({{count}})', { count: selected.size })}</Button>
+          }}><Download className="h-4 w-4" />{importing ? label('importing', 'Importing…') : label('importSelected', 'Import selected ({{count}})', { count: selected.size })}</Button>
         </DialogFooter>
       </div>
     </DialogContent>

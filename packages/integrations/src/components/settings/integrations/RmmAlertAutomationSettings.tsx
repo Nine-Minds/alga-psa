@@ -2,7 +2,7 @@
 
 import React from "react";
 import type { PredicateGroup } from '@alga-psa/predicates';
-import { normalizeRmmAlertConditions } from '@alga-psa/shared/rmm/alerts/contracts';
+import { normalizeRmmAlertConditions, type RmmAlertPatternIssue } from '@alga-psa/shared/rmm/alerts/contracts';
 import RmmAlertPredicateEditor from './RmmAlertPredicateEditor';
 import { RMM_ALERT_PREDICATE_FIELDS } from './rmmAlertPredicateFields';
 import { formatPredicateSummary } from './predicateSummary';
@@ -74,6 +74,7 @@ interface RmmAlertRuleRow {
   priority_order: number;
   conditions: RuleConditions;
   actions: RuleActions;
+  patternIssue?: RmmAlertPatternIssue;
 }
 
 interface RmmMaintenanceWindowRow {
@@ -455,7 +456,7 @@ function RuleEditorDialog({
   const canSave = f.name.trim().length > 0 && !saving;
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button
         id="rule-editor-cancel"
         type="button"
@@ -473,12 +474,12 @@ function RuleEditorDialog({
       >
         {saving ? (
           <>
-            <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+            <RefreshCw className="h-4 w-4 animate-spin" />
             {t("common:actions.saving")}
           </>
         ) : (
           <>
-            <Save className="mr-2 h-4 w-4" />
+            <Save className="h-4 w-4" />
             {t("integrations.rmm.alertAutomation.actions.saveRule")}
           </>
         )}
@@ -546,7 +547,7 @@ function RuleEditorDialog({
             {t("integrations.rmm.alertAutomation.rules.matchConditions")}
           </div>
           {isCatchAll && (
-            <div className="text-xs text-muted-foreground bg-muted/40 rounded p-2">
+            <div className="text-xs text-muted-foreground bg-muted/40 rounded p-inset">
               {t("integrations.rmm.alertAutomation.rules.catchAllHelp")}
             </div>
           )}
@@ -578,7 +579,7 @@ function RuleEditorDialog({
           </div>
 
           {f.createTicket && (
-            <div className="space-y-field pl-2 border-l-2 border-border/40">
+            <div className="space-y-field pl-inset-x border-l-2 border-border/40">
               <div className="space-y-label">
                 <Label htmlFor="rule-board">
                   {t("integrations.rmm.alertAutomation.rules.board")}
@@ -703,11 +704,11 @@ function RuleEditorDialog({
               </div>
 
               {formOptions?.users?.length ? (
-                <div className="space-y-1">
+                <div className="space-y-fact">
                   <Label>
                     {t("integrations.rmm.alertAutomation.rules.notifyUsers")}
                   </Label>
-                  <div className="max-h-28 overflow-y-auto space-y-fact rounded border p-2">
+                  <div className="max-h-28 overflow-y-auto space-y-fact rounded border p-inset">
                     {formOptions.users.map((u) => (
                       <Checkbox
                         key={u.user_id}
@@ -743,7 +744,7 @@ function RuleEditorDialog({
           </div>
 
           {f.autoResolveTicket && (
-            <div className="space-y-label pl-2 border-l-2 border-border/40">
+            <div className="space-y-label pl-inset-x border-l-2 border-border/40">
               <Label htmlFor="rule-resolve-status">
                 {t("integrations.rmm.alertAutomation.rules.resolveStatus")}
               </Label>
@@ -850,7 +851,7 @@ function WindowEditorDialog({
       : f.days.length > 0 && Boolean(f.startTime && f.endTime));
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button
         id="window-editor-cancel"
         type="button"
@@ -868,12 +869,12 @@ function WindowEditorDialog({
       >
         {saving ? (
           <>
-            <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+            <RefreshCw className="h-4 w-4 animate-spin" />
             {t("common:actions.saving")}
           </>
         ) : (
           <>
-            <Save className="mr-2 h-4 w-4" />
+            <Save className="h-4 w-4" />
             {t("integrations.rmm.alertAutomation.actions.saveWindow")}
           </>
         )}
@@ -1501,7 +1502,7 @@ export function RmmAlertAutomationSettings({
   // ── render ────────────────────────────────────────────────────────────────
   if (loading) {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+      <div className="flex items-center gap-toolbar text-sm text-muted-foreground">
         <RefreshCw className="h-4 w-4 animate-spin" />
         {t("integrations.rmm.alertAutomation.loading")}
       </div>
@@ -1526,20 +1527,19 @@ export function RmmAlertAutomationSettings({
             {t("integrations.rmm.alertAutomation.rules.empty")}
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-board-card">
             {rules.map((rule, idx) => (
               <div
                 key={rule.rule_id}
-                className="flex flex-col sm:flex-row sm:items-center gap-3 rounded border p-3"
+                className="flex flex-col sm:flex-row sm:items-center gap-block rounded border p-inset"
               >
                 {/* Reorder */}
-                <div className="flex flex-col gap-0.5">
+                <div className="flex flex-col gap-title">
                   <Button
                     id={`rule-move-up-${rule.rule_id}`}
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="h-6 w-6 p-0"
+                    size="icon-xs"
                     onClick={() => handleMoveRule(rule.rule_id, "up")}
                     disabled={idx === 0 || loading}
                     aria-label={t(
@@ -1552,8 +1552,7 @@ export function RmmAlertAutomationSettings({
                     id={`rule-move-down-${rule.rule_id}`}
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="h-6 w-6 p-0"
+                    size="icon-xs"
                     onClick={() => handleMoveRule(rule.rule_id, "down")}
                     disabled={idx === rules.length - 1 || loading}
                     aria-label={t(
@@ -1574,7 +1573,18 @@ export function RmmAlertAutomationSettings({
                       {rule.description}
                     </div>
                   )}
-                  <div className="flex flex-wrap gap-1 mt-1">
+                  <div className="flex flex-wrap gap-toolbar mt-fact">
+                    {rule.patternIssue && (
+                      <Badge
+                        id={`rule-pattern-issue-${rule.rule_id}`}
+                        variant="warning"
+                        className="text-xs"
+                      >
+                        {t(
+                          `integrations.rmm.alertAutomation.rules.patternSkipped.${rule.patternIssue}`,
+                        )}
+                      </Badge>
+                    )}
                     {ruleSummaryChips(rule, t).map((chip) => (
                       <Badge
                         key={chip}
@@ -1588,7 +1598,7 @@ export function RmmAlertAutomationSettings({
                 </div>
 
                 {/* Active toggle */}
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-toolbar shrink-0">
                   <Switch
                     id={`rule-active-${rule.rule_id}`}
                     checked={rule.is_active}
@@ -1600,12 +1610,12 @@ export function RmmAlertAutomationSettings({
                 </div>
 
                 {/* Actions */}
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-toolbar shrink-0">
                   <Button
                     id={`rule-edit-${rule.rule_id}`}
                     type="button"
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     onClick={() => openEditRule(rule)}
                     disabled={!formOptions}
                     aria-label={t(
@@ -1615,7 +1625,7 @@ export function RmmAlertAutomationSettings({
                     <Pencil className="h-4 w-4" />
                   </Button>
                   {deleteConfirmRuleId === rule.rule_id ? (
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-toolbar">
                       <Button
                         id={`rule-delete-confirm-${rule.rule_id}`}
                         type="button"
@@ -1648,7 +1658,7 @@ export function RmmAlertAutomationSettings({
                       id={`rule-delete-${rule.rule_id}`}
                       type="button"
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => setDeleteConfirmRuleId(rule.rule_id)}
                       aria-label={t(
                         "integrations.rmm.alertAutomation.actions.deleteRule",
@@ -1685,11 +1695,11 @@ export function RmmAlertAutomationSettings({
             {t("integrations.rmm.alertAutomation.windows.empty")}
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-board-card">
             {windows.map((w) => (
               <div
                 key={w.window_id}
-                className="flex flex-col sm:flex-row sm:items-center gap-3 rounded border p-3"
+                className="flex flex-col sm:flex-row sm:items-center gap-block rounded border p-inset"
               >
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium truncate">{w.name}</div>
@@ -1699,7 +1709,7 @@ export function RmmAlertAutomationSettings({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-toolbar shrink-0">
                   <Switch
                     id={`window-active-${w.window_id}`}
                     checked={w.is_active}
@@ -1710,12 +1720,12 @@ export function RmmAlertAutomationSettings({
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-toolbar shrink-0">
                   <Button
                     id={`window-edit-${w.window_id}`}
                     type="button"
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     onClick={() => openEditWindow(w)}
                     aria-label={t(
                       "integrations.rmm.alertAutomation.actions.editWindow",
@@ -1724,7 +1734,7 @@ export function RmmAlertAutomationSettings({
                     <Pencil className="h-4 w-4" />
                   </Button>
                   {deleteConfirmWindowId === w.window_id ? (
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-toolbar">
                       <Button
                         id={`window-delete-confirm-${w.window_id}`}
                         type="button"
@@ -1757,7 +1767,7 @@ export function RmmAlertAutomationSettings({
                       id={`window-delete-${w.window_id}`}
                       type="button"
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => setDeleteConfirmWindowId(w.window_id)}
                       aria-label={t(
                         "integrations.rmm.alertAutomation.actions.deleteWindow",
@@ -1836,12 +1846,12 @@ export function RmmAlertAutomationSettings({
           >
             {savingPolling ? (
               <>
-                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                <RefreshCw className="h-4 w-4 animate-spin" />
                 {t("common:actions.saving")}
               </>
             ) : (
               <>
-                <Save className="mr-2 h-4 w-4" />
+                <Save className="h-4 w-4" />
                 {t("integrations.rmm.alertAutomation.actions.savePolling")}
               </>
             )}

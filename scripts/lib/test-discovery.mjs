@@ -49,7 +49,7 @@ export function isIntegrationTest(file) {
 }
 
 export function isNodeToolingTest(file) {
-  return /^(scripts\/tests|tools\/i18n\/tests|tools\/workflow-harness\/tests|tools\/microsoft-graph|tools\/mutation|e2e-tests\/harness|test-harness\/graph-emulator|eslint-plugin-custom-rules)\//.test(file)
+  return /^(scripts\/tests|tools\/i18n\/tests|tools\/workflow-harness\/tests|tools\/ui-sweep\/tests|tools\/microsoft-graph|tools\/mutation|e2e-tests\/harness|test-harness\/graph-emulator|eslint-plugin-custom-rules)\//.test(file)
     && /\.(test|spec)\.[cm]?js$/.test(file);
 }
 
@@ -93,6 +93,7 @@ export function isAdditionalWorkspaceTest(file, lane) {
     ].includes(file)) return true;
     if (file === 'ee/temporal-workflows/src/db/__tests__/product-upgrade-role-grants.contract.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/__tests__/temporal-worker-shared-tenant-secrets.helm.test.ts') return true;
+    if (file === 'ee/temporal-workflows/src/__tests__/workflow-worker-email.helm.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/__tests__/temporal-worker-direct-database.helm.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/__tests__/worker-queue-ownership.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/__tests__/worker-health.test.ts') return true;

@@ -499,25 +499,6 @@
         "tryAnother": "Probar con otro correo electrónico"
       }
     },
-    "register": {
-      "emailLabel": "Dirección de correo electrónico",
-      "checkingEmail": "Comprobando el correo electrónico...",
-      "existingContactsOnly": "El registro solo está disponible para contactos existentes. Póngase en contacto con su administrador.",
-      "contactVerified": "Contacto verificado. Cree su contraseña.",
-      "passwordPlaceholder": "Cree una contraseña",
-      "passwordMustContain": "La contraseña debe contener:",
-      "completeRequiredFields": "Complete los campos obligatorios:",
-      "creatingAccount": "Creando cuenta...",
-      "createAccount": "Crear cuenta",
-      "failed": "Error en el registro",
-      "unexpectedError": "Se produjo un error inesperado durante el registro.",
-      "missing": {
-        "email": "Correo electrónico",
-        "validEmail": "Dirección de correo electrónico válida",
-        "verifiedContact": "Correo electrónico de contacto verificado",
-        "validPassword": "Contraseña válida"
-      }
-    },
     "ssoNoMatchTitle": "No se pudo iniciar sesión con SSO",
     "ssoNoMatch": {
       "no_matching_user": "Ninguna cuenta del portal del cliente coincide con {{providerEmail}}. Inicie sesión con su contraseña o póngase en contacto con su proveedor de servicios.",
@@ -1456,7 +1437,8 @@
       "jobNotFound": "Trabajo no encontrado",
       "quoteInvalidState": "La cotización no está en un estado válido para esta acción",
       "rejectionCommentRequired": "Se requiere un comentario de rechazo",
-      "emailSendFailed": "No se pudo iniciar el envío del correo electrónico"
+      "emailSendFailed": "No se pudo iniciar el envío del correo electrónico",
+      "creditRequestInvalid": "La solicitud no es válida."
     },
     "tickets": {
       "notFoundOrDenied": "Ticket no encontrado o acceso denegado",
@@ -1639,6 +1621,17 @@
       "completedInPeriod": "Completado en el período",
       "periodUsageNote": "El consumo corresponde al período seleccionado. Los cupos se basan en la configuración actual del contrato; las horas restantes se calculan al final del período.",
       "completionHistoryNote": "Los proyectos completados se cuentan según los cambios de estado registrados. Los proyectos antiguos sin historial se excluyen del recuento."
+    }
+  },
+  "notices": {
+    "dismiss": "Descartar aviso",
+    "showMore": "+{{remaining}} más",
+    "showFewer": "Mostrar menos",
+    "defaultLinkLabel": "Más información",
+    "severity": {
+      "info": "Información",
+      "warning": "Advertencia",
+      "critical": "Crítico"
     }
   }
 }

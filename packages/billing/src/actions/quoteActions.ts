@@ -1,6 +1,7 @@
 'use server';
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Quote lifecycle spans opportunities/documents in server action context */
 
+import { rereadProviderInvoice } from '../lib/tax-provider/calculateAfterCommit';
 import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 import { isMspPrincipalUserType } from '@alga-psa/types';
@@ -12,7 +13,7 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { TenantEmailService } from '@alga-psa/email';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import type { TemplateAst, IQuote, IQuoteItem, IQuoteListItem, PaginatedResult, QuoteConversionPreview, QuoteViewModel } from '@alga-psa/types';
+import type { TemplateAst, IInvoice, IQuote, IQuoteItem, IQuoteListItem, PaginatedResult, QuoteConversionPreview, QuoteViewModel } from '@alga-psa/types';
 import Quote, { type QuoteListOptions } from '../models/quote';
 import QuoteActivity from '../models/quoteActivity';
 import QuoteItem, { type QuoteItemCreateOptions } from '../models/quoteItem';
@@ -34,6 +35,7 @@ import { replaceLiveQuoteAccessLink, revoke as revokeQuoteAccessLinks } from '..
 import { createQuoteItemSchema, createQuoteSchema, createQuoteSchemaInputFields, updateQuoteItemSchema, updateQuoteSchema } from '../schemas/quoteSchemas';
 import { buildQuoteConversionPreview, convertQuoteToDraftContract, convertQuoteToDraftContractAndInvoice, convertQuoteToDraftInvoice, convertQuoteToDraftSalesOrder, createPDFGenerationService } from '../services';
 import { loadQuoteExternalSource } from '../services/orderedQuoteImport/mappingRepository';
+import { hasCatalogCostAccess } from '@alga-psa/authorization/catalogCostAccess';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { createQuoteActionAuthorizer, type QuoteAction } from '@alga-psa/authorization/quoteActionAuthorization';
@@ -438,9 +440,35 @@ function applyQuoteRedactions<T extends object>(value: T, redactedFields: readon
     .project(value as Record<string, unknown>, QUOTE_RECORD_SOURCE) ?? {}) as T;
 }
 
+// Acquisition cost is withheld by its own rule, separate from `decision.redactedFields`:
+// conversion and the stored PDF stay available to users who only lack the catalog grant.
+// Every response that carries a quote or its lines goes through these helpers.
+const isQuoteCostField = (field: string): boolean => field === 'cost' || field === 'cost_currency';
+
+function canViewQuoteCost(conn: Knex | Knex.Transaction, user: BillingAuthUser): Promise<boolean> {
+  return hasCatalogCostAccess(user, () => hasPermission(user as any, 'service', 'update', conn));
+}
+
+function omitQuoteItemCost<T extends object>(item: T): T {
+  const { cost: _cost, cost_currency: _currency, ...rest } = item as T & Partial<IQuoteItem>;
+  return rest as T;
+}
+
+function omitQuoteCosts<T extends Partial<IQuote>>(quote: T): T {
+  if (!quote.quote_items) return quote;
+  return { ...quote, quote_items: quote.quote_items.map(omitQuoteItemCost) };
+}
+
+async function projectQuoteCosts<T extends Partial<IQuote>>(
+  conn: Knex | Knex.Transaction, user: BillingAuthUser, quote: T,
+): Promise<T> {
+  if (!quote.quote_items || await canViewQuoteCost(conn, user)) return quote;
+  return omitQuoteCosts(quote);
+}
+
 async function projectActionQuote<T extends IQuote>(conn: Knex, tenant: string, user: BillingAuthUser, quote: T): Promise<T> {
   const { decision } = await authorizeQuoteReadDecision(conn, tenant, user, quote);
-  return decision.allowed ? applyQuoteRedactions(quote, decision.redactedFields) : {} as T;
+  return decision.allowed ? projectQuoteCosts(conn, user, applyQuoteRedactions(quote, decision.redactedFields)) : {} as T;
 }
 
 async function projectActionItems(
@@ -452,10 +480,11 @@ async function projectActionItems(
   if (!decision.allowed) return [];
   const policy = createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE);
   if (!policy.project(quote, QUOTE_RECORD_SOURCE)) return [];
-  return items.flatMap((item) => {
+  const lines = items.flatMap((item) => {
     const line = policy.project(item, QUOTE_LINE_RECORD_SOURCE);
     return line ? [line as IQuoteItem] : [];
   });
+  return await canViewQuoteCost(conn, user) ? lines : lines.map(omitQuoteItemCost);
 }
 
 const QUOTE_DATE_FIELDS = [
@@ -1042,8 +1071,9 @@ export const getQuote = withAuth(async (
 
   quote.external_source = await loadQuoteExternalSource(knex, tenant, quote.quote_id);
 
-  return createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE)
+  const projected = createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE)
     .project(quote, QUOTE_RECORD_SOURCE) as IQuote | null;
+  return projected && projectQuoteCosts(knex, user as BillingAuthUser, projected);
 });
 
 /**
@@ -1380,6 +1410,9 @@ export const saveQuoteWithItems = withAuth(async (
     throw new Error('Permission denied: Cannot update quote');
   }
   const policy = createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE);
+  const costReadable = await canViewQuoteCost(trx, user as BillingAuthUser);
+  const lineReadable = (field: string) =>
+    (costReadable || !isQuoteCostField(field)) && policy.readable(field, QUOTE_LINE_RECORD_SOURCE);
   // Filtered before parsing: a stand-in such as an empty title would not validate.
   const header = normalizeQuoteDates(updateQuoteSchema.parse(
     withoutUnreadableFields(input.quote, (field) => policy.readable(field, QUOTE_RECORD_SOURCE)),
@@ -1402,7 +1435,7 @@ export const saveQuoteWithItems = withAuth(async (
   }
   // The editor omits a hidden price or cost. One that arrives anyway (typed over,
   // or an old page's stand-in) is refused rather than dropped without a word.
-  const hiddenPriceFields = QUOTE_LINE_PRICE_FIELDS.filter((field) => !policy.readable(field, QUOTE_LINE_RECORD_SOURCE));
+  const hiddenPriceFields = QUOTE_LINE_PRICE_FIELDS.filter((field) => !lineReadable(field));
   if (input.items.some((item) => item.quote_item_id && hiddenPriceFields.some((field) => item[field] !== undefined))) {
     throw new Error(HIDDEN_PRICE_REFUSALS.storedValue.message);
   }
@@ -1456,7 +1489,7 @@ export const saveQuoteWithItems = withAuth(async (
     };
 
     if (storedId) {
-      const visible = withoutUnreadableFields(payload, (field) => policy.readable(field, QUOTE_LINE_RECORD_SOURCE));
+      const visible = withoutUnreadableFields(payload, lineReadable);
       await QuoteItem.update(trx, tenant, storedId, { ...updateQuoteItemSchema.parse(visible), updated_by: actor });
       savedIds[index] = storedId;
     } else {
@@ -1504,6 +1537,8 @@ export async function copyQuoteItemsToQuote(
     createdBy?: string | null;
     /** A line without a picture takes its product's current one, unless "No image" was chosen. */
     fromTemplate?: boolean;
+    /** Keep the source's cost on catalog lines instead of the catalog's current one. */
+    keepStoredCosts?: boolean;
   } = {}
 ): Promise<void> {
   const baseItems = sourceItems.filter((item) => !item.is_discount);
@@ -1536,11 +1571,13 @@ export async function copyQuoteItemsToQuote(
       is_taxable: sourceItem.is_taxable ?? true,
       tax_region: sourceItem.tax_region ?? null,
       tax_rate: sourceItem.tax_rate ?? null,
-      cost: sourceItem.cost ?? null,
-      cost_currency: sourceItem.cost_currency ?? null,
       location_id: sourceItem.location_id ?? null,
       created_by: options.createdBy,
     }, {
+      // A line whose catalog entry is gone has only its stored cost to keep.
+      ...(!sourceItem.service_id || options.keepStoredCosts
+        ? { costSnapshot: { cost: sourceItem.cost ?? null, cost_currency: sourceItem.cost_currency ?? null } }
+        : {}),
       catalogDescriptionSnapshot: sourceItem.catalog_description ?? null,
       catalogDescriptionEdited: sourceItem.catalog_description_edited ?? false,
       imageSnapshot: options.fromTemplate ? templateLineImageOf(sourceItem) : quoteLineImageOf(sourceItem),
@@ -1583,6 +1620,8 @@ type StoredLineCost = NonNullable<QuoteItemCreateOptions['costSnapshot']>;
 function fillHiddenTemplateValues(input: {
   template: IQuote;
   redactedFields: readonly string[];
+  /** The user lacks the catalog-cost grant, whatever the record decision says. */
+  costHidden: boolean;
   currencyCode: string | null | undefined;
   rows: CreateQuoteFromTemplateItemInput[];
   resolveLocationId: (locationId?: string | null) => string | null;
@@ -1601,7 +1640,8 @@ function fillHiddenTemplateValues(input: {
   }
 
   const policy = createRecordProjectionPolicy(input.redactedFields, QUOTE_RECORD_SOURCE);
-  const hidden = TEMPLATE_ROW_FIELDS.filter((field) => !policy.readable(field, QUOTE_LINE_RECORD_SOURCE));
+  const hidden = TEMPLATE_ROW_FIELDS.filter((field) =>
+    (input.costHidden && isQuoteCostField(field)) || !policy.readable(field, QUOTE_LINE_RECORD_SOURCE));
   const hiddenPrices = QUOTE_LINE_PRICE_FIELDS.filter((field) => hidden.includes(field));
   // Rules that hide the lines themselves (or their ids) serve the editor none of them.
   const served = policy.project(template, QUOTE_RECORD_SOURCE)?.quote_items?.length ?? 0;
@@ -1633,7 +1673,9 @@ function fillHiddenTemplateValues(input: {
       values.applies_to_item_id = localIdByTemplateItemId.get(stored.applies_to_item_id) ?? stored.applies_to_item_id;
     }
     const completed = { ...row, ...values } as CreateQuoteFromTemplateItemInput;
-    if (hidden.includes('cost') || hidden.includes('cost_currency')) {
+    // A line with no catalog entry has no other source for its cost.
+    const customLine = !stored.service_id && !row.service_id;
+    if (hidden.includes('cost') || hidden.includes('cost_currency') || customLine) {
       // The stored cost, even where a product's catalog cost has since changed.
       storedCosts.set(completed, { cost: stored.cost ?? null, cost_currency: stored.cost_currency ?? null });
     }
@@ -1701,8 +1743,6 @@ async function createDraftItemsOnQuote(
       is_taxable: draft.is_taxable ?? true,
       tax_region: draft.tax_region ?? null,
       tax_rate: draft.tax_rate ?? null,
-      cost: draft.cost ?? null,
-      cost_currency: draft.cost_currency ?? null,
       location_id: options.resolveLocationId(draft.location_id),
       // Override text is an explicit payload write (not the snapshot channel),
       // so the model derives the edited flag. Only present when the editor sent it.
@@ -1849,11 +1889,13 @@ const createQuoteFromTemplateWithAssociation = withAuth(async (
     const resolveLocationId = (locationId?: string | null): string | null =>
       locationId && clientLocationIds.has(locationId) ? locationId : null;
 
+    const costHidden = !await canViewQuoteCost(trx, user as BillingAuthUser);
     if (Array.isArray(input.items)) {
       const { decision } = await authorizeQuoteReadDecision(trx, tenant, user as BillingAuthUser, template);
       const { rows, storedCosts } = fillHiddenTemplateValues({
         template,
         redactedFields: decision.redactedFields,
+        costHidden,
         currencyCode: parsedQuote.currency_code,
         rows: input.items,
         resolveLocationId,
@@ -1872,7 +1914,8 @@ const createQuoteFromTemplateWithAssociation = withAuth(async (
           ...item,
           location_id: resolveLocationId(item.location_id),
         })),
-        { createdBy: actorUserId, fromTemplate: true },
+        // A user who cannot see the template's costs keeps them as stored.
+        { createdBy: actorUserId, fromTemplate: true, keepStoredCosts: costHidden },
       );
     }
 
@@ -2089,12 +2132,13 @@ export const listQuoteVersions = withAuth(async (
   }
   const versions = await Quote.listVersions(knex, tenant, quoteId);
   const authorize = await quoteActionAuthorizer(knex, tenant, user as BillingAuthUser);
+  const costReadable = await canViewQuoteCost(knex, user as BillingAuthUser);
   const projected: IQuote[] = [];
   for (const version of versions) {
     const decision = await authorize('read', version);
     if (decision.allowed) {
       const record = createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE).project(version, QUOTE_RECORD_SOURCE);
-      if (record) projected.push(record as IQuote);
+      if (record) projected.push(costReadable ? record as IQuote : omitQuoteCosts(record as IQuote));
     }
   }
   return projected;
@@ -2485,9 +2529,25 @@ async function withQuoteConversionActionErrors<T>(work: () => Promise<T>): Promi
   }
 }
 
+/** The converted invoice as it stands after the tax attempt that ran on commit. */
+async function readConvertedInvoice<T extends { invoice: IInvoice }>(knex: Knex, tenant: string, result: T): Promise<T> {
+  const { invoice_id: invoiceId } = result.invoice;
+  const invoice = await rereadProviderInvoice(knex, tenant, invoiceId, result.invoice, async () => {
+    const db = tenantDb(knex, tenant);
+    const where = { invoice_id: invoiceId };
+    return {
+      ...(await db.table('invoices').where(where).first()),
+      invoice_charges: await db.table('invoice_charges').where(where),
+    } as IInvoice;
+  });
+  return { ...result, invoice };
+}
+
 async function runActionQuoteConversion<T extends { quote: IQuote }>(
   user: BillingAuthUser, tenant: string, quoteId: string,
   convert: (trx: Knex.Transaction, actorUserId: string | null) => Promise<T>,
+  // Runs once the conversion has committed, and only on a result the caller may see.
+  afterCommit?: (knex: Knex, result: T) => Promise<T>,
 ): Promise<T | { converted: true } | QuoteConversionActionError> {
   if (user.user_type === 'client') {
     return permissionError('Permission denied: operation not available in client portal', 'msp/billing:errors.permissions.clientPortalUnavailable');
@@ -2499,7 +2559,7 @@ async function runActionQuoteConversion<T extends { quote: IQuote }>(
     if (updateDenied) return updateDenied;
 
     const { knex } = await createTenantKnex();
-    return withTransaction(knex, async (trx) => {
+    const outcome = await withTransaction(knex, async (trx): Promise<T | { converted: true }> => {
       const authorize = await quoteActionAuthorizer(trx, tenant, user);
       const { authorization } = await lockQuoteCommand(trx, tenant, quoteId, 'convert',
         (_conn, action, record) => authorize(action, record));
@@ -2510,8 +2570,9 @@ async function runActionQuoteConversion<T extends { quote: IQuote }>(
       if (!decision.allowed || decision.redactedFields.length || authorization.redactedFields.length) {
         return { converted: true } as const;
       }
-      return result;
+      return { ...result, quote: await projectQuoteCosts(trx, user, result.quote) };
     });
+    return afterCommit && 'quote' in outcome ? afterCommit(knex, outcome as T) : outcome;
   });
 }
 
@@ -2527,11 +2588,13 @@ export const convertQuoteToSalesOrder = withAuth(async (user, { tenant }, quoteI
 
 export const convertQuoteToInvoice = withAuth(async (user, { tenant }, quoteId: string) =>
   runActionQuoteConversion(user as BillingAuthUser, tenant, quoteId,
-    (trx, actor) => convertQuoteToDraftInvoice(trx, tenant, quoteId, actor)));
+    (trx, actor) => convertQuoteToDraftInvoice(trx, tenant, quoteId, actor),
+    (knex, result) => readConvertedInvoice(knex, tenant, result)));
 
 export const convertQuoteToBoth = withAuth(async (user, { tenant }, quoteId: string) =>
   runActionQuoteConversion(user as BillingAuthUser, tenant, quoteId,
-    (trx, actor) => convertQuoteToDraftContractAndInvoice(trx, tenant, quoteId, actor)));
+    (trx, actor) => convertQuoteToDraftContractAndInvoice(trx, tenant, quoteId, actor),
+    (knex, result) => readConvertedInvoice(knex, tenant, result)));
 
 export const getQuoteConversionPreview = withAuth(async (
   user,
@@ -2574,7 +2637,7 @@ export const getQuoteByConvertedContractId = withAuth(async (
   if (!decision.allowed) {
     return null;
   }
-  return applyQuoteRedactions(quote, decision.redactedFields);
+  return projectQuoteCosts(knex, user as BillingAuthUser, applyQuoteRedactions(quote, decision.redactedFields));
 });
 
 export const getQuoteByConvertedInvoiceId = withSerializableAuth(withAuth(async (
@@ -2596,7 +2659,7 @@ export const getQuoteByConvertedInvoiceId = withSerializableAuth(withAuth(async 
   if (!decision.allowed) {
     return null;
   }
-  return applyQuoteRedactions(quote, decision.redactedFields);
+  return projectQuoteCosts(knex, user as BillingAuthUser, applyQuoteRedactions(quote, decision.redactedFields));
 }));
 
 /**

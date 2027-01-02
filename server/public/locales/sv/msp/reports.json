@@ -144,6 +144,7 @@
       "timeByUser": "Tid per användare",
       "billableHoursByService": "Debiterbara timmar per tjänst",
       "entriesByWorkType": "Tidposter per arbetstyp",
+      "ticketEntriesDrillDown": "Antalet vid Ärende avser tidposter. Öppna länken för att se varje ärende du har läsbehörighet till en gång.",
       "contractRevenue": "Avtalsintäkter",
       "upcomingRenewals": "Kommande förnyelser",
       "bucketUsage": "Förbrukning av timpotter",
@@ -671,7 +672,9 @@
         "adHocAgreement": "Ad hoc / manuell",
         "unattributedAgreement": "Ej attribuerad",
         "unknownAgreement": "Okänt avtal"
-      }
+      },
+      "hidden": "Dold",
+      "hiddenNotice": "Kostnad och marginal döljs av dina åtkomstregler."
     },
     "columnsMenu": {
       "label": "Kolumner",
@@ -1020,6 +1023,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "{{count}} överskridna",
+    "measuredTickets": "{{count}} uppmätta",
     "title": "SLA-brottsandel",
     "description": "Andel brutna svars- och lösningstider per tekniker och per kund, var och en mot de ärenden vars klocka faktiskt gick.",
     "notMeasured": "Ej mätt",

@@ -142,7 +142,7 @@ const TimePeriodList: React.FC<TimePeriodListProps> = ({ permissions }) => {
             <Button
               id={`time-period-actions-menu-${record.period_id}`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('timeEntry.periods.openMenu')}</span>
@@ -167,7 +167,7 @@ const TimePeriodList: React.FC<TimePeriodListProps> = ({ permissions }) => {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator 
           layout="stacked" 
           text={t('timeEntry.periods.loading')}

@@ -285,6 +285,7 @@
     "matchMode": "Corrispondenza",
     "excludingLabel": "Escludi {{label}}",
     "droppedFromLink": "Alcuni filtri di questo link non sono validi e sono stati ignorati.",
+    "invalidReportLink": "Questo link al report non è valido. Apri il report per ottenere un nuovo link.",
     "clearFilters": "Pulisci filtri",
     "location": "Sede",
     "requesterLocation": "Sede del richiedente"
@@ -725,6 +726,19 @@
     "uploadFile": "Carica file"
   },
   "dashboard": {
+    "stats": {
+      "title": "Statistiche dei ticket",
+      "open": "Aperti",
+      "unassigned": "Non assegnati",
+      "slaAtRisk": "SLA a rischio",
+      "slaBreached": "SLA violato",
+      "awaitingCustomer": "In attesa del cliente",
+      "clear": "Rimuovi il filtro «{{filter}}»",
+      "loading": "Caricamento dei conteggi dei ticket…",
+      "unavailable": "I conteggi dei ticket non sono disponibili in questa vista.",
+      "reports": "Report",
+      "reportFilter": "Filtro del report applicato"
+    },
     "title": "Dashboard dei ticket",
     "addTicket": "Nuovo ticket",
     "shareTooltip": "Stampa, importa ed esporta",
@@ -3917,6 +3931,15 @@
       "aiAuthor": "IA",
       "unknownAuthor": "Utente sconosciuto",
       "filesMissing": "Non salvato: {{names}}. Chieda al mittente di inviarlo di nuovo.",
+      "filesRefused": {
+        "title": "File non accettati:",
+        "tooLarge": "{{name}}: il file è troppo grande.",
+        "tooMany": "{{name}}: la risposta conteneva troppi file.",
+        "type": "{{name}}: questo tipo di file non è consentito.",
+        "security": "{{name}}: non è stato possibile conservarlo per motivi di sicurezza.",
+        "invalid": "{{name}}: il nome o il tipo di file non è valido."
+      },
+      "unnamedFile": "File senza nome",
       "reply": "Rispondi",
       "replyingTo": "Risposta a {{name}}",
       "replyParentUnavailable": "Risposta a un messaggio non più disponibile.",

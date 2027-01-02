@@ -452,6 +452,34 @@ describe('MicrosoftIntegrationSettings contracts', () => {
     expect(await screen.findByRole('button', { name: 'New app registration' })).toBeEnabled();
   });
 
+  it('keeps the app list in place while it reloads so controls below it do not move', async () => {
+    const user = userEvent.setup();
+    render(<MicrosoftIntegrationSettings />);
+    const card = (id: string) => document.getElementById(`microsoft-profile-${id}`);
+    await waitFor(() => expect(card('profile-1')).toBeInTheDocument());
+
+    let resolveReload!: (value: ReturnType<typeof buildStatus>) => void;
+    getMicrosoftIntegrationStatusMock.mockImplementationOnce(
+      () => new Promise((resolve) => {
+        resolveReload = resolve;
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeDisabled();
+
+    // Swapping the list for a shorter placeholder shifts the service selects
+    // below it, which strands an already-open one outside the viewport.
+    expect(card('profile-1')).toHaveTextContent('Primary Profile');
+    expect(card('profile-2')).toHaveTextContent('Secondary Profile');
+
+    const refreshed = buildStatus();
+    refreshed.profiles[0].displayName = 'Renamed Profile';
+    resolveReload(refreshed);
+
+    await waitFor(() => expect(card('profile-1')).toHaveTextContent('Renamed Profile'));
+    expect(card('profile-1')).not.toHaveTextContent('Primary Profile');
+  });
+
   it('keeps the service app pickers disabled while the settings reload', async () => {
     const user = userEvent.setup();
 

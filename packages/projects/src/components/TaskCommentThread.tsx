@@ -317,21 +317,22 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
           <Badge
             {...withDataAutomationId({ id: 'task-comments-internal-badge' })}
             variant="secondary"
-            className="flex items-center gap-1"
+            className="flex items-center"
           >
             <Lock className="h-3 w-3" />
             {t('comments.internalOnly', 'Internal only')}
           </Badge>
         </div>
         <div className="flex items-center gap-toolbar">
-          <button
+          <Button
             {...withDataAutomationId({ id: 'task-comments-sort-toggle' })}
             onClick={toggleCommentOrder}
-            className="flex items-center gap-1 text-sm font-medium text-gray-500 hover:text-gray-700 px-3 py-1 rounded hover:bg-gray-100"
+            variant="ghost"
+            size="sm"
           >
             <ArrowUpDown className="w-4 h-4" />
             <span>{reverseOrder ? t('comments.newestFirst', 'Newest first') : t('comments.oldestFirst', 'Oldest first')}</span>
-          </button>
+          </Button>
           {!showEditor && !threadUnknown && (
             <CreateButton
               id="task-comments-add-button"
@@ -397,7 +398,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
         <div
           className={threadUnknown
             ? 'flex flex-col items-center gap-field py-tile-y'
-            : 'flex items-center justify-between gap-field rounded-lg border border-red-200 bg-red-50 px-tile-x py-2'}
+            : 'flex items-center justify-between gap-field rounded-lg border border-red-200 bg-red-50 px-tile-x py-list-row'}
         >
           <p
             role="alert"

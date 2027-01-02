@@ -120,7 +120,7 @@ export function KeycloakSsoSettings({ onStatusChange }: KeycloakSsoSettingsProps
     <>
       <SettingsSection
         title={(
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex flex-wrap items-center gap-toolbar">
             {t('integrations.sso.keycloak.title', { defaultValue: 'Keycloak / OpenID Connect' })}
             <Badge variant={configured ? 'success' : 'secondary'} size="sm">
               {configured
@@ -132,7 +132,7 @@ export function KeycloakSsoSettings({ onStatusChange }: KeycloakSsoSettingsProps
         description={t('integrations.sso.keycloak.description', { defaultValue: 'Let staff sign in through your own Keycloak realm. Users are matched by email to existing AlgaPSA accounts; Keycloak never creates users here.' })}
         actions={(
           <Button id="keycloak-sso-refresh" type="button" variant="outline" onClick={() => void load()} disabled={loading}>
-            <RefreshCw className="mr-2 h-4 w-4" />
+            <RefreshCw className="h-4 w-4" />
             {t('integrations.sso.keycloak.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
         )}
@@ -144,7 +144,7 @@ export function KeycloakSsoSettings({ onStatusChange }: KeycloakSsoSettingsProps
         )}
 
         <Alert variant="info">
-          <AlertDescription className="space-y-1">
+          <AlertDescription className="space-y-fact">
             <p>
               {t('integrations.sso.keycloak.setup.redirectUri', { defaultValue: 'Create a confidential OpenID Connect client in your realm and allow this redirect URI:' })}
             </p>

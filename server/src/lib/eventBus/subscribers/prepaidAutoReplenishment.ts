@@ -1,6 +1,8 @@
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { tenantDb } from '@alga-psa/db';
+import { inCommitHookTransaction } from '@alga-psa/billing/lib/tax-provider/calculateAfterCommit';
+import { recordAutoFinalizeRefusal } from '@alga-psa/billing/lib/tax-provider/recordAutoFinalizeRefusal';
 import { normalizeClientContract } from '@alga-psa/shared/billingClients/clientContracts';
 import { resolvePrepaidBlockBusinessDate, toDateOnly } from '@alga-psa/billing/lib/prepaidBlockDates';
 import {
@@ -142,7 +144,9 @@ async function processAlert(
   let invoiceId: string | null = null;
   let alertType: AlertRow['alert_type'] | null = null;
 
-  const result = await knex.transaction(async (trx) => {
+  // A provider invoice's tax is requested from a commit hook,
+  // and so arrives before any auto-issue below.
+  const result = await inCommitHookTransaction(knex, async (trx) => {
     const db = tenantDb(trx, tenant);
     const today = await resolvePrepaidBlockBusinessDate(trx, tenant);
     const alert = await db.table('prepaid_balance_alerts')
@@ -358,6 +362,8 @@ async function processAlert(
           replenishment_error: String(error instanceof Error ? error.message : error).slice(0, 1000),
           updated_at: knex.fn.now(),
         });
+      // The alert's email says only that issuing failed; the history says why.
+      await recordAutoFinalizeRefusal(knex, tenant, invoiceId, null, error);
       return { result: 'failed', autoIssue };
     }
   }

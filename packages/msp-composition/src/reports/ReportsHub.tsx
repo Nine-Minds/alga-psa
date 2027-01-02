@@ -297,18 +297,15 @@ export default function ReportsHub({
       />
       <div className="space-y-block">
         <div className="grid gap-block lg:grid-cols-[280px_minmax(0,1fr)]">
-          <Card className="h-fit lg:sticky lg:top-4">
+          <Card className="self-start lg:sticky lg:top-4">
             <CardHeader>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-[rgb(var(--color-text-400))]" />
-                <Input
-                  id="reports-search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder={t('reportsPage.search.placeholder', { defaultValue: 'Search reports' })}
-                  className="pl-8"
-                />
-              </div>
+              <Input
+                id="reports-search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t('reportsPage.search.placeholder', { defaultValue: 'Search reports' })}
+                leadingAdornment={<Search className="h-4 w-4" />}
+              />
             </CardHeader>
             <CardContent className="space-y-block">
               {grouped.length === 0 ? (
@@ -323,7 +320,7 @@ export default function ReportsHub({
                         defaultValue: CATEGORY_LABELS[group.category].defaultValue,
                       })}
                     </p>
-                    <ul className="space-y-0.5">
+                    <ul className="space-y-title">
                       {group.entries.map((report) => {
                         const Icon = ICONS[report.icon];
                         const isSelected = selected?.id === report.id;
@@ -334,7 +331,7 @@ export default function ReportsHub({
                             <Link
                               id={`reports-select-${report.id}`}
                               href={hrefFor(report.id)}
-                              className={`flex items-center gap-toolbar rounded-md px-2 py-2 text-sm ${
+                              className={`flex items-center gap-toolbar rounded-md px-inset-x py-list-row text-sm ${
                                 isSelected
                                   // A neutral alpha tint under the resting ink rung: the primary ramp
                                   // inverts between theme-modes, so a primary ink on a primary fill
@@ -376,7 +373,7 @@ export default function ReportsHub({
                     <Link
                       id={`reports-owning-screen-${selected.id}`}
                       href={selected.href}
-                      className="mt-fact inline-flex items-center gap-1 text-xs text-[rgb(var(--color-text-500))] underline-offset-2 hover:underline"
+                      className="mt-fact inline-flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))] underline-offset-2 hover:underline"
                     >
                       {t('reportsPage.actions.openOwningScreen', { defaultValue: 'Open on its own screen' })}
                       <ExternalLink className="h-3 w-3" />

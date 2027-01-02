@@ -22,7 +22,7 @@ import {
   ScenarioChargeSource,
   createScenarioRunState,
 } from "@ee/lib/billing/simulator/scenarioChargeSource";
-import { simulateLineDiagnostics } from "@ee/lib/billing/simulator/loadSimulationCalculationInput";
+import { reportMissingRecurringPrices } from "@ee/lib/billing/simulator/loadSimulationCalculationInput";
 
 const NO_TAX: ChargeComputeTaxContext = {
   getTaxInfoFromService: () => ({ taxRegion: null, isTaxable: false }),
@@ -481,7 +481,7 @@ describe.each([
   });
   const lineWarnings = (member: ScenarioLineService) => {
     const diagnostics: SimulationDiagnostic[] = [];
-    simulateLineDiagnostics(
+    reportMissingRecurringPrices(
       {
         key: "line",
         cadence_owner: "client",

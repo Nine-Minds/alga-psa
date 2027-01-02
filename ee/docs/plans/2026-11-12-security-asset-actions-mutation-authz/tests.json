@@ -1,0 +1,149 @@
+[
+  {
+    "id": "T001",
+    "description": "DB integration (real kernel, selected-client bundle): updateAsset with client_id B on an asset in A is denied when the update bundle excludes B; the row, group membership, assignee, billing profile and history are unchanged; the same call succeeds when B is in scope, and a sessionless update (no hook) still succeeds. Fails without the projected-record check.",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F006",
+      "F017",
+      "F020"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "DB integration: createAsset for a client outside the caller's asset:create bundle is denied with no asset row, no reserved number consumed and no ASSET_CREATED event; in-scope create succeeds; importer-style createAssetRecord without a hook still creates.",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F017",
+      "F020"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB integration: createMinimalAssetForLabelIntake and completeScannedAssetReservation for an out-of-scope client are denied and the transaction rolls back (reservation state and counter unchanged); previewAssetNumber, reserveAssetNumberForIntake, releaseAssetNumberReservation and findAssetByScannedTag do not create, consume, release or return a reservation bound to an out-of-scope client.",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F021",
+      "F020"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Authorization: every asset-numbering admin action (list prefixes, tag audit, continuation review, update prefix, resolve audit, activate uniqueness) is denied for a client principal holding client-capable settings permissions, returns no client list, and writes nothing; allowed for an MSP principal with system_settings.",
+    "implemented": true,
+    "featureIds": [
+      "F002"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Authorization: assignAssetContact for an asset whose read is allowed but update is denied by bundle is refused and leaves contact_name_id, assignment rows and history untouched; an unreadable asset returns the same not-found result as a missing id.",
+    "implemented": true,
+    "featureIds": [
+      "F004"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "DB integration: saveAssetNote (create, overwrite) and deleteAssetNote (unlink, delete document) with document read allowed but document update/delete restricted to another client are denied with note document, block content and associations unchanged; allowed when the matching action policy permits.",
+    "implemented": true,
+    "featureIds": [
+      "F007",
+      "F008",
+      "F019"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "API: DELETE /api/v1/assets/{id}/notes and PUT by a user lacking asset update/delete or document delete authority is denied (403/404) and the note document survives; permitted user succeeds in a single transaction.",
+    "implemented": true,
+    "featureIds": [
+      "F008"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "DB integration: createAssetAssociation with a ticket or project the caller cannot access, a nonexistent id, or another tenant's id is denied with no asset_associations row and no ASSET_ASSIGNED event; with authorized asset and target it succeeds. removeAssetAssociation is symmetric.",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F023",
+      "F025"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Authorization: getAssetSummaryMetrics and GET /api/v1/assets/{id}/summary return a permission denial for an internal user without asset:read and not-found for a record-denied asset, with no health, security, warranty or ticket-count data in either response; open_tickets_count excludes tickets the caller cannot read.",
+    "implemented": true,
+    "featureIds": [
+      "F010"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "DB integration: with completed/skipped occurrences on a hidden asset and on a visible asset, getMaintenanceAggregates compliance_90d, counts and open ticket count reflect only the visible asset and match values derived from listMaintenanceOccurrences for the same caller.",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F022"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Authorization: listMaintenanceOccurrences for a user with asset read but no ticket:read (and, separately, a ticket bundle excluding the linked ticket's board) still returns the occurrence but with ticket_id, title, number, closed state and assignee fields redacted; a fully authorized caller sees them.",
+    "implemented": true,
+    "featureIds": [
+      "F015",
+      "F022"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "DB integration: setOccurrenceTicketAssignee returns the same asset denial for hidden linked and unlinked occurrences, and preserves the unlinked error for an authorized caller. It denies missing ticket:update and ticket bundle exclusions, rejects inactive, client-type and foreign-tenant assignees, and writes canonical assignment activity and TICKET_ASSIGNED once. createOccurrenceTicket refuses a ticket the caller cannot access.",
+    "implemented": true,
+    "featureIds": [
+      "F016",
+      "F024",
+      "F023"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "DB integration: webhook updates and retirement stay in the configured webhook namespace and exact realm. Two realms with the same webhook slug and external ID produce distinct assets. Retirement in one realm preserves the other realm's asset and mapping. Native RMM ingestion still updates the original native asset.",
+    "implemented": true,
+    "featureIds": [
+      "F012"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "DB integration: removeDocumentFromAsset rejects ticket, client and project associations and denies asset associations when asset or document delete policy denies. The permitted case deletes exactly that row. Attaching an existing document requires coarse and record-level document update authority.",
+    "implemented": true,
+    "featureIds": [
+      "F013",
+      "F019"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "DB integration: with an actor whose bundle allows asset read and update but denies delete, deleteAsset, bulkDeleteAssets, removeAssetAssociation and deleteMaintenanceSchedule are all denied and leave the asset, links and schedule intact; an actor allowed delete succeeds.",
+    "implemented": true,
+    "featureIds": [
+      "F014",
+      "F025",
+      "F026"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Unit (real kernel + bundle rules): shared authorizeAssetCreate and authorizeAssetTransition decide correctly for selected_clients, same_client and relationship templates, deny when either endpoint of a transition is out of scope, and ApiAssetController create/update return identical 404/403 outcomes through the shared operation (parity with pre-change behavior).",
+    "implemented": true,
+    "featureIds": [
+      "F017",
+      "F018"
+    ]
+  }
+]

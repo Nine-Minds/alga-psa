@@ -387,6 +387,28 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   card moved every other page and overlay, and `ui-page-spacing` and `ui-overlay-spacing` hold what is
   left. See "Visible mismatches left" in `docs/plans/2026-12-19-page-chrome-consolidation.md`.
 
+## control-shapes — friction
+
+- **What:** Screens gave shared controls a height or a padding in 820 places: square icon buttons,
+  buttons in a sentence, buttons as rows, fields with an icon at the right end, high text areas,
+  cards without padding, tall dialogs. In about 210 buttons the icon had a margin to keep it off the text.
+- **Root cause (missing layer):** the controls had heights but no shapes. Each need came back as
+  `h-8 w-8 p-0`, `h-auto p-0`, `pr-10`, `min-h-[120px]` or `p-0`.
+- **Where:** `Button` (`icon`, `icon-xs`, `icon-bare`, `inline`, `row`, and the gap between icon and
+  text), `Input` (`trailingAdornment`), `TextArea` (`minLines`), `CardContent` (`flush`), `Dialog`
+  (`tall`), `Checkbox` (`help`), `CardColumns` (`wide`) in `packages/ui/src/components`.
+- **Gate:** friction, saturated. The shapes are settled
+  ([rule](../ui/design_guidelines.md#sizes-and-spacing)).
+- **Decisions:**
+  - A shape is a name for a use, not a size prop with a number. No screen can keep a size of its own.
+  - `ui-control-size` has no baseline. A new need changes the shared control.
+  - `CardHeader` now joins its classes with `cn`. [[ui-size-steps]] kept such joins as text, because
+    `cn` would revive dead size overrides; lint has removed those.
+- **Axis-2 (how to land):** all screens in one card, by codemod with a look at each case the codemod
+  could not name.
+- **Status:** landed. Open: about 450 raw buttons are cards, tabs, pills, calendar cells and menu entries.
+  Each group wants a shared control of its own before `ui-raw-button` can lose its baseline.
+
 ---
 
 ## list-page-top — pattern

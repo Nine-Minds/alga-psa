@@ -140,7 +140,7 @@ const CASES: Array<{ key: string; set: Filters; chips: string[]; left: Filters }
 describe('the filters of the ticket list', () => {
   it('are all covered here, in the order of the panel, and inactive on a fresh list', () => {
     render(<List start={{}} />);
-    expect(filters.map((filter) => filter.key)).toEqual(CASES.map((one) => one.key));
+    expect(filters.filter((filter) => !filter.linkOnly).map((filter) => filter.key)).toEqual(CASES.map((one) => one.key));
     expect(button()).toHaveTextContent(/^Filters$/);
     expect(chips()).toEqual([]);
     expect(document.getElementById('tickets-reset')).toHaveClass('invisible');
@@ -165,6 +165,16 @@ describe('the filters of the ticket list', () => {
     const value = filter.read(one.set);
     expect(filter.read(filter.write(value, one.set))).toEqual(value);
     expect(filter.read(filter.write(filter.defaultValue, one.set))).toEqual(filter.defaultValue);
+  });
+
+  it('names a report link in a chip that takes the whole link off, and Reset does the same', () => {
+    const link: Filters = { reportScope: 'client', reportWhere: where(['priority_id', 'in', ['p1']]) };
+    render(<List start={link} />);
+    expect(chips()).toEqual(['Report filter applied']);
+    expect(ticketFilterReset(filters, current)).toMatchObject({ reportScope: undefined, reportWhere: undefined });
+    removeChip('Report filter applied');
+    expect(changes).toHaveBeenCalledWith({ reportScope: undefined, reportWhere: undefined });
+    expect(chips()).toEqual([]);
   });
 
   it('takes the one board and category of an older link, and retires them', () => {

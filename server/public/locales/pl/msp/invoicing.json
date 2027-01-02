@@ -983,7 +983,8 @@
         "invoice_finalized": "Sfinalizowana",
         "invoice_unfinalized": "Otwarta ponownie",
         "invoice_deleted": "Usunięta",
-        "invoice_tax_refreshed_external": "Zaktualizowano podatek"
+        "invoice_tax_refreshed_external": "Zaktualizowano podatek",
+        "invoice_auto_finalize_refused": "Nie zatwierdzono automatycznie"
       },
       "change": "{{from}} → {{to}}",
       "none": "brak",
@@ -4090,6 +4091,7 @@
       "clientScopeDenied": "Odmowa uprawnień: nie masz dostępu do tego klienta.",
       "withdrawPermissionDenied": "Odmowa uprawnień: do wycofania inkasa z AlgaPay wymagane jest algapay:withdraw.",
       "notFound": "Nie znaleziono faktury.",
+      "externalRefundReviewRequired": "Przed uzgodnieniem tej faktury rozstrzygnij w kolejce weryfikacji AlgaPay zwrot wykonany poza Alga.",
       "notDelegated": "Ta faktura nie jest delegowana do AlgaPay.",
       "loadFailed": "Nie udało się wczytać delegacji AlgaPay.",
       "alreadyWithdrawn": "Ta faktura została już wycofana z AlgaPay.",

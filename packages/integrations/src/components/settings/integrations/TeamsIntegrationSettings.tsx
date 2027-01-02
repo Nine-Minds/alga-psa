@@ -180,7 +180,7 @@ function GuidanceBlock({
       <div className="mb-label text-sm font-medium">{title}</div>
       <div className="space-y-fact text-sm">
         {items.map((item) => (
-          <div key={`${title}-${item.label}`} className="flex flex-wrap items-baseline gap-x-2">
+          <div key={`${title}-${item.label}`} className="flex flex-wrap items-baseline gap-x-toolbar">
             {item.label !== item.value ? <span className="text-muted-foreground">{item.label}</span> : null}
             <span className={item.value ? 'break-all font-identifier text-xs' : 'text-xs'}>
               {item.value || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' })}
@@ -206,7 +206,7 @@ function ChecklistItem({
   needsActionLabel: string;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div className="flex items-start justify-between gap-block">
       <div>
         <div className="text-sm font-medium">{label}</div>
         <div className="text-sm text-muted-foreground">{detail}</div>
@@ -508,7 +508,7 @@ function RunbookLink({
       href={teamsRunbookHref(section)}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-2 hover:underline"
+      className="inline-flex items-center gap-toolbar text-xs font-medium text-primary underline-offset-2 hover:underline"
     >
       <ExternalLink className="h-3 w-3" />
       {label}
@@ -983,7 +983,7 @@ export function TeamsIntegrationSettings() {
   if (loading) {
     return (
       <div className="space-y-block">
-        <Skeleton className="h-10 w-56" />
+        <Skeleton className="h-control-lg w-56" />
         <Skeleton className="h-80 w-full" />
       </div>
     );
@@ -995,10 +995,10 @@ export function TeamsIntegrationSettings() {
     switch (stepId) {
       case 'microsoft-profile':
         return (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <div className="flex flex-wrap items-center gap-toolbar">
               <Button id="teams-validate-profile" variant="secondary" onClick={() => void handleValidateProfile()} disabled={profileValidating}>
-                <ShieldCheck className="mr-2 h-4 w-4" />
+                <ShieldCheck className="h-4 w-4" />
                 {profileValidating
                   ? t('integrations.teams.settings.wizard.validate.validating', { defaultValue: 'Validating...' })
                   : t('integrations.teams.settings.wizard.validate.profile', { defaultValue: 'Validate Microsoft profile' })}
@@ -1019,10 +1019,10 @@ export function TeamsIntegrationSettings() {
         );
       case 'graph-permissions':
         return (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <div className="flex flex-wrap items-center gap-toolbar">
               <Button id="teams-probe-permissions" variant="secondary" onClick={() => void handleProbePermissions()} disabled={permissionsProbing}>
-                <ShieldCheck className="mr-2 h-4 w-4" />
+                <ShieldCheck className="h-4 w-4" />
                 {permissionsProbing
                   ? t('integrations.teams.settings.wizard.validate.validating', { defaultValue: 'Validating...' })
                   : t('integrations.teams.settings.wizard.validate.permissions', { defaultValue: 'Probe Graph permissions' })}
@@ -1036,7 +1036,7 @@ export function TeamsIntegrationSettings() {
               </Alert>
             ) : null}
             {permissionsProbe && (permissionsProbe.status === 'ok' || permissionsProbe.status === 'missing_permissions') ? (
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <Alert variant={permissionsProbe.status === 'ok' ? 'default' : 'warning'}>
                   {permissionsProbe.status === 'ok' ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
                   <AlertDescription>
@@ -1045,12 +1045,12 @@ export function TeamsIntegrationSettings() {
                       : permissionsProbe.message}
                   </AlertDescription>
                 </Alert>
-                <ul className="space-y-1">
+                <ul className="space-y-fact">
                   {permissionsProbe.permissions.map((entry) => (
                     <li
                       key={entry.permission}
                       id={`teams-permission-${permissionSlug(entry.permission)}`}
-                      className="flex items-center justify-between gap-3"
+                      className="flex items-center justify-between gap-toolbar"
                     >
                       <span className="font-identifier text-xs">{entry.permission}</span>
                       <Badge variant={entry.granted ? 'success' : 'error'}>
@@ -1062,18 +1062,18 @@ export function TeamsIntegrationSettings() {
                   ))}
                 </ul>
                 {permissionsProbe.channelDiscoveryPermissions && permissionsProbe.channelDiscoveryPermissions.length > 0 ? (
-                  <div id="teams-wizard-channel-discovery-permissions" className="space-y-1.5 pt-2">
+                  <div id="teams-wizard-channel-discovery-permissions" className="space-y-fact pt-head">
                     <div className="text-xs font-medium text-muted-foreground">
                       {t('integrations.teams.settings.wizard.validate.channelDiscoveryTitle', {
                         defaultValue: 'Channel discovery permissions (for Teams channel notifications)',
                       })}
                     </div>
-                    <ul className="space-y-1">
+                    <ul className="space-y-fact">
                       {permissionsProbe.channelDiscoveryPermissions.map((entry) => (
                         <li
                           key={entry.permission}
                           id={`teams-permission-${permissionSlug(entry.permission)}`}
-                          className="flex items-center justify-between gap-3"
+                          className="flex items-center justify-between gap-toolbar"
                         >
                           <span className="font-identifier text-xs">{entry.permission}</span>
                           <Badge variant={entry.granted ? 'success' : 'error'}>
@@ -1092,10 +1092,10 @@ export function TeamsIntegrationSettings() {
         );
       case 'bot-framework':
         return (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <div className="flex flex-wrap items-center gap-toolbar">
               <Button id="teams-validate-bot" variant="secondary" onClick={() => void handleValidateBot()} disabled={botValidating}>
-                <ShieldCheck className="mr-2 h-4 w-4" />
+                <ShieldCheck className="h-4 w-4" />
                 {botValidating
                   ? t('integrations.teams.settings.wizard.validate.validating', { defaultValue: 'Validating...' })
                   : t('integrations.teams.settings.wizard.validate.bot', { defaultValue: 'Validate Bot Framework connector' })}
@@ -1116,14 +1116,14 @@ export function TeamsIntegrationSettings() {
         );
       case 'activate':
         return (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <div className="flex flex-wrap items-center gap-toolbar">
               <Button
                 id="teams-wizard-activate"
                 onClick={() => void handleSave('active')}
                 disabled={saving || !canPersist || !profileValidated}
               >
-                <CheckCircle2 className="mr-2 h-4 w-4" />
+                <CheckCircle2 className="h-4 w-4" />
                 {t('integrations.teams.settings.actions.activate', { defaultValue: 'Activate Teams' })}
               </Button>
               <RunbookLink id="teams-wizard-runbook-activate" section="activate" label={viewGuideLabel} />
@@ -1186,9 +1186,9 @@ export function TeamsIntegrationSettings() {
             key={step.id}
             id={`teams-wizard-step-${step.id}`}
             data-current={isCurrent ? 'true' : 'false'}
-            className="space-y-2 border-t border-border pt-field first:border-t-0 first:pt-0"
+            className="space-y-head border-t border-border pt-field first:border-t-0 first:pt-0"
           >
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start justify-between gap-block">
               <div className="text-sm font-medium">
                 {index + 1}. {t(`integrations.teams.settings.wizard.step.${key}.title`, { defaultValue: WIZARD_STEP_DEFAULT_TITLE[step.id] })}
               </div>
@@ -1257,7 +1257,7 @@ export function TeamsIntegrationSettings() {
       >
         <p className="text-sm text-muted-foreground">{selectedProfileSummary}</p>
 
-        <div className="space-y-3">
+        <div className="space-y-block">
           {checklist.map((item) => (
             <ChecklistItem key={item.label} {...item} readyLabel={t('integrations.teams.settings.checklist.ready', { defaultValue: 'Ready' })} needsActionLabel={t('integrations.teams.settings.checklist.needsAction', { defaultValue: 'Needs action' })} />
           ))}
@@ -1292,7 +1292,7 @@ export function TeamsIntegrationSettings() {
         >
           <select
             id="teams-profile"
-            className="flex h-control w-short-control rounded-md border bg-background px-3 text-sm"
+            className="flex h-control w-short-control rounded-md border bg-background px-control-x text-sm"
             value={formState.selectedProfileId}
             onChange={(event) => {
               setFormState((current) => ({
@@ -1337,7 +1337,7 @@ export function TeamsIntegrationSettings() {
           >
             <input
               id="teams-default-meeting-organizer-upn"
-              className="flex h-control w-full rounded-md border bg-background px-3 text-sm"
+              className="flex h-control w-full rounded-md border bg-background px-control-x text-sm"
               value={formState.defaultMeetingOrganizerUpn}
               onChange={(event) => {
                 setFormState((current) => ({
@@ -1362,7 +1362,7 @@ export function TeamsIntegrationSettings() {
             help={t('integrations.teams.settings.meetings.sendMeetingInvites.description', { defaultValue: 'Attendees receive native Outlook/Teams calendar invites for generated meetings.' })}
           />
 
-          <label className="flex items-start gap-3">
+          <label className="flex items-start gap-toolbar">
             <Checkbox
               id="teams-download-recordings"
               checked={formState.downloadRecordings}
@@ -1383,7 +1383,7 @@ export function TeamsIntegrationSettings() {
             </div>
           </label>
 
-          <label className="flex items-start gap-3">
+          <label className="flex items-start gap-toolbar">
             <Checkbox
               id="teams-expose-recordings-in-portal"
               checked={formState.exposeRecordingsInPortal}
@@ -1407,7 +1407,7 @@ export function TeamsIntegrationSettings() {
 
         <SettingsPart title={t('integrations.teams.settings.section.capabilities', { defaultValue: 'Capabilities' })}>
           {TEAMS_CAPABILITY_OPTIONS.map((option) => (
-            <label key={option.value} className="flex items-start gap-3">
+            <label key={option.value} className="flex items-start gap-toolbar">
               <Checkbox
                 id={`teams-capability-${option.value}`}
                 checked={formState.enabledCapabilities.includes(option.value)}
@@ -1425,8 +1425,8 @@ export function TeamsIntegrationSettings() {
 
         <SettingsPart title={t('integrations.teams.settings.section.notifications', { defaultValue: 'Notifications' })}>
           {TEAMS_NOTIFICATION_OPTIONS.map((option) => (
-            <div key={option.value} className="space-y-2">
-              <label className="flex items-start gap-3">
+            <div key={option.value} className="space-y-head">
+              <label className="flex items-start gap-toolbar">
                 <Checkbox
                   id={`teams-notification-${option.value}`}
                   checked={formState.notificationCategories.includes(option.value)}
@@ -1440,7 +1440,7 @@ export function TeamsIntegrationSettings() {
                 </div>
               </label>
               {formState.notificationCategories.includes(option.value) ? (
-                <div className="pl-7">
+                <div className="pl-indent">
                   <div className="mb-label text-sm text-muted-foreground">
                     {t('integrations.teams.settings.notifications.channel.label', { defaultValue: 'Delivery channel' })}
                   </div>
@@ -1461,7 +1461,7 @@ export function TeamsIntegrationSettings() {
 
         <SettingsPart title={t('integrations.teams.settings.section.allowedActions', { defaultValue: 'Allowed actions' })}>
           {TEAMS_ALLOWED_ACTION_OPTIONS.map((option) => (
-            <label key={option.value} className="flex items-start gap-3">
+            <label key={option.value} className="flex items-start gap-toolbar">
               <Checkbox
                 id={`teams-action-${option.value}`}
                 checked={formState.allowedActions.includes(option.value)}
@@ -1479,7 +1479,7 @@ export function TeamsIntegrationSettings() {
 
         <SettingsRow>
           <Button id="teams-save-draft" onClick={() => void handleSave()} disabled={saving || !canPersist}>
-            <Save className="mr-2 h-4 w-4" />
+            <Save className="h-4 w-4" />
             {saving
               ? t('common:actions.saving')
               : isActive
@@ -1492,7 +1492,7 @@ export function TeamsIntegrationSettings() {
             onClick={() => void handleSave('active')}
             disabled={saving || !canActivate}
           >
-            <CheckCircle2 className="mr-2 h-4 w-4" />
+            <CheckCircle2 className="h-4 w-4" />
             {isActive
               ? t('integrations.teams.settings.actions.teamsActive', { defaultValue: 'Teams active' })
               : t('integrations.teams.settings.actions.activate', { defaultValue: 'Activate Teams' })}
@@ -1506,7 +1506,7 @@ export function TeamsIntegrationSettings() {
             {t('integrations.teams.settings.actions.deactivate', { defaultValue: 'Deactivate' })}
           </Button>
           <Button id="teams-reload" variant="outline" onClick={() => void load()} disabled={loading}>
-            <RefreshCw className="mr-2 h-4 w-4" />
+            <RefreshCw className="h-4 w-4" />
             {t('integrations.teams.settings.actions.reload', { defaultValue: 'Reload' })}
           </Button>
         </SettingsRow>
@@ -1534,7 +1534,7 @@ export function TeamsIntegrationSettings() {
             onClick={() => void handlePackageRefresh()}
             disabled={packageLoading || !hasSavedPackageContext}
           >
-            <Package className="mr-2 h-4 w-4" />
+            <Package className="h-4 w-4" />
             {packageLoading
               ? t('integrations.teams.settings.package.generating', { defaultValue: 'Generating...' })
               : t('integrations.teams.settings.package.generate', { defaultValue: 'Generate package' })}
@@ -1580,26 +1580,26 @@ export function TeamsIntegrationSettings() {
                 onClick={() => void handleZipDownload()}
                 disabled={downloadLoading}
               >
-                <Download className="mr-2 h-4 w-4" />
+                <Download className="h-4 w-4" />
                 {downloadLoading
                   ? t('integrations.teams.settings.package.downloading', { defaultValue: 'Downloading...' })
                   : t('integrations.teams.settings.package.downloadZip', { defaultValue: 'Download app package (.zip)' })}
               </Button>
               <Button id="teams-download-manifest" asChild variant="secondary">
                 <a href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(packageStatus.manifest, null, 2))}`} download={`${packageStatus.fileName.replace(/\.zip$/, '')}.json`}>
-                  <Download className="mr-2 h-4 w-4" />
+                  <Download className="h-4 w-4" />
                   {t('integrations.teams.settings.package.downloadManifest', { defaultValue: 'Download manifest JSON' })}
                 </a>
               </Button>
               <Button id="teams-open-deeplink" asChild variant="outline">
                 <a href={packageStatus.deepLinks.myWork} target="_blank" rel="noreferrer">
-                  <MessageSquareShare className="mr-2 h-4 w-4" />
+                  <MessageSquareShare className="h-4 w-4" />
                   {t('integrations.teams.settings.package.openDeeplink', { defaultValue: 'Open Teams deep link' })}
                 </a>
               </Button>
               <Button id="teams-open-base-url" asChild variant="outline">
                 <a href={packageStatus.baseUrl} target="_blank" rel="noreferrer">
-                  <ArrowUpRight className="mr-2 h-4 w-4" />
+                  <ArrowUpRight className="h-4 w-4" />
                   {t('integrations.teams.settings.package.openBaseUrl', { defaultValue: 'Open PSA base URL' })}
                 </a>
               </Button>
@@ -1626,7 +1626,7 @@ export function TeamsIntegrationSettings() {
             onClick={() => void handleRunDiagnostics()}
             disabled={diagnosticsLoading || diagnosticsDisabled}
           >
-            <RefreshCw className="mr-2 h-4 w-4" />
+            <RefreshCw className="h-4 w-4" />
             {diagnosticsLoading
               ? t('integrations.teams.settings.diagnostics.running', { defaultValue: 'Running...' })
               : t('integrations.teams.settings.diagnostics.run', { defaultValue: 'Run diagnostics' })}
@@ -1636,7 +1636,7 @@ export function TeamsIntegrationSettings() {
             onClick={() => void handleSendTestMessage()}
             disabled={testMessageLoading || diagnosticsDisabled}
           >
-            <Send className="mr-2 h-4 w-4" />
+            <Send className="h-4 w-4" />
             {testMessageLoading
               ? t('integrations.teams.settings.diagnostics.sending', { defaultValue: 'Sending...' })
               : t('integrations.teams.settings.diagnostics.sendTest', { defaultValue: 'Send test message' })}
@@ -1657,8 +1657,8 @@ export function TeamsIntegrationSettings() {
         ) : null}
 
         {diagnosticsReport ? (
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
+          <div className="space-y-block">
+            <div className="flex items-center gap-toolbar">
               <Badge variant={getDiagnosticsStatusBadge(diagnosticsReport.overallStatus, t).variant}>
                 {getDiagnosticsStatusBadge(diagnosticsReport.overallStatus, t).label}
               </Badge>
@@ -1667,11 +1667,11 @@ export function TeamsIntegrationSettings() {
               </span>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-board-card">
               {diagnosticsReport.steps.map((step) => {
                 const badge = getDiagnosticsStatusBadge(step.status, t);
                 return (
-                  <div key={step.id} className="flex items-start justify-between gap-4">
+                  <div key={step.id} className="flex items-start justify-between gap-block">
                     <div>
                       <div className="text-sm font-medium">{getDiagnosticsStepTitle(step, t)}</div>
                       <div className="text-sm text-muted-foreground">{getDiagnosticsStepDetail(step, t)}</div>
@@ -1698,9 +1698,9 @@ export function TeamsIntegrationSettings() {
             ) : null}
 
             {diagnosticsReport.recommendations.length > 0 ? (
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <div className="text-sm font-medium">{t('integrations.teams.settings.diagnostics.recommendations', { defaultValue: 'Recommendations' })}</div>
-                <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                <ul className="list-disc space-y-fact pl-indent text-sm text-muted-foreground">
                   {diagnosticsReport.recommendations.map((recommendation) => (
                     <li key={recommendation}>{getDiagnosticsRecommendationText(recommendation, t)}</li>
                   ))}
@@ -1726,7 +1726,7 @@ export function TeamsIntegrationSettings() {
                 onClick={() => void handleCheckChannelReadiness()}
                 disabled={channelReadinessLoading || diagnosticsDisabled}
               >
-                <ShieldCheck className="mr-2 h-4 w-4" />
+                <ShieldCheck className="h-4 w-4" />
                 {channelReadinessLoading
                   ? t('integrations.teams.settings.diagnostics.channelReadiness.checking', { defaultValue: 'Checking...' })
                   : t('integrations.teams.settings.diagnostics.channelReadiness.check', { defaultValue: 'Check channel readiness' })}
@@ -1737,7 +1737,7 @@ export function TeamsIntegrationSettings() {
                 onClick={() => void handleLoadDiagnosticChannels()}
                 disabled={channelsLoading || diagnosticsDisabled}
               >
-                <RefreshCw className="mr-2 h-4 w-4" />
+                <RefreshCw className="h-4 w-4" />
                 {channelsLoading
                   ? t('integrations.teams.settings.diagnostics.channelTest.loadingChannels', { defaultValue: 'Loading channels...' })
                   : channelDiscoveryResult
@@ -1768,7 +1768,7 @@ export function TeamsIntegrationSettings() {
                   <AlertDescription>{channelReadiness.message}</AlertDescription>
                 </Alert>
 
-                <div id="teams-channel-readiness-summary" className="flex flex-wrap gap-2">
+                <div id="teams-channel-readiness-summary" className="flex flex-wrap gap-toolbar">
                   <Badge variant={channelReadiness.checks.channelBotEnabled ? 'success' : 'warning'}>
                     {channelReadiness.checks.channelBotEnabled
                       ? t('integrations.teams.settings.diagnostics.channelReadiness.channelBotEnabled', {
@@ -1791,18 +1791,18 @@ export function TeamsIntegrationSettings() {
                 </div>
 
                 {channelReadiness.permissions.length > 0 ? (
-                  <div id="teams-channel-discovery-permissions" className="space-y-1.5">
+                  <div id="teams-channel-discovery-permissions" className="space-y-fact">
                     <div className="text-xs font-medium text-muted-foreground">
                       {t('integrations.teams.settings.diagnostics.channelReadiness.permissionsTitle', {
                         defaultValue: 'Graph channel-discovery permissions',
                       })}
                     </div>
-                    <ul className="space-y-1">
+                    <ul className="space-y-fact">
                       {channelReadiness.permissions.map((entry) => (
                         <li
                           key={entry.permission}
                           id={`teams-channel-permission-${permissionSlug(entry.permission)}`}
-                          className="flex items-center justify-between gap-3"
+                          className="flex items-center justify-between gap-toolbar"
                         >
                           <span className="font-identifier text-xs">{entry.permission}</span>
                           <Badge variant={entry.granted ? 'success' : 'error'}>
@@ -1817,13 +1817,13 @@ export function TeamsIntegrationSettings() {
                 ) : null}
 
                 {channelReadiness.remediationMessages.length > 0 ? (
-                  <div id="teams-channel-readiness-remediation" className="space-y-1">
+                  <div id="teams-channel-readiness-remediation" className="space-y-fact">
                     <div className="text-xs font-medium text-muted-foreground">
                       {t('integrations.teams.settings.diagnostics.channelReadiness.remediationTitle', {
                         defaultValue: 'Next steps',
                       })}
                     </div>
-                    <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                    <ul className="list-disc space-y-fact pl-indent text-sm text-muted-foreground">
                       {channelReadiness.remediationMessages.map((message) => (
                         <li key={message}>{message}</li>
                       ))}
@@ -1844,10 +1844,10 @@ export function TeamsIntegrationSettings() {
               {channelDiscoveryResult?.status === 'missing_permissions' && channelDiscoveryResult.remediation ? (
                 <Alert id="teams-channel-discovery-remediation" variant="warning">
                   <AlertTriangle className="h-4 w-4" />
-                  <AlertDescription className="space-y-2">
+                  <AlertDescription className="space-y-head">
                     <div>{channelDiscoveryResult.remediation.message}</div>
                     {channelDiscoveryResult.remediation.missingPermissions.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex flex-wrap gap-toolbar">
                         {channelDiscoveryResult.remediation.missingPermissions.map((permission) => (
                           <Badge key={permission} variant="warning">
                             {permission}
@@ -1902,7 +1902,7 @@ export function TeamsIntegrationSettings() {
                   onClick={() => void handleSendTestChannelCard(selectedTestChannel)}
                   disabled={diagnosticsDisabled || testChannelCardLoading || !selectedTestChannel}
                 >
-                  <Send className="mr-2 h-4 w-4 shrink-0" />
+                  <Send className="h-4 w-4 shrink-0" />
                   {testChannelCardLoading
                     ? t('integrations.teams.settings.diagnostics.channelTest.sending', { defaultValue: 'Sending...' })
                     : t('integrations.teams.settings.diagnostics.channelTest.sendButton', { defaultValue: 'Send test ticket card' })}
@@ -1910,7 +1910,7 @@ export function TeamsIntegrationSettings() {
               </SettingsRow>
 
               {selectedTestChannel ? (
-                <div id="teams-test-channel-bot-status" className="flex flex-wrap items-center gap-2 text-sm">
+                <div id="teams-test-channel-bot-status" className="flex flex-wrap items-center gap-toolbar text-sm">
                   {selectedTestChannel.botInstalled ? (
                     <Badge variant="success">
                       {t('integrations.teams.settings.diagnostics.channelTest.botInstalledBadge', {
@@ -1918,7 +1918,7 @@ export function TeamsIntegrationSettings() {
                       })}
                     </Badge>
                   ) : (
-                    <div id="teams-test-channel-bot-not-installed" className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                    <div id="teams-test-channel-bot-not-installed" className="flex flex-wrap items-center gap-toolbar text-muted-foreground">
                       <Badge variant="warning">
                         {t('integrations.teams.settings.diagnostics.channelTest.notInstalledBadge', {
                           defaultValue: 'App not installed',

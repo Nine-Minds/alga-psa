@@ -10,7 +10,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/auth/google/callback",
     "displayName": "Handle Google OAuth callback",
     "summary": "Handle Google OAuth callback",
-    "description": "Browser popup callback for the Gmail email-provider OAuth flow. Google redirects here with an authorization code and state. The handler decodes the state to find the tenant and email provider, exchanges the code for Google access and refresh tokens, stores them on the provider configuration, marks the provider connected, and may provision Gmail watch/Pub/Sub resources. This endpoint is public and protected by the OAuth state parameter; it always responds with text/html that posts the success or error payload to the opener window rather than returning JSON.",
+    "description": "Browser popup callback for the Gmail email-provider OAuth flow. Google redirects here with an authorization code and state. The handler verifies the signed state, consumes its nonce, requires the same signed-in user who started the flow with ticket_settings:update, checks the provider, OAuth client and redirect URI, exchanges the code for Google access and refresh tokens, stores them on the provider configuration, marks the provider connected, and may provision Gmail watch/Pub/Sub resources. The route is reachable without authentication middleware but checks the session itself; it always responds with text/html that posts a status-only message to the opener at the application origin rather than returning JSON.",
     "tags": [
       "Auth"
     ],
@@ -30,10 +30,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "state",
         "in": "query",
         "required": false,
-        "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback.",
+        "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes.",
         "schema": {
           "type": "string",
-          "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback."
+          "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes."
         }
       },
       {
@@ -64,7 +64,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/auth/microsoft/callback",
     "displayName": "Handle Microsoft OAuth callback",
     "summary": "Handle Microsoft OAuth callback",
-    "description": "Browser popup callback for the Microsoft Graph email-provider OAuth flow. Microsoft redirects here with an authorization code and state. The handler decodes tenant/provider context from state, resolves the tenant Microsoft profile credentials, exchanges the code for Microsoft Graph tokens, stores them on the email provider, marks the provider connected, and best-effort registers a Graph webhook subscription. This endpoint is public and protected by the OAuth state parameter; it always responds with text/html that posts the success or error payload to the opener window rather than returning JSON.",
+    "description": "Browser popup callback for the Microsoft Graph email-provider OAuth flow. Microsoft redirects here with an authorization code and state. The handler verifies the signed state, consumes its nonce, requires the same signed-in user who started the flow with ticket_settings:update, resolves the tenant Microsoft profile credentials, exchanges the code for Microsoft Graph tokens, stores them on the email provider, marks the provider connected, and best-effort registers a Graph webhook subscription. The route is reachable without authentication middleware but checks the session itself; it always responds with text/html that posts a status-only message to the opener at the application origin rather than returning JSON.",
     "tags": [
       "Auth"
     ],
@@ -84,10 +84,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "state",
         "in": "query",
         "required": false,
-        "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback.",
+        "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes.",
         "schema": {
           "type": "string",
-          "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback."
+          "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes."
         }
       },
       {
@@ -12480,10 +12480,18 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "approvalRequired": false,
     "parameters": [],
     "responseBodySchema": {
-      "type": "array",
-      "items": {
-        "$ref": "#/components/schemas/RmmIntegrationStatus"
-      }
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/RmmIntegrationStatus"
+          }
+        }
+      },
+      "required": [
+        "data"
+      ]
     }
   },
   {
@@ -12502,90 +12510,22 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "provider",
         "in": "path",
         "required": true,
-        "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing.",
+        "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider.",
         "schema": {
           "type": "string",
-          "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+          "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
         }
       }
     ],
     "responseBodySchema": {
       "type": "object",
       "properties": {
-        "provider": {
-          "type": "string",
-          "description": "RMM provider slug."
-        },
-        "integrationId": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "isActive": {
-          "type": "boolean",
-          "description": "Whether the integration is connected and enabled."
-        },
-        "syncStatus": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Last sync outcome: 'completed', 'error', 'syncing', or 'pending'."
-        },
-        "syncError": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Failure detail from the last run, when it failed."
-        },
-        "connectedAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time"
-        },
-        "lastSyncAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time",
-          "description": "Any sync, scheduled or manual. A manual full sync advances this too."
-        },
-        "lastIncrementalSyncAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time",
-          "description": "Only the recurring device sync writes this. Use it, not lastSyncAt, to answer whether the schedule is actually running: an integration can show a recent lastSyncAt from one manual sync while nothing recurring has ever run."
-        },
-        "deviceCount": {
-          "type": "integer",
-          "description": "Assets currently attributed to this provider."
-        },
-        "deviceSyncEnabled": {
-          "type": "boolean",
-          "description": "Whether a recurring device sync is scheduled."
-        },
-        "deviceSyncIntervalMinutes": {
-          "type": "integer",
-          "description": "Cadence in minutes, 15 to 1440. Meaningful only when deviceSyncEnabled is true."
+        "data": {
+          "$ref": "#/components/schemas/RmmIntegrationStatus"
         }
       },
       "required": [
-        "provider",
-        "integrationId",
-        "isActive",
-        "syncStatus",
-        "syncError",
-        "connectedAt",
-        "lastSyncAt",
-        "lastIncrementalSyncAt",
-        "deviceCount",
-        "deviceSyncEnabled",
-        "deviceSyncIntervalMinutes"
+        "data"
       ]
     }
   },
@@ -12605,10 +12545,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "provider",
         "in": "path",
         "required": true,
-        "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing.",
+        "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider.",
         "schema": {
           "type": "string",
-          "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+          "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
         }
       }
     ],
@@ -12623,7 +12563,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "integer",
           "minimum": 15,
           "maximum": 1440,
-          "description": "Cadence in minutes. Defaults to 60. Values outside 15 to 1440 are rejected rather than clamped, so the stored cadence is always the one requested. Every run spends provider API quota, and on some providers an incremental run still reads the whole device list."
+          "description": "Cadence in minutes. If omitted, the saved cadence is set to 60 minutes."
         }
       },
       "required": [
@@ -12633,80 +12573,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "responseBodySchema": {
       "type": "object",
       "properties": {
-        "provider": {
-          "type": "string",
-          "description": "RMM provider slug."
-        },
-        "integrationId": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "isActive": {
-          "type": "boolean",
-          "description": "Whether the integration is connected and enabled."
-        },
-        "syncStatus": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Last sync outcome: 'completed', 'error', 'syncing', or 'pending'."
-        },
-        "syncError": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Failure detail from the last run, when it failed."
-        },
-        "connectedAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time"
-        },
-        "lastSyncAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time",
-          "description": "Any sync, scheduled or manual. A manual full sync advances this too."
-        },
-        "lastIncrementalSyncAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time",
-          "description": "Only the recurring device sync writes this. Use it, not lastSyncAt, to answer whether the schedule is actually running: an integration can show a recent lastSyncAt from one manual sync while nothing recurring has ever run."
-        },
-        "deviceCount": {
-          "type": "integer",
-          "description": "Assets currently attributed to this provider."
-        },
-        "deviceSyncEnabled": {
-          "type": "boolean",
-          "description": "Whether a recurring device sync is scheduled."
-        },
-        "deviceSyncIntervalMinutes": {
-          "type": "integer",
-          "description": "Cadence in minutes, 15 to 1440. Meaningful only when deviceSyncEnabled is true."
+        "data": {
+          "$ref": "#/components/schemas/RmmIntegrationStatus"
         }
       },
       "required": [
-        "provider",
-        "integrationId",
-        "isActive",
-        "syncStatus",
-        "syncError",
-        "connectedAt",
-        "lastSyncAt",
-        "lastIncrementalSyncAt",
-        "deviceCount",
-        "deviceSyncEnabled",
-        "deviceSyncIntervalMinutes"
+        "data"
       ]
     }
   },
@@ -12716,7 +12588,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/integrations/rmm/{provider}/sync",
     "displayName": "Run a device sync now",
     "summary": "Run a device sync now",
-    "description": "Runs a device sync immediately, through the same code path as the scheduled job. Synchronous: the response is sent when the sync finishes, which on a large estate can take minutes. A provider failure returns an error and leaves the sync cursor untouched, so the unread window is retried rather than skipped.",
+    "description": "Runs a device sync immediately, through the same code path as the scheduled job. Synchronous: the response is sent when the sync finishes, which on a large estate can take minutes. A provider failure returns an error and leaves the shared sync cursor untouched. UniFi always scans every mapped site, including when syncType is omitted or set to incremental.",
     "tags": [
       "RMM Integrations"
     ],
@@ -12726,10 +12598,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "provider",
         "in": "path",
         "required": true,
-        "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing.",
+        "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider.",
         "schema": {
           "type": "string",
-          "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+          "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
         }
       }
     ],
@@ -12742,41 +12614,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "full",
             "incremental"
           ],
-          "description": "Defaults to incremental, which resumes from the same cursor the schedule uses. 'full' re-reads every device regardless of when it was last seen."
+          "default": "incremental",
+          "description": "Defaults to incremental. For providers with a cursor, full reads the entire inventory. UniFi scans every mapped site for either value."
         }
       }
     },
     "responseBodySchema": {
       "type": "object",
       "properties": {
-        "provider": {
-          "type": "string"
-        },
-        "syncType": {
-          "type": "string",
-          "enum": [
-            "full",
-            "incremental"
-          ]
-        },
-        "devicesProcessed": {
-          "type": "integer"
-        },
-        "startedAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "finishedAt": {
-          "type": "string",
-          "format": "date-time"
+        "data": {
+          "$ref": "#/components/schemas/RmmSyncTriggerResponse"
         }
       },
       "required": [
-        "provider",
-        "syncType",
-        "devicesProcessed",
-        "startedAt",
-        "finishedAt"
+        "data"
       ]
     }
   },
@@ -22941,7 +22792,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/email/oauth/initiate",
     "displayName": "Initiate email OAuth flow",
     "summary": "Initiate email OAuth flow",
-    "description": "Starts the OAuth 2.0 authorization flow for a Google email provider. Requires a valid Auth.js session cookie. The handler builds secure OAuth state containing tenant, user, providerId, redirect URI, timestamp, and nonce, resolves the provider client ID from configured secrets, and returns the authorization URL for the browser to visit. Microsoft mailbox OAuth is not served by this unsigned route: it must be initiated from the mailbox form with an explicit application selection so the callback receives a signed state token.",
+    "description": "Starts the OAuth 2.0 authorization flow for a Google email provider. Requires a valid Auth.js session cookie for an internal user with ticket_settings:update, and a providerId. The handler issues signed, single-use state bound to the tenant, user, provider, OAuth client and redirect URI, resolves the provider client ID from configured secrets, and returns the authorization URL for the browser to visit. Microsoft mailbox OAuth is not served by this unsigned route: it must be initiated from the mailbox form with an explicit application selection so the callback receives a signed state token.",
     "tags": [
       "Email"
     ],
@@ -22961,12 +22812,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "redirectUri": {
           "type": "string",
           "format": "uri",
-          "description": "Optional OAuth callback URI. If omitted, the server builds /api/auth/{provider}/callback from the configured base URL."
+          "description": "Optional OAuth callback URI. For Google it must be this deployment's own /api/auth/google/callback, which is also the default."
         },
         "providerId": {
           "type": "string",
           "format": "uuid",
-          "description": "Email provider configuration ID to carry through OAuth state and use during callback token persistence."
+          "description": "Email provider configuration ID. Required for Google, and must be a Google provider in the caller's tenant."
         }
       },
       "required": [
@@ -22998,7 +22849,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "state": {
           "type": "string",
-          "description": "Base64-encoded OAuth state containing tenant, userId, providerId, redirectUri, timestamp, nonce, and hosted flag."
+          "description": "Opaque signed OAuth state. Single-use and expires after 10 minutes. Clients must not decode or modify it."
         }
       },
       "required": [
@@ -30598,7 +30449,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/{id}/history",
     "displayName": "Get invoice lifecycle history",
     "summary": "Get invoice lifecycle history",
-    "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted, invoice_tax_refreshed_external) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at; an invoice_tax_refreshed_external entry also has tax_change (adapterType, fromTax, toTax in minor units, currencyCode, source).",
+    "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted, invoice_tax_refreshed_external, invoice_auto_finalize_refused) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at; an invoice_tax_refreshed_external entry also has tax_change (adapterType, fromTax, toTax in minor units, currencyCode, source); an invoice_auto_finalize_refused entry also has reason (why the invoice was not finalized automatically and stayed a draft).",
     "tags": [
       "Invoices"
     ],
@@ -47827,7 +47678,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/workflows/tasks",
     "displayName": "List workflow tasks",
     "summary": "List workflow tasks",
-    "description": "Returns the authenticated caller's workflow task inbox (tasks assigned to them directly or via a role), paginated. Items are summary rows without `formSchema`; fetch a single task to obtain its form schema. EE-only — on the Community build this returns an empty page.",
+    "description": "Returns the authenticated caller's workflow task inbox (tasks assigned to them directly or via a role, plus unassigned tasks they may claim), paginated. Client users get an empty page. Items are summary rows without `formSchema`; fetch a single task to obtain its form schema. EE-only — on the Community build this returns an empty page.",
     "tags": [
       "Workflow Tasks v1"
     ],

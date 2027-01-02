@@ -241,7 +241,7 @@ export function CustodyAccessoriesEditor({
   return (
     <div>
       <Label>{t('custody.fields.accessories', { defaultValue: 'Accessories received' })}</Label>
-      <div className="space-y-2">
+      <div className="space-y-head">
         {value.map((row, index) => (
           <div key={index} className="flex items-center gap-toolbar">
             <Input
@@ -268,7 +268,7 @@ export function CustodyAccessoriesEditor({
               id={`${idPrefix}-accessory-${index}-remove`}
               type="button"
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon"
               onClick={() => onChange(value.filter((_, i) => i !== index))}
             >
               <span className="sr-only">{t('custody.fields.removeAccessory', { defaultValue: 'Remove accessory' })}</span>

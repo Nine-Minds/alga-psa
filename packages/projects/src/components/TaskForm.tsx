@@ -13,7 +13,7 @@ import { getAllPriorities } from '@alga-psa/reference-data/actions';
 import { loadServiceOptions } from '@alga-psa/projects/lib/serviceOptions';
 import { projectScreenOffers } from '../lib/projectSurface';
 import { generateUUID, timeEntryServiceChoices } from '@alga-psa/core';
-import { IService } from '@alga-psa/types';
+import type { CatalogChoice } from '@alga-psa/authorization/catalogQuery';
 import {
   updateTaskWithChecklist,
   addTaskToPhase,
@@ -383,7 +383,7 @@ export default function TaskForm({
   } | null>(null);
   const [priorities, setPriorities] = useState<IPriority[]>([]);
   const [selectedPriorityId, setSelectedPriorityId] = useState<string | null>(task?.priority_id ?? null);
-  const [availableServices, setAvailableServices] = useState<IService[]>([]);
+  const [availableServices, setAvailableServices] = useState<CatalogChoice[]>([]);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(task?.service_id ?? null);
   // Phase/project default this task falls back to when it sets no service of its own.
   // Only for the hint: the entry itself re-resolves on click, so a slow load can
@@ -2106,7 +2106,7 @@ export default function TaskForm({
           )}
           {/* Full width Title with Status dropdown */}
           <div>
-            <div className="flex items-center justify-between mb-1">
+            <div className="flex items-center justify-between mb-label">
               <div className="flex items-center gap-toolbar">
                 <label className="block text-sm font-medium text-gray-700">{taskFormT('taskNameLabel', 'Task name *')}</label>
                 {mode === 'edit' && task?.task_id && activityCrossFeature?.renderActivityGroupControl
@@ -2127,7 +2127,7 @@ export default function TaskForm({
                     id="task-create-from-ticket"
                     type="button"
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     onClick={() => setShowPrefillDialog(true)}
                     title={taskFormT('createFromTicket', 'Create from ticket')}
                   >
@@ -2159,7 +2159,7 @@ export default function TaskForm({
                 clearErrorIfSubmitted();
               }}
               placeholder={taskFormT('taskNamePlaceholder', 'Enter task name...')}
-              className={`w-full text-2xl font-bold p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${
+              className={`w-full text-2xl font-bold border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${
                 hasAttemptedSubmit && !taskName.trim() ? 'border-destructive' : 'border-gray-300'
               }`}
               rows={1}
@@ -2226,7 +2226,7 @@ export default function TaskForm({
               <label className="block text-sm font-medium text-gray-700 mb-label">{taskFormT('taskTypeLabel', 'Task type')}</label>
               {sharedMode && frozen('task_type_key') ? (
                 // Not an admitted field: shown as text, never as a select that looks editable (and never as an empty placeholder).
-                <div id="task-type-readonly" className="p-2 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md text-[rgb(var(--color-text-700))]">
+                <div id="task-type-readonly" className="p-inset bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md text-[rgb(var(--color-text-700))]">
                   {taskTypeLabel(taskTypes.find(type => type.type_key === selectedTaskType), selectedTaskType)}
                 </div>
               ) : (
@@ -2343,17 +2343,17 @@ export default function TaskForm({
               </label>
               <div
                 id="task-actual-hours-display"
-                className="p-2 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md text-[rgb(var(--color-text-700))]"
+                className="p-inset bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md text-[rgb(var(--color-text-700))]"
               >
                 {actualHours}
               </div>
-              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+              <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
                 {taskFormT('actualHoursDerivedHelp', 'Calculated from linked time entries')}
               </p>
             </div>
             {/* Read-only metadata stays out of the field grid. */}
             {mode === 'edit' && task?.created_at && (
-              <p id="task-created-at" className="col-span-2 -mt-2 text-xs text-[rgb(var(--color-text-500))]">
+              <p id="task-created-at" className="col-span-2 -mt-head text-xs text-[rgb(var(--color-text-500))]">
                 {taskFormT('createdAtLabel', 'Created at')}:{' '}
                 {formatDate(new Date(task.created_at), {
                   month: 'short',
@@ -2392,7 +2392,7 @@ export default function TaskForm({
                   {assignedTeamId && (() => {
                     const assignedTeam = teams.find(t => t.team_id === assignedTeamId);
                     return assignedTeam ? (
-                      <div className="flex items-center gap-1.5 mt-1.5">
+                      <div className="flex items-center gap-toolbar mt-fact">
                         <TeamAvatar
                           teamId={assignedTeam.team_id}
                           teamName={assignedTeam.team_name}
@@ -2403,7 +2403,7 @@ export default function TaskForm({
                         <button
                           type="button"
                           id="task-remove-team-btn"
-                          className="text-xs text-gray-400 hover:text-red-500 ml-1"
+                          className="text-xs text-gray-400 hover:text-red-500 ml-toolbar"
                           onClick={() => {
                             setPendingSwitchTeamId(null);
                             setIsRemoveTeamDialogOpen(true);
@@ -2524,7 +2524,7 @@ export default function TaskForm({
               />
             </div>
 
-                <div className="flex flex-col space-y-2">
+                <div className="flex flex-col space-y-head">
                   {checklistItems.map((item, index): React.JSX.Element => {
                     const isItemEditing = isEditingChecklist || editingChecklistItemId === item.checklist_item_id;
                     const isDragging = draggedChecklistId === item.checklist_item_id;
@@ -2602,7 +2602,7 @@ export default function TaskForm({
                               onChange={(e) => updateChecklistItem(index, 'item_name', e.target.value)}
                               placeholder={taskFormT('checklistItemPlaceholder', 'Checklist item')}
                               className="w-full"
-                              wrapperClassName="!mb-0 !px-0"
+                              wrapperClassName="!mb-0"
                               onBlur={() => setEditingChecklistItemId(null)} // Stop editing when focus is lost
                               autoFocus={editingChecklistItemId === item.checklist_item_id}
                               onKeyDown={(e) => handleChecklistItemKeyDown(e, index)}
@@ -2616,14 +2616,14 @@ export default function TaskForm({
                             {item.item_name}
                           </span>
                         )}
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center gap-toolbar shrink-0">
                           {!isItemEditing && (
                             <Tooltip content={taskFormT('editChecklistItem', 'Edit checklist item')}>
                               <Button
                                 id={`edit-checklist-${item.checklist_item_id}`}
                                 type="button"
                                 variant="icon"
-                                size="icon"
+                                size="icon-bare"
                                 onClick={() => setEditingChecklistItemId(item.checklist_item_id)}
                               >
                                 <Pencil className="h-3.5 w-3.5" />
@@ -2635,7 +2635,7 @@ export default function TaskForm({
                               id={`remove-checklist-${item.checklist_item_id}`}
                               type="button"
                               variant="icon"
-                              size="icon"
+                              size="icon-bare"
                               // Fire on mousedown (with preventDefault) so the textarea's
                               // blur handler doesn't unmount this button before click fires.
                               onMouseDown={(e) => {
@@ -2886,7 +2886,7 @@ export default function TaskForm({
                 {docsToShow.slice(0, 5).map(doc => (
                   <li key={doc.document_id} className="truncate">
                     {doc.document_name}
-                    <span className="text-gray-400 ml-1">
+                    <span className="text-gray-400 ml-toolbar">
                       ({doc.type === 'block'
                         ? taskFormT('createdDocumentTag', 'created')
                         : taskFormT('uploadedDocumentTag', 'uploaded')})

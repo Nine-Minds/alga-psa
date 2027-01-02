@@ -1850,7 +1850,24 @@
     },
     "yourCompanyName": "Nombre de su empresa",
     "brandingPreviewMode": "Modo de tema de vista previa de marca",
-    "brandingUpdated": "Configuración de marca actualizada"
+    "brandingUpdated": "Configuración de marca actualizada",
+    "notices": {
+      "severity": {
+        "info": "Información",
+        "warning": "Advertencia",
+        "critical": "Crítico"
+      },
+      "status": {
+        "live": "Activo",
+        "scheduled": "Programado",
+        "expired": "Caducado"
+      },
+      "audience": {
+        "all": "Todos los clientes",
+        "clients": "Clientes específicos",
+        "tags": "Clientes con etiquetas"
+      }
+    }
   },
   "appearance": {
     "title": "Tema",
@@ -5420,6 +5437,7 @@
         "title": "Tickets en riesgo"
       },
       "breachChart": {
+        "measured": "{{count}} medidos",
         "breachRate": "Tasa de incumplimiento",
         "empty": "No hay datos de incumplimientos disponibles",
         "title": "Incumplimientos por prioridad"
@@ -5445,6 +5463,8 @@
         "responseSla": "SLA de respuesta"
       },
       "metrics": {
+        "responseMet": "{{count}} cumplidos",
+        "responseBreached": "{{count}} incumplidos",
         "approachingBreach": "tickets próximos a incumplir el SLA",
         "atRisk": "En riesgo",
         "currentlyPaused": "En pausa actualmente",
@@ -5462,6 +5482,10 @@
         "unassigned": "Sin asignar"
       },
       "trendChart": {
+        "ticketsByDay": "Tickets por día",
+        "ticketCount_many": "{{count}} tickets",
+        "ticketCount_one": "{{count}} ticket",
+        "ticketCount_other": "{{count}} tickets",
         "breaches": "Incumplimientos",
         "compliance": "Cumplimiento",
         "compliancePercent": "% de cumplimiento",

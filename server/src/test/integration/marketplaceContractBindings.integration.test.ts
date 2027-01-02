@@ -258,7 +258,7 @@ async function seedSharedTemplateFixture(
     config_id: sharedConfigId,
     service_id: product.serviceId,
     contract_line_id: sharedContractLineId,
-    configuration_type: 'fixed',
+    configuration_type: 'Fixed',
     quantity: 20,
   });
 
@@ -1118,7 +1118,7 @@ describeDb('Marketplace contract bindings, reconciliation & billing holds S8 (T0
         config_id: bundleConfigId,
         contract_line_id: bundleLineId,
         service_id: bundleProd.serviceId,
-        configuration_type: 'fixed',
+        configuration_type: 'Fixed',
         quantity: 1,
         custom_rate: null,
       });
@@ -1169,7 +1169,7 @@ describeDb('Marketplace contract bindings, reconciliation & billing holds S8 (T0
           config_id: assignedConfigId,
           contract_line_id: productsLineId,
           service_id: assignedProd.serviceId,
-          configuration_type: 'fixed',
+          configuration_type: 'Fixed',
           quantity: 20,
           custom_rate: null,
         },
@@ -1178,7 +1178,7 @@ describeDb('Marketplace contract bindings, reconciliation & billing holds S8 (T0
           config_id: unrelatedConfigId,
           contract_line_id: productsLineId,
           service_id: unrelatedProd.serviceId,
-          configuration_type: 'fixed',
+          configuration_type: 'Fixed',
           quantity: 5,
           custom_rate: null,
         },
@@ -1235,7 +1235,7 @@ describeDb('Marketplace contract bindings, reconciliation & billing holds S8 (T0
         config_id: clientCConfigId,
         contract_line_id: clientCLineId,
         service_id: clientCProd.serviceId,
-        configuration_type: 'fixed',
+        configuration_type: 'Fixed',
         quantity: 10,
         custom_rate: null,
       });
@@ -1684,7 +1684,7 @@ describeDb('Marketplace contract bindings, reconciliation & billing holds S8 (T0
       config_id: secondConfigId,
       service_id: fx.productId,
       contract_line_id: fx.sharedContractLineId,
-      configuration_type: 'fixed',
+      configuration_type: 'Fixed',
       quantity: 10,
     });
 

@@ -371,7 +371,7 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
       onDragLeave={handleDragLeave}
     >
       {!hideHeader && (
-        <div className={`font-bold ${zoomLevel <= 30 ? 'text-xs p-2' : 'text-sm p-3'} rounded-t-lg`}>
+        <div className={`font-bold ${zoomLevel <= 30 ? 'text-xs p-inset' : 'text-sm p-inset'} rounded-t-lg`}>
           <div className="flex items-center justify-between gap-toolbar">
             {statusTaskIds.length > 0 && (
               <Checkbox
@@ -385,14 +385,14 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
               />
             )}
             <div
-              className={`flex ${isRevealedHidden ? styles.revealedHiddenHeader : ''} ${configuredColor ? '' : darkBackgroundColor} ${zoomLevel <= 30 ? 'rounded-xl border px-2 py-1.5' : 'rounded-2xl border-2 ps-3 py-tile-y pe-4'} ${configuredColor ? '' : borderColor} shadow-sm items-center min-w-0 flex-1`}
+              className={`flex ${isRevealedHidden ? styles.revealedHiddenHeader : ''} ${configuredColor ? '' : darkBackgroundColor} ${zoomLevel <= 30 ? 'rounded-xl border p-inset' : 'rounded-2xl border-2 p-tile'} ${configuredColor ? '' : borderColor} shadow-sm items-center min-w-0 flex-1`}
               style={configuredColor ? {
                 backgroundColor: isDark ? darkenColor(configuredColor, 0.60) : lightenColor(configuredColor, 0.70),
                 borderColor: isDark ? darkenColor(configuredColor, 0.40) : lightenColor(configuredColor, 0.40)
               } : undefined}
             >
               <span className="flex-shrink-0">{statusIcon}</span>
-              <span className={`${zoomLevel <= 30 ? 'ml-1.5 text-xs leading-tight' : 'ml-2'}`}>
+              <span className={`${zoomLevel <= 30 ? 'ml-toolbar text-xs leading-tight' : 'ml-toolbar'}`}>
                 {status.custom_name || status.name}
               </span>
             </div>
@@ -402,12 +402,13 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
                 collapse="always"
                 onClick={() => onAddCard(status)}
                 disabled={isAddingTask || !selectedPhase}
-                className={zoomLevel <= 30 ? '!w-5 !h-5 !min-h-0 [&_svg]:h-3 [&_svg]:w-3' : '!w-6 !h-6 !min-h-0'}
+                size="xs"
+                className={zoomLevel <= 30 ? '[&_svg]:h-3 [&_svg]:w-3' : undefined}
                 data-project-tree-data={JSON.stringify(projectTreeData)}
                 label={t('projectDetail.addTask', 'Add task')}
               />}
               <span
-                className={`${zoomLevel <= 30 ? 'text-[10px] px-1.5' : 'text-xs px-2'} font-medium py-0.5 rounded-full`}
+                className={`${zoomLevel <= 30 ? 'text-[10px] px-fact' : 'text-xs px-inset-x'} font-medium py-title rounded-full`}
                 style={configuredColor ? {
                   backgroundColor: isDark ? darkenColor(configuredColor, 0.60) : lightenColor(configuredColor, 0.70),
                   color: isDark ? lightenColor(configuredColor, 0.40) : configuredColor
@@ -419,13 +420,13 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
                 <Button
                   id={`hide-column-button-${status.status_id}`}
                   variant="ghost"
-                  size="sm"
+                  size="icon-xs"
                   onClick={() => onHideColumn(status)}
                   tooltipText={isRevealedHidden
                     ? t('projectDetail.showColumn', 'Show column')
                     : t('projectDetail.hideColumn', 'Hide column')}
                   tooltip={true}
-                  className={`${zoomLevel <= 30 ? '!w-5 !h-5 !min-h-0' : '!w-6 !h-6 !min-h-0'} !p-0 !min-w-0 text-gray-400 hover:text-gray-600`}
+                  className="text-gray-400 hover:text-gray-600"
                 >
                   {isRevealedHidden
                     ? <Eye className={zoomLevel <= 30 ? 'w-3 h-3' : 'w-3.5 h-3.5'} />

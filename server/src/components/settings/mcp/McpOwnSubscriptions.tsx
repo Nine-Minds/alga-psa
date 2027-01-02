@@ -73,7 +73,7 @@ export default function McpOwnSubscriptions() {
             return (
               <li key={subscription.webhookId} className="flex flex-wrap items-center justify-between gap-toolbar py-list-row">
                 <div className="min-w-0 flex-[1_1_12rem]">
-                  <div className="flex items-center gap-2 text-sm font-medium">
+                  <div className="flex items-center gap-toolbar text-sm font-medium">
                     {subscription.eventName}
                     <Badge variant={status === 'active' ? 'success' : 'default-muted'}>
                       {t(`mcpServer.subscriptions.status.${status}`)}

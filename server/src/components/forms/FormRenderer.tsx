@@ -192,7 +192,7 @@ export function FormRenderer({
           <AlertDescription>
             <span className="font-medium">{renderLabel(element)}</span>
             {element.helpText ? (
-              <span className="mt-0.5 block text-sm">{element.helpText}</span>
+              <span className="mt-title block text-sm">{element.helpText}</span>
             ) : null}
           </AlertDescription>
         </Alert>
@@ -255,7 +255,7 @@ export function FormRenderer({
         {element.helpText && definition?.supportsHelpText !== false ? (
           <p
             id={`${elementId}-help`}
-            className={`text-xs text-[rgb(var(--color-text-600))] ${isCheckbox ? 'ml-6' : ''}`.trim()}
+            className={`text-xs text-[rgb(var(--color-text-600))] ${isCheckbox ? 'ml-indent' : ''}`.trim()}
           >
             {element.helpText}
           </p>

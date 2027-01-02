@@ -108,7 +108,7 @@ const ContractInfoBanner = memo(function ContractInfoBanner({
             name: contractInfo.contractName || t('contractInfo.defaultContract', { defaultValue: 'System-managed default contract' })
           })}
         </p>
-        <p className="text-xs mt-0.5">
+        <p className="text-xs mt-title">
           {contractInfo.contractLineName} ({contractInfo.contractLineType})
         </p>
       </AlertDescription>

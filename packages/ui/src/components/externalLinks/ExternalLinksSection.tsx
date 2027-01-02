@@ -379,7 +379,7 @@ export function ExternalLinksSection<Link extends ExternalLinkItem>({
             }
       }
     >
-      <div className="space-y-2">
+      <div className="space-y-head">
         {error ? (
           <Alert id={`${id}-error`} variant="destructive">
             <AlertDescription>{error}</AlertDescription>
@@ -404,7 +404,7 @@ export function ExternalLinksSection<Link extends ExternalLinkItem>({
                 <div
                   key={link.link_id}
                   id={`${id}-row-${link.link_id}`}
-                  className="group flex items-center gap-toolbar rounded-md px-2 py-1.5 transition-colors hover:bg-[rgb(var(--color-border-50))]"
+                  className="group flex items-center gap-toolbar rounded-md p-inset transition-colors hover:bg-[rgb(var(--color-border-50))]"
                 >
                   <ExternalSystemIcon iconName={link.display.icon} />
                   <div className="flex min-w-0 flex-1 flex-col items-start gap-fact">
@@ -436,7 +436,7 @@ export function ExternalLinksSection<Link extends ExternalLinkItem>({
                         </span>
                       </span>
                     )}
-                    <div className="flex flex-wrap items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-toolbar">
                       <Badge size="sm" variant={link.relationship === 'origin' ? 'info' : 'default-muted'}>
                         {relationshipLabel(link.relationship)}
                       </Badge>
@@ -461,7 +461,8 @@ export function ExternalLinksSection<Link extends ExternalLinkItem>({
                         <Button
                           id={`${id}-actions-${link.link_id}`}
                           variant="ghost"
-                          className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100"
+                          size="icon-xs"
+                          className="opacity-0 group-hover:opacity-100"
                           onClick={(event) => event.stopPropagation()}
                         >
                           <span className="sr-only">

@@ -55,7 +55,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_IS_FORMAT_JSON: ${LOG_IS_FORMAT_JSON:-false}
       LOG_IS_FULL_DETAILS: ${LOG_IS_FULL_DETAILS:-false}
-      EMAIL_ENABLE: ${EMAIL_ENABLE:-false}
+      EMAIL_ENABLE: ${EMAIL_ENABLE:-}
       EMAIL_FROM: ${EMAIL_FROM:-noreply@example.com}
       EMAIL_PORT: ${EMAIL_PORT:-587}
       EMAIL_USERNAME: ${EMAIL_USERNAME:-noreply@example.com}
@@ -183,7 +183,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_IS_FORMAT_JSON: ${LOG_IS_FORMAT_JSON:-false}
       LOG_IS_FULL_DETAILS: ${LOG_IS_FULL_DETAILS:-false}
-      EMAIL_ENABLE: ${EMAIL_ENABLE:-false}
+      EMAIL_ENABLE: ${EMAIL_ENABLE:-}
       EMAIL_FROM: ${EMAIL_FROM:-noreply@example.com}
       EMAIL_PORT: ${EMAIL_PORT:-587}
       EMAIL_USERNAME: ${EMAIL_USERNAME:-noreply@example.com}
@@ -422,6 +422,21 @@ services:
       IMAP_WEBHOOK_SECRET: ${IMAP_WEBHOOK_SECRET:-}
       EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST: ${EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST:-}
       STORAGE_LOCAL_BASE_PATH: ${STORAGE_LOCAL_BASE_PATH:-/data/files}
+      # AI provider for the thanks-only reply check. A bare name passes the value through only
+      # when it is set, so an empty one never hides a secret from the other secret providers.
+      AI_CHAT_PROVIDER:
+      OPENROUTER_API_KEY:
+      OPENROUTER_CHAT_MODEL:
+      AI_GATEWAY_URL:
+      AI_GATEWAY_SERVICE_SECRET:
+      AI_GATEWAY_MODEL:
+      AI_GATEWAY_ROLLOUT_ALL:
+      AI_GATEWAY_BYPASS:
+      VERTEX_PROJECT_ID:
+      VERTEX_LOCATION:
+      VERTEX_CHAT_MODEL:
+      VERTEX_OPENAPI_BASE_URL:
+      GOOGLE_CLOUD_ACCESS_TOKEN:
     volumes:
       # email-service writes inbound attachments and the original .eml here
       - files_data:/data/files

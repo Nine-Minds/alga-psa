@@ -287,6 +287,7 @@
     "matchMode": "Dopasowanie",
     "excludingLabel": "Bez {{label}}",
     "droppedFromLink": "Niektóre filtry w tym łączu są nieprawidłowe i zostały zignorowane.",
+    "invalidReportLink": "Ten link do raportu jest nieprawidłowy. Otwórz raport, aby uzyskać nowy link.",
     "clearFilters": "Wyczyść filtry",
     "location": "Lokalizacja",
     "requesterLocation": "Lokalizacja zgłaszającego"
@@ -729,6 +730,19 @@
     "uploadFile": "Prześlij plik"
   },
   "dashboard": {
+    "stats": {
+      "title": "Statystyki zgłoszeń",
+      "open": "Otwarte",
+      "unassigned": "Nieprzypisane",
+      "slaAtRisk": "Zagrożone SLA",
+      "slaBreached": "Przekroczone SLA",
+      "awaitingCustomer": "Oczekuje na klienta",
+      "clear": "Wyczyść filtr „{{filter}}”",
+      "loading": "Wczytywanie liczby zgłoszeń…",
+      "unavailable": "Liczby zgłoszeń nie są dostępne w tym widoku.",
+      "reports": "Raporty",
+      "reportFilter": "Filtr raportu jest aktywny"
+    },
     "title": "Panel zgłoszeń",
     "addTicket": "Nowe zgłoszenie",
     "shareTooltip": "Drukuj, importuj i eksportuj",
@@ -3943,6 +3957,15 @@
       "aiAuthor": "AI",
       "unknownAuthor": "Nieznany użytkownik",
       "filesMissing": "Nie zapisano: {{names}}. Poproś nadawcę o ponowne wysłanie.",
+      "filesRefused": {
+        "title": "Nieprzyjęte pliki:",
+        "tooLarge": "{{name}}: plik jest za duży.",
+        "tooMany": "{{name}}: odpowiedź zawierała zbyt wiele plików.",
+        "type": "{{name}}: ten typ pliku jest niedozwolony.",
+        "security": "{{name}}: nie można było zachować ze względów bezpieczeństwa.",
+        "invalid": "{{name}}: nazwa lub typ pliku są nieprawidłowe."
+      },
+      "unnamedFile": "Plik bez nazwy",
       "reply": "Odpowiedz",
       "replyingTo": "Odpowiedź do: {{name}}",
       "replyParentUnavailable": "Odpowiedź na wiadomość, która nie jest już dostępna.",

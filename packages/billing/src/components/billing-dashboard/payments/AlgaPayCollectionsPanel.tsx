@@ -2,6 +2,7 @@
 
 import React, { useLayoutEffect, useMemo, useState } from 'react';
 import type { TFunction } from 'i18next';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
@@ -237,7 +238,7 @@ export function AlgaPayCollectionsPanel({
       )}
       {feeSummary.length > 0 ? (
         <Card id="algapay-fee-ledger-summary-card">
-          <CardHeader className="pb-2">
+          <CardHeader>
             <CardTitle className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('payments.feeLedger.title', { defaultValue: 'Separate AlgaPay fee totals' })}
             </CardTitle>
@@ -248,8 +249,8 @@ export function AlgaPayCollectionsPanel({
               })}
             </CardDescription>
           </CardHeader>
-          <CardContent className="pt-2">
-            <div className="grid gap-block md:grid-cols-2 lg:grid-cols-3">
+          <CardContent>
+            <CardColumns wide>
               {feeSummary.map((summary) => (
                 <div
                   key={summary.currencyCode}
@@ -260,7 +261,7 @@ export function AlgaPayCollectionsPanel({
                     <span>{summary.currencyCode}</span>
                     <span>{formatMinorAmount(summary.totalMinor, summary.currencyCode, locale)}</span>
                   </div>
-                  <div className="mt-title grid grid-cols-2 gap-1 text-[rgb(var(--color-text-600))]">
+                  <div className="mt-title grid grid-cols-2 gap-fact text-[rgb(var(--color-text-600))]">
                     <span>
                       {t('payments.feeLedger.processing', { defaultValue: 'Processing:' })}{' '}
                       {formatMinorAmount(summary.processingMinor, summary.currencyCode, locale)}
@@ -280,7 +281,7 @@ export function AlgaPayCollectionsPanel({
                   </div>
                 </div>
               ))}
-            </div>
+            </CardColumns>
           </CardContent>
         </Card>
       ) : null}
@@ -302,7 +303,7 @@ export function AlgaPayCollectionsPanel({
           </div>
           <ListFilterToolbar controller={list} className="mt-block" />
         </CardHeader>
-        <CardContent className="pt-0">
+        <CardContent>
           {list.rows.length === 0 ? (
             <div
               id="algapay-collections-empty"
@@ -339,7 +340,7 @@ export function AlgaPayCollectionsPanel({
                       </TableCell>
                       <TableCell>
                         <div className="space-y-fact">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-toolbar">
                             <Badge variant={statusBadgeVariant(item.status)} size="sm">
                               {translateStatus(item.status)}
                             </Badge>
@@ -433,7 +434,7 @@ export function AlgaPayCollectionsPanel({
                         </span>
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex flex-wrap justify-end gap-1.5">
+                        <div className="flex flex-wrap justify-end gap-toolbar">
                           {item.transactionReference && item.paymentReference && (
                             <AlgaPayAdjustmentEntry
                               key={item.paymentReference}

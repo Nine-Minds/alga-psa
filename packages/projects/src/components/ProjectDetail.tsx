@@ -82,6 +82,7 @@ import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { generateKeyBetween } from 'fractional-indexing';
 import KanbanBoardSkeleton from '@alga-psa/ui/components/skeletons/KanbanBoardSkeleton';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useUserPreferencesBatch } from '@alga-psa/user-composition/hooks';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { getTeams, getTeamAvatarUrlsBatchAction, isTeamActionError } from '@alga-psa/teams/actions';
@@ -1597,7 +1598,7 @@ export default function ProjectDetail({
         if (stale) return;
 
         // A seat technician's metrics carry no budget-derived hours (the keys are absent); there is nothing to show.
-        setProjectMetrics(metrics && metrics.budgetedHours !== undefined ? {
+        setProjectMetrics(metrics && metrics.budgetedHours != null ? {
           taskCompletionPercentage: metrics.taskCompletionPercentage,
           hoursCompletionPercentage: metrics.hoursCompletionPercentage ?? 0,
           budgetedHours: metrics.budgetedHours,
@@ -3562,14 +3563,14 @@ export default function ProjectDetail({
         <div className="mb-block flex-shrink-0">
           <div className="flex flex-wrap items-center gap-toolbar">
             <h2 className="text-xl font-bold">{t('billing.header.title', 'Billing')}</h2>
-            <span className="inline-flex items-center rounded-full bg-[rgb(var(--color-border-100))] px-2.5 py-0.5 text-xs font-semibold text-[rgb(var(--color-text-600))]">
+            <Badge variant="default-muted">
               {modelChipLabel}
-            </span>
+            </Badge>
             {readyEntryCount > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+              <Badge className="bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300 border-transparent">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                 {t('billing.header.readyChip', '{{count}} ready to bill', { count: readyEntryCount })}
-              </span>
+              </Badge>
             )}
             <div className="ml-auto">
               <ViewSwitcher
@@ -3641,7 +3642,7 @@ export default function ProjectDetail({
               id={`kanban-phase-status-scope-${selectedPhase.phase_id}`}
             />
             {selectedPhase.description && (
-              <p className="text-sm text-gray-600 mt-0.5">{selectedPhase.description}</p>
+              <p className="text-sm text-gray-600 mt-title">{selectedPhase.description}</p>
             )}
           </div>
         )}
@@ -3831,7 +3832,7 @@ export default function ProjectDetail({
               size="sm"
               onClick={showAllKanbanStatuses}
             >
-              <Eye className="mr-1.5 h-4 w-4" />
+              <Eye className="h-4 w-4" />
               {t('projectDetail.showAllColumns', 'Show all columns')}
             </Button>
           </div>
@@ -4047,7 +4048,7 @@ export default function ProjectDetail({
                             collapse="always"
                             onClick={() => handleAddCard(status)}
                             disabled={isAddingTask || !selectedPhase}
-                            className="!w-5 !h-5 !min-h-0 flex-shrink-0 [&_svg]:h-3 [&_svg]:w-3"
+                            size="icon-xs" className="[&_svg]:h-3 [&_svg]:w-3"
                             label={t('projectDetail.addTask', 'Add task')}
                           />
                           )}
