@@ -437,7 +437,6 @@ export function XeroCsvClientSyncPanel() {
 
             {importResult.warnings && importResult.warnings.length > 0 && (
               <Alert variant="warning">
-                <AlertCircle className="h-4 w-4" />
                 <AlertTitle>{t('integrations.xero.csv.clientSync.warningsTitle', { defaultValue: 'Warnings ({{count}})', count: importResult.warnings.length })}</AlertTitle>
                 <AlertDescription>
                   <ul className="list-disc list-inside text-sm max-h-40 overflow-y-auto">
