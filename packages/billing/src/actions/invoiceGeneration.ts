@@ -2934,7 +2934,7 @@ export const generateProjectInvoice = withAuth(async (
     const db = tenantDb(trx, tenant);
     const projectQuery = db.table('projects as project');
     db.tenantJoin(projectQuery, 'project_billing_configs as config', 'project.project_id', 'config.project_id');
-    const row = await projectQuery
+    return projectQuery
       .where('project.project_id', projectId)
       .select(
         'project.project_id',
@@ -2944,15 +2944,14 @@ export const generateProjectInvoice = withAuth(async (
         'config.invoice_mode',
       )
       .first();
-
-    if (!row) {
-      throw new Error('Project billing configuration not found');
-    }
-    if (row.invoice_mode !== 'standalone') {
-      throw new Error('Project is configured for recurring invoice generation');
-    }
-    return row;
   });
+
+  if (!project) {
+    throw new Error('Project billing configuration not found');
+  }
+  if (project.invoice_mode !== 'standalone') {
+    throw new Error('Project is configured for recurring invoice generation');
+  }
 
   const billingEngine = new BillingEngine();
   const billingResult = await billingEngine.calculateProjectBilling(projectId, entryIds);
