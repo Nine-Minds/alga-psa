@@ -258,7 +258,7 @@ import {
   retryAlgaPayInvoicePaymentLinkAction,
 } from '@alga-psa/billing/actions/invoicePaymentLinkActions';
 import { recordExternalPayment, reverseExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
-import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
+import { applyCreditToInvoiceInternal } from '@alga-psa/billing/services/creditApplicationService';
 import { publishGeneratedDocumentsToClientWithDb } from '@alga-psa/billing/services';
 import {
   ALGAPAY_FEATURE_FLAG,

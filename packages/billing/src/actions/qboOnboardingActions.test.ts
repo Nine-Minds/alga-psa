@@ -24,7 +24,8 @@ vi.mock('@alga-psa/auth', () => ({
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
-  hasPermission: vi.fn(async () => true)
+  checkMultiplePermissions: vi.fn(async (_user, checks) =>
+    checks.map((check: { resource: string; action: string }) => ({ ...check, granted: true })))
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -46,6 +47,7 @@ vi.mock('@alga-psa/integrations/lib/qbo/qboClientService', () => ({
   getDefaultQboRealmId: vi.fn(async () => 'realm-1'),
   QboClientService: {
     create: vi.fn(async () => ({
+      query: vi.fn(async () => []),
       // bulkLinkHistoricalInvoices proves the remote document exists before linking.
       read: vi.fn(async (entityType: string, id: string) => {
         if (entityType === 'Invoice') return { Id: id, SyncToken: '0' };
@@ -55,8 +57,9 @@ vi.mock('@alga-psa/integrations/lib/qbo/qboClientService', () => ({
   }
 }));
 
-vi.mock('@alga-psa/integrations/actions', () => ({
-  getQboCustomers: vi.fn(async () => [])
+const getQboCustomersMock = vi.hoisted(() => vi.fn<() => Promise<unknown[]>>().mockResolvedValue([]));
+vi.mock('@alga-psa/integrations/actions/qboActions', () => ({
+  getQboCustomers: getQboCustomersMock
 }));
 
 // The shared, audited mapping update is what a re-link must retarget through.
@@ -98,11 +101,14 @@ vi.mock('../services/accountingSync/accountingSync.types', () => ({
   }))
 }));
 
+import { checkMultiplePermissions } from '@alga-psa/auth/rbac';
 import { createTenantKnex } from '@alga-psa/db';
 import {
   bulkLinkHistoricalInvoices,
   backfillPaymentsForLinkedInvoices,
-  linkClientToQboCustomer
+  linkClientToQboCustomer,
+  getCustomerMatchCandidates,
+  getHistoricalInvoiceMatches
 } from './qboOnboardingActions';
 // eslint-disable-next-line custom-rules/no-feature-to-feature-imports -- mocks the shared mapping action the onboarding actions retarget through
 import { updateExternalEntityMapping } from '@alga-psa/integrations/actions/externalMappingActions';
@@ -130,6 +136,7 @@ function makeKnexQuery(rows: any[]) {
     orWhere: vi.fn().mockReturnThis(),
     andWhere: vi.fn().mockReturnThis(),
     select: vi.fn().mockReturnThis(),
+    orderBy: vi.fn().mockReturnThis(),
     forUpdate: vi.fn().mockReturnThis(),
     pluck: vi.fn(async () => rows),
     first: vi.fn(async () => rows[0] ?? undefined),
@@ -644,5 +651,51 @@ describe('backfillPaymentsForLinkedInvoices', () => {
     expect(result.processed).toBe(1);
     expect(applyExternalPaymentChange).toHaveBeenCalledTimes(1);
     expect(result.errors).toBe(0);
+  });
+});
+
+describe('onboarding read authorization', () => {
+  it('returns exact customer candidates with both read grants', async () => {
+    const clients = [{ client_id: 'local-client', client_name: 'Example Company' }];
+    const profiles = [{ billing_profile_id: 'default-profile', client_id: 'local-client', is_default: true }];
+    vi.mocked(createTenantKnex).mockResolvedValueOnce({
+      knex: vi.fn((table) => makeKnexQuery(
+        table === 'clients' ? clients : table === 'client_billing_profiles' ? profiles : [],
+      )),
+    } as any);
+    getQboCustomersMock.mockResolvedValueOnce([{ id: 'remote-client', name: 'Example Company', active: true }]);
+    await expect(getCustomerMatchCandidates()).resolves.toMatchObject({
+      rows: [{ clientId: 'local-client', suggestion: { externalId: 'remote-client', exact: true } }],
+    });
+  });
+
+  it('queries both ledgers and returns historical matches with both read grants', async () => {
+    const localInvoice = { invoice_id: 'local-invoice', invoice_number: 'INV-1', total_amount: 5000,
+      client_id: 'local-client', currency_code: 'USD' };
+    vi.mocked(createTenantKnex).mockResolvedValueOnce({
+      knex: vi.fn(table => makeKnexQuery(table === 'invoices' ? [localInvoice] : [])),
+    } as any);
+    vi.mocked(QboClientService.create).mockResolvedValueOnce({
+      query: vi.fn(async () => [{ Id: 'remote-invoice', DocNumber: 'INV-1', TotalAmt: 50, CurrencyRef: { value: 'USD' } }]),
+    } as any);
+    const result = await getHistoricalInvoiceMatches();
+    expect([...result.confident, ...result.review]).toEqual(expect.arrayContaining([
+      expect.objectContaining({ invoiceId: 'local-invoice', externalId: 'remote-invoice' }),
+    ]));
+  });
+
+  it.each([
+    ['customer candidates', () => getCustomerMatchCandidates(), 'client:read'],
+    ['historical matches', () => getHistoricalInvoiceMatches({}), 'invoice:read'],
+    ['customer candidates', () => getCustomerMatchCandidates(), 'accounting_integrations:catalog_read'],
+    ['historical matches', () => getHistoricalInvoiceMatches({}), 'accounting_integrations:catalog_read'],
+  ] as const)('denies %s before local queries or provider access without %s', async (_name, read, missing) => {
+    vi.clearAllMocks();
+    vi.mocked(checkMultiplePermissions).mockImplementationOnce(async (_user, checks) =>
+      checks.map(check => ({ ...check, granted: `${check.resource}:${check.action}` !== missing })));
+    await expect(read()).rejects.toThrow('Forbidden');
+    expect(createTenantKnex).not.toHaveBeenCalled();
+    expect(QboClientService.create).not.toHaveBeenCalled();
+    expect(getQboCustomersMock).not.toHaveBeenCalled();
   });
 });

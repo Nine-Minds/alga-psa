@@ -85,7 +85,10 @@ async function expectSettlementRefused(knex: Knex, tenant: string, actor: string
     results: [], errors: [expect.stringMatching(reason)],
   });
   expect(await applyCreditToInvoice(client_id, noteId, 100))
-    .toMatchObject({ actionError: expect.stringMatching(reason) });
+    .toMatchObject({
+      actionError: expect.stringMatching(reason),
+      messageKey: 'msp/invoicing:errors.void.linkedRefundNote',
+    });
 
   expect(await tenantBooks(knex, tenant)).toEqual(before);
   await db.table('transactions').where(unrelated).delete();

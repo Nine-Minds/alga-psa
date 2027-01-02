@@ -201,6 +201,7 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
+  'packages/billing/src/services/creditApplicationService.ts',
   // Exported-invoice deletion coverage seeds a billed period to verify it survives refusal.
   'server/src/test/integration/exportedInvoiceDeletion.integration.test.ts',
   // alga-2026-0003874: the mixed fixed line suite supplies a service period so the

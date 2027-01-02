@@ -112,8 +112,11 @@ vi.mock('@alga-psa/auth', () => ({
   getSession: vi.fn(async () => null),
 }));
 
-vi.mock('../../../../../packages/billing/src/actions/creditActions', () => ({
+vi.mock('../../../../../packages/billing/src/services/creditApplicationService', () => ({
   applyCreditToInvoiceInternal: mocks.applyCreditToInvoice,
+}));
+
+vi.mock('../../../../../packages/billing/src/actions/creditActions', () => ({
   resolveCreditExpirationDate: vi.fn(async () => undefined),
   resolveCreditDrawdownPolicy: vi.fn(async () => ({
     autoApplyEnabled: true,

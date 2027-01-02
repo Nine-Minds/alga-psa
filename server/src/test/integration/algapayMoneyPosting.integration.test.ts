@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { runWithApiKeyUser } from '@alga-psa/auth';
 import { runWithTenant } from '@alga-psa/db';
 import { AccountingAdapterRegistry } from '@alga-psa/billing/adapters/accounting/registry';
-import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
+import { applyCreditToInvoiceInternal } from '@alga-psa/billing/services/creditApplicationService';
 import type {
   AdjustmentAccountingEconomics, AdjustmentAccountingProvider, AdjustmentAccountingRemoteRecord, AdjustmentAccountingStepRequest,
 } from '@alga-psa/types';

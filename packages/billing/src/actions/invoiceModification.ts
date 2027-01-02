@@ -11,7 +11,8 @@ import { resolveSourceDerivedPartialPeriod } from '../lib/billing/compute/contra
 import { createTenantKnex } from '@alga-psa/db';
 import { toISODate } from '@alga-psa/core';
 import { writeInvoiceAudit } from '@alga-psa/db';
-import { applyCreditToInvoiceInternal, resolveCreditExpirationDate, resolveCreditDrawdownPolicy } from './creditActions';
+import { resolveCreditExpirationDate, resolveCreditDrawdownPolicy } from './creditActions';
+import { applyCreditToInvoiceInternal } from '../services/creditApplicationService';
 import { numberCreditNote, postNegativeInvoiceCredit } from '../lib/negativeInvoiceCredit';
 import { findLinkedRefundNoteRefusal, findLinkedReopenRefusal } from '../lib/algapayLinkedRecords';
 import { getInvoiceAvailableCredit } from '../lib/creditBalance';

@@ -47,6 +47,7 @@ vi.mock('../services/accountingSync/syncCycleRepository', () => ({ SyncCycleRepo
 vi.mock('../services/accountingSync/syncMappingLedger', () => ({ SyncMappingLedger: vi.fn() }));
 vi.mock('../services/accountingSync/syncExceptionService', () => ({ WorkflowTaskSyncExceptionService: vi.fn() }));
 
+import { AccountingAdapterRegistry } from '../adapters/accounting/registry';
 import { runAccountingSyncNow, queueInvoiceSync, resolveAccountingDriftReExport } from './accountingSyncActions';
 
 type Provider = 'quickbooks_online' | 'xero';
@@ -68,7 +69,9 @@ beforeEach(() => {
   qboCredentialsMock.mockResolvedValue({ 'realm-1': {}, 'realm-2': {} });
   xeroConnectionsMock.mockResolvedValue({ 'conn-1': {}, 'conn-2': {} });
   activeMock.mockImplementation(async (_k, _t, p) => blocked.has(p as Provider));
-  recordMock.mockResolvedValue(null);
+  recordMock.mockImplementation(async (_knex, _tenant, provider) => blocked.has(provider as Provider)
+    ? { status: 'revoking', targets: [{ targetId: provider === 'xero' ? 'conn-1' : 'realm-1' }] }
+    : null);
   defaultRealmMock.mockResolvedValue('realm-1');
 });
 
@@ -129,6 +132,33 @@ describe.each(Object.keys(actions) as Array<keyof typeof actions>)('%s provider-
     const result = await run({ preferredAdapterType: 'quickbooks_online', preferredTargetRealm: 'gone' });
     expect(wrote()).toBe(0);
     expect(JSON.stringify(result)).toMatch(/no longer connected/);
+  });
+
+  it.each([
+    { preferredAdapterType: 'unknown', preferredTargetRealm: 'conn-1' },
+    { preferredAdapterType: 7 },
+    { preferredTargetRealm: true },
+    [],
+  ])('rejects invalid selection %j without reading connection state or writing', async (selection) => {
+    await expect(run(selection)).rejects.toThrow('Invalid accounting integration selection');
+    expect(qboCredentialsMock).not.toHaveBeenCalled();
+    expect(xeroConnectionsMock).not.toHaveBeenCalled();
+    expect(wrote()).toBe(0);
+  });
+
+  it('checks the provider resolved from a realm-only selection', async () => {
+    blocked.add('xero');
+    await expect(run({ preferredTargetRealm: 'conn-1' })).rejects.toThrow(/Xero is being disconnected/);
+    expect(wrote()).toBe(0);
+  });
+
+  it('honors a disconnect that starts while resolving the target', async () => {
+    vi.mocked(AccountingAdapterRegistry.createDefault).mockImplementationOnce(async () => {
+      blocked.add('xero');
+      return { get: () => ({ type: 'xero' }) } as unknown as AccountingAdapterRegistry;
+    });
+    await expect(run({ preferredTargetRealm: 'conn-1' })).rejects.toThrow(/Xero is being disconnected/);
+    expect(wrote()).toBe(0);
   });
 
   it('insufficient permission produces no cycle and no enqueue', async () => {

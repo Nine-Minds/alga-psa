@@ -3,6 +3,7 @@
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- import actions resolve the connected QuickBooks realm */
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { requireAccountingPermissions } from '../lib/requireAccountingPermissions';
 import { featureFlags } from '@alga-psa/core/server';
 import { isMspPrincipalUserType, type IUserWithRoles } from '@alga-psa/types';
 import { getDefaultQboRealmId } from '@alga-psa/integrations/lib/qbo/qboClientService';
@@ -45,11 +46,15 @@ async function assertFeatureEnabled(user: IUserWithRoles, tenant: string): Promi
   }
 }
 
-async function requirePermission(user: IUserWithRoles, resource: string, action: string): Promise<void> {
-  const allowed = isMspPrincipalUserType(user.user_type) && await hasPermission(user, resource, action);
-  if (!allowed) throw new Error('Forbidden');
+async function requireImportPermissions(
+  user: IUserWithRoles,
+  ...permissions: Parameters<typeof requireAccountingPermissions> extends [unknown, ...infer Rest] ? Rest : never
+): Promise<void> {
+  if (!isMspPrincipalUserType(user.user_type)) {
+    throw new Error('Forbidden');
+  }
+  await requireAccountingPermissions(user, ...permissions);
 }
-
 async function requireDefaultRealm(tenantId: string): Promise<string> {
   const realm = await getDefaultQboRealmId(tenantId);
   if (!realm) throw new Error('No QuickBooks company is connected.');
@@ -64,14 +69,33 @@ export const previewQboItemImport = withAuth(async (
   options: QboItemImportOptions
 ): Promise<QboItemImportPreview> => {
   assertEnterpriseEdition();
-  await assertFeatureEnabled(user, tenant);
-  await requirePermission(user, 'accounting_integrations', 'catalog_read');
+  await requireImportPermissions(
+    user,
+    { resource: 'accounting_integrations', action: 'catalog_read' },
+    { resource: 'service', action: 'read' },
+  );
 
+  await assertFeatureEnabled(user, tenant);
   const realm = await requireDefaultRealm(tenant);
   const includeCost = await hasPermission(user, 'service', 'update');
 
   try {
-    return await previewQboItemImportForTenant({ tenant, realm, options, includeCost });
+    const preview = await previewQboItemImportForTenant({ tenant, realm, options, includeCost });
+    if (includeCost) return preview;
+
+    return {
+      ...preview,
+      costsHidden: true,
+      rows: preview.rows.map((row) => {
+        const fields = row.fields && { ...row.fields };
+        if (fields) delete fields.cost;
+        return {
+          ...row,
+          fields,
+          fieldChanges: row.fieldChanges?.filter(({ field }) => field !== 'cost') ?? null,
+        };
+      }),
+    };
   } catch (error) {
     logger.error('[qboItemImport] Preview failed', {
       tenant, realm, error: error instanceof Error ? error.message : error
@@ -86,11 +110,16 @@ export const executeQboItemImport = withAuth(async (
   options: QboItemImportOptions
 ): Promise<QboItemImportResult> => {
   assertEnterpriseEdition();
-  await assertFeatureEnabled(user, tenant);
-  await requirePermission(user, 'accounting_integrations', 'exports_execute');
-  await requirePermission(user, 'service', 'create');
-  await requirePermission(user, 'service', 'update');
+  await requireImportPermissions(
+    user,
+    { resource: 'accounting_integrations', action: 'exports_execute' },
+    { resource: 'billing', action: 'read' },
+    { resource: 'service', action: 'create' },
+    { resource: 'service', action: 'update' },
+    { resource: 'accounting_integrations', action: 'mappings_manage' },
+  );
 
+  await assertFeatureEnabled(user, tenant);
   const realm = await requireDefaultRealm(tenant);
 
   try {

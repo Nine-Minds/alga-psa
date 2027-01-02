@@ -287,7 +287,8 @@ export interface AccountingExportAdapter {
    */
   fetchExternalInvoice?(
     externalInvoiceRef: string,
-    targetRealm?: string
+    targetRealm?: string,
+    mapping?: { invoiceId: string; metadata: Record<string, unknown> | null },
   ): Promise<ExternalInvoiceFetchResult>;
 
   /**

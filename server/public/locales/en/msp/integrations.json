@@ -3077,6 +3077,7 @@
         },
         "preview": {
           "summary": "Found {{total}} QuickBooks items for the connected company (realm {{realm}}): {{create}} to create, {{update}} to update, {{link}} to link, {{skip}} skipped. Nothing has been written yet.",
+          "costsHidden": "Your permissions hide cost information in this preview.",
           "groups": {
             "create": "Will create",
             "update": "Will update",

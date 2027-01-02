@@ -24,17 +24,30 @@ const harness = vi.hoisted(() => {
     let selected = list;
     const qb: any = {};
     for (const method of [
-      'select', 'whereNull', 'whereNotNull', 'whereRaw',
-      'andWhere', 'orderBy', 'orderByRaw', 'limit', 'leftJoin', 'join', 'groupBy'
+      'select', 'whereRaw',
+      'orderBy', 'orderByRaw', 'limit', 'leftJoin', 'join', 'groupBy'
     ]) {
       qb[method] = () => qb;
     }
-    qb.where = (criteria: Record<string, unknown> | string, value?: unknown) => {
+    qb.whereNull = (column: string) => {
+      selected = selected.filter(row => row[column] == null);
+      return qb;
+    };
+    qb.whereNotNull = (column: string) => {
+      selected = selected.filter(row => row[column] != null);
+      return qb;
+    };
+    qb.where = (criteria: Record<string, unknown> | string | ((query: any) => void), value?: unknown) => {
+      if (typeof criteria === 'function') {
+        criteria(qb);
+        return qb;
+      }
       selected = selected.filter((row) => typeof criteria === 'string'
         ? row[criteria.split('.').at(-1)!] === value
         : Object.entries(criteria).every(([key, expected]) => row[key.split('.').at(-1)!] === expected));
       return qb;
     };
+    qb.andWhere = qb.where;
     qb.whereIn = (column: string, values: unknown[]) => {
       selected = selected.filter((row) => values.includes(row[column.split('.').at(-1)!]));
       return qb;
@@ -250,7 +263,10 @@ describe('QuickBooks Online export of a discounted invoice', () => {
       external_entity_id: created.Id, external_realm_id: REALM,
       metadata: { chargeLineMappings: [{ chargeId: 'goods', qboLineId: '1' }, { chargeId: 'disc', qboLineId: '2' }] }
     }];
-    const imported = await adapter.fetchExternalInvoice(created.Id, REALM);
+    const imported = await adapter.fetchExternalInvoice(created.Id, REALM, {
+      invoiceId: INVOICE,
+      metadata: { chargeLineMappings: [{ chargeId: 'goods', qboLineId: '1' }, { chargeId: 'disc', qboLineId: '2' }] },
+    });
     expect(imported.success).toBe(true);
     const taxByLine = Object.fromEntries(imported.invoice!.charges.map((c) => [c.lineId, c.taxAmount]));
     expect(taxByLine).toEqual({ goods: 7000, disc: 0 });

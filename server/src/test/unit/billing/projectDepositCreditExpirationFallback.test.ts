@@ -162,12 +162,15 @@ vi.mock('@alga-psa/auth', () => ({
 }));
 
 // Keep the REAL resolveCreditExpirationDate so we test the actual fallback path end-to-end
+vi.mock('../../../../../packages/billing/src/services/creditApplicationService', () => ({
+  applyCreditToInvoiceInternal: mocks.applyCreditToInvoice,
+}));
+
 vi.mock('../../../../../packages/billing/src/actions/creditActions', async () => {
   const { resolveCreditExpirationDate } = await import(
     '../../../../../packages/billing/src/lib/creditExpirationDate'
   );
   return {
-    applyCreditToInvoiceInternal: mocks.applyCreditToInvoice,
     resolveCreditExpirationDate,
     resolveCreditDrawdownPolicy: vi.fn(async () => ({
       autoApplyEnabled: false,

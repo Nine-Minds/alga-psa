@@ -86,7 +86,7 @@ import {
   ownerPermitsDirectAutopay,
   resolveInvoiceCollectionOwner,
 } from '@alga-psa/billing/services/invoiceCollectionOwner';
-import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
+import { applyCreditToInvoiceInternal } from '@alga-psa/billing/services/creditApplicationService';
 import {
   finalizeInvoiceWithKnex,
   unfinalizeInvoice,

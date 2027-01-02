@@ -3054,6 +3054,7 @@
         },
         "preview": {
           "summary": "Trovati {{total}} articoli QuickBooks per l’azienda collegata (realm {{realm}}): {{create}} da creare, {{update}} da aggiornare, {{link}} da collegare e {{skip}} da ignorare. Non è stato ancora scritto alcun dato.",
+          "costsHidden": "Le tue autorizzazioni nascondono le informazioni sui costi in questa anteprima.",
           "groups": {
             "create": "Da creare",
             "update": "Da aggiornare",

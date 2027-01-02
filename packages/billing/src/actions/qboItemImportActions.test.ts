@@ -4,7 +4,7 @@
  * Covers the guard chain for both server actions:
  *  - EE edition gate (assertEnterpriseEdition)
  *  - PostHog flag gate (`qbo-item-import`) — typed "not enabled" error, never silent success
- *  - RBAC permissions (accounting_integrations:catalog_read for preview; accounting_integrations:exports_execute + service:create for execute)
+ *  - Complete read and mutation permission sets
  *  - Realm resolution (connected company required)
  *  - Delegation to the import service on the happy path
  */
@@ -17,13 +17,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // ─── Module mocks (hoisted) ─────────────────────────────────────────────────
 
+const currentUser = { user_id: 'user-1', user_type: 'internal' as string };
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (input?: any) =>
-    fn({ user_id: 'user-1', user_type: 'internal' }, { tenant: 'tenant-test' }, input)
+    fn({ ...currentUser }, { tenant: 'tenant-test' }, input)
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
-  hasPermission: vi.fn(async () => true)
+  hasPermission: vi.fn(),
+  checkMultiplePermissions: vi.fn()
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({
@@ -48,7 +51,7 @@ vi.mock('../services/accountingSync/qboItemImportService', () => ({
 }));
 
 import { previewQboItemImport, executeQboItemImport } from './qboItemImportActions';
-import { hasPermission } from '@alga-psa/auth/rbac';
+import { checkMultiplePermissions, hasPermission } from '@alga-psa/auth/rbac';
 import { featureFlags } from '@alga-psa/core/server';
 import { getDefaultQboRealmId } from '@alga-psa/integrations/lib/qbo/qboClientService';
 
@@ -66,16 +69,26 @@ describe('qboItemImportActions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.EDITION = 'ee';
-    (hasPermission as any).mockResolvedValue(true);
+    currentUser.user_type = 'internal';
+    vi.mocked(checkMultiplePermissions).mockImplementation(async (_user, checks) =>
+      checks.map(check => ({ ...check, granted: true })));
+    vi.mocked(hasPermission).mockResolvedValue(true);
     (featureFlags.isEnabled as any).mockResolvedValue(true);
     (getDefaultQboRealmId as any).mockResolvedValue('realm-1');
   });
 
   it('preview: returns the service preview on the happy path', async () => {
-    previewForTenant.mockResolvedValue({ realm: 'realm-1', summary: { create: 1, update: 0, link: 0, skip: 0 }, rows: [] });
+    const fieldChanges = [{ field: 'default_rate', from: 1500, to: 1700 }];
+    previewForTenant.mockResolvedValue({
+      realm: 'realm-1', summary: { create: 0, update: 1, link: 0, skip: 0 },
+      rows: [{ fieldChanges }],
+    });
     const result = await previewQboItemImport(OPTIONS as any);
     expect(result.realm).toBe('realm-1');
-    expect(previewForTenant).toHaveBeenCalledWith({ tenant: 'tenant-test', realm: 'realm-1', options: OPTIONS, includeCost: true });
+    expect(result.rows[0].fieldChanges).toEqual(fieldChanges);
+    expect(previewForTenant).toHaveBeenCalledWith({
+      tenant: 'tenant-test', realm: 'realm-1', options: OPTIONS, includeCost: true
+    });
   });
 
   it('execute: returns the service result on the happy path', async () => {
@@ -87,18 +100,48 @@ describe('qboItemImportActions', () => {
     });
   });
 
-  it('refuses mixed create/update import when the principal can only create catalog rows', async () => {
-    vi.mocked(hasPermission).mockImplementation(async (_user, resource, action) =>
-      resource !== 'service' || action !== 'update');
-    await expect(executeQboItemImport(OPTIONS as any)).rejects.toThrow('Forbidden');
-    expect(executeForTenant).not.toHaveBeenCalled();
+  it.each([false, true])('serializes cost fields only with service:update (%s)', async (granted) => {
+    vi.mocked(hasPermission).mockResolvedValue(granted);
+    const rateChange = { field: 'default_rate', from: 1500, to: 1700 };
+    const costChange = { field: 'cost', from: 875, to: 0 };
+    const fields = { service_name: 'Widget', default_rate: 1700, cost: 0 };
+    previewForTenant.mockResolvedValue({
+      realm: 'realm-1',
+      rows: [
+        { action: 'update', fields, fieldChanges: [rateChange, costChange] },
+        { action: 'create', fields: { service_name: 'Cable', cost: 925 }, fieldChanges: null },
+      ],
+    });
+
+    const response = JSON.parse(JSON.stringify(await previewQboItemImport(OPTIONS as any)));
+    expect(hasPermission).toHaveBeenCalledWith({ user_id: 'user-1', user_type: 'internal' }, 'service', 'update');
+    expect(previewForTenant).toHaveBeenCalledWith({
+      tenant: 'tenant-test', realm: 'realm-1', options: OPTIONS, includeCost: granted,
+    });
+    expect(response.costsHidden).toBe(granted ? undefined : true);
+    expect(response.rows).toEqual([
+      {
+        action: 'update',
+        fields: granted ? fields : { service_name: 'Widget', default_rate: 1700 },
+        fieldChanges: granted ? [rateChange, costChange] : [rateChange],
+      },
+      {
+        action: 'create',
+        fields: granted ? { service_name: 'Cable', cost: 925 } : { service_name: 'Cable' },
+        fieldChanges: null,
+      },
+    ]);
   });
 
-  it('previews without catalog cost for an accounting reader', async () => {
-    vi.mocked(hasPermission).mockImplementation(async (_user, resource) => resource !== 'service');
-    previewForTenant.mockResolvedValue({ realm: 'realm-1', rows: [] });
-    await previewQboItemImport(OPTIONS as any);
-    expect(previewForTenant).toHaveBeenCalledWith(expect.objectContaining({ includeCost: false }));
+  it('rejects non-MSP principals before checking flags, realms, or services', async () => {
+    currentUser.user_type = 'client';
+    await expect(previewQboItemImport(OPTIONS as any)).rejects.toThrow('Forbidden');
+    await expect(executeQboItemImport(OPTIONS as any)).rejects.toThrow('Forbidden');
+    expect(checkMultiplePermissions).not.toHaveBeenCalled();
+    expect(featureFlags.isEnabled).not.toHaveBeenCalled();
+    expect(getDefaultQboRealmId).not.toHaveBeenCalled();
+    expect(previewForTenant).not.toHaveBeenCalled();
+    expect(executeForTenant).not.toHaveBeenCalled();
   });
 
   it('throws the typed "not enabled" error when the flag is off (never silent success)', async () => {
@@ -123,27 +166,25 @@ describe('qboItemImportActions', () => {
     expect(previewForTenant).not.toHaveBeenCalled();
   });
 
-  it('preview requires accounting catalog_read and nothing more', async () => {
-    (hasPermission as any).mockImplementation(async (_u: any, resource: string, action: string) =>
-      !(resource === 'accounting_integrations' && action === 'catalog_read')
-    );
-    await expect(previewQboItemImport(OPTIONS as any)).rejects.toThrow('Forbidden');
-    expect(previewForTenant).not.toHaveBeenCalled();
-  });
+  it.each(['accounting_integrations:catalog_read', 'service:read'])(
+    'denies preview without %s before looking up the realm or local catalog', async (missing) => {
+      vi.mocked(checkMultiplePermissions).mockImplementation(async (_user, checks) =>
+        checks.map(check => ({ ...check, granted: `${check.resource}:${check.action}` !== missing })));
+      await expect(previewQboItemImport(OPTIONS as any)).rejects.toThrow('Forbidden');
+      expect(getDefaultQboRealmId).not.toHaveBeenCalled();
+      expect(previewForTenant).not.toHaveBeenCalled();
+    }
+  );
 
-  it('execute requires both accounting exports_execute and service:create', async () => {
-    // Deny service:create only.
-    (hasPermission as any).mockImplementation(async (_u: any, resource: string, action: string) =>
-      !(resource === 'service' && action === 'create')
-    );
+  it.each([
+    'accounting_integrations:exports_execute', 'billing:read', 'service:create',
+    'service:update', 'accounting_integrations:mappings_manage',
+  ])('denies execution without %s before resolving or mutating anything', async (missing) => {
+    vi.mocked(checkMultiplePermissions).mockImplementation(async (_user, checks) =>
+      checks.map(check => ({ ...check, granted: `${check.resource}:${check.action}` !== missing })));
     await expect(executeQboItemImport(OPTIONS as any)).rejects.toThrow('Forbidden');
-    expect(executeForTenant).not.toHaveBeenCalled();
-
-    // Deny accounting exports_execute only.
-    (hasPermission as any).mockImplementation(async (_u: any, resource: string, action: string) =>
-      !(resource === 'accounting_integrations' && action === 'exports_execute')
-    );
-    await expect(executeQboItemImport(OPTIONS as any)).rejects.toThrow('Forbidden');
+    expect(featureFlags.isEnabled).not.toHaveBeenCalled();
+    expect(getDefaultQboRealmId).not.toHaveBeenCalled();
     expect(executeForTenant).not.toHaveBeenCalled();
   });
 

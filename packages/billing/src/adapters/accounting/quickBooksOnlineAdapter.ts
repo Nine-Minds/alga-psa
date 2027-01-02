@@ -1578,7 +1578,8 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
    */
   async fetchExternalInvoice(
     externalInvoiceRef: string,
-    targetRealm?: string
+    targetRealm?: string,
+    mapping?: { invoiceId: string; metadata: Record<string, unknown> | null },
   ): Promise<ExternalInvoiceFetchResult> {
     try {
       const { knex, tenant } = await createTenantKnex();
@@ -1604,30 +1605,16 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
         };
       }
 
-      // Look up charge-to-line mapping from invoice metadata
-      // This was stored during export to enable robust matching
-      const mappingRow = await tenantDb(knex, tenantId).table<MappingRowRaw>('tenant_external_entity_mappings')
-        .where({
-          integration_type: this.type,
-          alga_entity_type: 'invoice',
-          external_entity_id: externalInvoiceRef,
-          // QBO ids are company-local: the same Invoice id can exist in two
-          // realms, so the metadata lookup must be scoped to the realm the
-          // invoice was fetched from.
-          external_realm_id: targetRealm
-        })
-        .first();
-
       const chargeLineMappings: Array<{ chargeId: string; parentChargeId?: string; allocationDetailId?: string; qboLineId: string }> =
-        (mappingRow?.metadata as any)?.chargeLineMappings ?? [];
+        (mapping?.metadata?.chargeLineMappings as typeof chargeLineMappings | undefined) ?? [];
 
       // Discounts and credits are not part of the positive-charge tax basis
       // used by the invoice pipeline. QBO's invoice tax total must be allocated
       // across the eligible charge lines without letting a negative discount
       // line dilute that basis.
-      const discountChargeIds = mappingRow?.alga_entity_id
+      const discountChargeIds = mapping?.invoiceId
         ? new Set<string>((await tenantDb(knex, tenantId).table('invoice_charges')
-            .where({ invoice_id: mappingRow.alga_entity_id, is_discount: true })
+            .where({ invoice_id: mapping.invoiceId, is_discount: true })
             .pluck('item_id')) as string[])
         : new Set<string>();
 
@@ -1689,9 +1676,9 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
       // same allocation Alga uses when it is the tax authority is applied to
       // the stored discount rows; lines it cannot attribute fall back to gross.
       const spreadWeightByLine = new Map<string, number>();
-      if (mappingRow?.alga_entity_id && lineItems.some(item => item.isDiscount)) {
+      if (mapping?.invoiceId && lineItems.some(item => item.isDiscount)) {
         const chargeRows = (await tenantDb(knex, tenantId).table('invoice_charges')
-          .where({ invoice_id: mappingRow.alga_entity_id })
+          .where({ invoice_id: mapping.invoiceId })
           .select(
             'item_id', 'net_amount', 'is_discount', 'is_taxable', 'manual_line_metadata',
             'adjustment_source_kind', 'applies_to_item_id', 'applies_to_service_id', 'is_manual', 'service_id', 'tax_region'

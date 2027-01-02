@@ -1,0 +1,142 @@
+[
+  {
+    "id": "T001",
+    "description": "Action + REST: createAccountingExportBatch (action) and POST export batch (REST) called with a body created_by of another same-tenant user persist created_by = the authenticated actor; the stored artifact uploaded_by_id and FILE_UPLOADED actor are the actor. Fails without the fix (batch carries the forged id).",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F011"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "The internal/runtime export creation entry point (worker/sync cycle) still accepts an explicit system actor or null and the public DTO type/schema no longer contains created_by.",
+    "implemented": true,
+    "featureIds": [
+      "F011"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB-backed: credit-note credit applied through the REST path with an act-as principal lacking remote_mutate (effective human has it) on an EE tenant with auto-sync and a connected provider is denied, the credit application rolls back, and no apply_credit sync operation is enqueued. Fails without the fix.",
+    "implemented": true,
+    "featureIds": [
+      "F002",
+      "F015"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Credit application with both subjects holding remote_mutate enqueues the sync operation pinned to the in-transaction realm; the systemPolicy finalize auto-apply path and the local-only (no ops) path are unchanged; the browser server-action path still checks the user.",
+    "implemented": true,
+    "featureIds": [
+      "F002",
+      "F015"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "getCustomerMatchCandidates with catalog_read but not client:read throws Forbidden before any clients/billing-profiles query; with both permissions it returns candidates; mappings_manage-only does not grant read. Fails without the fix.",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F010"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "getHistoricalInvoiceMatches with catalog_read but not invoice:read throws Forbidden before the QuickBooks client is created or local invoices are queried (assert no remote call, no query); with both it returns matches.",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F010"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "previewQboItemImport with catalog_read but not service:read throws Forbidden before resolving local services; with both it returns the preview including fieldChanges.from.",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F010"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "executeQboItemImport lacking service:update or lacking mappings_manage (each individually) throws Forbidden with zero Service.update / mapping upsert calls; a user with all four permissions runs the import unchanged.",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F010"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "DB-backed: on a Xero-only connected tenant, voidInvoice by an actor with invoice:void but without remote_mutate is refused, invoice remains un-voided and credits unrestored; with remote_mutate it voids and enqueues the remote void. Fails without the fix.",
+    "implemented": true,
+    "featureIds": [
+      "F007",
+      "F012"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "Parity: the REST void path (InvoiceService) and the server action produce the same allow/deny decision for QBO-connected, Xero-connected and not-connected tenants, both before and under the transaction lock; no per-invoice mapping state changes the denial.",
+    "implemented": true,
+    "featureIds": [
+      "F007",
+      "F012"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "runAccountingSyncNow / queueInvoiceSync / resolveAccountingDriftReExport reject a selection with preferredAdapterType outside the canonical provider set (e.g. an unknown string, wrong type) without resolving any target or starting a cycle. Fails without the fix.",
+    "implemented": true,
+    "featureIds": [
+      "F008"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "DB-backed: with an active disconnect record for a provider and live credentials still present, a selection naming that provider's real realm without (or with a forged) preferredAdapterType returns blocked for the resolved provider; the tombstoned-target lookup still reports blocked for validated canonical providers; an unrelated provider's disconnect does not block.",
+    "implemented": true,
+    "featureIds": [
+      "F008"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "DB-backed: importTaxForInvoice for a pending_external invoice whose invoice mapping is tombstoned (deleted_at set, sync_status unlinked) returns a failure, performs no remote fetch and writes no charge/invoice/import-record changes; missing and ambiguous (multiple live) mappings also fail closed. Fails without the fix.",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F014"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "DB-backed: a mapping unlinked between the remote fetch and the write transaction causes revalidation to fail, the whole financial write rolls back, and the invoice stays pending_external; batchImportPendingTaxes reports the invoice as failed without aborting the others.",
+    "implemented": true,
+    "featureIds": [
+      "F013",
+      "F009"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Adapter fetchExternalInvoice charge-line metadata lookup (QBO and Xero) ignores tombstoned rows and rows for a different local invoice; with the validated mapping passed in it does not re-query.",
+    "implemented": true,
+    "featureIds": [
+      "F014"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Regression: importTaxForInvoice with a live, realm-matching mapping still imports tax, updates charges/header totals and records the import exactly as before (existing external tax import integration test continues to pass).",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F013"
+    ]
+  }
+]

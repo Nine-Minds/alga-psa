@@ -205,7 +205,7 @@ describe('external tax consumers service-period policy', () => {
     );
 
     expect(taxImporter.importTaxForInvoice).toHaveBeenCalledTimes(2);
-    expect(taxImporter.importTaxForInvoice).toHaveBeenNthCalledWith(1, 'invoice-1');
-    expect(taxImporter.importTaxForInvoice).toHaveBeenNthCalledWith(2, 'invoice-2');
+    expect(taxImporter.importTaxForInvoice).toHaveBeenNthCalledWith(1, 'invoice-1', undefined, { adapterType: 'xero', targetRealm: null });
+    expect(taxImporter.importTaxForInvoice).toHaveBeenNthCalledWith(2, 'invoice-2', undefined, { adapterType: 'xero', targetRealm: null });
   });
 });

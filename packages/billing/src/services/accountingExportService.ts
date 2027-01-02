@@ -1,3 +1,4 @@
+import type { ExternalTaxImportTarget } from './externalTaxImportService';
 import { randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Accounting export orchestration - requires integration-specific tenant settings for adapter configuration */
@@ -9,7 +10,7 @@ import {
 } from '@alga-psa/types';
 import {
   AccountingExportRepository,
-  CreateExportBatchInput,
+  PersistExportBatchInput,
   CreateExportLineInput,
   CreateExportErrorInput,
   FailedExportLineUpdate,
@@ -40,10 +41,10 @@ async function loadStorageService() {
 }
 
 export interface ExternalTaxImporter {
-  importTaxForInvoice(invoiceId: string): Promise<{ success: boolean; importedTax?: number; chargesUpdated?: number; error?: string }>;
+  importTaxForInvoice(invoiceId: string, userId?: string, target?: ExternalTaxImportTarget): Promise<{ success: boolean; importedTax?: number; chargesUpdated?: number; error?: string }>;
 }
 
-export interface CreateExportBatchOptions extends CreateExportBatchInput {}
+export interface CreateExportBatchOptions extends PersistExportBatchInput {}
 
 /** A document the provider rejected, keyed by the Alga entity (invoice / credit memo / vendor bill) id. */
 export interface AccountingExportFailedEntity {
@@ -1084,7 +1085,10 @@ export class AccountingExportService {
 
     for (const invoiceId of invoiceIds) {
       try {
-        const result = await this.taxImporter.importTaxForInvoice(invoiceId);
+        const result = await this.taxImporter.importTaxForInvoice(invoiceId, undefined, {
+          adapterType: context.batch.adapter_type,
+          targetRealm: context.batch.target_realm ?? null,
+        });
 
         if (result.success) {
           logger.info('[AccountingExportService] Successfully imported tax for invoice', {

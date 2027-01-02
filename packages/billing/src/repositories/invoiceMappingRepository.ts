@@ -49,22 +49,8 @@ export class KnexInvoiceMappingRepository {
   }
 
   async findInvoiceMapping(params: FindInvoiceMappingParams): Promise<InvoiceMappingRow | null> {
-    const query = tenantDb(this.knex, params.tenantId).table<InvoiceMappingDbRow>(TABLE_NAME)
-      .select(
-        'id',
-        'integration_type',
-        'alga_entity_id',
-        'external_entity_id',
-        'external_realm_id',
-        'metadata'
-      )
-      .where((builder) => {
-        builder
-          .where('integration_type', params.adapterType)
-          .where('alga_entity_type', 'invoice')
-          .where('alga_entity_id', params.invoiceId)
-          .whereNull('deleted_at');
-      });
+    const query = this.liveInvoiceMappings(params.tenantId, params.invoiceId)
+      .where('integration_type', params.adapterType);
 
     // Exact tenant + provider + type + realm match, no NULL-realm fallback:
     // a live mapping in another company is not this company's document. A
@@ -78,6 +64,33 @@ export class KnexInvoiceMappingRepository {
     }
 
     return this.normalizeRow(row);
+  }
+
+  /**
+   * Tax imports have no implicit provider or realm preference. Require one
+   * live mapping across the invoice, and lock that mapping on revalidation.
+   * A caller taking the row lock must acquire the invoice lock first.
+   */
+  async findUniqueLiveInvoiceMapping(
+    tenantId: string,
+    invoiceId: string,
+    options?: { forUpdate: true },
+  ): Promise<InvoiceMappingRow | null> {
+    const query = this.liveInvoiceMappings(tenantId, invoiceId)
+      .whereRaw("sync_status IS DISTINCT FROM 'unlinked'")
+      .limit(2);
+    const rows = await (options?.forUpdate ? query.forUpdate() : query);
+    return rows.length === 1 ? this.normalizeRow(rows[0]) : null;
+  }
+
+  private liveInvoiceMappings(tenantId: string, invoiceId: string) {
+    return tenantDb(this.knex, tenantId).table<InvoiceMappingDbRow>(TABLE_NAME)
+      .select('id', 'integration_type', 'alga_entity_id', 'external_entity_id', 'external_realm_id', 'metadata')
+      .where((builder) => builder
+        .where('alga_entity_type', 'invoice')
+        .where('alga_entity_id', invoiceId)
+        .whereNull('deleted_at')
+      );
   }
 
   /**

@@ -33,19 +33,21 @@ vi.mock('../services/accountingSync/invoiceTerminalStatusHandlers', () => ({
 // The void denial predicate consults the tenant's connection state (never the
 // per-invoice mapping); default to unconnected so the local-void behavior is
 // exercised, and flip to connected in the denial tests.
-vi.mock('../services/accountingSync/accountingSyncSettings', () => ({
-  hasConnectedQboRealm: vi.fn(async () => false),
+vi.mock('../services/accountingSync/connectedAccountingIntegration', () => ({
+  hasConnectedAccountingIntegration: vi.fn(async () => false),
 }));
 
 import { voidInvoice } from './voidInvoiceActions';
 import { createTenantKnex } from '@alga-psa/db';
+import { enqueueInvoiceVoid } from '../services/accountingSync/syncProducers';
 import { notifyInvoiceTerminalStatus } from '../services/accountingSync/invoiceTerminalStatusHandlers';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { hasConnectedQboRealm } from '../services/accountingSync/accountingSyncSettings';
+import { hasConnectedAccountingIntegration } from '../services/accountingSync/connectedAccountingIntegration';
 
 // ── voidInvoice harness ─────────────────────────────────────────────────────
 
 interface VoidHarnessOptions {
+  invoiceState?: 'missing' | 'draft' | 'cancelled' | 'finalized';
   /** Some of the issued credit was already spent (trips the guard). */
   consumed?: boolean;
   /**
@@ -158,7 +160,12 @@ function makeVoidHarness(options: VoidHarnessOptions = {}) {
       return [];
     });
     builder.first = vi.fn(async () => {
-      if (tableName === 'invoices') return invoiceRow;
+      if (tableName === 'invoices') {
+        if (options.invoiceState === 'missing') return undefined;
+        if (options.invoiceState === 'draft') return { ...invoiceRow, status: 'draft', finalized_at: null };
+        if (options.invoiceState === 'cancelled') return { ...invoiceRow, status: 'cancelled' };
+        return invoiceRow;
+      }
       if (tableName === 'invoice_payments') return { total: 0 };
       if (tableName === 'credit_tracking') {
         const usesWhereIn = filters.some(([method]) => method === 'whereIn');
@@ -191,7 +198,7 @@ describe('voidInvoice (credit note)', () => {
     // implementation a previous test set, and the permission-predicate block
     // below overrides both mocks.
     vi.mocked(hasPermission).mockImplementation(async () => true);
-    vi.mocked(hasConnectedQboRealm).mockResolvedValue(false);
+    vi.mocked(hasConnectedAccountingIntegration).mockResolvedValue(false);
   });
 
   it('claws back unconsumed issued credit: tracking zeroed, adjustment written', async () => {
@@ -281,7 +288,7 @@ describe('voidInvoice (standard invoice)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(hasPermission).mockImplementation(async () => true);
-    vi.mocked(hasConnectedQboRealm).mockResolvedValue(false);
+    vi.mocked(hasConnectedAccountingIntegration).mockResolvedValue(false);
   });
 
   it('reverses every credit application through the shared primitive before cancelling', async () => {
@@ -345,7 +352,7 @@ describe('voidInvoice (remote-affecting permission predicate)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Unconnected tenant by default; the denial test flips it to connected.
-    vi.mocked(hasConnectedQboRealm).mockResolvedValue(false);
+    vi.mocked(hasConnectedAccountingIntegration).mockResolvedValue(false);
     // The fast-fail calls hasPermission(user, 'accounting_integrations',
     // 'remote_mutate', knex); everything else stays granted.
     vi.mocked(hasPermission).mockImplementation(async (_user, resource, action) =>
@@ -356,32 +363,39 @@ describe('voidInvoice (remote-affecting permission predicate)', () => {
   const remoteMutateDenial =
     'Permission denied: voiding invoices while the accounting integration is connected requires the accounting remote-mutate permission.';
 
-  it('refuses an actor without remote_mutate on a connected tenant — identically whether or not the invoice is mapped', async () => {
-    // Connected tenant: the denial must fire for this unmapped invoice exactly
-    // as it would for a mapped one (the predicate reads connection state, never
-    // the per-invoice mapping row), so the denial event leaks nothing.
-    vi.mocked(hasConnectedQboRealm).mockResolvedValue(true);
+  it.each(['missing', 'draft', 'cancelled', 'finalized'] as const)(
+    'denies a connected tenant void before reading any records for a %s invoice',
+    async (invoiceState) => {
+      vi.mocked(hasConnectedAccountingIntegration).mockResolvedValue(true);
+      const { knex, log } = makeVoidHarness({ invoiceState });
+      vi.mocked(createTenantKnex).mockResolvedValue({ knex, tenant: 'tenant-1' } as any);
 
+      await expect((voidInvoice as any)(
+        { user_id: 'user-1' },
+        { tenant: 'tenant-1' },
+        'inv-cn-1',
+        'connected denial',
+      )).resolves.toEqual({ success: false, error: remoteMutateDenial });
+
+      expect(hasPermission).toHaveBeenCalledWith(
+        { user_id: 'user-1' }, 'accounting_integrations', 'remote_mutate', knex,
+      );
+      expect(knex).not.toHaveBeenCalled();
+      expect(log).toHaveLength(0);
+      expect(enqueueInvoiceVoid).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses under lock when a connection appears after the initial check', async () => {
+    vi.mocked(hasConnectedAccountingIntegration).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     const { knex, log } = makeVoidHarness();
     vi.mocked(createTenantKnex).mockResolvedValue({ knex, tenant: 'tenant-1' } as any);
 
-    const result = await (voidInvoice as any)(
-      { user_id: 'user-1' },
-      { tenant: 'tenant-1' },
-      'inv-cn-1',
-      'connected denial'
-    );
-    expect(result).toEqual({ success: false, error: remoteMutateDenial });
-
-    // Refused before any state change — the denial fires at the fast-fail, so
-    // no table write is ever recorded.
+    await expect((voidInvoice as any)({ user_id: 'user-1' }, { tenant: 'tenant-1' }, 'inv-cn-1', 'test void'))
+      .resolves.toEqual({ success: false, error: remoteMutateDenial });
+    expect(hasConnectedAccountingIntegration).toHaveBeenCalledTimes(2);
     expect(log).toHaveLength(0);
-    expect(vi.mocked(hasPermission)).toHaveBeenCalledWith(
-      { user_id: 'user-1' },
-      'accounting_integrations',
-      'remote_mutate',
-      knex
-    );
+    expect(enqueueInvoiceVoid).not.toHaveBeenCalled();
   });
 
   it('lets an actor without remote_mutate void when the tenant is unconnected', async () => {
@@ -411,7 +425,7 @@ describe('voidInvoice (invoice:void authorization)', () => {
     vi.mocked(createTenantKnex).mockReset();
     vi.mocked(hasPermission).mockClear();
     vi.mocked(notifyInvoiceTerminalStatus).mockClear();
-    vi.mocked(hasConnectedQboRealm).mockResolvedValue(false);
+    vi.mocked(hasConnectedAccountingIntegration).mockResolvedValue(false);
   });
 
   it('refuses a role with invoice:update but not invoice:void before any read or write', async () => {

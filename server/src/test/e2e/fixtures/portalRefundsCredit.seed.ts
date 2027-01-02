@@ -10,7 +10,7 @@ import path from 'node:path';
 import knexLib, { type Knex } from 'knex';
 import { it, vi } from 'vitest';
 import { algapayAdjustmentTables, runWithTenant, tenantDb } from '@alga-psa/db';
-import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
+import { applyCreditToInvoiceInternal } from '@alga-psa/billing/services/creditApplicationService';
 import { reverseCreditApplicationsForInvoice } from '@alga-psa/billing/lib/creditReversal';
 import { reverseExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import { postConsumedRefundCorrection } from '@alga-psa/billing/services/algapay/consumedRefundCorrection';

@@ -127,9 +127,13 @@ export interface CreateExportBatchInput {
   target_realm?: Nullable<string>;
   export_type: string;
   filters?: Record<string, unknown> | null;
-  created_by?: Nullable<string>;
   notes?: Nullable<string>;
   origin?: 'manual' | 'scheduled';
+}
+
+/** Trusted persistence input. Null represents scheduler/system ownership. */
+export interface PersistExportBatchInput extends CreateExportBatchInput {
+  created_by?: Nullable<string>;
 }
 
 export interface UpdateExportBatchStatusInput {
@@ -289,7 +293,7 @@ export class AccountingExportRepository {
     return tenantDb(this.knex, tenant).table<Row>(tableExpression);
   }
 
-  async createBatch(input: CreateExportBatchInput): Promise<AccountingExportBatch> {
+  async createBatch(input: PersistExportBatchInput): Promise<AccountingExportBatch> {
     const tenant = this.requireTenant();
     const normalizedFilters = input.filters && Object.keys(input.filters).length > 0 ? input.filters : null;
 

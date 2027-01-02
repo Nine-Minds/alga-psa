@@ -38,6 +38,8 @@ export interface QboItemImportOptions {
   defaults: Omit<QboItemImportDefaults, 'currencyCode'>;
 }
 
+type PreviewFields = NonNullable<ItemResolution['fields']>;
+
 export interface QboItemImportPreviewRow {
   qboItemId: string;
   qboName: string;
@@ -45,13 +47,14 @@ export interface QboItemImportPreviewRow {
   qboType: QboItem['Type'];
   action: ItemResolution['action'];
   matchedServiceId: string | null;
-  fields: (Omit<NonNullable<ItemResolution['fields']>, 'cost'> & { cost?: number | null }) | null;
+  fields: (Omit<PreviewFields, 'cost'> & Partial<Pick<PreviewFields, 'cost'>>) | null;
   fieldChanges: ItemResolution['fieldChanges'] | null;
   flags: ItemResolution['flags'];
   reason: string | null;
 }
 
 export interface QboItemImportPreview {
+  costsHidden?: true;
   realm: string;
   currencyCode: string;
   totalQboItems: number;
@@ -186,13 +189,14 @@ export async function previewQboItemImportForTenant(params: {
   includeCost?: boolean;
 }): Promise<QboItemImportPreview> {
   const { knex } = await createTenantKnex();
-  const { resolutions, currencyCode, qboItems } = await resolveAll({ knex, ...params, includeCost: params.includeCost ?? false });
+  const includeCost = params.includeCost ?? false;
+  const { resolutions, currencyCode, qboItems } = await resolveAll({ knex, ...params, includeCost });
 
   const summary = { create: 0, update: 0, link: 0, skip: 0 };
   const rows: QboItemImportPreviewRow[] = resolutions.map((resolution) => {
     summary[resolution.action] += 1;
     const fields = resolution.fields
-      ? (params.includeCost ? resolution.fields : omitPreviewCost(resolution.fields))
+      ? (includeCost ? resolution.fields : omitPreviewCost(resolution.fields))
       : null;
     return {
       qboItemId: resolution.qboItem.Id,
@@ -202,13 +206,20 @@ export async function previewQboItemImportForTenant(params: {
       action: resolution.action,
       matchedServiceId: resolution.matchedServiceId ?? null,
       fields,
-      fieldChanges: resolution.fieldChanges?.filter((change) => params.includeCost || change.field !== 'cost') ?? null,
+      fieldChanges: resolution.fieldChanges?.filter((change) => includeCost || change.field !== 'cost') ?? null,
       flags: resolution.flags,
       reason: resolution.reason ?? null
     };
   });
 
-  return { realm: params.realm, currencyCode, totalQboItems: qboItems.length, summary, rows };
+  return {
+    ...(includeCost ? {} : { costsHidden: true as const }),
+    realm: params.realm,
+    currencyCode,
+    totalQboItems: qboItems.length,
+    summary,
+    rows,
+  };
 }
 
 function mappingMetadataFor(item: QboItem): Record<string, unknown> {

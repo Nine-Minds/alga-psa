@@ -106,8 +106,8 @@ vi.mock('@alga-psa/billing/services/accountingSync/invoiceExportGuards', () => (
     return invoice.finalized_at ? null : 'Drafts must be deleted, not voided.';
   }),
 }));
-vi.mock('@alga-psa/billing/services/accountingSync/accountingSyncSettings', () => ({
-  hasConnectedQboRealm: vi.fn(async () => state.connected),
+vi.mock('@alga-psa/billing/services/accountingSync/connectedAccountingIntegration', () => ({
+  hasConnectedAccountingIntegration: vi.fn(async () => state.connected),
 }));
 vi.mock('@alga-psa/billing/services/accountingSync/syncProducers', () => ({
   enqueueInvoiceVoid: vi.fn(async () => undefined),

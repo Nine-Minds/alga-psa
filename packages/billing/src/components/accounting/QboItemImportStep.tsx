@@ -330,6 +330,14 @@ export function QboItemImportStep() {
             })}
           </p>
 
+          {preview.costsHidden && (
+            <p className="text-sm text-muted-foreground">
+              {t('integrations.qbo.itemImport.preview.costsHidden', {
+                defaultValue: 'Your permissions hide cost information in this preview.',
+              })}
+            </p>
+          )}
+
           <PreviewGroup
             title={t('integrations.qbo.itemImport.preview.groups.create', { defaultValue: 'Will create' })}
             rows={rowsByAction('create')}

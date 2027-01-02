@@ -684,7 +684,7 @@ async function invoiceCurrencyCode(knex: Knex, tenantId: string, invoiceId: stri
  * at which point the creditApplicationApplier drains it.
  *
  * The `decision` is the authoritative in-transaction decision computed by
- * applyCreditToInvoiceInternal (creditActions.ts): whether to enqueue and which
+ * applyCreditToInvoiceInternal (creditApplicationService.ts): whether to enqueue and which
  * realm to target. The enqueue derives STRICTLY from it — this function never
  * re-evaluates edition, auto-sync, or connection state at enqueue time, because
  * a config or permission change between the credit transaction and this call

@@ -1,8 +1,9 @@
+import { isDeepStrictEqual } from 'node:util';
 import { v4 as uuid4 } from 'uuid';
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
+import { createTenantKnex, lockInvoiceForExternalSync, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import { calculateTaxAfterCommit } from '../lib/tax-provider/calculateAfterCommit';
-import { createTenantKnex, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import {
   assertAlgaPayDelegatedInvoiceMutationAllowedInTx,
   isAlgaPayDelegationBlockedError,
@@ -10,12 +11,17 @@ import {
 import { IExternalTaxImport, TaxSource } from '@alga-psa/types';
 import {
   AccountingExportAdapter,
-  ExternalInvoiceData,
-  ExternalInvoiceFetchResult
+  ExternalInvoiceData
 } from '@alga-psa/types';
 import { QuickBooksOnlineAdapter } from '../adapters/accounting/quickBooksOnlineAdapter';
 import { XeroAdapter } from '../adapters/accounting/xeroAdapter';
+import { KnexInvoiceMappingRepository } from '../repositories/invoiceMappingRepository';
 import { distributeExternalTaxToFixedDetails } from './delegatedFixedDetailTax';
+
+export interface ExternalTaxImportTarget {
+  adapterType: string;
+  targetRealm: string | null;
+}
 
 /**
  * Result of a single invoice tax import operation
@@ -79,7 +85,11 @@ export class ExternalTaxImportService {
   /**
    * Import externally calculated tax for a single invoice.
    */
-  async importTaxForInvoice(invoiceId: string, userId?: string): Promise<SingleImportResult> {
+  async importTaxForInvoice(
+    invoiceId: string,
+    userId?: string,
+    expectedTarget?: ExternalTaxImportTarget,
+  ): Promise<SingleImportResult> {
     const { knex, tenant } = await createTenantKnex();
 
     if (!tenant) {
@@ -119,16 +129,10 @@ export class ExternalTaxImportService {
         };
       }
 
-      // 2. Get the export mapping to determine adapter and external reference
-      const mapping = await db.table('tenant_external_entity_mappings')
-        .where({
-          alga_entity_type: 'invoice',
-          alga_entity_id: invoiceId
-        })
-        .select('integration_type', 'external_entity_id', 'external_realm_id')
-        .first();
-
-      if (!mapping) {
+      const mapping = await new KnexInvoiceMappingRepository(knex).findUniqueLiveInvoiceMapping(tenant, invoiceId);
+      if (!mapping?.externalRealmId?.trim() || !mapping.externalInvoiceId?.trim() ||
+          (expectedTarget && (mapping.adapterType !== expectedTarget.adapterType ||
+            mapping.externalRealmId !== expectedTarget.targetRealm))) {
         return {
           success: false,
           invoiceId,
@@ -136,12 +140,12 @@ export class ExternalTaxImportService {
           importedTax: 0,
           difference: 0,
           chargesUpdated: 0,
-          error: 'No external mapping found for invoice - has it been exported?'
+          error: 'No unique live external mapping matches this invoice'
         };
       }
 
       // 3. Get the appropriate adapter
-      const adapter = this.adapters.get(mapping.integration_type);
+      const adapter = this.adapters.get(mapping.adapterType);
       if (!adapter) {
         return {
           success: false,
@@ -150,7 +154,7 @@ export class ExternalTaxImportService {
           importedTax: 0,
           difference: 0,
           chargesUpdated: 0,
-          error: `Unsupported adapter type: ${mapping.integration_type}`
+          error: `Unsupported adapter type: ${mapping.adapterType}`
         };
       }
 
@@ -164,7 +168,7 @@ export class ExternalTaxImportService {
           importedTax: 0,
           difference: 0,
           chargesUpdated: 0,
-          error: `Adapter ${mapping.integration_type} does not support invoice fetch`
+          error: `Adapter ${mapping.adapterType} does not support invoice fetch`
         };
       }
 
@@ -177,13 +181,14 @@ export class ExternalTaxImportService {
           importedTax: 0,
           difference: 0,
           chargesUpdated: 0,
-          error: `Adapter ${mapping.integration_type} does not implement fetchExternalInvoice`
+          error: `Adapter ${mapping.adapterType} does not implement fetchExternalInvoice`
         };
       }
 
       const fetchResult = await adapter.fetchExternalInvoice(
-        mapping.external_entity_id,
-        mapping.external_realm_id
+        mapping.externalInvoiceId,
+        mapping.externalRealmId,
+        { invoiceId, metadata: mapping.metadata },
       );
 
       if (!fetchResult.success || !fetchResult.invoice) {
@@ -199,32 +204,26 @@ export class ExternalTaxImportService {
       }
 
       const externalInvoice = fetchResult.invoice;
+      if (externalInvoice.externalInvoiceId !== mapping.externalInvoiceId) {
+        throw new Error('The fetched invoice does not match the external mapping');
+      }
       let originalTax = 0;
 
       const runAtomicImport = async (trx: Knex.Transaction): Promise<SingleImportResult> => {
         const trxDb = tenantDb(trx, tenant);
 
-        // Lock the invoice row first to preserve repository lock order
-        // (invoices -> algapay_invoice_delegations -> algapay_attempt_reservations -> algapay_connections)
-        // and re-verify it is still pending external tax after external HTTP I/O.
-        const lockedInvoice = await trxDb
-          .table('invoices')
-          .where({ invoice_id: invoiceId })
-          .select('invoice_id', 'status', 'tax_source', 'credit_applied')
-          .forUpdate()
-          .first();
-
-        if (!lockedInvoice) {
-          return {
-            success: false,
-            invoiceId,
-            originalTax: 0,
-            importedTax: 0,
-            difference: 0,
-            chargesUpdated: 0,
-            error: 'Invoice not found'
-          };
+        // Use the shared invoice-first lock order. Revalidate the mapping
+        // after external HTTP I/O and before any financial writes.
+        await lockInvoiceForExternalSync(trx, tenant, invoiceId);
+        const lockedMapping = await new KnexInvoiceMappingRepository(trx)
+          .findUniqueLiveInvoiceMapping(tenant, invoiceId, { forUpdate: true });
+        if (!isDeepStrictEqual(lockedMapping, mapping)) {
+          throw new Error('The external mapping changed during tax import');
         }
+
+        const lockedInvoice = await trxDb.table('invoices')
+          .where({ invoice_id: invoiceId })
+          .first('status', 'tax_source', 'credit_applied');
 
         if (lockedInvoice.tax_source !== 'pending_external') {
           return {
@@ -266,7 +265,7 @@ export class ExternalTaxImportService {
         // Scope the zero-tax guard to Xero: its delegated lines carry an explicit
         // TaxType (NONE vs a real code), so "taxable but NONE" is unambiguous.
         if (
-          mapping.integration_type === 'xero' &&
+          mapping.adapterType === 'xero' &&
           intendedTaxable.length > 0 &&
           externalInvoice.totalTax === 0 &&
           !providerHasTaxType
@@ -279,7 +278,7 @@ export class ExternalTaxImportService {
             import_id: uuid4(),
             tenant,
             invoice_id: invoiceId,
-            adapter_type: mapping.integration_type,
+            adapter_type: mapping.adapterType,
             external_invoice_ref: externalInvoice.externalInvoiceRef,
             imported_at: trx.fn.now(),
             imported_by: userId ?? null,
@@ -398,7 +397,7 @@ export class ExternalTaxImportService {
           import_id: importId,
           tenant,
           invoice_id: invoiceId,
-          adapter_type: mapping.integration_type,
+          adapter_type: mapping.adapterType,
           external_invoice_ref: externalInvoice.externalInvoiceRef,
           imported_at: trx.fn.now(),
           imported_by: userId ?? null,

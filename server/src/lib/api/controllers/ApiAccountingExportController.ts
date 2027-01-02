@@ -1,7 +1,8 @@
+import { z } from 'zod';
+import { createAccountingExportBatchInternal } from '@alga-psa/billing/runtime';
 import { NextRequest, NextResponse } from 'next/server';
 import { ApiBaseController } from './ApiBaseController';
 import {
-  createAccountingExportBatch,
   appendAccountingExportLines,
   appendAccountingExportErrors,
   updateAccountingExportBatchStatus,
@@ -10,7 +11,6 @@ import {
   executeAccountingExportBatch
 } from '@alga-psa/billing/actions';
 import {
-  type CreateExportBatchInput,
   type CreateExportLineInput,
   type CreateExportErrorInput,
   type UpdateExportBatchStatusInput,
@@ -29,9 +29,17 @@ import {
   handleApiError
 } from '../middleware/apiMiddleware';
 import { BaseService, ListOptions } from './types';
-import { getSession } from '@alga-psa/auth';
+import { getSession, withAuth } from '@alga-psa/auth';
 import { findUserById } from '@alga-psa/user-composition/actions';
 import { UnauthorizedError } from '../middleware/apiMiddleware';
+
+const createExportBatchSchema = z.object({
+  adapter_type: z.string(),
+  target_realm: z.string().nullish(),
+  export_type: z.string(),
+  filters: z.record(z.string(), z.unknown()).nullish(),
+  notes: z.string().nullish(),
+});
 
 const PREVIEW_LINE_LIMIT = 50;
 
@@ -122,31 +130,15 @@ export class ApiAccountingExportController extends ApiBaseController {
       return await this.runWithApiKeyContext(apiRequest, async () => {
         await this.authorize(apiRequest, 'create');
 
-        const body = (await apiRequest.json()) as CreateExportBatchInput;
+        const body = createExportBatchSchema.parse(await apiRequest.json());
         try {
-          const batch = await createAccountingExportBatch({
-            ...body,
-            created_by: body.created_by ?? apiRequest.context.userId
-          });
-
-          if (isActionPermissionError(batch)) {
-            return NextResponse.json(
-              { error: 'forbidden', message: batch.permissionError },
-              { status: 403 }
-            );
-          }
-          if (isAccountingExportActionFailure(batch)) {
-            const status = batch.code === 'ACCOUNTING_EXPORT_DUPLICATE' ||
-              batch.code === 'ACCOUNTING_EXPORT_EMPTY_BATCH'
-              ? 409
-              : batch.code === 'ACCOUNTING_EXPORT_UNEXPECTED'
-                ? 500
-                : 400;
-            return NextResponse.json(
-              { error: batch.code, message: batch.message },
-              { status }
-            );
-          }
+          // Preserve the workspace acceptance and session checks that also
+          // protect creation through the browser action.
+          const batch = await withAuth(async () => createAccountingExportBatchInternal(
+            body,
+            apiRequest.context.tenant,
+            apiRequest.context.userId
+          ))();
 
           return NextResponse.json(batch, { status: 201 });
         } catch (error) {
@@ -170,6 +162,9 @@ export class ApiAccountingExportController extends ApiBaseController {
               },
               { status: 409 }
             );
+          }
+          if (error instanceof AppError) {
+            return NextResponse.json({ error: error.code, message: error.message }, { status: 400 });
           }
           throw error;
         }

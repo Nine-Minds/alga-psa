@@ -99,7 +99,7 @@ export async function resolveAlgaPayInvoiceCredit(
         const availableCredit = await getInvoiceAvailableCredit(trx, tenant, invoice.client_id, invoice);
         if (availableCredit > 0) {
           // The dashboard loads the sync factory without needing the credit engine.
-          const { applyCreditToInvoiceInternal } = await import('../../actions/creditActions');
+          const { applyCreditToInvoiceInternal } = await import('../creditApplicationService');
           ({ appliedAmount } = await applyCreditToInvoiceInternal(
             tenant, { user_id: actorUserId } as Parameters<typeof applyCreditToInvoiceInternal>[1],
             invoice.client_id, intent.invoiceId, Math.min(due, availableCredit),

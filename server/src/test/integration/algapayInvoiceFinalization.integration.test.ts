@@ -5981,7 +5981,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
     });
 
     it.each(['creating', 'checkout_creating'])('T022 holds competing credit behind a %s claim after flag rollback', async (status) => {
-      const { applyCreditToInvoiceInternal } = await import('@alga-psa/billing/actions/creditActions');
+      const { applyCreditToInvoiceInternal } = await import('@alga-psa/billing/services/creditApplicationService');
       const { tenant, invoiceId, profileId, invoice, service, attemptId } = await recoveredCheckoutFixture();
       const { client_id: clientId } = await invoice.clone().first('client_id');
       const transactionId = randomUUID();

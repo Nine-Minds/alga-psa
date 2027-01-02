@@ -56,7 +56,7 @@ vi.mock('@alga-psa/integrations/lib/xero/xeroClientService', () => ({
 }));
 vi.mock('@alga-psa/integrations/lib/providerDisconnect', () => ({
   isProviderDisconnectActive: vi.fn(async () => false),
-  PROVIDER_QBO: 'qbo',
+  PROVIDER_QBO: 'quickbooks_online', PROVIDER_TYPES: ['quickbooks_online', 'xero'],
   PROVIDER_XERO: 'xero'
 }));
 

@@ -74,6 +74,9 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 }));
 
 vi.mock('@alga-psa/users/actions', () => ({
+  findUserByIdForApi: vi.fn(async (principalId: string) => ({
+    user_id: principalId, user_type: 'service_principal', tenant: tenantId,
+  })),
   getCurrentUser: vi.fn(() =>
     Promise.resolve({
       user_id: 'concurrency-test-user',
@@ -93,8 +96,8 @@ vi.mock('@alga-psa/auth', async () => {
   return createAuthModuleMock();
 });
 
-vi.mock('server/src/lib/auth/rbac', () => ({
-  hasPermission: vi.fn(() => Promise.resolve(true)),
+vi.mock('server/src/lib/auth/rbac', async () => ({
+  hasPermission: (await import('@alga-psa/auth/rbac')).hasPermission,
 }));
 
 // voidInvoice checks permissions via the '@alga-psa/auth/rbac' subpath — a
@@ -112,10 +115,20 @@ vi.mock('@alga-psa/integrations/lib/qbo/qboClientService', () => ({
   getStoredQboCredentialsMap: vi.fn(async () => ({ 'realm-1': {} })),
 }));
 
+vi.mock('@alga-psa/integrations/lib/xero/xeroClientService', () => ({
+  getStoredXeroConnections: vi.fn(async () => ({})),
+}));
+
+import { InvoiceService } from '../../../../lib/api/services/InvoiceService';
+import { FinancialService } from '../../../../lib/api/services/FinancialService';
+import { getDefaultQboRealmId, getStoredQboCredentialsMap } from '@alga-psa/integrations/lib/qbo/qboClientService';
+import { getStoredXeroConnections } from '@alga-psa/integrations/lib/xero/xeroClientService';
+
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../../test-utils/dbConfig';
 import { createClient } from '../../../../../test-utils/testDataFactory';
 import { currentUserRef } from '../../../../../test-utils/authModuleMock';
-import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
+import { applyCreditToInvoiceInternal } from '@alga-psa/billing/services/creditApplicationService';
+import { applyCreditToInvoice } from '@alga-psa/billing/actions/creditActions';
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
 import { updateAccountingSyncSettings } from '@alga-psa/billing/services/accountingSync/accountingSyncSettings';
 import { hasPermission } from '@alga-psa/auth/rbac';
@@ -760,6 +773,159 @@ describe('remote credit sync enqueue decision — transactional gate', () => {
     const { invoiceId, creditId } = await seedCreditNote(clientId, amount);
     return { creditNoteInvoiceId: invoiceId, creditId };
   }
+
+  it.each(['invoice', 'financial'])('intersects both actors in the %s REST credit transaction', async (surface) => {
+    const clientId = await seedClient(`Act-as credit application (${surface})`);
+    const invoiceId = await seedInvoice(clientId, 2000, 5000);
+    const { creditId } = await seedRemoteCredit(clientId, 10000);
+    await updateAccountingSyncSettings(db, tenantId, { autoSyncEnabled: true });
+
+    const principalId = uuidv4();
+    const user = { ...currentUserRef.user, user_id: userId };
+    const context = { tenant: tenantId, user, userId, viaPrincipalUserId: principalId };
+    const invoices = new InvoiceService();
+    const financial = new FinancialService();
+    vi.spyOn(invoices as any, 'getKnex').mockResolvedValue({ knex: db });
+    vi.spyOn(financial as any, 'getKnex').mockResolvedValue({ knex: db });
+    vi.spyOn(invoices, 'getById').mockResolvedValue({} as any);
+    const apply = () => surface === 'invoice'
+      ? invoices.applyCredit({ invoice_id: invoiceId, credit_amount: 2000 }, context)
+      : financial.applyCreditToInvoice({ invoice_id: invoiceId, client_id: clientId, requested_amount: 2000 }, context);
+
+    permissionMock.mockImplementation(async (subject, resource, action, trx) => {
+      if (resource === 'accounting_integrations' && action === 'remote_mutate') {
+        expect(trx).toHaveProperty('isTransaction', true);
+        return subject.user_id !== principalId;
+      }
+      return true;
+    });
+    await expect(apply()).rejects.toMatchObject({ statusCode: 403 });
+    expect(await invoiceState(invoiceId)).toEqual({ creditApplied: 0, allocationTotal: 0 });
+    expect(await creditsSpent([creditId])).toBe(0);
+    expect(await countApplyCreditOps(invoiceId)).toBe(0);
+    expect(await db('transactions').where({ tenant: tenantId, invoice_id: invoiceId, type: 'credit_application' })).toHaveLength(0);
+
+    permissionMock.mockResolvedValue(true);
+    await apply();
+    expect(await invoiceState(invoiceId)).toEqual({ creditApplied: 2000, allocationTotal: 2000 });
+    const ops = await awaitApplyCreditOps(1, invoiceId);
+    expect(ops[0]).toMatchObject({ adapter_type: 'quickbooks_online', target_realm: 'realm-1' });
+  }, 60000);
+
+  it.each(['action', 'rest'])('requires remote-mutate on a Xero-only tenant through %s void', async (surface) => {
+    vi.mocked(getStoredQboCredentialsMap).mockResolvedValue({});
+    vi.mocked(getDefaultQboRealmId).mockResolvedValue(null);
+    vi.mocked(getStoredXeroConnections).mockResolvedValue({
+      'xero-connection': { connectionId: 'xero-connection', xeroTenantId: 'xero-organisation' } as any,
+    });
+    try {
+      const clientId = await seedClient(`Xero void authorization (${surface})`);
+      const { invoiceId, creditId } = await seedAppliedCreditInvoice(clientId, 10000, 2000);
+      await db('tenant_external_entity_mappings').insert({
+        tenant: tenantId, integration_type: 'xero', alga_entity_type: 'invoice',
+        alga_entity_id: invoiceId, external_entity_id: `remote-invoice-${surface}`,
+        external_realm_id: 'xero-connection', sync_status: 'synced',
+      });
+      const invoices = new InvoiceService();
+      vi.spyOn(invoices as any, 'getKnex').mockResolvedValue({ knex: db });
+      vi.spyOn(invoices, 'getById').mockResolvedValue({} as any);
+      const user = { ...currentUserRef.user, user_id: userId };
+      const principalId = uuidv4();
+      const context = { tenant: tenantId, user, userId, viaPrincipalUserId: principalId };
+      const run = (targetInvoiceId: string) => surface === 'action'
+        ? voidInvoice(targetInvoiceId, 'Void authorization')
+        : invoices.voidInvoice(targetInvoiceId, context);
+
+      const operations = (targetInvoiceId = invoiceId) => db('accounting_sync_operations')
+        .where({ tenant: tenantId, operation: 'void_invoice', alga_entity_id: targetInvoiceId });
+      const expectDenied = async () => {
+        if (surface === 'action') {
+          await expect(run(invoiceId)).resolves.toMatchObject({ success: false, error: expect.stringContaining('remote-mutate') });
+        } else {
+          await expect(run(invoiceId)).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining('remote-mutate') });
+        }
+        expect(await operations()).toHaveLength(0);
+        expect(await creditsSpent([creditId])).toBe(2000);
+        expect(await db('invoices').where({ tenant: tenantId, invoice_id: invoiceId }).first('status'))
+          .toEqual({ status: 'sent' });
+      };
+
+      // For REST, the effective user keeps the grant and the principal lacks it.
+      const deniedActor = surface === 'action' ? currentUserRef.user.user_id : principalId;
+      permissionMock.mockImplementation(async (subject, resource, action) =>
+        resource !== 'accounting_integrations' || action !== 'remote_mutate' || subject.user_id !== deniedActor);
+      await expectDenied();
+
+      // Allow preflight, then revoke the same subject's grant in the real void transaction.
+      const deniedUnderLock = vi.fn();
+      permissionMock.mockImplementation(async (subject, resource, action, trx) => {
+        if (resource === 'accounting_integrations' && action === 'remote_mutate' &&
+            subject.user_id === deniedActor && trx?.isTransaction) {
+          deniedUnderLock();
+          return false;
+        }
+        return true;
+      });
+      await expectDenied();
+      expect(deniedUnderLock).toHaveBeenCalledTimes(1);
+
+      permissionMock.mockResolvedValue(true);
+      await run(invoiceId);
+      expect(await db('invoices').where({ tenant: tenantId, invoice_id: invoiceId }).first('status'))
+        .toEqual({ status: 'cancelled' });
+      expect(await creditsSpent([creditId])).toBe(0);
+      await expect.poll(() => operations(), { timeout: 5000 }).toEqual([
+        expect.objectContaining({ adapter_type: 'xero', target_realm: 'xero-connection' }),
+      ]);
+
+      vi.mocked(getStoredXeroConnections).mockResolvedValue({});
+      permissionMock.mockImplementation(async (_subject, resource, action) =>
+        resource === 'invoice' && action === 'void');
+      const local = await seedAppliedCreditInvoice(clientId, 10000, 2000);
+      await run(local.invoiceId);
+      expect(await db('invoices').where({ tenant: tenantId, invoice_id: local.invoiceId }).first('status'))
+        .toEqual({ status: 'cancelled' });
+      expect(await creditsSpent([local.creditId])).toBe(0);
+      expect(await operations(local.invoiceId)).toHaveLength(0);
+    } finally {
+      vi.mocked(getStoredQboCredentialsMap).mockResolvedValue({ 'realm-1': {} as any });
+      vi.mocked(getDefaultQboRealmId).mockResolvedValue('realm-1');
+      vi.mocked(getStoredXeroConnections).mockResolvedValue({});
+    }
+  }, 60000);
+
+  it('checks the browser actor for remote credit and still permits local-only application', async () => {
+    const clientId = await seedClient('Browser credit authorization');
+    const invoiceId = await seedInvoice(clientId, 2000, 5000);
+    const { creditId } = await seedRemoteCredit(clientId, 10000);
+    await updateAccountingSyncSettings(db, tenantId, { autoSyncEnabled: true });
+    permissionMock.mockImplementation(async (_actor, resource, action) =>
+      resource === 'credit' && action === 'update');
+    await expect(applyCreditToInvoice(clientId, invoiceId, 2000)).resolves.toMatchObject({
+      permissionError: expect.stringContaining('accounting remote-mutate permission'),
+    });
+    expect(await invoiceState(invoiceId)).toEqual({ creditApplied: 0, allocationTotal: 0 });
+    expect(await creditsSpent([creditId])).toBe(0);
+    expect(await countApplyCreditOps(invoiceId)).toBe(0);
+
+    await updateAccountingSyncSettings(db, tenantId, { autoSyncEnabled: false });
+    await expect(applyCreditToInvoice(clientId, invoiceId, 2000)).resolves.toBeUndefined();
+    expect(await invoiceState(invoiceId)).toEqual({ creditApplied: 2000, allocationTotal: 2000 });
+    expect(await countApplyCreditOps(invoiceId)).toBe(0);
+  }, 60000);
+
+  it('preserves automated finalize policy when the finalizer lacks remote-mutate', async () => {
+    const clientId = await seedClient('Finalize policy credit application');
+    const invoiceId = await seedInvoice(clientId, 2000, 5000);
+    await seedRemoteCredit(clientId, 10000);
+    await updateAccountingSyncSettings(db, tenantId, { autoSyncEnabled: true });
+    permissionMock.mockResolvedValue(false);
+
+    await expect(applyCreditToInvoiceInternal(
+      tenantId, { ...currentUserRef.user, user_id: userId }, clientId, invoiceId, 2000, { systemPolicy: true },
+    )).resolves.toEqual({ appliedAmount: 2000 });
+    expect(await awaitApplyCreditOps(1, invoiceId)).toHaveLength(1);
+  }, 60000);
 
   it('refuses when remote_mutate is revoked while the application is in flight, rolling back every local write', async () => {
     const clientId = await seedClient('Enqueue Deny Client');

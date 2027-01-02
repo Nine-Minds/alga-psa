@@ -1,6 +1,7 @@
 'use server';
 
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- sync actions consult QBO connection state */
+import { z } from 'zod';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, tenantDb, writeAccountingAudit } from '@alga-psa/db';
@@ -9,7 +10,7 @@ import logger from '@alga-psa/core/logger';
 import { getStoredQboCredentialsMap, QboClientService, resolveTenantQboEnvironment } from '@alga-psa/integrations/lib/qbo/qboClientService';
 import { getStoredXeroConnections } from '@alga-psa/integrations/lib/xero/xeroClientService';
 import { isAccountingReconnectRequired } from '@alga-psa/integrations/lib/accountingReconnectHeuristic';
-import { PROVIDER_XERO, type ProviderType } from '@alga-psa/integrations/lib/providerDisconnect';
+import { PROVIDER_TYPES, PROVIDER_XERO, type ProviderType } from '@alga-psa/integrations/lib/providerDisconnect';
 import {
   getAccountingSyncSettings,
   updateAccountingSyncSettings,
@@ -137,6 +138,11 @@ function selectionUnavailableError(selection?: AccountingIntegrationSelection): 
   return 'No accounting provider is connected.';
 }
 
+const accountingIntegrationSelectionSchema = z.object({
+  preferredAdapterType: z.enum(PROVIDER_TYPES).nullish(),
+  preferredTargetRealm: z.string().nullish(),
+}).optional();
+
 /** Run an immediate sync cycle for the tenant's connected provider (Sync Now). */
 export const runAccountingSyncNow = withAuth(async (
   user,
@@ -145,9 +151,11 @@ export const runAccountingSyncNow = withAuth(async (
 ): Promise<RunCycleResult> => {
   assertEnterpriseEdition();
   await checkExportsExecuteAccess(user);
+  const parsedSelection = accountingIntegrationSelectionSchema.safeParse(selection);
+  if (!parsedSelection.success) throw new Error('Invalid accounting integration selection');
   const { knex } = await createTenantKnex();
 
-  const resolution = await resolveGuardedSyncTarget(knex, tenant, selection);
+  const resolution = await resolveGuardedSyncTarget(knex, tenant, parsedSelection.data);
   if (resolution.status === 'blocked') {
     throw providerDisconnectError(resolution.provider);
   }
@@ -195,9 +203,11 @@ export const queueInvoiceSync = withAuth(async (
 ): Promise<{ queued: boolean; error?: string; reason?: InvoiceSyncRefusalReason; opId?: string }> => {
   assertEnterpriseEdition();
   await checkExportsExecuteAccess(user);
+  const parsedSelection = accountingIntegrationSelectionSchema.safeParse(selection);
+  if (!parsedSelection.success) throw new Error('Invalid accounting integration selection');
   const { knex } = await createTenantKnex();
 
-  const resolution = await resolveGuardedSyncTarget(knex, tenant, selection);
+  const resolution = await resolveGuardedSyncTarget(knex, tenant, parsedSelection.data);
   if (resolution.status === 'blocked') {
     throw providerDisconnectError(resolution.provider);
   }
@@ -244,9 +254,11 @@ export const resolveAccountingDriftReExport = withAuth(async (
 ): Promise<{ queued: boolean; error?: string }> => {
   assertEnterpriseEdition();
   await checkExportsExecuteAccess(user);
+  const parsedSelection = accountingIntegrationSelectionSchema.safeParse(selection);
+  if (!parsedSelection.success) throw new Error('Invalid accounting integration selection');
   const { knex } = await createTenantKnex();
 
-  const resolution = await resolveGuardedSyncTarget(knex, tenant, selection);
+  const resolution = await resolveGuardedSyncTarget(knex, tenant, parsedSelection.data);
   if (resolution.status === 'blocked') {
     throw providerDisconnectError(resolution.provider);
   }

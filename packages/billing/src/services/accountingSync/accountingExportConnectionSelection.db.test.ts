@@ -78,10 +78,16 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: unknown) => fn }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+// eslint-disable-next-line custom-rules/no-feature-to-feature-imports -- create real disconnect state through the provider repository in this integration test
+import { createDisconnectRecord } from '@alga-psa/integrations/lib/providerDisconnect/repository';
+import { resolveGuardedSyncTarget } from './syncTarget';
 import * as dbModule from '@alga-psa/db';
 import { AccountingExportInvoiceSelector } from '../accountingExportInvoiceSelector';
 import { AccountingExportRepository } from '../../repositories/accountingExportRepository';
 import { AccountingExportService } from '../accountingExportService';
+import { ExternalTaxImportService } from '../externalTaxImportService';
+import { QuickBooksOnlineAdapter } from '../../adapters/accounting/quickBooksOnlineAdapter';
 import { KnexInvoiceMappingRepository } from '../../repositories/invoiceMappingRepository';
 import { lockInvoiceForExternalSync } from '../../lib/invoiceExternalSyncLock';
 import { assertInvoiceNotExported } from '../accountingSync/invoiceExportGuards';
@@ -207,6 +213,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db('accounting_export_artifacts').where({ tenant: tenantA }).del();
+  await db('external_files').where({ tenant: tenantA }).del();
   await db('accounting_export_errors').where({ tenant: tenantA }).del();
   await db('accounting_export_lines').where({ tenant: tenantA }).del();
   await db('accounting_export_batches').where({ tenant: tenantA }).del();
@@ -216,6 +223,7 @@ afterAll(async () => {
   await db('service_catalog').where({ tenant: tenantA }).del();
   await db('clients').where({ tenant: tenantA }).del();
   await db('tenant_settings').where({ tenant: tenantA }).del();
+  await db('users').where({ tenant: tenantA }).del();
   await db('tenants').where({ tenant: tenantA }).del();
   await db.destroy().catch(() => undefined);
   vi.restoreAllMocks();
@@ -223,6 +231,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await db('accounting_export_artifacts').where({ tenant: tenantA }).del();
+  await db('external_files').where({ tenant: tenantA }).del();
   await db('accounting_export_errors').where({ tenant: tenantA }).del();
   await db('accounting_export_lines').where({ tenant: tenantA }).del();
   await db('accounting_export_batches').where({ tenant: tenantA }).del();
@@ -247,6 +256,63 @@ beforeEach(async () => {
 });
 
 describe('manual export selected-target delivery (DB-backed)', () => {
+  it('checks active disconnect state for the resolved live or tombstoned target', async () => {
+    await createDisconnectRecord(db, {
+      tenantId: tenantA, provider: 'xero', targets: [{ targetId: 'conn-b' }],
+    });
+    try {
+      await expect(resolveGuardedSyncTarget(db, tenantA, { preferredTargetRealm: 'conn-b' }))
+        .resolves.toEqual({ status: 'blocked', provider: 'xero' });
+      await expect(resolveGuardedSyncTarget(db, tenantA, { preferredTargetRealm: 'qbo-realm-a' }))
+        .resolves.toMatchObject({ status: 'ready', target: { integration: { adapterType: 'quickbooks_online' } } });
+      delete connectionsState.xero['conn-b'];
+      await expect(resolveGuardedSyncTarget(db, tenantA, { preferredAdapterType: 'xero', preferredTargetRealm: 'conn-b' }))
+        .resolves.toEqual({ status: 'blocked', provider: 'xero' });
+      await expect(resolveGuardedSyncTarget(db, tenantA, { preferredTargetRealm: 'conn-b' }))
+        .resolves.toEqual({ status: 'blocked', provider: 'xero' });
+    } finally {
+      await db('provider_disconnect_records').where({ tenant: tenantA }).del();
+    }
+  });
+
+  it('does not commit tax when a separate unlink transaction wins during the fetch', async () => {
+    const { invoiceId, chargeId } = await seedInvoice();
+    const invoiceKey = { tenant: tenantA, invoice_id: invoiceId };
+    await db('invoices').where(invoiceKey).update({ tax_source: 'pending_external' });
+    const mappingId = randomUUID();
+    await db('tenant_external_entity_mappings').insert({
+      id: mappingId, tenant: tenantA, integration_type: 'quickbooks_online',
+      alga_entity_type: 'invoice', alga_entity_id: invoiceId, external_entity_id: 'remote-tax-invoice',
+      external_realm_id: 'qbo-realm-a', sync_status: 'synced',
+    });
+    const beforeInvoice = await db('invoices').where(invoiceKey).first();
+    const beforeCharge = await db('invoice_charges').where({ ...invoiceKey, item_id: chargeId }).first();
+    const fetch = vi.spyOn(QuickBooksOnlineAdapter.prototype, 'fetchExternalInvoice')
+      .mockImplementationOnce(async (externalId) => {
+        await db.transaction(async (trx) => {
+          await trx('tenant_external_entity_mappings').where({ tenant: tenantA, id: mappingId })
+            .update({ sync_status: 'unlinked', deleted_at: trx.fn.now() });
+        });
+        return {
+          success: true,
+          invoice: { externalInvoiceId: externalId, externalInvoiceRef: externalId, currency: 'USD',
+            totalTax: 300, totalAmount: 5300, status: 'synced', charges: [] },
+        };
+      });
+
+    try {
+      await expect(new ExternalTaxImportService().importTaxForInvoice(invoiceId)).resolves.toMatchObject({
+        success: false, error: 'The external mapping changed during tax import',
+      });
+      expect(fetch).toHaveBeenCalledWith('remote-tax-invoice', 'qbo-realm-a', { invoiceId, metadata: null });
+      expect(await db('invoices').where(invoiceKey).first()).toEqual(beforeInvoice);
+      expect(await db('invoice_charges').where({ ...invoiceKey, item_id: chargeId }).first()).toEqual(beforeCharge);
+      expect(await db('external_tax_imports').where(invoiceKey)).toHaveLength(0);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
   it('fences an expired owner and never recovers a live execution transaction', async () => {
     const { invoiceId } = await seedInvoice();
     const repo = await AccountingExportRepository.createForTenant(tenantA);
@@ -372,9 +438,25 @@ describe('manual export selected-target delivery (DB-backed)', () => {
         sync_status: 'manual_link', created_at: db.fn.now(), updated_at: db.fn.now(),
       });
     }
-    const selected = await new AccountingExportInvoiceSelector(db, tenantA).createBatchFromFilters({
-      adapterType: 'quickbooks_desktop', filters: { invoiceIds: [invoiceId] }, createdBy: randomUUID(),
-    });
+    const [actorId, submittedActorId] = [randomUUID(), randomUUID()];
+    await db('users').insert([actorId, submittedActorId].map(id => ({
+      tenant: tenantA, user_id: id, user_type: 'internal',
+      username: id, email: `${id}@example.invalid`, hashed_password: 'fixture',
+    })));
+    const { createAccountingExportBatch } = await import('../../actions/accountingExportActions');
+    const batch = await dbModule.runWithTenant<Awaited<ReturnType<typeof createAccountingExportBatch>>>(
+      tenantA,
+      () => (createAccountingExportBatch as any)(
+        { user_id: actorId, tenant: tenantA, user_type: 'internal' }, { tenant: tenantA }, {
+          adapter_type: 'quickbooks_desktop', export_type: 'invoice',
+          filters: { invoiceIds: [invoiceId] }, created_by: submittedActorId,
+        },
+      ),
+    );
+    if (!('batch_id' in batch)) {
+      throw new Error('Expected export batch creation to succeed');
+    }
+    expect(batch).toMatchObject({ created_by: actorId });
     const service = await AccountingExportService.createForTenant(tenantA);
     const adapter = (service as any).adapterRegistry.get('quickbooks_desktop');
     const originalTransform = adapter.transform.bind(adapter);
@@ -397,9 +479,12 @@ describe('manual export selected-target delivery (DB-backed)', () => {
       };
     };
     const { StorageService } = await import('@alga-psa/storage/StorageService');
-    const upload = vi.spyOn(StorageService, 'uploadFile').mockImplementation(async (_tenant, bytes, filename) => {
+    const upload = vi.spyOn(StorageService, 'uploadFile').mockImplementation(async (tenant, bytes, filename, options) => {
       if (filename === 'supplemental.csv') throw new Error('object store unavailable for second artifact');
-      return { file_id: randomUUID(), filename, size: Buffer.isBuffer(bytes) ? bytes.length : 0 } as any;
+      return dbModule.runWithTenant(tenant, () => StorageService.recordCommittedUpload(tenant, {
+        storagePath: `${tenant}/${randomUUID()}/${filename}`, originalName: filename,
+        mime: options.mime_type ?? 'application/octet-stream', size: Buffer.isBuffer(bytes) ? bytes.length : 0,
+      }, options));
     });
     const deleteFile = vi.spyOn(StorageService, 'deleteFile').mockResolvedValue({} as any);
     let transformStarted!: () => void;
@@ -412,11 +497,11 @@ describe('manual export selected-target delivery (DB-backed)', () => {
       return originalTransform(context);
     };
 
-    const executing = service.executeBatch(selected.batch.batch_id);
+    const executing = service.executeBatch(batch.batch_id);
     await started;
-    expect((await db('accounting_export_batches').where({ tenant: tenantA, batch_id: selected.batch.batch_id }).first()).status).toBe('validating');
-    await expect(service.cancelBatch(selected.batch.batch_id)).rejects.toThrow(/cannot cancel batch in status validating/i);
-    await expect(service.updateBatchStatus(selected.batch.batch_id, { status: 'cancelled' })).rejects.toThrow(/cannot be transitioned manually/i);
+    expect((await db('accounting_export_batches').where({ tenant: tenantA, batch_id: batch.batch_id }).first()).status).toBe('validating');
+    await expect(service.cancelBatch(batch.batch_id)).rejects.toThrow(/cannot cancel batch in status validating/i);
+    await expect(service.updateBatchStatus(batch.batch_id, { status: 'cancelled' })).rejects.toThrow(/cannot be transitioned manually/i);
     await expect(db.transaction(async (trx) => {
       await lockInvoiceForExternalSync(trx, tenantA, invoiceId);
       await assertInvoiceNotExported(trx, tenantA, invoiceId, 'edit');
@@ -424,23 +509,23 @@ describe('manual export selected-target delivery (DB-backed)', () => {
 
     releaseTransform();
     await expect(executing).rejects.toThrow(/invalid file artifact/i);
-    const partial = await service.getBatchWithDetails(selected.batch.batch_id);
+    const partial = await service.getBatchWithDetails(batch.batch_id);
     expect(partial.batch?.status).toBe('failed');
     expect(partial.artifacts).toHaveLength(0);
-    expect(await db('accounting_export_artifacts').where({ tenant: tenantA, batch_id: selected.batch.batch_id })).toHaveLength(0);
+    expect(await db('accounting_export_artifacts').where({ tenant: tenantA, batch_id: batch.batch_id })).toHaveLength(0);
 
     // A corrected retry must replace the first attempt's bytes, retain exact
     // adapter output, and add the second file without repeating any provider
     // transport. QuickBooks Desktop delivery is file preparation; this adapter
     // makes no provider HTTP request (no transport mock is involved).
     await db('invoice_charges').where({ tenant: tenantA, invoice_id: invoiceId }).update({ net_amount: 5100, total_price: 5100, unit_price: 5100 });
-    const result = await service.executeBatch(selected.batch.batch_id);
+    const result = await service.executeBatch(batch.batch_id);
     adapter.transform = originalTransform;
     adapter.deliver = originalDeliver;
     expect(result.failedDocuments).toBeUndefined();
-    const reloaded = await service.getBatchWithDetails(selected.batch.batch_id);
+    const reloaded = await service.getBatchWithDetails(batch.batch_id);
     expect(reloaded.artifacts).toHaveLength(2);
-    const artifacts = await db('accounting_export_artifacts').where({ tenant: tenantA, batch_id: selected.batch.batch_id });
+    const artifacts = await db('accounting_export_artifacts').where({ tenant: tenantA, batch_id: batch.batch_id });
     const updatedIif = artifacts.find((row: any) => row.filename.endsWith('.iif'));
     expect(Buffer.from(updatedIif.content)).not.toEqual(previousIifBytes);
     expect(Buffer.from(updatedIif.content).toString('utf8')).toContain('DESKTOP-SERVICE');
@@ -448,12 +533,19 @@ describe('manual export selected-target delivery (DB-backed)', () => {
     expect(artifacts.find((row: any) => row.filename === 'supplemental.csv')).toMatchObject({ file_id: null, storage_fallback: true });
     expect(artifacts.find((row: any) => row.filename === 'supplemental.csv').content.toString()).toBe('second exact file\r\n');
     expect(reloaded.artifacts.map((file) => file.filename)).toEqual(expect.arrayContaining(['supplemental.csv', updatedIif.filename]));
+    expect(await db('external_files').where({ tenant: tenantA, file_id: updatedIif.file_id }).first('uploaded_by_id'))
+      .toEqual({ uploaded_by_id: actorId });
+    expect(publishWorkflowEvent).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'FILE_UPLOADED',
+      ctx: expect.objectContaining({ actor: { actorType: 'USER', actorUserId: actorId } }),
+      payload: expect.objectContaining({ fileId: updatedIif.file_id, uploadedByUserId: actorId }),
+    }));
     expect(upload).toHaveBeenCalledTimes(3);
     expect(deleteFile).toHaveBeenCalledTimes(1);
     const { downloadAccountingExportArtifact } = await import('../../actions/accountingExportActions');
     const download = vi.spyOn(StorageService, 'downloadFile').mockResolvedValue({ buffer: Buffer.from(updatedIif.content) } as any);
     const primaryDownload = await (downloadAccountingExportArtifact as any)(
-      { user_id: randomUUID() }, { tenant: tenantA }, selected.batch.batch_id, updatedIif.artifact_id,
+      { user_id: randomUUID() }, { tenant: tenantA }, batch.batch_id, updatedIif.artifact_id,
     );
     expect(download).toHaveBeenCalledWith(updatedIif.file_id);
     expect(Buffer.from(primaryDownload.contentBase64, 'base64')).toEqual(Buffer.from(updatedIif.content));

@@ -26,6 +26,8 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
+  checkMultiplePermissions: vi.fn(async (_user, checks) =>
+    checks.map((check: { resource: string; action: string }) => ({ ...check, granted: true }))),
 }));
 
 const REMOTE_CUSTOMER_NAME = 'Remote Customer One';

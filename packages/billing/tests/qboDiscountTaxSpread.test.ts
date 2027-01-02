@@ -22,13 +22,14 @@ const harness = vi.hoisted(() => {
     return qb;
   };
   const knex: any = {};
-  return { rows, knex, qboInvoice: { current: null as any }, builder };
+  const table = vi.fn((name: string) => builder(rows[name] ?? []));
+  return { rows, knex, table, qboInvoice: { current: null as any }, builder };
 });
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   createTenantKnex: vi.fn(async () => ({ knex: harness.knex, tenant: 'tenant-x' })),
-  tenantDb: vi.fn(() => ({ table: (name: string) => harness.builder(harness.rows[name] ?? []) })),
+  tenantDb: vi.fn(() => ({ table: harness.table })),
 }));
 
 vi.mock('@alga-psa/integrations/lib/qbo/qboClientService', () => ({
@@ -46,6 +47,7 @@ const qboLine = (id: string, amount: number) => ({
 
 describe('QBO delegated tax spread with discounts', () => {
   beforeEach(() => {
+    harness.table.mockClear();
     for (const key of Object.keys(harness.rows)) delete harness.rows[key];
     harness.rows.tenant_external_entity_mappings = [{
       integration_type: 'quickbooks_online',
@@ -77,8 +79,13 @@ describe('QBO delegated tax spread with discounts', () => {
       TxnTaxDetail: { TotalTax: 1.5 },
       Line: [qboLine('1', 10), qboLine('2', 10), qboLine('3', -5)],
     };
-    const result = await new QuickBooksOnlineAdapter().fetchExternalInvoice('qbo-1', 'realm');
+    const result = await new QuickBooksOnlineAdapter().fetchExternalInvoice('qbo-1', 'realm', {
+      invoiceId: 'inv-1',
+      metadata: harness.rows.tenant_external_entity_mappings[0].metadata,
+    });
     expect(result.success).toBe(true);
+    expect(harness.table).not.toHaveBeenCalledWith('tenant_external_entity_mappings');
+
     const tax = Object.fromEntries(result.invoice!.charges.map((c) => [c.lineId, c.taxAmount]));
     expect(tax).toEqual({ a: 50, b: 100, d: 0 });
   });
@@ -96,7 +103,10 @@ describe('QBO delegated tax spread with discounts', () => {
       TxnTaxDetail: { TotalTax: 1.33 },
       Line: [qboLine('1', 10), qboLine('2', 10), qboLine('3', -3)],
     };
-    const result = await new QuickBooksOnlineAdapter().fetchExternalInvoice('qbo-1', 'realm');
+    const result = await new QuickBooksOnlineAdapter().fetchExternalInvoice('qbo-1', 'realm', {
+      invoiceId: 'inv-1',
+      metadata: harness.rows.tenant_external_entity_mappings[0].metadata,
+    });
     const charges = result.invoice!.charges;
     expect(charges.reduce((s, c) => s + c.taxAmount, 0)).toBe(133);
     expect(charges.find((c) => c.lineId === 'd')!.taxAmount).toBe(0);

@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
 }));
 
 const mocks = vi.hoisted(() => ({
+  tableAccess: vi.fn(),
   voidCore: vi.fn(),
   enqueue: vi.fn(),
   audit: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock('../../../lib/auth/rbac', () => ({
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual: any = await importOriginal();
   const table = (name: string) => {
+    mocks.tableAccess(name);
     const b: any = {
       where: () => b,
       forUpdate: () => {
@@ -98,8 +100,8 @@ vi.mock('@alga-psa/billing/services/accountingSync/invoiceExportGuards', () => (
     return invoice.finalized_at ? null : 'Drafts must be deleted, not voided.';
   }),
 }));
-vi.mock('@alga-psa/billing/services/accountingSync/accountingSyncSettings', () => ({
-  hasConnectedQboRealm: vi.fn(async () => state.connected),
+vi.mock('@alga-psa/billing/services/accountingSync/connectedAccountingIntegration', () => ({
+  hasConnectedAccountingIntegration: vi.fn(async () => state.connected),
 }));
 vi.mock('@alga-psa/billing/services/accountingSync/syncProducers', () => ({
   enqueueInvoiceVoid: (...args: any[]) => mocks.enqueue(...args),
@@ -125,7 +127,7 @@ describe('InvoiceService.voidInvoice', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    state.granted = new Set(['invoice:update', 'accounting_integrations:remote_mutate']);
+    state.granted = new Set(['invoice:void', 'accounting_integrations:remote_mutate']);
     state.invoice = {
       invoice_id: 'inv-1',
       client_id: 'client-1',
@@ -179,7 +181,7 @@ describe('InvoiceService.voidInvoice', () => {
     });
 
     mocks.enqueue.mockClear();
-    state.granted = new Set(['invoice:update']);
+    state.granted = new Set(['invoice:void']);
     await service.voidInvoice('inv-1', context());
     expect(mocks.enqueue).toHaveBeenCalledWith(expect.anything(), 'tenant-1', 'inv-1', {
       actorUserId: 'user-1',
@@ -199,7 +201,7 @@ describe('InvoiceService.voidInvoice', () => {
   });
 
   describe('guards', () => {
-    it('requires invoice:update', async () => {
+    it('requires invoice:void', async () => {
       state.granted = new Set();
       await expect(service.voidInvoice('inv-1', context())).rejects.toMatchObject({ statusCode: 403 });
       expect(mocks.voidCore).not.toHaveBeenCalled();
@@ -276,23 +278,35 @@ describe('InvoiceService.voidInvoice', () => {
       expect(mocks.voidCore).not.toHaveBeenCalled();
     });
 
-    it('denies without accounting_integrations:remote_mutate when an integration is connected (fast-fail, identical text to the action)', async () => {
-      state.granted = new Set(['invoice:update']);
-      state.connected = true;
-      await expect(service.voidInvoice('inv-1', context())).rejects.toMatchObject({
-        statusCode: 403,
-        message: VOID_REMOTE_MUTATE_DENIAL,
-      });
-      expect(state.trace).toEqual([]);
-    });
+    it.each(['missing', 'draft', 'cancelled', 'finalized'] as const)(
+      'denies a connected tenant void before reading any records for a %s invoice',
+      async (invoiceState) => {
+        state.granted = new Set(['invoice:void']);
+        state.connected = true;
+        if (invoiceState === 'missing') state.invoice = null;
+        if (invoiceState === 'draft') state.invoice = { ...state.invoice, status: 'draft', finalized_at: null };
+        if (invoiceState === 'cancelled') state.invoice.status = 'cancelled';
+
+        await expect(service.voidInvoice('inv-1', context())).rejects.toMatchObject({
+          statusCode: 403,
+          message: VOID_REMOTE_MUTATE_DENIAL,
+        });
+        expect(mocks.tableAccess).not.toHaveBeenCalled();
+        expect(state.trace).toEqual([]);
+        expect(mocks.voidCore).not.toHaveBeenCalled();
+        expect(mocks.audit).not.toHaveBeenCalled();
+        expect(mocks.accountingAudit).not.toHaveBeenCalled();
+        expect(mocks.enqueue).not.toHaveBeenCalled();
+      },
+    );
 
     it('re-checks remote-mutate under the lock (capability revoked / connection added mid-flight)', async () => {
       state.connected = false;
       // The actor holds remote_mutate at the fast-fail, so the fast-fail never consults the connection
       // (short-circuit). Under the lock the capability is revoked AND a connection has appeared: the
-      // first hasConnectedQboRealm call is the in-transaction one.
-      const settings = await import('@alga-psa/billing/services/accountingSync/accountingSyncSettings');
-      vi.mocked(settings.hasConnectedQboRealm).mockResolvedValueOnce(true);
+      // first hasConnectedAccountingIntegration call is the in-transaction one.
+      const settings = await import('@alga-psa/billing/services/accountingSync/connectedAccountingIntegration');
+      vi.mocked(settings.hasConnectedAccountingIntegration).mockResolvedValueOnce(true);
       state.revokeRemoteMutateInTransaction = true;
 
       await expect(service.voidInvoice('inv-1', context())).rejects.toMatchObject({
@@ -303,8 +317,8 @@ describe('InvoiceService.voidInvoice', () => {
       expect(mocks.voidCore).not.toHaveBeenCalled();
     });
 
-    it('allows invoice:update alone on an unconnected tenant', async () => {
-      state.granted = new Set(['invoice:update']);
+    it('allows invoice:void alone on an unconnected tenant', async () => {
+      state.granted = new Set(['invoice:void']);
       await expect(service.voidInvoice('inv-1', context())).resolves.toBeDefined();
     });
   });

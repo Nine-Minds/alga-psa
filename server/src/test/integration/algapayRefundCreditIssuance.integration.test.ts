@@ -8,7 +8,8 @@ import { algapayAdjustmentTables, runWithTenant, tenantDb, type ServiceContext }
 import { computeBalanceDue } from '@alga-psa/billing/lib/balanceDue';
 import { getAvailableCredit, getAvailableCreditByProfile, getProfileCreditsByCurrency, getInvoiceAvailableCredit, getUnattributedCredit } from '@alga-psa/billing/lib/creditBalance';
 import { issueRefundCredit } from '@alga-psa/billing/services/algapay/issueRefundCredit';
-import { applyCreditToInvoiceInternal, applyCreditToInvoice, listClientCredits, manuallyExpireCredit, transferCredit, updateCreditExpiration } from '@alga-psa/billing/actions/creditActions';
+import { applyCreditToInvoiceInternal } from '@alga-psa/billing/services/creditApplicationService';
+import { applyCreditToInvoice, listClientCredits, manuallyExpireCredit, transferCredit, updateCreditExpiration } from '@alga-psa/billing/actions/creditActions';
 import { expiredCreditsHandler } from '@alga-psa/jobs/handlers/expiredCreditsHandler';
 import { expiringCreditsNotificationHandler } from '@alga-psa/jobs/handlers/expiringCreditsNotificationHandler';
 import { resolveCreditDrawdownPolicy } from '@alga-psa/shared/billingClients/billingSettings';
@@ -54,10 +55,10 @@ vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
     resource !== 'credit' || action !== 'update' || allowCreditUpdate.value,
 }));
 
-// The REST services check permissions through the server's own module.
+// The REST services use the same credit permission fixture as the actions.
 vi.mock('../../lib/auth/rbac', async (importOriginal) => ({
   ...await importOriginal<object>(),
-  hasPermission: async () => true,
+  hasPermission: (await import('@alga-psa/auth/rbac')).hasPermission,
 }));
 
 const date = '2026-01-01T12:00:00Z';

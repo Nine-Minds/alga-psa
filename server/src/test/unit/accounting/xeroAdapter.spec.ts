@@ -1170,6 +1170,22 @@ describe('XeroAdapter realm requirements', () => {
     expect(clientCreate).not.toHaveBeenCalled();
   });
 
+  it('uses the supplied invoice mapping without a second database lookup', async () => {
+    vi.spyOn(XeroClientService, 'create').mockResolvedValue({
+      getInvoice: vi.fn(async () => ({
+        invoiceId: 'remote', currencyCode: 'USD', total: 10500, totalTax: 500,
+        lineItems: [{ lineItemId: 'remote-line', lineAmount: 10000, taxAmount: 500 }],
+      })),
+    } as any);
+    await expect(new XeroAdapter().fetchExternalInvoice('remote', 'realm', {
+      invoiceId: 'local-invoice',
+      metadata: { chargeLineMappings: [{ chargeId: 'local-charge', xeroLineItemId: 'remote-line' }] },
+    })).resolves.toMatchObject({
+      success: true,
+      invoice: { charges: [{ lineId: 'local-charge', taxAmount: 500 }] },
+    });
+  });
+
   it('rejects an unstamped invoice fetch without calling Xero', async () => {
     const adapter = new XeroAdapter();
     const clientCreate = vi.spyOn(XeroClientService, 'create');

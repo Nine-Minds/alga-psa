@@ -140,8 +140,8 @@ vi.mock('../../src/services/accountingSync/syncProducers', () => ({ enqueueInvoi
 vi.mock('../../src/services/accountingSync/invoiceTerminalStatusHandlers', () => ({
   notifyInvoiceTerminalStatus,
 }));
-vi.mock('../../src/services/accountingSync/accountingSyncSettings', () => ({
-  hasConnectedQboRealm: vi.fn(async () => true),
+vi.mock('../../src/services/accountingSync/connectedAccountingIntegration', () => ({
+  hasConnectedAccountingIntegration: vi.fn(async () => true),
 }));
 vi.mock('../../src/services/accountingSync/invoiceExportGuards', () => ({ findInvoiceExportInProgress }));
 vi.mock('../../src/services/autopayBridge', () => ({ signalAutopayInvoiceSettled }));

@@ -50,7 +50,7 @@ import { TaxService, normalizeTaxCapAmount } from '@alga-psa/billing/services/ta
 import { assertPsaOnlyTenantAccess, ProductAccessError } from '@shared/services/productAccessGuard';
 import { v4 as uuidv4 } from 'uuid';
 import { SharedNumberingService } from '@shared/services/numberingService';
-import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
+import { applyCreditToInvoiceInternal } from '@alga-psa/billing/services/creditApplicationService';
 import { findCreditTargetInvoice, getAvailableCredit, restrictRefundCreditEligibility } from '@alga-psa/billing/lib/creditBalance';
 import { isAlgaPayDelegationBlockedError } from '@alga-psa/billing/services/algapay/delegationMutationGuard';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
@@ -209,7 +209,7 @@ interface FinancialAnalytics {
  * bulkInvoiceOperationSchema without an entry). Each command delegates to the
  * canonical engine and names the permission the dispatcher checks before the
  * batch and at each item boundary. `cancel` requires bulk void authority;
- * InvoiceService.voidInvoice also enforces invoice:update and
+ * InvoiceService.voidInvoice also enforces invoice:void and
  * accounting_integrations:remote_mutate. Bulk send
  * remains unavailable until canonical recipient delivery is implemented.
  */
@@ -854,7 +854,7 @@ export class FinancialService extends BaseService<ITransaction> {
    * Apply credit to an invoice.
    *
    * Delegates to the canonical apply-credit engine
-   * (creditActions.applyCreditToInvoiceInternal) so this REST path, the
+   * (creditApplicationService.applyCreditToInvoiceInternal) so this REST path, the
    * invoice REST path, and the UI server action produce identical ledger
    * state for the same input.
    */
@@ -882,7 +882,11 @@ export class FinancialService extends BaseService<ITransaction> {
         context.user,
         request.client_id,
         request.invoice_id,
-        request.requested_amount
+        request.requested_amount,
+        {
+          authorizeRemoteMutate: (trx) =>
+            hasApiContextPermission(context, 'accounting_integrations', 'remote_mutate', trx),
+        }
       ));
     } catch (error) {
       if (isAlgaPayDelegationBlockedError(error)) {

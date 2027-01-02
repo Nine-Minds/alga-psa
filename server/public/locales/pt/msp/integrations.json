@@ -3077,6 +3077,7 @@
         },
         "preview": {
           "summary": "Foram encontrados {{total}} itens do QuickBooks para a empresa conectada (realm {{realm}}): {{create}} para criar, {{update}} para atualizar, {{link}} para vincular e {{skip}} para ignorar. Nenhum dado foi gravado ainda.",
+          "costsHidden": "Suas permissões ocultam as informações de custo nesta prévia.",
           "groups": {
             "create": "Para criar",
             "update": "Para atualizar",

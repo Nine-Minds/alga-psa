@@ -57,8 +57,8 @@ vi.mock('@alga-psa/billing/services/accountingSync/syncProducers', () => ({
 vi.mock('@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers', () => ({
   notifyInvoiceTerminalStatus: vi.fn(async () => undefined),
 }));
-vi.mock('@alga-psa/billing/services/accountingSync/accountingSyncSettings', () => ({
-  hasConnectedQboRealm: vi.fn(async () => false),
+vi.mock('@alga-psa/billing/services/accountingSync/connectedAccountingIntegration', () => ({
+  hasConnectedAccountingIntegration: vi.fn(async () => false),
 }));
 vi.mock('@alga-psa/billing/services/autopayBridge', () => ({
   signalAutopayInvoiceSettled: vi.fn(async () => undefined),

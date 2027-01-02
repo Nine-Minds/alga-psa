@@ -780,6 +780,7 @@ async function createScheduledBatch(deps: DrainDeps, invoiceIds: string[]): Prom
     targetRealm: deps.targetRealm,
     origin: 'scheduled' as const,
     notes: 'Scheduled accounting sync',
+    createdBy: null,
     filters: {
       invoiceIds,
       // Re-exports (drift resolution) must not be filtered out as already-synced.
@@ -830,6 +831,7 @@ async function createScheduledVendorBillBatch(deps: DrainDeps, billIds: string[]
     export_type: 'vendor_bill',
     origin: 'scheduled' as const,
     notes: 'Scheduled vendor bill accounting sync',
+    created_by: null,
     filters: {
       billIds
     }

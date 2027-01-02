@@ -3054,6 +3054,7 @@
         },
         "preview": {
           "summary": "{{total}} articles QuickBooks trouvés pour l’entreprise connectée (realm {{realm}}) : {{create}} à créer, {{update}} à mettre à jour, {{link}} à lier et {{skip}} à ignorer. Aucune donnée n’a encore été écrite.",
+          "costsHidden": "Vos autorisations masquent les informations de coût dans cet aperçu.",
           "groups": {
             "create": "À créer",
             "update": "À mettre à jour",

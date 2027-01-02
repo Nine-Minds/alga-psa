@@ -1718,10 +1718,11 @@ export class XeroAdapter implements AccountingExportAdapter {
    */
   async fetchExternalInvoice(
     externalInvoiceRef: string,
-    targetRealm?: string
+    targetRealm?: string,
+    mapping?: { invoiceId: string; metadata: Record<string, unknown> | null },
   ): Promise<ExternalInvoiceFetchResult> {
     try {
-      const { knex, tenant } = await createTenantKnex();
+      const { tenant } = await createTenantKnex();
       if (!tenant) {
         throw new AppError('XERO_TENANT_REQUIRED', 'Unable to determine tenant from context');
       }
@@ -1744,19 +1745,8 @@ export class XeroAdapter implements AccountingExportAdapter {
         };
       }
 
-      // Look up charge-to-line mapping from invoice metadata
-      // This was stored during export to enable robust matching
-      const mappingRow = await tenantDb(knex, tenantId).table<MappingRowRaw>('tenant_external_entity_mappings')
-        .where({
-          integration_type: this.type,
-          alga_entity_type: 'invoice',
-          external_entity_id: externalInvoiceRef,
-          external_realm_id: targetRealm
-        })
-        .first();
-
       const chargeLineMappings: Array<{ chargeId: string; parentChargeId?: string; allocationDetailId?: string; xeroLineItemId: string }> =
-        (mappingRow?.metadata as any)?.chargeLineMappings ?? [];
+        (mapping?.metadata?.chargeLineMappings as typeof chargeLineMappings | undefined) ?? [];
 
       // Keep provider split identity and original invoice parent identity together.
       const xeroLineToCharge = new Map<string, { chargeId: string; parentChargeId?: string; allocationDetailId?: string }>();
