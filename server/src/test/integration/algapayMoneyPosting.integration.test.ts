@@ -2407,25 +2407,65 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
       // 5. Open direct checkout -> defer 60s.
       const directCheckout = await resumeScenario(50000);
-      const migration = createRequire(import.meta.url);
-      await migration('../../../../ee/server/migrations/20251124120000_create_payment_provider_tables.cjs').up(db);
-      const rDirect = await dashboardRefund(directCheckout, 10000);
-      await directCheckout.engine.pollEvents(directCheckout.tenant, directCheckout.connectionId);
-      await syncRemote(directCheckout);
-      await resolve(directCheckout, rDirect.transaction_id);
-      await db('invoice_payment_links').insert({
-        tenant: directCheckout.tenant,
-        invoice_id: directCheckout.invoiceId,
-        provider_type: 'stripe',
-        external_link_id: `cs_open_${randomUUID()}`,
-        url: 'https://checkout.stripe.test/open',
-        amount: 10000,
-        currency: 'USD',
-        status: 'active',
-        metadata: JSON.stringify({ collection_guarded: true }),
-      });
-      await dispatchResume(directCheckout);
-      expect((await resumeCommands(directCheckout))[0]).toMatchObject({ status: 'pending', last_error_code: 'direct_collection_pending' });
+      const createdDirectTables: string[] = [];
+      if (!(await db.schema.hasTable('invoice_payment_links'))) {
+        await db.raw(`
+          CREATE TABLE public.invoice_payment_links (
+            tenant uuid NOT NULL,
+            link_id uuid NOT NULL DEFAULT gen_random_uuid(),
+            invoice_id uuid NOT NULL,
+            status text NOT NULL,
+            provider_type text NOT NULL DEFAULT 'stripe',
+            external_link_id text NOT NULL,
+            url text NOT NULL,
+            amount integer NOT NULL,
+            currency text NOT NULL,
+            credit_recovery_checkout jsonb,
+            metadata jsonb
+          );
+        `);
+        createdDirectTables.push('invoice_payment_links');
+      }
+      if (!(await db.schema.hasTable('payment_webhook_events'))) {
+        await db.raw(`
+          CREATE TABLE public.payment_webhook_events (
+            tenant uuid NOT NULL,
+            invoice_id uuid,
+            provider_type text NOT NULL,
+            event_type text NOT NULL,
+            event_data jsonb NOT NULL,
+            processed boolean NOT NULL DEFAULT false,
+            processing_status text,
+            processing_error text,
+            event_id uuid
+          );
+        `);
+        createdDirectTables.push('payment_webhook_events');
+      }
+      try {
+        const rDirect = await dashboardRefund(directCheckout, 10000);
+        await directCheckout.engine.pollEvents(directCheckout.tenant, directCheckout.connectionId);
+        await syncRemote(directCheckout);
+        await resolve(directCheckout, rDirect.transaction_id);
+        await db('invoice_payment_links').insert({
+          tenant: directCheckout.tenant,
+          link_id: randomUUID(),
+          invoice_id: directCheckout.invoiceId,
+          provider_type: 'stripe',
+          external_link_id: `cs_open_${randomUUID()}`,
+          url: 'https://checkout.stripe.test/open',
+          amount: 10000,
+          currency: 'USD',
+          status: 'active',
+          metadata: JSON.stringify({ collection_guarded: true }),
+        });
+        await dispatchResume(directCheckout);
+        expect((await resumeCommands(directCheckout))[0]).toMatchObject({ status: 'pending', last_error_code: 'direct_collection_pending' });
+      } finally {
+        for (const table of createdDirectTables.reverse()) {
+          await db.schema.dropTableIfExists(table);
+        }
+      }
 
       // 6. Open publish/amend/withdraw/renew command -> defer 60s.
       const openMut = await resumeScenario(50000);
