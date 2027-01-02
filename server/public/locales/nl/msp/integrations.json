@@ -2138,6 +2138,7 @@
           "sync": "Kan niet synchroniseren vanuit Hudu.",
           "rateLimited": "Hudu-aanvraaglimiet bereikt. Probeer het later opnieuw.",
           "unmapped": "Deze klant is niet toegewezen aan een Hudu-bedrijf.",
+          "connectionChanged": "De Hudu-verbinding is gewijzigd. Laad de verbinding opnieuw en probeer het nog eens.",
           "assetAlreadyMapped": "Dat asset is al toegewezen aan een ander Hudu-asset. Verwijder eerst de bestaande toewijzing.",
           "huduAssetAlreadyMapped": "Dit Hudu-asset is al toegewezen aan een asset. Verwijder eerst de bestaande toewijzing.",
           "mappingConflict": "Deze toewijzing conflicteert met een bestaande toewijzing. Vernieuw en probeer het opnieuw.",
@@ -2316,7 +2317,7 @@
           "testPassedWithPasswords": "Hudu-verbindingstest geslaagd. Wachtwoordtoegang is ingeschakeld voor deze sleutel.",
           "testPassedNoPasswords": "Hudu-verbindingstest geslaagd. Wachtwoordtoegang is niet ingeschakeld voor deze sleutel.",
           "disconnected": "Hudu-verbinding verbroken.",
-          "connectedNewInstance": "Verbonden met Hudu. Dit is een andere Hudu-instantie, dus de assetlay-outtoewijzing, de klantenlijst in de cache, de geselecteerde contactlay-outs en het rapport van de laatste uitvoering zijn gewist: ze verwezen naar records in de vorige instantie. Synchronisatierichtingen, beleidsregels en de contactveldtoewijzing zijn bewaard."
+          "connectedNewInstance": "Verbonden met Hudu. Dit is een andere Hudu-instantie, dus de opgeslagen koppelingen, de assetlay-outtoewijzing, de klantenlijst in de cache, de geselecteerde contactlay-outs en het rapport van de laatste uitvoering zijn gewist: ze verwezen naar records in de vorige instantie. Synchronisatierichtingen, beleidsregels en de contactveldtoewijzing zijn bewaard."
         },
         "errors": {
           "loadStatus": "Kan de Hudu-verbindingsstatus niet laden.",
@@ -2338,6 +2339,7 @@
           "summaryAssets": "Assets: {{created}} aangemaakt · {{updated}} bijgewerkt · {{skipped}} overgeslagen · {{failed}} mislukt",
           "toastErrorTitle": "Hudu-synchronisatiefout",
           "importDoneTitle": "Hudu-import voltooid",
+          "redirectBlocked": "Het eindpunt heeft het verzoek omgeleid. Voer de definitieve URL van het eindpunt in.",
           "syncDoneTitle": "Hudu-synchronisatie voltooid",
           "importing": "Bezig met importeren…",
           "selectedClient": "de geselecteerde klant",
@@ -4097,7 +4099,9 @@
           "modeSiteManager": "Site Manager (in de cloud)",
           "modeLocal": "Lokale controller",
           "localBaseUrl": "Controller-URL",
-          "localBaseUrlPlaceholder": "https://unifi.example.com"
+          "localBaseUrlPlaceholder": "https://unifi.example.com",
+          "controllerCa": "Controllercertificaat (optioneel)",
+          "controllerCaHelp": "Plak één PEM-certificaat van een particuliere certificeringsinstantie of een controller met een zelfondertekend certificaat. Voor wijzigen of verwijderen is een nieuwe API-sleutel vereist."
         },
         "mappings": {
           "site": "UniFi-site",
@@ -4140,7 +4144,8 @@
             "actions": "Acties"
           },
           "statusActive": "Actief",
-          "statusReconnect": "Sleutel geweigerd",
+          "statusReconnect": "Opnieuw verbinden vereist",
+          "certificateConfigured": "Aangepast certificaat ingesteld",
           "statusDisabled": "Uitgeschakeld",
           "noConsoles": "Nog geen",
           "unreachableTitle": "Sommige consoles zijn zichtbaar, maar geen van uw sleutels heeft er toegang toe.",

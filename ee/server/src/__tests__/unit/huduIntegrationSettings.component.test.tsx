@@ -142,6 +142,7 @@ const notConnectedStatus = {
   isActive: false,
   baseUrl: null,
   connectedAt: null,
+  instanceId: null,
   lastSyncedAt: null,
   passwordAccess: false,
 };
@@ -151,6 +152,7 @@ const connectedStatus = {
   isActive: true,
   baseUrl: 'https://docs.example.com',
   connectedAt: '2026-06-09T00:00:00.000Z',
+  instanceId: 'fixture-a',
   lastSyncedAt: null,
   passwordAccess: true,
 };
@@ -402,6 +404,69 @@ describe('HuduIntegrationSettings', () => {
 
     await screen.findByLabelText('Base URL');
     expect(screen.queryByTestId('hudu-asset-layout-map-manager-stub')).toBeNull();
+  });
+
+  it('remounts every instance panel only after a successful instance change', async () => {
+    getHuduConnectionStatusMock.mockResolvedValue({ success: true, data: connectedStatus });
+    testHuduConnectionMock.mockResolvedValue({ success: true, data: { connected: true } });
+    connectHuduMock
+      .mockResolvedValueOnce({
+        success: true,
+        data: { ...connectedStatus, connectedAt: '2026-06-10T00:00:00.000Z', instanceChanged: false },
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        data: { ...connectedStatus, baseUrl: 'https://replacement.example.test', instanceId: 'fixture-b', instanceChanged: true },
+      });
+
+    render(<HuduIntegrationSettings />);
+    const testIds = [
+      'hudu-company-mapping-manager-stub',
+      'hudu-asset-layout-map-manager-stub',
+      'hudu-contact-sync-manager',
+      'hudu-kb-sync-manager',
+      'hudu-sync-automation-manager-stub',
+    ];
+    const panels = await Promise.all(testIds.map((id) => screen.findByTestId(id)));
+    const url = screen.getByLabelText('Base URL');
+    const key = screen.getByLabelText('API key');
+    const connect = screen.getByRole<HTMLButtonElement>('button', { name: 'Connect' });
+    const testConnection = screen.getByRole<HTMLButtonElement>('button', { name: 'Test connection' });
+
+    fireEvent.change(url, { target: { value: connectedStatus.baseUrl + '/api/v1' } });
+    fireEvent.change(key, { target: { value: 'rotated-key' } });
+    await waitFor(() => expect(connect.disabled).toBe(false));
+    fireEvent.click(connect);
+    await screen.findByText('Connected to Hudu.');
+    testIds.forEach((id, i) => expect(screen.getByTestId(id)).toBe(panels[i]));
+
+    fireEvent.change(url, { target: { value: 'https://replacement.example.test' } });
+    fireEvent.change(key, { target: { value: 'replacement-key' } });
+    await waitFor(() => expect(testConnection.disabled).toBe(false));
+    fireEvent.click(testConnection);
+    await screen.findByText(/Hudu connection test succeeded/);
+    testIds.forEach((id, i) => expect(screen.getByTestId(id)).toBe(panels[i]));
+
+    await waitFor(() => expect(connect.disabled).toBe(false));
+    fireEvent.click(connect);
+    await screen.findByText(/saved mappings.*were cleared/i);
+    testIds.forEach((id, i) => expect(screen.getByTestId(id)).not.toBe(panels[i]));
+  });
+
+  it('remounts panels when a status reload discovers that another administrator connected a different instance', async () => {
+    getHuduConnectionStatusMock.mockResolvedValueOnce({ success: true, data: connectedStatus });
+    getHuduConnectionStatusMock.mockResolvedValueOnce({
+      success: true,
+      data: { ...connectedStatus, baseUrl: 'https://replacement.example.test', instanceId: 'fixture-b', connectedAt: '2026-06-10T00:00:00.000Z' },
+    });
+    disconnectHuduMock.mockResolvedValue({ success: true, data: { disconnected: true } });
+
+    render(<HuduIntegrationSettings />);
+    const panel = await screen.findByTestId('hudu-company-mapping-manager-stub');
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+
+    await screen.findByText('https://replacement.example.test');
+    expect(screen.getByTestId('hudu-company-mapping-manager-stub')).not.toBe(panel);
   });
 
   it('disconnect calls the action and reloads status', async () => {

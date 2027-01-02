@@ -214,11 +214,12 @@ function buildRows(): HuduAssetMappingView[] {
   ];
 }
 
-function mockMappings(assets: HuduAssetMappingView[]) {
+function mockMappings(assets: HuduAssetMappingView[], instanceId = 'fixture-a') {
   getHuduAssetMappingsMock.mockResolvedValue({
     state: 'ok',
     assets,
     huduCompanyId: '101',
+    instanceId,
     fetchedAt: '2026-06-11T00:00:00.000Z',
     fromCache: true,
   });
@@ -325,6 +326,8 @@ describe('HuduAssetMappingManager', () => {
       });
       expect(setHuduAssetMappingMock).toHaveBeenCalledWith({
         clientId: CLIENT_ID,
+        huduCompanyId: '101',
+        instanceId: 'fixture-a',
         assetId: 'asset-3',
         huduAssetId: 3,
         metadata: {
@@ -353,7 +356,7 @@ describe('HuduAssetMappingManager', () => {
       fireEvent.click(screen.getByRole('button', { name: /Save mappings/ }));
 
       await waitFor(() => {
-        expect(clearHuduAssetMappingMock).toHaveBeenCalledWith({ mappingId: 'map-1' });
+        expect(clearHuduAssetMappingMock).toHaveBeenCalledWith({ mappingId: 'map-1', clientId: CLIENT_ID, huduCompanyId: '101', instanceId: 'fixture-a' });
       });
       await waitFor(() => {
         expect(setHuduAssetMappingMock).toHaveBeenCalledWith(
@@ -366,6 +369,30 @@ describe('HuduAssetMappingManager', () => {
       await waitFor(() => {
         expect(document.getElementById('hudu-asset-status-1')?.textContent).toBe('Mapped');
       });
+    });
+
+    it('keeps the original instance on the save after a delayed replacement clear', async () => {
+      const clearing = Promise.withResolvers<{ success: true; data: { cleared: number } }>();
+      clearHuduAssetMappingMock.mockReturnValueOnce(clearing.promise);
+      setHuduAssetMappingMock.mockResolvedValue({
+        success: false, code: 'connection_changed', error: 'The Hudu connection changed. Reload the connection and retry.',
+      });
+      const original = render(<HuduAssetMappingManager clientId={CLIENT_ID} />);
+      await screen.findByTestId('hudu-asset-picker-1');
+      fireEvent.click(document.getElementById('hudu-asset-row-action-2')!);
+      fireEvent.change(screen.getByTestId('hudu-asset-picker-1'), { target: { value: 'asset-3' } });
+      fireEvent.click(screen.getByRole('button', { name: /Save mappings/ }));
+      await waitFor(() => expect(clearHuduAssetMappingMock).toHaveBeenCalledWith(expect.objectContaining({
+        instanceId: 'fixture-a', huduCompanyId: '101',
+      })));
+
+      original.unmount();
+      mockMappings(buildRows(), 'fixture-b');
+      await renderManager();
+      clearing.resolve({ success: true, data: { cleared: 1 } });
+      await waitFor(() => expect(setHuduAssetMappingMock).toHaveBeenCalledWith(expect.objectContaining({
+        instanceId: 'fixture-a', huduCompanyId: '101', huduAssetId: 1, assetId: 'asset-3',
+      })));
     });
 
     it('a save failure keeps the row staged and surfaces a destructive toast', async () => {

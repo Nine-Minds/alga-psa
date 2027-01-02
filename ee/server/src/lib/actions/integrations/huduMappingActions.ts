@@ -23,6 +23,9 @@ import { createTenantKnex } from 'server/src/lib/db';
 import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { createHuduClient } from '../../integrations/hudu/huduClient';
+import { withCredentialLock } from '../../integrations/credentialPersistence';
+import { HuduCredentialsError, resolveHuduCredentials, writeHuduConnectionSettings } from '../../integrations/hudu/secrets';
+import { huduReferenceCacheScope } from '../../integrations/hudu/referenceData';
 import {
   getHuduIntegration,
   upsertHuduIntegration,
@@ -71,11 +74,13 @@ export interface SetHuduCompanyMappingActionInput {
   clientId: string;
   huduCompanyId: string | number;
   metadata?: HuduMappingMetadata;
+  instanceId: string;
 }
 
 export interface ClearHuduCompanyMappingActionInput {
   mappingId?: string;
   huduCompanyId?: string | number;
+  instanceId: string;
 }
 
 type HuduActionPermission = 'read' | 'update';
@@ -105,13 +110,19 @@ function toErrorMessage(error: unknown): string {
 }
 
 async function fetchAndCacheCompanies(knex: Knex, tenant: string): Promise<HuduCompaniesCache> {
-  const client = await createHuduClient(tenant);
-  const companies = await client.getCompanies();
-  const cache = buildCompaniesCache(companies);
+  const connection = await getHuduIntegration(knex, tenant);
+  const client = await createHuduClient(tenant, { knex, connection });
+  const cache = buildCompaniesCache(await client.getCompanies());
 
-  const row = await getHuduIntegration(knex, tenant);
-  await upsertHuduIntegration(knex, tenant, {
-    settings: { ...(row?.settings ?? {}), [HUDU_COMPANIES_CACHE_KEY]: cache },
+  await withCredentialLock(knex, tenant, async (trx) => {
+    const current = await getHuduIntegration(trx, tenant);
+    if (huduReferenceCacheScope(current) !== huduReferenceCacheScope(connection)) {
+      throw new HuduCredentialsError('The Hudu connection changed. Reload the connection and retry.');
+    }
+    await resolveHuduCredentials(tenant, trx, current);
+    await upsertHuduIntegration(trx, tenant, {
+      settings: { ...(current?.settings ?? {}), [HUDU_COMPANIES_CACHE_KEY]: cache },
+    });
   });
 
   return cache;
@@ -158,9 +169,11 @@ export const getHuduCompanyMappings = withHuduSettingsAccess(
       const row = await getHuduIntegration(knex, tenant);
       let cache = parseCompaniesCache(row?.settings);
       let fromCache = true;
-      if (!cache) {
+      if (cache) {
+        await resolveHuduCredentials(tenant, knex, row);
+      } else {
         // Read-gated path: fetch in memory, don't write settings here.
-        const client = await createHuduClient(tenant);
+        const client = await createHuduClient(tenant, { knex, connection: row });
         cache = buildCompaniesCache(await client.getCompanies());
         fromCache = false;
       }
@@ -216,25 +229,26 @@ export const setHuduCompanyMapping = withHuduSettingsAccess(
 
       const { knex } = await createTenantKnex(tenant);
 
-      let metadata = input.metadata;
-      if (!metadata?.hudu_company_name) {
-        const row = await getHuduIntegration(knex, tenant);
-        const cached = parseCompaniesCache(row?.settings)?.companies.find(
-          (c) => String(c.id) === String(input.huduCompanyId)
-        );
-        if (cached) {
-          metadata = {
-            hudu_company_name: metadata?.hudu_company_name ?? cached.name,
-            id_in_integration: metadata?.id_in_integration ?? cached.id_in_integration,
-            url: metadata?.url ?? cached.url,
-          };
+      const result = await writeHuduConnectionSettings(knex, tenant, input.instanceId, async (trx, row) => {
+        let metadata = input.metadata;
+        if (!metadata?.hudu_company_name) {
+          await resolveHuduCredentials(tenant, trx, row);
+          const cached = parseCompaniesCache(row.settings)?.companies.find(
+            (c) => String(c.id) === String(input.huduCompanyId)
+          );
+          if (cached) {
+            metadata = {
+              hudu_company_name: metadata?.hudu_company_name ?? cached.name,
+              id_in_integration: metadata?.id_in_integration ?? cached.id_in_integration,
+              url: metadata?.url ?? cached.url,
+            };
+          }
         }
-      }
-
-      const result = await setHuduCompanyMappingRow(knex, tenant, {
-        clientId: input.clientId,
-        huduCompanyId: input.huduCompanyId,
-        metadata,
+        return setHuduCompanyMappingRow(trx, tenant, {
+          clientId: input.clientId,
+          huduCompanyId: input.huduCompanyId,
+          metadata,
+        });
       });
 
       if (!result.ok) {
@@ -270,7 +284,9 @@ export const clearHuduCompanyMapping = withHuduSettingsAccess(
       }
 
       const { knex } = await createTenantKnex(tenant);
-      const cleared = await clearHuduCompanyMappingRow(knex, tenant, input);
+      const cleared = await writeHuduConnectionSettings(knex, tenant, input.instanceId, (connection) =>
+        clearHuduCompanyMappingRow(connection, tenant, input)
+      );
 
       if (cleared === 0) {
         return { success: false, error: 'Mapping not found.', code: 'not_found' };

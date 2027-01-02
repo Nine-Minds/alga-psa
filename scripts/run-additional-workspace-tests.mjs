@@ -12,6 +12,16 @@ import { normalizeTestFile } from './lib/test-execution-evidence.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const suite = process.argv[2];
+// The CI shard requires every assertion to execute. Start it in a private
+// network namespace so transport fixtures can bind their real test addresses.
+if (suite === 'enterprise-unit' && process.env.GITHUB_JOB === 'enterprise-unit' && !process.env.ALGA_OUTBOUND_PUBLIC_FIXTURE_IP) {
+  const isolated = spawnSync('bash', [path.join(root, 'scripts/ci/run-enterprise-unit-isolated.sh'), ...process.argv.slice(3)], {
+    cwd: root,
+    stdio: 'inherit',
+  });
+  if (isolated.error) throw isolated.error;
+  process.exit(isolated.status ?? 1);
+}
 const settings = {
   'api-e2e': { directory: 'server', config: 'vitest.api-e2e.config.ts' },
   'temporal-readiness': { directory: 'ee/temporal-workflows', config: 'vitest.readiness.config.ts' },

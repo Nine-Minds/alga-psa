@@ -9,14 +9,13 @@
  * every action.
  *
  * SECURITY: the api key is only ever written to the secret provider
- * (`hudu_api_key`/`hudu_base_url` tenant secrets) and is never returned to the
+ * (the `hudu_credential` envelope) and is never returned to the
  * client, logged, or included in any status payload. Disconnect deletes both
  * secrets and marks the row inactive but RETAINS company mappings (shared CE
  * table `tenant_external_entity_mappings` is untouched — NFR7).
  */
 
 import logger from '@alga-psa/core/logger';
-import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { TIER_FEATURES } from '@alga-psa/types';
@@ -24,11 +23,15 @@ import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 import { createTenantKnex } from 'server/src/lib/db';
 import { HuduClient, buildHuduApiBaseUrl } from '../../integrations/hudu/huduClient';
 import type { HuduErrorKind, HuduValidationResult } from '../../integrations/hudu/huduClient';
-import { HUDU_SECRET_KEYS, resolveHuduCredentials } from '../../integrations/hudu/secrets';
+import {
+  deleteHuduCredentials, normalizeHuduCredentials, publishHuduConnectionCredentials, resolveHuduCredentials,
+} from '../../integrations/hudu/secrets';
+import { withCredentialLock } from '../../integrations/credentialPersistence';
 import { clearHuduReferenceCacheForTenant } from '../../integrations/hudu/referenceData';
 import {
   connectHuduIntegration,
   getHuduIntegration,
+  huduInstanceId,
   setHuduIntegrationActive,
 } from '../../integrations/hudu/huduIntegrationRepository';
 import { huduActionErrorMessage } from './huduActionErrors';
@@ -45,6 +48,7 @@ export interface HuduConnectionStatusData {
   isActive: boolean;
   baseUrl: string | null;
   connectedAt: string | null;
+  instanceId: string | null;
   lastSyncedAt: string | null;
   passwordAccess: boolean;
   /** Tenant-wide import/sync run state (RMM-style). */
@@ -145,7 +149,7 @@ async function resolveCredentialsForCandidate(
   apiKey: string | undefined
 ): Promise<HuduCredentialsInput | null> {
   if (baseUrl && apiKey) {
-    return { baseUrl, apiKey };
+    return normalizeHuduCredentials(apiKey, baseUrl);
   }
 
   const stored = await resolveHuduCredentials(tenant);
@@ -153,7 +157,7 @@ async function resolveCredentialsForCandidate(
   const candidateApiKey = apiKey || stored.apiKey;
 
   if (!baseUrl || apiKey || sameHuduBaseUrl(candidateBaseUrl, stored.baseUrl)) {
-    return { baseUrl: candidateBaseUrl, apiKey: candidateApiKey };
+    return normalizeHuduCredentials(candidateApiKey, candidateBaseUrl);
   }
 
   return null;
@@ -190,7 +194,7 @@ export const connectHudu = withHuduSettingsAccess(
         return { success: false, error: 'Hudu base URL and API key are required.' };
       }
 
-      const credentials = await resolveCredentialsForCandidate(tenant, baseUrl, apiKey).catch(() => null);
+      const credentials = await resolveCredentialsForCandidate(tenant, baseUrl, apiKey);
       if (!credentials) {
         return { success: false, error: 'Hudu API key is required when changing the base URL.' };
       }
@@ -207,24 +211,40 @@ export const connectHudu = withHuduSettingsAccess(
       const { knex } = await createTenantKnex(tenant);
       // Whether this connection now points at a DIFFERENT Hudu. Read before the
       // row is written, because the stored base URL is what it is compared to.
-      const previous = await getHuduIntegration(knex, tenant);
-      const previousBaseUrl = previous?.base_url?.trim();
-      const instanceChanged = Boolean(previousBaseUrl) && !sameHuduBaseUrl(previousBaseUrl as string, credentials.baseUrl);
+      const connection = await withCredentialLock(knex, tenant, async (trx) => {
+        if (!apiKey) {
+          // The probe ran outside the lock. A rotation or disconnect may have
+          // completed since it read the pair we reused.
+          const current = await resolveHuduCredentials(tenant, trx).catch(() => null);
+          if (current?.apiKey !== credentials.apiKey || current.baseUrl !== credentials.baseUrl) return null;
+        }
+        const previous = await getHuduIntegration(trx, tenant);
+        const previousBaseUrl = previous?.base_url?.trim();
+        let instanceChanged = Boolean(previousBaseUrl);
+        if (previousBaseUrl) {
+          try {
+            instanceChanged = !sameHuduBaseUrl(previousBaseUrl, credentials.baseUrl);
+          } catch {
+            // An old HTTP or otherwise invalid endpoint is a different destination.
+          }
+        }
 
-      const secretProvider = await getSecretProviderInstance();
-      await secretProvider.setTenantSecret(tenant, HUDU_SECRET_KEYS.apiKey, credentials.apiKey);
-      await secretProvider.setTenantSecret(tenant, HUDU_SECRET_KEYS.baseUrl, credentials.baseUrl);
-
-      // The sync configuration is the tenant's, not the key's: a rotated API
-      // key (or a disconnect/reconnect on the same base URL) keeps contact_sync,
-      // kb_sync, the asset-layout map and autoSync. Only a different instance
-      // drops the ids and caches that named records in the old one.
-      const row = await connectHuduIntegration(knex, tenant, {
-        baseUrl: credentials.baseUrl,
-        connectedAt: new Date().toISOString(),
-        passwordAccess: validation.passwordAccess,
-        resetInstanceScopedSettings: instanceChanged,
+        const connectedAt = await publishHuduConnectionCredentials(tenant, credentials, previous?.connected_at ?? null);
+        // Preserve sync configuration on key rotation. Different instances
+        // invalidate settings that refer to records on the old instance.
+        const row = await connectHuduIntegration(trx, tenant, {
+          baseUrl: credentials.baseUrl,
+          connectedAt,
+          passwordAccess: validation.passwordAccess,
+          previousInstanceId: huduInstanceId(previous),
+          resetInstanceScopedSettings: instanceChanged,
+        });
+        return { row, instanceChanged };
       });
+      if (!connection) {
+        return { success: false, error: 'Hudu credentials changed during validation. Retry with the current connection details.' };
+      }
+      const { row, instanceChanged } = connection;
 
       if (instanceChanged) {
         // Cached lists were fetched from the old instance.
@@ -240,6 +260,7 @@ export const connectHudu = withHuduSettingsAccess(
           isActive: true,
           baseUrl: row.base_url,
           connectedAt: toIso(row.connected_at),
+          instanceId: huduInstanceId(row),
           lastSyncedAt: toIso(row.last_synced_at),
           passwordAccess: validation.passwordAccess,
           syncStatus: row.sync_status ?? 'idle',
@@ -251,8 +272,9 @@ export const connectHudu = withHuduSettingsAccess(
         },
       };
     } catch (error) {
-      logger.error('[HuduActions] connectHudu failed', { tenant, error: toErrorMessage(error) });
-      return { success: false, error: huduActionErrorMessage(error, 'Unable to connect Hudu. Please try again.') };
+      const message = huduActionErrorMessage(error, 'Unable to connect Hudu. Please try again.');
+      logger.error('[HuduActions] connectHudu failed', { tenant, error: message });
+      return { success: false, error: message };
     }
   }
 );
@@ -318,6 +340,7 @@ export const getHuduConnectionStatus = withHuduSettingsAccess(
             isActive: false,
             baseUrl: null,
             connectedAt: null,
+            instanceId: null,
             lastSyncedAt: null,
             passwordAccess: false,
             syncStatus: 'idle',
@@ -329,13 +352,16 @@ export const getHuduConnectionStatus = withHuduSettingsAccess(
         };
       }
 
+      const credentials = row.is_active ? await resolveHuduCredentials(tenant, knex, row) : null;
+
       return {
         success: true,
         data: {
           connected: row.is_active,
           isActive: row.is_active,
-          baseUrl: row.base_url,
+          baseUrl: row.base_url ? credentials?.baseUrl ?? row.base_url : null,
           connectedAt: toIso(row.connected_at),
+          instanceId: huduInstanceId(row),
           lastSyncedAt: toIso(row.last_synced_at),
           passwordAccess: settingsPasswordAccess(row.settings),
           syncStatus: row.sync_status ?? 'idle',
@@ -361,12 +387,11 @@ export const disconnectHudu = withHuduSettingsAccess(
   'update',
   async (_user, { tenant }): Promise<HuduActionResult<{ disconnected: true }>> => {
     try {
-      const secretProvider = await getSecretProviderInstance();
-      await secretProvider.deleteTenantSecret(tenant, HUDU_SECRET_KEYS.apiKey);
-      await secretProvider.deleteTenantSecret(tenant, HUDU_SECRET_KEYS.baseUrl);
-
       const { knex } = await createTenantKnex(tenant);
-      await setHuduIntegrationActive(knex, tenant, false);
+      await withCredentialLock(knex, tenant, async (trx) => {
+        await deleteHuduCredentials(tenant);
+        await setHuduIntegrationActive(trx, tenant, false);
+      });
 
       // T111: drop this tenant's cached Hudu lists so a reconnect with a new
       // key can never be served data fetched under the old credentials.

@@ -42,6 +42,16 @@ export class VaultSecretProvider implements ISecretProvider {
     return (await this.getProvider()).getTenantSecret(tenantId, name, options);
   }
 
+  async getTenantSecretGroup(tenantId: string, names: readonly string[]): Promise<Array<string | undefined>> {
+    const provider = await this.getProvider();
+    return provider.getTenantSecretGroup!(tenantId, names);
+  }
+
+  async getCommittedTenantSecret(tenantId: string, name: string): Promise<string | undefined> {
+    const provider = await this.getProvider();
+    return provider.getCommittedTenantSecret!(tenantId, name);
+  }
+
   async setTenantSecret(tenantId: string, name: string, value: string | null): Promise<void> {
     return (await this.getProvider()).setTenantSecret(tenantId, name, value);
   }

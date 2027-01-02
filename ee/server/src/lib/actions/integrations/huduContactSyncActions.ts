@@ -58,6 +58,7 @@ import { syncHuduClientContactsCore } from '../../integrations/hudu/contactSyncC
 import type { HuduContactSyncResult } from '../../integrations/hudu/contactSyncCore';
 import { runHuduTenantSync } from '../../integrations/hudu/tenantSync';
 import type { HuduTenantSyncSummary } from '../../integrations/hudu/tenantSync';
+import { writeHuduConnectionSettings } from '../../integrations/hudu/secrets';
 import { huduActionErrorMessage } from './huduActionErrors';
 
 export type HuduContactSyncActionResult<T> =
@@ -185,14 +186,17 @@ export const setHuduContactSync = withHuduSettingsAccess(
   async (
     _user,
     { tenant },
-    input: Partial<HuduContactSyncSettings>
+    input: Partial<HuduContactSyncSettings>,
+    instanceId: string,
   ): Promise<HuduContactSyncActionResult<{ settings: HuduContactSyncSettings }>> => {
     try {
       if (!input || typeof input !== 'object' || Array.isArray(input)) {
         return { success: false, error: 'Contact sync settings are required.' };
       }
       const { knex } = await createTenantKnex(tenant);
-      const settings = await setHuduContactSyncSettings(knex, tenant, input);
+      const settings = await writeHuduConnectionSettings(knex, tenant, instanceId, (connection) =>
+        setHuduContactSyncSettings(connection, tenant, input)
+      );
       logger.info('[HuduContactSyncActions] contact sync saved', {
         tenant,
         enabled: settings.enabled,

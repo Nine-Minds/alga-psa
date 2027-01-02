@@ -13,6 +13,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const INSTANCE_ID = '2026-06-09T00:00:00.000Z';
 const TENANT = 'tenant-hudu-1';
 
 const internalUser = { user_id: 'user-1', tenant: TENANT, user_type: 'internal' };
@@ -52,7 +53,13 @@ vi.mock('server/src/lib/db', () => ({
   createTenantKnex: createTenantKnexMock,
 }));
 
-vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', () => ({
+vi.mock('@ee/lib/integrations/credentialPersistence', async (importOriginal) => ({
+  ...(await importOriginal() as typeof import('@ee/lib/integrations/credentialPersistence')),
+  withCredentialLock: async (knex: unknown, _tenant: string, operation: (trx: unknown) => Promise<unknown>) => operation(knex),
+}));
+
+vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', async (importOriginal) => ({
+  ...(await importOriginal() as typeof import('@ee/lib/integrations/hudu/huduIntegrationRepository')),
   getHuduIntegration: getHuduIntegrationMock,
   upsertHuduIntegration: upsertHuduIntegrationMock,
 }));
@@ -108,7 +115,7 @@ beforeEach(() => {
 
   createTenantKnexMock.mockResolvedValue({ knex: knexCallableMock, tenant: TENANT });
 
-  getHuduIntegrationMock.mockResolvedValue(null);
+  getHuduIntegrationMock.mockResolvedValue({ is_active: true, connected_at: INSTANCE_ID, settings: {} });
   upsertHuduIntegrationMock.mockResolvedValue({});
 
   listAssetTypesMock.mockResolvedValue(REGISTRY_FIXTURE);
@@ -299,13 +306,14 @@ describe("T257: 'excluded' assignment (F256)", () => {
   it("set/get round-trips 'excluded' through the actions and surfaces it as configuredType", async () => {
     const { setHuduAssetLayoutMap, getHuduAssetLayoutMap } = await importActions();
 
-    const saved = await setHuduAssetLayoutMap({ '7': 'excluded', '9': 'printer' });
+    const saved = await setHuduAssetLayoutMap({ '7': 'excluded', '9': 'printer' }, INSTANCE_ID);
     expect(saved).toEqual({ success: true, data: { map: { '7': 'excluded', '9': 'printer' } } });
     expect(upsertHuduIntegrationMock).toHaveBeenCalledWith(knexCallableMock, TENANT, {
       settings: { asset_layout_type_map: { '7': 'excluded', '9': 'printer' } },
     });
 
     getHuduIntegrationMock.mockResolvedValue({
+      is_active: true, connected_at: INSTANCE_ID,
       tenant: TENANT,
       settings: { asset_layout_type_map: { '7': 'excluded' } },
     });
@@ -326,6 +334,7 @@ describe("T257: 'excluded' assignment (F256)", () => {
 describe('F205: getHuduAssetLayoutMap', () => {
   it('joins live layouts with the stored map and heuristic suggestions', async () => {
     getHuduIntegrationMock.mockResolvedValue({
+      is_active: true, connected_at: INSTANCE_ID,
       tenant: TENANT,
       settings: { asset_layout_type_map: { '9': 'printer' } },
     });
@@ -389,6 +398,7 @@ describe('F205: getHuduAssetLayoutMap', () => {
 describe('T205/F205: setHuduAssetLayoutMap persists without clobbering sibling settings', () => {
   it('merges the map into existing settings keys', async () => {
     getHuduIntegrationMock.mockResolvedValue({
+      is_active: true, connected_at: INSTANCE_ID,
       tenant: TENANT,
       settings: {
         password_access: true,
@@ -397,7 +407,7 @@ describe('T205/F205: setHuduAssetLayoutMap persists without clobbering sibling s
     });
     const { setHuduAssetLayoutMap } = await importActions();
 
-    const result = await setHuduAssetLayoutMap({ '7': 'workstation', '9': 'server' });
+    const result = await setHuduAssetLayoutMap({ '7': 'workstation', '9': 'server' }, INSTANCE_ID);
 
     expect(result).toEqual({ success: true, data: { map: { '7': 'workstation', '9': 'server' } } });
     expect(upsertHuduIntegrationMock).toHaveBeenCalledWith(knexCallableMock, TENANT, {
@@ -415,12 +425,13 @@ describe('T205/F205: setHuduAssetLayoutMap persists without clobbering sibling s
     // paginated — anything past the 25th) must not lose its assignment: that
     // turns an excluded or contact-designated layout back into an imported one.
     getHuduIntegrationMock.mockResolvedValue({
+      is_active: true, connected_at: INSTANCE_ID,
       tenant: TENANT,
       settings: { asset_layout_type_map: { '7': 'workstation', '31': '__contacts__', '33': 'excluded' } },
     });
     const { setHuduAssetLayoutMap } = await importActions();
 
-    const result = await setHuduAssetLayoutMap({ '7': 'server', '9': 'printer' });
+    const result = await setHuduAssetLayoutMap({ '7': 'server', '9': 'printer' }, INSTANCE_ID);
 
     expect(result).toEqual({
       success: true,
@@ -436,7 +447,7 @@ describe('T205/F205: setHuduAssetLayoutMap persists without clobbering sibling s
   it("T318: persists slug-shaped custom assignments and coerces junk to 'unknown'", async () => {
     const { setHuduAssetLayoutMap } = await importActions();
 
-    const result = await setHuduAssetLayoutMap({ '7': 'Main Frame!', '9': 'firewall_rules' } as never);
+    const result = await setHuduAssetLayoutMap({ '7': 'Main Frame!', '9': 'firewall_rules' } as never, INSTANCE_ID);
 
     expect(result).toEqual({
       success: true,
@@ -450,11 +461,11 @@ describe('T205/F205: setHuduAssetLayoutMap persists without clobbering sibling s
   it('rejects non-object input with a failure envelope (no write)', async () => {
     const { setHuduAssetLayoutMap } = await importActions();
 
-    expect(await setHuduAssetLayoutMap(null as never)).toEqual({
+    expect(await setHuduAssetLayoutMap(null as never, INSTANCE_ID)).toEqual({
       success: false,
       error: 'A layout map object is required.',
     });
-    expect(await setHuduAssetLayoutMap(['workstation'] as never)).toEqual({
+    expect(await setHuduAssetLayoutMap(['workstation'] as never, INSTANCE_ID)).toEqual({
       success: false,
       error: 'A layout map object is required.',
     });
@@ -469,7 +480,7 @@ describe('T206: setHuduAssetLayoutMap guard', () => {
     );
     const { setHuduAssetLayoutMap } = await importActions();
 
-    await expect(setHuduAssetLayoutMap({ '7': 'workstation' })).rejects.toThrow(
+    await expect(setHuduAssetLayoutMap({ '7': 'workstation' }, INSTANCE_ID)).rejects.toThrow(
       /insufficient permissions \(update\)/
     );
     expect(hasPermissionMock).toHaveBeenCalledWith(internalUser, 'system_settings', 'update');
@@ -512,7 +523,7 @@ describe('T319: createAssetTypeFromHuduLayout', () => {
     getAssetLayoutMock.mockResolvedValue({ id: 7, name: 'Firewall Devices', fields: LAYOUT_FIELDS });
     const { createAssetTypeFromHuduLayout } = await importActions();
 
-    const result = await createAssetTypeFromHuduLayout({ layoutId: 7 });
+    const result = await createAssetTypeFromHuduLayout({ instanceId: INSTANCE_ID, layoutId: 7 });
 
     expect(getAssetLayoutMock).toHaveBeenCalledWith(7);
     expect(createAssetTypeMock).toHaveBeenCalledWith(knexCallableMock, TENANT, {
@@ -532,13 +543,14 @@ describe('T319: createAssetTypeFromHuduLayout', () => {
 
   it('persists the layoutId→new-slug assignment without clobbering sibling settings or other layouts', async () => {
     getHuduIntegrationMock.mockResolvedValue({
+      is_active: true, connected_at: INSTANCE_ID,
       tenant: TENANT,
       settings: { password_access: true, asset_layout_type_map: { '9': 'printer', '11': 'excluded' } },
     });
     getAssetLayoutMock.mockResolvedValue({ id: 7, name: 'Firewall Devices', fields: LAYOUT_FIELDS });
     const { createAssetTypeFromHuduLayout } = await importActions();
 
-    const result = await createAssetTypeFromHuduLayout({ layoutId: 7 });
+    const result = await createAssetTypeFromHuduLayout({ instanceId: INSTANCE_ID, layoutId: 7 });
 
     expect(upsertHuduIntegrationMock).toHaveBeenCalledWith(knexCallableMock, TENANT, {
       settings: {
@@ -560,7 +572,7 @@ describe('T319: createAssetTypeFromHuduLayout', () => {
     });
     const { createAssetTypeFromHuduLayout } = await importActions();
 
-    await createAssetTypeFromHuduLayout({ layoutId: 7 });
+    await createAssetTypeFromHuduLayout({ instanceId: INSTANCE_ID, layoutId: 7 });
 
     expect(createAssetTypeMock).toHaveBeenCalledWith(knexCallableMock, TENANT, {
       name: 'Choice Things',
@@ -581,7 +593,7 @@ describe('T319: createAssetTypeFromHuduLayout', () => {
     });
     const { createAssetTypeFromHuduLayout } = await importActions();
 
-    await createAssetTypeFromHuduLayout({ layoutId: 7 });
+    await createAssetTypeFromHuduLayout({ instanceId: INSTANCE_ID, layoutId: 7 });
 
     expect(createAssetTypeMock).toHaveBeenCalledWith(knexCallableMock, TENANT, {
       name: 'Dup Layout',
@@ -600,7 +612,7 @@ describe('T319: createAssetTypeFromHuduLayout', () => {
     });
     const { createAssetTypeFromHuduLayout } = await importActions();
 
-    const result = await createAssetTypeFromHuduLayout({ layoutId: 7 });
+    const result = await createAssetTypeFromHuduLayout({ instanceId: INSTANCE_ID, layoutId: 7 });
 
     expect(result).toEqual({
       success: false,
@@ -618,7 +630,7 @@ describe('T319: createAssetTypeFromHuduLayout', () => {
     });
     const { createAssetTypeFromHuduLayout } = await importActions();
 
-    const result = await createAssetTypeFromHuduLayout({ layoutId: 7 });
+    const result = await createAssetTypeFromHuduLayout({ instanceId: INSTANCE_ID, layoutId: 7 });
 
     expect(result).toMatchObject({ success: false, code: 'reserved_slug', slug: 'server' });
     expect(upsertHuduIntegrationMock).not.toHaveBeenCalled();
@@ -629,7 +641,7 @@ describe('T319: createAssetTypeFromHuduLayout', () => {
     getAssetLayoutMock.mockRejectedValue(new HuduRequestError({ kind: 'not_found', status: 404, message: 'Not found' }));
     const { createAssetTypeFromHuduLayout } = await importActions();
 
-    const result = await createAssetTypeFromHuduLayout({ layoutId: 999 });
+    const result = await createAssetTypeFromHuduLayout({ instanceId: INSTANCE_ID, layoutId: 999 });
 
     expect(result).toEqual({
       success: false,
@@ -656,7 +668,7 @@ describe('T319: createAssetTypeFromHuduLayout', () => {
     );
     const { createAssetTypeFromHuduLayout } = await importActions();
 
-    await expect(createAssetTypeFromHuduLayout({ layoutId: 7 })).rejects.toThrow(
+    await expect(createAssetTypeFromHuduLayout({ instanceId: INSTANCE_ID, layoutId: 7 })).rejects.toThrow(
       /insufficient permissions \(update\)/
     );
     expect(hasPermissionMock).toHaveBeenCalledWith(internalUser, 'system_settings', 'update');

@@ -196,6 +196,17 @@ describe('HuduSyncAutomationManager last-run report', () => {
     expect(await screen.findByText('No tenant-wide run yet.')).toBeTruthy();
   });
 
+  it('shows final URL guidance when the completed asset sync refused a redirect', async () => {
+    getStatusMock.mockResolvedValue({
+      success: true,
+      data: status({ lastSync: { ...assetRun, asset_redirect_blocked: true } }),
+    });
+
+    render(<HuduSyncAutomationManager />);
+
+    expect(await screen.findByText('The endpoint redirected the request. Configure the final endpoint URL.')).toBeTruthy();
+  });
+
   it('the finish toast reports every phase the run covered', async () => {
     getStatusMock.mockResolvedValue({ success: true, data: status({}) });
     syncAllMock.mockResolvedValue({

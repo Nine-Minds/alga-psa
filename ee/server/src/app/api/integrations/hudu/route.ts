@@ -1,5 +1,7 @@
 import { createTenantKnex } from 'server/src/lib/db';
 import { getHuduIntegration } from '../../../../lib/integrations/hudu/huduIntegrationRepository';
+import { HuduCredentialsError, resolveHuduCredentials } from '../../../../lib/integrations/hudu/secrets';
+import { NextResponse } from 'next/server';
 import { dynamic, ok, runtime } from './_responses';
 import { requireHuduUiFlagEnabled } from './_guards';
 
@@ -29,6 +31,13 @@ export async function GET(): Promise<Response> {
       lastSyncedAt: null,
       passwordAccess: false,
     });
+  }
+
+  try {
+    await resolveHuduCredentials(flagGate.tenantId, knex, row);
+  } catch (error) {
+    if (!(error instanceof HuduCredentialsError)) throw error;
+    return NextResponse.json({ success: false, error: error.message }, { status: 409 });
   }
 
   const toIso = (value: Date | string | null): string | null =>

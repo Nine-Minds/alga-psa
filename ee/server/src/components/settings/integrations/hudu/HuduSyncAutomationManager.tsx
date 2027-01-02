@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState, useTransition } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -34,6 +34,12 @@ function isSyncFailure(
 export default function HuduSyncAutomationManager() {
   const { t } = useTranslation('msp/integrations');
   const { toast } = useToast();
+
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const [status, setStatus] = useState<HuduConnectionStatusData | null>(null);
   const [isImporting, startImport] = useTransition();
@@ -121,6 +127,7 @@ export default function HuduSyncAutomationManager() {
   const handleImportAll = () => {
     startImport(async () => {
       const result = await importAllHuduClients();
+      if (!mounted.current) return;
       if (isSyncFailure(result)) {
         toast({
           title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync error' }),
@@ -140,6 +147,7 @@ export default function HuduSyncAutomationManager() {
   const handleSyncAll = () => {
     startSync(async () => {
       const result = await syncAllHuduClients();
+      if (!mounted.current) return;
       if (isSyncFailure(result)) {
         toast({
           title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync error' }),
@@ -159,6 +167,7 @@ export default function HuduSyncAutomationManager() {
   const handleToggleAutoSync = (enabled: boolean) => {
     startToggle(async () => {
       const result = await setHuduAutoSync({ enabled });
+      if (!mounted.current) return;
       if (!result.success) {
         toast({
           title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync error' }),
@@ -234,6 +243,7 @@ export default function HuduSyncAutomationManager() {
 
   const phaseLines = lastPhaseText();
   const assetLine = lastRunText(Boolean(phaseLines));
+  const showRedirectGuidance = status?.syncStatus === 'completed' && status.lastSync?.asset_redirect_blocked;
 
   return (
     <SettingsSection
@@ -252,6 +262,16 @@ export default function HuduSyncAutomationManager() {
       {status?.syncStatus === 'error' && status.syncError && (
         <Alert id="hudu-sync-error" variant="destructive">
           <AlertDescription>{status.syncError}</AlertDescription>
+        </Alert>
+      )}
+
+      {showRedirectGuidance && (
+        <Alert id="hudu-sync-redirect-blocked" variant="destructive">
+          <AlertDescription>
+            {t('integrations.hudu.settings.sync.redirectBlocked', {
+              defaultValue: 'The endpoint redirected the request. Configure the final endpoint URL.',
+            })}
+          </AlertDescription>
         </Alert>
       )}
 

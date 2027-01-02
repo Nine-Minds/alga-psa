@@ -1,0 +1,195 @@
+[
+  {
+    "id": "T001",
+    "description": "Unit: with a stored key and a saved local controller, saveUniFiConfiguration / updateUniFiCredential / replaceUniFiCredentialKey / testUniFiConnection given a blank key plus a different URL or mode are rejected and a recording fetch sees zero requests and the stored secret is never handed to a client for the new destination; fails if the binding gate is bypassed",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F016"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "Unit: a secret provider that fails (or throws) on the second write during replaceCredentialKey leaves the previously committed key+URL intact; a reader never returns a new key with the old URL, and fleet child construction after the failure sends only the old key to the old URL; fails with the two-write implementation",
+    "implemented": true,
+    "featureIds": [
+      "F002",
+      "F012"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB-backed integration (real migrated schema, tenantDb rows, in-memory secret provider): add / replace / update a local credential end to end stores one envelope; legacy split per-credential secrets and the unnamed legacy secrets lazily migrate on first read; an envelope whose mode disagrees with the unifi_credentials row is rejected; tenant isolation holds across two tenants; the optional CA/pin round-trips through the stored envelope (add -> read returns the same CA/pin, replace/update with a changed CA/pin requires a new key) and the credentials list/panel data surfaces the configured CA/pin indicator",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F002",
+      "F008",
+      "F012"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Unit: normalizeLocalBaseUrl rejects http://, credentials-in-URL, loopback, 0.0.0.0, link-local/metadata, IPv6 loopback and IPv4-mapped forms, and hostnames resolving to those; accepts https RFC1918 LAN origins; an injected test transport may still use http",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F007"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Unit: UniFiApiClient fetch is called with redirect manual; a 302 to another origin yields an error, the Location is never requested and X-API-KEY is never sent to it",
+    "implemented": true,
+    "featureIds": [
+      "F007"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "Unit: a response with oversized Content-Length is rejected before any body read; a chunked body that exceeds the cap aborts the stream and cancels it; an oversized non-ok body is truncated safely; heap-bound proven with a generator that would otherwise produce far more than the cap",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F010"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "Unit: list methods reject a page longer than the requested limit and stop at the aggregate record cap with an error (no silent truncation); testConnection rejects a non-conforming parsed shape",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F011"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "Unit (shared egress policy): public-only mode rejects RFC1918, CGNAT, loopback, link-local, multicast, reserved, IPv6 ULA/link-local and IPv4-mapped private forms; LAN mode allows RFC1918 but still rejects loopback/link-local/metadata; a hostname whose DNS answer set contains any denied address is refused; a rebinding resolver that answers public first then private is refused at connect time",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F005",
+      "F007"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Unit (stub adapter): HuduClient with a stub adapter that answers /companies with a 302 to each of http://127.0.0.1, http://169.254.169.254, http://10.0.0.5 and http://192.168.1.10 raises the mandated 'redirect-blocked' error (message says the endpoint redirected, names no Location) and no second request is issued to the redirect target; complemented by T015 which exercises the real http adapter",
+    "implemented": true,
+    "featureIds": [
+      "F005"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "Unit: Hudu validateConnection fails for a 200 body that is not companies-shaped and for a body over the size cap; the HUDU_ALLOW_INSECURE_URL flag still refuses redirects and oversized bodies",
+    "implemented": true,
+    "featureIds": [
+      "F013",
+      "F015"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Unit: an HTTPS local credential with a configured CA or public-key pin connects only when the presented certificate matches; a mismatching certificate is rejected; changing the CA/pin without a new key is rejected by destination binding",
+    "implemented": true,
+    "featureIds": [
+      "F008"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Unit: a credential already stored with an http:// controller URL is marked unavailable with the reconnect-over-HTTPS message, no request is made, and the stored URL is not rewritten",
+    "implemented": true,
+    "featureIds": [
+      "F009"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Unit: Hudu connect with a secret provider failing between writes never yields a reader result pairing the new key with the old base URL",
+    "implemented": true,
+    "featureIds": [
+      "F014"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Unit (Hudu client itself, real axios instance with its production httpsAgent/guarded lookup, no stub adapter, injectable resolver): a public-looking hostname that resolves to a private (RFC1918), loopback or metadata address, or that answers a public address first and a private one on the next lookup, is refused by HuduClient at connect time and no request is sent to the resolved address; fails if the guarded lookup/agent is left out of HuduClient's axios.create",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F006"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Integration (real axios http adapter, no stub adapter): HuduClient pointed at a local HTTP test server (HUDU_ALLOW_INSECURE_URL dev flag and injected test resolver so the loopback test server is reachable as the 'public' origin) whose /companies answers 301/302/307/308 with Location set to a second local listener standing in for loopback, 169.254.169.254-style metadata and RFC1918 targets; HuduClient raises the 'redirect-blocked' error and the second listener records zero connections; fails if maxRedirects: 0 is dropped from HuduClient's axios.create (proves real redirect following is off, with and without the insecure flag)",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F015"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Unit (UniFi client with the real transport, no stub fetchImpl, injectable resolver): a UniFiApiClient in local mode for a hostname that resolves to loopback, 0.0.0.0, link-local or the metadata address, or that answers a public/LAN address at validation time and a loopback/metadata address on the connect-time lookup (rebinding), is refused at connect time and no request (and no X-API-KEY) reaches the resolved address; a hostname resolving to RFC1918 is allowed; fails if the guarded dispatcher/lookup is not wired into the UniFi transport",
+    "implemented": true,
+    "featureIds": [
+      "F007",
+      "F006"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "Unit: UNIFI_SITE_MANAGER_BASE_URL is read only from deployment configuration; tenant-supplied input (credential add/replace/update/test action payloads, stored envelope/legacy secrets and any base-URL-like field in them) cannot set or override the Site Manager base URL, a tenant-supplied value in a site-manager credential is ignored or rejected, and the key is only ever sent to the deployment-configured origin",
+    "implemented": true,
+    "featureIds": [
+      "F007"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Unit (shared egress redirect policy): by default a 3xx on a credentialed call is rejected; with redirects opted in, the policy re-runs the address/scheme policy on every hop (public->loopback, public->metadata, public->RFC1918 in public-only mode, https->http downgrade are each refused before the next request is made), enforces a hop limit, and credential headers (X-API-KEY, Authorization, cookie and any configured credential header) are stripped on cross-origin hops while being kept on same-origin hops; verified against a local multi-origin test server",
+    "implemented": true,
+    "featureIds": [
+      "F006"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "Unit: UniFi envelope migration safety: when the single envelope write fails during lazy migration of legacy split secrets, the legacy names remain intact and readable and no partial envelope is visible; legacy names are deleted only after the envelope write succeeds (call-order assertion, and a failing delete leaves a valid envelope plus harmless leftovers); a half-migrated or mismatched split pair (key from one generation, URL from another, or key present with URL missing) is not trusted for sending a new key: the reader treats it as unavailable/needing reconnect and the fleet/client sends no request with it",
+    "implemented": true,
+    "featureIds": [
+      "F012"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "Unit: Hudu resolveHuduCredentials reads the new envelope when present; with only legacy hudu_api_key/hudu_base_url secrets it still resolves them and lazily migrates to the envelope (envelope written first, legacy names removed only after success, a failed envelope write leaves the legacy pair intact); a mismatched/half legacy pair is not trusted; and the environment-variable fallback still works when no tenant secrets exist",
+    "implemented": true,
+    "featureIds": [
+      "F014"
+    ]
+  },
+  {
+    "id": "T021",
+    "description": "Unit: UniFi CA/pin end to end through the credential service and UI contract: the optional CA/pin supplied on add/replace/update is validated (format, size), stored in the envelope, returned by the credential list/panel view model so UniFiCredentialsPanel can show it (without exposing the API key), and handed to the transport; changing or clearing it without a fresh key returns DESTINATION_CHANGE_NEEDS_KEY",
+    "implemented": true,
+    "featureIds": [
+      "F008"
+    ]
+  },
+  {
+    "id": "T022",
+    "description": "Unit (binding gate has no bypass, all construction paths): (1) a source-level guard that enumerates every `new UniFiApiClient(` in ee/server/src/lib (credentialService verifyKey, fleetClient default createChild) and fails if a new construction site appears that is not routed through decideDestination or the committed-envelope reader; (2) fleetClient getChild/createChild with a recording fetch and a stored credential whose row, envelope or legacy-split secrets disagree on mode/origin/CA-pin, or are half-migrated, builds no client and sends no request; with a consistent credential the client is built with exactly the committed key, origin and CA/pin and requests go only to that origin; (3) the same fleet-built client exercised through the sync path and the alert-polling path (not only a direct call) never receives a request-supplied or changed destination: after a destination change committed without a fresh key is attempted and rejected, sync and alert polling still use only the old key with the old origin, and a recording fetch sees zero requests to the attempted new destination; fails if any path pairs the stored key with a changed destination",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F016",
+      "F009",
+      "F012"
+    ]
+  }
+]

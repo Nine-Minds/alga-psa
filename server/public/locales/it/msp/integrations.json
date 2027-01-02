@@ -2138,6 +2138,7 @@
           "sync": "Impossibile sincronizzare da Hudu.",
           "rateLimited": "Limite di richieste Hudu raggiunto. Riprova più tardi.",
           "unmapped": "Questo cliente non è mappato a un'azienda Hudu.",
+          "connectionChanged": "La connessione a Hudu è cambiata. Ricarica la connessione e riprova.",
           "assetAlreadyMapped": "Questo asset è già mappato a un altro asset Hudu. Rimuovi prima la mappatura esistente.",
           "huduAssetAlreadyMapped": "Questo asset Hudu è già mappato a un asset. Rimuovi prima la mappatura esistente.",
           "mappingConflict": "Questa mappatura è in conflitto con una esistente. Aggiorna e riprova.",
@@ -2316,7 +2317,7 @@
           "testPassedWithPasswords": "Verifica della connessione Hudu riuscita. L'accesso alle password è abilitato per questa chiave.",
           "testPassedNoPasswords": "Verifica della connessione Hudu riuscita. L'accesso alle password non è abilitato per questa chiave.",
           "disconnected": "Connessione Hudu disconnessa.",
-          "connectedNewInstance": "Connesso a Hudu. Questa è un'istanza Hudu diversa, quindi la mappa dei layout degli asset, l'elenco clienti nella cache, i layout dei contatti selezionati e il report dell'ultima esecuzione sono stati cancellati: facevano riferimento a record dell'istanza precedente. Direzioni di sincronizzazione, criteri e mappa dei campi di contatto sono stati mantenuti."
+          "connectedNewInstance": "Connesso a Hudu. Questa è un'istanza Hudu diversa, quindi le associazioni salvate, la mappa dei layout degli asset, l'elenco clienti nella cache, i layout dei contatti selezionati e il report dell'ultima esecuzione sono stati cancellati: facevano riferimento a record dell'istanza precedente. Direzioni di sincronizzazione, criteri e mappa dei campi di contatto sono stati mantenuti."
         },
         "errors": {
           "loadStatus": "Impossibile caricare lo stato della connessione Hudu.",
@@ -2338,6 +2339,7 @@
           "summaryAssets": "Asset: {{created}} creati · {{updated}} aggiornati · {{skipped}} ignorati · {{failed}} non riusciti",
           "toastErrorTitle": "Errore di sincronizzazione Hudu",
           "importDoneTitle": "Importazione Hudu completata",
+          "redirectBlocked": "L’endpoint ha reindirizzato la richiesta. Inserisci l’URL finale dell’endpoint.",
           "syncDoneTitle": "Sincronizzazione Hudu completata",
           "importing": "Importazione…",
           "selectedClient": "il cliente selezionato",
@@ -4097,7 +4099,9 @@
           "modeSiteManager": "Site Manager (nel cloud)",
           "modeLocal": "Controller locale",
           "localBaseUrl": "URL del controller",
-          "localBaseUrlPlaceholder": "https://unifi.example.com"
+          "localBaseUrlPlaceholder": "https://unifi.example.com",
+          "controllerCa": "Certificato del controller (facoltativo)",
+          "controllerCaHelp": "Incolla un certificato PEM di un’autorità di certificazione privata o di un controller con certificato autofirmato. Per modificarlo o rimuoverlo serve una nuova chiave API."
         },
         "mappings": {
           "site": "Sito UniFi",
@@ -4140,7 +4144,8 @@
             "actions": "Azioni"
           },
           "statusActive": "Attiva",
-          "statusReconnect": "Chiave rifiutata",
+          "statusReconnect": "Riconnessione necessaria",
+          "certificateConfigured": "Certificato personalizzato configurato",
           "statusDisabled": "Disattivata",
           "noConsoles": "Ancora nessuna",
           "unreachableTitle": "Alcune console sono visibili, ma nessuna delle tue chiavi può accedervi.",

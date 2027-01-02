@@ -15,11 +15,12 @@ import logger from '@alga-psa/core/logger';
 import { tenantDb } from '@alga-psa/db';
 import { UniFiApiClient, UniFiApiError, type UniFiConnectionMode } from '../unifiApiClient';
 import { parseUniFiScopeKey } from '../scopeKey';
-import { decideDestination, type BoundDestination } from './destinationBinding';
+import { decideDestination, DESTINATION_CHANGE_NEEDS_KEY, type BoundDestination } from './destinationBinding';
 import {
   deleteCredentialRow,
   deleteCredentialSecrets,
   insertCredential,
+  LEGACY_CREDENTIAL_ID,
   listCredentialRecords,
   listRouteRecords,
   markRoutesStale,
@@ -28,6 +29,7 @@ import {
   updateCredentialRow,
   writeCredentialSecrets,
 } from './credentialStore';
+import { withCredentialLock } from '../../credentialPersistence';
 import type { UniFiCredentialRecord, UniFiCredentialStatus } from './types';
 
 const MAX_LABEL_LENGTH = 80;
@@ -48,6 +50,7 @@ export interface UniFiCredentialView {
   consoles: string[];
   lastError: string | null;
   lastCheckedAt: string | null;
+  controllerCa?: string | null;
 }
 
 export interface UniFiCredentialListView {
@@ -82,25 +85,69 @@ async function requireCredential(
   return { credential, all };
 }
 
-async function storedDestination(knex: Knex, tenant: string, credential: UniFiCredentialRecord): Promise<BoundDestination | null> {
-  const secrets = await readCredentialSecrets(knex, tenant, credential);
-  if (!secrets?.apiKey) return null;
-  return { mode: credential.mode, localBaseUrl: credential.mode === 'local' ? secrets.localBaseUrl : null };
+async function storedDestination(
+  knex: Knex, tenant: string, credential: UniFiCredentialRecord, replacementKey?: string
+): Promise<BoundDestination | null> {
+  try {
+    const secrets = await readCredentialSecrets(knex, tenant, credential);
+    if (!secrets) return null;
+    const { mode, localBaseUrl, controllerCa, siteManagerBaseUrl } = secrets;
+    return { mode, localBaseUrl, controllerCa, siteManagerBaseUrl };
+  } catch (error) {
+    if (replacementKey?.trim() && error instanceof UniFiApiError && error.kind === 'credential_unavailable') return null;
+    throw error;
+  }
 }
 
 /** Live check of a key against the destination it was supplied for. Nothing is persisted. */
 export async function verifyKey(args: {
   apiKey: string;
   destination: BoundDestination;
-  clientFactory?: (opts: { apiKey: string; mode: UniFiConnectionMode; localBaseUrl?: string }) => { testConnection(): Promise<void> };
+  clientFactory?: (opts: { apiKey: string; mode: UniFiConnectionMode; localBaseUrl?: string; controllerCa?: string }) => { testConnection(): Promise<void> };
 }): Promise<void> {
   const make = args.clientFactory ?? ((opts) => new UniFiApiClient(opts));
   const client = make({
     apiKey: args.apiKey,
     mode: args.destination.mode,
     localBaseUrl: args.destination.localBaseUrl ?? undefined,
+    controllerCa: args.destination.controllerCa ?? undefined,
   });
   await client.testConnection();
+}
+
+export async function testCredentialCandidate(
+  knex: Knex,
+  tenant: string,
+  input: {
+    integrationId?: string;
+    credentialId?: string;
+    mode?: UniFiConnectionMode;
+    localBaseUrl?: string;
+    controllerCa?: string | null;
+    apiKey?: string;
+  }
+): Promise<void> {
+  const records = input.integrationId ? await listCredentialRecords(knex, tenant, input.integrationId) : [];
+  const credential = input.credentialId ? records.find((record) => record.credentialId === input.credentialId) : records[0];
+  if (input.credentialId && !credential) throw new UniFiCredentialError('That key was not found.');
+  const mode = input.mode ?? credential?.mode ?? 'site_manager';
+  if (credential && credential.mode !== mode) {
+    throw new UniFiCredentialError(input.apiKey?.trim()
+      ? 'A key cannot change its connection mode. Remove it and add a new key in the other mode.'
+      : DESTINATION_CHANGE_NEEDS_KEY);
+  }
+  let stored = null;
+  if (credential) {
+    try {
+      stored = await readCredentialSecrets(knex, tenant, credential);
+    } catch (error) {
+      if (!input.apiKey?.trim() || !(error instanceof UniFiApiError) || error.kind !== 'credential_unavailable') throw error;
+    }
+  }
+  const decision = decideDestination({ stored, request: { ...input, mode } });
+  if (decision.ok === false) throw new UniFiCredentialError(decision.error);
+  const apiKey = decision.keySource === 'new' ? input.apiKey!.trim() : stored!.apiKey;
+  await verifyKey({ apiKey, destination: decision.destination });
 }
 
 export async function addCredential(
@@ -112,6 +159,7 @@ export async function addCredential(
     mode: UniFiConnectionMode;
     apiKey?: string;
     localBaseUrl?: string;
+    controllerCa?: string | null;
     clientFactory?: Parameters<typeof verifyKey>[0]['clientFactory'];
   }
 ): Promise<UniFiCredentialRecord> {
@@ -121,30 +169,26 @@ export async function addCredential(
 
   const decision = decideDestination({
     stored: null,
-    request: { mode: input.mode, localBaseUrl: input.localBaseUrl, apiKey: input.apiKey },
+    request: { mode: input.mode, localBaseUrl: input.localBaseUrl, controllerCa: input.controllerCa, apiKey: input.apiKey },
   });
   if (decision.ok === false) throw new UniFiCredentialError(decision.error);
 
   const apiKey = input.apiKey!.trim();
   await verifyKey({ apiKey, destination: decision.destination, clientFactory: input.clientFactory });
 
-  const localHostId =
-    decision.destination.mode === 'local' ? nextLocalHostIdFor(existing) : null;
-  const credential = await insertCredential(knex, tenant, {
-    integrationId: input.integrationId,
-    label,
-    mode: decision.destination.mode,
-    localHostId,
-  });
-  try {
-    await writeCredentialSecrets(tenant, credential.credentialId, {
-      apiKey,
-      localBaseUrl: decision.destination.localBaseUrl,
+  const credential = await withCredentialLock(knex, tenant, async (trx) => {
+    const current = await listCredentialRecords(trx, tenant, input.integrationId);
+    assertLabelAvailable(current, label);
+    const localHostId = decision.destination.mode === 'local' ? nextLocalHostIdFor(current) : null;
+    const row = await insertCredential(trx, tenant, {
+      integrationId: input.integrationId,
+      label,
+      mode: decision.destination.mode,
+      localHostId,
     });
-  } catch (error) {
-    await deleteCredentialRow(knex, tenant, credential.credentialId);
-    throw error;
-  }
+    await writeCredentialSecrets(tenant, row, { apiKey, ...decision.destination });
+    return row;
+  });
 
   // A new key may reach consoles that were unreachable: let the next sync try them.
   await markRoutesStale(knex, tenant, input.integrationId, { state: 'unreachable' });
@@ -165,37 +209,48 @@ export async function replaceCredentialKey(
   input: {
     integrationId: string;
     credentialId: string;
+    mode?: UniFiConnectionMode;
     apiKey: string;
     localBaseUrl?: string;
+    controllerCa?: string | null;
     clientFactory?: Parameters<typeof verifyKey>[0]['clientFactory'];
   }
 ): Promise<UniFiCredentialRecord> {
   const { credential } = await requireCredential(knex, tenant, input.integrationId, input.credentialId);
-  const stored = await storedDestination(knex, tenant, credential);
+  if (input.mode && input.mode !== credential.mode) {
+    throw new UniFiCredentialError(input.apiKey?.trim()
+      ? 'A key cannot change its connection mode. Remove it and add a new key in the other mode.'
+      : DESTINATION_CHANGE_NEEDS_KEY);
+  }
+  const stored = await storedDestination(knex, tenant, credential, input.apiKey);
 
   const decision = decideDestination({
     stored,
-    request: { mode: credential.mode, localBaseUrl: input.localBaseUrl, apiKey: input.apiKey },
+    request: { mode: credential.mode, localBaseUrl: input.localBaseUrl, controllerCa: input.controllerCa, apiKey: input.apiKey },
   });
   if (decision.ok === false) throw new UniFiCredentialError(decision.error);
   if (decision.keySource !== 'new') throw new UniFiCredentialError('Enter the new API key.');
 
   const apiKey = input.apiKey.trim();
   await verifyKey({ apiKey, destination: decision.destination, clientFactory: input.clientFactory });
-  await writeCredentialSecrets(tenant, credential.credentialId, {
-    apiKey,
-    localBaseUrl: decision.destination.localBaseUrl,
-  });
-  await updateCredentialRow(knex, tenant, credential.credentialId, {
-    status: 'active',
-    lastError: null,
-    lastCheckedAt: new Date(),
-  });
+  await commitReplacement(knex, tenant, credential, apiKey, decision.destination);
   // Routes this key owned, and any console nobody reached, are re-probed.
   await markRoutesStale(knex, tenant, input.integrationId, { credentialId: credential.credentialId });
   await markRoutesStale(knex, tenant, input.integrationId, { state: 'unreachable' });
   logger.info('[UniFi] Credential key replaced', { credentialId: credential.credentialId, label: credential.label });
   return { ...credential, status: 'active', lastError: null };
+}
+
+async function commitReplacement(
+  knex: Knex, tenant: string, credential: UniFiCredentialRecord, apiKey: string, destination: BoundDestination
+): Promise<void> {
+  await withCredentialLock(knex, tenant, async (trx) => {
+    const current = await requireCredential(trx, tenant, credential.integrationId, credential.credentialId);
+    await writeCredentialSecrets(tenant, current.credential, { apiKey, ...destination });
+    await updateCredentialRow(trx, tenant, credential.credentialId, {
+      status: 'active', lastError: null, lastCheckedAt: new Date(),
+    });
+  });
 }
 
 /**
@@ -213,6 +268,7 @@ export async function updateCredential(
     label?: string;
     mode?: UniFiConnectionMode;
     localBaseUrl?: string;
+    controllerCa?: string | null;
     apiKey?: string;
     clientFactory?: Parameters<typeof verifyKey>[0]['clientFactory'];
   }
@@ -221,29 +277,26 @@ export async function updateCredential(
 
   if (input.mode && input.mode !== credential.mode) {
     throw new UniFiCredentialError(
-      'A key cannot change its connection mode. Remove it and add a new key in the other mode.'
+      input.apiKey?.trim() ? 'A key cannot change its connection mode. Remove it and add a new key in the other mode.' : DESTINATION_CHANGE_NEEDS_KEY
     );
   }
 
   const label = typeof input.label === 'string' ? normalizeLabel(input.label) : null;
   if (label) assertLabelAvailable(all, label, credential.credentialId);
 
-  const touchesDestination = credential.mode === 'local' && (input.localBaseUrl?.trim() || input.apiKey?.trim());
+  const touchesDestination = input.apiKey?.trim()
+    || (credential.mode === 'local' && (input.localBaseUrl !== undefined || input.controllerCa !== undefined));
   if (touchesDestination) {
-    const stored = await storedDestination(knex, tenant, credential);
+    const stored = await storedDestination(knex, tenant, credential, input.apiKey);
     const decision = decideDestination({
       stored,
-      request: { mode: credential.mode, localBaseUrl: input.localBaseUrl, apiKey: input.apiKey },
+      request: { mode: credential.mode, localBaseUrl: input.localBaseUrl, controllerCa: input.controllerCa, apiKey: input.apiKey },
     });
     if (decision.ok === false) throw new UniFiCredentialError(decision.error);
     if (decision.keySource === 'new') {
       const apiKey = input.apiKey!.trim();
       await verifyKey({ apiKey, destination: decision.destination, clientFactory: input.clientFactory });
-      await writeCredentialSecrets(tenant, credential.credentialId, {
-        apiKey,
-        localBaseUrl: decision.destination.localBaseUrl,
-      });
-      await updateCredentialRow(knex, tenant, credential.credentialId, { status: 'active', lastError: null });
+      await commitReplacement(knex, tenant, credential, apiKey, decision.destination);
       await markRoutesStale(knex, tenant, input.integrationId, { credentialId: credential.credentialId });
     }
   }
@@ -308,8 +361,12 @@ export async function removeCredential(
     return { removed: false, requiresConfirmation: true, affectedSites };
   }
 
-  await deleteCredentialRow(knex, tenant, credential.credentialId);
-  await deleteCredentialSecrets(tenant, credential.credentialId);
+  await withCredentialLock(knex, tenant, async (trx) => {
+    const current = await listCredentialRecords(trx, tenant, input.integrationId);
+    if (credential.adoptsLegacySecret || current.length === 1) await deleteCredentialSecrets(tenant, LEGACY_CREDENTIAL_ID);
+    await deleteCredentialSecrets(tenant, credential.credentialId);
+    await deleteCredentialRow(trx, tenant, credential.credentialId);
+  });
   // Consoles other keys may now own, and ones nobody reached, are re-probed.
   await markRoutesStale(knex, tenant, input.integrationId, { state: 'unreachable' });
   logger.info('[UniFi] Credential removed', {
@@ -330,17 +387,30 @@ export async function listCredentialViews(
     listRouteRecords(knex, tenant, integrationId),
   ]);
   return {
-    credentials: credentials.map((credential) => ({
-      credentialId: credential.credentialId,
-      label: credential.label,
-      mode: credential.mode,
-      status: credential.status,
-      consoles: routes
-        .filter((route) => route.state === 'routed' && route.credentialId === credential.credentialId)
-        .map((route) => route.consoleName ?? 'Unnamed console')
-        .sort((a, b) => a.localeCompare(b)),
-      lastError: credential.lastError,
-      lastCheckedAt: credential.lastCheckedAt ? credential.lastCheckedAt.toISOString() : null,
+    credentials: await Promise.all(credentials.map(async (credential) => {
+      let lastError = credential.lastError;
+      let status = credential.status;
+      let destination: BoundDestination | null = null;
+      try {
+        destination = await storedDestination(knex, tenant, credential);
+      } catch (error) {
+        if (!(error instanceof UniFiApiError)) throw error;
+        lastError = error.message;
+        if (status !== 'disabled') status = 'reconnect_required';
+      }
+      return {
+        credentialId: credential.credentialId,
+        label: credential.label,
+        mode: credential.mode,
+        status,
+        controllerCa: destination?.controllerCa,
+        consoles: routes
+          .filter((route) => route.state === 'routed' && route.credentialId === credential.credentialId)
+          .map((route) => route.consoleName ?? 'Unnamed console')
+          .sort((a, b) => a.localeCompare(b)),
+        lastError,
+        lastCheckedAt: credential.lastCheckedAt ? credential.lastCheckedAt.toISOString() : null,
+      };
     })),
     unreachableConsoles: routes
       .filter((route) => route.state === 'unreachable')

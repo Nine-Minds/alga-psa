@@ -17,17 +17,19 @@
  * Every error message is passed through `redact()` and the key is never logged.
  */
 
-import { getSecretProviderInstance } from '@alga-psa/core/secrets';
+import {
+  OutboundRedirectError, parseOutboundUrl, readBoundedFetchText, ResponseTooLargeError,
+  UnsafeUrlError, validateOutboundDns, withOutboundResponse, type LookupFn, type OutboundPolicy,
+} from '@alga-psa/core/net/safeFetch';
+import { normalizeControllerCa } from './credentials/controllerCa';
 
-export const UNIFI_API_KEY_SECRET = 'unifi_api_key';
-export const UNIFI_LOCAL_BASE_URL_SECRET = 'unifi_local_base_url';
 export const UNIFI_CLOUD_BASE_URL = 'https://api.ui.com';
 
 /**
  * Site Manager origin. `UNIFI_SITE_MANAGER_BASE_URL` points Site Manager mode at a
- * simulator for smoke tests (tools/smoke-sim/unifi-sim/unifi-site-manager-sim.mjs),
- * the same deployment-level override Huntress and Level offer. It is server
- * configuration only: no tenant input can change it.
+ * deployment-configured origin and permits HTTP. Private simulators also need
+ * UNIFI_SITE_MANAGER_ALLOW_UNSAFE_ADDRESSES=true in development or test.
+ * Tenant inputs cannot change either setting.
  */
 export function unifiSiteManagerBaseUrl(): string {
   const override = process.env.UNIFI_SITE_MANAGER_BASE_URL?.trim();
@@ -42,6 +44,7 @@ export type UniFiApiErrorKind =
   | 'console_forbidden'
   /** One credential of several is unusable (rejected or missing key); other keys keep working. */
   | 'credential_unavailable'
+  | 'redirect_blocked'
   | 'rate_limited'
   | 'http'
   | 'network'
@@ -113,6 +116,8 @@ export interface UniFiApiClientOptions {
   mode?: UniFiConnectionMode;
   /** Required in local mode; ignored in site_manager mode. */
   localBaseUrl?: string;
+  controllerCa?: string;
+  lookup?: LookupFn;
   fetchImpl?: typeof fetch;
   maxRetries?: number;
   /** Upper bound for a single Retry-After wait. */
@@ -127,6 +132,26 @@ const PAGE_LIMIT = 200;
 const SITE_MANAGER_PAGE_SIZE = '100';
 /** Hard stop so a misbehaving cursor can never spin forever; hitting it throws. */
 const MAX_PAGES = 500;
+const MAX_LIST_RECORDS = 10_000;
+// A page contains at most 200 records. Also bound the total wire data kept
+// through pagination, since a record can carry optional nested metadata.
+const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+const MAX_LIST_BYTES = 32 * 1024 * 1024;
+const MAX_ERROR_BYTES = 8 * 1024;
+export const UNIFI_HTTPS_REQUIRED = 'Reconnect over HTTPS. Enter the controller HTTPS URL and a new API key.';
+
+function assertListBounds(data: unknown[], pageSize: number, previousCount: number): void {
+  if (data.length > pageSize) {
+    throw new UniFiApiError('UniFi list exceeded the page or record limit; refusing to return a partial list.', 'invalid_response');
+  }
+  assertUniFiRecordLimit(previousCount + data.length);
+}
+
+export function assertUniFiRecordLimit(count: number): void {
+  if (count > MAX_LIST_RECORDS) {
+    throw new UniFiApiError('UniFi list exceeded the record limit; refusing to return a partial list.', 'invalid_response');
+  }
+}
 
 function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -147,38 +172,25 @@ function asRecord(value: unknown): Record<string, unknown> {
  * pointed at its own host; private LAN ranges stay allowed because that is what
  * a local controller is.
  */
-export function normalizeLocalBaseUrl(input: string): string {
-  let parsed: URL;
+export function normalizeLocalBaseUrl(input: string, allowHttp = false): string {
   try {
-    parsed = new URL(input.trim());
-  } catch {
-    throw new UniFiApiError('The controller URL is not a valid URL.', 'config');
+    return parseOutboundUrl(input.trim(), { allowLan: true, allowHttp }).origin;
+  } catch (error) {
+    if (!allowHttp && /^http:/i.test(input.trim())) {
+      throw new UniFiApiError(UNIFI_HTTPS_REQUIRED, 'credential_unavailable');
+    }
+    throw new UniFiApiError(error instanceof UnsafeUrlError ? error.message : 'The controller URL is invalid.', 'config');
   }
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new UniFiApiError('The controller URL must start with https:// or http://.', 'config');
-  }
-  if (parsed.username || parsed.password) {
-    throw new UniFiApiError('The controller URL must not contain credentials.', 'config');
-  }
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (
-    host === 'localhost' ||
-    host.endsWith('.localhost') ||
-    host === '::1' ||
-    /^127\./.test(host) ||
-    /^169\.254\./.test(host) ||
-    host === '0.0.0.0'
-  ) {
-    throw new UniFiApiError('The controller URL must point at the UniFi controller, not a loopback or link-local address.', 'config');
-  }
-  return parsed.origin;
 }
 
 export class UniFiApiClient {
   readonly mode: UniFiConnectionMode;
   private readonly apiKey: string;
   private readonly localBaseUrl: string | null;
-  private readonly fetchImpl: typeof fetch;
+  private readonly fetchImpl?: typeof fetch;
+  private readonly policy: OutboundPolicy;
+  private readonly siteManagerBaseUrl: string;
+  private readonly controllerCa?: string;
   private readonly maxRetries: number;
   private readonly maxRetryDelaySeconds: number;
   private readonly requestTimeoutMs: number;
@@ -191,25 +203,31 @@ export class UniFiApiClient {
     }
     this.apiKey = options.apiKey;
     this.mode = options.mode ?? 'site_manager';
+    this.siteManagerBaseUrl = unifiSiteManagerBaseUrl();
+    const deploymentOverride = this.mode === 'site_manager' && Boolean(process.env.UNIFI_SITE_MANAGER_BASE_URL?.trim());
+    const simulatorEnabled = (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test')
+      && process.env.UNIFI_SITE_MANAGER_ALLOW_UNSAFE_ADDRESSES === 'true';
+    this.policy = {
+      allowLan: this.mode === 'local',
+      allowHttp: deploymentOverride || Boolean(options.fetchImpl),
+      allowUnsafeAddresses: deploymentOverride && simulatorEnabled,
+      lookup: options.lookup,
+    };
     if (this.mode === 'local') {
       if (!options.localBaseUrl) {
         throw new UniFiApiError('A controller URL is required for local mode.', 'config');
       }
-      this.localBaseUrl = normalizeLocalBaseUrl(options.localBaseUrl);
+      this.localBaseUrl = normalizeLocalBaseUrl(options.localBaseUrl, Boolean(options.fetchImpl));
+      this.controllerCa = normalizeControllerCa(options.controllerCa) ?? undefined;
     } else {
       this.localBaseUrl = null;
     }
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.fetchImpl = options.fetchImpl;
     this.maxRetries = options.maxRetries ?? 3;
     this.maxRetryDelaySeconds = options.maxRetryDelaySeconds ?? 30;
     this.requestTimeoutMs = options.requestTimeoutMs ?? 30_000;
     this.sleep = options.sleepImpl ?? defaultSleep;
     this.onAuthFailure = options.onAuthFailure;
-  }
-
-  /** Strips the API key from any text that might be surfaced to a user or a log. */
-  private redact(text: string): string {
-    return this.apiKey ? text.split(this.apiKey).join('[redacted]') : text;
   }
 
   private retryDelaySeconds(header: string | null, attempt: number): number {
@@ -224,81 +242,74 @@ export class UniFiApiClient {
     return Math.min(2 ** attempt, this.maxRetryDelaySeconds);
   }
 
-  private async request(url: URL): Promise<unknown> {
-    let attempt = 0;
-    for (;;) {
-      let response: Response;
+  private async request(url: URL, budget?: { remaining: number }): Promise<unknown> {
+    for (let attempt = 0; ; attempt += 1) {
+      let retryDelay: number | undefined;
       try {
-        response = await this.fetchImpl(url.toString(), {
-          method: 'GET',
+        const result = await withOutboundResponse(url.href, {
+          ...this.policy,
+          ca: this.controllerCa,
+          fetchImpl: this.fetchImpl,
           headers: { 'X-API-KEY': this.apiKey, Accept: 'application/json' },
           signal: AbortSignal.timeout(this.requestTimeoutMs),
+        }, async (response) => {
+          if (response.status === 429) {
+            if (attempt < this.maxRetries) {
+              retryDelay = this.retryDelaySeconds(response.headers.get('retry-after'), attempt) * 1000;
+              return;
+            }
+            throw new UniFiApiError(
+              'UniFi rate limit reached and retries were exhausted. Wait a few minutes and try again, or reduce how often syncs run.',
+              'rate_limited', 429
+            );
+          }
+          if (response.status === 403 && url.pathname.startsWith('/v1/connector/')) {
+            throw new UniFiApiError(
+              'UniFi denied access to this console through the Cloud Connector. The console may be offline or not shared with this API key.',
+              'console_forbidden', 403
+            );
+          }
+          if (response.status === 401 || response.status === 403) {
+            try {
+              await this.onAuthFailure?.(response.status);
+            } catch {
+              // Marking the integration is best effort.
+            }
+            throw new UniFiApiError(
+              'UniFi rejected the API key. Create a new key and reconnect the integration.',
+              'auth', response.status
+            );
+          }
+          if (!response.ok) {
+            await readBoundedFetchText(response, MAX_ERROR_BYTES).catch(() => undefined);
+            throw new UniFiApiError(`UniFi request failed with status ${response.status}.`, 'http', response.status);
+          }
+          const text = await readBoundedFetchText(response, Math.min(MAX_RESPONSE_BYTES, budget?.remaining ?? MAX_RESPONSE_BYTES));
+          if (budget) budget.remaining -= Buffer.byteLength(text);
+          try {
+            return text ? JSON.parse(text) : {};
+          } catch {
+            throw new UniFiApiError('UniFi returned a non-JSON response body.', 'invalid_response', response.status);
+          }
         });
+        if (retryDelay === undefined) return result;
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        throw new UniFiApiError(`Unable to reach UniFi: ${this.redact(message)}`, 'network');
-      }
-
-      if (response.status === 429) {
-        if (attempt < this.maxRetries) {
-          attempt += 1;
-          await this.sleep(this.retryDelaySeconds(response.headers.get('retry-after'), attempt) * 1000);
-          continue;
+        if (error instanceof UniFiApiError) throw error;
+        if (error instanceof OutboundRedirectError) throw new UniFiApiError(error.message, 'redirect_blocked');
+        if (error instanceof ResponseTooLargeError) {
+          throw new UniFiApiError('UniFi response exceeded the size limit.', 'invalid_response');
         }
-        throw new UniFiApiError(
-          'UniFi rate limit reached and retries were exhausted. Wait a few minutes and try again, or reduce how often syncs run.',
-          'rate_limited',
-          429
-        );
+        if (error instanceof UnsafeUrlError) throw new UniFiApiError(error.message, 'config');
+        throw new UniFiApiError('Unable to reach UniFi. Check the endpoint and its HTTPS certificate.', 'network');
       }
-
-      // A 403 from one console's Connector proxy means that console is unreachable
-      // or not permitted for this key, not that the key is dead. It must not mark
-      // the whole integration reconnect-required (that would halt every client).
-      if (response.status === 403 && url.pathname.startsWith('/v1/connector/')) {
-        throw new UniFiApiError(
-          'UniFi denied access to this console through the Cloud Connector. The console may be offline or not shared with this API key.',
-          'console_forbidden',
-          403
-        );
-      }
-
-      if (response.status === 401 || response.status === 403) {
-        try {
-          await this.onAuthFailure?.(response.status);
-        } catch {
-          // Marking the integration is best effort; the caller still gets the error.
-        }
-        throw new UniFiApiError(
-          'UniFi rejected the API key. Create a new key and reconnect the integration.',
-          'auth',
-          response.status
-        );
-      }
-
-      if (!response.ok) {
-        const body = await response.text().catch(() => '');
-        throw new UniFiApiError(
-          `UniFi request failed with status ${response.status}: ${this.redact(body).slice(0, 300)}`,
-          'http',
-          response.status
-        );
-      }
-
-      const text = await response.text();
-      if (!text) return {};
-      try {
-        return JSON.parse(text);
-      } catch {
-        throw new UniFiApiError('UniFi returned a non-JSON response body.', 'invalid_response', response.status);
-      }
+      await this.sleep(retryDelay);
     }
   }
 
   // ── URL construction (endpoint assumptions) ──────────────────────────────
 
   private cloudUrl(path: string, params: Record<string, string | undefined> = {}): URL {
-    return this.withParams(new URL(`${unifiSiteManagerBaseUrl()}${path}`), params);
+    return this.withParams(new URL(`${this.siteManagerBaseUrl}${path}`), params);
   }
 
   private withParams(url: URL, params: Record<string, string | undefined>): URL {
@@ -315,7 +326,7 @@ export class UniFiApiClient {
     }
     return this.withParams(
       new URL(
-        `${unifiSiteManagerBaseUrl()}/v1/connector/consoles/${encodeURIComponent(hostId)}/proxy/network/integration/v1${path}`
+        `${this.siteManagerBaseUrl}/v1/connector/consoles/${encodeURIComponent(hostId)}/proxy/network/integration/v1${path}`
       ),
       params
     );
@@ -326,15 +337,17 @@ export class UniFiApiClient {
   /** Site Manager lists: `{ data: [], nextToken? }`. */
   private async listSiteManager(path: string, params: Record<string, string | undefined> = {}): Promise<Record<string, unknown>[]> {
     const items: Record<string, unknown>[] = [];
+    const budget = { remaining: MAX_LIST_BYTES };
     const seenTokens = new Set<string>();
     let nextToken: string | undefined;
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const body = asRecord(
-        await this.request(this.cloudUrl(path, { ...params, pageSize: SITE_MANAGER_PAGE_SIZE, nextToken }))
+        await this.request(this.cloudUrl(path, { ...params, pageSize: SITE_MANAGER_PAGE_SIZE, nextToken }), budget)
       );
       if (!Array.isArray(body.data)) {
         throw new UniFiApiError('UniFi returned an unexpected list response.', 'invalid_response');
       }
+      assertListBounds(body.data, Number(SITE_MANAGER_PAGE_SIZE), items.length);
       items.push(...body.data.map(asRecord));
       const token = asString(body.nextToken);
       if (!token) return items;
@@ -350,14 +363,16 @@ export class UniFiApiClient {
   /** Integration API lists: `{ offset, limit, count, totalCount, data: [] }`. */
   private async listIntegration(hostId: string, path: string): Promise<Record<string, unknown>[]> {
     const items: Record<string, unknown>[] = [];
+    const budget = { remaining: MAX_LIST_BYTES };
     let offset = 0;
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const body = asRecord(
-        await this.request(this.networkUrl(hostId, path, { offset: String(offset), limit: String(PAGE_LIMIT) }))
+        await this.request(this.networkUrl(hostId, path, { offset: String(offset), limit: String(PAGE_LIMIT) }), budget)
       );
       if (!Array.isArray(body.data)) {
         throw new UniFiApiError('UniFi returned an unexpected list response.', 'invalid_response');
       }
+      assertListBounds(body.data, PAGE_LIMIT, items.length);
       const data = body.data.map(asRecord);
       items.push(...data);
       offset += data.length;
@@ -381,11 +396,15 @@ export class UniFiApiClient {
   // ── Public API ───────────────────────────────────────────────────────────
 
   async testConnection(): Promise<void> {
-    if (this.mode === 'local') {
-      await this.request(this.networkUrl(UNIFI_LOCAL_HOST_ID, '/sites', { offset: '0', limit: '1' }));
-      return;
+    const url = this.mode === 'local'
+      ? this.networkUrl(UNIFI_LOCAL_HOST_ID, '/sites', { offset: '0', limit: '1' })
+      : this.cloudUrl('/v1/hosts', { pageSize: '1' });
+    if (!this.fetchImpl) await validateOutboundDns(parseOutboundUrl(url.href, this.policy), this.policy);
+    const { data } = asRecord(await this.request(url));
+    if (!Array.isArray(data) || data.some((item) => !asString(asRecord(item).id))) {
+      throw new UniFiApiError('UniFi returned an unexpected list response.', 'invalid_response');
     }
-    await this.request(this.cloudUrl('/v1/hosts', { pageSize: '1' }));
+    assertListBounds(data, 1, 0);
   }
 
   async listConsoles(): Promise<UniFiConsole[]> {
@@ -418,8 +437,9 @@ export class UniFiApiClient {
     const sites: UniFiSite[] = [];
     const failures: UniFiSiteListFailure[] = [];
     for (const console of consoles) {
+      let page: UniFiSite[];
       try {
-        sites.push(...(await this.listSitesForHost(console)));
+        page = await this.listSitesForHost(console);
       } catch (error) {
         if (error instanceof UniFiApiError && error.kind === 'auth') throw error;
         failures.push({
@@ -427,7 +447,10 @@ export class UniFiApiClient {
           hostName: console.name,
           message: error instanceof Error ? error.message : String(error),
         });
+        continue;
       }
+      assertUniFiRecordLimit(sites.length + page.length);
+      sites.push(...page);
     }
     return { sites, failures };
   }
@@ -493,20 +516,6 @@ export function parseDevice(row: Record<string, unknown>): UniFiDevice {
 export interface UniFiClientFactoryOptions {
   /** Override how a 401/403 is recorded; defaults to marking the integration reconnect-required. */
   onAuthFailure?: (status: number) => Promise<void> | void;
-}
-
-export interface UniFiStoredCredentials {
-  apiKey: string | null;
-  localBaseUrl: string | null;
-}
-
-export async function readUniFiCredentials(tenant: string): Promise<UniFiStoredCredentials> {
-  const secretProvider = await getSecretProviderInstance();
-  const [apiKey, localBaseUrl] = await Promise.all([
-    secretProvider.getTenantSecret(tenant, UNIFI_API_KEY_SECRET),
-    secretProvider.getTenantSecret(tenant, UNIFI_LOCAL_BASE_URL_SECRET),
-  ]);
-  return { apiKey: apiKey || null, localBaseUrl: localBaseUrl || null };
 }
 
 /**

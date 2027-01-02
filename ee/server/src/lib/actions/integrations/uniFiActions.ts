@@ -8,7 +8,6 @@ import {
   isAssetActionAllowed,
   isAssetClientActionAllowed,
 } from '@alga-psa/authorization/assetReadAuthorization';
-import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { tenantDb } from '@alga-psa/db';
 import { TIER_FEATURES } from '@alga-psa/types';
 import { createTenantKnex } from '@/lib/db';
@@ -28,13 +27,13 @@ import {
   removeCredential,
   replaceCredentialKey,
   updateCredential,
+  testCredentialCandidate,
   UniFiCredentialError,
 } from '../../integrations/unifi/credentials/credentialService';
 import {
   clearRoutes,
   deleteCredentialSecrets,
-  LEGACY_API_KEY_SECRET,
-  LEGACY_LOCAL_BASE_URL_SECRET,
+  LEGACY_CREDENTIAL_ID,
   listCredentialRecords,
 } from '../../integrations/unifi/credentials/credentialStore';
 import { reconcileUniFiAlertsNow } from '../../integrations/unifi/alerts/uniFiAlertReconcile';
@@ -45,6 +44,9 @@ import {
   startUniFiSyncWorkflow,
   unifiTransportOverride,
 } from '../../integrations/unifi/sync/transport';
+
+import { withCredentialLock } from '../../integrations/credentialPersistence';
+import { DESTINATION_CHANGE_NEEDS_KEY } from '../../integrations/unifi/credentials/destinationBinding';
 
 const PROVIDER = 'unifi' as const;
 const DEFAULT_OFFLINE_GRACE_MINUTES = 5;
@@ -64,6 +66,7 @@ function sanitizeError(error: unknown, fallback = 'Unable to complete the UniFi 
         return 'UniFi rate limit reached. Please try again later.';
       case 'config':
       case 'network':
+      case 'redirect_blocked':
         return error.message;
       case 'invalid_response':
         return 'UniFi returned an unexpected response. The API may have changed; try again later.';
@@ -207,7 +210,7 @@ export const getUniFiSettings = withAdvancedAssetsAccess(async (user, { tenant }
         reconnectRequired: lifecycle.status === 'reconnect_required',
         offlineGraceMinutes: Number.isFinite(grace) && grace >= 0 ? grace : DEFAULT_OFFLINE_GRACE_MINUTES,
       },
-      // Only labels, modes and statuses leave the server; no key and no controller URL.
+      // Public controller certificates can be edited. API keys stay server-side.
       credentials: {
         hasApiKey: credentialList.credentials.length > 0,
         items: credentialList.credentials,
@@ -255,7 +258,7 @@ async function convergePollingSchedulesBestEffort(): Promise<void> {
 export const saveUniFiConfiguration = withAdvancedAssetsAccess(async (
   user,
   { tenant },
-  input: { apiKey?: string; connectionMode?: UniFiConnectionMode; localBaseUrl?: string; label?: string }
+  input: { apiKey?: string; connectionMode?: UniFiConnectionMode; localBaseUrl?: string; controllerCa?: string | null; label?: string }
 ) => {
   const permitted = await hasPermission(user as any, 'system_settings', 'update');
   if (!permitted) return { success: false, error: 'Forbidden' };
@@ -280,6 +283,7 @@ export const saveUniFiConfiguration = withAdvancedAssetsAccess(async (
         mode,
         apiKey: input.apiKey,
         localBaseUrl: input.localBaseUrl,
+        controllerCa: input.controllerCa,
       });
     } else {
       // Single-key form against an existing integration edits the oldest credential.
@@ -287,7 +291,7 @@ export const saveUniFiConfiguration = withAdvancedAssetsAccess(async (
       const target = existing[0];
       if (mode !== target.mode) {
         throw new UniFiCredentialError(
-          'A key cannot change its connection mode. Remove it and add a new key in the other mode.'
+          input.apiKey?.trim() ? 'A key cannot change its connection mode. Remove it and add a new key in the other mode.' : DESTINATION_CHANGE_NEEDS_KEY
         );
       }
       if (input.apiKey?.trim()) {
@@ -296,12 +300,14 @@ export const saveUniFiConfiguration = withAdvancedAssetsAccess(async (
           credentialId: target.credentialId,
           apiKey: input.apiKey,
           localBaseUrl: input.localBaseUrl,
+          controllerCa: input.controllerCa,
         });
       } else {
         await updateCredential(knex, tenant, {
           integrationId,
           credentialId: target.credentialId,
           localBaseUrl: input.localBaseUrl,
+          controllerCa: input.controllerCa,
         });
       }
     }
@@ -336,7 +342,7 @@ async function requireIntegrationId(tenant: string): Promise<{ knex: any; integr
 export const addUniFiCredential = withAdvancedAssetsAccess(async (
   user,
   { tenant },
-  input: { label: string; apiKey: string; connectionMode?: UniFiConnectionMode; localBaseUrl?: string }
+  input: { label: string; apiKey: string; connectionMode?: UniFiConnectionMode; localBaseUrl?: string; controllerCa?: string | null }
 ) => {
   const permitted = await hasPermission(user as any, 'system_settings', 'update');
   if (!permitted) return { success: false, error: 'Forbidden' };
@@ -349,6 +355,7 @@ export const addUniFiCredential = withAdvancedAssetsAccess(async (
       mode: input.connectionMode === 'local' ? 'local' : input.connectionMode === 'site_manager' ? 'site_manager' : integrationMode,
       apiKey: input.apiKey,
       localBaseUrl: input.localBaseUrl,
+      controllerCa: input.controllerCa,
     });
     return { success: true, credentialId: credential.credentialId };
   } catch (error) {
@@ -359,14 +366,21 @@ export const addUniFiCredential = withAdvancedAssetsAccess(async (
 export const replaceUniFiCredentialKey = withAdvancedAssetsAccess(async (
   user,
   { tenant },
-  input: { credentialId: string; apiKey: string; localBaseUrl?: string }
+  input: { credentialId: string; apiKey: string; connectionMode?: UniFiConnectionMode; localBaseUrl?: string; controllerCa?: string | null }
 ) => {
   const permitted = await hasPermission(user as any, 'system_settings', 'update');
   if (!permitted) return { success: false, error: 'Forbidden' };
 
   try {
     const { knex, integrationId } = await requireIntegrationId(tenant);
-    await replaceCredentialKey(knex, tenant, { integrationId, ...input });
+    await replaceCredentialKey(knex, tenant, {
+      integrationId,
+      credentialId: input.credentialId,
+      apiKey: input.apiKey,
+      mode: input.connectionMode,
+      localBaseUrl: input.localBaseUrl,
+      controllerCa: input.controllerCa,
+    });
     // A replaced key revives a parked integration only through the normal connect path.
     const { integration } = await getUniFiIntegration(tenant);
     await upsertUniFiIntegrationRow({
@@ -386,7 +400,7 @@ export const replaceUniFiCredentialKey = withAdvancedAssetsAccess(async (
 export const updateUniFiCredential = withAdvancedAssetsAccess(async (
   user,
   { tenant },
-  input: { credentialId: string; label?: string; connectionMode?: UniFiConnectionMode; localBaseUrl?: string; apiKey?: string }
+  input: { credentialId: string; label?: string; connectionMode?: UniFiConnectionMode; localBaseUrl?: string; controllerCa?: string | null; apiKey?: string }
 ) => {
   const permitted = await hasPermission(user as any, 'system_settings', 'update');
   if (!permitted) return { success: false, error: 'Forbidden' };
@@ -399,6 +413,7 @@ export const updateUniFiCredential = withAdvancedAssetsAccess(async (
       label: input.label,
       mode: input.connectionMode,
       localBaseUrl: input.localBaseUrl,
+      controllerCa: input.controllerCa,
       apiKey: input.apiKey,
     });
     return { success: true };
@@ -418,7 +433,9 @@ export const removeUniFiCredential = withAdvancedAssetsAccess(async (
 
   try {
     const { knex, integrationId } = await requireIntegrationId(tenant);
-    const outcome = await removeCredential(knex, tenant, { integrationId, ...input });
+    const outcome = await removeCredential(knex, tenant, {
+      integrationId, credentialId: input.credentialId, confirm: input.confirm,
+    });
     return { success: true, ...outcome };
   } catch (error) {
     return { success: false, error: sanitizeError(error, 'Unable to remove the UniFi key.') };
@@ -426,13 +443,27 @@ export const removeUniFiCredential = withAdvancedAssetsAccess(async (
 });
 
 /** Manual re-check: forgets console routes and tests every key against its own destination. */
-export const testUniFiConnection = withAdvancedAssetsAccess(async (user, { tenant }) => {
+export const testUniFiConnection = withAdvancedAssetsAccess(async (
+  user, { tenant },
+  input?: { credentialId?: string; connectionMode?: UniFiConnectionMode; localBaseUrl?: string; controllerCa?: string | null; apiKey?: string }
+) => {
   const permitted = await hasPermission(user as any, 'system_settings', 'update');
   if (!permitted) return { success: false, error: 'Forbidden' };
 
   try {
     const { knex, integration } = await getUniFiIntegration(tenant);
     const mode = resolveMode(parseSettings(integration?.settings));
+    if (input) {
+      await testCredentialCandidate(knex, tenant, {
+        integrationId: integration?.integration_id,
+        credentialId: input.credentialId,
+        mode: input.connectionMode,
+        localBaseUrl: input.localBaseUrl,
+        controllerCa: input.controllerCa,
+        apiKey: input.apiKey,
+      });
+      return { success: true };
+    }
     if (integration?.integration_id) await clearRoutes(knex, tenant, integration.integration_id);
     const client = await createUniFiClient(tenant, mode);
     await client.testConnection();
@@ -453,6 +484,7 @@ export const testUniFiConnection = withAdvancedAssetsAccess(async (user, { tenan
     return { success: true };
   } catch (error) {
     const message = sanitizeError(error, 'Unable to test the UniFi connection.');
+    if (input) return { success: false, error: message };
     try {
       const { knex } = await createTenantKnex();
       await tenantDb(knex, tenant)
@@ -473,17 +505,15 @@ export const disconnectUniFiIntegration = withAdvancedAssetsAccess(async (user, 
   try {
     const { knex, integration } = await getUniFiIntegration(tenant);
 
-    const secretProvider = await getSecretProviderInstance();
-    if (integration?.integration_id) {
-      const credentials = await listCredentialRecords(knex, tenant, integration.integration_id);
-      await Promise.all(credentials.map((credential) => deleteCredentialSecrets(tenant, credential.credentialId)));
-      await tenantDb(knex, tenant).table('unifi_console_routes').where({ integration_id: integration.integration_id }).delete();
-      await tenantDb(knex, tenant).table('unifi_credentials').where({ integration_id: integration.integration_id }).delete();
-    }
-    await Promise.all([
-      secretProvider.deleteTenantSecret(tenant, LEGACY_API_KEY_SECRET),
-      secretProvider.deleteTenantSecret(tenant, LEGACY_LOCAL_BASE_URL_SECRET),
-    ]);
+    await withCredentialLock(knex, tenant, async (trx) => {
+      await deleteCredentialSecrets(tenant, LEGACY_CREDENTIAL_ID);
+      if (integration?.integration_id) {
+        const credentials = await listCredentialRecords(trx, tenant, integration.integration_id);
+        for (const credential of credentials) await deleteCredentialSecrets(tenant, credential.credentialId);
+        await tenantDb(trx, tenant).table('unifi_console_routes').where({ integration_id: integration.integration_id }).delete();
+        await tenantDb(trx, tenant).table('unifi_credentials').where({ integration_id: integration.integration_id }).delete();
+      }
+    });
 
     await tenantDb(knex, tenant)
       .table('rmm_integrations')

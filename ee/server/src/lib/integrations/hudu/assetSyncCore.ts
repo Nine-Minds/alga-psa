@@ -13,7 +13,9 @@ import logger from '@alga-psa/core/logger';
 import { createTenantKnex } from 'server/src/lib/db';
 import type { Knex } from 'knex';
 import { updateAssetRecord } from '@alga-psa/assets/actions/assetActions';
-import { fetchHuduCompanyAssets } from './huduDataCore';
+import { OutboundRedirectError } from '@alga-psa/core/net/safeFetch';
+import { HuduConnectionChangedError } from './secrets';
+import { fetchHuduCompanyAssets, withHuduCompanyAssetsConnection } from './huduDataCore';
 import { HuduRequestError, type HuduErrorKind } from './huduClient';
 import type { HuduAsset } from './contracts';
 import {
@@ -43,6 +45,8 @@ function huduSyncUserMessage(error: unknown, errorKind?: HuduErrorKind): { error
   const kind = errorKind ?? (error instanceof HuduRequestError ? error.hudu.kind : undefined);
 
   switch (kind) {
+    case 'redirect-blocked':
+      return { error: new OutboundRedirectError().message, errorKind: kind };
     case 'invalid_key':
       return { error: 'Hudu rejected the API key. Verify the key and base URL.', errorKind: kind };
     case 'no_password_access':
@@ -166,14 +170,18 @@ function syncedFieldChanges(
 export async function syncHuduClientAssetsCore(
   tenant: string,
   actorUserId: string,
-  clientId: string
+  clientId: string,
+  expectedVersion?: string | null,
 ): Promise<HuduAssetSyncResult> {
   try {
-    const assetsResult = await fetchHuduCompanyAssets(tenant, clientId, { refresh: true });
+    const assetsResult = await fetchHuduCompanyAssets(tenant, clientId, { refresh: true }, expectedVersion);
     if (assetsResult.state === 'unmapped') {
       return { state: 'unmapped' };
     }
     if (assetsResult.state !== 'ok') {
+      if (assetsResult.state === 'error' && assetsResult.connectionChanged) {
+        return { state: 'error', error: assetsResult.error };
+      }
       const error = huduSyncUserMessage(
         assetsResult.state === 'error' ? assetsResult.error : assetsResult.state,
         assetsResult.state === 'error' ? assetsResult.errorKind : undefined
@@ -185,82 +193,86 @@ export async function syncHuduClientAssetsCore(
     }
 
     const huduAssetById = new Map(assetsResult.items.map((asset) => [String(asset.id), asset]));
-    const { knex } = await createTenantKnex(tenant);
+    const { knex: db } = await createTenantKnex(tenant);
 
-    const mappingRows = await getHuduAssetMappingRows(knex, tenant, {
-      huduCompanyId: assetsResult.huduCompanyId,
-    });
-    const algaAssets = await listMappedAssets(knex, tenant, mappingRows.map((m) => m.alga_entity_id));
-    const algaAssetById = new Map(algaAssets.map((a) => [String(a.asset_id), a]));
+    return await withHuduCompanyAssetsConnection(db, tenant, clientId, assetsResult, async (knex) => {
+      const mappingRows = await getHuduAssetMappingRows(knex, tenant, {
+        huduCompanyId: assetsResult.huduCompanyId,
+      });
+      const algaAssets = await listMappedAssets(knex, tenant, mappingRows.map((m) => m.alga_entity_id));
+      const algaAssetById = new Map(algaAssets.map((a) => [String(a.asset_id), a]));
 
-    let updated = 0;
-    let unchanged = 0;
-    let stale = 0;
-    let rmmSkipped = 0;
-    const syncedAt = new Date().toISOString();
+      let updated = 0;
+      let unchanged = 0;
+      let stale = 0;
+      let rmmSkipped = 0;
+      const syncedAt = new Date().toISOString();
 
-    for (const mapping of mappingRows) {
-      const huduAsset = huduAssetById.get(mapping.external_entity_id);
-      const wasStale = mapping.metadata?.stale === true;
+      for (const mapping of mappingRows) {
+        const huduAsset = huduAssetById.get(mapping.external_entity_id);
+        const wasStale = mapping.metadata?.stale === true;
 
-      if (!huduAsset || huduAsset.archived === true) {
-        stale += 1;
-        if (!wasStale) {
-          await setHuduAssetMappingStale(knex, tenant, { mappingId: mapping.id }, true);
+        if (!huduAsset || huduAsset.archived === true) {
+          stale += 1;
+          if (!wasStale) {
+            await setHuduAssetMappingStale(knex, tenant, { mappingId: mapping.id }, true);
+          }
+          continue;
         }
-        continue;
-      }
 
-      const algaAsset = algaAssetById.get(mapping.alga_entity_id);
-      const changes = syncedFieldChanges(huduAsset, algaAsset);
-      let rowChanged = false;
-      if (Object.keys(changes).length > 0) {
-        // F260: an RMM owns device facts on its assets — Hudu never writes
-        // name/serial there; the suppressed diff is surfaced as rmmSkipped.
-        if (algaAsset?.rmm_provider) {
-          rmmSkipped += 1;
+        const algaAsset = algaAssetById.get(mapping.alga_entity_id);
+        const changes = syncedFieldChanges(huduAsset, algaAsset);
+        let rowChanged = false;
+        if (Object.keys(changes).length > 0) {
+          // F260: an RMM owns device facts on its assets — Hudu never writes
+          // name/serial there; the suppressed diff is surfaced as rmmSkipped.
+          if (algaAsset?.rmm_provider) {
+            rmmSkipped += 1;
+          } else {
+            await updateAssetRecord(knex, tenant, actorUserId, mapping.alga_entity_id, changes, {
+              suppressRevalidate: true,
+              deferWorkflowEvents: true,
+            });
+            rowChanged = true;
+          }
+        }
+        // F253: the Hudu namespace is always Hudu-won — refreshed on every mapped
+        // live asset via jsonb merge (sibling attributes keys survive).
+        if (algaAsset) {
+          const nextFields = buildHuduFieldsAttribute(huduAsset.fields);
+          if (huduFieldsChanged(algaAsset.attributes?.hudu_fields, nextFields)) {
+            rowChanged = true;
+          }
+          await writeHuduAssetAttributes(knex, tenant, mapping.alga_entity_id, nextFields, syncedAt);
+        }
+        if (rowChanged) {
+          updated += 1;
         } else {
-          await updateAssetRecord(knex, tenant, actorUserId, mapping.alga_entity_id, changes, {
-            suppressRevalidate: true,
-          });
-          rowChanged = true;
+          unchanged += 1;
+        }
+        if (wasStale) {
+          await setHuduAssetMappingStale(knex, tenant, { mappingId: mapping.id }, false);
         }
       }
-      // F253: the Hudu namespace is always Hudu-won — refreshed on every mapped
-      // live asset via jsonb merge (sibling attributes keys survive).
-      if (algaAsset) {
-        const nextFields = buildHuduFieldsAttribute(huduAsset.fields);
-        if (huduFieldsChanged(algaAsset.attributes?.hudu_fields, nextFields)) {
-          rowChanged = true;
-        }
-        await writeHuduAssetAttributes(knex, tenant, mapping.alga_entity_id, nextFields, syncedAt);
-      }
-      if (rowChanged) {
-        updated += 1;
-      } else {
-        unchanged += 1;
-      }
-      if (wasStale) {
-        await setHuduAssetMappingStale(knex, tenant, { mappingId: mapping.id }, false);
-      }
-    }
 
-    await touchHuduAssetMappingsSynced(knex, tenant, mappingRows.map((m) => m.id), syncedAt);
+      await touchHuduAssetMappingsSynced(knex, tenant, mappingRows.map((m) => m.id), syncedAt);
 
-    await warnOnContactLayoutAssets(knex, tenant, clientId, mappingRows, huduAssetById);
+      await warnOnContactLayoutAssets(knex, tenant, clientId, mappingRows, huduAssetById);
 
-    logger.info('[HuduAssetSyncCore] sync completed', {
-      tenant,
-      clientId,
-      huduCompanyId: assetsResult.huduCompanyId,
-      updated,
-      unchanged,
-      stale,
-      rmmSkipped,
+      logger.info('[HuduAssetSyncCore] sync completed', {
+        tenant,
+        clientId,
+        huduCompanyId: assetsResult.huduCompanyId,
+        updated,
+        unchanged,
+        stale,
+        rmmSkipped,
+      });
+
+      return { state: 'ok', updated, unchanged, stale, rmmSkipped, syncedAt };
     });
-
-    return { state: 'ok', updated, unchanged, stale, rmmSkipped, syncedAt };
   } catch (error) {
+    if (error instanceof HuduConnectionChangedError) return { state: 'error', error: error.message };
     logger.error('[HuduAssetSyncCore] syncHuduClientAssets failed', {
       tenant,
       clientId,

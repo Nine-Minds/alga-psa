@@ -2138,6 +2138,7 @@
           "sync": "Kon nie vanaf Hudu sinchroniseer nie.",
           "rateLimited": "Hudu se versoeklimiet is bereik. Probeer later weer.",
           "unmapped": "Hierdie kliënt is nie na ’n Hudu-maatskappy gekarteer nie.",
+          "connectionChanged": "Die Hudu-verbinding het verander. Herlaai die verbinding en probeer weer.",
           "assetAlreadyMapped": "Daardie bate is reeds na ’n ander Hudu-bate gekarteer. Verwyder eers die bestaande kartering.",
           "huduAssetAlreadyMapped": "Hierdie Hudu-bate is reeds na ’n bate gekarteer. Verwyder eers die bestaande kartering.",
           "mappingConflict": "Hierdie kartering bots met ’n bestaande kartering. Verfris en probeer weer.",
@@ -2316,7 +2317,7 @@
           "testPassedWithPasswords": "Die Hudu-verbindingstoets was suksesvol. Toegang tot wagwoorde is vir hierdie sleutel geaktiveer.",
           "testPassedNoPasswords": "Die Hudu-verbindingstoets was suksesvol. Toegang tot wagwoorde is nie vir hierdie sleutel geaktiveer nie.",
           "disconnected": "Hudu is ontkoppel.",
-          "connectedNewInstance": "Aan Hudu gekoppel. Dit is ’n ander Hudu-instansie. Die kartering van bate-uitlegte, die kliëntelys in die kasgeheue, die gekose uitlegte vir kontakpersone en die verslag van die laaste uitvoering is uitgevee omdat dit na rekords in die vorige instansie verwys het. Die sinchronisasierigtings, beleide en veldkartering vir kontakpersone is behou."
+          "connectedNewInstance": "Aan Hudu gekoppel. Dit is ’n ander Hudu-instansie. Die gestoorde karterings, die kartering van bate-uitlegte, die kliëntelys in die kasgeheue, die gekose uitlegte vir kontakpersone en die verslag van die laaste uitvoering is uitgevee omdat dit na rekords in die vorige instansie verwys het. Die sinchronisasierigtings, beleide en veldkartering vir kontakpersone is behou."
         },
         "errors": {
           "loadStatus": "Kon nie die Hudu-verbindingstatus laai nie.",
@@ -2338,6 +2339,7 @@
           "summaryAssets": "Bates: {{created}} geskep · {{updated}} bygewerk · {{skipped}} oorgeslaan · {{failed}} misluk",
           "toastErrorTitle": "Hudu-sinchronisasiefout",
           "importDoneTitle": "Hudu-invoer voltooi",
+          "redirectBlocked": "Die eindpunt het die versoek herlei. Voer die finale eindpunt-URL in.",
           "syncDoneTitle": "Hudu-sinchronisasie voltooi",
           "importing": "Voer tans in…",
           "selectedClient": "die gekose kliënt",
@@ -4120,7 +4122,9 @@
           "modeSiteManager": "Site Manager (wolk)",
           "modeLocal": "Plaaslike beheerder",
           "localBaseUrl": "Beheerder-URL",
-          "localBaseUrlPlaceholder": "https://unifi.example.com"
+          "localBaseUrlPlaceholder": "https://unifi.example.com",
+          "controllerCa": "Beheerdersertifikaat (opsioneel)",
+          "controllerCaHelp": "Plak een PEM-sertifikaat vir ’n private sertifikaatowerheid of ’n selfondertekende beheerder. Om dit te verander of te verwyder, het jy ’n nuwe API-sleutel nodig."
         },
         "mappings": {
           "site": "UniFi-vestiging",
@@ -4163,7 +4167,8 @@
             "actions": "Aksies"
           },
           "statusActive": "Aktief",
-          "statusReconnect": "Sleutel verwerp",
+          "statusReconnect": "Herkoppeling vereis",
+          "certificateConfigured": "Pasgemaakte sertifikaat opgestel",
           "statusDisabled": "Gedeaktiveer",
           "noConsoles": "Nog geen nie",
           "unreachableTitle": "Sommige konsoles is sigbaar, maar geen van u sleutels het toegang daartoe nie.",

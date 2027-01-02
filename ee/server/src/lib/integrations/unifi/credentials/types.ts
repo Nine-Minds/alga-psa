@@ -24,8 +24,10 @@ export interface UniFiCredentialRecord {
 
 export interface UniFiCredentialSecrets {
   apiKey: string;
-  /** Local mode only. */
+  mode: UniFiCredentialMode;
   localBaseUrl: string | null;
+  controllerCa?: string | null;
+  siteManagerBaseUrl?: string;
 }
 
 export interface UniFiConsoleRoute {

@@ -15,6 +15,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { TenantDb } from '@alga-psa/db';
+import { HUDU_INTEGRATION_TYPE, HUDU_MAPPING_TABLE } from './contracts';
 
 /** Tenant-wide import/sync run status (mirrors rmm_integrations.sync_status). */
 export type HuduSyncStatus = 'idle' | 'syncing' | 'completed' | 'error';
@@ -45,6 +46,23 @@ export interface UpsertHuduIntegrationInput {
 }
 
 const TABLE = 'hudu_integrations';
+const INSTANCE_ID_KEY = 'instance_connected_at';
+
+export function huduConnectionGeneration(row: HuduIntegrationRecord): string | null {
+  return row.connected_at ? new Date(row.connected_at).toISOString() : null;
+}
+
+/** Identifies the committed credential generation without exposing the endpoint. */
+export function huduConnectionVersion(row: HuduIntegrationRecord | null): string | null {
+  return row && JSON.stringify([row.integration_id, row.is_active, huduConnectionGeneration(row)]);
+}
+
+/** The first generation of this instance, carried across key rotations. */
+export function huduInstanceId(row: HuduIntegrationRecord | null): string | null {
+  if (!row?.is_active) return null;
+  const saved = row.settings?.[INSTANCE_ID_KEY];
+  return typeof saved === 'string' ? saved : huduConnectionGeneration(row) ?? row.integration_id;
+}
 
 /**
  * Top-level settings keys whose contents name records in ONE Hudu instance:
@@ -62,6 +80,7 @@ export const HUDU_INSTANCE_SCOPED_SETTINGS_KEYS = [
   'companies_cache',
   'asset_layout_type_map',
   'last_sync',
+  INSTANCE_ID_KEY,
 ] as const;
 
 const INSTANCE_SCOPED_KEYS_SQL = `ARRAY[${HUDU_INSTANCE_SCOPED_SETTINGS_KEYS.map((key) => `'${key}'`).join(', ')}]::text[]`;
@@ -70,6 +89,8 @@ export interface ConnectHuduIntegrationInput {
   baseUrl: string;
   connectedAt: Date | string;
   passwordAccess: boolean;
+  /** Preserved only when reconnecting to the same instance. */
+  previousInstanceId?: string | null;
   /**
    * The base URL now names a different Hudu instance, so the instance-scoped
    * settings above must not be reused for it.
@@ -95,7 +116,12 @@ export async function connectHuduIntegration(
   // rejects STABLE functions (jsonb_build_object) in ON CONFLICT DO UPDATE SET
   // on this distributed table.
   const passwordAccessPatch = `?::jsonb`;
-  const passwordAccessJson = JSON.stringify({ password_access: input.passwordAccess });
+  const passwordAccessJson = JSON.stringify({
+    password_access: input.passwordAccess,
+    ...(!input.resetInstanceScopedSettings && input.previousInstanceId
+      ? { [INSTANCE_ID_KEY]: input.previousInstanceId }
+      : {}),
+  });
   const existing = `coalesce(${TABLE}.settings, '{}'::jsonb)`;
   const kept = input.resetInstanceScopedSettings
     ? `((${existing} - ${INSTANCE_SCOPED_KEYS_SQL}) #- '{contact_sync,layout_ids}')`
@@ -121,13 +147,27 @@ export async function connectHuduIntegration(
     // The stored run report belonged to the old instance; so did its timestamps.
     merge.last_synced_at = null;
     merge.last_full_sync_at = null;
+    merge.sync_status = 'idle';
+    merge.sync_error = null;
+  } else {
+    // A new credential generation retires any in-flight run. Keep the last
+    // completed report and timestamps when rotating a key on the same instance.
+    merge.sync_status = knex.raw(
+      `case when ${TABLE}.sync_status = 'syncing' then 'idle' else ${TABLE}.sync_status end`
+    );
   }
 
-  const rows = await tenantDb(knex, tenant).table<HuduIntegrationRecord>(TABLE)
+  const db = tenantDb(knex, tenant);
+  const rows = await db.table<HuduIntegrationRecord>(TABLE)
     .insert(values)
     .onConflict(['tenant'])
     .merge(merge)
     .returning('*');
+
+  if (input.resetInstanceScopedSettings) {
+    // The row and the mapping deletion commit together under the credential lock.
+    await db.table(HUDU_MAPPING_TABLE).where({ integration_type: HUDU_INTEGRATION_TYPE }).delete();
+  }
 
   return rows[0] as HuduIntegrationRecord;
 }
@@ -256,8 +296,9 @@ export interface HuduSyncRunState {
 export async function setHuduSyncRunState(
   knex: Knex,
   tenant: string,
-  state: HuduSyncRunState
-): Promise<void> {
+  state: HuduSyncRunState,
+  connection: Pick<HuduIntegrationRecord, 'connected_at' | 'is_active'>
+): Promise<boolean> {
   const update: Record<string, unknown> = {
     sync_status: state.status,
     updated_at: knex.fn.now(),
@@ -275,5 +316,13 @@ export async function setHuduSyncRunState(
       JSON.stringify({ last_sync: state.summary }),
     ]);
   }
-  await knex(TABLE).where({ tenant }).update(update);
+  // The predicate and the write share one statement. PostgreSQL rechecks
+  // the predicate after waiting for a concurrent connection update.
+  const updated = await tenantDb(knex, tenant).table(TABLE)
+    .where({
+      connected_at: connection.connected_at,
+      is_active: connection.is_active,
+    })
+    .update(update);
+  return updated > 0;
 }

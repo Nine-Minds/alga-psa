@@ -2146,6 +2146,7 @@
           "sync": "Nie udało się zsynchronizować z Hudu.",
           "rateLimited": "Osiągnięto limit żądań Hudu. Spróbuj ponownie później.",
           "unmapped": "Ten klient nie jest zmapowany do firmy Hudu.",
+          "connectionChanged": "Połączenie z Hudu uległo zmianie. Wczytaj połączenie ponownie i spróbuj jeszcze raz.",
           "assetAlreadyMapped": "Ten zasób jest już zmapowany do innego zasobu Hudu. Najpierw usuń istniejące mapowanie.",
           "huduAssetAlreadyMapped": "Ten zasób Hudu jest już zmapowany do zasobu. Najpierw usuń istniejące mapowanie.",
           "mappingConflict": "To mapowanie koliduje z istniejącym. Odśwież i spróbuj ponownie.",
@@ -2324,7 +2325,7 @@
           "testPassedWithPasswords": "Test połączenia Hudu powiódł się. Dostęp do haseł jest włączony dla tego klucza.",
           "testPassedNoPasswords": "Test połączenia Hudu powiódł się. Dostęp do haseł nie jest włączony dla tego klucza.",
           "disconnected": "Rozłączono połączenie z Hudu.",
-          "connectedNewInstance": "Połączono z Hudu. To inna instancja Hudu, dlatego mapa układów zasobów, lista klientów w pamięci podręcznej, wybrane układy kontaktów i raport ostatniego uruchomienia zostały wyczyszczone — odnosiły się do rekordów poprzedniej instancji. Kierunki synchronizacji, zasady i mapa pól kontaktu zostały zachowane."
+          "connectedNewInstance": "Połączono z Hudu. To inna instancja Hudu, dlatego zapisane mapowania, mapa układów zasobów, lista klientów w pamięci podręcznej, wybrane układy kontaktów i raport ostatniego uruchomienia zostały wyczyszczone — odnosiły się do rekordów poprzedniej instancji. Kierunki synchronizacji, zasady i mapa pól kontaktu zostały zachowane."
         },
         "errors": {
           "loadStatus": "Nie można załadować statusu połączenia Hudu.",
@@ -2346,6 +2347,7 @@
           "summaryAssets": "Zasoby: {{created}} utworzono · {{updated}} zaktualizowano · {{skipped}} pominięto · {{failed}} nieudanych",
           "toastErrorTitle": "Błąd synchronizacji Hudu",
           "importDoneTitle": "Zakończono import Hudu",
+          "redirectBlocked": "Punkt końcowy przekierował żądanie. Wprowadź docelowy adres URL punktu końcowego.",
           "syncDoneTitle": "Zakończono synchronizację Hudu",
           "importing": "Importowanie…",
           "selectedClient": "wybranego klienta",
@@ -4109,7 +4111,9 @@
           "modeSiteManager": "Site Manager (chmura)",
           "modeLocal": "Kontroler lokalny",
           "localBaseUrl": "Adres URL kontrolera",
-          "localBaseUrlPlaceholder": "https://unifi.example.com"
+          "localBaseUrlPlaceholder": "https://unifi.example.com",
+          "controllerCa": "Certyfikat kontrolera (opcjonalnie)",
+          "controllerCaHelp": "Wklej jeden certyfikat PEM prywatnego urzędu certyfikacji lub kontrolera z certyfikatem samopodpisanym. Zmiana lub usunięcie certyfikatu wymaga nowego klucza API."
         },
         "mappings": {
           "site": "Witryna UniFi",
@@ -4152,7 +4156,8 @@
             "actions": "Akcje"
           },
           "statusActive": "Aktywny",
-          "statusReconnect": "Klucz odrzucony",
+          "statusReconnect": "Wymagane ponowne połączenie",
+          "certificateConfigured": "Skonfigurowano własny certyfikat",
           "statusDisabled": "Wyłączony",
           "noConsoles": "Jeszcze brak",
           "unreachableTitle": "Niektóre konsole są widoczne, ale żaden z Twoich kluczy nie ma do nich dostępu.",

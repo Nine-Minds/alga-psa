@@ -1,0 +1,251 @@
+[
+  {
+    "id": "F001",
+    "description": "Saving UniFi configuration never sends the stored API key to a changed controller URL or connection mode: a blank key with a changed destination is rejected before any client is built or request made. Every code path that can construct a UniFiApiClient (credentialService verifyKey for add/replace/update/test, and fleetClient createChild/getChild which serves sync and alert polling) obtains its key only together with the destination committed alongside it; none can pair the stored key with a request-supplied or changed destination",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > UniFi destination binding",
+      "Acceptance Criteria"
+    ],
+    "fingerprint": "ee/server/src/lib/actions/integrations/uniFiActions.ts#saveUniFiConfiguration",
+    "sourceCardId": "42434e43-45b3-58a1-a2ce-2658c56b5686",
+    "category": "secrets",
+    "severity": "high",
+    "location": "ee/server/src/lib/actions/integrations/uniFiActions.ts:238 (saveUniFiConfiguration; original lines 235-253 fell back to the stored secret and tested the new destination). On main the action delegates to credentialService.addCredential/replaceCredentialKey/updateCredential, which call decideDestination in credentials/destinationBinding.ts",
+    "suggestedFix": "Bind stored credentials to their connection mode and normalized origin. Load the prior mode/origin before constructing a client, and if either changes, require a freshly supplied API key instead of falling back to the stored secret. Only reuse the stored key when the destination identity is unchanged. (Main already routes save/add/replace/update through decideDestination; the implementer must re-confirm every path that can construct a UniFiApiClient from a stored key, including testUniFiConnection, the fleet client and sync/alert paths, and that none can pair the stored key with a request-supplied or changed destination. Close with a regression test that fails if the binding gate is bypassed.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F002",
+    "description": "UniFi API key and its bound destination (mode and controller origin) are persisted and read as one atomic unit so a failed or interrupted write can never leave a new key paired with the previous controller URL",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Atomic credential envelope",
+      "Per-area fix approach > UniFi credential persistence"
+    ],
+    "fingerprint": "ee/server/src/lib/integrations/unifi/credentials/credentialStore.ts#writeCredentialSecrets",
+    "sourceCardId": "baa9e7f9-f3fb-5239-9803-85978a13e1da",
+    "category": "secrets",
+    "severity": "medium",
+    "location": "ee/server/src/lib/integrations/unifi/credentials/credentialStore.ts:168-186 (writeCredentialSecrets: setTenantSecret for the API key, then a second setTenantSecret/deleteTenantSecret for the URL); callers in credentials/credentialService.ts replaceCredentialKey (~line 183-190), updateCredential, addCredential; reader readCredentialSecrets; consumer fleetClient.ts getChild/createChild (~line 155)",
+    "suggestedFix": "Persist the API key and its bound destination as one atomic secret envelope. If independent secret names must remain, write an immutable versioned bundle first and atomically switch a database pointer to that version only after all secret writes succeed; readers must use only the committed version.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F003",
+    "description": "Local-controller mode requires HTTPS: normalizeLocalBaseUrl rejects http:// controller URLs so the API key is never sent over cleartext",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Egress policy",
+      "Per-area fix approach > UniFi transport"
+    ],
+    "fingerprint": "ee/server/src/lib/integrations/unifi/unifiApiClient.ts#normalizeLocalBaseUrl",
+    "sourceCardId": "2311c272-3cf9-5aa6-9866-d239c1491a25",
+    "category": "secrets",
+    "severity": "high",
+    "location": "ee/server/src/lib/integrations/unifi/unifiApiClient.ts:121-145 (normalizeLocalBaseUrl accepts http: and https:); key sent as X-API-KEY in UniFiApiClient.request (~lines 198-206)",
+    "suggestedFix": "Require HTTPS for production controller URLs. For controllers using private or self-signed certificates, support a tenant-configured CA or certificate/public-key pin rather than allowing cleartext HTTP; keep any HTTP allowance confined to injected test transports.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F004",
+    "description": "UniFiApiClient.request reads controller responses through a size-capped streaming reader and rejects oversized Content-Length before reading, so a hostile controller cannot exhaust server memory",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Bounded response reader",
+      "Per-area fix approach > UniFi response bounds"
+    ],
+    "fingerprint": "ee/server/src/lib/integrations/unifi/unifiApiClient.ts#UniFiApiClient.request",
+    "sourceCardId": "21dcf4ad-e692-545b-8435-7b5e2c1b3769",
+    "category": "dos",
+    "severity": "high",
+    "location": "ee/server/src/lib/integrations/unifi/unifiApiClient.ts:279 (UniFiApiClient.request: response.text() then JSON.parse; also the non-ok branch ~line 271 buffers response.text() unbounded); list methods listSiteManager/listIntegration ~lines 330-380; testConnection ~line 374",
+    "suggestedFix": "Replace response.text() with a size-capped streaming JSON reader that aborts once a conservative maximum is exceeded, reject oversized Content-Length values before reading, and independently enforce maximum page and aggregate record counts rather than trusting the remote limit parameter.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F005",
+    "description": "Hudu client cannot reach private, loopback, link-local or metadata addresses by redirect or DNS: redirects are not followed unless each hop is validated, and every resolved address is checked and pinned; the Hudu client raises an explicit 'redirect-blocked' error for any 3xx (naming no Location), and redirect following is disabled in the real http adapter (maxRedirects: 0)",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Egress policy",
+      "Per-area fix approach > Hudu"
+    ],
+    "fingerprint": "ee/server/src/lib/integrations/hudu/huduClient.ts#buildHuduApiBaseUrl",
+    "sourceCardId": "454d7394-dadb-5bd3-9178-d217bc2ecbe8",
+    "category": "ssrf",
+    "severity": "high",
+    "location": "ee/server/src/lib/integrations/hudu/huduClient.ts:481-507,522-536 (buildHuduApiBaseUrl / isBlockedHostname check only the literal initial hostname); axios.create at ~lines 139-147 does not disable redirects; requests via this.axiosInstance.request at ~line 333; validateConnection ~lines 285-290 accepts any success",
+    "suggestedFix": "Route integration HTTP through a shared egress-safe client that resolves and pins public DNS addresses, rejects private, loopback, link-local, multicast and reserved IPv4/IPv6 results, and reapplies the policy to every redirect destination. Disable automatic redirects unless that validator explicitly approves each hop.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F006",
+    "description": "A shared egress policy module in packages/core/src/lib/net (extending the existing safeFetch address classification) provides an address policy (public-only, or public-plus-private-LAN with loopback, link-local, metadata, unspecified, multicast and reserved always denied), a connect-time guarded DNS lookup, literal-IP checks including IPv4-mapped IPv6, and a redirect policy; the per-package range-list copies are replaced by it wherever trivially safe (a copy is trivially safe to replace when its call sites and tests keep passing unchanged against the shared policy), any copy left in place carries a `// LEVERAGE: pattern outbound-url-policy` marker, and no additional copy of the range list is introduced; the redirect policy rejects by default, re-runs the policy on every hop when a caller opts in, and strips credential headers on cross-origin hops",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Egress policy"
+    ],
+    "fingerprint": "extra:egress-policy-core",
+    "sourceCardId": "454d7394-dadb-5bd3-9178-d217bc2ecbe8",
+    "category": "ssrf",
+    "severity": "high",
+    "location": "packages/core/src/lib/net/safeFetch.ts (isPublicAddress, assertPublicUrl, pinned undici Agent); duplicate range lists in packages/integrations/src/lib/outboundUrlPolicy.ts, server/src/lib/net/safeFetch.ts, server/src/lib/net/publicAddress.ts (see the LEVERAGE marker in outboundUrlPolicy.ts)",
+    "suggestedFix": "Supports Hudu (public-only) and UniFi local (private LAN allowed, loopback/link-local/metadata denied) from one implementation: validate every address the connection will actually use at connect time (lookup hook on the dispatcher/agent) so DNS rebinding and redirect hops are covered, check literal IPs before connecting, and never forward credential headers across origins. Reuse isPublicAddress and its IPv6 handling; do not add a fourth range list.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F007",
+    "description": "UniFi client never follows redirects: a 3xx from a controller or Site Manager is an error and the X-API-KEY header is never forwarded to a Location target; local-mode requests go through the egress policy (loopback, link-local, metadata, unspecified and multicast denied including hostnames that resolve there; RFC1918 LAN allowed); UNIFI_SITE_MANAGER_BASE_URL is deployment-level configuration only and no tenant input can set or override it; the connect-time guard is enforced by the UniFi transport itself (guarded dispatcher/lookup), not only at URL validation",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > UniFi transport"
+    ],
+    "fingerprint": "extra:unifi-redirect-and-address-policy",
+    "sourceCardId": "2311c272-3cf9-5aa6-9866-d239c1491a25",
+    "category": "secrets",
+    "severity": "high",
+    "location": "ee/server/src/lib/integrations/unifi/unifiApiClient.ts UniFiApiClient.request (fetchImpl called without redirect:'manual'; global fetch follows redirects and Node does not strip custom X-API-KEY on cross-origin hops) and normalizeLocalBaseUrl (string-prefix host checks miss 0.x ranges, IPv6 forms, and DNS names that resolve to loopback/link-local)",
+    "suggestedFix": "Call fetch with redirect:'manual' (or the shared guarded transport with redirects rejected) and treat any 3xx as an error that names no Location. Replace the regex host checks in normalizeLocalBaseUrl with the shared egress policy in LAN mode, applied at URL validation time and again at connect time. Keep fetchImpl injection for tests and UNIFI_SITE_MANAGER_BASE_URL as deployment-level configuration only.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F008",
+    "description": "Tenants with private or self-signed controller certificates can configure a CA certificate or public-key pin per local credential; it is stored in the credential envelope, shown in the credentials panel, and used by the UniFi transport instead of any cleartext or verification-disabled fallback; the CA/pin round-trips through the envelope and is surfaced (never the key) in the credentials panel",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > UniFi transport",
+      "Open Questions"
+    ],
+    "fingerprint": "extra:unifi-ca-pin",
+    "sourceCardId": "2311c272-3cf9-5aa6-9866-d239c1491a25",
+    "category": "secrets",
+    "severity": "high",
+    "location": "ee/server/src/lib/integrations/unifi/unifiApiClient.ts (transport), credentials/credentialService.ts and credentialStore.ts (envelope), ee/server/src/components/settings/integrations/UniFiCredentialsPanel.tsx (local URL field placeholder ~line 369), uniFiActions.ts input types",
+    "suggestedFix": "Support a tenant-configured CA or certificate/public-key pin for HTTPS controllers (source card required repair). A pin or CA change is a destination change: it is part of the bound destination identity and requires a freshly supplied key like a URL change does.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F009",
+    "description": "A credential already stored with an http:// controller URL is not used: the fleet marks it unavailable with a clear 'reconnect over HTTPS' message, sends no request, and never silently rewrites the URL",
+    "implemented": true,
+    "prdRefs": [
+      "Ordering and risk notes"
+    ],
+    "fingerprint": "extra:unifi-legacy-http-credentials",
+    "sourceCardId": "2311c272-3cf9-5aa6-9866-d239c1491a25",
+    "category": "secrets",
+    "severity": "high",
+    "location": "ee/server/src/lib/integrations/unifi/fleetClient.ts getChild/createChild (~line 155) and credentialStore.ts readCredentialSecrets; UniFiApiClient constructor calls normalizeLocalBaseUrl",
+    "suggestedFix": "Existing credentials written before the HTTPS requirement must fail closed with an actionable credential_unavailable/config status rather than throwing an unhandled error or continuing to send the key over cleartext.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F010",
+    "description": "A shared bounded response reader (Content-Length pre-check plus streaming byte cap, JSON parse of the capped bytes) lives in the shared net layer and is used by the UniFi client for success and error bodies",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Bounded response reader"
+    ],
+    "fingerprint": "extra:bounded-reader-core",
+    "sourceCardId": "21dcf4ad-e692-545b-8435-7b5e2c1b3769",
+    "category": "dos",
+    "severity": "high",
+    "location": "packages/core/src/lib/net (new helper alongside safeFetch.ts, which already streams with a maxBytes cap for images only)",
+    "suggestedFix": "Abort and cancel the body stream once the cap is exceeded; do not rely on the 30-second timeout to bound bytes. Caps are conservative per call site and overridable by the caller.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F011",
+    "description": "UniFi list methods enforce a maximum page length (reject data arrays larger than the requested limit/pageSize) and a maximum aggregate record count independent of the remote limit parameter; testConnection validates the parsed shape instead of accepting any object",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > UniFi response bounds"
+    ],
+    "fingerprint": "extra:unifi-list-bounds",
+    "sourceCardId": "21dcf4ad-e692-545b-8435-7b5e2c1b3769",
+    "category": "dos",
+    "severity": "high",
+    "location": "ee/server/src/lib/integrations/unifi/unifiApiClient.ts listSiteManager/listIntegration (~lines 330-380: MAX_PAGES 500 x PAGE_LIMIT 200 still allows ~100k records) and testConnection (~line 374)",
+    "suggestedFix": "Independently enforce maximum page and aggregate record counts rather than trusting the remote limit parameter (source card). Hitting a cap throws; it never returns a silently truncated list.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F012",
+    "description": "UniFi secret reader returns only a committed envelope (key, mode, controller origin, optional CA/pin), rejects an envelope whose mode disagrees with the credential row, and lazily migrates legacy split per-credential and unnamed secrets into an envelope on first read; a failed envelope write leaves the legacy names intact, old names are deleted only after the envelope write succeeds, and a half-migrated or mismatched split pair is never trusted for sending a new key",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Atomic credential envelope",
+      "Ordering and risk notes"
+    ],
+    "fingerprint": "extra:unifi-envelope-reader-migration",
+    "sourceCardId": "baa9e7f9-f3fb-5239-9803-85978a13e1da",
+    "category": "secrets",
+    "severity": "medium",
+    "location": "ee/server/src/lib/integrations/unifi/credentials/credentialStore.ts readCredentialSecrets (legacy 'legacy' id, per-credential names, adoptsLegacySecret copy), deleteCredentialSecrets, destinationBinding.ts storedDestination in credentialService.ts",
+    "suggestedFix": "Readers must use only the committed version (source card). Legacy reads keep working during rollout; migration writes the envelope in a single secret write and removes old names only after it succeeds. Mid-migration reads of a split pair must not be trusted for sending a new key.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F013",
+    "description": "Hudu client caps response size (axios maxContentLength/maxBodyLength or equivalent) and validateConnection requires a companies-shaped body, so a redirect or hostile endpoint cannot make connection validation a status oracle or buffer unbounded data",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Hudu"
+    ],
+    "fingerprint": "extra:hudu-bounds-and-body-validation",
+    "sourceCardId": "454d7394-dadb-5bd3-9178-d217bc2ecbe8",
+    "category": "ssrf",
+    "severity": "high",
+    "location": "ee/server/src/lib/integrations/hudu/huduClient.ts validateConnection (~lines 285-310: any successful GET /companies counts as connected) and axios.create options (~lines 139-147)",
+    "suggestedFix": "Validate the response body of the connection probe (the source finding notes validation accepts any successful response without validating its body, which provides a status oracle) and bound response size with the same shared limits.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F014",
+    "description": "Hudu connect persists the API key and base URL as one atomic unit (single envelope, or a committed-version pointer) so a failure between the two writes cannot pair a new key with the previous base URL; resolveHuduCredentials reads the envelope, falls back to legacy hudu_api_key/hudu_base_url (lazily migrating them) and keeps the env fallback working",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Atomic credential envelope",
+      "Per-area fix approach > Hudu"
+    ],
+    "fingerprint": "extra:hudu-secret-pair-atomicity",
+    "sourceCardId": "baa9e7f9-f3fb-5239-9803-85978a13e1da",
+    "category": "secrets",
+    "severity": "medium",
+    "location": "ee/server/src/lib/actions/integrations/huduActions.ts:201-202 (two sequential setTenantSecret calls: hudu_api_key then hudu_base_url); reader ee/server/src/lib/integrations/hudu/secrets.ts resolveHuduCredentials (per-field read with env fallback)",
+    "suggestedFix": "Same repair as the UniFi persistence finding applied to the sibling Hudu path: one envelope with a legacy per-name read fallback. Same-class issue found while reading main; confirm before changing.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F015",
+    "description": "The Hudu HUDU_ALLOW_INSECURE_URL development escape hatch relaxes only the scheme and address checks; redirect refusal and response-size caps stay enforced",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Hudu"
+    ],
+    "fingerprint": "extra:hudu-insecure-flag-scope",
+    "sourceCardId": "454d7394-dadb-5bd3-9178-d217bc2ecbe8",
+    "category": "ssrf",
+    "severity": "high",
+    "location": "ee/server/src/lib/integrations/hudu/huduClient.ts allowInsecureHuduUrl / buildHuduApiBaseUrl (~lines 505-536)",
+    "suggestedFix": "Keep redirects disabled and bodies bounded even when the flag is set; the flag must not become a way to disable the whole egress policy.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F016",
+    "description": "The destination binding gate has no bypass: the only places a UniFiApiClient is constructed from a stored or supplied key (credentialService verifyKey and fleetClient createChild, used by getChild for sync and alert polling) take the key and destination from one decided/committed source (decideDestination result or the committed envelope); fleet child creation, sync and alert-polling paths never combine the stored key with a changed, request-supplied or legacy-split destination, and a new construction site that skips the gate fails the regression test",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > UniFi destination binding",
+      "Acceptance Criteria"
+    ],
+    "fingerprint": "extra:unifi-binding-gate-all-paths",
+    "sourceCardId": "42434e43-45b3-58a1-a2ce-2658c56b5686",
+    "category": "secrets",
+    "severity": "high",
+    "location": "ee/server/src/lib/integrations/unifi/fleetClient.ts (createChild default factory ~line 129, getChild ~line 155, callers ~lines 326/417/548 for sync and alert polling) and credentials/credentialService.ts verifyKey (~line 94-96) which is the other UniFiApiClient construction site",
+    "suggestedFix": "Enumerate every UniFiApiClient construction site and route each through the decided destination or the committed envelope; add a guard test that fails on any construction site or credential reader that bypasses it.",
+    "verifyFirst": true
+  }
+]

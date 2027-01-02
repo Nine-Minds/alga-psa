@@ -8,7 +8,7 @@
  * projection alongside hudu_fields (F317).
  *
  * Unit-mocked like huduAssetMappingActions.test.ts: auth, tiers, knex,
- * the Phase 1 fetch (huduDataActions), createAsset/deleteAsset, the registry
+ * the bound fetch and transaction, asset creation, the registry
  * read (listAssetTypes) and the mapping-row writes are fakes; the matcher
  * (assetMatching), the layout-type resolver and the import/attributes/
  * projection helpers (assetImport, assetAttributes, layoutFieldSchema) stay
@@ -88,7 +88,6 @@ const knexCallableMock = vi.fn((_table: string) => {
 
 const getHuduCompanyAssetsMock = vi.fn();
 const createAssetMock = vi.fn();
-const deleteAssetMock = vi.fn();
 const listAssetTypesMock = vi.fn();
 const getHuduAssetMappingRowsMock = vi.fn();
 const setHuduAssetMappingRowMock = vi.fn();
@@ -115,17 +114,16 @@ vi.mock('server/src/lib/db', () => ({
 // The import core fetches via the session-free huduDataCore now.
 vi.mock('@ee/lib/integrations/hudu/huduDataCore', () => ({
   fetchHuduCompanyAssets: getHuduCompanyAssetsMock,
+  withHuduCompanyAssetsConnection: (knex: unknown, _tenant: string, _clientId: string, _binding: unknown,
+    operation: (trx: unknown) => Promise<unknown>) => operation(knex),
 }));
 
-// The core writes through the actor-injectable services (knex, tenant, actor,
-// data, options). Forward data/opts to the existing fakes so every payload
-// assertion below stays as-is.
 vi.mock('@alga-psa/assets/actions/assetActions', () => ({
-  // Forward only the payload/asset-id so the single-arg call assertions below
-  // (which never inspect the options arg) stay as-is.
-  createAssetRecord: (_knex: unknown, _tenant: unknown, _actor: unknown, data: unknown) => createAssetMock(data),
-  deleteAssetRecord: (_knex: unknown, _tenant: unknown, _actor: unknown, assetId: unknown, opts: unknown) =>
-    deleteAssetMock(assetId, opts),
+  createAssetInTransaction: (_knex: unknown, _tenant: unknown, _actor: unknown, data: unknown) => createAssetMock(data),
+}));
+
+vi.mock('@alga-psa/event-bus/publishers', () => ({
+  publishWorkflowEvent: vi.fn(),
 }));
 
 // F315: the registry read is knex-level — fake it; the resolver stays REAL.
@@ -201,6 +199,7 @@ function okAssetsResult() {
     items: huduItems(),
     count: 3,
     huduCompanyId: HUDU_COMPANY_ID,
+    connectionVersion: 'fixture-generation',
     companyUrl: 'https://hudu.example.com/c/55',
     fetchedAt: '2026-06-11T10:00:00.000Z',
     fromCache: true,
@@ -238,7 +237,6 @@ beforeEach(() => {
     ...data,
     asset_tag: `ALLOC-${data.name}`,
   }));
-  deleteAssetMock.mockResolvedValue({ success: true, deleted: true });
   getHuduAssetMappingRowsMock.mockResolvedValue([]);
   setHuduAssetMappingRowMock.mockImplementation(async (_knex, _tenant, input: { huduAssetId: number }) => ({
     ok: true,
@@ -286,6 +284,7 @@ describe('T218: importHuduAsset', () => {
     expect(setHuduAssetMappingRowMock).toHaveBeenCalledTimes(1);
     expect(setHuduAssetMappingRowMock).toHaveBeenCalledWith(knexCallableMock, TENANT, {
       assetId: 'created-EC-WS-001',
+      clientId: CLIENT_1,
       huduAssetId: 1,
       huduCompanyId: HUDU_COMPANY_ID,
       metadata: {
@@ -350,34 +349,14 @@ describe('T218: importHuduAsset', () => {
     expect(setHuduAssetMappingRowMock).not.toHaveBeenCalled();
   });
 
-  it('on mapping failure after creation it best-effort deletes the orphan and names it either way', async () => {
-    setHuduAssetMappingRowMock.mockResolvedValue({
-      ok: false,
-      code: 'mapping_conflict',
-      message: 'This asset or Hudu asset was just mapped by someone else. Refresh and try again.',
-    });
+  it('reports a mapping conflict as a failed import', async () => {
+    const message = 'This asset or Hudu asset was just mapped by someone else. Refresh and try again.';
+    setHuduAssetMappingRowMock.mockResolvedValue({ ok: false, code: 'mapping_conflict', message });
     const { importHuduAsset } = await importActions();
 
-    const cleaned = await importHuduAsset({ clientId: CLIENT_1, huduAssetId: 1 });
-    expect(deleteAssetMock).toHaveBeenCalledWith('created-EC-WS-001', { suppressRevalidate: true });
-    expect(cleaned).toMatchObject({
-      success: false,
-      code: 'mapping_failed',
-      orphanAssetId: 'created-EC-WS-001',
-      orphanCleanedUp: true,
+    expect(await importHuduAsset({ clientId: CLIENT_1, huduAssetId: 1 })).toEqual({
+      success: false, code: 'mapping_failed', error: message,
     });
-    expect((cleaned as { error: string }).error).toContain('was removed');
-
-    deleteAssetMock.mockRejectedValue(new Error('Permission denied: Cannot delete assets'));
-    const orphaned = await importHuduAsset({ clientId: CLIENT_1, huduAssetId: 1 });
-    expect(orphaned).toMatchObject({
-      success: false,
-      code: 'mapping_failed',
-      orphanAssetId: 'created-EC-WS-001',
-      orphanCleanedUp: false,
-    });
-    expect((orphaned as { error: string }).error).toContain('created-EC-WS-001');
-    expect((orphaned as { error: string }).error).toContain('not mapped');
   });
 });
 
@@ -570,7 +549,6 @@ describe('T259: layout_excluded single import', () => {
     expect((result as { error: string }).error).toContain("Don't import");
     expect(createAssetMock).not.toHaveBeenCalled();
     expect(setHuduAssetMappingRowMock).not.toHaveBeenCalled();
-    expect(deleteAssetMock).not.toHaveBeenCalled();
   });
 
   /**
@@ -676,7 +654,6 @@ describe('T264: serial_conflict single import', () => {
     });
     expect(createAssetMock).not.toHaveBeenCalled();
     expect(setHuduAssetMappingRowMock).not.toHaveBeenCalled();
-    expect(deleteAssetMock).not.toHaveBeenCalled();
     expect(attributeUpdates).toHaveLength(0);
     // Tenant-wide lookup normalizes in SQL and binds the trimmed lowercased serial.
     expect(serialConflictQueries).toHaveLength(1);
@@ -833,7 +810,6 @@ describe('T252: import attributes payload', () => {
     const result = await importHuduAsset({ clientId: CLIENT_1, huduAssetId: 1 });
 
     expect(result).toEqual({ success: false, error: 'attributes payload boom', code: 'create_failed' });
-    expect(deleteAssetMock).not.toHaveBeenCalled();
     expect(setHuduAssetMappingRowMock).not.toHaveBeenCalled();
   });
 });

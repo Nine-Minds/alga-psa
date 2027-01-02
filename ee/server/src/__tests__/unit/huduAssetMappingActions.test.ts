@@ -6,8 +6,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { contactDesignatedLayoutIds } from '@ee/lib/integrations/hudu/assetLayoutMapShared';
 
-import { HUDU_MAPPING_TABLE } from '../../lib/integrations/hudu/contracts';
-import { setCachedHuduList, clearHuduReferenceCache } from '../../lib/integrations/hudu/referenceData';
+import { huduConnectionVersion } from '../../lib/integrations/hudu/huduIntegrationRepository';
+import { setCachedHuduList, clearHuduReferenceCache, huduReferenceCacheScope } from '../../lib/integrations/hudu/referenceData';
 
 const TENANT = 'tenant-hudu-assets-1';
 const CLIENT_1 = '11111111-1111-1111-1111-111111111111';
@@ -15,17 +15,25 @@ const ASSET_1 = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1';
 const ASSET_2 = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2';
 const HUDU_COMPANY_ID = '55';
 
+const INSTANCE_ID = '2026-06-09T00:00:00.000Z';
+const connection = { is_active: true, connected_at: INSTANCE_ID } as Parameters<typeof huduReferenceCacheScope>[0];
+const origin = { clientId: CLIENT_1, huduCompanyId: HUDU_COMPANY_ID, instanceId: INSTANCE_ID };
+
 const internalUser = { user_id: 'user-1', tenant: TENANT, user_type: 'internal' };
 
 const hasPermissionMock = vi.fn();
 const assertTierAccessMock = vi.fn();
 
 const createTenantKnexMock = vi.fn();
+const createAssetReadContextMock = vi.fn();
+const isAssetActionAllowedMock = vi.fn();
 let assetsRows: Array<{ asset_id: string; asset_name: string; serial_number: string | null }> = [];
 const knexCallableMock = vi.fn((_table: string) => {
   const qb: Record<string, unknown> = {};
   qb.where = vi.fn(() => qb);
   qb.select = vi.fn(async () => assetsRows);
+  qb.forUpdate = vi.fn(() => qb);
+  qb.first = vi.fn(async () => ({ asset_id: ASSET_1, client_id: CLIENT_1 }));
   return qb;
 });
 
@@ -46,12 +54,32 @@ vi.mock('@alga-psa/auth', () => ({
   hasPermission: hasPermissionMock,
 }));
 
+vi.mock('@alga-psa/authorization/assetReadAuthorization', () => ({
+  createAssetReadContext: createAssetReadContextMock,
+  isAssetActionAllowed: isAssetActionAllowedMock,
+}));
+
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({
   assertTierAccess: assertTierAccessMock,
 }));
 
 vi.mock('server/src/lib/db', () => ({
   createTenantKnex: createTenantKnexMock,
+}));
+
+vi.mock('@ee/lib/integrations/credentialPersistence', async (importOriginal) => ({
+  ...(await importOriginal() as typeof import('@ee/lib/integrations/credentialPersistence')),
+  withCredentialLock: async (knex: unknown, _tenant: string, operation: (trx: unknown) => Promise<unknown>) => operation(knex),
+}));
+
+vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', async (importOriginal) => ({
+  ...(await importOriginal() as typeof import('@ee/lib/integrations/hudu/huduIntegrationRepository')),
+  getHuduIntegration: async () => connection,
+}));
+
+vi.mock('@ee/lib/integrations/hudu/secrets', async (importOriginal) => ({
+  ...(await importOriginal() as object),
+  resolveHuduCredentials: async () => ({ baseUrl: 'https://hudu.example.com', apiKey: 'fixture-hudu-key' }),
 }));
 
 vi.mock('@ee/lib/actions/integrations/huduDataActions', () => ({
@@ -118,6 +146,8 @@ beforeEach(() => {
   assetsRows = [];
 
   hasPermissionMock.mockResolvedValue(true);
+  createAssetReadContextMock.mockResolvedValue({});
+  isAssetActionAllowedMock.mockResolvedValue(true);
   assertTierAccessMock.mockResolvedValue(undefined);
 
   createTenantKnexMock.mockResolvedValue({ knex: knexCallableMock, tenant: TENANT });
@@ -130,6 +160,8 @@ beforeEach(() => {
     companyUrl: 'https://hudu.example.com/c/55',
     fetchedAt: '2026-06-11T10:00:00.000Z',
     fromCache: true,
+    instanceId: INSTANCE_ID,
+    connectionVersion: huduConnectionVersion(connection),
   });
   resolveHuduCompanyIdForClientMock.mockResolvedValue(HUDU_COMPANY_ID);
   getHuduAssetMappingRowsMock.mockResolvedValue([]);
@@ -179,6 +211,7 @@ describe('T216: getHuduAssetMappings', () => {
     expect(result).toEqual({
       state: 'ok',
       huduCompanyId: HUDU_COMPANY_ID,
+      instanceId: INSTANCE_ID,
       fetchedAt: '2026-06-11T10:00:00.000Z',
       fromCache: true,
       assets: [
@@ -295,9 +328,7 @@ describe('F213 action wrappers: setHuduAssetMapping / clearHuduAssetMapping', ()
   it('resolves the client mapped company for the row write and passes metadata through', async () => {
     const { setHuduAssetMapping } = await importActions();
 
-    const result = await setHuduAssetMapping({
-      clientId: CLIENT_1,
-      assetId: ASSET_1,
+    const result = await setHuduAssetMapping({ ...origin, assetId: ASSET_1,
       huduAssetId: 1,
       metadata: { hudu_asset_name: 'EC-WS-001', asset_layout_id: 7, primary_serial: 'SN-EC-1001' },
     });
@@ -305,6 +336,7 @@ describe('F213 action wrappers: setHuduAssetMapping / clearHuduAssetMapping', ()
     expect(result).toEqual({ success: true, data: { mapping_id: 'am-9' } });
     expect(resolveHuduCompanyIdForClientMock).toHaveBeenCalledWith(knexCallableMock, TENANT, CLIENT_1);
     expect(setHuduAssetMappingRowMock).toHaveBeenCalledWith(knexCallableMock, TENANT, {
+      clientId: CLIENT_1,
       assetId: ASSET_1,
       huduAssetId: 1,
       huduCompanyId: HUDU_COMPANY_ID,
@@ -312,14 +344,32 @@ describe('F213 action wrappers: setHuduAssetMapping / clearHuduAssetMapping', ()
     });
   });
 
-  it('enriches missing metadata from the Phase 1 assets cache before writing', async () => {
-    setCachedHuduList(TENANT, HUDU_COMPANY_ID, 'assets', huduItems().map(({ hudu_url, ...item }) => item));
+  it('conceals an asset denied by record-level update authorization and writes no mapping', async () => {
+    isAssetActionAllowedMock.mockResolvedValue(false);
     const { setHuduAssetMapping } = await importActions();
 
-    const result = await setHuduAssetMapping({ clientId: CLIENT_1, assetId: ASSET_1, huduAssetId: 1 });
+    await expect(setHuduAssetMapping({ ...origin, assetId: ASSET_1, huduAssetId: 1 })).resolves.toEqual({
+      success: false, code: 'not_found', error: 'Asset not found for this client.',
+    });
+    expect(createAssetReadContextMock).toHaveBeenCalledWith(knexCallableMock, TENANT, internalUser);
+    expect(isAssetActionAllowedMock).toHaveBeenCalledWith(
+      knexCallableMock, TENANT, {}, { asset_id: ASSET_1, client_id: CLIENT_1 }, 'update'
+    );
+    expect(setHuduAssetMappingRowMock).not.toHaveBeenCalled();
+  });
+
+  it('enriches missing metadata from the Phase 1 assets cache before writing', async () => {
+    setCachedHuduList(
+      TENANT, HUDU_COMPANY_ID, 'assets', huduItems().map(({ hudu_url, ...item }) => item),
+      undefined, huduReferenceCacheScope(connection)
+    );
+    const { setHuduAssetMapping } = await importActions();
+
+    const result = await setHuduAssetMapping({ ...origin, assetId: ASSET_1, huduAssetId: 1 });
 
     expect(result).toEqual({ success: true, data: { mapping_id: 'am-9' } });
     expect(setHuduAssetMappingRowMock).toHaveBeenCalledWith(knexCallableMock, TENANT, {
+      clientId: CLIENT_1,
       assetId: ASSET_1,
       huduAssetId: 1,
       huduCompanyId: HUDU_COMPANY_ID,
@@ -337,9 +387,9 @@ describe('F213 action wrappers: setHuduAssetMapping / clearHuduAssetMapping', ()
     resolveHuduCompanyIdForClientMock.mockResolvedValue(null);
     const { setHuduAssetMapping } = await importActions();
 
-    const result = await setHuduAssetMapping({ clientId: CLIENT_1, assetId: ASSET_1, huduAssetId: 1 });
+    const result = await setHuduAssetMapping({ ...origin, assetId: ASSET_1, huduAssetId: 1 });
 
-    expect(result).toEqual({ success: false, error: 'Client is not mapped to a Hudu company.' });
+    expect(result).toEqual({ success: false, code: 'connection_changed', error: expect.stringMatching(/reload.*retry/i) });
     expect(setHuduAssetMappingRowMock).not.toHaveBeenCalled();
   });
 
@@ -351,7 +401,7 @@ describe('F213 action wrappers: setHuduAssetMapping / clearHuduAssetMapping', ()
     });
     const { setHuduAssetMapping } = await importActions();
 
-    const result = await setHuduAssetMapping({ clientId: CLIENT_1, assetId: ASSET_2, huduAssetId: 1 });
+    const result = await setHuduAssetMapping({ ...origin, assetId: ASSET_2, huduAssetId: 1 });
 
     expect(result).toEqual({
       success: false,
@@ -363,11 +413,13 @@ describe('F213 action wrappers: setHuduAssetMapping / clearHuduAssetMapping', ()
   it('clearHuduAssetMapping clears by mapping id and reports not_found when nothing was cleared', async () => {
     const { clearHuduAssetMapping } = await importActions();
 
-    expect(await clearHuduAssetMapping({ mappingId: 'am-1' })).toEqual({ success: true, data: { cleared: 1 } });
-    expect(clearHuduAssetMappingRowMock).toHaveBeenCalledWith(knexCallableMock, TENANT, { mappingId: 'am-1' });
+    expect(await clearHuduAssetMapping({ ...origin, mappingId: 'am-1' })).toEqual({ success: true, data: { cleared: 1 } });
+    expect(clearHuduAssetMappingRowMock).toHaveBeenCalledWith(knexCallableMock, TENANT, {
+      mappingId: 'am-1', huduCompanyId: HUDU_COMPANY_ID,
+    });
 
     clearHuduAssetMappingRowMock.mockResolvedValue(0);
-    expect(await clearHuduAssetMapping({ huduAssetId: 999 })).toEqual({
+    expect(await clearHuduAssetMapping({ ...origin, huduAssetId: 999 })).toEqual({
       success: false,
       error: 'Mapping not found.',
       code: 'not_found',
@@ -378,10 +430,10 @@ describe('F213 action wrappers: setHuduAssetMapping / clearHuduAssetMapping', ()
     hasPermissionMock.mockResolvedValue(false);
     const { setHuduAssetMapping, clearHuduAssetMapping } = await importActions();
 
-    await expect(setHuduAssetMapping({ clientId: CLIENT_1, assetId: ASSET_1, huduAssetId: 1 })).rejects.toThrow(
+    await expect(setHuduAssetMapping({ ...origin, assetId: ASSET_1, huduAssetId: 1 })).rejects.toThrow(
       /insufficient permissions \(update\)/
     );
-    await expect(clearHuduAssetMapping({ mappingId: 'am-1' })).rejects.toThrow(/insufficient permissions \(update\)/);
+    await expect(clearHuduAssetMapping({ ...origin, mappingId: 'am-1' })).rejects.toThrow(/insufficient permissions \(update\)/);
     expect(hasPermissionMock).toHaveBeenCalledWith(internalUser, 'asset', 'update');
     expect(setHuduAssetMappingRowMock).not.toHaveBeenCalled();
     expect(clearHuduAssetMappingRowMock).not.toHaveBeenCalled();

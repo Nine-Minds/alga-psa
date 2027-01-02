@@ -32,7 +32,9 @@ import type {
   HuduAssetLayoutTypeMap,
   HuduLayoutAssignment,
 } from '../../integrations/hudu/assetLayoutMap';
+import { getHuduIntegration } from '../../integrations/hudu/huduIntegrationRepository';
 import { buildFieldsSchemaFromHuduLayout } from '../../integrations/hudu/layoutFieldSchema';
+import { assertHuduInstance, writeHuduConnectionSettings } from '../../integrations/hudu/secrets';
 import { huduActionErrorMessage } from './huduActionErrors';
 
 export type HuduLayoutMapActionResult<T> =
@@ -139,6 +141,7 @@ export type HuduCreateTypeFromLayoutResult =
 
 export interface CreateAssetTypeFromHuduLayoutInput {
   layoutId: number | string;
+  instanceId: string;
 }
 
 /**
@@ -159,55 +162,59 @@ export const createAssetTypeFromHuduLayout = withHuduSettingsAccess(
         return { success: false, error: 'layoutId is required.' };
       }
 
-      const client = await createHuduClient(tenant);
+      const { knex } = await createTenantKnex(tenant);
+      const origin = await getHuduIntegration(knex, tenant);
+      assertHuduInstance(origin, input.instanceId);
+      const client = await createHuduClient(tenant, { knex, connection: origin });
       const layout = await client.getAssetLayout(Number(layoutId));
       const fieldsSchema = buildFieldsSchemaFromHuduLayout(layout?.fields);
 
-      const { knex } = await createTenantKnex(tenant);
-      const created = await createAssetType(knex, tenant, {
-        name: layout.name,
-        fields_schema: fieldsSchema,
-      });
-      if (isRegistryFailure(created)) {
-        const { error } = created;
-        const slug = 'slug' in error ? error.slug : undefined;
-        switch (error.code) {
-          case 'slug_conflict':
-          case 'reserved_slug':
-            return {
-              success: false,
-              error: `An asset type already exists for slug "${slug}".`,
-              code: error.code,
-              slug,
-            };
-          case 'invalid_name':
-            return { success: false, error: error.message, code: 'invalid_name' };
-          case 'invalid_schema':
-            return {
-              success: false,
-              error: `The generated schema is invalid: ${error.issues.map((issue) => issue.message).join('; ')}`,
-              code: 'invalid_schema',
-            };
-          default:
-            return { success: false, error: `Failed to create the asset type (${error.code}).` };
+      return await writeHuduConnectionSettings(knex, tenant, input.instanceId, async (connection): Promise<HuduCreateTypeFromLayoutResult> => {
+        const created = await createAssetType(connection, tenant, {
+          name: layout.name,
+          fields_schema: fieldsSchema,
+        });
+        if (isRegistryFailure(created)) {
+          const { error } = created;
+          const slug = 'slug' in error ? error.slug : undefined;
+          switch (error.code) {
+            case 'slug_conflict':
+            case 'reserved_slug':
+              return {
+                success: false,
+                error: `An asset type already exists for slug "${slug}".`,
+                code: error.code,
+                slug,
+              };
+            case 'invalid_name':
+              return { success: false, error: error.message, code: 'invalid_name' };
+            case 'invalid_schema':
+              return {
+                success: false,
+                error: `The generated schema is invalid: ${error.issues.map((issue) => issue.message).join('; ')}`,
+                code: 'invalid_schema',
+              };
+            default:
+              return { success: false, error: `Failed to create the asset type (${error.code}).` };
+          }
         }
-      }
 
-      const createdType = created.value;
-      const current = await getHuduAssetLayoutTypeMap(knex, tenant);
-      const map = await setHuduAssetLayoutTypeMap(knex, tenant, {
-        ...current,
-        [String(layoutId)]: createdType.slug,
+        const createdType = created.value;
+        const current = await getHuduAssetLayoutTypeMap(connection, tenant);
+        const map = await setHuduAssetLayoutTypeMap(connection, tenant, {
+          ...current,
+          [String(layoutId)]: createdType.slug,
+        });
+
+        logger.info('[HuduLayoutMapActions] asset type created from layout', {
+          tenant,
+          layoutId: String(layoutId),
+          slug: createdType.slug,
+          fields: createdType.fields_schema.length,
+        });
+
+        return { success: true, data: { type: createdType, map } };
       });
-
-      logger.info('[HuduLayoutMapActions] asset type created from layout', {
-        tenant,
-        layoutId: String(layoutId),
-        slug: createdType.slug,
-        fields: createdType.fields_schema.length,
-      });
-
-      return { success: true, data: { type: createdType, map } };
     } catch (error) {
       logger.error('[HuduLayoutMapActions] createAssetTypeFromHuduLayout failed', {
         tenant,
@@ -234,7 +241,8 @@ export const setHuduAssetLayoutMap = withHuduSettingsAccess(
   async (
     _user,
     { tenant },
-    map: HuduAssetLayoutTypeMap
+    map: HuduAssetLayoutTypeMap,
+    instanceId: string,
   ): Promise<HuduLayoutMapActionResult<{ map: HuduAssetLayoutTypeMap }>> => {
     try {
       if (!map || typeof map !== 'object' || Array.isArray(map)) {
@@ -242,8 +250,10 @@ export const setHuduAssetLayoutMap = withHuduSettingsAccess(
       }
 
       const { knex } = await createTenantKnex(tenant);
-      const current = await getHuduAssetLayoutTypeMap(knex, tenant);
-      const persisted = await setHuduAssetLayoutTypeMap(knex, tenant, { ...current, ...map });
+      const persisted = await writeHuduConnectionSettings(knex, tenant, instanceId, async (connection) => {
+        const current = await getHuduAssetLayoutTypeMap(connection, tenant);
+        return setHuduAssetLayoutTypeMap(connection, tenant, { ...current, ...map });
+      });
 
       logger.info('[HuduLayoutMapActions] layout map saved', { tenant, layouts: Object.keys(persisted).length });
 

@@ -13,12 +13,15 @@
  * validation happens before any write or request.
  */
 
-import { normalizeLocalBaseUrl, UniFiApiError, type UniFiConnectionMode } from '../unifiApiClient';
+import { normalizeLocalBaseUrl, unifiSiteManagerBaseUrl, type UniFiConnectionMode } from '../unifiApiClient';
+import { normalizeControllerCa } from './controllerCa';
 
 export interface BoundDestination {
   mode: UniFiConnectionMode;
   /** Normalized origin; null for Site Manager. */
   localBaseUrl: string | null;
+  controllerCa?: string | null;
+  siteManagerBaseUrl?: string;
 }
 
 export interface DestinationRequest {
@@ -27,6 +30,7 @@ export interface DestinationRequest {
   localBaseUrl?: string | null;
   /** A key typed by the user in this request. */
   apiKey?: string | null;
+  controllerCa?: string | null;
 }
 
 export type DestinationDecision =
@@ -39,7 +43,7 @@ export type DestinationDecision =
   | { ok: false; error: string };
 
 export const DESTINATION_CHANGE_NEEDS_KEY =
-  'To change the controller URL or connection mode, enter a new API key. A saved key is only used with the controller it was saved for.';
+  'To change the controller URL, connection mode, or certificate, enter a new API key. A saved key is only used with the controller it was saved for.';
 
 export function decideDestination(args: {
   /** The destination saved with the stored key; null when no key is stored. */
@@ -50,19 +54,28 @@ export function decideDestination(args: {
   const newKey = request.apiKey?.trim() || '';
   const mode: UniFiConnectionMode = request.mode === 'local' ? 'local' : 'site_manager';
 
+  if (stored && !newKey && stored.mode !== mode) return { ok: false, error: DESTINATION_CHANGE_NEEDS_KEY };
+
   let requested: BoundDestination;
   try {
-    const rawUrl = request.localBaseUrl?.trim() || '';
     if (mode === 'local') {
-      if (!rawUrl && !(stored && stored.mode === 'local' && !newKey)) {
-        return { ok: false, error: 'A controller URL is required for local mode.' };
+      const rawUrl = request.localBaseUrl === undefined ? stored?.localBaseUrl : request.localBaseUrl;
+      if (!rawUrl?.trim()) {
+        return { ok: false, error: stored && !newKey
+          ? DESTINATION_CHANGE_NEEDS_KEY
+          : 'A controller URL is required for local mode.' };
       }
-      requested = { mode, localBaseUrl: rawUrl ? normalizeLocalBaseUrl(rawUrl) : (stored?.localBaseUrl ?? null) };
+      const localBaseUrl = normalizeLocalBaseUrl(rawUrl);
+      const controllerCa = request.controllerCa === undefined
+        ? stored?.controllerCa ?? null
+        : normalizeControllerCa(request.controllerCa);
+      requested = { mode, localBaseUrl, controllerCa };
     } else {
-      requested = { mode, localBaseUrl: null };
+      requested = { mode, localBaseUrl: null, siteManagerBaseUrl: unifiSiteManagerBaseUrl() };
     }
   } catch (error) {
-    return { ok: false, error: error instanceof UniFiApiError ? error.message : 'The controller URL is not valid.' };
+    if (stored && !newKey) return { ok: false, error: DESTINATION_CHANGE_NEEDS_KEY };
+    return { ok: false, error: error instanceof Error ? error.message : 'The controller URL is not valid.' };
   }
 
   if (newKey) {
@@ -73,7 +86,10 @@ export function decideDestination(args: {
     return { ok: false, error: 'A UniFi API key is required.' };
   }
 
-  const sameDestination = stored.mode === requested.mode && (stored.localBaseUrl ?? null) === (requested.localBaseUrl ?? null);
+  const sameDestination = stored.mode === requested.mode
+    && stored.localBaseUrl === requested.localBaseUrl
+    && (stored.controllerCa ?? null) === (requested.controllerCa ?? null)
+    && stored.siteManagerBaseUrl === requested.siteManagerBaseUrl;
   if (!sameDestination) {
     return { ok: false, error: DESTINATION_CHANGE_NEEDS_KEY };
   }

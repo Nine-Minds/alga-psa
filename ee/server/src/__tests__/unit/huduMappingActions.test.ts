@@ -9,6 +9,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const INSTANCE_ID = '2026-06-09T00:00:00.000Z';
 const TENANT = 'tenant-hudu-1';
 const CLIENT_1 = '11111111-1111-1111-1111-111111111111';
 const CLIENT_2 = '22222222-2222-2222-2222-222222222222';
@@ -53,7 +54,17 @@ vi.mock('server/src/lib/db', () => ({
   createTenantKnex: createTenantKnexMock,
 }));
 
-vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', () => ({
+vi.mock('@ee/lib/integrations/credentialPersistence', () => ({
+  withCredentialLock: async (knex: unknown, _tenant: string, operation: (trx: unknown) => Promise<unknown>) => operation(knex),
+}));
+
+vi.mock('@ee/lib/integrations/hudu/secrets', async (importOriginal) => ({
+  ...(await importOriginal() as object),
+  resolveHuduCredentials: async () => ({ baseUrl: 'https://hudu.example.com', apiKey: 'fixture-hudu-key' }),
+}));
+
+vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', async (importOriginal) => ({
+  ...(await importOriginal() as typeof import('@ee/lib/integrations/hudu/huduIntegrationRepository')),
   getHuduIntegration: getHuduIntegrationMock,
   upsertHuduIntegration: upsertHuduIntegrationMock,
 }));
@@ -96,7 +107,7 @@ beforeEach(() => {
 
   createTenantKnexMock.mockResolvedValue({ knex: knexCallableMock, tenant: TENANT });
 
-  getHuduIntegrationMock.mockResolvedValue(null);
+  getHuduIntegrationMock.mockResolvedValue({ is_active: true, connected_at: INSTANCE_ID, settings: {} });
   upsertHuduIntegrationMock.mockResolvedValue({});
 
   getCompaniesMock.mockResolvedValue(pagedCompanies());
@@ -106,8 +117,20 @@ beforeEach(() => {
 });
 
 describe('T040: syncHuduCompanies', () => {
+  it('discards an in-flight company cache refresh when the connection changes', async () => {
+    getHuduIntegrationMock
+      .mockResolvedValueOnce({ base_url: 'https://hudu-a.example.test' })
+      .mockResolvedValueOnce({ base_url: 'https://hudu-b.example.test' });
+    const { syncHuduCompanies } = await importActions();
+
+    expect(await syncHuduCompanies()).toMatchObject({ success: false, error: expect.stringMatching(/connection changed/) });
+    expect(getCompaniesMock).toHaveBeenCalledOnce();
+    expect(upsertHuduIntegrationMock).not.toHaveBeenCalled();
+  });
+
   it('fetches the full paginated company list and persists the compact settings cache', async () => {
     getHuduIntegrationMock.mockResolvedValue({
+      is_active: true, connected_at: INSTANCE_ID,
       tenant: TENANT,
       settings: { password_access: true },
     });
@@ -115,7 +138,7 @@ describe('T040: syncHuduCompanies', () => {
 
     const result = await syncHuduCompanies();
 
-    expect(createHuduClientMock).toHaveBeenCalledWith(TENANT);
+    expect(createHuduClientMock).toHaveBeenCalledWith(TENANT, expect.objectContaining({ knex: knexCallableMock }));
     expect(getCompaniesMock).toHaveBeenCalledTimes(1);
 
     expect(result).toMatchObject({ success: true });
@@ -242,7 +265,7 @@ describe('T046: getHuduCompanyMappings', () => {
 
     const result = await getHuduCompanyMappings();
 
-    expect(createHuduClientMock).toHaveBeenCalledWith(TENANT);
+    expect(createHuduClientMock).toHaveBeenCalledWith(TENANT, expect.objectContaining({ knex: knexCallableMock }));
     expect(result).toMatchObject({
       success: true,
       data: {
@@ -266,6 +289,7 @@ describe('T046: getHuduCompanyMappings', () => {
 describe('F045 action wrappers: setHuduCompanyMapping / clearHuduCompanyMapping', () => {
   it('enriches missing metadata from the companies cache before writing', async () => {
     getHuduIntegrationMock.mockResolvedValue({
+      is_active: true, connected_at: INSTANCE_ID,
       tenant: TENANT,
       settings: {
         companies_cache: {
@@ -276,7 +300,7 @@ describe('F045 action wrappers: setHuduCompanyMapping / clearHuduCompanyMapping'
     });
     const { setHuduCompanyMapping } = await importActions();
 
-    const result = await setHuduCompanyMapping({ clientId: CLIENT_1, huduCompanyId: 101 });
+    const result = await setHuduCompanyMapping({ instanceId: INSTANCE_ID, clientId: CLIENT_1, huduCompanyId: 101 });
 
     expect(result).toEqual({ success: true, data: { mapping_id: 'mapping-1' } });
     expect(setHuduCompanyMappingRowMock).toHaveBeenCalledWith(knexCallableMock, TENANT, {
@@ -294,7 +318,7 @@ describe('F045 action wrappers: setHuduCompanyMapping / clearHuduCompanyMapping'
     });
     const { setHuduCompanyMapping } = await importActions();
 
-    const result = await setHuduCompanyMapping({ clientId: CLIENT_1, huduCompanyId: 202 });
+    const result = await setHuduCompanyMapping({ instanceId: INSTANCE_ID, clientId: CLIENT_1, huduCompanyId: 202 });
 
     expect(result).toEqual({
       success: false,
@@ -307,7 +331,7 @@ describe('F045 action wrappers: setHuduCompanyMapping / clearHuduCompanyMapping'
     clearHuduCompanyMappingRowMock.mockResolvedValue(0);
     const { clearHuduCompanyMapping } = await importActions();
 
-    const result = await clearHuduCompanyMapping({ huduCompanyId: 999 });
+    const result = await clearHuduCompanyMapping({ instanceId: INSTANCE_ID, huduCompanyId: 999 });
 
     expect(result).toEqual({ success: false, error: 'Mapping not found.', code: 'not_found' });
   });
@@ -315,10 +339,11 @@ describe('F045 action wrappers: setHuduCompanyMapping / clearHuduCompanyMapping'
   it('clearHuduCompanyMapping clears by mapping id and is update-gated', async () => {
     const { clearHuduCompanyMapping } = await importActions();
 
-    const result = await clearHuduCompanyMapping({ mappingId: 'mapping-1' });
+    const result = await clearHuduCompanyMapping({ instanceId: INSTANCE_ID, mappingId: 'mapping-1' });
 
     expect(result).toEqual({ success: true, data: { cleared: 1 } });
     expect(clearHuduCompanyMappingRowMock).toHaveBeenCalledWith(knexCallableMock, TENANT, {
+      instanceId: INSTANCE_ID,
       mappingId: 'mapping-1',
     });
     expect(hasPermissionMock).toHaveBeenCalledWith(internalUser, 'system_settings', 'update');

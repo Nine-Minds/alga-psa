@@ -9,6 +9,13 @@
  */
 
 import type { HuduAssetPassword, HuduAssetPasswordSummary } from './contracts';
+import type { HuduIntegrationRecord } from './huduIntegrationRepository';
+
+export function huduReferenceCacheScope(row: HuduIntegrationRecord | null): string {
+  // A connect on another replica cannot clear this process's cache. Entries
+  // from an earlier connection must miss even if its company IDs are reused.
+  return JSON.stringify([row?.base_url, row?.connected_at, row?.is_active]);
+}
 
 export type HuduReferenceResource = 'assets' | 'articles' | 'asset_passwords';
 
@@ -19,6 +26,7 @@ interface HuduReferenceCacheEntry {
   items: unknown[];
   fetchedAt: string;
   expiresAt: number;
+  scope: string;
 }
 
 export interface HuduReferenceCacheHit<T> {
@@ -35,7 +43,8 @@ function cacheKey(tenant: string, huduCompanyId: string, resource: HuduReference
 export function getCachedHuduList<T>(
   tenant: string,
   huduCompanyId: string,
-  resource: HuduReferenceResource
+  resource: HuduReferenceResource,
+  scope = '',
 ): HuduReferenceCacheHit<T> | null {
   const key = cacheKey(tenant, huduCompanyId, resource);
   const entry = referenceCache.get(key);
@@ -44,7 +53,7 @@ export function getCachedHuduList<T>(
     referenceCache.delete(key);
     return null;
   }
-  return { items: entry.items as T[], fetchedAt: entry.fetchedAt };
+  return entry.scope === scope ? { items: entry.items as T[], fetchedAt: entry.fetchedAt } : null;
 }
 
 export function setCachedHuduList(
@@ -52,7 +61,8 @@ export function setCachedHuduList(
   huduCompanyId: string,
   resource: HuduReferenceResource,
   items: unknown[],
-  fetchedAt: string = new Date().toISOString()
+  fetchedAt: string = new Date().toISOString(),
+  scope = '',
 ): void {
   const key = cacheKey(tenant, huduCompanyId, resource);
   // Capped FIFO: Map preserves insertion order; drop the oldest entry at the cap.
@@ -61,7 +71,7 @@ export function setCachedHuduList(
     const oldest = referenceCache.keys().next().value;
     if (oldest !== undefined) referenceCache.delete(oldest);
   }
-  referenceCache.set(key, { items, fetchedAt, expiresAt: Date.now() + HUDU_REFERENCE_CACHE_TTL_MS });
+  referenceCache.set(key, { items, fetchedAt, scope, expiresAt: Date.now() + HUDU_REFERENCE_CACHE_TTL_MS });
 }
 
 export function clearHuduReferenceCache(): void {

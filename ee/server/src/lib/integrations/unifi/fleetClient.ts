@@ -29,6 +29,8 @@ import logger from '@alga-psa/core/logger';
 import {
   UNIFI_LOCAL_HOST_ID,
   UniFiApiClient,
+  assertUniFiRecordLimit,
+  unifiSiteManagerBaseUrl,
   UniFiApiError,
   UniFiMissingKeyError,
   type UniFiClientSurface,
@@ -128,11 +130,12 @@ export class UniFiFleetClient implements UniFiClientSurface {
     this.onIntegrationAuthFailure = options.onIntegrationAuthFailure;
     this.createChild =
       options.createChild ??
-      ((credential, secrets) =>
+      ((_credential, secrets) =>
         new UniFiApiClient({
           apiKey: secrets.apiKey,
-          mode: credential.mode,
+          mode: secrets.mode,
           localBaseUrl: secrets.localBaseUrl ?? undefined,
+          controllerCa: secrets.controllerCa ?? undefined,
           // The fleet records auth failures per credential itself.
           onAuthFailure: async () => undefined,
         }));
@@ -158,6 +161,9 @@ export class UniFiFleetClient implements UniFiClientSurface {
     if (!pending) {
       pending = (async () => {
         const secrets = await this.store.readSecrets(credential);
+        if (secrets && (secrets.mode !== credential.mode || (
+          secrets.mode === 'site_manager' && secrets.siteManagerBaseUrl !== unifiSiteManagerBaseUrl()
+        ))) throw new UniFiApiError('This UniFi credential is unavailable. Reconnect with a new API key.', 'credential_unavailable');
         if (!secrets?.apiKey) {
           await this.store.recordCredentialResult(credential.credentialId, {
             lastError: 'No API key is stored for this credential. Replace the key.',
@@ -165,7 +171,12 @@ export class UniFiFleetClient implements UniFiClientSurface {
           return null;
         }
         return this.createChild(credential, secrets);
-      })();
+      })().catch(async (error) => {
+        if (error instanceof UniFiApiError && error.kind === 'credential_unavailable') {
+          await this.store.recordCredentialResult(credential.credentialId, { lastError: error.message }).catch(() => undefined);
+        }
+        throw error;
+      });
       this.children.set(credential.credentialId, pending);
     }
     return pending;
@@ -350,13 +361,13 @@ export class UniFiFleetClient implements UniFiClientSurface {
     let transient: unknown = null;
 
     for (const credential of candidates) {
-      const child = await this.getChild(credential);
-      if (!child) {
-        missingKey.push(credential);
-        continue;
-      }
-      attempted += 1;
       try {
+        const child = await this.getChild(credential);
+        if (!child) {
+          missingKey.push(credential);
+          continue;
+        }
+        attempted += 1;
         const result = await operation(child, this.childHostId(credential, hostId));
         const trustedHit = trustedOwnerId === credential.credentialId && known?.state === 'routed';
         if (!trustedHit || (known && !known.consoleName && console.name)) {
@@ -446,6 +457,8 @@ export class UniFiFleetClient implements UniFiClientSurface {
     const locals = this.activeCredentials(state, 'local');
 
     if (siteManager.length + locals.length === 0) {
+      const unavailable = state.credentials.find((credential) => credential.lastError && credential.mode === 'local');
+      if (unavailable?.lastError) throw new UniFiApiError(unavailable.lastError, 'credential_unavailable');
       const parked = state.credentials.some((credential) => credential.status === 'reconnect_required');
       if (parked) {
         throw new UniFiApiError('UniFi rejected the API key. Create a new key and reconnect the integration.', 'auth', 401);
@@ -473,7 +486,10 @@ export class UniFiFleetClient implements UniFiClientSurface {
         succeeded += 1;
         await this.recordSuccess(outcome.credential);
         for (const console of outcome.consoles) {
-          if (!byHost.has(console.hostId)) byHost.set(console.hostId, console);
+          if (!byHost.has(console.hostId)) {
+            assertUniFiRecordLimit(byHost.size + 1);
+            byHost.set(console.hostId, console);
+          }
         }
         continue;
       }
@@ -492,7 +508,15 @@ export class UniFiFleetClient implements UniFiClientSurface {
       const hostId = credential.localHostId ?? UNIFI_LOCAL_HOST_ID;
       // The migrated credential keeps today's console name so mapping labels do not change.
       const name = hostId === UNIFI_LOCAL_HOST_ID ? 'Local controller' : credential.label;
+      if (!byHost.has(hostId)) assertUniFiRecordLimit(byHost.size + 1);
       byHost.set(hostId, { hostId, name, type: 'local', state: null });
+      try {
+        if (!(await this.getChild(credential))) continue;
+      } catch (error) {
+        if (!(error instanceof UniFiApiError) || error.kind !== 'credential_unavailable') throw error;
+        // Keep the console in scope discovery so listSites can report its failure.
+        continue;
+      }
       const route = state.routes.get(hostId);
       if (route?.credentialId !== credential.credentialId || route.state !== 'routed') {
         await this.persistRoute(state, {
@@ -525,8 +549,9 @@ export class UniFiFleetClient implements UniFiClientSurface {
     const failures: UniFiSiteListFailure[] = [];
     const unreachable: UniFiUnreachableConsole[] = [];
     for (const console of consoles) {
+      let page: UniFiSite[];
       try {
-        sites.push(...(await this.listSitesForHost(console)));
+        page = await this.listSitesForHost(console);
       } catch (error) {
         if (error instanceof UniFiConsoleUnreachableError) {
           unreachable.push({ hostId: console.hostId, name: console.name, suggestedAction: UNREACHABLE_CONSOLE_ACTION });
@@ -538,7 +563,10 @@ export class UniFiFleetClient implements UniFiClientSurface {
           hostName: console.name,
           message: error instanceof Error ? error.message : String(error),
         });
+        continue;
       }
+      assertUniFiRecordLimit(sites.length + page.length);
+      sites.push(...page);
     }
     // An authorized console may legitimately have no sites. Fail only when
     // none of the listed consoles could be inspected and at least one was denied.
@@ -637,7 +665,7 @@ export class UniFiFleetClient implements UniFiClientSurface {
     if (everyAuth) {
       throw new UniFiApiError('UniFi rejected the API key. Create a new key and reconnect the integration.', 'auth', 401);
     }
-    throw new UniFiApiError(results.find((result) => result.error)?.error ?? 'Unable to connect to UniFi.', 'http');
+    throw new UniFiApiError(results.find((result) => result.error)?.error ?? 'Unable to connect to UniFi.', 'credential_unavailable');
   }
 
   /** Observability payload for sync results (PRD §9). Labels only: no ids, no key material. */

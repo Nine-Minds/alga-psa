@@ -2138,6 +2138,7 @@
           "sync": "Synchronisierung aus Hudu fehlgeschlagen.",
           "rateLimited": "Hudu-Ratenlimit erreicht. Versuchen Sie es später erneut.",
           "unmapped": "Dieser Kunde ist keinem Hudu-Unternehmen zugeordnet.",
+          "connectionChanged": "Die Hudu-Verbindung hat sich geändert. Laden Sie die Verbindung neu und versuchen Sie es erneut.",
           "assetAlreadyMapped": "Dieses Asset ist bereits einem anderen Hudu-Asset zugeordnet. Entfernen Sie zuerst die bestehende Zuordnung.",
           "huduAssetAlreadyMapped": "Dieses Hudu-Asset ist bereits einem Asset zugeordnet. Entfernen Sie zuerst die bestehende Zuordnung.",
           "mappingConflict": "Diese Zuordnung steht im Konflikt mit einer bestehenden Zuordnung. Aktualisieren Sie und versuchen Sie es erneut.",
@@ -2316,7 +2317,7 @@
           "testPassedWithPasswords": "Hudu-Verbindungstest erfolgreich. Passwortzugriff ist für diesen Schlüssel aktiviert.",
           "testPassedNoPasswords": "Hudu-Verbindungstest erfolgreich. Passwortzugriff ist für diesen Schlüssel nicht aktiviert.",
           "disconnected": "Hudu-Verbindung getrennt.",
-          "connectedNewInstance": "Mit Hudu verbunden. Dies ist eine andere Hudu-Instanz, daher wurden die Asset-Layout-Zuordnung, die zwischengespeicherte Kundenliste, die ausgewählten Kontakt-Layouts und der Bericht des letzten Durchlaufs gelöscht – sie bezogen sich auf Datensätze der vorherigen Instanz. Synchronisierungsrichtungen, Richtlinien und die Kontaktfeld-Zuordnung wurden beibehalten."
+          "connectedNewInstance": "Mit Hudu verbunden. Dies ist eine andere Hudu-Instanz, daher wurden die gespeicherten Zuordnungen, die Asset-Layout-Zuordnung, die zwischengespeicherte Kundenliste, die ausgewählten Kontakt-Layouts und der Bericht des letzten Durchlaufs gelöscht – sie bezogen sich auf Datensätze der vorherigen Instanz. Synchronisierungsrichtungen, Richtlinien und die Kontaktfeld-Zuordnung wurden beibehalten."
         },
         "errors": {
           "loadStatus": "Hudu-Verbindungsstatus konnte nicht geladen werden.",
@@ -2338,6 +2339,7 @@
           "summaryAssets": "Assets: {{created}} erstellt · {{updated}} aktualisiert · {{skipped}} übersprungen · {{failed}} fehlgeschlagen",
           "toastErrorTitle": "Hudu-Synchronisierungsfehler",
           "importDoneTitle": "Hudu-Import abgeschlossen",
+          "redirectBlocked": "Der Endpunkt hat die Anfrage umgeleitet. Geben Sie die endgültige Endpunkt-URL ein.",
           "syncDoneTitle": "Hudu-Synchronisierung abgeschlossen",
           "importing": "Wird importiert…",
           "selectedClient": "der ausgewählte Kunde",
@@ -4097,7 +4099,9 @@
           "modeSiteManager": "Site Manager (Cloud)",
           "modeLocal": "Lokaler Controller",
           "localBaseUrl": "Controller-URL",
-          "localBaseUrlPlaceholder": "https://unifi.example.com"
+          "localBaseUrlPlaceholder": "https://unifi.example.com",
+          "controllerCa": "Controller-Zertifikat (optional)",
+          "controllerCaHelp": "Fügen Sie ein PEM-Zertifikat für eine private Zertifizierungsstelle oder einen Controller mit selbstsigniertem Zertifikat ein. Zum Ändern oder Entfernen ist ein neuer API-Schlüssel erforderlich."
         },
         "mappings": {
           "site": "UniFi-Standort",
@@ -4140,7 +4144,8 @@
             "actions": "Aktionen"
           },
           "statusActive": "Aktiv",
-          "statusReconnect": "Schlüssel abgelehnt",
+          "statusReconnect": "Erneute Verbindung erforderlich",
+          "certificateConfigured": "Benutzerdefiniertes Zertifikat eingerichtet",
           "statusDisabled": "Deaktiviert",
           "noConsoles": "Noch keine",
           "unreachableTitle": "Einige Konsolen sind sichtbar, aber keiner Ihrer Schlüssel hat Zugriff darauf.",

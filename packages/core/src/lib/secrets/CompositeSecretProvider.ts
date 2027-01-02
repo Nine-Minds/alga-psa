@@ -70,6 +70,22 @@ export class CompositeSecretProvider implements ISecretProvider {
     return undefined;
   }
 
+  async getTenantSecretGroup(tenantId: string, names: readonly string[]): Promise<Array<string | undefined>> {
+    for (const provider of this.readProviders) {
+      const values = provider.getTenantSecretGroup
+        ? await provider.getTenantSecretGroup(tenantId, names)
+        : await Promise.all(names.map((name) => provider.getTenantSecret(tenantId, name)));
+      if (values.some((value) => value !== undefined)) return values;
+    }
+    return names.map(() => undefined);
+  }
+
+  async getCommittedTenantSecret(tenantId: string, name: string): Promise<string | undefined> {
+    return this.writeProvider.getCommittedTenantSecret
+      ? this.writeProvider.getCommittedTenantSecret(tenantId, name)
+      : this.writeProvider.getTenantSecret(tenantId, name);
+  }
+
   /**
    * Sets a tenant-specific secret using the write provider.
    *

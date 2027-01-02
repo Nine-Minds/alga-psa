@@ -72,7 +72,7 @@ export function createFabricSimulator(options: FabricSimulatorOptions) {
 
   const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
     const url = new URL(String(input));
-    const key = String((init?.headers as Record<string, string> | undefined)?.['X-API-KEY'] ?? '');
+    const key = new Headers(init?.headers).get('x-api-key') ?? '';
     const record = (status: number): void => {
       calls.push({ key, method: init?.method ?? 'GET', path: url.pathname, host: url.host, status });
     };
@@ -86,7 +86,7 @@ export function createFabricSimulator(options: FabricSimulatorOptions) {
 
     if (url.pathname === '/v1/hosts') {
       return answer({
-        data: visibleTo(scope).map((console) => ({
+        data: visibleTo(scope).slice(0, Number(url.searchParams.get('pageSize') ?? '100')).map((console) => ({
           id: console.hostId,
           type: 'console',
           reportedState: { name: console.name, state: 'connected' },
@@ -205,7 +205,10 @@ export function createMemoryStore(initial: {
   const secrets = new Map<string, UniFiCredentialSecrets>();
   const credentials = initial.credentials.map((entry) => {
     const { __key, ...record } = entry;
-    secrets.set(record.credentialId, { apiKey: __key, localBaseUrl: record.mode === 'local' ? 'https://10.0.0.1' : null });
+    secrets.set(record.credentialId, {
+      apiKey: __key, mode: record.mode, localBaseUrl: record.mode === 'local' ? 'https://10.0.0.1' : null,
+      siteManagerBaseUrl: record.mode === 'site_manager' ? 'https://api.ui.com' : undefined,
+    });
     return record as UniFiCredentialRecord;
   });
   const routes = new Map((initial.routes ?? []).map((route) => [route.hostId, route]));

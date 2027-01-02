@@ -10,6 +10,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const TENANT = 'tenant-hudu-1';
 const API_KEY = 'super-secret-api-key-123';
 const BASE_URL = 'https://docs.example.com';
+const ENVELOPE = JSON.stringify({ version: 1, apiKey: API_KEY, baseUrl: BASE_URL });
+const CONNECTED_AT = '2026-06-09T00:00:00.000Z';
+const BOUND_ENVELOPE = JSON.stringify({ ...JSON.parse(ENVELOPE), connectedAt: CONNECTED_AT });
+const transactionMock = vi.fn(async (run: (trx: unknown) => Promise<unknown>): Promise<unknown> => run(knexCallableMock));
 
 const internalUser = { user_id: 'user-1', tenant: TENANT, user_type: 'internal' };
 
@@ -20,8 +24,13 @@ const getTenantSecretMock = vi.fn();
 const setTenantSecretMock = vi.fn();
 const deleteTenantSecretMock = vi.fn();
 
-const knexCallableMock = vi.fn();
+const knexCallableMock = Object.assign(vi.fn(), {
+  transaction: transactionMock,
+  raw: async () => undefined,
+});
 const createTenantKnexMock = vi.fn();
+
+vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => knexCallableMock }));
 
 const getHuduIntegrationMock = vi.fn();
 const upsertHuduIntegrationMock = vi.fn();
@@ -57,7 +66,8 @@ vi.mock('server/src/lib/db', () => ({
   createTenantKnex: createTenantKnexMock,
 }));
 
-vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', () => ({
+vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', async (importOriginal) => ({
+  ...(await importOriginal() as typeof import('@ee/lib/integrations/hudu/huduIntegrationRepository')),
   getHuduIntegration: getHuduIntegrationMock,
   upsertHuduIntegration: upsertHuduIntegrationMock,
   connectHuduIntegration: connectHuduIntegrationMock,
@@ -69,7 +79,8 @@ vi.mock('@ee/lib/integrations/hudu/referenceData', () => ({
   clearHuduReferenceCacheForTenant: clearHuduReferenceCacheForTenantMock,
 }));
 
-vi.mock('@ee/lib/integrations/hudu/huduClient', () => ({
+vi.mock('@ee/lib/integrations/hudu/huduClient', async (importOriginal) => ({
+  ...(await importOriginal() as object),
   buildHuduApiBaseUrl: (baseUrl: string) =>
     baseUrl.trim().replace(/\/+$/, '').replace(/\/api(?:\/v1)?$/, '').concat('/api/v1'),
   HuduClient: class {
@@ -101,7 +112,7 @@ beforeEach(() => {
   assertTierAccessMock.mockResolvedValue(undefined);
 
   getTenantSecretMock.mockResolvedValue(null);
-  setTenantSecretMock.mockResolvedValue(undefined);
+  setTenantSecretMock.mockReset().mockResolvedValue(undefined);
   deleteTenantSecretMock.mockResolvedValue(undefined);
 
   createTenantKnexMock.mockResolvedValue({ knex: knexCallableMock, tenant: TENANT });
@@ -134,6 +145,51 @@ beforeEach(() => {
   validateConnectionMock.mockResolvedValue(validResult);
 });
 
+it('T013 preserves the previously committed Hudu pair when a replacement write fails', async () => {
+  const { connectHudu } = await importActions();
+  const { resolveHuduCredentials } = await import('@ee/lib/integrations/hudu/secrets');
+  const secrets = new Map([['hudu_credential', ENVELOPE], ['hudu_api_key', API_KEY], ['hudu_base_url', BASE_URL]]);
+  getTenantSecretMock.mockImplementation(async (_tenant: string, name: string) => secrets.get(name));
+  let splitWrites = 0;
+  setTenantSecretMock.mockImplementationOnce(async (_tenant: string, name: string, value: string) => {
+    if (name === 'hudu_credential' || ++splitWrites === 2) throw new Error('fixture write interrupted');
+    secrets.set(name, value);
+  }).mockRejectedValueOnce(new Error('fixture split write interrupted'));
+  expect(await connectHudu({ apiKey: 'replacement-fixture-key', baseUrl: 'https://other.example.test' }))
+    .toMatchObject({ success: false });
+  expect(setTenantSecretMock).toHaveBeenCalledTimes(1);
+  expect(deleteTenantSecretMock).not.toHaveBeenCalled();
+  expect(await resolveHuduCredentials(TENANT)).toEqual({ apiKey: API_KEY, baseUrl: BASE_URL });
+});
+
+it.each([null, BASE_URL, 'https://other.example.test/install'])(
+  'fails closed after a commit failure with previous URL %s',
+  async (previousUrl) => {
+    const { connectHudu, testHuduConnection } = await importActions();
+    const { resolveHuduCredentials } = await import('@ee/lib/integrations/hudu/secrets');
+    const replacement = { baseUrl: 'https://other.example.test/install', apiKey: 'replacement-fixture-key' };
+    let envelope = previousUrl ? BOUND_ENVELOPE : undefined;
+    getHuduIntegrationMock.mockResolvedValue(previousUrl ? { base_url: previousUrl, is_active: true, connected_at: CONNECTED_AT } : null);
+    getTenantSecretMock.mockImplementation(async (_tenant: string, name: string) =>
+      name === 'hudu_credential' ? envelope : undefined
+    );
+    setTenantSecretMock.mockImplementation(async (_tenant: string, _name: string, value: string) => {
+      envelope = value;
+    });
+    transactionMock.mockImplementationOnce(async (run) => {
+      await run(knexCallableMock);
+      throw new Error('fixture transaction commit failed');
+    });
+
+    expect(await connectHudu(replacement)).toMatchObject({ success: false });
+    expect(connectHuduIntegrationMock).toHaveBeenCalledOnce();
+    expect(JSON.parse(envelope!)).toMatchObject(replacement);
+    await expect(resolveHuduCredentials(TENANT)).rejects.toThrow(/Reconnect Hudu/);
+    expect(await testHuduConnection()).toMatchObject({ success: false, error: expect.stringMatching(/Reconnect Hudu/) });
+    expect(validateConnectionMock).toHaveBeenCalledOnce();
+  }
+);
+
 describe('T023: connectHudu', () => {
   it('stores both secrets via the secret provider and upserts the row active', async () => {
     const { connectHudu } = await importActions();
@@ -144,8 +200,10 @@ describe('T023: connectHudu', () => {
       success: true,
       data: { connected: true, isActive: true, baseUrl: BASE_URL, passwordAccess: true },
     });
-    expect(setTenantSecretMock).toHaveBeenCalledWith(TENANT, 'hudu_api_key', API_KEY);
-    expect(setTenantSecretMock).toHaveBeenCalledWith(TENANT, 'hudu_base_url', BASE_URL);
+    expect(setTenantSecretMock).toHaveBeenCalledOnce();
+    expect(JSON.parse(setTenantSecretMock.mock.calls[0][2])).toEqual({
+      ...JSON.parse(ENVELOPE), connectedAt: expect.any(String),
+    });
     // The sync settings are MERGED, never replaced: a rotated key must not wipe
     // contact_sync / kb_sync / the layout map (one jsonb statement, no read-then-write).
     expect(connectHuduIntegrationMock).toHaveBeenCalledWith(
@@ -155,6 +213,7 @@ describe('T023: connectHudu', () => {
         baseUrl: BASE_URL,
         connectedAt: expect.any(String),
         passwordAccess: true,
+        previousInstanceId: null,
         resetInstanceScopedSettings: false,
       }
     );
@@ -213,7 +272,7 @@ describe('T023: connectHudu', () => {
 
   it('reuses the stored api key only when the input keeps the stored base URL', async () => {
     getTenantSecretMock.mockImplementation(async (_tenant: string, name: string) =>
-      name === 'hudu_api_key' ? API_KEY : BASE_URL
+      name === 'hudu_credential' ? ENVELOPE : undefined
     );
     const { connectHudu } = await importActions();
 
@@ -223,13 +282,15 @@ describe('T023: connectHudu', () => {
     expect(huduClientConstructorSpy).toHaveBeenCalledWith(
       expect.objectContaining({ credentials: { apiKey: API_KEY, baseUrl: BASE_URL } })
     );
-    expect(setTenantSecretMock).toHaveBeenCalledWith(TENANT, 'hudu_api_key', API_KEY);
-    expect(setTenantSecretMock).toHaveBeenCalledWith(TENANT, 'hudu_base_url', BASE_URL);
+    expect(setTenantSecretMock).toHaveBeenCalledOnce();
+    expect(JSON.parse(setTenantSecretMock.mock.calls[0][2])).toEqual({
+      ...JSON.parse(ENVELOPE), connectedAt: expect.any(String),
+    });
   });
 
   it('requires a fresh api key when changing the base URL', async () => {
     getTenantSecretMock.mockImplementation(async (_tenant: string, name: string) =>
-      name === 'hudu_api_key' ? API_KEY : BASE_URL
+      name === 'hudu_credential' ? ENVELOPE : undefined
     );
     const { connectHudu } = await importActions();
 
@@ -240,12 +301,36 @@ describe('T023: connectHudu', () => {
     expect(setTenantSecretMock).not.toHaveBeenCalled();
   });
 
+  it('preserves a replacement committed while a blank-key reconnect is validating', async () => {
+    const { connectHudu } = await importActions();
+    let envelope = ENVELOPE;
+    getTenantSecretMock.mockImplementation(async (_tenant: string, name: string) =>
+      name === 'hudu_credential' ? envelope : undefined
+    );
+    setTenantSecretMock.mockImplementation(async (_tenant: string, _name: string, value: string) => {
+      envelope = value;
+    });
+    const replacement = { baseUrl: 'https://other.example.test', apiKey: 'replacement-fixture-key' };
+    validateConnectionMock.mockImplementationOnce(async () => {
+      expect(await connectHudu(replacement)).toMatchObject({ success: true });
+      return validResult;
+    });
+
+    expect(await connectHudu({ baseUrl: BASE_URL })).toMatchObject({
+      success: false,
+      error: 'Hudu credentials changed during validation. Retry with the current connection details.',
+    });
+    expect(JSON.parse(envelope)).toEqual({ version: 1, ...replacement, connectedAt: expect.any(String) });
+    expect(setTenantSecretMock).toHaveBeenCalledTimes(1);
+    expect(connectHuduIntegrationMock).toHaveBeenCalledTimes(1);
+  });
+
   it('F033: still requires an api key when none is stored', async () => {
     const { connectHudu } = await importActions();
 
     const result = await connectHudu({ baseUrl: BASE_URL });
 
-    expect(result).toEqual({ success: false, error: 'Hudu API key is required when changing the base URL.' });
+    expect(result).toEqual({ success: false, error: 'Reconnect Hudu with the instance URL and a new API key.' });
     expect(validateConnectionMock).not.toHaveBeenCalled();
     expect(setTenantSecretMock).not.toHaveBeenCalled();
   });
@@ -292,15 +377,14 @@ describe('T024: testHuduConnection', () => {
 
   it('validates the stored credentials when no candidate is provided', async () => {
     getTenantSecretMock.mockImplementation(async (_tenant: string, name: string) =>
-      name === 'hudu_api_key' ? API_KEY : BASE_URL
+      name === 'hudu_credential' ? ENVELOPE : undefined
     );
     const { testHuduConnection } = await importActions();
 
     const result = await testHuduConnection();
 
     expect(result).toEqual({ success: true, data: { connected: true, passwordAccess: true } });
-    expect(getTenantSecretMock).toHaveBeenCalledWith(TENANT, 'hudu_api_key');
-    expect(getTenantSecretMock).toHaveBeenCalledWith(TENANT, 'hudu_base_url');
+    expect(getTenantSecretMock).toHaveBeenCalledWith(TENANT, 'hudu_credential');
     expect(huduClientConstructorSpy).toHaveBeenCalledWith(
       expect.objectContaining({ credentials: { apiKey: API_KEY, baseUrl: BASE_URL } })
     );
@@ -308,7 +392,7 @@ describe('T024: testHuduConnection', () => {
 
   it('requires a fresh api key when testing a changed base URL', async () => {
     getTenantSecretMock.mockImplementation(async (_tenant: string, name: string) =>
-      name === 'hudu_api_key' ? API_KEY : BASE_URL
+      name === 'hudu_credential' ? ENVELOPE : undefined
     );
     const { testHuduConnection } = await importActions();
 
@@ -326,19 +410,21 @@ describe('T024: testHuduConnection', () => {
 
     expect(result).toMatchObject({
       success: false,
-      error: 'Hudu API key and base URL must be configured before continuing.',
+      error: 'Reconnect Hudu with the instance URL and a new API key.',
     });
     expect(JSON.stringify(result)).not.toContain(API_KEY);
   });
 });
 
 describe('T025: getHuduConnectionStatus', () => {
-  it('never includes the api key, even when secrets exist', async () => {
-    getTenantSecretMock.mockResolvedValue(API_KEY);
+  it('returns the normalized instance URL and keeps the API key private', async () => {
+    getTenantSecretMock.mockImplementation(async (_tenant: string, name: string) =>
+      name === 'hudu_credential' ? BOUND_ENVELOPE : undefined
+    );
     getHuduIntegrationMock.mockResolvedValue({
       tenant: TENANT,
       integration_id: 'integration-1',
-      base_url: BASE_URL,
+      base_url: BASE_URL + '/api/v1/',
       is_active: true,
       connected_at: '2026-06-09T00:00:00.000Z',
       last_synced_at: null,
@@ -357,6 +443,7 @@ describe('T025: getHuduConnectionStatus', () => {
         isActive: true,
         baseUrl: BASE_URL,
         connectedAt: '2026-06-09T00:00:00.000Z',
+        instanceId: '2026-06-09T00:00:00.000Z',
         lastSyncedAt: null,
         passwordAccess: true,
         syncStatus: 'idle',
@@ -370,8 +457,7 @@ describe('T025: getHuduConnectionStatus', () => {
     const serialized = JSON.stringify(result);
     expect(serialized).not.toContain(API_KEY);
     expect(serialized).not.toMatch(/api_?key/i);
-    // Status is metadata-only: the secret store is never even read.
-    expect(getTenantSecretMock).not.toHaveBeenCalled();
+    expect(getTenantSecretMock).toHaveBeenCalledWith(TENANT, 'hudu_credential');
   });
 
   it('reports not connected when no row exists', async () => {
@@ -387,6 +473,7 @@ describe('T025: getHuduConnectionStatus', () => {
         isActive: false,
         baseUrl: null,
         connectedAt: null,
+        instanceId: null,
         lastSyncedAt: null,
         passwordAccess: false,
         syncStatus: 'idle',
@@ -408,6 +495,7 @@ describe('T026: disconnectHudu', () => {
     expect(result).toEqual({ success: true, data: { disconnected: true } });
     expect(deleteTenantSecretMock).toHaveBeenCalledWith(TENANT, 'hudu_api_key');
     expect(deleteTenantSecretMock).toHaveBeenCalledWith(TENANT, 'hudu_base_url');
+    expect(deleteTenantSecretMock).toHaveBeenCalledWith(TENANT, 'hudu_credential');
     expect(setHuduIntegrationActiveMock).toHaveBeenCalledWith(knexCallableMock, TENANT, false);
 
     // Mappings retained: the shared CE mapping table is never touched.

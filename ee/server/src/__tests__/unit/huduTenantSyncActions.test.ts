@@ -95,6 +95,15 @@ describe('syncAllHuduClients', () => {
     expect(runHuduTenantSyncMock).toHaveBeenCalledWith(TENANT, { importNew: false, actorUserId: 'clicker' });
   });
 
+  it('returns a retry message instead of an obsolete connection’s run report', async () => {
+    const { HuduCredentialsError } = await import('@ee/lib/integrations/hudu/secrets');
+    const error = 'The Hudu connection changed during sync. Run the sync again.';
+    runHuduTenantSyncMock.mockRejectedValueOnce(new HuduCredentialsError(error));
+    const { syncAllHuduClients } = await loadActions();
+
+    await expect(syncAllHuduClients()).resolves.toEqual({ success: false, error });
+  });
+
   it('scopes the run to assets for a caller without system_settings:update', async () => {
     hasPermissionMock.mockImplementation(
       async (_user: unknown, resource: string) => resource === 'asset'

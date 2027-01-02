@@ -256,7 +256,7 @@ export default function HuduIntegrationSettings() {
         result.data.instanceChanged
           ? t('integrations.hudu.settings.success.connectedNewInstance', {
               defaultValue:
-                'Connected to Hudu. This is a different Hudu instance, so the asset layout map, the cached client list, the contact layout picks and the last run report were cleared — they named records in the previous instance. Sync directions, policies and the contact field map were kept.',
+                'Connected to Hudu. This is a different Hudu instance, so saved mappings, the asset layout map, the cached company list, selected contact layouts and the last sync report were cleared. Sync directions, policies and the contact field map were kept.',
             })
           : t('integrations.hudu.settings.success.connected', { defaultValue: 'Connected to Hudu.' })
       );
@@ -406,29 +406,22 @@ export default function HuduIntegrationSettings() {
         )}
       </SettingsSection>
 
-      {/* Company mappings - shown when connected (NinjaOne precedent) */}
       {isConnected && (
-        <HuduCompanyMappingManager />
-      )}
-
-      {/* Asset layout -> asset type map (Phase 2 FR11/FR12) - shown when connected */}
-      {isConnected && (
-        <HuduAssetLayoutMapManager />
-      )}
-
-      {/* Contacts <-> Hudu People assets (Phase 3) - shown when connected */}
-      {isConnected && (
-        <HuduContactSyncManager />
-      )}
-
-      {/* Knowledge base <-> Hudu articles (Phase 3) - shown when connected */}
-      {isConnected && (
-        <HuduKbSyncManager />
-      )}
-
-      {/* Tenant-wide import + daily auto-sync - shown when connected */}
-      {isConnected && (
-        <HuduSyncAutomationManager />
+        <div
+          key={status?.instanceId ?? undefined}
+          className="space-y-block"
+          inert={isConnecting || isDisconnecting}
+        >
+          {status?.instanceId && (
+            <>
+              <HuduCompanyMappingManager instanceId={status.instanceId} />
+              <HuduAssetLayoutMapManager instanceId={status.instanceId} />
+              <HuduContactSyncManager instanceId={status.instanceId} />
+            </>
+          )}
+          <HuduKbSyncManager />
+          <HuduSyncAutomationManager />
+        </div>
       )}
     </SettingsSections>
   );

@@ -209,6 +209,37 @@ export class VaultSecretProvider implements ISecretProvider {
     return this.secretFromDocument(await this.readSecretDocument(tenantPath, options), tenantPath, name, options);
   }
 
+  private async readTenantVersion(tenantPath: string): Promise<{ data: SecretDocument; version: number }> {
+    if (!this.client) throw new Error('Vault provider not initialized.');
+    try {
+      const response = await (await this.authenticated(this.client)).read(tenantPath);
+      const version = response?.data?.metadata?.version;
+      if (!Number.isInteger(version) || !response?.data?.data) throw new Error('Missing Vault secret version.');
+      return { data: response.data.data, version };
+    } catch (error) {
+      if ((error as { response?: { statusCode?: number } }).response?.statusCode === 404) {
+        return { data: {}, version: 0 };
+      }
+      throw new Error('Unable to read the Vault tenant secret document.');
+    }
+  }
+
+  async getCommittedTenantSecret(tenantId: string, name: string): Promise<string | undefined> {
+    return (await this.getTenantSecretGroup(tenantId, [name]))[0];
+  }
+
+  async getTenantSecretGroup(tenantId: string, names: readonly string[]): Promise<Array<string | undefined>> {
+    if (!tenantId) throw new Error('Tenant ID is required.');
+    const path = this.tenantSecretPathTemplate.replace('{tenantId}', tenantId);
+    const { data } = await this.readTenantVersion(path);
+    return names.map((name) => {
+      const value = data[name];
+      if (typeof value === 'string') return value;
+      if (value === undefined) return undefined;
+      throw new Error('Invalid Vault tenant secret value.');
+    });
+  }
+
   /**
    * Sets or updates a tenant-specific secret key within the tenant's secret path in Vault.
    * If value is null, deletes the specific key.

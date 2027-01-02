@@ -79,7 +79,8 @@ vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', () => ({
+vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', async (importOriginal) => ({
+  ...(await importOriginal() as typeof import('@ee/lib/integrations/hudu/huduIntegrationRepository')),
   getHuduIntegration: getHuduIntegrationMock,
   upsertHuduIntegration: upsertHuduIntegrationMock,
   setHuduIntegrationActive: setHuduIntegrationActiveMock,
@@ -124,10 +125,10 @@ const manageEntries: GateEntry[] = [
   { name: 'testHuduConnection', run: () => huduActions.testHuduConnection({ baseUrl: 'https://docs.example.com', apiKey: 'k' }) },
   { name: 'disconnectHudu', run: () => huduActions.disconnectHudu() },
   { name: 'syncHuduCompanies', run: () => huduMappingActions.syncHuduCompanies() },
-  { name: 'setHuduCompanyMapping', run: () => huduMappingActions.setHuduCompanyMapping({ clientId: CLIENT_ID, huduCompanyId: 1 }) },
-  { name: 'clearHuduCompanyMapping', run: () => huduMappingActions.clearHuduCompanyMapping({ mappingId: 'mapping-1' }) },
-  { name: 'setHuduAssetLayoutMap', run: () => huduLayoutMapActions.setHuduAssetLayoutMap({ '7': 'workstation' }) },
-  { name: 'createAssetTypeFromHuduLayout', run: () => huduLayoutMapActions.createAssetTypeFromHuduLayout({ layoutId: 7 }) },
+  { name: 'setHuduCompanyMapping', run: () => huduMappingActions.setHuduCompanyMapping({ instanceId: 'fixture-instance', clientId: CLIENT_ID, huduCompanyId: 1 }) },
+  { name: 'clearHuduCompanyMapping', run: () => huduMappingActions.clearHuduCompanyMapping({ instanceId: 'fixture-instance', mappingId: 'mapping-1' }) },
+  { name: 'setHuduAssetLayoutMap', run: () => huduLayoutMapActions.setHuduAssetLayoutMap({ '7': 'workstation' }, 'fixture-instance') },
+  { name: 'createAssetTypeFromHuduLayout', run: () => huduLayoutMapActions.createAssetTypeFromHuduLayout({ instanceId: 'fixture-instance', layoutId: 7 }) },
 ];
 
 /** Everything requiring system_settings READ (view surfaced data). */
@@ -147,8 +148,8 @@ const viewEntries: GateEntry[] = [
 /** Phase 2 actions with their FR16 resource+permission matrix. */
 const resourceEntries: ResourceGateEntry[] = [
   { name: 'getHuduAssetMappings', resource: 'asset', permission: 'read', run: () => huduAssetMappingActions.getHuduAssetMappings(CLIENT_ID) },
-  { name: 'setHuduAssetMapping', resource: 'asset', permission: 'update', run: () => huduAssetMappingActions.setHuduAssetMapping({ clientId: CLIENT_ID, assetId: 'asset-1', huduAssetId: 1 }) },
-  { name: 'clearHuduAssetMapping', resource: 'asset', permission: 'update', run: () => huduAssetMappingActions.clearHuduAssetMapping({ mappingId: 'mapping-1' }) },
+  { name: 'setHuduAssetMapping', resource: 'asset', permission: 'update', run: () => huduAssetMappingActions.setHuduAssetMapping({ instanceId: 'fixture-instance', huduCompanyId: '1', clientId: CLIENT_ID, assetId: 'asset-1', huduAssetId: 1 }) },
+  { name: 'clearHuduAssetMapping', resource: 'asset', permission: 'update', run: () => huduAssetMappingActions.clearHuduAssetMapping({ instanceId: 'fixture-instance', huduCompanyId: '1', clientId: CLIENT_ID, mappingId: 'mapping-1' }) },
   { name: 'importHuduAsset', resource: 'asset', permission: 'create', run: () => huduAssetImportActions.importHuduAsset({ clientId: CLIENT_ID, huduAssetId: 1 }) },
   { name: 'importAllUnmatchedHuduAssets', resource: 'asset', permission: 'create', run: () => huduAssetImportActions.importAllUnmatchedHuduAssets({ clientId: CLIENT_ID }) },
   { name: 'syncHuduClientAssets', resource: 'asset', permission: 'update', run: () => huduAssetSyncActions.syncHuduClientAssets({ clientId: CLIENT_ID }) },

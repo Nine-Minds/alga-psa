@@ -91,7 +91,13 @@ vi.mock('@alga-psa/core/logger', () => ({
   },
 }));
 
-vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', () => ({
+vi.mock('@ee/lib/integrations/credentialPersistence', async (importOriginal) => ({
+  ...(await importOriginal() as typeof import('@ee/lib/integrations/credentialPersistence')),
+  withCredentialLock: async (knex: unknown, _tenant: string, operation: (trx: unknown) => Promise<unknown>) => operation(knex),
+}));
+
+vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', async (importOriginal) => ({
+  ...(await importOriginal() as typeof import('@ee/lib/integrations/hudu/huduIntegrationRepository')),
   getHuduIntegration: getHuduIntegrationMock,
   upsertHuduIntegration: upsertHuduIntegrationMock,
   setHuduIntegrationActive: setHuduIntegrationActiveMock,
@@ -194,7 +200,9 @@ beforeEach(() => {
 
   createTenantKnexMock.mockResolvedValue({ knex: knexCallableMock, tenant: TENANT });
 
-  getTenantSecretMock.mockResolvedValue(null);
+  getTenantSecretMock.mockImplementation(async (_tenant: string, name: string) =>
+    name === 'hudu_credential' ? JSON.stringify({ version: 1, apiKey: 'fixture-hudu-key', baseUrl: BASE_URL }) : undefined
+  );
   setTenantSecretMock.mockResolvedValue(undefined);
   deleteTenantSecretMock.mockResolvedValue(undefined);
 
@@ -232,7 +240,7 @@ describe('T060: getHuduCompanyAssets', () => {
     const result = await getHuduCompanyAssets(CLIENT_1);
 
     expect(resolveCompanyIdMock).toHaveBeenCalledWith(knexCallableMock, TENANT, CLIENT_1);
-    expect(createHuduClientMock).toHaveBeenCalledWith(TENANT);
+    expect(createHuduClientMock).toHaveBeenCalledWith(TENANT, expect.objectContaining({ knex: knexCallableMock }));
     expect(getAssetsMock).toHaveBeenCalledTimes(1);
     expect(getAssetsMock).toHaveBeenCalledWith(101);
 
@@ -395,7 +403,6 @@ describe('T066: unmapped client short-circuits without any Hudu call', () => {
     expect(getAssetsMock).not.toHaveBeenCalled();
     expect(getArticlesMock).not.toHaveBeenCalled();
     expect(getAssetPasswordsMock).not.toHaveBeenCalled();
-    expect(getHuduIntegrationMock).not.toHaveBeenCalled();
   });
 
   it('revealHuduPassword also returns unmapped without fetching', async () => {

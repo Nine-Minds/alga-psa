@@ -9,7 +9,7 @@
  * "Sync from Hudu" (asset update RBAC); affordances hide without permission.
  */
 
-import React, { useEffect, useState, useTransition } from 'react';
+import React, { useEffect, useRef, useState, useTransition } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -100,6 +100,8 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
   const { t } = useTranslation('msp/integrations');
   const { toast } = useToast();
 
+  const [binding, setBinding] = useState<{ instanceId: string; huduCompanyId: string } | null>(null);
+  const loadedScope = useRef<string | null>(null);
   const [rows, setRows] = useState<HuduAssetMappingView[]>([]);
   const [assetOptions, setAssetOptions] = useState<AssetOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -127,6 +129,15 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
         getHuduAssetMappings(clientId),
         listAssets({ client_id: clientId, limit: 1000 }),
       ]);
+      const nextBinding = mappingsResult.state === 'ok' && mappingsResult.instanceId
+        ? { instanceId: mappingsResult.instanceId, huduCompanyId: mappingsResult.huduCompanyId }
+        : null;
+      const nextScope = nextBinding ? JSON.stringify(nextBinding) : null;
+      if (loadedScope.current !== nextScope) {
+        loadedScope.current = nextScope;
+        setPendingSelections(new Map());
+      }
+      setBinding(nextBinding);
       if (mappingsResult.state === 'unmapped') {
         setIsUnmapped(true);
         setRows([]);
@@ -185,6 +196,10 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
       case 'mapping_conflict':
         return t('integrations.hudu.assets.errors.mappingConflict', {
           defaultValue: 'This mapping conflicts with an existing one. Refresh and try again.',
+        });
+      case 'connection_changed':
+        return t('integrations.hudu.assets.errors.connectionChanged', {
+          defaultValue: 'The Hudu connection changed. Reload the connection and retry.',
         });
       case 'not_found':
         return t('integrations.hudu.assets.errors.notFound', {
@@ -274,6 +289,11 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
   const handleSaveAll = async () => {
     const dirtyRows = rows.filter(isDirty);
     if (dirtyRows.length === 0 || isBusy) return;
+    if (!binding) {
+      reportMappingFailure({ code: 'connection_changed', error: '' });
+      return;
+    }
+    const origin = { ...binding, clientId };
 
     setIsSaving(true);
     setError(null);
@@ -288,7 +308,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
         try {
           if (row.mapping) {
             // Replace is explicit clear+set: the server rejects overwrites.
-            const cleared = await clearHuduAssetMapping({ mappingId: row.mapping.mapping_id });
+            const cleared = await clearHuduAssetMapping({ ...origin, mappingId: row.mapping.mapping_id });
             if (isMappingFailure(cleared)) {
               firstFailure = firstFailure ?? cleared;
               continue;
@@ -302,7 +322,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
           }
 
           const result = await setHuduAssetMapping({
-            clientId,
+            ...origin,
             assetId: target as string,
             huduAssetId: row.hudu_asset_id,
             metadata: {

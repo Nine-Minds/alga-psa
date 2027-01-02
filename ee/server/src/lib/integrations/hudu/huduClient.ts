@@ -12,9 +12,18 @@
  */
 
 import axios, { AxiosInstance, AxiosError } from 'axios';
-import * as net from 'node:net';
+import { Agent as HttpAgent } from 'node:http';
+import { Agent as HttpsAgent } from 'node:https';
+import { Readable } from 'node:stream';
+import {
+  assertResponseLength, guardedOutboundLookup, isOutboundRedirect, OutboundRedirectError,
+  readBoundedText, ResponseTooLargeError, type LookupFn,
+} from '@alga-psa/core/net/safeFetch';
+import { buildHuduApiBaseUrl, huduOutboundPolicy } from './outboundUrl';
+export { buildHuduApiBaseUrl } from './outboundUrl';
 import logger from '@alga-psa/core/logger';
-import { resolveHuduCredentials, HuduCredentials } from './secrets';
+import type { Knex } from 'knex';
+import { resolveHuduCredentials, type HuduCredentials, type HuduConnectionBinding } from './secrets';
 import type {
   HuduResource,
   HuduCompany,
@@ -29,6 +38,10 @@ import type {
 } from './contracts';
 
 const DEFAULT_TIMEOUT = 30000; // 30 seconds
+// A 25-record page may include rich-text articles or large custom fields.
+const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+const MAX_COLLECTION_BYTES = 64 * 1024 * 1024;
+const MAX_COLLECTION_RECORDS = 25_000;
 const HUDU_PAGE_SIZE = 25; // Hudu pages are a fixed 25 items.
 
 export interface HuduRetryOptions {
@@ -83,6 +96,8 @@ export type HuduErrorKind =
   | 'rate_limited' // 429 (after retries exhausted)
   | 'server_error' // 5xx (after retries exhausted)
   | 'network_error' // no response (timeout/DNS/etc.)
+  | 'redirect-blocked'
+  | 'invalid_response'
   | 'unknown';
 
 export interface HuduError {
@@ -110,6 +125,7 @@ export interface HuduClientConfig {
   tenantId?: string;
   credentials: HuduCredentials;
   retryOptions?: Partial<HuduRetryOptions>;
+  lookup?: LookupFn;
   /** Injectable sleep — tests pass a no-op to keep backoff instant. */
   sleep?: (ms: number) => Promise<void>;
 }
@@ -154,7 +170,16 @@ export class HuduClient {
     this.retryOptions = { ...DEFAULT_RETRY_OPTIONS, ...config.retryOptions };
     this.sleep = config.sleep ?? defaultSleep;
 
+    const lookup = guardedOutboundLookup({ ...huduOutboundPolicy(), lookup: config.lookup });
     this.axiosInstance = axios.create({
+      adapter: 'http',
+      proxy: false,
+      httpAgent: new HttpAgent({ lookup, keepAlive: false }),
+      httpsAgent: new HttpsAgent({ lookup, keepAlive: false, rejectUnauthorized: true }),
+      maxRedirects: 0,
+      allowAbsoluteUrls: false,
+      maxContentLength: MAX_RESPONSE_BYTES,
+      responseType: 'stream',
       baseURL: buildHuduApiBaseUrl(config.credentials.baseUrl),
       timeout: DEFAULT_TIMEOUT,
       headers: {
@@ -350,28 +375,21 @@ export class HuduClient {
   ): Promise<T[]> {
     const endpoint = `/${mapHuduResource(domainResource)}`;
     const items: T[] = [];
-    let page = 1;
-
-    // Guard against a misbehaving API that always returns full pages.
-    const maxPages = 10000;
-
-    while (page <= maxPages) {
+    const budget = { remaining: MAX_COLLECTION_BYTES };
+    for (let page = 1; ; page += 1) {
       const body = await this.request<Record<string, unknown>>('get', endpoint, {
         ...params,
         page,
-      });
+      }, undefined, budget);
 
       const pageItems = (Array.isArray(body?.[responseKey]) ? body[responseKey] : []) as T[];
+      if (pageItems.length > HUDU_PAGE_SIZE || items.length + pageItems.length > MAX_COLLECTION_RECORDS) {
+        throw new HuduRequestError({ kind: 'invalid_response', message: 'Hudu collection exceeded the page or record limit.' });
+      }
       items.push(...pageItems);
 
-      // Empty page or a short page is terminal.
-      if (pageItems.length < HUDU_PAGE_SIZE) {
-        break;
-      }
-      page += 1;
+      if (pageItems.length < HUDU_PAGE_SIZE) return items;
     }
-
-    return items;
   }
 
   /**
@@ -381,7 +399,13 @@ export class HuduClient {
    */
   async validateConnection(): Promise<HuduValidationResult> {
     try {
-      await this.request<Record<string, unknown>>('get', '/companies', { page: 1 });
+      const body = await this.request<{ companies?: unknown }>('get', '/companies', { page: 1 });
+      if (!Array.isArray(body?.companies) || body.companies.length > HUDU_PAGE_SIZE || body.companies.some((company) =>
+        !company || typeof company !== 'object' || Array.isArray(company)
+        || !Number.isInteger(company.id)
+      )) {
+        throw new HuduRequestError({ kind: 'invalid_response', message: 'Hudu returned an unexpected companies response.' });
+      }
     } catch (error) {
       const huduError = error instanceof HuduRequestError ? error.hudu : toHuduError(error);
       return { ok: false, connected: false, passwordAccess: false, error: huduError };
@@ -394,6 +418,9 @@ export class HuduClient {
     } catch (error) {
       const huduError = error instanceof HuduRequestError ? error.hudu : toHuduError(error);
       // 403 => key simply lacks password access; surface ok with the capability off.
+      if (huduError.kind === 'redirect-blocked' || huduError.kind === 'invalid_response') {
+        return { ok: false, connected: false, passwordAccess: false, error: huduError };
+      }
       if (huduError.kind !== 'no_password_access') {
         // Any other failure on the probe is non-fatal for "connected"; log redacted.
         logger.warn('[HuduClient] asset_passwords probe failed', this.redactLog(huduError));
@@ -420,15 +447,36 @@ export class HuduClient {
     method: 'get' | 'post' | 'put' | 'delete',
     url: string,
     params?: Record<string, string | number>,
-    data?: unknown
+    data?: unknown,
+    budget?: { remaining: number }
   ): Promise<T> {
     let attempt = 0;
 
     for (;;) {
       attempt += 1;
       try {
-        const response = await this.axiosInstance.request<T>({ method, url, params, data });
-        return response.data;
+        const response = await this.axiosInstance.request<T | Readable>({
+          method, url, params, data, signal: AbortSignal.timeout(DEFAULT_TIMEOUT),
+        });
+        if (isOutboundRedirect(response.status)) {
+          cancelHuduResponse(response);
+          throw new HuduRequestError(redirectBlocked(response.status));
+        }
+        const length = response.headers?.['content-length'];
+        const limit = Math.min(MAX_RESPONSE_BYTES, budget?.remaining ?? MAX_RESPONSE_BYTES);
+        let text: string | undefined;
+        if (response.data instanceof Readable) {
+          const stream = response.data;
+          text = await readBoundedText(stream, length, limit, () => cancelHuduResponse(response));
+        } else {
+          // An injected adapter can supply decoded JSON directly.
+          assertResponseLength(length, limit);
+          text = typeof response.data === 'string' ? response.data : JSON.stringify(response.data);
+          assertResponseLength(Buffer.byteLength(text ?? ''), limit);
+        }
+        if (budget) budget.remaining -= Buffer.byteLength(text ?? '');
+        return parseHuduResponse<T>(text);
+
       } catch (error) {
         const huduError = toHuduError(error);
         const status = huduError.status;
@@ -447,7 +495,7 @@ export class HuduClient {
           continue;
         }
 
-        if (method === 'post' && !retryableForMethod) {
+        if (method === 'post' && !retryableForMethod && huduError.kind !== 'redirect-blocked') {
           // Non-idempotent create: never re-send. The record may or may not
           // exist in Hudu; fail loudly so the caller can verify rather than
           // risk a duplicate.
@@ -501,26 +549,52 @@ export class HuduClient {
  * Map any thrown value into a typed, redacted HuduError. Never includes the api
  * key, request headers, or response bodies (which could carry a password value).
  */
+function cancelHuduResponse(response: { data?: unknown; request?: { destroy?: () => void } }): void {
+  if (response.data instanceof Readable) {
+    response.data.destroy();
+    // Axios may wrap the response in an async generator. Destroy the request
+    // too, since an unread wrapper can close without closing its source.
+    response.request?.destroy?.();
+  }
+}
+
+function parseHuduResponse<T>(text?: string): T {
+  try {
+    return (text ? JSON.parse(text) : {}) as T;
+  } catch {
+    throw new HuduRequestError({ kind: 'invalid_response', message: 'Hudu returned a non-JSON response.' });
+  }
+}
+
+function redirectBlocked(status: number): HuduError {
+  return { kind: 'redirect-blocked', status, message: new OutboundRedirectError().message };
+}
+
 export function toHuduError(error: unknown): HuduError {
+  if (error instanceof HuduRequestError) return error.hudu;
+  if (error instanceof ResponseTooLargeError) {
+    return { kind: 'invalid_response', message: 'Hudu response exceeded the size limit.' };
+  }
   if (axios.isAxiosError(error)) {
+    if (error.response) cancelHuduResponse(error.response);
     const status = error.response?.status;
 
+    if (status !== undefined && isOutboundRedirect(status)) return redirectBlocked(status);
+    if (error.code === 'ERR_BAD_RESPONSE' && status === undefined) {
+      return { kind: 'invalid_response', message: 'Hudu response could not be read within the size limit.' };
+    }
     if (status === undefined) {
       // No response: timeout / DNS / connection reset.
       return {
         kind: 'network_error',
-        message: `Hudu request failed: ${error.code ?? error.message ?? 'network error'}`,
+        message: 'Unable to reach the Hudu endpoint.',
       };
     }
 
     return { kind: classifyStatus(status), status, message: messageForStatus(status) };
   }
 
-  if (error instanceof Error) {
-    return { kind: 'unknown', message: error.message };
-  }
-
-  return { kind: 'unknown', message: 'Unknown Hudu client error' };
+  return { kind: 'unknown', message: 'Unexpected Hudu client error.' };
 }
 
 function classifyStatus(status: number): HuduErrorKind {
@@ -575,72 +649,20 @@ export function redactSecret(value: string, secret?: string): string {
   return value.split(secret).join('[REDACTED]');
 }
 
-function isPrivateIpv4(hostname: string): boolean {
-  const parts = hostname.split('.').map((part) => Number.parseInt(part, 10));
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return false;
-  const [a, b] = parts;
-  return (
-    a === 10 ||
-    a === 127 ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 169 && b === 254) ||
-    a === 0
-  );
-}
-
-function isBlockedHostname(hostname: string): boolean {
-  const normalized = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (normalized === 'localhost' || normalized.endsWith('.localhost')) return true;
-  if (net.isIP(normalized) === 4) return isPrivateIpv4(normalized);
-  if (net.isIP(normalized) === 6) {
-    return (
-      normalized === '::1' ||
-      normalized.startsWith('fc') ||
-      normalized.startsWith('fd') ||
-      normalized.startsWith('fe80')
-    );
-  }
-  return false;
-}
-
-/**
- * Opt-in escape hatch for local development against a self-hosted Hudu over
- * plain HTTP (e.g. http://hudu.localtest.me, http://host.docker.internal).
- * Relaxes the HTTPS requirement and the localhost/private-network SSRF guard.
- * Never set this in production.
- */
-function allowInsecureHuduUrl(): boolean {
-  const flag = process.env.HUDU_ALLOW_INSECURE_URL?.trim().toLowerCase();
-  return flag === 'true' || flag === '1' || flag === 'yes';
-}
-
-/** Normalize a base URL to `<instance>/api/v1` (idempotent). */
-export function buildHuduApiBaseUrl(baseUrl: string): string {
-  const normalized = baseUrl
-    .trim()
-    .replace(/\/+$/, '')
-    .replace(/\/api(?:\/v1)?$/, '')
-    .concat('/api/v1');
-  const parsed = new URL(normalized);
-  const insecureAllowed = allowInsecureHuduUrl();
-  if (parsed.protocol !== 'https:' && !(insecureAllowed && parsed.protocol === 'http:')) {
-    throw new Error('Hudu base URL must use HTTPS.');
-  }
-  if (isBlockedHostname(parsed.hostname) && !insecureAllowed) {
-    throw new Error('Hudu base URL must not target localhost or private network addresses.');
-  }
-  return normalized;
-}
-
 /**
  * Factory: build a HuduClient for a tenant by resolving stored credentials
  * (tenant secret -> env fallback). Mirrors createNinjaOneClient.
  */
 export async function createHuduClient(
   tenantId?: string,
-  options?: { retryOptions?: Partial<HuduRetryOptions>; sleep?: (ms: number) => Promise<void> }
+  options?: {
+    retryOptions?: Partial<HuduRetryOptions>;
+    sleep?: (ms: number) => Promise<void>;
+    knex?: Knex;
+    connection?: HuduConnectionBinding | null;
+  }
 ): Promise<HuduClient> {
-  const credentials = await resolveHuduCredentials(tenantId);
-  return new HuduClient({ tenantId, credentials, ...options });
+  const { knex, connection, ...clientOptions } = options ?? {};
+  const credentials = await resolveHuduCredentials(tenantId, knex, connection);
+  return new HuduClient({ tenantId, credentials, ...clientOptions });
 }

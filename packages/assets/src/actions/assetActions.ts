@@ -91,7 +91,7 @@ import { setPrimaryTicketAssignee } from '@alga-psa/shared/services/tickets/prim
 import { authorizeAssetLinkedRecord, createAssetLinkedTicketReader, explainTicketUpdateRefusal, removeLinkDenied } from '../lib/assetLinkedAuthorization';
 import { resolveEffectiveTimeZone } from '@alga-psa/db';
 import { Knex } from 'knex';
-import { registerAfterCommit, withTransaction } from '@alga-psa/db';
+import { registerAfterCommit, registerAfterCommitWithConnection, withTransaction } from '@alga-psa/db';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { emitDateDomainEventOnce, toTenantLocalDate } from '@alga-psa/event-bus/workflow/dateDomainEvents';
 import {
@@ -935,7 +935,7 @@ export async function updateAssetRecord(
     actorUserId: string,
     asset_id: string,
     data: UpdateAssetRequest,
-    opts?: { suppressRevalidate?: boolean; assignmentSource?: AssetAssignmentSource },
+    opts?: { suppressRevalidate?: boolean; assignmentSource?: AssetAssignmentSource; deferWorkflowEvents?: boolean },
     hooks?: AssetWriteHooks
 ): Promise<Asset> {
     try {
@@ -1220,86 +1220,95 @@ export async function updateAssetRecord(
         }
 
         const { updated } = result;
-        const occurredAt = new Date().toISOString();
-        const postCommit = { tenant, assetId: asset_id };
+        const publishEffects = async (connection: Knex): Promise<void> => {
+            const occurredAt = new Date().toISOString();
+            const postCommit = { tenant, assetId: asset_id };
 
-        const updatedPaths = collectAssetUpdatedPaths(result.validatedUpdate);
-        const resolvedClientId =
-            (typeof (result.after as any)?.client_id === 'string' && (result.after as any).client_id)
-            || (typeof (result.before as any)?.client_id === 'string' && (result.before as any).client_id)
-            || undefined;
-        const updatePayload = buildAssetUpdatedPayload({
-            assetId: asset_id,
-            ...(resolvedClientId ? { clientId: resolvedClientId } : {}),
-            before: projectAssetReadFields(result.before, result.redactedFields),
-            after: projectAssetReadFields(result.after, result.redactedFields),
-            updatedPaths,
-            updatedByUserId: actorUserId,
-            updatedAt: occurredAt,
-        });
-
-        if (updatePayload.updatedFields || updatePayload.changes) {
-            await runAssetPostCommitEffects('ASSET_UPDATED', postCommit, () =>
-                publishWorkflowEvent({
-                    eventType: 'ASSET_UPDATED',
-                    payload: updatePayload,
-                    ctx: {
-                        tenantId: tenant,
-                        occurredAt,
-                        actor: { actorType: 'USER', actorUserId },
-                    },
-                })
-            );
-        }
-
-        const previousClientId = (result.before as any)?.client_id as string | undefined;
-        const newClientId = (result.after as any)?.client_id as string | undefined;
-        if (previousClientId && newClientId && previousClientId !== newClientId) {
-            await runAssetPostCommitEffects('ASSET_ASSIGNED', postCommit, () =>
-                publishWorkflowEvent({
-                    eventType: 'ASSET_ASSIGNED',
-                    payload: buildAssetAssignedPayload({
-                        assetId: asset_id,
-                        previousOwnerType: 'client',
-                        previousOwnerId: previousClientId,
-                        newOwnerType: 'client',
-                        newOwnerId: newClientId,
-                        assignedAt: occurredAt,
-                    }),
-                    ctx: {
-                        tenantId: tenant,
-                        occurredAt,
-                        actor: { actorType: 'USER', actorUserId },
-                    },
-                })
-            );
-        }
-
-        const warranty = computeAssetWarrantyExpiring({
-            now: occurredAt,
-            previousExpiresAt: (result.before as any)?.warranty_end_date ?? null,
-            newExpiresAt: (result.after as any)?.warranty_end_date ?? null,
-            windowDays: 30,
-        });
-
-        if (warranty) {
-            await runAssetPostCommitEffects('ASSET_WARRANTY_EXPIRING', postCommit, async () => {
-                const warrantyDate = toTenantLocalDate(warranty.expiresAt, await resolveEffectiveTimeZone(knex, tenant));
-                await emitDateDomainEventOnce(knex, tenant, {
-                    eventType: 'ASSET_WARRANTY_EXPIRING', entityId: asset_id,
-                    cycleKey: warrantyDate, occursOn: warrantyDate,
-                    payload: buildAssetWarrantyExpiringPayload({
-                        assetId: asset_id,
-                        clientId: newClientId || previousClientId,
-                        ...warranty,
-                    }),
-                    ctx: {
-                        tenantId: tenant,
-                        occurredAt,
-                        actor: { actorType: 'USER', actorUserId },
-                    },
-                });
+            const updatedPaths = collectAssetUpdatedPaths(result.validatedUpdate);
+            const resolvedClientId =
+                (typeof (result.after as any)?.client_id === 'string' && (result.after as any).client_id)
+                || (typeof (result.before as any)?.client_id === 'string' && (result.before as any).client_id)
+                || undefined;
+            const updatePayload = buildAssetUpdatedPayload({
+                assetId: asset_id,
+                ...(resolvedClientId ? { clientId: resolvedClientId } : {}),
+                before: projectAssetReadFields(result.before, result.redactedFields),
+                after: projectAssetReadFields(result.after, result.redactedFields),
+                updatedPaths,
+                updatedByUserId: actorUserId,
+                updatedAt: occurredAt,
             });
+
+            if (updatePayload.updatedFields || updatePayload.changes) {
+                await runAssetPostCommitEffects('ASSET_UPDATED', postCommit, () =>
+                    publishWorkflowEvent({
+                        eventType: 'ASSET_UPDATED',
+                        payload: updatePayload,
+                        ctx: {
+                            tenantId: tenant,
+                            occurredAt,
+                            actor: { actorType: 'USER', actorUserId },
+                        },
+                    })
+                );
+            }
+
+            const previousClientId = (result.before as any)?.client_id as string | undefined;
+            const newClientId = (result.after as any)?.client_id as string | undefined;
+            if (previousClientId && newClientId && previousClientId !== newClientId) {
+                await runAssetPostCommitEffects('ASSET_ASSIGNED', postCommit, () =>
+                    publishWorkflowEvent({
+                        eventType: 'ASSET_ASSIGNED',
+                        payload: buildAssetAssignedPayload({
+                            assetId: asset_id,
+                            previousOwnerType: 'client',
+                            previousOwnerId: previousClientId,
+                            newOwnerType: 'client',
+                            newOwnerId: newClientId,
+                            assignedAt: occurredAt,
+                        }),
+                        ctx: {
+                            tenantId: tenant,
+                            occurredAt,
+                            actor: { actorType: 'USER', actorUserId },
+                        },
+                    })
+                );
+            }
+
+            const warranty = computeAssetWarrantyExpiring({
+                now: occurredAt,
+                previousExpiresAt: (result.before as any)?.warranty_end_date ?? null,
+                newExpiresAt: (result.after as any)?.warranty_end_date ?? null,
+                windowDays: 30,
+            });
+
+            if (warranty) {
+                await runAssetPostCommitEffects('ASSET_WARRANTY_EXPIRING', postCommit, async () => {
+                    const warrantyDate = toTenantLocalDate(warranty.expiresAt, await resolveEffectiveTimeZone(connection, tenant));
+                    await emitDateDomainEventOnce(connection, tenant, {
+                        eventType: 'ASSET_WARRANTY_EXPIRING', entityId: asset_id,
+                        cycleKey: warrantyDate, occursOn: warrantyDate,
+                        payload: buildAssetWarrantyExpiringPayload({
+                            assetId: asset_id,
+                            clientId: newClientId || previousClientId,
+                            ...warranty,
+                        }),
+                        ctx: {
+                            tenantId: tenant,
+                            occurredAt,
+                            actor: { actorType: 'USER', actorUserId },
+                        },
+                    });
+                });
+            }
+        };
+
+        // An integration may need a wider transaction for the asset and its mapping.
+        if (opts?.deferWorkflowEvents && knex.isTransaction) {
+            registerAfterCommitWithConnection(knex as Knex.Transaction, publishEffects, 'asset update');
+        } else {
+            await publishEffects(knex);
         }
 
         return updated;

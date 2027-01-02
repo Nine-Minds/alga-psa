@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useTransition } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -40,9 +40,15 @@ function rowStatus(row: HuduCompanyMappingView): RowStatus {
   return 'unmapped';
 }
 
-const HuduCompanyMappingManager: React.FC = () => {
+const HuduCompanyMappingManager: React.FC<{ instanceId: string }> = ({ instanceId }) => {
   const { t } = useTranslation('msp/integrations');
   const { toast } = useToast();
+
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const [rows, setRows] = useState<HuduCompanyMappingView[]>([]);
   // The mapped and suggested clients, resolved by id in one batch; the row pickers search on the server.
@@ -227,11 +233,13 @@ const HuduCompanyMappingManager: React.FC = () => {
         )).map((c) => [c.client_id, c.client_name]),
       );
       for (const row of dirtyRows) {
+        if (!mounted.current) return;
         const target = effectiveSelection(row);
         try {
           if (row.mapping) {
             // Replace is explicit clear+set: the server rejects overwrites.
-            const cleared = await clearHuduCompanyMapping({ mappingId: row.mapping.mapping_id });
+            const cleared = await clearHuduCompanyMapping({ mappingId: row.mapping.mapping_id, instanceId });
+            if (!mounted.current) return;
             if (isMappingFailure(cleared)) {
               firstFailure = firstFailure ?? cleared;
               continue;
@@ -247,12 +255,14 @@ const HuduCompanyMappingManager: React.FC = () => {
           const result = await setHuduCompanyMapping({
             clientId: target as string,
             huduCompanyId: row.hudu_company_id,
+            instanceId,
             metadata: {
               hudu_company_name: row.hudu_company_name,
               id_in_integration: row.id_in_integration,
               url: row.url,
             },
           });
+          if (!mounted.current) return;
           if (isMappingFailure(result)) {
             firstFailure = firstFailure ?? result;
             continue;

@@ -34,6 +34,9 @@ vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: getSecretProviderInstanceMock,
 }));
 
+vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => ({}) }));
+vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', () => ({ getHuduIntegration: async () => null }));
+
 const VALID_CREDS = { apiKey: 'super-secret-key', baseUrl: 'https://acme.huducloud.com' };
 const noopSleep = async () => {};
 
@@ -94,17 +97,19 @@ describe('T010: header + base URL injection', () => {
     const { buildHuduApiBaseUrl } = await importClient();
 
     expect(() => buildHuduApiBaseUrl('http://acme.huducloud.com')).toThrow(/HTTPS/);
-    expect(() => buildHuduApiBaseUrl('https://localhost')).toThrow(/private network/);
-    expect(() => buildHuduApiBaseUrl('https://127.0.0.1')).toThrow(/private network/);
-    expect(() => buildHuduApiBaseUrl('https://10.0.0.5')).toThrow(/private network/);
-    expect(() => buildHuduApiBaseUrl('https://192.168.1.5')).toThrow(/private network/);
+    expect(() => buildHuduApiBaseUrl('https://localhost')).toThrow(/disallowed address/);
+    expect(() => buildHuduApiBaseUrl('https://127.0.0.1')).toThrow(/disallowed address/);
+    expect(() => buildHuduApiBaseUrl('https://10.0.0.5')).toThrow(/disallowed address/);
+    expect(() => buildHuduApiBaseUrl('https://192.168.1.5')).toThrow(/disallowed address/);
   });
 });
 
 describe('T011: credential resolution precedence', () => {
   it('prefers the tenant secret over env', async () => {
     getTenantSecretMock.mockImplementation(async (_tenant: string, name: string) =>
-      name === 'hudu_api_key' ? 'tenant-key' : 'https://tenant.huducloud.com'
+      name === 'hudu_credential'
+        ? JSON.stringify({ version: 1, apiKey: 'tenant-key', baseUrl: 'https://tenant.huducloud.com' })
+        : undefined
     );
     process.env.HUDU_API_KEY = 'env-key';
     process.env.HUDU_BASE_URL = 'https://env.huducloud.com';
@@ -142,13 +147,12 @@ describe('T011: credential resolution precedence', () => {
 
   it('does not leak the api key into the missing-credential error', async () => {
     getTenantSecretMock.mockImplementation(async (_tenant: string, name: string) =>
-      // Only the key is present; base URL missing -> error must not echo the key.
-      name === 'hudu_api_key' ? 'secret-key-value' : undefined
+      name === 'hudu_credential' ? JSON.stringify({ version: 1, apiKey: 'secret-key-value' }) : undefined
     );
     delete process.env.HUDU_BASE_URL;
 
     const { resolveHuduCredentials } = await import('@ee/lib/integrations/hudu/secrets');
-    await expect(resolveHuduCredentials('tenant-1')).rejects.toThrow(/base URL/);
+    await expect(resolveHuduCredentials('tenant-1')).rejects.toThrow(/Reconnect Hudu/);
     await expect(resolveHuduCredentials('tenant-1')).rejects.not.toThrow(/secret-key-value/);
   });
 });

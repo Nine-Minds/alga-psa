@@ -6,7 +6,7 @@ vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock('@alga-psa/core/secrets', () => ({
-  getSecretProviderInstance: vi.fn(async () => ({ deleteTenantSecret })),
+  getSecretProviderInstance: vi.fn(async () => ({ deleteTenantSecret, getTenantSecret: async () => undefined })),
 }));
 
 const adminMock = vi.hoisted(() => ({ getAdminConnection: vi.fn() }));
@@ -29,17 +29,23 @@ function recordingKnex(responseRows: Record<string, unknown[]> = {}): { knex: Kn
   const knex = knexFactory({ client: 'pg' });
   const queries: Array<{ sql: string; bindings: unknown[] }> = [];
   const client = knex.client as any;
-  client.acquireConnection = async () => ({});
+  client.acquireConnection = async () => ({
+    on() {},
+    removeListener() {},
+    query(
+      request: { text: string; values: unknown[] },
+      respond: (error: null, result: { rows: unknown[]; rowCount: number; command: string }) => void
+    ) {
+      const sql = request.text;
+      queries.push({ sql, bindings: request.values });
+      const table = /^select\b.*?\bfrom "([^"]+)"/i.exec(sql)?.[1];
+      const rows = table && table in responseRows
+        ? responseRows[table]
+        : table === 'rmm_integrations' ? [{ integration_id: INTEGRATION_ID }] : [];
+      respond(null, { rows, rowCount: rows.length, command: sql.split(' ')[0].toUpperCase() });
+    },
+  });
   client.releaseConnection = async () => undefined;
-  client._query = async (_connection: unknown, obj: any) => {
-    queries.push({ sql: obj.sql, bindings: obj.bindings ?? [] });
-    const table = /^select\b.*?\bfrom "([^"]+)"/i.exec(obj.sql)?.[1];
-    const rows = table && table in responseRows
-      ? responseRows[table]
-      : table === 'rmm_integrations' ? [{ integration_id: INTEGRATION_ID }] : [];
-    obj.response = { rows, rowCount: rows.length, command: obj.method === 'insert' ? 'INSERT' : 'SELECT' };
-    return obj;
-  };
   return { knex, queries };
 }
 
@@ -136,7 +142,7 @@ describe('UniFi credential removal confirmation', () => {
       await expect(removeCredential(knex, TENANT, {
         integrationId: INTEGRATION_ID, credentialId: CREDENTIAL_ID,
       })).resolves.toEqual({ removed: true, affectedSites: [] });
-      expect(deleteTenantSecret).toHaveBeenCalledTimes(2);
+      expect(deleteTenantSecret).toHaveBeenCalledTimes(6);
     } finally {
       await knex.destroy();
     }
@@ -157,7 +163,7 @@ describe('UniFi credential removal confirmation', () => {
       expect(queries.filter((query) => query.sql.startsWith('delete')).every(
         (query) => !query.sql.includes('rmm_organization_mappings')
       )).toBe(true);
-      expect(deleteTenantSecret).toHaveBeenCalledTimes(2);
+      expect(deleteTenantSecret).toHaveBeenCalledTimes(6);
     } finally {
       await knex.destroy();
     }

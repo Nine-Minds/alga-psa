@@ -31,7 +31,8 @@ export interface ResolvedOutboundTarget {
   pin: { address: string; family: number };
 }
 
-// LEVERAGE: pattern ssrf-address-policy — a third non-global address table (see shared/lib/net/publicAddress.ts, used by safeFetch and webhooks); this one admits non-2000::/3 IPv6 that the others reject.
+// LEVERAGE: pattern outbound-url-policy — this shared endpoint adapter keeps
+// its private-target allowlist and distinct IPv6 rules for its existing callers.
 const blocked = new BlockList();
 for (const [network, prefix] of [
   ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8],

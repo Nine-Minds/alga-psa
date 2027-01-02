@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const read = vi.fn();
+const write = vi.fn();
 
 vi.mock('node-vault', () => ({
-  default: () => ({ read, write: vi.fn() }),
+  default: () => ({ read, write }),
 }));
 
 vi.mock('../../logger', () => ({
@@ -19,6 +20,7 @@ describe('VaultSecretProvider app secret document', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     read.mockReset();
+    write.mockReset();
     vi.stubEnv('VAULT_ADDR', 'http://vault.test:8200');
     vi.stubEnv('VAULT_TOKEN', 'test-token');
     vi.stubEnv('VAULT_APP_SECRET_PATH', APP_PATH);
@@ -86,5 +88,27 @@ describe('VaultSecretProvider app secret document', () => {
     expect(await provider.getTenantSecret('tenant-1', 'token')).toBe('rotated');
     expect(read).toHaveBeenCalledTimes(2);
     expect(read).toHaveBeenCalledWith('kv/data/tenants/tenant-1/secrets');
+  });
+
+  it('retries a tenant document CAS conflict without discarding another name', async () => {
+    vi.useRealTimers();
+    read.mockResolvedValueOnce({ data: { data: { credential: 'old' }, metadata: { version: 3 } } });
+    read.mockResolvedValueOnce({ data: { data: { credential: 'old', another: 'concurrent' }, metadata: { version: 4 } } });
+    write.mockRejectedValueOnce({
+      response: { statusCode: 400, body: { errors: ['check-and-set parameter did not match the current version'] } },
+    }).mockResolvedValueOnce(undefined);
+    await new VaultSecretProvider().setTenantSecret('tenant-1', 'credential', 'new');
+    expect(write).toHaveBeenNthCalledWith(2, 'kv/data/tenants/tenant-1/secrets', {
+      data: { credential: 'new', another: 'concurrent' }, options: { cas: 4 },
+    });
+  });
+
+  it('fails a committed read when Vault is unavailable and reads a legacy group from one version', async () => {
+    const provider = new VaultSecretProvider();
+    read.mockRejectedValueOnce({ response: { statusCode: 503 } });
+    await expect(provider.getCommittedTenantSecret('tenant-1', 'credential')).rejects.toThrow(/Unable to read/);
+    read.mockResolvedValueOnce({ data: { data: { key: 'fixture-key', destination: 'fixture-url' }, metadata: { version: 5 } } });
+    expect(await provider.getTenantSecretGroup('tenant-1', ['key', 'destination'])).toEqual(['fixture-key', 'fixture-url']);
+    expect(read).toHaveBeenCalledTimes(2);
   });
 });

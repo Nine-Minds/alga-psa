@@ -85,6 +85,8 @@ vi.mock('server/src/lib/db', () => ({
 // The sync core fetches via the session-free huduDataCore now.
 vi.mock('@ee/lib/integrations/hudu/huduDataCore', () => ({
   fetchHuduCompanyAssets: getHuduCompanyAssetsMock,
+  withHuduCompanyAssetsConnection: async (knex: unknown, _tenant: string, _client: string, _origin: unknown,
+    operation: (trx: unknown) => Promise<unknown>) => operation(knex),
 }));
 
 // The core writes through the actor-injectable updateAssetRecord (knex, tenant,
@@ -178,7 +180,7 @@ describe('T224/T225: syncHuduClientAssets synced fields', () => {
     const result = await syncHuduClientAssets({ clientId: CLIENT_1 });
 
     // The sync sees current data: cache bypassed via refresh.
-    expect(getHuduCompanyAssetsMock).toHaveBeenCalledWith(TENANT, CLIENT_1, { refresh: true });
+    expect(getHuduCompanyAssetsMock).toHaveBeenCalledWith(TENANT, CLIENT_1, { refresh: true }, undefined);
     expect(getHuduAssetMappingRowsMock).toHaveBeenCalledWith(knexCallableMock, TENANT, {
       huduCompanyId: HUDU_COMPANY_ID,
     });

@@ -30,6 +30,12 @@ export interface ISecretProvider {
    */
   getTenantSecret(tenantId: string, name: string, options?: { strict?: boolean }): Promise<string | undefined>;
 
+  /** Read split legacy values without composing values from different providers. */
+  getTenantSecretGroup?(tenantId: string, names: readonly string[]): Promise<Array<string | undefined>>;
+
+  /** Read committed integration credentials from the provider that accepts writes. */
+  getCommittedTenantSecret?(tenantId: string, name: string): Promise<string | undefined>;
+
   /**
    * Sets or updates a tenant-specific secret.
    * If the value is null, it may effectively delete the secret,

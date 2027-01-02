@@ -70,6 +70,8 @@ function okArticles(): HuduCompanyDataResult<HuduArticle> {
     ],
     count: 2,
     huduCompanyId: '101',
+    instanceId: 'fixture-instance',
+    connectionVersion: 'fixture-generation',
     companyUrl: 'https://docs.example.com/companies/101',
     fetchedAt: '2026-06-11T00:00:00.000Z',
     fromCache: false,

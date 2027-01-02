@@ -58,7 +58,8 @@ const NON_GLOBAL_IPV6_RANGES = [
   ['2001::', 23], ['2001:db8::', 32], ['2002::', 16], ['3fff::', 20],
 ] as const;
 
-// LEVERAGE: pattern ssrf-address-policy — shared/lib/net/outboundTarget.ts keeps a separate, weaker BlockList for the same question.
+// LEVERAGE: pattern outbound-url-policy — this shared-runtime policy retains
+// different transition/compatible IPv6 rules for the server fetch and webhook callers.
 /** True only for globally routable unicast addresses; malformed or special-use addresses fail closed. */
 export function isGlobalUnicastAddress(address: string): boolean {
   const normalized = address.trim().replace(/^\[/, '').replace(/\]$/, '');

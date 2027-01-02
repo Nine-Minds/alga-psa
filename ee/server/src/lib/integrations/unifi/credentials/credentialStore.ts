@@ -1,20 +1,12 @@
-/**
- * Persistence for UniFi credentials and console routes.
- *
- * Rows live in unifi_credentials / unifi_console_routes. Key material lives only
- * in the secret provider, one secret per credential:
- *   unifi_api_key:<credential_id>
- *   unifi_local_base_url:<credential_id>      (local mode)
- * The legacy unnamed secrets (`unifi_api_key`, `unifi_local_base_url`) are read
- * only to adopt them into a backfilled credential, or when a tenant has zero
- * credential rows (staggered backfill / code deploy).
- */
-
+/** Tenant-scoped UniFi credential rows, atomic secret envelopes and console routes. */
 import type { Knex } from 'knex';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { randomUUID } from 'node:crypto';
+import { parseCredentialEnvelope, readCommittedSecret, readLegacySecrets, withCredentialLock } from '../../credentialPersistence';
+import { normalizeLocalBaseUrl, UniFiApiError, unifiSiteManagerBaseUrl } from '../unifiApiClient';
+import { normalizeControllerCa } from './controllerCa';
 import {
   type UniFiConsoleRoute,
   type UniFiCredentialMode,
@@ -109,83 +101,132 @@ export async function listRouteRecords(knex: Knex, tenant: string, integrationId
   return rows.map(rowToRoute);
 }
 
-/**
- * Reads one credential's secrets. A backfilled credential (adopts_legacy_secret)
- * copies the legacy secrets to its per-credential names the first time it is read.
- * Returns null when no key is stored.
- */
+export function credentialEnvelopeName(credentialId: string): string {
+  return `unifi_credential:${credentialId}`;
+}
+
+function reconnect(): UniFiApiError {
+  return new UniFiApiError('This UniFi credential is unavailable. Reconnect with a new API key.', 'credential_unavailable');
+}
+
+function validateSecrets(payload: Partial<UniFiCredentialSecrets>, mode: UniFiCredentialMode): UniFiCredentialSecrets {
+  if (payload.mode !== mode || typeof payload.apiKey !== 'string' || !payload.apiKey.trim()) throw reconnect();
+  if (mode === 'site_manager') {
+    if (payload.localBaseUrl !== null || payload.controllerCa != null
+      || payload.siteManagerBaseUrl !== unifiSiteManagerBaseUrl()) throw reconnect();
+    return { apiKey: payload.apiKey, mode, localBaseUrl: null, siteManagerBaseUrl: payload.siteManagerBaseUrl };
+  }
+  if (typeof payload.localBaseUrl !== 'string' || payload.siteManagerBaseUrl != null) throw reconnect();
+  try {
+    const localBaseUrl = normalizeLocalBaseUrl(payload.localBaseUrl);
+    const controllerCa = normalizeControllerCa(payload.controllerCa);
+    return { apiKey: payload.apiKey, mode, localBaseUrl, controllerCa };
+  } catch (error) {
+    if (error instanceof UniFiApiError && error.kind === 'credential_unavailable') throw error;
+    throw reconnect();
+  }
+}
+
+function decode(raw: string, mode: UniFiCredentialMode): UniFiCredentialSecrets {
+  const payload = parseCredentialEnvelope(raw) as Partial<UniFiCredentialSecrets & { version: number }> | null;
+  if (payload?.version !== 1) throw reconnect();
+  const secrets = validateSecrets(payload, mode);
+  if (payload.localBaseUrl !== secrets.localBaseUrl) throw reconnect();
+  return secrets;
+}
+
+const unnamedSecrets = [LEGACY_API_KEY_SECRET, LEGACY_LOCAL_BASE_URL_SECRET];
+function namedSecrets(credentialId: string) {
+  return [credentialApiKeySecretName(credentialId), credentialLocalUrlSecretName(credentialId)];
+}
+
+/** A committed envelope is authoritative even if a prior cleanup failed. */
 export async function readCredentialSecrets(
   knex: Knex,
   tenant: string,
   credential: UniFiCredentialRecord
 ): Promise<UniFiCredentialSecrets | null> {
-  const secretProvider = await getSecretProviderInstance();
+  const provider = await getSecretProviderInstance();
+  const { credentialId, mode, adoptsLegacySecret } = credential;
+  const envelope = credentialEnvelopeName(credentialId);
+  const read = () => readCommittedSecret(provider, tenant, envelope);
+  const existing = await read();
+  if (existing != null) return decode(existing, mode);
 
-  if (credential.credentialId === LEGACY_CREDENTIAL_ID) {
-    const [apiKey, localBaseUrl] = await Promise.all([
-      secretProvider.getTenantSecret(tenant, LEGACY_API_KEY_SECRET),
-      secretProvider.getTenantSecret(tenant, LEGACY_LOCAL_BASE_URL_SECRET),
-    ]);
-    return apiKey ? { apiKey, localBaseUrl: localBaseUrl || null } : null;
-  }
+  return withCredentialLock(knex, tenant, async () => {
+    const committed = await read();
+    if (committed != null) return decode(committed, mode);
 
-  let [apiKey, localBaseUrl] = await Promise.all([
-    secretProvider.getTenantSecret(tenant, credentialApiKeySecretName(credential.credentialId)),
-    credential.mode === 'local'
-      ? secretProvider.getTenantSecret(tenant, credentialLocalUrlSecretName(credential.credentialId))
-      : Promise.resolve(undefined),
-  ]);
-
-  if (!apiKey && credential.adoptsLegacySecret) {
-    const [legacyKey, legacyUrl] = await Promise.all([
-      secretProvider.getTenantSecret(tenant, LEGACY_API_KEY_SECRET),
-      credential.mode === 'local'
-        ? secretProvider.getTenantSecret(tenant, LEGACY_LOCAL_BASE_URL_SECRET)
-        : Promise.resolve(undefined),
-    ]);
-    if (legacyKey) {
-      apiKey = legacyKey;
-      localBaseUrl = legacyUrl || undefined;
-      try {
-        await secretProvider.setTenantSecret(tenant, credentialApiKeySecretName(credential.credentialId), legacyKey);
-        if (credential.mode === 'local' && legacyUrl) {
-          await secretProvider.setTenantSecret(tenant, credentialLocalUrlSecretName(credential.credentialId), legacyUrl);
-        }
-        await tenantDb(knex, tenant)
-          .table('unifi_credentials')
-          .where({ credential_id: credential.credentialId })
-          .update({ adopts_legacy_secret: false, updated_at: knex.fn.now() });
-      } catch {
-        // Adoption is retried on the next read; the legacy secret still works meanwhile.
+    const synthetic = credentialId === LEGACY_CREDENTIAL_ID;
+    let names = synthetic ? unnamedSecrets : namedSecrets(credentialId);
+    let [apiKey, localBaseUrl] = await readLegacySecrets(provider, tenant, names);
+    let secrets: UniFiCredentialSecrets | undefined;
+    if (adoptsLegacySecret && apiKey == null && localBaseUrl == null) {
+      const oldEnvelope = await readCommittedSecret(provider, tenant, credentialEnvelopeName(LEGACY_CREDENTIAL_ID));
+      if (oldEnvelope != null) {
+        secrets = decode(oldEnvelope, mode);
+        names = [...unnamedSecrets, credentialEnvelopeName(LEGACY_CREDENTIAL_ID)];
+      } else {
+        names = unnamedSecrets;
+        [apiKey, localBaseUrl] = await readLegacySecrets(provider, tenant, names);
       }
     }
-  }
+    if (!secrets) {
+      if (apiKey == null && localBaseUrl == null) return null;
+      secrets = validateSecrets({
+        apiKey, mode, localBaseUrl: localBaseUrl ?? null,
+        siteManagerBaseUrl: mode === 'site_manager' ? unifiSiteManagerBaseUrl() : undefined,
+      }, mode);
+    }
+    if (adoptsLegacySecret && names[0] === credentialApiKeySecretName(credentialId)) {
+      // If two sources still exist for the backfilled row, their values must
+      // agree before either can be used as evidence for the adopted key.
+      const [oldKey, oldUrl] = await readLegacySecrets(provider, tenant, unnamedSecrets);
+      const oldEnvelope = await readCommittedSecret(provider, tenant, credentialEnvelopeName(LEGACY_CREDENTIAL_ID));
+      if (oldEnvelope != null || oldKey != null || oldUrl != null) {
+        const old = oldEnvelope != null
+          ? decode(oldEnvelope, mode)
+          : validateSecrets({ apiKey: oldKey, mode, localBaseUrl: oldUrl ?? null,
+            siteManagerBaseUrl: mode === 'site_manager' ? unifiSiteManagerBaseUrl() : undefined }, mode);
+        if (old.apiKey !== secrets.apiKey || old.localBaseUrl !== secrets.localBaseUrl || old.controllerCa !== secrets.controllerCa) {
+          throw reconnect();
+        }
+        names = [...names, ...unnamedSecrets, credentialEnvelopeName(LEGACY_CREDENTIAL_ID)];
+      }
+    }
 
-  return apiKey ? { apiKey, localBaseUrl: localBaseUrl || null } : null;
+    try {
+      await provider.setTenantSecret(tenant, envelope, JSON.stringify({ version: 1, ...secrets }));
+    } catch {
+      // A failed publication leaves legacy values intact, but unusable until committed.
+      throw reconnect();
+    }
+    for (const name of names) await provider.deleteTenantSecret(tenant, name).catch(() => undefined);
+    return secrets;
+  });
 }
 
+/** Caller holds the tenant credential lock. */
 export async function writeCredentialSecrets(
   tenant: string,
-  credentialId: string,
-  secrets: { apiKey?: string; localBaseUrl?: string | null }
+  credential: UniFiCredentialRecord,
+  secrets: UniFiCredentialSecrets
 ): Promise<void> {
-  const secretProvider = await getSecretProviderInstance();
-  if (secrets.apiKey) {
-    await secretProvider.setTenantSecret(tenant, credentialApiKeySecretName(credentialId), secrets.apiKey);
-  }
-  if (typeof secrets.localBaseUrl === 'string') {
-    await secretProvider.setTenantSecret(tenant, credentialLocalUrlSecretName(credentialId), secrets.localBaseUrl);
-  } else if (secrets.localBaseUrl === null) {
-    await secretProvider.deleteTenantSecret(tenant, credentialLocalUrlSecretName(credentialId));
-  }
+  const provider = await getSecretProviderInstance();
+  const validated = validateSecrets(secrets, credential.mode);
+  await provider.setTenantSecret(tenant, credentialEnvelopeName(credential.credentialId), JSON.stringify({ version: 1, ...validated }));
+  const names = namedSecrets(credential.credentialId);
+  if (credential.adoptsLegacySecret) names.push(...unnamedSecrets, credentialEnvelopeName(LEGACY_CREDENTIAL_ID));
+  for (const name of names) await provider.deleteTenantSecret(tenant, name).catch(() => undefined);
 }
 
+/** Caller holds the tenant credential lock. Remove fallback sources first. */
 export async function deleteCredentialSecrets(tenant: string, credentialId: string): Promise<void> {
-  const secretProvider = await getSecretProviderInstance();
-  await Promise.all([
-    secretProvider.deleteTenantSecret(tenant, credentialApiKeySecretName(credentialId)),
-    secretProvider.deleteTenantSecret(tenant, credentialLocalUrlSecretName(credentialId)),
-  ]);
+  const provider = await getSecretProviderInstance();
+  const names = credentialId === LEGACY_CREDENTIAL_ID ? [...unnamedSecrets] : namedSecrets(credentialId);
+  for (const name of names) await provider.deleteTenantSecret(tenant, name);
+  if ((await readLegacySecrets(provider, tenant, names)).some((value) => value != null)) throw reconnect();
+  await provider.deleteTenantSecret(tenant, credentialEnvelopeName(credentialId));
 }
 
 export async function insertCredential(

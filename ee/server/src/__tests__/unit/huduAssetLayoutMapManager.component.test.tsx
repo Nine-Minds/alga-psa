@@ -110,7 +110,7 @@ describe('HuduAssetLayoutMapManager', () => {
   });
 
   it('T208: renders one row per layout with configured ?? heuristic prefill', async () => {
-    render(<HuduAssetLayoutMapManager />);
+    render(<HuduAssetLayoutMapManager instanceId="fixture-instance" />);
 
     await screen.findByText('Computer Assets');
     expect(screen.getByText('Databases')).toBeTruthy();
@@ -133,7 +133,7 @@ describe('HuduAssetLayoutMapManager', () => {
       data: { map: { '7': 'server', '9': 'server' } },
     });
 
-    render(<HuduAssetLayoutMapManager />);
+    render(<HuduAssetLayoutMapManager instanceId="fixture-instance" />);
     await screen.findByText('Computer Assets');
 
     fireEvent.change(screen.getByTestId('hudu-layout-type-select-7'), { target: { value: 'server' } });
@@ -142,7 +142,7 @@ describe('HuduAssetLayoutMapManager', () => {
     await waitFor(() => {
       expect(setHuduAssetLayoutMapMock).toHaveBeenCalledTimes(1);
     });
-    expect(setHuduAssetLayoutMapMock).toHaveBeenCalledWith({ '7': 'server', '9': 'server' });
+    expect(setHuduAssetLayoutMapMock).toHaveBeenCalledWith({ '7': 'server', '9': 'server' }, 'fixture-instance');
 
     await screen.findByText('Asset layout map saved.');
   });
@@ -160,7 +160,7 @@ describe('HuduAssetLayoutMapManager', () => {
       },
     });
 
-    render(<HuduAssetLayoutMapManager />);
+    render(<HuduAssetLayoutMapManager instanceId="fixture-instance" />);
     await screen.findByText('People');
 
     expect((screen.getByTestId('hudu-layout-type-select-21') as HTMLSelectElement).value).toBe(
@@ -174,7 +174,7 @@ describe('HuduAssetLayoutMapManager', () => {
       data: { map: { '7': 'excluded', '9': 'server' } },
     });
 
-    render(<HuduAssetLayoutMapManager />);
+    render(<HuduAssetLayoutMapManager instanceId="fixture-instance" />);
     await screen.findByText('Computer Assets');
 
     const computerSelect = screen.getByTestId('hudu-layout-type-select-7') as HTMLSelectElement;
@@ -187,7 +187,7 @@ describe('HuduAssetLayoutMapManager', () => {
     await waitFor(() => {
       expect(setHuduAssetLayoutMapMock).toHaveBeenCalledTimes(1);
     });
-    expect(setHuduAssetLayoutMapMock).toHaveBeenCalledWith({ '7': 'excluded', '9': 'server' });
+    expect(setHuduAssetLayoutMapMock).toHaveBeenCalledWith({ '7': 'excluded', '9': 'server' }, 'fixture-instance');
     await screen.findByText('Asset layout map saved.');
   });
 
@@ -200,7 +200,7 @@ describe('HuduAssetLayoutMapManager', () => {
       },
     });
 
-    render(<HuduAssetLayoutMapManager />);
+    render(<HuduAssetLayoutMapManager instanceId="fixture-instance" />);
     await screen.findByText('API Secrets');
 
     expect((screen.getByTestId('hudu-layout-type-select-7') as HTMLSelectElement).value).toBe('excluded');
@@ -209,7 +209,7 @@ describe('HuduAssetLayoutMapManager', () => {
   it('T208: a save failure surfaces the error alert', async () => {
     setHuduAssetLayoutMapMock.mockResolvedValue({ success: false, error: 'boom' });
 
-    render(<HuduAssetLayoutMapManager />);
+    render(<HuduAssetLayoutMapManager instanceId="fixture-instance" />);
     await screen.findByText('Computer Assets');
 
     fireEvent.click(screen.getByRole('button', { name: 'Save layout map' }));
@@ -222,7 +222,7 @@ describe('HuduAssetLayoutMapManager', () => {
   it('shows the load error and no table when the fetch fails', async () => {
     getHuduAssetLayoutMapMock.mockResolvedValue({ success: false, error: 'fetch failed' });
 
-    render(<HuduAssetLayoutMapManager />);
+    render(<HuduAssetLayoutMapManager instanceId="fixture-instance" />);
 
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).toContain('fetch failed');
@@ -233,7 +233,7 @@ describe('HuduAssetLayoutMapManager', () => {
   it('shows the empty state when Hudu has no layouts', async () => {
     getHuduAssetLayoutMapMock.mockResolvedValue({ success: true, data: { layouts: [], map: {} } });
 
-    render(<HuduAssetLayoutMapManager />);
+    render(<HuduAssetLayoutMapManager instanceId="fixture-instance" />);
 
     await screen.findByText('No asset layouts found in Hudu.');
     expect(screen.queryByRole('button', { name: 'Save layout map' })).toBeNull();
@@ -242,7 +242,7 @@ describe('HuduAssetLayoutMapManager', () => {
   it("T318: registry types drive the select — customs by registry name, built-ins translated, Don't import last", async () => {
     getHuduAssetLayoutMapMock.mockResolvedValue({ success: true, data: layoutsDataWithTypes });
 
-    render(<HuduAssetLayoutMapManager />);
+    render(<HuduAssetLayoutMapManager instanceId="fixture-instance" />);
     await screen.findByText('Computer Assets');
 
     const select = screen.getByTestId('hudu-layout-type-select-7') as HTMLSelectElement;
@@ -265,7 +265,7 @@ describe('HuduAssetLayoutMapManager', () => {
       data: { map: { '7': 'firewall_rules', '9': 'server' } },
     });
 
-    render(<HuduAssetLayoutMapManager />);
+    render(<HuduAssetLayoutMapManager instanceId="fixture-instance" />);
     await screen.findByText('Computer Assets');
 
     fireEvent.change(screen.getByTestId('hudu-layout-type-select-7'), {
@@ -274,7 +274,7 @@ describe('HuduAssetLayoutMapManager', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save layout map' }));
 
     await waitFor(() => {
-      expect(setHuduAssetLayoutMapMock).toHaveBeenCalledWith({ '7': 'firewall_rules', '9': 'server' });
+      expect(setHuduAssetLayoutMapMock).toHaveBeenCalledWith({ '7': 'firewall_rules', '9': 'server' }, 'fixture-instance');
     });
     await screen.findByText('Asset layout map saved.');
   });
@@ -301,7 +301,7 @@ describe('HuduAssetLayoutMapManager', () => {
       },
     });
 
-    render(<HuduAssetLayoutMapManager />);
+    render(<HuduAssetLayoutMapManager instanceId="fixture-instance" />);
     await screen.findByText('Computer Assets');
 
     const button = document.getElementById('hudu-layout-create-type-7') as HTMLButtonElement;
@@ -309,7 +309,7 @@ describe('HuduAssetLayoutMapManager', () => {
     fireEvent.click(button);
 
     await waitFor(() => {
-      expect(createAssetTypeFromHuduLayoutMock).toHaveBeenCalledWith({ layoutId: 7 });
+      expect(createAssetTypeFromHuduLayoutMock).toHaveBeenCalledWith({ layoutId: 7, instanceId: 'fixture-instance' });
     });
     await screen.findByText('Asset type created and assigned to this layout.');
     // The table reloaded and now reflects the stored assignment.
@@ -330,7 +330,7 @@ describe('HuduAssetLayoutMapManager', () => {
       slug: 'computer_assets',
     });
 
-    render(<HuduAssetLayoutMapManager />);
+    render(<HuduAssetLayoutMapManager instanceId="fixture-instance" />);
     await screen.findByText('Computer Assets');
 
     fireEvent.click(document.getElementById('hudu-layout-create-type-7') as HTMLButtonElement);
@@ -350,7 +350,7 @@ describe('HuduAssetLayoutMapManager', () => {
       () => new Promise((resolve) => { resolveCreate = resolve; })
     );
 
-    render(<HuduAssetLayoutMapManager />);
+    render(<HuduAssetLayoutMapManager instanceId="fixture-instance" />);
     await screen.findByText('Computer Assets');
 
     const button = document.getElementById('hudu-layout-create-type-7') as HTMLButtonElement;

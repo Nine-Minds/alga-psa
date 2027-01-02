@@ -44,7 +44,10 @@ const hasPermissionMock = vi.fn();
 const isEnabledMock = vi.fn();
 const assertTierAccessMock = vi.fn();
 
-const knexCallableMock = vi.fn();
+const knexCallableMock = Object.assign(vi.fn(), {
+  transaction: async (run: (trx: unknown) => Promise<unknown>) => run(knexCallableMock),
+  raw: async () => undefined,
+});
 const createTenantKnexMock = vi.fn();
 
 // In-memory secret store: connect/disconnect mutate it like the real provider.
@@ -377,21 +380,19 @@ describe('T110: security sweep — no code path can write a password value', () 
     expect(offenders).toEqual([]);
   });
 
-  it('setTenantSecret is only ever called with the two known Hudu key names', () => {
+  it('setTenantSecret is only ever called with the committed Hudu credential name', () => {
     const callSites: string[] = [];
     for (const { relative, source } of sources) {
       for (const arg of extractCallArgs(source, /\bsetTenantSecret\s*\(/)) {
         callSites.push(`${relative}: ${arg}`);
         expect(arg, `${relative}: setTenantSecret must use HUDU_SECRET_KEYS`).toMatch(
-          /HUDU_SECRET_KEYS\.(apiKey|baseUrl)/
+          /HUDU_SECRET_KEYS\.envelope/
         );
         // Never a password/otp value.
         expect(stripAllowlisted(arg)).not.toMatch(/password|otp/i);
       }
     }
-    // Sanity: the two connectHudu writes exist (key + base URL).
-    expect(callSites.filter((site) => site.includes('HUDU_SECRET_KEYS.apiKey'))).toHaveLength(1);
-    expect(callSites.filter((site) => site.includes('HUDU_SECRET_KEYS.baseUrl'))).toHaveLength(1);
+    expect(callSites).toHaveLength(1);
   });
 
   it('the reference cache is only populated with already-projected items', () => {
@@ -488,7 +489,7 @@ describe('T111: disconnect then reconnect with a new key works and serves fresh 
     ]);
     const connectedA = await connectHudu({ baseUrl: BASE_URL, apiKey: API_KEY_A });
     expect(connectedA).toMatchObject({ success: true, data: { connected: true } });
-    expect(secretStore.get(`${TENANT}:hudu_api_key`)).toBe(API_KEY_A);
+    expect(JSON.parse(secretStore.get(`${TENANT}:hudu_credential`) ?? '{}')).toMatchObject({ apiKey: API_KEY_A, baseUrl: BASE_URL });
 
     // Fetch under key A; second call proves the cache is live (would go stale).
     const first = await getHuduCompanyPasswords(CLIENT_1);
@@ -501,6 +502,7 @@ describe('T111: disconnect then reconnect with a new key works and serves fresh 
     // Phase 2 — disconnect: secrets deleted AND the tenant's cache cleared.
     const disconnected = await disconnectHudu();
     expect(disconnected).toEqual({ success: true, data: { disconnected: true } });
+    expect(secretStore.has(`${TENANT}:hudu_credential`)).toBe(false);
     expect(secretStore.has(`${TENANT}:hudu_api_key`)).toBe(false);
     expect(secretStore.has(`${TENANT}:hudu_base_url`)).toBe(false);
     expect(getHuduReferenceCacheSize()).toBe(0); // keyA-era data cannot survive
@@ -511,7 +513,7 @@ describe('T111: disconnect then reconnect with a new key works and serves fresh 
     ]);
     const connectedB = await connectHudu({ baseUrl: BASE_URL, apiKey: API_KEY_B });
     expect(connectedB).toMatchObject({ success: true, data: { connected: true } });
-    expect(secretStore.get(`${TENANT}:hudu_api_key`)).toBe(API_KEY_B);
+    expect(JSON.parse(secretStore.get(`${TENANT}:hudu_credential`) ?? '{}')).toMatchObject({ apiKey: API_KEY_B, baseUrl: BASE_URL });
     expect(await getHuduConnectionStatus()).toMatchObject({
       success: true,
       data: { connected: true, isActive: true },
@@ -648,11 +650,12 @@ describe('T114: actions re-resolve the mapping per call — a cleared mapping is
       expect(getHuduReferenceCacheSize()).toBe(1); // cache is warm
 
       mappingCleared = true; // the mapping row is gone
+      resolveCompanyIdMock.mockClear();
 
       const after = await action(CLIENT_1);
       expect(after).toEqual({ state: 'unmapped' });
-      // The resolver was consulted again — no memoized resolution.
-      expect(resolveCompanyIdMock).toHaveBeenCalledTimes(2);
+      // The next request resolved the mapping again.
+      expect(resolveCompanyIdMock).toHaveBeenCalledOnce();
     }
   );
 
