@@ -163,4 +163,35 @@ describe('billing hide_sensitive_fields exemption (allowBillingFieldRedaction)',
 
     expect(scope.narrowed).toBe(true);
   });
+
+  it('applies billing client scope for cost/margin-only redaction while still failing closed on non-cost billing fields', async () => {
+    allowed.set('billing', ['client-a']);
+    bundleRulesByResource.set('billing', [
+      { ...hideMarginOwnRule, templateKey: 'client_portfolio', redactedFields: ['internal_cost', 'margin'] },
+    ]);
+
+    const costOnlyScope = await resolveReportClientScope(conn, {
+      tenant: 'tenant-1',
+      user: { user_id: 'user-1' } as never,
+      dataResources: { invoices: ['billing'] },
+    });
+    const costOnlyBuilder = pg.queryBuilder().from('invoices as i');
+    costOnlyScope.narrowTable(costOnlyBuilder, 'invoices as i');
+    expect(costOnlyBuilder.toSQL().sql).not.toContain('1 = 0');
+    expect(costOnlyBuilder.toSQL().bindings).toEqual(['client-a']);
+
+    bundleRulesByResource.set('billing', [
+      { ...hideMarginOwnRule, templateKey: 'client_portfolio', redactedFields: ['total_amount'] },
+    ]);
+
+    const nonCostScope = await resolveReportClientScope(conn, {
+      tenant: 'tenant-1',
+      user: { user_id: 'user-1' } as never,
+      dataResources: { invoices: ['billing'] },
+    });
+    const nonCostBuilder = pg.queryBuilder().from('invoices as i');
+    nonCostScope.narrowTable(nonCostBuilder, 'invoices as i');
+    expect(nonCostBuilder.toSQL().sql).toContain('1 = 0');
+    expect(nonCostBuilder.toSQL().bindings).toEqual([]);
+  });
 });

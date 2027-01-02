@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Knex } from 'knex';
-import { hasPermission } from '@alga-psa/auth';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import { getClientIdFromPortalUser } from '@alga-psa/db';
 import { isClientUserType, isMspPrincipalUserType, type IUserWithRoles } from '@alga-psa/types';
 import { FEATURE_MINIMUM_TIER, TIER_LABELS, type TIER_FEATURES } from '@alga-psa/types';

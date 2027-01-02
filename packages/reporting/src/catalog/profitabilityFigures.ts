@@ -48,7 +48,15 @@ function spellings(fields: readonly string[]): string[] {
 }
 
 const COST_NAMES = spellings(COST_FIELDS);
+const COST_NAME_SET: ReadonlySet<string> = new Set(COST_NAMES.map((name) => name.toLowerCase()));
 const REQUIRED_NAMES = spellings(REQUIRED_FIELDS);
+
+/** True when every field listed for redaction is a profitability cost/margin field (not invoice, revenue, or identity data). */
+export function isCostOnlyBillingRedaction(redactedFields: readonly string[]): boolean {
+  return redactedFields.length > 0 && redactedFields.every(
+    (field) => typeof field === 'string' && COST_NAME_SET.has(field.trim().toLowerCase()),
+  );
+}
 
 export async function resolveProfitabilityFigures(
   conn: Knex | Knex.Transaction,

@@ -16,13 +16,16 @@ import knexFactory from 'knex';
 const createTenantKnexMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@alga-psa/auth', () => ({
-  hasPermission: async () => true,
   withAuth: (fn: any) => (...args: unknown[]) =>
     fn(
       { user_id: 'user-1', user_type: 'internal' },
       { tenant: '11111111-1111-1111-1111-111111111111' },
       ...args,
     ),
+}));
+
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: async () => true,
 }));
 
 vi.mock('@alga-psa/db', () => ({

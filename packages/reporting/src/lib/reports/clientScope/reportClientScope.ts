@@ -14,6 +14,7 @@ import { applyReadScope, resolveNarrowedReadScope, type NarrowedReadScope } from
 import { createTicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
 import { createProjectRelationshipSqlAdapter } from '@alga-psa/authorization/clientScopeSqlAdapters';
 import type { ReportScopeResource } from '../../../catalog/reportCatalog';
+import { isCostOnlyBillingRedaction } from '../../../catalog/profitabilityFigures';
 import { classifyTableOwnership, createClientOwnershipAdapter } from './ownershipPredicate';
 import type { NarrowingAnchor } from './queryPlan';
 import { ClientScopeRefusedError, clientScopeOk, clientScopeRefused, type ClientScopeRefusal, type ClientScopeResult } from './refusal';
@@ -189,8 +190,18 @@ export async function resolveReportClientScope(
       const scope = scopes.get(resource);
       if (!scope && !(optionalProject && clientScope.narrowed)) continue;
 
-      // Aggregates cannot redact contributions after counting them.
-      if (scope && matchRulesForAction(scope.bundleRules, resource, 'read').some((rule) => rule.redactedFields?.length)) {
+      // Aggregates cannot redact contributions after counting them. A billing rule that only
+      // hides profitability cost/margin fields (such as the Finance Reviewer starter bundle)
+      // does not hide receivable, invoice, bucket, or usage totals — profitability handles those
+      // fields via resolveProfitabilityFigures — so enforce its row scope instead of emptying rows.
+      if (
+        scope &&
+        matchRulesForAction(scope.bundleRules, resource, 'read').some(
+          (rule) =>
+            rule.redactedFields?.length &&
+            !(resource === 'billing' && isCostOnlyBillingRedaction(rule.redactedFields)),
+        )
+      ) {
         if (optionalProject) builder.whereNull(`${alias}.project_id`);
         else builder.whereRaw('1 = 0');
         continue;

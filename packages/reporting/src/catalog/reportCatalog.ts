@@ -524,7 +524,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     fixedWindowDefault: 'Balances as of the date chosen below',
     // Invoices hang off clients, so a narrowed viewer sees their clients' receivables.
     clientScope: 'narrowed',
-    dataResources: { invoices: ['billing'] },
+    dataResources: { clients: ['billing'], invoices: ['billing'] },
     employeeScope: 'none',
   },
   {

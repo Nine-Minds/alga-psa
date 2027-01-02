@@ -782,7 +782,7 @@ describe('billing report client scope (real DB)', () => {
     const otherClient = await getRecentClientInvoices({ clientId: clientIds.b });
     expect(otherClient).toMatchObject({
       permissionError: expect.any(String),
-      messageKey: 'msp/invoicing:errors.permissions.otherClientInvoices',
+      messageKey: OUT_OF_SCOPE_KEY,
     });
   });
 });
