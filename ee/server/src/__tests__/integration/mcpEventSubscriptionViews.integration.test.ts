@@ -41,7 +41,7 @@ beforeAll(async () => {
     ownerUserId: human,
     ownerConnectionId: await upsertGrant({ tenant, userId: human, clientId }),
   });
-  const agent = await createAgent({ tenant, name: 'Inbox triage', roleIds: [adminRoleId] });
+  const agent = await createAgent({ tenant, name: 'Inbox triage', roleIds: [adminRoleId], createdBy: await createHuman() });
   const principal = await createPrincipal();
   await tenantDb(db, tenant).table('api_keys').where({ api_key_id: principal.apiKeyId }).update({ description: 'Nightly sync' });
 

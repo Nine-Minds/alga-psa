@@ -409,6 +409,7 @@ const writers = {
   applyContractLineServiceMembershipChanges: () => membership.applyContractLineServiceMembershipChanges(ids.fixed, {
     additions: [{ serviceId: spareServiceId, quantity: 3, customRate: 22000, configurationType: 'Fixed' }], removals: [serviceId],
   }),
+  repairContractLineServiceConfiguration: () => membership.repairContractLineServiceConfiguration(ids.fixed, ids.fixedConfig),
   createConfiguration: () => configs.createConfiguration({
     tenant, contract_line_id: ids.fixed, service_id: spareServiceId, configuration_type: 'Fixed', quantity: 2, custom_rate: 22000,
   }, { base_rate: 22000 }),

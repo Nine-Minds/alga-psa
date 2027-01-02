@@ -42,6 +42,19 @@ export type {
 
 // Export task-related types and model
 export { default as WorkflowTaskModel } from './workflowTaskModel';
+export type { IWorkflowTask } from './workflowTaskModel';
 export type { TaskDetails } from './taskInboxInterfaces';
 export { WorkflowTaskStatus } from './workflowTaskStatus';
+export {
+  applyWorkflowTaskAccess,
+  assertWorkflowTaskOpen,
+  canAccessWorkflowTask,
+  loadAuthorizedWorkflowTask,
+  resolveWorkflowTaskSubject,
+  updateAuthorizedWorkflowTask,
+  workflowTaskChangedError,
+  WorkflowTaskConflictError,
+  WorkflowTaskNotFoundError,
+} from './workflowTaskAccess';
+export type { WorkflowTaskAccessFields, WorkflowTaskSubject } from './workflowTaskAccess';
 export { listPublishedWorkflowDefinitions } from './publishedWorkflowLookup';

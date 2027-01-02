@@ -17,6 +17,7 @@
 
 import { lockClientPortalMutations, syncContactClientAdminFlagsForRole } from '@alga-psa/db';
 import { Knex } from 'knex';
+import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 import { addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, BaseService, ServiceContext, ListResult, isUserRoleFloorRejected, removeUserRoles, setUserRoles, tenantDb } from '@alga-psa/db';
 import type { UserRoleFloorChange } from '@alga-psa/db';
 import { ListOptions } from '../controllers/types';
@@ -1137,6 +1138,7 @@ export class PermissionRoleService extends BaseService<IRole> {
       // A live seat technician holds the seat role and no other.
       await assertSeatTechnicianWrite(trx, context.tenant, [userId], { roleIds });
 
+      await lockClientPortalMutations(trx, context.tenant);
       // Get current roles to avoid duplicates
       const currentRoles = await tenantDb(trx, context.tenant).table('user_roles')
         .where('user_id', userId)
@@ -1154,6 +1156,7 @@ export class PermissionRoleService extends BaseService<IRole> {
 
       // Add the new roles, re-deriving contacts.is_client_admin from the result.
       // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+      await assertMspRoleGrantsWithinActorPermissions(context.userId, context.tenant, trx, newRoles);
       await addUserRoles(trx, context.tenant, userId, newRoles);
 
       // Log audit event
@@ -1263,6 +1266,7 @@ export class PermissionRoleService extends BaseService<IRole> {
 
       // Replace the role set, re-deriving contacts.is_client_admin from it.
       // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+      await assertMspRoleGrantsWithinActorPermissions(context.userId, context.tenant, trx, roleIds, userId);
       await setUserRoles(trx, context.tenant, userId, roleIds);
 
       // Log audit event

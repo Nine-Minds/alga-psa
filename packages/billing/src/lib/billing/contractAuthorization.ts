@@ -25,7 +25,6 @@ export function assertMspBillingPrincipal(user: IUser | null | undefined, tenant
     throw new ContractScopeError('Permission denied: MSP billing access required');
   }
 }
-
 export async function hasMspBillingPermission(
   user: IUser | null | undefined,
   tenant: string,
@@ -52,7 +51,6 @@ export async function assertMspBillingPermission(
     throw new ContractScopeError(`Permission denied: Cannot ${context}`);
   }
 }
-
 export async function assertMspContractBillingPermission(
   user: IUser,
   tenant: string,

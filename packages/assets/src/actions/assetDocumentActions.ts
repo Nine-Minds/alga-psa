@@ -6,7 +6,7 @@ import { Knex } from 'knex';
 import type { IDocument, IDocumentAssociation, IDocumentAssociationInput } from '@alga-psa/types';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
-import { authorizeAndRedactDocuments } from '@shared/lib/documentAuthorization';
+import { authorizeAndRedactDocuments, authorizeAndRedactDocumentsForAction } from '@shared/lib/documentAuthorization';
 import { createAssetReadContext, isAssetMutationAllowed, isAssetReadAllowed } from '../lib/assetReadAuthorization';
 import {
     assetActionErrorFrom,
@@ -27,7 +27,8 @@ export const associateDocumentWithAsset = withAuth(async (
     // Check permission for asset updating (document associations are considered update operations)
     if (!await hasPermission(user, 'asset', 'read') ||
         !await hasPermission(user, 'asset', 'update') ||
-        !await hasPermission(user, 'document', 'read')) {
+        !await hasPermission(user, 'document', 'read') ||
+        !await hasPermission(user, 'document', 'update')) {
         return permissionError('Permission denied: Cannot associate documents with assets', 'msp/assets:errors.permissions.associateDocuments');
     }
     if (!input || typeof input.entity_id !== 'string' || !input.entity_id.trim() ||
@@ -51,7 +52,7 @@ export const associateDocumentWithAsset = withAuth(async (
                 .where({ document_id: input.document_id })
                 .forUpdate()
                 .first();
-            if (!document || (await authorizeAndRedactDocuments(trx, tenant, user, [document])).length === 0) {
+            if (!document || (await authorizeAndRedactDocumentsForAction(trx, tenant, user, [document], 'update')).length === 0) {
                 return permissionError('Permission denied: Cannot associate documents with assets', 'msp/assets:errors.permissions.associateDocuments');
             }
 
@@ -89,7 +90,8 @@ export const removeDocumentFromAsset = withAuth(async (
     // Check permission for asset deletion
     if (!await hasPermission(user, 'asset', 'read') ||
         !await hasPermission(user, 'asset', 'delete') ||
-        !await hasPermission(user, 'document', 'read')) {
+        !await hasPermission(user, 'document', 'read') ||
+        !await hasPermission(user, 'document', 'delete')) {
         return permissionError('Permission denied: Cannot remove documents from assets', 'msp/assets:errors.permissions.removeDocuments');
     }
     if (typeof association_id !== 'string' || !association_id.trim()) {
@@ -100,8 +102,7 @@ export const removeDocumentFromAsset = withAuth(async (
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
             const db = tenantDb(trx, tenant);
             const association = await tenantScopedTable(trx, tenant, 'document_associations')
-                .where({ association_id })
-                .forUpdate()
+                .where({ association_id, entity_type: 'asset' })
                 .first();
 
             if (!association || association.entity_type !== 'asset') {
@@ -122,12 +123,12 @@ export const removeDocumentFromAsset = withAuth(async (
                 .where({ document_id: association.document_id })
                 .forUpdate()
                 .first();
-            if (!document || (await authorizeAndRedactDocuments(trx, tenant, user, [document])).length === 0) {
+            if (!document || (await authorizeAndRedactDocumentsForAction(trx, tenant, user, [document], 'delete')).length === 0) {
                 return permissionError('Permission denied: Cannot remove documents from assets', 'msp/assets:errors.permissions.removeDocuments');
             }
 
             await tenantScopedTable(trx, tenant, 'document_associations')
-                .where({ association_id })
+                .where({ association_id, entity_type: 'asset', entity_id: asset.asset_id, document_id: document.document_id })
                 .delete();
 
             revalidatePath(`/assets/${asset.asset_id}`);

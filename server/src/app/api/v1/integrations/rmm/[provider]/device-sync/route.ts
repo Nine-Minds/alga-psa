@@ -8,7 +8,7 @@
  * schedules exist — the same contract the settings UI writes against.
  */
 import { NextRequest } from 'next/server';
-import { z } from 'zod';
+import { rmmDeviceSyncUpdateSchema } from '@/lib/api/schemas/rmmIntegrationSchemas';
 import { hasApiContextPermission } from '@/lib/api/middleware/apiContextPermission';
 import { createTenantKnex } from '@/lib/db';
 import { withApiKeyAuth } from '@/lib/api/middleware/apiAuthMiddleware';
@@ -19,23 +19,9 @@ import {
   ValidationError,
 } from '@/lib/api/middleware/apiMiddleware';
 import {
-  DEVICE_SYNC_MAX_MINUTES,
-  DEVICE_SYNC_MIN_MINUTES,
   readRmmIntegrationStatuses,
   writeDeviceSyncSettings,
 } from '@alga-psa/integrations/lib/rmm/rmmIntegrationStatus';
-
-const bodySchema = z.object({
-  enabled: z.boolean(),
-  // Rejected rather than clamped: silently honouring a different cadence than
-  // the caller asked for is worse than telling them the value is out of range.
-  intervalMinutes: z
-    .number()
-    .int()
-    .min(DEVICE_SYNC_MIN_MINUTES)
-    .max(DEVICE_SYNC_MAX_MINUTES)
-    .optional(),
-});
 
 export async function PUT(
   request: NextRequest,
@@ -51,7 +37,7 @@ export async function PUT(
       throw new ForbiddenError('Permission denied: Cannot update RMM integrations');
     }
 
-    const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+    const parsed = rmmDeviceSyncUpdateSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) {
       throw new ValidationError('Invalid request body', parsed.error.issues);
     }
