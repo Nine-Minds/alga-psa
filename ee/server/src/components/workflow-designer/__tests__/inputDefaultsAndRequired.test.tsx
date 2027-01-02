@@ -24,6 +24,8 @@ vi.mock('@alga-psa/teams/actions', () => ({
 
 import {
   WORKFLOW_COMMENT_VISIBILITY_LABELS,
+  WORKFLOW_CUSTOMER_NOTIFY_LABELS,
+  WORKFLOW_TEAM_NOTIFY_LABELS,
   withWorkflowExplicitChoice,
   zodToWorkflowJsonSchema,
 } from '@alga-psa/event-schemas';
@@ -115,6 +117,68 @@ describe('comment visibility is an explicit choice', () => {
 
     const suggestions = findAutoMappingSuggestions(fields, [{ path: 'vars.otherComment.visibility', type: 'string' }], {});
     expect(selectBulkApplicableSuggestions(suggestions, fields, () => false).map((s) => s.targetField)).not.toContain('visibility');
+  });
+});
+
+describe('the team and customer notifications are separate yes/no choices', () => {
+  const notifyAction: WorkflowDesignerActionRegistryItem = {
+    id: 'assets.create_maintenance_ticket',
+    version: 1,
+    inputSchema: zodToWorkflowJsonSchema(
+      z.object({
+        occurrence_id: z.string().guid(),
+        notify: z.object({
+          internal: withWorkflowExplicitChoice(
+            z.boolean().default(true),
+            'Notify the assignee or dispatch team',
+            'Should your team be told this ticket was created?',
+            WORKFLOW_TEAM_NOTIFY_LABELS
+          ),
+          contact: withWorkflowExplicitChoice(
+            z.boolean().default(false),
+            'Email and notify the customer',
+            'Should the customer be told this ticket was created?',
+            WORKFLOW_CUSTOMER_NOTIFY_LABELS
+          ),
+        }).optional(),
+      })
+    ) as WorkflowDesignerActionRegistryItem['inputSchema'],
+    outputSchema: { type: 'object', properties: {} },
+  };
+  const fieldsFor = (inputMapping: Record<string, unknown>) =>
+    buildActionInputEditorState(
+      { type: 'action.call', config: { actionId: 'assets.create_maintenance_ticket', version: 1, inputMapping } },
+      [notifyAction]
+    ).actionInputFields;
+
+  it('offers yes and no as buttons for each and writes real booleans, not text', () => {
+    const fields = fieldsFor({});
+    const notify = fields.find((field) => field.name === 'notify')?.children ?? [];
+    for (const name of ['internal', 'contact']) {
+      expect(notify.find((child) => child.name === name)).toMatchObject({ type: 'boolean', required: true, enum: [true, false] });
+    }
+
+    const onChange = vi.fn();
+    render(
+      <InputMappingEditor
+        value={{ occurrence_id: 'abc', notify: { internal: '', contact: '' } }}
+        onChange={onChange}
+        targetFields={fields}
+        fieldOptions={[]}
+        stepId="step-maintenance"
+      />
+    );
+    fireEvent.click(screen.getByText(WORKFLOW_TEAM_NOTIFY_LABELS.false));
+    expect(onChange).toHaveBeenLastCalledWith({ occurrence_id: 'abc', notify: { internal: false, contact: '' } });
+    fireEvent.click(screen.getByText(WORKFLOW_CUSTOMER_NOTIFY_LABELS.true));
+    expect(onChange).toHaveBeenLastCalledWith({ occurrence_id: 'abc', notify: { internal: '', contact: true } });
+  });
+
+  it('counts a blank yes/no as missing once the notify settings are in use', () => {
+    const fields = fieldsFor({});
+    expect(countMissingRequiredInputs(fields, { occurrence_id: 'abc', notify: { internal: true, contact: '' } })).toBe(1);
+    expect(countMissingRequiredInputs(fields, { occurrence_id: 'abc', notify: { internal: '', contact: false } })).toBe(1);
+    expect(countMissingRequiredInputs(fields, { occurrence_id: 'abc', notify: { internal: false, contact: false } })).toBe(0);
   });
 });
 

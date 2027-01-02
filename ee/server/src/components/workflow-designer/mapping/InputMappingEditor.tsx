@@ -1533,7 +1533,8 @@ const LiteralValueEditor: React.FC<{
           { value: 'true', label: 'true' },
           { value: 'false', label: 'false' }
         ]}
-        value={value === true ? 'true' : 'false'}
+        value={value === true ? 'true' : value === false ? 'false' : ''}
+        placeholder={field.explicitChoice?.prompt}
         onValueChange={(val) => onChange(val === 'true')}
         disabled={disabled}
       />
@@ -1620,7 +1621,7 @@ const LiteralValueEditor: React.FC<{
             };
             // Optional sub-fields stay unset (and out of the saved value) until the user sets them,
             // instead of showing placeholder defaults such as false or 0 for every one.
-            if (childValue === undefined && child.explicitChoice && child.enum?.length) {
+            if ((childValue === undefined || childValue === '') && child.explicitChoice && child.enum?.length) {
               return (
                 <div
                   key={child.name}

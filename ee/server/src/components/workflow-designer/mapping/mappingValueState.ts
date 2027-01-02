@@ -27,8 +27,13 @@ export function isMappingValueSet(value: MappingValue | undefined, fieldType?: s
   }
 
   if (typeof value === 'string') {
-    // Treat empty strings as "unset" so required string fields can be flagged.
-    return fieldType === 'string' ? value.trim().length > 0 : true;
+    // Treat empty strings as "unset" so required string fields can be flagged. A blank yes/no or
+    // number is never a real value either (the runtime rejects it), so it counts as unset too.
+    const blankMeansUnset = fieldType === 'string'
+      || fieldType === 'boolean'
+      || fieldType === 'number'
+      || fieldType === 'integer';
+    return blankMeansUnset ? value.trim().length > 0 : true;
   }
 
   return true;
