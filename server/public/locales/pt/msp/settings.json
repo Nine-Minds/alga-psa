@@ -1404,7 +1404,7 @@
     },
     "externalSystems": {
       "title": "Sistemas externos",
-      "subtitle": "Adicione sistemas externos personalizados para que os tickets possam apontar para registros fora do catálogo integrado.",
+      "subtitle": "Adicione sistemas externos personalizados para que os tickets possam apontar para registros fora do catálogo integrado. Tickets e projetos compartilham esta lista.",
       "addButton": "Adicionar sistema",
       "builtInTitle": "Sistemas integrados",
       "builtInSubtitle": "Disponíveis para todos os locatários; suas URLs são geradas a partir do modelo do sistema.",

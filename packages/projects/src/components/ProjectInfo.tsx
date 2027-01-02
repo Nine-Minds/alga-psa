@@ -6,7 +6,7 @@ import { ITag } from '@alga-psa/types';
 import HoursProgressBar from './HoursProgressBar';
 import { calculateProjectCompletion } from '@alga-psa/projects/lib/projectUtils';
 import { projectScreenOffers } from '../lib/projectSurface';
-import { Boxes, Download, Edit2, Mail, Package, Printer, Save, Settings2 } from 'lucide-react';
+import { Boxes, Download, Edit2, ExternalLink, Mail, Package, Printer, Save, Settings2 } from 'lucide-react';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -20,6 +20,7 @@ import CreateTemplateDialog from './project-templates/CreateTemplateDialog';
 import ProjectMaterialsDrawer from './ProjectMaterialsDrawer';
 import { RecordsExportStatus } from '@alga-psa/ui/components/recordsExport/RecordsExportStatus';
 import { useRecordsExport } from '@alga-psa/ui/components/recordsExport/useRecordsExport';
+import { ProjectExternalLinksFact, ProjectExternalLinksPanel, useProjectExternalLinks } from './ProjectExternalLinks';
 import ProjectTaskExportDialog from './ProjectTaskExportDialog';
 import SendStatusUpdateDialog from './SendStatusUpdateDialog';
 import { useProjectBillingIntegration } from '../context/ProjectBillingIntegrationContext';
@@ -87,6 +88,7 @@ export default function ProjectInfo({
   const materialsOffered = projectScreenOffers(projectSource.screen, 'project_materials');
   const projectFrozen = freezeProjectEdit || projectSource.screen.freezeProjectEdit;
   const backHref = projectSource.screen.backHref;
+  const [externalLinks, setExternalLinks] = useProjectExternalLinks(project.project_id, manageOffered);
   const { openDrawer, closeDrawer } = useDrawer();
   const { selectedTaskIds } = useTaskSelection();
   const selectedTaskCount = selectedTaskIds.size;
@@ -205,6 +207,19 @@ export default function ProjectInfo({
     );
   };
 
+  const handleExternalLinksClick = () => {
+    openDrawer(
+      <ProjectExternalLinksPanel
+        projectId={currentProject.project_id}
+        onLinksChanged={setExternalLinks}
+        readOnly={projectFrozen || projectSource.screen.readOnly}
+      />,
+      undefined,
+      undefined,
+      '560px'
+    );
+  };
+
   return (
     <>
       <RecordHeading
@@ -257,6 +272,12 @@ export default function ProjectInfo({
                 onSelect: handleMaterialsClick,
               }] : []),
               {
+                id: 'project-external-links-button',
+                label: t('projectInfo.externalLinks', 'External links'),
+                icon: ExternalLink,
+                onSelect: handleExternalLinksClick,
+              },
+              {
                 id: 'project-staging-button',
                 label: t('projectInfo.staging', 'Staging'),
                 icon: Package,
@@ -288,6 +309,8 @@ export default function ProjectInfo({
           <span className="font-semibold">{t('projectInfo.contact', 'Contact:')}</span>
           <span>{contact?.full_name || t('projectInfo.notAvailable', 'N/A')}</span>
         </div>
+
+        <ProjectExternalLinksFact links={externalLinks} />
 
         {/* Project Budget Section - takes remaining space */}
         {Object.hasOwn(project, 'budgeted_hours') && projectMetrics && (

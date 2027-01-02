@@ -600,9 +600,12 @@
     "availableByLocation": "Freier Bestand nach Standort",
     "freeOfOnHand": "{{free}} frei von {{onHand}}",
     "stockHeld": "Nur {{free}} verfügbar. {{held}} vorrätige Stück sind für Kundenaufträge oder Projekte fest gesperrt und können hier nicht verwendet werden.",
+    "stockHeldRedacted": "Es ist nicht genügend freier Bestand verfügbar. Bestand ist für Kundenaufträge oder Projekte fest gesperrt und kann hier nicht verwendet werden.",
     "stockInsufficient": "Nur {{onHand}} auf Lager, {{requested}} angefordert.",
+    "stockInsufficientRedacted": "Es ist nicht genügend Bestand verfügbar.",
     "reservedStockTitle": "Bestand ist für einen Kundenauftrag oder ein Projekt reserviert",
     "reservedStockMessage": "Nur {{free}} dieses Produkts sind frei. {{reserved}} vorrätige Stück sind für Kundenaufträge oder Projekte reserviert, angefordert wurden {{requested}}. Wenn Sie sie trotzdem hinzufügen, entnehmen Sie Bestand, auf den ein Kundenauftrag oder Projekt zählt, und es kann unterversorgt bleiben.",
+    "reservedStockMessageRedacted": "Es ist nicht genügend freier Bestand verfügbar, da Bestand für Kundenaufträge oder Projekte reserviert ist. Wenn Sie ihn trotzdem hinzufügen, entnehmen Sie Bestand, auf den ein Kundenauftrag oder Projekt zählt, und es kann unterversorgt bleiben.",
     "reservedStockConfirm": "Trotzdem hinzufügen",
     "fromStaging": "Aus der Bereitstellung"
   },
@@ -906,7 +909,8 @@
         "projectNumbering": "Projektnummerierung",
         "projectStatuses": "Projektstatus",
         "taskStatuses": "Aufgabenstatus",
-        "taskPriorities": "Aufgabenprioritäten"
+        "taskPriorities": "Aufgabenprioritäten",
+        "externalSystems": "Externe Systeme"
       }
     },
     "statuses": {
@@ -1495,7 +1499,9 @@
     "saveAsTemplate": "Als Vorlage speichern",
     "materials": "Materialien",
     "shareTooltip": "Drucken, importieren und exportieren",
-    "staging": "Bereitstellung"
+    "staging": "Bereitstellung",
+    "externalLinks": "Externe Links",
+    "externalLinksLabel": "Externe Links:"
   },
   "projectPhases": {
     "addTask": "Aufgabe hinzufügen",
@@ -2180,7 +2186,9 @@
       "quantityMin": "Die Menge muss mindestens 1 betragen.",
       "failed": "Der Bestand konnte nicht reserviert werden.",
       "conflictOnHand": "Nur {{onHand}} vorhanden, {{requested}} angefordert. Es wurde nichts reserviert.",
+      "conflictOnHandRedacted": "Es ist nicht genügend Bestand verfügbar. Es wurde nichts reserviert.",
       "conflictFree": "Nur {{free}} frei: {{reserved}} reserviert und {{held}} fest reserviert für Verkaufsaufträge oder Projekte. Sie haben {{requested}} angefordert. Es wurde nichts reserviert.",
+      "conflictFreeRedacted": "Es ist nicht genügend freier Bestand verfügbar, da Bestand reserviert oder fest gesperrt ist. Es wurde nichts reserviert.",
       "title": "Bestand reservieren",
       "intro": "Durch das Reservieren wird Bestand für dieses Projekt vorgehalten, ohne ihn zu verbrauchen. Der Bestand wird erst verwendet und abgerechnet, wenn Sie ihn installieren.",
       "product": "Produkt",
@@ -2291,5 +2299,25 @@
     "hiddenName": "Aufgabenname ausgeblendet",
     "clickToEdit": "Klicken Sie zum Bearbeiten"
   },
-  "taskCompletionHelp": "Zeigt den Prozentsatz der abgeschlossenen Aufgaben im gesamten Projekt"
+  "taskCompletionHelp": "Zeigt den Prozentsatz der abgeschlossenen Aufgaben im gesamten Projekt",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Wo diese Aufgabe ihren Ursprung hat. Jede Aufgabe kann einen Ursprungs-Link haben.",
+        "mirror": "Ein weiterer Eintrag, der dieselbe Arbeit wie diese Aufgabe verfolgt.",
+        "reference": "Ergänzende Informationen zu dieser Aufgabe."
+      },
+      "originExistsHint": "Diese Aufgabe hat bereits einen Ursprungs-Link.",
+      "removeMessage": "Diesen externen Link von der Aufgabe entfernen?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Wo dieses Projekt seinen Ursprung hat. Jedes Projekt kann einen Ursprungs-Link haben.",
+        "mirror": "Ein weiterer Eintrag, der dieselbe Arbeit wie dieses Projekt verfolgt.",
+        "reference": "Ergänzende Informationen zu diesem Projekt."
+      },
+      "originExistsHint": "Dieses Projekt hat bereits einen Ursprungs-Link.",
+      "removeMessage": "Diesen externen Link vom Projekt entfernen?"
+    }
+  }
 }

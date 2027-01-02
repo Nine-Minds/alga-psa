@@ -1410,7 +1410,7 @@
     },
     "externalSystems": {
       "title": "Systemy zewnętrzne",
-      "subtitle": "Dodaj niestandardowe systemy zewnętrzne, aby zgłoszenia mogły odwoływać się do rekordów spoza wbudowanego katalogu.",
+      "subtitle": "Dodaj niestandardowe systemy zewnętrzne, aby zgłoszenia mogły odwoływać się do rekordów spoza wbudowanego katalogu. Zgłoszenia i projekty korzystają z tej samej listy.",
       "addButton": "Dodaj system",
       "builtInTitle": "Systemy wbudowane",
       "builtInSubtitle": "Dostępne dla każdej organizacji; ich adresy URL są generowane na podstawie szablonu systemu.",

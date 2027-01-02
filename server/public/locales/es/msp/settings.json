@@ -1404,7 +1404,7 @@
     },
     "externalSystems": {
       "title": "Sistemas externos",
-      "subtitle": "Agregue sistemas externos personalizados para que los tickets puedan vincularse a registros fuera del catálogo integrado.",
+      "subtitle": "Agregue sistemas externos personalizados para que los tickets puedan vincularse a registros fuera del catálogo integrado. Los tickets y los proyectos comparten esta lista.",
       "addButton": "Agregar sistema",
       "builtInTitle": "Sistemas integrados",
       "builtInSubtitle": "Disponibles para todos los inquilinos; sus URL se generan a partir de la plantilla del sistema.",

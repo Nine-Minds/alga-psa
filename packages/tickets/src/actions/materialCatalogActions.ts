@@ -1,6 +1,7 @@
 'use server';
 
 import { withAuth } from '@alga-psa/auth';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import { canReadMaterialCatalog, type MaterialCatalogPicker } from '@alga-psa/authorization/catalogQuery';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { IServicePrice, ITicketMaterial, TicketMaterialBillingMode, AssetOwnership } from '@alga-psa/types';
@@ -27,7 +28,11 @@ import {
   publishInventoryEvent,
 } from '@alga-psa/inventory/lib';
 import { z } from 'zod';
-import { InsufficientStockError, stockConflictResultFrom } from '@alga-psa/inventory/lib/consume';
+import {
+  InsufficientStockError,
+  insufficientStockMessageFrom,
+  stockConflictResultFrom,
+} from '@alga-psa/inventory/lib/consume';
 import type { StockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
 import {
   TicketRecordAccessDeniedError,
@@ -42,7 +47,10 @@ import {
 
 type TicketMaterialActionError = ActionMessageError | ActionPermissionError;
 
-function ticketMaterialActionErrorFrom(error: unknown): TicketMaterialActionError | null {
+function ticketMaterialActionErrorFrom(
+  error: unknown,
+  includeStockCounts = false,
+): TicketMaterialActionError | null {
   if (error instanceof TicketRecordAccessDeniedError || error instanceof MaterialRecordAccessDeniedError) {
     return permissionError(error.message);
   }
@@ -50,9 +58,11 @@ function ticketMaterialActionErrorFrom(error: unknown): TicketMaterialActionErro
     if (error instanceof CodedError && error.code === 'TICKET_MATERIAL_EDIT') {
       return actionError(error.message, error.messageKey);
     }
+    if (error instanceof InsufficientStockError) {
+      return actionError(insufficientStockMessageFrom(error, { includeCounts: includeStockCounts }));
+    }
     if (
       error instanceof MaterialValidationError ||
-      error instanceof InsufficientStockError ||
       error.message === 'Cannot delete a billed material.'
     ) {
       return actionError(error.message);
@@ -226,8 +236,12 @@ export const addTicketMaterial = withAuth(async (
     // Stock-level refusals travel as a structured, serializable result so the dialog can
     // show the refusal or the override prompt (thrown messages do not cross the boundary).
     // LEVERAGE: pattern stock-conflict-action-mapping — the stockConflictResultFrom -> actionErrorFrom sequence repeats in tickets, projects and billing add actions.
-    const conflict = stockConflictResultFrom(error);
-    if (conflict) return conflict;
+    if (error instanceof InsufficientStockError) {
+      const includeCounts = await hasPermission(user, 'inventory', 'read');
+      const conflict = stockConflictResultFrom(error, { includeCounts });
+      if (conflict) return conflict;
+      return actionError(insufficientStockMessageFrom(error, { includeCounts }));
+    }
     const expected = ticketMaterialActionErrorFrom(error);
     if (expected) {
       return expected;
@@ -268,6 +282,10 @@ export const listClientActiveContractsForMaterial = withAuth(async (
       return ticket.client_id ? queryActiveClientContracts(trx, tenant, ticket.client_id) : [];
     });
   } catch (error) {
+    if (error instanceof InsufficientStockError) {
+      const includeCounts = await hasPermission(user, 'inventory', 'read');
+      return actionError(insufficientStockMessageFrom(error, { includeCounts }));
+    }
     const expected = ticketMaterialActionErrorFrom(error);
     if (expected) return expected;
     throw error;
@@ -411,6 +429,10 @@ export const updateTicketMaterial = withAuth(async (
     });
     if (signal) await publishInventoryEvent('INVENTORY_STOCK_LOW', signal);
   } catch (error) {
+    if (error instanceof InsufficientStockError) {
+      const includeCounts = await hasPermission(user, 'inventory', 'read');
+      return actionError(insufficientStockMessageFrom(error, { includeCounts }));
+    }
     const expected = ticketMaterialActionErrorFrom(error);
     if (expected) return expected;
     throw error;

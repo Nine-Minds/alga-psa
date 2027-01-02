@@ -91,6 +91,27 @@ describe('T016 ticket material REST mutation', () => {
       expect(await trx('ticket_materials').where({ tenant, service_id }).first()).toHaveProperty('client_id', ticket.client_id);
       expect(await trx('stock_movements').where({ tenant, service_id, movement_type: 'consume' }).first())
         .toHaveProperty('source_doc_id', material.ticket_material_id);
+
+      // Insufficient stock without inventory:read redacts counts from 400 message
+      const postShort = () => controller.addMaterial()(new NextRequest(
+        `http://localhost/api/v1/tickets/${ticket.ticket_id}/materials`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ service_id, quantity: 99, rate: 100, currency_code: 'usd' }),
+        },
+      ));
+      const shortNoRead = await postShort();
+      expect(shortNoRead.status).toBe(400);
+      const noReadBody = await shortNoRead.json();
+      expect(noReadBody.error.details[0].message).not.toMatch(/\d/);
+
+      // Grant inventory:read -> detailed message with counts is returned
+      const invPermId = randomUUID();
+      await trx('permissions').insert({ tenant, permission_id: invPermId, resource: 'inventory', action: 'read', msp: true, client: false });
+      await trx('role_permissions').insert({ tenant, role_id, permission_id: invPermId });
+      const shortWithRead = await postShort();
+      expect(shortWithRead.status).toBe(400);
+      const withReadBody = await shortWithRead.json();
+      expect(withReadBody.error.details[0].message).toMatch(/\d/);
     } finally {
       await trx.rollback();
       await db.destroy();

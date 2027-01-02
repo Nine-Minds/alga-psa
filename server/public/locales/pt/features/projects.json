@@ -600,9 +600,12 @@
     "availableByLocation": "Estoque livre por local",
     "freeOfOnHand": "{{free}} livres de {{onHand}}",
     "stockHeld": "Apenas {{free}} disponíveis. {{held}} em estoque estão em bloqueio firme para pedidos de venda ou projetos e não podem ser usados aqui.",
+    "stockHeldRedacted": "Não há estoque livre suficiente disponível. O estoque está em bloqueio firme para pedidos de venda ou projetos e não pode ser usado aqui.",
     "stockInsufficient": "Apenas {{onHand}} em estoque, {{requested}} solicitados.",
+    "stockInsufficientRedacted": "Não há estoque suficiente disponível.",
     "reservedStockTitle": "O estoque está reservado para um pedido de venda ou projeto",
     "reservedStockMessage": "Apenas {{free}} deste produto estão livres. {{reserved}} em estoque estão reservados para pedidos de venda ou projetos e você solicitou {{requested}}. Adicionar mesmo assim retira estoque com que um pedido de venda ou projeto conta e pode deixá-lo incompleto.",
+    "reservedStockMessageRedacted": "Não há estoque livre suficiente disponível porque o estoque está reservado para pedidos de venda ou projetos. Adicionar mesmo assim retira estoque com que um pedido de venda ou projeto conta e pode deixá-lo incompleto.",
     "reservedStockConfirm": "Adicionar mesmo assim",
     "fromStaging": "Da preparação"
   },
@@ -906,7 +909,8 @@
         "projectNumbering": "Numeração do projeto",
         "projectStatuses": "Status do projeto",
         "taskStatuses": "Status de tarefas",
-        "taskPriorities": "Prioridades de tarefas"
+        "taskPriorities": "Prioridades de tarefas",
+        "externalSystems": "Sistemas externos"
       }
     },
     "statuses": {
@@ -1495,7 +1499,9 @@
     "hoursUsageDescription": "Mostra o uso de horas do orçamento para todo o projeto",
     "templateCreatedSuccess": "Modelo criado com sucesso",
     "shareTooltip": "Imprimir, importar e exportar",
-    "staging": "Preparação"
+    "staging": "Preparação",
+    "externalLinks": "Links externos",
+    "externalLinksLabel": "Links externos:"
   },
   "comments": {
     "title": "Comentários",
@@ -2180,7 +2186,9 @@
       "quantityMin": "A quantidade deve ser de pelo menos 1.",
       "failed": "Não foi possível reservar o estoque.",
       "conflictOnHand": "Há apenas {{onHand}} disponível(is), {{requested}} solicitado(s). Nada foi reservado.",
+      "conflictOnHandRedacted": "Não há estoque suficiente disponível. Nada foi reservado.",
       "conflictFree": "Há apenas {{free}} livre(s): {{reserved}} reservado(s) e {{held}} em bloqueio rígido para pedidos de venda ou projetos. Você solicitou {{requested}}. Nada foi reservado.",
+      "conflictFreeRedacted": "Não há estoque livre suficiente disponível porque o estoque está reservado ou em bloqueio firme. Nada foi reservado.",
       "title": "Reservar estoque",
       "intro": "Reservar retém estoque para este projeto sem consumi-lo. O estoque só é usado, e faturado, quando você o instala.",
       "product": "Produto",
@@ -2291,5 +2299,25 @@
     "hiddenName": "Nome da tarefa oculto",
     "clickToEdit": "Clique para editar"
   },
-  "taskCompletionHelp": "Mostra a porcentagem de tarefas concluídas em todo o projeto"
+  "taskCompletionHelp": "Mostra a porcentagem de tarefas concluídas em todo o projeto",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Onde esta tarefa teve origem. Cada tarefa pode ter um link de origem.",
+        "mirror": "Outro registro que acompanha o mesmo trabalho desta tarefa.",
+        "reference": "Informações de apoio para esta tarefa."
+      },
+      "originExistsHint": "Esta tarefa já tem um link de origem.",
+      "removeMessage": "Remover este link externo da tarefa?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Onde este projeto teve origem. Cada projeto pode ter um link de origem.",
+        "mirror": "Outro registro que acompanha o mesmo trabalho deste projeto.",
+        "reference": "Informações de apoio para este projeto."
+      },
+      "originExistsHint": "Este projeto já tem um link de origem.",
+      "removeMessage": "Remover este link externo do projeto?"
+    }
+  }
 }

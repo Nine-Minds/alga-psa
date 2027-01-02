@@ -600,9 +600,12 @@
     "availableByLocation": "Free stock by location",
     "freeOfOnHand": "{{free}} free of {{onHand}}",
     "stockHeld": "Only {{free}} available. {{held}} on hand is on hard hold for sales orders or projects and can't be used here.",
+    "stockHeldRedacted": "Not enough free stock is available. Stock is on hard hold for sales orders or projects and can't be used here.",
     "stockInsufficient": "Only {{onHand}} on hand, {{requested}} requested.",
+    "stockInsufficientRedacted": "Not enough stock is available.",
     "reservedStockTitle": "Stock is reserved for a sales order or project",
     "reservedStockMessage": "Only {{free}} of this product is free. {{reserved}} on hand is reserved for sales orders or projects, and you asked for {{requested}}. Adding it anyway takes stock a sales order or project is counting on and may leave it short.",
+    "reservedStockMessageRedacted": "Not enough free stock is available because stock is reserved for sales orders or projects. Adding it anyway takes stock a sales order or project is counting on and may leave it short.",
     "reservedStockConfirm": "Add anyway",
     "fromStaging": "From staging"
   },
@@ -906,7 +909,8 @@
         "projectNumbering": "Project numbering",
         "projectStatuses": "Project statuses",
         "taskStatuses": "Task statuses",
-        "taskPriorities": "Task priorities"
+        "taskPriorities": "Task priorities",
+        "externalSystems": "External systems"
       }
     },
     "statuses": {
@@ -1495,7 +1499,9 @@
     "hoursUsageDescription": "Shows budget hours usage for the entire project",
     "templateCreatedSuccess": "Template created successfully",
     "shareTooltip": "Print, import and export",
-    "staging": "Staging"
+    "staging": "Staging",
+    "externalLinks": "External links",
+    "externalLinksLabel": "External links:"
   },
   "comments": {
     "title": "Comments",
@@ -2180,7 +2186,9 @@
       "quantityMin": "Quantity must be at least 1.",
       "failed": "Could not reserve the stock.",
       "conflictOnHand": "Only {{onHand}} on hand, {{requested}} requested. Nothing was reserved.",
+      "conflictOnHandRedacted": "Not enough stock is available. Nothing was reserved.",
       "conflictFree": "Only {{free}} free: {{reserved}} reserved and {{held}} on hard hold for sales orders or projects. You asked for {{requested}}. Nothing was reserved.",
+      "conflictFreeRedacted": "Not enough free stock is available because stock is reserved or on hard hold. Nothing was reserved.",
       "title": "Reserve stock",
       "intro": "Reserving holds stock for this project without using it up. Stock is used, and billed, only when you install it.",
       "product": "Product",
@@ -2291,5 +2299,25 @@
     "hiddenName": "Task name hidden",
     "clickToEdit": "Click to edit"
   },
-  "taskCompletionHelp": "Shows the percentage of completed tasks across the entire project"
+  "taskCompletionHelp": "Shows the percentage of completed tasks across the entire project",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Where this task started. Each task can have one origin link.",
+        "mirror": "Another record tracking the same work as this task.",
+        "reference": "Supporting information for this task."
+      },
+      "originExistsHint": "This task already has an origin link.",
+      "removeMessage": "Remove this external link from the task?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Where this project started. Each project can have one origin link.",
+        "mirror": "Another record tracking the same work as this project.",
+        "reference": "Supporting information for this project."
+      },
+      "originExistsHint": "This project already has an origin link.",
+      "removeMessage": "Remove this external link from the project?"
+    }
+  }
 }

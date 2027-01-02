@@ -726,3 +726,115 @@ describe('project billing overview record access', () => {
     expect(await runWithTenant(TENANT, () => getProjectBillingOverview(projectA))).toMatchObject({ config: { currency: 'USD' }, economics: expect.anything() });
   });
 });
+
+describe('stock conflict redaction without inventory:read', () => {
+  const NUMERIC_KEYS = ['free', 'onHand', 'reserved', 'held', 'requested'] as const;
+
+  function expectRedactedConflict(result: any, expectedReason: 'on_hand' | 'held' | 'reserved', expectedOverrideable: boolean) {
+    expect(result).toHaveProperty('stockConflict');
+    expect(result.stockConflict).toMatchObject({
+      reason: expectedReason,
+      overrideable: expectedOverrideable,
+    });
+    for (const key of NUMERIC_KEYS) {
+      expect(key in result.stockConflict).toBe(false);
+    }
+    expect(result.stockConflict.message).not.toMatch(/\d/);
+  }
+
+  function expectFullConflict(result: any, expectedReason: 'on_hand' | 'held' | 'reserved') {
+    expect(result).toHaveProperty('stockConflict');
+    expect(result.stockConflict.reason).toBe(expectedReason);
+    for (const key of NUMERIC_KEYS) {
+      expect(typeof result.stockConflict[key]).toBe('number');
+    }
+    expect(result.stockConflict.message).toMatch(/\d/);
+  }
+
+  it('redacts stock counts across project, ticket, and billing material actions without inventory:read and preserves reserved override', async () => {
+    const projectA = await makeProject(CLIENT_A);
+    const ticketA = await makeTicket(CLIENT_A);
+    const reservedProduct = await makeProduct({ stock: 5 });
+    await trx()('stock_levels')
+      .where({ tenant: TENANT, service_id: reservedProduct, location_id: LOCATION })
+      .update({ reserved_quantity: 4 });
+    const heldProduct = await makeProduct({ stock: 5 });
+    await trx()('stock_levels')
+      .where({ tenant: TENANT, service_id: heldProduct, location_id: LOCATION })
+      .update({ held_quantity: 4 });
+
+    // Without inventory:read
+    testState.permissions = new Set(ALL.filter((p) => p !== 'inventory:read'));
+
+    expectRedactedConflict(
+      await addProjectMaterial({ project_id: projectA, service_id: reservedProduct, quantity: 3, rate: 100, currency_code: 'USD' }),
+      'reserved',
+      true,
+    );
+    expectRedactedConflict(
+      await addProjectMaterial({ project_id: projectA, service_id: heldProduct, quantity: 3, rate: 100, currency_code: 'USD' }),
+      'held',
+      false,
+    );
+    expectRedactedConflict(
+      await billing.addProjectMaterial({ project_id: projectA, service_id: reservedProduct, quantity: 3, rate: 100, currency_code: 'USD' }),
+      'reserved',
+      true,
+    );
+    expectRedactedConflict(
+      await tickets.addTicketMaterial({ ticket_id: ticketA, service_id: reservedProduct, quantity: 3, rate: 100, currency_code: 'USD' }),
+      'reserved',
+      true,
+    );
+    expectRedactedConflict(
+      await billing.addTicketMaterial({ ticket_id: ticketA, service_id: heldProduct, quantity: 3, rate: 100, currency_code: 'USD' }),
+      'held',
+      false,
+    );
+
+    // updateTicketMaterial quantity increase without inventory:read redacts actionError
+    const shortProduct = await makeProduct({ stock: 2 });
+    const addedTicketMat: any = await tickets.addTicketMaterial({
+      ticket_id: ticketA,
+      service_id: shortProduct,
+      quantity: 1,
+      rate: 100,
+      currency_code: 'USD',
+    });
+    expect(addedTicketMat.ticket_material_id).toBeTruthy();
+    const editRefused: any = await tickets.updateTicketMaterial(addedTicketMat.ticket_material_id, {
+      quantity: 5,
+      description: 'Need more',
+    });
+    expect(editRefused).toHaveProperty('actionError');
+    expect(editRefused.actionError).not.toMatch(/\d/);
+
+    // Reserved override retry still succeeds without inventory:read
+    const overrideSuccess: any = await addProjectMaterial({
+      project_id: projectA,
+      service_id: reservedProduct,
+      quantity: 3,
+      rate: 100,
+      currency_code: 'USD',
+      allow_reserved_override: true,
+    });
+    expect(overrideSuccess.project_material_id).toBeTruthy();
+
+    // With inventory:read: full counts and detailed messages are preserved
+    testState.permissions = new Set(ALL);
+    expectFullConflict(
+      await addProjectMaterial({ project_id: projectA, service_id: heldProduct, quantity: 3, rate: 100, currency_code: 'USD' }),
+      'held',
+    );
+    expectFullConflict(
+      await tickets.addTicketMaterial({ ticket_id: ticketA, service_id: heldProduct, quantity: 3, rate: 100, currency_code: 'USD' }),
+      'held',
+    );
+    const editRefusedWithRead: any = await tickets.updateTicketMaterial(addedTicketMat.ticket_material_id, {
+      quantity: 5,
+      description: 'Need more',
+    });
+    expect(editRefusedWithRead).toHaveProperty('actionError');
+    expect(editRefusedWithRead.actionError).toMatch(/\d/);
+  });
+});
