@@ -433,3 +433,53 @@ Several opt-in files exceed the 120-second hook limit on this host; they ran wit
 Billing build, billing typecheck (10,000 MiB) and server typecheck (14,000 MiB) passed. The static guards passed except `guard:no-bidi-control-chars`, which needs PCRE2 that this host's ripgrep lacks; a scan of the changed files found none. `guard:temporal-readiness:fast` fails only in its two Helm test files because `helm` is not installed. Not run: docker parity and built-output workflow guards, and a production build.
 
 Main moved to `73354aa0a3` while the lanes ran. It was not merged a second time. Its one conflict was two insertions at the top of the service-period inventory set, so this branch's entry moved further down; a trial merge is then clean. The lanes above were not rerun against that tip.
+
+## Combined repair round (create/discard grants, panel refusals, and `main` merge at `0c8f0684ff`)
+
+### Summary of changes audited and verified
+
+- `f08fcaf87d`:
+  - `packages/billing/src/actions/bucketPoolActions.ts`: `createBucketPool` requires `billing:create` under the live-line lock (`assertContractLineMutationById(..., 'create', 'live')`).
+  - `packages/billing/src/actions/prepaidBlockActions.ts`: `upsertContractLinePrepaidBlock` and `upsertTemplateLinePrepaidBlock` authorize via `authorizePrepaidBlockUpsert`, which locks the line, enforces live-line client scope, inspects `contract_line_prepaid_blocks` / `contract_template_line_prepaid_blocks` under lock, and requires `billing:create` when absent and `billing:update` when present.
+  - `packages/billing/tests/prepaidBlockConfigActions.db.test.ts`: covers live prepaid block, template prepaid block, and bucket pool create/update grants on PostgreSQL.
+  - `packages/billing/src/components/billing-dashboard/contracts/BucketPoolEditor.tsx` and `packages/billing/tests/bucketPoolEditor.refusal.test.tsx`: surfaces `ActionPermissionError` and `ActionMessageError` via `getErrorMessage` without closing/clearing the form.
+  - `server/src/test/integration/billing/contractActionsMspAuthorization.integration.test.ts`: `"protects custom line creation and presets before any rows are written"` now uses `dropToCreateOnly(contractId, lineId)`.
+  - `server/src/lib/api/controllers/ApiContractLineController.ts`: `unassignPlanFromClient` (served by both `DELETE /api/v1/client-contract-lines/[id]` and `DELETE /api/v1/company-contract-lines/[id]` via `unassignContractLineFromClient`) requires `billing:update`, and additionally checks `billing:delete` on both effective user and delegated principal before any write when `discard_unbilled_periods=true`. OpenAPI route specs, `docs/api/CHANGELOG.md`, `sdk/docs/openapi/*`, `ee/server/src/chat/registry/apiRegistry.generated.ts`, and `server/src/lib/mcp/registry.generated.ts` match.
+  - `server/src/test/integration/exportedInvoiceDeletion.integration.test.ts`: supplies `{ user_id: auth.userId, user_type: 'internal', tenant: auth.tenant }` in the `withAuth` mock while preserving T003 assertions.
+- `e34ca7e5ea`: merged `origin/main` (`0c8f0684ff`); audited all four conflict resolutions (`contractLineServiceConfigurationActions.ts`, `contractLineUnitPricingActions.ts`, `rateReviewActions.ts`, `upsertUsageConfiguration.refusedMeasurementMode.test.ts`) and confirmed `inCommitHookTransaction`, locks, MSP/transactional guards (including `clearContractLineIgnoredRates`), and error handling are intact.
+- `a5bd555179`: extended `packages/billing/tests/prepaidBlockPanel.test.tsx` with `ActionPermissionError` refusal tests for `PrepaidBlockPanel` and `TemplatePrepaidBlockPanel` (refused create/edit keeps editor open with user edits preserved and does not call `onChanged`; refused load renders error).
+- Document templates remain guarded with MSP `billing_settings` grants (no code change; `RELEASE_NOTES.md` intact).
+
+### Verification on `a5bd555179`
+
+All checks ran offline against loopback PostgreSQL (`127.0.0.1:5432`) using disposable `test_billing_repair_*` databases (dropped afterward). The app server, containers, and timers were not started or modified.
+
+| Lane | Files | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| `exportedInvoiceDeletion.integration.test.ts` (incl. T003 exported & validating) | 1 | 29 | 0 | 0 |
+| REST authz, middleware, sibling intersection & permission-coverage contracts | 10 | 253 | 0 | 0 |
+| OpenAPI & MCP/chat registry reproducibility (`openapiArtifacts`, `openApiArtifactReproducibility`) | 2 | 8 | 0 | 0 |
+| `automaticInvoices.recurringDueWork.ui.test.tsx` | 1 | 37 | 0 | 0 |
+| PostgreSQL integration lane (unassign routes, contract-line routes, MSP authz, portal denial matrix, bundled rates, membership, config identity, bucket pools/overlays/reports, rate review, repeat save, removed-line readers) | 16 | 535 | 0 | 0 |
+| Opt-in PostgreSQL workspace-db lane (`CONTRACT_LINE_SAVE_DB_TESTS=1`, `HOUR_BLOCK_DB_TESTS=1`, `--hookTimeout=900000`) | 6 | 102 | 0 | 0 |
+| Full `@alga-psa/billing` package (`--maxWorkers=2`, incl. `bucketPoolEditor.refusal` & `prepaidBlockPanel`) | 723 | 5889 | 0 | 0 |
+
+Commands run:
+
+```sh
+cd server && TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 TEST_DB_NAME=test_billing_repair_exported DB_NAME_SERVER=test_billing_repair_exported DB_NAME=test_billing_repair_exported DB_USER_ADMIN=postgres DB_USER_SERVER=app_user DB_PASSWORD_ADMIN="$(cat ../secrets/postgres_password)" DB_PASSWORD_SERVER="$(cat ../secrets/db_password_server)" ../node_modules/.bin/vitest run --coverage.enabled=false --project node --no-file-parallelism src/test/integration/exportedInvoiceDeletion.integration.test.ts
+cd server && SKIP_DB_TESTS=1 ../node_modules/.bin/vitest run --coverage.enabled=false --project node --no-file-parallelism apiBillingContractLineAuthorization apiBillingSiblingPrincipalIntersection apiContractLineBulkBody apiAssetAuditController costRateActions contractWizardResume.clientOwnedDraft controllerPermissionCatalog.contract permissionCoverage.contract middleware.apiKeyAuth apiContextPermission
+cd server && SKIP_DB_TESTS=1 ../node_modules/.bin/vitest run --coverage.enabled=false --project node --no-file-parallelism src/test/unit/openapiArtifacts.test.ts src/test/unit/api/openApiArtifactReproducibility.test.ts
+cd server && SKIP_DB_TESTS=1 ../node_modules/.bin/vitest run --coverage.enabled=false --project jsdom --no-file-parallelism src/test/unit/billing/automaticInvoices.recurringDueWork.ui.test.tsx
+cd server && TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 TEST_DB_NAME=test_billing_repair_int DB_NAME_SERVER=test_billing_repair_int DB_NAME=test_billing_repair_int DB_USER_ADMIN=postgres DB_USER_SERVER=app_user DB_PASSWORD_ADMIN="$(cat ../secrets/postgres_password)" DB_PASSWORD_SERVER="$(cat ../secrets/db_password_server)" ../node_modules/.bin/vitest run --coverage.enabled=false --project node --no-file-parallelism --testTimeout=60000 clientContractLineUnassign.routes contractLineService.routes contractActionsMspAuthorization billingPortalDenialMatrix bundledServiceRate.writePaths contractLineServiceMembershipAuthz contractLineServiceConfigurationIdentity templateBucketPoolRoundTrip bucketPoolActions.integration bucketUsageReport.integration client-owned-contracts-resource-semantics contractServicesPerSeatRateReview contractLineRepeatSaveNoOpAndConflicts bucketUsageOverlayIntegration wizardBucketPoolSubmission removedContractLineReaders
+cd server && TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 TEST_DB_NAME=test_billing_repair_optin DB_NAME_SERVER=test_billing_repair_optin DB_NAME=test_billing_repair_optin DB_USER_ADMIN=postgres DB_USER_SERVER=app_user DB_PASSWORD_ADMIN="$(cat ../secrets/postgres_password)" DB_PASSWORD_SERVER="$(cat ../secrets/db_password_server)" CONTRACT_LINE_SAVE_DB_TESTS=1 CONTRACT_LINE_SAVE_DB_HOST=127.0.0.1 CONTRACT_LINE_SAVE_DB_PORT=5432 CONTRACT_LINE_SAVE_DB_USER=app_user CONTRACT_LINE_SAVE_DB_PASSWORD="$(cat ../secrets/db_password_server)" CONTRACT_LINE_SAVE_DB_NAME=test_billing_repair_optin HOUR_BLOCK_DB_TESTS=1 HOUR_BLOCK_DB_HOST=127.0.0.1 HOUR_BLOCK_DB_PORT=5432 HOUR_BLOCK_DB_USER=app_user HOUR_BLOCK_DB_PASSWORD="$(cat ../secrets/db_password_server)" HOUR_BLOCK_DB_NAME=test_billing_repair_optin ../node_modules/.bin/vitest run --config vitest.workspace-db.config.ts --hookTimeout=900000 contractLineSaveAction.authz.db contractLineSave.db prepaidBlockConfigActions.db prepaidBlockWizardSubmission.db quickAddContractSave.db prepaidBlockTemplateClone.db
+npm test -w @alga-psa/billing -- --maxWorkers=2
+npm run build -w @alga-psa/billing
+NODE_OPTIONS=--max-old-space-size=10000 npm run typecheck -w @alga-psa/billing
+NODE_OPTIONS=--max-old-space-size=14000 npm run typecheck -w server
+```
+
+- **Static guards**: passed `guard:citus-sql`, `guard:ee-import-counterparts`, `guard:ext-v2`, `guard:no-tracked-env-backups`, `guard:override-references`, `guard:ticket-board-field-rules`, `guard:hocuspocus-compose-build`, `guard:service-principals-boundary`, `guard:microsoft-graph-endpoints`, and `guard:keyboard-shortcuts-boundary`. `guard:no-bidi-control-chars` could not run directly (host ripgrep lacks PCRE2); a Python scan across all 130 branch-changed files found zero bidi control characters.
+- **Builds & typechecks**: `@alga-psa/billing` build (both `tsup` stages), `@alga-psa/billing` source + tooling typechecks (`10000` MiB), and `server` typecheck (`14000` MiB) all passed.
+- **Isolated Next.js production build**: first attempt of `npm run build:turbo -w server` (`NEXT_BUILD_CPUS=2`, `RAYON_NUM_THREADS=2`, `NODE_OPTIONS=--max-old-space-size=8000`, `NEXT_DIST_DIR=.next-billing-repair-check`) inside a private mount namespace (empty `tmpfs` over `secrets/tenants`) exited 137 (OOM with 2 GiB host swap). Retry with a temporary 16 GiB swap file compiled in 8.4 min, generated 79/79 static pages, wrote `BUILD_ID` (`build-1798857526261`), `routes-manifest.json`, and `server/app-paths-manifest.json`, and exited 0. The temporary swap file and `.next-billing-repair-check` directory were removed immediately afterward, leaving `secrets/tenants` permissions untouched (`drwx------ 2 installer alga`).
+- **Exclusions (host-only / inherited `main`)**: Helm tests (`helm` not installed), `guard:no-bidi-control-chars` ripgrep PCRE2 invocation (replaced by Python scan of changed files), docker parity / built-output workflow guards, and unrelated `main` failures (lint spacing / `invoiceQueries.ts` `user_type` from PR #5333; `workspaceTransferPreflight` from PR #5305; host-missing `hocuspocus` packages).
