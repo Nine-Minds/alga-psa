@@ -200,7 +200,8 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
 
       // Create tags for the new project
       let createdTags: typeof newProject.tags = [];
-      if (pendingTags.length > 0) {
+      // A creator whose rules hide the new project gets no ID back, so there is nothing to tag.
+      if (pendingTags.length > 0 && newProject.project_id) {
         try {
           createdTags = await createTagsForEntity(newProject.project_id, 'project', pendingTags);
           if (createdTags.length < pendingTags.length) {

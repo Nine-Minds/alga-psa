@@ -13,12 +13,24 @@ import {
   QUOTE_RENDER_RECORD_SOURCE,
   quoteRenderRecordSource,
   PROJECT_RECORD_SOURCE,
+  PROJECT_TASK_COMMENT_SEARCH_SOURCE,
   PROJECT_TASK_RECORD_SOURCE,
   createRecordProjectionPolicy,
   type RedactableRecordSource,
 } from '@alga-psa/authorization/recordProjectionDescriptors';
 
 describe('source-aware record projection policy', () => {
+  it.each([
+    { field: 'project_phases.description', readable: true },
+    { field: 'project_task_comments', readable: false },
+    { field: 'project_task_comments.task_comment_id', readable: false },
+    { field: 'project_task_comments.note', readable: false },
+    { field: 'project_task_comments.markdown_content', readable: false },
+  ])('uses the comment body sources for a $field mask', ({ field, readable }) => {
+    const policy = createRecordProjectionPolicy([field], PROJECT_RECORD_SOURCE);
+    expect(policy.readable('body', PROJECT_TASK_COMMENT_SEARCH_SOURCE)).toBe(readable);
+  });
+
   it.each(['start_time', 'time_entries.end_time', 'values.billable_duration'])(
     'withholds worked hours when %s is hidden', (field) => {
       const entry = {

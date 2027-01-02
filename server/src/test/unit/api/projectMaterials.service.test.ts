@@ -41,11 +41,18 @@ function fakeKnex(rows: Record<string, unknown>) {
     };
     return builder;
   }) as any;
+  // Stands in for an open transaction, so the service joins it.
+  Object.assign(knex, { commit: vi.fn(), rollback: vi.fn() });
   return { knex, wheres };
 }
 
+/** The record decision has its own database tests; here the caller passes it. */
+let recordGate: ReturnType<typeof vi.spyOn>;
+
 function serviceWith(knex: unknown) {
   const service = new ProjectService();
+  recordGate = vi.spyOn(service as any, 'assertProjectIdAction').mockResolvedValue({});
+  if (!(knex as { commit?: unknown }).commit) Object.assign(knex as object, { commit: vi.fn(), rollback: vi.fn() });
   vi.spyOn(service as any, 'getDbForContext').mockResolvedValue(knex);
   return service;
 }
@@ -99,6 +106,7 @@ describe('ProjectService.addProjectMaterial', () => {
     } as any, context);
 
     expect(result).toBe(loaded);
+    expect(recordGate).toHaveBeenCalledWith(expect.anything(), context, PROJECT, 'update');
     expect(core.addMaterial).toHaveBeenCalledTimes(1);
     const [, tenant, passed, performedBy] = core.addMaterial.mock.calls[0];
     expect(tenant).toBe('tenant-1');

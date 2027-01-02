@@ -18,10 +18,21 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { isMspPrincipalUserType } from '@alga-psa/types';
 import type { IUserWithRoles } from '@alga-psa/types';
+import { admitCommentAudienceReader, commentAudienceVisibleSql } from '@alga-psa/shared/lib/commentAudience';
+import {
+  createRecordProjectionPolicy,
+  PROJECT_RECORD_SOURCE,
+  PROJECT_TASK_COMMENT_SEARCH_SOURCE,
+  PROJECT_TASK_RECORD_SOURCE,
+  type RecordProjectionPolicy,
+  type RedactableRecordSource,
+} from '@alga-psa/authorization/recordProjectionDescriptors';
+import { isCoManagedSharedWorkError } from '@alga-psa/co-managed/sharedWorkIdentity';
 import type { Knex } from 'knex';
 import ProjectModel from '../../models/project';
+import { lockProjects } from '../projectLocks';
 import { createProjectActionDecider, type ProjectReadDecision } from '../projectReadAuthorization';
-import { collaborationActive, resolveTaskCommentCollaboration, type TaskCommentCollaboration } from './taskCommentCollaboration';
+import { COLLABORATION_DENIED, collaborationActive, resolveTaskCommentCollaboration, type TaskCommentCollaboration } from './taskCommentCollaboration';
 
 export type TaskCommentAction = 'read' | 'create' | 'update' | 'delete' | 'react';
 
@@ -74,6 +85,19 @@ async function resolveTasks(trx: Knex.Transaction, tenant: string, taskIds: stri
     .select('project_tasks.task_id', 'project_phases.project_id') as ResolvedTask[];
 }
 
+/** False when the task is no longer in the project it was resolved to. */
+async function lockCommentTask(trx: Knex.Transaction, tenant: string, taskId: string, projectId: string): Promise<boolean> {
+  await lockProjects(trx, tenant, [projectId]);
+  const db = tenantDb(trx, tenant);
+  const current = await db.table('project_tasks').where({ task_id: taskId }).first('phase_id');
+  if (!current) return false;
+  const phase = await db.table('project_phases')
+    .where({ phase_id: current.phase_id, project_id: projectId }).forUpdate().first('phase_id');
+  if (!phase) return false;
+  return Boolean(await db.table('project_tasks')
+    .where({ task_id: taskId, phase_id: current.phase_id }).forUpdate().first('task_id'));
+}
+
 async function resolveComments(trx: Knex.Transaction, tenant: string, commentIds: string[]): Promise<CommentRow[]> {
   if (commentIds.length === 0) return [];
   return await tenantDb(trx, tenant).table('project_task_comments')
@@ -92,7 +116,7 @@ async function assertCoarse(
   action: TaskCommentAction,
   permissionAction = COARSE_PERMISSION[action],
 ): Promise<boolean> {
-  if (await hasPermission(user, 'project_task', permissionAction, trx)) return false;
+  if (permissionAction === 'read' ? await canReadTaskComments(trx, user) : await hasPermission(user, 'project_task', permissionAction, trx)) return false;
   if ((permissionAction === 'create' || permissionAction === 'delete') && await hasPermission(user, 'project_task', 'update', trx)) {
     return true;
   }
@@ -105,12 +129,118 @@ function requireGovernedStandIn(standIn: boolean, governed: boolean, action: Tas
 
 const COMMENT_IRRELEVANT_PROJECT_FIELDS = new Set(['budgeted_hours', 'billing_profile_id', 'service_id']);
 
-function redactionsBlockTaskComments(redactedFields: readonly string[]): boolean {
-  return redactedFields.some((raw) => {
-    if (raw.includes('*')) return true;
-    const field = raw.replace(/^(projects|project)\./, '');
-    return !COMMENT_IRRELEVANT_PROJECT_FIELDS.has(field);
+export function canReadTaskComments(trx: Knex.Transaction, user: IUserWithRoles): Promise<boolean> {
+  return hasPermission(user, 'project_task', 'read', trx);
+}
+
+const COMMENT_THREAD_SOURCE: RedactableRecordSource = {
+  resource: ['comment_threads'],
+  identifier: ['thread_id', 'root_comment_id', 'comment_threads.root_comment_id'],
+  fields: {},
+  derived: { audience: ['collaboration_audience', 'is_internal'] },
+};
+
+const COMMENT_METADATA_SOURCE: RedactableRecordSource = {
+  ...PROJECT_TASK_COMMENT_SEARCH_SOURCE,
+  fields: {
+    author: ['users', 'author_kind', 'author_type', 'user_id', 'contact_id', 'actor_reference_id',
+      'actor_display_name', 'actor_organization_name', 'organization_name',
+      'users.first_name', 'users.last_name', 'users.email', 'users.avatar_url', 'users.icon',
+      'first_name', 'last_name', 'email', 'avatar_url'],
+    reactions: ['project_task_comment_reactions', 'reaction_user_names'],
+    collaboration_revision: ['revision'],
+  },
+};
+
+/** Full native responses include metadata. Deny the row if any emitted source is hidden. */
+export function canReadTaskCommentSources(policy: RecordProjectionPolicy): boolean {
+  return policy.readable('project_id', PROJECT_RECORD_SOURCE)
+    && policy.readable('task_id', PROJECT_TASK_RECORD_SOURCE)
+    && ['body', 'task_comment_id', 'task_id', 'thread_id', 'parent_comment_id', 'author',
+      'created_at', 'updated_at', 'edited_at', 'deleted_at', 'collaboration_revision',
+      'reactions', 'metadata', 'audience', 'can_edit', 'can_reply', 'can_react', 'tenant']
+      .every(field => policy.readable(field, COMMENT_METADATA_SOURCE))
+    && policy.readable('audience', COMMENT_THREAD_SOURCE);
+}
+
+function redactionsBlockTaskCommentMutation(redactedFields: readonly string[]): boolean {
+  return redactedFields.some(field => !COMMENT_IRRELEVANT_PROJECT_FIELDS.has(field.replace(/^(projects|project)\./, '')));
+}
+
+/** Live comment admission for search after coarse task read and parent project authorization. */
+export async function createSearchableTaskCommentRelation(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  projectIds: string[],
+): Promise<{ query: Knex.QueryBuilder; isCurrent(): Promise<boolean> } | null> {
+  if (projectIds.length === 0) return null;
+  const reader = await admitCommentAudienceReader(trx, tenant, {
+    userId: user.user_id, userType: user.user_type ?? '', seatReader: user.seat_reader,
   });
+  if (!reader || (reader.kind === 'requester' && !user.clientId)) return null;
+
+  const scoped = tenantDb(trx, tenant);
+  const query = scoped.table('project_task_comments as pc');
+  scoped.tenantJoin(query, 'comment_threads as thread', 'thread.thread_id', 'pc.thread_id', {
+    on: (join) => join.andOn('thread.project_task_id', '=', 'pc.task_id'),
+  });
+  scoped.tenantJoin(query, 'project_task_comments as root', 'root.task_comment_id', 'thread.root_comment_id', {
+    on: (join) => join.andOn('root.thread_id', '=', 'thread.thread_id').andOn('root.task_id', '=', 'pc.task_id'),
+  });
+  scoped.tenantJoin(query, 'project_tasks as task', 'task.task_id', 'pc.task_id');
+  scoped.tenantJoin(query, 'project_phases as phase', 'phase.phase_id', 'task.phase_id');
+  scoped.tenantJoin(query, 'projects as owner', 'owner.project_id', 'phase.project_id');
+  query.whereNull('pc.deleted_at').whereNull('thread.ticket_id')
+    .whereRaw('owner.project_id = ANY(?::uuid[])', [projectIds])
+    .where(commentAudienceVisibleSql(trx, reader, {
+      // Native project comments store the visibility flag only on the thread.
+      thread: 'thread', root: 'thread', ownerTenant: 'owner.tenant', ownerClient: 'owner.client_id',
+    }));
+  if (reader.kind === 'requester') {
+    query.where('owner.client_id', user.clientId ?? null);
+  }
+
+  const admissions: TaskCommentCollaboration[] = [];
+  if (await collaborationActive(trx, tenant)) {
+    const tasks = await query.clone().orderBy('owner.project_id')
+      .distinct<{ project_id: string; task_id: string }[]>('owner.project_id', 'pc.task_id');
+    const tasksByProject = new Map<string, string[]>();
+    for (const task of tasks) {
+      const ids = tasksByProject.get(task.project_id) ?? [];
+      ids.push(task.task_id);
+      tasksByProject.set(task.project_id, ids);
+    }
+    const admittedTaskIds: string[] = [];
+    for (const ids of tasksByProject.values()) {
+      try {
+        const access = await trx.transaction(savepoint =>
+          resolveTaskCommentCollaboration(trx, savepoint, tenant, user, ids, 'read'));
+        if (access) {
+          admissions.push(access);
+          admittedTaskIds.push(...access.taskIds);
+        }
+      } catch (error) {
+        // A denied collaboration scope must not erase ordinary project hits.
+        if (!(error instanceof Error) || error.message !== COLLABORATION_DENIED) throw error;
+      }
+    }
+    if (admittedTaskIds.length === 0) return null;
+    query.whereRaw('pc.task_id = ANY(?::uuid[])', [admittedTaskIds]);
+  }
+
+  return {
+    query: query.select('pc.tenant', 'pc.task_comment_id', 'pc.task_id', 'owner.project_id'),
+    async isCurrent() {
+      try {
+        for (const admission of admissions) await admission.assertCurrent(trx);
+        return true;
+      } catch (error) {
+        if (isCoManagedSharedWorkError(error)) return false;
+        throw error;
+      }
+    },
+  };
 }
 
 /** Per-project record decisions, memoised for the request. */
@@ -119,6 +249,7 @@ function projectDecider(
   tenant: string,
   user: IUserWithRoles,
   recordActions: readonly ('read' | 'update')[],
+  mutation: boolean,
   apiKeyId?: string | null
 ) {
   const decisions = new Map<string, Promise<ProjectReadDecision>>();
@@ -140,7 +271,11 @@ function projectDecider(
           governed = governed || Boolean(actionDecision.governed);
           // Parent-project redactions may hide the source fields behind comment bodies,
           // author identities, or other child details. Fail closed for this child surface.
-          if (!actionDecision.allowed || redactionsBlockTaskComments(actionDecision.redactedFields ?? [])) {
+          const fields = actionDecision.redactedFields ?? [];
+          const blocked = mutation
+            ? redactionsBlockTaskCommentMutation(fields)
+            : !canReadTaskCommentSources(createRecordProjectionPolicy(fields, PROJECT_RECORD_SOURCE));
+          if (!actionDecision.allowed || blocked) {
             return {
               allowed: false,
               redactedFields: actionDecision.redactedFields ?? [],
@@ -184,8 +319,10 @@ export async function withTaskCommentAccess<T>(
 
     const [task] = await resolveTasks(trx, tenant, [taskId]);
     if (!task) throw new Error(notFound);
+    // A write holds the owning project, phase and task, so the task cannot move under it. A reaction writes too.
+    if (action !== 'read' && !await lockCommentTask(trx, tenant, taskId, task.project_id)) throw new Error(notFound);
 
-    const decide = projectDecider(trx, tenant, user, writes ? ['read', 'update'] : ['read'], apiKeyId);
+    const decide = projectDecider(trx, tenant, user, writes ? ['read', 'update'] : ['read'], action !== 'read', apiKeyId);
     const decision = await decide(task.project_id);
     if (!decision.allowed) throw new Error(notFound);
     requireGovernedStandIn(standIn, decision.governed, action);
@@ -224,7 +361,7 @@ export async function withTaskCommentBatchReadAccess<T>(
 ): Promise<T> {
   return withTransaction(db, async (trx: Knex.Transaction) => {
     await assertCoarse(trx, user, action);
-    const decideRead = projectDecider(trx, tenant, user, ['read'], apiKeyId);
+    const decideRead = projectDecider(trx, tenant, user, ['read'], false, apiKeyId);
     const decide = async (projectId: string): Promise<boolean> => (await decideRead(projectId)).allowed;
 
     let allowed: string[];

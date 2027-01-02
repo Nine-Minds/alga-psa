@@ -10,6 +10,7 @@
  * The admission it relies on (`admitCoManagedNativeTaskCommentAccess`) is keyset-bounded and has no id-count
  * cap; nothing here introduces one (T0 §4 #18).
  */
+import { isCoManagedSharedWorkError } from '@alga-psa/co-managed/sharedWorkIdentity';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { serves } from '@alga-psa/core/capability';
@@ -56,7 +57,8 @@ export async function resolveTaskCommentCollaboration(
   try {
     return await admitCoManagedNativeTaskCommentAccess(
       trx, { kind: 'session', tenant, userId: user.user_id, sessionId: session.session_id }, { taskIds }, action);
-  } catch {
+  } catch (error) {
+    if (!isCoManagedSharedWorkError(error)) throw error;
     throw new Error(COLLABORATION_DENIED);
   }
 }

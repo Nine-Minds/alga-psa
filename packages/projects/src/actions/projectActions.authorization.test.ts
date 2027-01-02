@@ -218,6 +218,20 @@ vi.mock('../lib/projectReadAuthorization', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/projectReadAuthorization')>();
   return {
     ...actual,
+    assertProjectActionAllowed: async (...args: Parameters<typeof actual.assertProjectActionAllowed>) => {
+      if (state.projectBundleRules) return actual.assertProjectActionAllowed(...args);
+      const project = await state.getById(...args.slice(0, 3));
+      if (!project) throw new Error('Project not found');
+      const decision = state.projectDecisions.get(args[3]) ?? { allowed: false, redactedFields: [], governed: false };
+      if (!decision.allowed) throw new Error('Permission denied: Cannot read project');
+      return { project, ...decision, governed: false };
+    },
+    assertProjectRecordActionAllowed: async (...args: Parameters<typeof actual.assertProjectRecordActionAllowed>) => {
+      if (state.projectBundleRules) return actual.assertProjectRecordActionAllowed(...args);
+      const decision = state.projectDecisions.get(args[3].project_id ?? '') ?? { allowed: false, redactedFields: [], governed: false };
+      if (!decision.allowed) throw new Error(`Permission denied: Cannot ${args[4]} project`);
+      return { ...decision, governed: false };
+    },
     assertProjectMutationAllowed: async (...args: Parameters<typeof actual.assertProjectMutationAllowed>) => {
       if (state.projectBundleRules) return actual.assertProjectMutationAllowed(...args);
       if (!state.projectDecisions.get(args[3])?.allowed) throw new Error('Permission denied: Cannot read project');

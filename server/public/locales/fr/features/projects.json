@@ -421,6 +421,7 @@
     "deleting": "Suppression…",
     "deletedSuccess": "Tâche supprimée avec succès",
     "movedSuccess": "Tâche déplacée avec succès",
+    "movedWithoutOtherChanges": "La tâche a été déplacée, mais vos autres modifications n’ont pas été enregistrées.",
     "duplicatedSuccess": "Tâche \"{{taskName}}\" dupliquée avec succès !",
     "willBeSetOnCreate": "Sera défini à la création",
     "unknownPhase": "Phase inconnue",

@@ -14,6 +14,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { getErrorMessage, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type {
   IOpportunityDetail,
   IOpportunityFollowUpDraft,
@@ -195,7 +196,8 @@ export function OpportunityDetailHost({
 
   const run = async (fn: () => Promise<unknown>, successMessage: string) => {
     try {
-      await fn();
+      const result = await fn();
+      if (isActionPermissionError(result)) throw new Error(getErrorMessage(result));
       toast.success(successMessage);
       refresh();
     } catch (err) {

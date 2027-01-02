@@ -23,6 +23,7 @@ import { IScheduleEntry, IRecurrencePattern, IEditScope, DeletionValidationResul
 import { AddWorkItemDialog } from '@alga-psa/scheduling/components/time-management/time-entry/time-sheet/AddWorkItemDialog';
 import { IWorkItem, IExtendedWorkItem } from '@alga-psa/types';
 import { getWorkItemById } from '@alga-psa/scheduling/actions';
+import { ProjectTaskBasicDetails } from '../shared/ProjectTaskBasicDetails';
 import { ENTRY_OWNED_WORK_ITEM_TYPES, isSourceOwnedWorkItemType } from '../../lib/entryOwnedWorkItems';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
@@ -1076,7 +1077,12 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
     return t('entryPopup.duration.hoursMinutes', { defaultValue: '{{hours}} h {{minutes}} min', hours, minutes: rest });
   })();
 
+  // Someone booked on a task who cannot open its project gets the basic details here; there is nothing to open.
+  const basicTaskDetails = (selectedWorkItem as IExtendedWorkItem | null)?.basic_details_only
+    ? selectedWorkItem as IExtendedWorkItem
+    : null;
   const showDetailsButton = Boolean(
+    !basicTaskDetails &&
     event && event.work_item_type &&
     (event.work_item_type === 'ticket' || event.work_item_type === 'project_task' || event.work_item_type === 'interaction') &&
     event.work_item_id
@@ -1528,6 +1534,16 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
               />
             )}
           </div>
+
+          {basicTaskDetails && (
+            <ProjectTaskBasicDetails
+              projectName={basicTaskDetails.project_name}
+              clientName={basicTaskDetails.client_name}
+              startDate={basicTaskDetails.start_date}
+              dueDate={basicTaskDetails.due_date}
+              statusName={basicTaskDetails.status_name}
+            />
+          )}
 
           <div className="space-y-field">
           <div>

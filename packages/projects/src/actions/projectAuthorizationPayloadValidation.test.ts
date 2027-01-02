@@ -27,10 +27,16 @@ vi.mock('@alga-psa/db', () => ({
           else Object.assign(filters, filter);
           return builder;
         },
+        forUpdate() { return builder; },
         async first() {
           if (table === 'project_task_dependencies') return { ...state.dependency };
           if (table === 'project_status_mappings') return { ...state.mapping };
-          if (table === 'project_tasks') return { project_id: state.taskOwners.get(String(filters['pt.task_id'])) ?? 'p1' };
+          if (table === 'project_tasks') {
+            const taskId = String(filters['pt.task_id'] ?? filters.task_id);
+            const projectId = state.taskOwners.get(taskId) ?? 'p1';
+            return { task_id: taskId, phase_id: `ph-${projectId}`, project_id: projectId };
+          }
+          if (table === 'project_phases') return { phase_id: filters.phase_id, project_id: String(filters.phase_id).slice(3) };
           return undefined;
         },
         select: async () => [],
@@ -60,8 +66,9 @@ vi.mock('../models/taskDependency', () => ({ default: {
     return { ...state.dependency };
   },
 } }));
-vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) =>
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/projectReadAuthorization')>(),
+  createProjectActionDecider: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) =>
     action === 'read' ? { allowed: true, redactedFields: [] } : state.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] },
 }));
 vi.mock('@alga-psa/authorization/kernel', () => ({

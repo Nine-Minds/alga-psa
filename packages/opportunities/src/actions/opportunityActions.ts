@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { permissionError, type ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { IOpportunity, IOpportunityDetail, IOpportunityEvidence, IOpportunityHandoff, IQuote, OpportunityCheckpoint, OpportunityListFilters } from '@alga-psa/types';
 import { createOpportunitySchema, updateOpportunitySchema, loseOpportunitySchema, completeNextActionSchema, opportunityListFiltersSchema, recordDeclaredEvidenceSchema, declarationCitationSchema, winOpportunitySchema } from '../schemas/opportunitySchemas';
 import { OpportunityModel } from '../models/opportunityModel';
@@ -160,16 +161,25 @@ export const winOpportunity = withAuth(async (
   { tenant },
   opportunityId: string,
   options: WinOpportunityOptions = {},
-): Promise<IOpportunity> => {
-  await requirePermission(user, 'update');
-  const data = winOpportunitySchema.parse(options);
-  const { knex } = await createTenantKnex();
-  return withTransaction(knex, async (trx) => {
-    if (data.project_template_id && !await hasPermission(user as any, 'project', 'create', trx)) {
-      throw new Error('Permission denied: project create required');
-    }
-    return winOpportunityInTransaction(trx, tenant, opportunityId, actorId(user), data);
-  });
+): Promise<IOpportunity | ActionPermissionError> => {
+  try {
+    await requirePermission(user, 'update');
+    const data = winOpportunitySchema.parse(options);
+    const { knex } = await createTenantKnex();
+    return await withTransaction(knex, async (trx) => {
+      const actor = data.project_template_id
+        ? { user, hasProjectCreatePermission: await hasPermission(user as any, 'project', 'create', trx) }
+        : undefined;
+      if (actor && !actor.hasProjectCreatePermission) {
+        throw new Error('Permission denied: project create required');
+      }
+      return winOpportunityInTransaction(trx, tenant, opportunityId, actorId(user), data, actor);
+    });
+  } catch (error) {
+    // Returned after the rollback, not thrown: Next.js strips thrown messages in production builds.
+    if (error instanceof Error && error.message.startsWith('Permission denied')) return permissionError(error.message);
+    throw error;
+  }
 });
 
 export const loseOpportunity = withAuth(async (user, { tenant }, opportunityId: string, input: unknown): Promise<IOpportunity> => {

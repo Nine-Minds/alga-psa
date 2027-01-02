@@ -493,6 +493,8 @@ const EXEMPT_READERS: Allowance[] = [
     PROJECT_TASK),
   allow('packages/co-managed/src/requesterTaskConversation.ts', 'requesterComments', 1, 0,
     PROJECT_TASK),
+  allow('packages/projects/src/lib/taskComments/taskCommentAuthorization.ts', 'createSearchableTaskCommentRelation', 1, 0,
+    PROJECT_TASK),
   allow('packages/projects/src/lib/taskComments/taskCommentCollaboration.ts', 'assertNativeTaskNote', 1, 0,
     PROJECT_TASK),
   allow('packages/projects/src/lib/taskComments/taskCommentService.ts', 'createTaskCommentWithDb', 1, 0,

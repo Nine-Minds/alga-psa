@@ -69,6 +69,10 @@ vi.mock('@alga-psa/auth', () => ({
   getCurrentUser: vi.fn(async () => h.state.user),
   runWithApiKeyUser: vi.fn(async (_user: any, fn: any) => fn()),
 }));
+vi.mock('@/lib/productAccess', () => ({
+  getTenantProduct: vi.fn(async () => 'psa'),
+  ProductAccessError: class ProductAccessError extends Error {},
+}));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: h.hasPermission }));
 vi.mock('@/lib/auth/rbac', () => ({ hasPermission: h.hasPermission }));
 vi.mock('@/lib/api/middleware/apiAuthMiddleware', () => ({

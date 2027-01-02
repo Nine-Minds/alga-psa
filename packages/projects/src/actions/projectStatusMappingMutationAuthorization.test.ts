@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   decision: { allowed: true, redactedFields: [] as string[] },
+  fault: null as 'subject' | 'rules' | null,
   writes: [] as Array<{ table: string; data?: Record<string, unknown> }>,
   mapping: { project_status_mapping_id: 'm1', project_id: 'p1', phase_id: 'phase1', status_id: 's1', standard_status_id: null, is_standard: false, custom_name: 'Phase status', display_order: 1, is_visible: true, status_name: 'Open', is_closed: false } as Record<string, any>,
   replacement: { project_status_mapping_id: 'm2', project_id: 'p1', phase_id: 'phase1', status_id: 's2', standard_status_id: null, is_standard: false, custom_name: 'Open', display_order: 2, is_visible: true, status_name: 'Open', is_closed: false } as Record<string, any>,
@@ -57,9 +58,15 @@ vi.mock('@alga-psa/projects/models/project', () => ({ default: {
 vi.mock('../lib/projectStatusMappingUtils', () => ({
   getScopedProjectStatusMappings: async (_trx: unknown, _tenant: string, _projectId: string, phaseId?: string | null) => phaseId ? state.phaseMappings : state.defaultMappings,
 }));
-vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async () =>
-    action === 'read' ? { allowed: true, redactedFields: [] } : state.decision,
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/projectReadAuthorization')>(),
+  createProjectActionDecider: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => {
+    if (state.fault === 'subject') throw new Error('Subject lookup failed');
+    return async () => {
+      if (state.fault === 'rules') throw new Error('Rule lookup failed');
+      return action === 'read' ? { allowed: true, redactedFields: [] } : state.decision;
+    };
+  },
 }));
 vi.mock('@alga-psa/authorization/kernel', () => ({
   BuiltinAuthorizationKernelProvider: class {}, BundleAuthorizationKernelProvider: class {}, RequestLocalAuthorizationCache: class {},
@@ -67,7 +74,7 @@ vi.mock('@alga-psa/authorization/kernel', () => ({
 }));
 vi.mock('@alga-psa/authorization/bundles/service', () => ({ resolveBundleNarrowingRulesForEvaluation: async () => [] }));
 
-import { addStatusToProject, copyProjectStatusesToPhase, deleteProjectStatusMapping, removePhaseStatuses, reorderProjectStatuses } from './projectTaskStatusActions';
+import { addStatusToProject, copyProjectStatusesToPhase, deleteProjectStatusMapping, removePhaseStatuses, reorderProjectStatuses, getProjectStatusMappings, updateProjectStatusMapping } from './projectTaskStatusActions';
 
 const actions = {
   create: () => addStatusToProject('p1', { status_id: 's3', custom_name: 'New', is_visible: true }),
@@ -80,11 +87,24 @@ const actions = {
 describe('status mapping mutations authorize all writes before persistence', () => {
   beforeEach(() => {
     state.decision = { allowed: true, redactedFields: [] };
+    state.fault = null;
     state.writes = [];
     state.mapping = { project_status_mapping_id: 'm1', project_id: 'p1', phase_id: 'phase1', status_id: 's1', standard_status_id: null, is_standard: false, custom_name: 'Phase status', display_order: 1, is_visible: true, status_name: 'Open', is_closed: false };
     state.replacement = { project_status_mapping_id: 'm2', project_id: 'p1', phase_id: 'phase1', status_id: 's2', standard_status_id: null, is_standard: false, custom_name: 'Open', display_order: 2, is_visible: true, status_name: 'Open', is_closed: false };
     state.phaseMappings = [state.mapping];
     state.defaultMappings = [state.replacement];
+  });
+
+  it.each(['subject', 'rules'] as const)('T003 aborts all scoped status operations on %s lookup failure', async (fault) => {
+    state.fault = fault;
+    for (const invoke of [
+      ...Object.values(actions),
+      () => updateProjectStatusMapping('m1', { custom_name: 'Denied' }),
+      () => getProjectStatusMappings('p1'),
+    ]) {
+      await expect(invoke()).rejects.toThrow(/lookup failed/i);
+    }
+    expect(state.writes).toEqual([]);
   });
 
   it.each(Object.keys(actions) as Array<keyof typeof actions>)('%s blocks a clean-read/denied-update before primary or secondary writes', async (action) => {

@@ -1,6 +1,7 @@
 import { extractTaskDescriptionText } from '@alga-psa/projects/lib/taskRichText';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
+import { readableProjectTaggedIds } from '@alga-psa/authorization/projectTaskTagAccess';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -25,7 +26,7 @@ import { getScheduleActivityEntriesPageForUser, ScheduleActivityReadIncompleteEr
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { isFeatureFlagEnabled } from '@alga-psa/core';
 import { ISO8601String } from '@alga-psa/types';
-import { IProjectTask } from '@alga-psa/types';
+import { IProjectTask, IUserWithRoles } from '@alga-psa/types';
 
 // Workflow tasks are the only EE-specific activity source. The base package resolves
 // this to a CE stub (returns []); the EE app build aliases the specifier to the real
@@ -41,6 +42,7 @@ import { collapseRecurringSeries } from '../lib/recurringSeries';
 import { sortActivityResults } from '../lib/activityOrdering';
 import { activityClientIds } from '../lib/activityClientIds';
 import { applyAdHocScheduleSearch } from './adHocScheduleSearch';
+import { listedProjectAccess } from './describableProjects';
 import { whereProjectTaskOnUsersList, whereTicketOnUsersList } from './activityAssignmentScope';
 import { createScheduleReadCursor, readScheduleReadCursor, readScheduleReadCursorContext } from '@alga-psa/shared/utils/scheduleReadCursor';
 import { ScheduleReadLimitError } from '@alga-psa/shared/utils/recurrenceUtils';
@@ -284,7 +286,7 @@ async function collectProcessedActivities(
     }
   }
   if (typesToFetch.includes(ActivityType.PROJECT_TASK)) {
-    promises.push(fetchProjectActivities(effectiveUserId, tenantId, filters));
+    promises.push(fetchProjectActivities(effectiveUserId, tenantId, filters, user));
   }
   if (typesToFetch.includes(ActivityType.TICKET)) {
     promises.push(fetchTicketActivities(effectiveUserId, tenantId, filters, user));
@@ -369,8 +371,8 @@ export async function fetchUserActivitiesForApi(
     adHocSourceComplete,
   };
 
-  // In-memory cache keyed on whose activities these are + filters + page.
-  const cacheKey = `user-activities:${effectiveUserId}:${JSON.stringify(filters)}:page${page}:size${pageSize}`;
+  // In-memory cache keyed on who is reading, whose activities these are, filters and page.
+  const cacheKey = `user-activities:${user.user_id}:${effectiveUserId}:${JSON.stringify(filters)}:page${page}:size${pageSize}`;
   const tags = [`user:${effectiveUserId}`, ...typesToFetch.map(type => `type:${type}`)];
   // Longer TTL for drawer operations (detected by small page size).
   const ttl = pageSize <= 5 ? cache.ttl.DRAWER : cache.ttl.DEFAULT;
@@ -845,7 +847,9 @@ function toIsoOrNull(value: unknown): string | null {
 export async function fetchProjectActivities(
   userId: string,
   tenantId: string,
-  filters: ActivityFilters
+  filters: ActivityFilters,
+  // Who is reading the list, which need not be whose list it is.
+  caller: IUserWithRoles
 ): Promise<Activity[]> {
   try {
     const { knex: db, tenant } = await createTenantKnex(tenantId);
@@ -854,8 +858,20 @@ export async function fetchProjectActivities(
     }
 
     // Query for project tasks assigned to the user
-    const tasks = await withTransaction(db, async (trx: Knex.Transaction) => {
+    const { tasks, openable, describable } = await withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
+
+      // Decided ahead of the list query, so search and priority filters match only what the caller is shown.
+      const { openable, describable } = await listedProjectAccess(trx, tenant, caller, userId);
+      // The tag filter matches only where the caller may see the tags, so it cannot be used to find hidden ones.
+      const tagReadableIds = filters.projectTaskTagIds?.length
+        ? await readableProjectTaggedIds(trx, {
+            tenant,
+            user: caller,
+            hasPermission: (resource, action) => hasPermission(caller, resource, action, trx),
+          }, filters.projectTaskTagIds)
+        : [];
+
       const projectTasksQuery = scopedDb.table("project_tasks")
         .select(
           "project_tasks.*",
@@ -908,7 +924,7 @@ export async function fetchProjectActivities(
         { type: "left" }
       );
 
-      return await projectTasksQuery
+      const tasks = await projectTasksQuery
         .where(whereProjectTaskOnUsersList(scopedDb, db, userId))
       // Apply filters
       .modify(function(queryBuilder) {
@@ -1044,7 +1060,8 @@ export async function fetchProjectActivities(
 
         // Apply priority filter by priority IDs if provided
         if (filters.priorityIds && filters.priorityIds.length > 0) {
-          queryBuilder.whereIn("project_tasks.priority_id", filters.priorityIds);
+          queryBuilder.whereIn("project_phases.project_id", [...openable])
+            .whereIn("project_tasks.priority_id", filters.priorityIds);
         }
 
         // Tag filter: task must have at least one of the requested tags
@@ -1055,7 +1072,7 @@ export async function fetchProjectActivities(
               .whereRaw("tag_mappings.tagged_id = project_tasks.task_id")
               .andWhere("tag_mappings.tagged_type", "project_task")
               .whereIn("tag_mappings.tag_id", filters.projectTaskTagIds!)
-          );
+          ).whereRaw("project_tasks.task_id = ANY(?::uuid[])", [tagReadableIds]);
         }
 
         // Apply search filter if provided
@@ -1063,17 +1080,22 @@ export async function fetchProjectActivities(
           const searchTerm = `%${filters.search}%`;
           queryBuilder.where(function() {
             this.where("project_tasks.task_name", 'ilike', searchTerm)
-              .orWhere("project_tasks.description", 'ilike', searchTerm);
+              .orWhere(function() {
+                this.whereIn("project_phases.project_id", [...describable])
+                  .andWhere("project_tasks.description", 'ilike', searchTerm);
+              });
           });
         }
       });
+      return { tasks, openable, describable };
     });
 
     // Convert to activities
     const activities = tasks.map((task: any) => {
-      // Map priority from project task to ActivityPriority
+      const canOpen = openable.has(task.project_id);
+      // Map priority from project task to ActivityPriority. A project the caller cannot open gives the neutral tier.
       let priority: ActivityPriority;
-      switch (task.priority_name?.toLowerCase()) {
+      switch (canOpen ? task.priority_name?.toLowerCase() : undefined) {
         case 'high':
         case 'urgent':
         case 'critical':
@@ -1087,18 +1109,31 @@ export async function fetchProjectActivities(
           priority = ActivityPriority.MEDIUM;
       }
 
+      // Shown only to a caller who can open the project; the rest of the row is its basic details and identifiers.
+      const projectDetails = canOpen
+        ? {
+            priorityName: task.priority_name || undefined,
+            priorityColor: task.priority_color || undefined,
+            phaseName: task.phase_name,
+            estimatedHours: task.estimated_hours || undefined,
+            actualHours: task.actual_hours || undefined,
+            wbsCode: task.wbs_code,
+          }
+        : {};
+
       return {
         id: task.task_id,
         title: task.task_name,
-        description: extractTaskDescriptionText(task.description_rich_text ?? task.description) || undefined,
+        description: describable.has(task.project_id)
+          ? extractTaskDescriptionText(task.description_rich_text ?? task.description) || undefined
+          : undefined,
         type: ActivityType.PROJECT_TASK,
         status: task.status_name || 'To Do', // Use the status name from standard_statuses
         statusColor: task.status_color || '#3b82f6', // Use the blue color for consistency
         // A task is effectively closed when its own status is closed OR its project is closed.
         isClosed: Boolean(task.is_closed) || Boolean(task.project_is_closed),
         priority,
-        priorityName: task.priority_name || undefined,
-        priorityColor: task.priority_color || undefined,
+        ...projectDetails,
         dueDate: toIsoOrNull(task.due_date) ?? undefined,
         assignedTo: task.assigned_to ? [task.assigned_to] : [],
         sourceId: task.task_id,
@@ -1108,11 +1143,7 @@ export async function fetchProjectActivities(
         projectName: task.project_name,
         clientId: task.client_id || undefined,
         clientName: task.client_name || undefined,
-        phaseName: task.phase_name,
         statusMappingId: task.project_status_mapping_id,
-        estimatedHours: task.estimated_hours || undefined,
-        actualHours: task.actual_hours || undefined,
-        wbsCode: task.wbs_code,
         actions: [
           { id: 'view', label: 'View details' },
           { id: 'edit', label: 'Edit' }
@@ -1134,7 +1165,7 @@ export async function fetchProjectActivities(
 
     // Cache individual activity type results
     if (filteredActivities.length > 0) {
-      const cacheKey = `project-activities:${userId}:${JSON.stringify(filters)}`;
+      const cacheKey = `project-activities:${caller.user_id}:${userId}:${JSON.stringify(filters)}`;
       await cache.set(cacheKey, JSON.stringify(filteredActivities), cache.ttl.LIST, [`user:${userId}`, `type:${ActivityType.PROJECT_TASK}`]);
     }
 

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isProductAccessError, toProductAccessDeniedResponse } from '@/lib/productAccess';
 import { AuthenticationError } from '@alga-psa/auth';
 
 type TemplateRouteError = {
@@ -93,6 +94,8 @@ function templateRouteErrorFrom(error: unknown, fallbackMessage: string): Templa
 }
 
 export function templateErrorResponse(error: unknown, fallbackMessage: string): NextResponse {
+  if (isProductAccessError(error)) return toProductAccessDeniedResponse(error);
   const mapped = templateRouteErrorFrom(error, fallbackMessage);
+  if (mapped.status === 500) console.error(`[projectTemplates] ${fallbackMessage}:`, error);
   return NextResponse.json({ error: mapped.message }, { status: mapped.status });
 }

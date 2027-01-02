@@ -80,6 +80,8 @@ function throwOpportunityApiError(error: unknown): never {
   if (!(error instanceof Error)) throw error;
   if (error.message.startsWith('Permission denied:')) throw new ForbiddenError(error.message);
 
+  if (error.message.startsWith('Permission denied')) throw new ForbiddenError(error.message);
+
   // Matched by name: a cited source that is not this deal's is a client error.
   if (error.name === 'OpportunityEvidenceRefError') throw new ValidationError(error.message);
   // An unreached checkpoint is a state conflict; an unamendable one or too many sources is a bad request.
@@ -561,12 +563,20 @@ export class OpportunityService extends BaseService<IOpportunity | IOpportunityL
     return withTransaction(knex, async (trx) => {
       await ensureEnterpriseOpportunityCloseGatesRegistered();
       await runOpportunityCloseGates(trx, context.tenant, id);
+      // Creating a project takes the same checks here as in the app.
+      const actor = data.project_template_id && context.user ? {
+        user: context.user,
+        apiKeyId: context.apiKeyId,
+        hasProjectCreatePermission: await hasApiContextPermission(context, 'project', 'create', trx),
+      } : undefined;
       const conversions = await prepareOpportunityWinConversions(
         trx,
         context.tenant,
         id,
         context.userId,
         data,
+        undefined,
+        actor,
       );
       const now = new Date().toISOString();
       const updated = await this.closeOpportunity(trx, context, id, 'won', {

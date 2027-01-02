@@ -9,11 +9,13 @@
  *   TEST_DB_NAME=test_project_materials_api npx vitest run src/test/integration/projectMaterialsApi.integration.test.ts
  */
 import { randomUUID, createHash } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import type { Knex } from 'knex';
 import { createEnterpriseAuthorizationKernel } from '../../../../ee/server/src/lib/authorization/kernel';
 
+import { BuiltinAuthorizationKernelProvider, createAuthorizationKernel } from '@alga-psa/authorization/kernel';
+import { createBundleNarrowingProvider } from '@alga-psa/authorization/bundles/narrowingProvider';
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 
@@ -463,6 +465,61 @@ describe('project materials REST API (integration)', () => {
     expect((await del(f, created.project_material_id, f.projectId, f.readOnlyApiKey)).status).toBe(403);
     expect(await materialRows(f)).toHaveLength(1);
     expect(Number((await level(f, f.stockedId)).quantity_on_hand)).toBe(3);
+  }, HOOK_TIMEOUT);
+
+  // A published rule that narrows only project updates: the project stays readable.
+  const narrowUpdates = async (f: Fixture, allowedClientId: string) => {
+    // The test environment's built-in kernel loads no published bundles, so install one that does.
+    globalThis.__algaAuthorizationKernelSingleton = createAuthorizationKernel({
+      builtinProvider: new BuiltinAuthorizationKernelProvider(),
+      bundleProvider: createBundleNarrowingProvider(db),
+      rbacEvaluator: async () => true,
+    });
+    const key = await table(f.tenant, 'api_keys').orderBy('created_at').select('user_id', 'api_key');
+    const userId = key.find((row: any) => row.api_key === createHash('sha256').update(f.apiKey).digest('hex'))!.user_id;
+    const bundle_id = randomUUID();
+    const revision_id = randomUUID();
+    await table(f.tenant, 'authorization_bundles').insert({ tenant: f.tenant, bundle_id, bundle_key: `pm-${bundle_id.slice(0, 8)}`, name: 'Material update scope', is_system: false, status: 'active' });
+    await table(f.tenant, 'authorization_bundle_revisions').insert({ tenant: f.tenant, revision_id, bundle_id, revision_number: 1, lifecycle_state: 'published' });
+    await table(f.tenant, 'authorization_bundles').where({ bundle_id }).update({ published_revision_id: revision_id });
+    await table(f.tenant, 'authorization_bundle_rules').insert({
+      tenant: f.tenant, bundle_id, revision_id, resource_type: 'project', action: 'update', template_key: 'selected_clients',
+      effect: 'narrow', config: JSON.stringify({ selectedClientIds: [allowedClientId] }), position: 0,
+    });
+    await table(f.tenant, 'authorization_bundle_assignments').insert({ tenant: f.tenant, bundle_id, target_type: 'user', target_id: userId, status: 'active' });
+  };
+  afterEach(() => { globalThis.__algaAuthorizationKernelSingleton = undefined; });
+
+  const materialState = async (f: Fixture) => ({
+    materials: await materialRows(f).orderBy('project_material_id'),
+    levels: await table(f.tenant, 'stock_levels').orderBy('service_id'),
+    units: await table(f.tenant, 'stock_units').orderBy('unit_id'),
+    movements: await table(f.tenant, 'stock_movements').orderBy('movement_id'),
+    billingConfigs: await table(f.tenant, 'project_billing_configs'),
+    billingEntries: await table(f.tenant, 'project_billing_schedule_entries'),
+  });
+
+  it('refuses add and delete outside the caller\'s project update scope and leaves rows unchanged', async () => {
+    const f = await seed();
+    const created = (await (await add(f, body(f.stockedId))).json()).data;
+    await narrowUpdates(f, randomUUID());
+    const before = await materialState(f);
+
+    expect((await add(f, body(f.stockedId))).status).toBe(403);
+    expect((await add(f, body(f.serializedId, { quantity: 1, unit_id: f.unitId }))).status).toBe(403);
+    expect((await del(f, created.project_material_id)).status).toBe(403);
+
+    expect(await materialState(f)).toEqual(before);
+    expect(await list(f)).toHaveLength(1);
+  }, HOOK_TIMEOUT);
+
+  it('allows add and delete inside the caller\'s project update scope', async () => {
+    const f = await seed();
+    await narrowUpdates(f, f.clientId);
+    const added = await add(f, body(f.stockedId));
+    expect(added.status).toBe(201);
+    expect((await del(f, (await added.json()).data.project_material_id)).status).toBe(204);
+    expect(Number((await level(f, f.stockedId)).quantity_on_hand)).toBe(5);
   }, HOOK_TIMEOUT);
 
   it('redacts stock counts in 400 insufficient-stock responses without inventory:read and preserves them with inventory:read', async () => {

@@ -31,13 +31,13 @@ describe('reference-data tenant-scoped query contract', () => {
     expect(prioritySource).not.toContain(".where('tenant', tenant)");
   });
 
-  it('uses structural tenant scoping for status action roots while leaving inserts direct', () => {
+  it('uses structural tenant scoping for status action roots', () => {
     const source = readFileSync(resolve(__dirname, 'actions/status-actions/statusActions.ts'), 'utf8');
 
     expect(source).toContain("tenantDb(trx, tenant).table<IStatus>('statuses')");
     expect(source).toContain('statusesQuery(trx, tenant)');
+    expect(source).toContain('statusesQuery(trx, tenant).where({ status_id: statusId }).forUpdate().first()');
     expect(readFileSync(resolve(__dirname, 'lib/referenceListQueries.ts'), 'utf8')).toContain('statusesQuery(trx, tenant)');
-    expect(source).toContain('statusesQuery(knex, tenant)');
     expect(source).toContain('statusesQuery(trx, tenantId)');
 
     expect(source).not.toContain('createTenantScopedQuery');

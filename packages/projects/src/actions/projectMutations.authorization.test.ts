@@ -30,6 +30,8 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     table: () => ({
       where() { return this; },
+      forUpdate() { return this; },
+      pluck: async () => [],
       first: async () => ({ project_id: 'P1' }),
       select: async () => [],
     }),
@@ -40,13 +42,16 @@ vi.mock('../../../core/src/server/deletion/deletionValidation', () => ({
   validateDeletion: (...args: unknown[]) => state.deletionValidator(...args),
 }));
 
+vi.mock('../lib/projectDeletionFootprint', () => ({ resolveProjectDeletionEffects: async () => [] }));
+
 vi.mock('@alga-psa/core/server', async () => {
   const { deleteEntityWithValidation } = await import('../../../core/src/server/deletion/deletionActions');
   return { deleteEntityWithValidation };
 });
 
-vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => {
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/projectReadAuthorization')>(),
+  createProjectActionDecider: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => {
     const decide = async (project: { project_id?: string }) => {
       if (action === 'read') {
         return state.authorizationMode === 'read-denied'
@@ -126,9 +131,19 @@ describe('project mutation actions enforce record-level write authorization', ()
   it('checks project:delete scope and blocks deletion before removing project data', async () => {
     const result = await deleteProject('P1');
 
-    expect(result).toMatchObject({ success: false, message: 'Permission denied: Cannot delete project' });
+    expect(result).toMatchObject({ success: false, message: 'Project not found' });
     expect(state.projectMutation).toHaveBeenCalledWith(expect.anything(), 'tenant-1', expect.anything(), 'P1', 'delete');
     expect(state.deleteTransaction).not.toHaveBeenCalled();
+    expect(state.projectDelete).not.toHaveBeenCalled();
+  });
+
+  it('T012 rechecks a changed delete decision inside the transaction before collecting dependencies', async () => {
+    state.authorizationMode = 'allowed';
+    state.projectMutation.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Permission denied'));
+    const result = await deleteProject('P1');
+    expect(result).toMatchObject({ success: false, message: 'Project not found', dependencies: [], alternatives: [] });
+    expect(state.deleteTransaction).toHaveBeenCalledOnce();
+    expect(state.deletionValidator).not.toHaveBeenCalled();
     expect(state.projectDelete).not.toHaveBeenCalled();
   });
 

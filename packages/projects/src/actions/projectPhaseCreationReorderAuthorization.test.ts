@@ -31,8 +31,9 @@ vi.mock('../models/project', () => ({ default: {
   getPhases: async () => [],
   addPhase: async (_trx: unknown, _tenant: string, data: Record<string, unknown>) => { state.addedPhases.push(data); return { phase_id: 'phase-new', ...data } as any; },
 } }));
-vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async () =>
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/projectReadAuthorization')>(),
+  createProjectActionDecider: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async () =>
     action === 'read' ? { allowed: true, redactedFields: [] } : state.decision,
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));

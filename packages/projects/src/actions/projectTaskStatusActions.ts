@@ -5,10 +5,10 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { remapProjectTaskStatuses } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import type { DeletionValidationResult, IProject, IProjectStatusMapping, IStatus } from '@alga-psa/types';
+import type { DeletionValidationResult, IProjectStatusMapping, IStatus } from '@alga-psa/types';
 import type { IUserWithRoles } from '@alga-psa/types';
 import ProjectModel from '@alga-psa/projects/models/project';
-import { createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
+import { assertProjectActionAllowed, assertProjectReadAllowed, createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
 import { assertProjectChildFieldsWritable, isProjectChildFieldRedacted, isProjectFieldRedacted, isWholeProjectRedacted } from '../lib/projectReadProjection';
 import {
   actionError,
@@ -229,25 +229,6 @@ export async function buildTenantProjectStatusDeletionValidation(
   };
 }
 
-async function assertProjectReadAllowed(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: IUserWithRoles,
-  projectId: string
-): Promise<IProject> {
-  const project = await ProjectModel.getById(trx, tenant, projectId);
-  if (!project) {
-    throw new Error('Project not found');
-  }
-
-  const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user, 'read');
-  const decision = await authorizeProjectRead(project);
-  if (!decision.allowed) {
-    throw new Error('Permission denied: Cannot read project');
-  }
-  return project;
-}
-
 async function assertProjectMutationAllowed(
   trx: Knex.Transaction,
   tenant: string,
@@ -255,23 +236,8 @@ async function assertProjectMutationAllowed(
   projectId: string,
   actionOrWrites: 'update' | 'delete' | readonly { resource: string; fields: readonly string[] }[] = 'update',
 ): Promise<void> {
-  const project = await ProjectModel.getById(trx, tenant, projectId);
-  if (!project) throw new Error('Project not found');
-  const authorizeRead = await createProjectReadAuthorizer(trx, tenant, user, 'read');
-  const readDecision = await authorizeRead(project);
-  if (!readDecision.allowed) {
-    throw new Error('Permission denied: Cannot read project');
-  }
   const action = typeof actionOrWrites === 'string' ? actionOrWrites : 'update';
-  const authorizeUpdate = await createProjectReadAuthorizer(trx, tenant, user, action);
-  const decision = await authorizeUpdate(project);
-  const redactedFields = [
-    ...(readDecision.redactedFields ?? []),
-    ...(decision.redactedFields ?? []),
-  ];
-  if (!decision.allowed || isWholeProjectRedacted(redactedFields)) {
-    throw new Error(`Permission denied: Cannot ${action} project`);
-  }
+  const { redactedFields } = await assertProjectActionAllowed(trx, tenant, user, projectId, action);
   if (Array.isArray(actionOrWrites)) {
     for (const write of actionOrWrites) {
       assertProjectChildFieldsWritable(redactedFields, write.resource, write.fields);

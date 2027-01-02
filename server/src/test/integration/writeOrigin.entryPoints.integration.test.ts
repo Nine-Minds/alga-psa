@@ -6,6 +6,7 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import {
   createProjectTaskEventWorld,
   seedProjectTask,
+  grantPermissions,
   type ProjectTaskEventWorld,
 } from '../../../../shared/lib/projects/__tests__/projectTaskEventWorld';
 
@@ -98,6 +99,11 @@ describe('origin of ticket and project task changes', () => {
     world = await createProjectTaskEventWorld(db);
     session.tenant = world.tenant;
     session.user = world.user;
+    // The service makes the record-level project decision itself, so its caller needs the grants a REST caller has.
+    await grantPermissions(db, world.tenant, world.alice, [
+      { resource: 'project', action: 'read' },
+      { resource: 'project', action: 'update' },
+    ]);
 
     const [boardId, priorityId] = [uuidv4(), uuidv4()];
     [ticketId, openStatusId, waitingStatusId] = [uuidv4(), uuidv4(), uuidv4()];

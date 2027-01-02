@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   decision: { allowed: true, redactedFields: [] as string[] },
+  readRedactions: [] as string[],
+  actionsDecided: [] as string[],
   decisionsByProject: new Map<string, { allowed: boolean; redactedFields: string[] }>(),
   task: { task_id: 'task1', phase_id: 'phase1', project_status_mapping_id: 'mapping1', order_key: 'a0', wbs_code: '1.1' } as Record<string, any>,
   phase: { phase_id: 'phase1', project_id: 'p1' } as Record<string, any>,
@@ -39,6 +41,7 @@ vi.mock('@alga-psa/db', () => ({
           return this;
         },
         whereIn() { return this; },
+        forUpdate() { return this; },
         select() { return this; },
         orderBy() { return this; },
         async first(column?: string) {
@@ -115,9 +118,15 @@ vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: 'u1' }),
   getPhaseById: async () => ({ ...state.phase }),
 } }));
-vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) =>
-    action === 'read' ? { allowed: true, redactedFields: [] } : state.decisionsByProject.get(project.project_id ?? '') ?? state.decision,
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/projectReadAuthorization')>(),
+  createProjectActionDecider: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) =>
+    {
+      state.actionsDecided.push(action);
+      return action === 'read'
+        ? { allowed: true, redactedFields: state.readRedactions }
+        : state.decisionsByProject.get(project.project_id ?? '') ?? state.decision;
+    },
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
 vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: async () => undefined }));
@@ -157,6 +166,8 @@ describe('remaining task mutation routes enforce effective project update author
   beforeEach(() => {
     state.decision = { allowed: true, redactedFields: [] };
     state.decisionsByProject.clear();
+    state.readRedactions = [];
+    state.actionsDecided = [];
     state.task = { task_id: 'task1', phase_id: 'phase1', project_status_mapping_id: 'mapping1', order_key: 'a0', wbs_code: '1.1' };
     state.phase = { phase_id: 'phase1', project_id: 'p1' };
     state.mapping = { project_status_mapping_id: 'mapping2', project_id: 'p1' };
@@ -229,6 +240,20 @@ describe('remaining task mutation routes enforce effective project update author
     state.decision = { allowed: true, redactedFields: [field] };
     await calls[route]();
     expect(state.writes.length).toBeGreaterThan(0);
+  });
+
+  it('projects a status edit response with both redaction sets from one decision', async () => {
+    state.task.task_name = 'Read-protected title';
+    state.task.description = 'Update-protected description';
+    state.readRedactions = ['project_tasks.task_name'];
+    state.decision = { allowed: true, redactedFields: ['project_tasks.description'] };
+
+    const result = await calls.status();
+
+    expect(result).toMatchObject({ project_status_mapping_id: 'mapping2' });
+    expect(result).not.toHaveProperty('task_name');
+    expect(result).not.toHaveProperty('description');
+    expect(state.actionsDecided).toEqual(['read', 'update']);
   });
 
   it.each(Object.keys(calls) as Array<keyof typeof calls>)('%s writes the intended persisted value when unrestricted', async (route) => {

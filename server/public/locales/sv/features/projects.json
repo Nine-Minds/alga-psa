@@ -421,6 +421,7 @@
     "deleting": "Raderar…",
     "deletedSuccess": "Uppgiften har raderats",
     "movedSuccess": "Uppgiften har flyttats",
+    "movedWithoutOtherChanges": "Uppgiften har flyttats, men dina övriga ändringar sparades inte.",
     "duplicatedSuccess": "Uppgiften ”{{taskName}}” har duplicerats",
     "willBeSetOnCreate": "Anges när posten skapas",
     "unknownPhase": "Okänd fas",

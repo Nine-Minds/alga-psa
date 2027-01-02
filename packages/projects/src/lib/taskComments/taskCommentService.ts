@@ -386,10 +386,9 @@ export async function listTaskCommentsWithDb(
   }
   const rootDeleted = new Set<string>(comments.filter((c: any) => !c.parent_comment_id && c.deleted_at).map((c: any) => c.thread_id));
 
-  // A governed reader (a seat technician) reads a thread only when its audience is visible to their organization,
-  // by the same predicate every other reader uses. Nobody else pays for it: `governed` comes from the project decision.
+  // Requesters and governed readers see only threads admitted by their organization's audience.
   const audienceOf = new Map<string, CommentAudience>();
-  if (options.governed && !collaboration) {
+  if (options.governed || options.viewerUserType === 'client') {
     const reader = await resolveCommentAudienceReader(db, tenant, { userId: options.viewerUserId ?? '', userType: options.viewerUserType ?? 'internal' });
     const owner = await resolveTaskCommentWriteOwner(db, tenant, taskId);
     const threads = await tenantScopedTable(db, 'comment_threads', tenant)

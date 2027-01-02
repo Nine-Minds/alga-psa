@@ -99,8 +99,9 @@ vi.mock('@alga-psa/projects/models/project', () => ({
   statusMappingSemanticKey: () => null,
 }));
 
-vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async (_conn: unknown, tenant: string, _user: unknown, action = 'read') => {
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/projectReadAuthorization')>(),
+  createProjectActionDecider: async (_conn: unknown, tenant: string, _user: unknown, action = 'read') => {
     if (action === 'read') {
       return async (project: { project_id?: string }) => {
         if (project.project_id) state.authorizedProjects.push({ tenant, projectId: project.project_id });

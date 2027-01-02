@@ -63,6 +63,7 @@ async function loadProjectInboundActions() {
 function createQuery(firstValue: unknown) {
   return {
     where: vi.fn().mockReturnThis(),
+    forUpdate: vi.fn().mockReturnThis(),
     first: vi.fn().mockResolvedValue(firstValue),
   };
 }
@@ -73,6 +74,7 @@ describe('project task inbound webhook actions', () => {
   let projectQuery: ReturnType<typeof createQuery>;
   let phaseQuery: ReturnType<typeof createQuery>;
   let statusMappingQuery: ReturnType<typeof createQuery>;
+  let lockedTaskQuery: ReturnType<typeof createQuery>;
   let taskLookupQuery: ReturnType<typeof createQuery> & { join: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
@@ -80,6 +82,7 @@ describe('project task inbound webhook actions', () => {
     projectQuery = createQuery({ project_id: 'project-1' });
     phaseQuery = createQuery({ phase_id: 'phase-1' });
     statusMappingQuery = createQuery({ project_status_mapping_id: 'status-1' });
+    lockedTaskQuery = createQuery({ task_id: 'task-1', phase_id: 'phase-1' });
     taskLookupQuery = {
       ...createQuery({
         task_id: 'task-1',
@@ -100,6 +103,9 @@ describe('project task inbound webhook actions', () => {
       }
       if (table === 'project_tasks as pt') {
         return taskLookupQuery;
+      }
+      if (table === 'project_tasks') {
+        return lockedTaskQuery;
       }
       throw new Error(`Unexpected table ${table}`);
     });
@@ -253,6 +259,9 @@ describe('project task inbound webhook actions', () => {
     );
     expect(taskLookupQuery.join).toHaveBeenCalledWith('project_phases as pp', expect.any(Function));
     expect(taskLookupQuery.where).toHaveBeenCalledWith({ 'pt.tenant': 'tenant-a', 'pt.task_id': 'task-1' });
+    expect(projectQuery.forUpdate).toHaveBeenCalled();
+    expect(phaseQuery.forUpdate).toHaveBeenCalled();
+    expect(lockedTaskQuery.forUpdate).toHaveBeenCalled();
     expect(statusMappingQuery.where).toHaveBeenCalledWith({
       tenant: 'tenant-a',
       project_status_mapping_id: 'status-2',

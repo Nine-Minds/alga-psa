@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   perms: new Set<string>(),
   allowedProjects: new Set<string>(),
   redactedProjects: new Set<string>(),
+  governed: false,
 }));
 const svc = vi.hoisted(() => ({
   createTaskCommentWithDb: vi.fn(async () => 'C-new'),
@@ -17,6 +18,12 @@ const svc = vi.hoisted(() => ({
 }));
 const authorization = vi.hoisted(() => ({ createProjectActionDecider: vi.fn() }));
 
+const lockable = vi.hoisted(() => (name: string): Record<string, string>[] => [1, 2].map((n) => ({
+  projects: { project_id: `P${n}` },
+  project_phases: { phase_id: `H${n}`, project_id: `P${n}` },
+  project_tasks: { task_id: `T${n}`, phase_id: `H${n}` },
+} as Record<string, Record<string, string>>)[name] ?? {}));
+
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
   withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => fn({}),
@@ -24,8 +31,13 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
     tenantJoin: () => undefined,
     table: (name: string) => {
       let ids: string[] = [];
+      let criteria: Record<string, string> = {};
       const q: any = {
         whereIn: (_c: string, v: string[]) => { ids = v; return q; },
+        // Writes lock the project, phase and task, and read the task's phase again.
+        where: (c: Record<string, string>) => { criteria = c; return q; },
+        forUpdate: () => q,
+        first: async () => lockable(name).find((row) => Object.entries(criteria).every(([key, value]) => row[key] === value)),
         select: async () => name === 'project_tasks'
           ? [{ task_id: 'T1', project_id: 'P1' }, { task_id: 'T2', project_id: 'P2' }].filter((r) => ids.includes(r.task_id))
           : [
@@ -49,7 +61,7 @@ vi.mock('../../../../../packages/projects/src/lib/projectReadAuthorization', () 
     return Promise.resolve(async (p: { project_id: string }) => ({
       allowed: state.allowedProjects.has(p.project_id),
       redactedFields: state.redactedProjects.has(p.project_id) ? ['description'] : [],
-      governed: false,
+      governed: state.governed,
     }));
   },
 }));
@@ -66,6 +78,7 @@ beforeEach(() => {
   state.perms = new Set(['project_task:read', 'project_task:create', 'project_task:update', 'project_task:delete']);
   state.allowedProjects = new Set(['P1']);
   state.redactedProjects = new Set();
+  state.governed = false;
 });
 
 describe('ProjectTaskCommentService authorization', () => {
@@ -125,5 +138,12 @@ describe('ProjectTaskCommentService authorization', () => {
     expect(authorization.createProjectActionDecider).toHaveBeenCalledWith(
       expect.anything(), 't1', context.user, 'read', undefined,
     );
+  });
+
+  it('passes governed reader context through to the thread audience filter', async () => {
+    state.governed = true;
+    await new ProjectTaskCommentService().listComments('T1', context);
+    expect(svc.listTaskCommentsWithDb).toHaveBeenCalledWith(expect.anything(), 't1', 'T1',
+      expect.objectContaining({ governed: true, viewerUserType: 'internal', viewerUserId: 'user-1' }));
   });
 });

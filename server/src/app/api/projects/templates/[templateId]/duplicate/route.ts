@@ -5,10 +5,13 @@ import { isTemplateActionError, templateErrorResponse } from '../../templateRout
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { templateId: string } }
+  { params }: { params: Promise<{ templateId: string }> }
 ) {
   try {
-    const newTemplateId = await runWithApiKeyOrSession(request, () => duplicateTemplate(params.templateId));
+    const newTemplateId = await runWithApiKeyOrSession(request, async () => {
+      const { templateId } = await params;
+      return duplicateTemplate(templateId);
+    });
     if (isTemplateActionError(newTemplateId)) {
       return templateErrorResponse(newTemplateId, 'Failed to duplicate template');
     }

@@ -47,7 +47,7 @@ import { validateArray, validateData } from '@alga-psa/validation';
 import { createTenantKnex, tenantDb, withTransaction, registerAfterCommit } from '@alga-psa/db';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
-import { createProjectSchema, updateProjectSchema, projectPhaseSchema } from '../schemas/project.schemas';
+import { createProjectSchema, updateProjectSchema, projectPhaseSchema, updateTaskSchema } from '../schemas/project.schemas';
 import { OrderingService } from '../lib/orderingUtils';
 import { regeneratePhaseOrderKeys } from '../services/projectOrderingService';
 import { projectKanbanHiddenStatusesKey } from '../lib/kanbanPreferences';
@@ -68,14 +68,40 @@ import { deleteEntityTags, deleteEntitiesTags } from '@alga-psa/tags/lib/tagClea
 import { actionError, isActionMessageError, isActionPermissionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ITag } from '@alga-psa/types';
+import { projectOwnTagRows } from '@alga-psa/authorization/projectTaskTagAccess';
 import { filterAuthorizedTicketIds } from './projectTaskActions';
 import { applyTicketLinkRestriction } from '../lib/taskTicketMapping';
 import { revalidatePath } from 'next/cache';
-import { assertProjectCreateAllowed, createClientReadDecider, createProjectReadAuthorizer, readProjectRecord } from '../lib/projectReadAuthorization';
+import {
+  assertProjectActionAllowed,
+  assertProjectCandidateAllowed,
+  assertProjectCreateAllowed,
+  assertProjectCreateFieldsAllowed,
+  assertProjectRecordActionAllowed,
+  createClientReadDecider,
+  createProjectReadAuthorizer,
+  decideProjectResponseProjection,
+  readProjectRecord,
+} from '../lib/projectReadAuthorization';
 import { loadProjectRowsByDecision, projectPickerProjection, projectReadProjection, projectRestrictedFields } from '../lib/projectListProjection';
+import { submittedProjectFields } from '../lib/projectCreateSubmittedFields';
 import { resolveProjectDeletionEffects, type ProjectDeletionRoot } from '../lib/projectDeletionFootprint';
-import { assertProjectChildFieldsWritable, assertProjectFieldsWritable, isProjectChildFieldRedacted, isProjectReadFieldHidden, isWholeProjectRedacted, PROJECT_SEARCH_INDEX_FIELD_SOURCES, PROJECT_SEARCH_INDEX_TYPES, type ProjectReadDecision } from '../lib/projectReadProjection';
+import { projectChecklistItemsByTask } from '../lib/projectChecklistProjection';
+import { projectTaskRelationRows } from '../lib/projectTaskRelationProjection';
+import { isProjectAccessDenial } from '../lib/projectAccessDenial';
+import { resolveExternalDependencyProjectIds, resolveProjectDeletionScope } from '../lib/projectDeletionScope';
+import { lockProjects, sortedIds } from '../lib/projectLocks';
+import {
+  assertProjectChildFieldsWritable,
+  assertProjectFieldsWritable,
+  isProjectChildFieldRedacted,
+  isProjectReadFieldHidden,
+  isWholeProjectRedacted,
+  PROJECT_SEARCH_INDEX_TYPES,
+  type ProjectReadDecision,
+} from '../lib/projectReadProjection';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
+import { canReadTaskComments, createSearchableTaskCommentRelation, canReadTaskCommentSources } from '../lib/taskComments/taskCommentAuthorization';
 import { canSearchProjectLinks } from '@alga-psa/authorization/projectSearchAuthorization';
 import { restrictProjectLinkSearch } from '@alga-psa/shared/lib/tickets/restrictTicketOriginSearch';
 import { tenantScopedTable } from '../lib/tenantScopedTable';
@@ -85,6 +111,13 @@ import {
   filterAuthorizedProjects,
   loadProjectsWithPhases,
 } from '../lib/projectsWithPhases';
+import {
+    createRecordProjectionPolicy,
+    PROJECT_RECORD_SOURCE,
+    PROJECT_PHASE_RECORD_SOURCE,
+    PROJECT_TASK_RECORD_SOURCE,
+    PROJECT_STATUS_MAPPING_SOURCE,
+} from '@alga-psa/authorization/recordProjectionDescriptors';
 import { countActiveStockClaims } from '@alga-psa/inventory/lib/staging';
 import { isClientTagFieldHidden, isClientQuickViewFieldHidden, isClientLocationFieldHidden, isClientLocationFieldWriteRestricted, isClientLocationResourceHidden, isContactIdentityHidden, isClientPropertyObject, hasHiddenClientProperty, projectClientQuickViewProperties } from '@alga-psa/authorization/clientFieldRedaction';
 import { createClientAccessDecider, createContactReadDecider } from '@alga-psa/authorization/clientReadAuthorization';
@@ -301,8 +334,8 @@ function projectDeleteErrorMessage(error: unknown): string {
         if (error.message.includes('Permission denied')) {
             return error.message;
         }
-        if (error.message.includes('not found')) {
-            return 'Project not found';
+        if (error.message === 'Project not found' || error.message === PROJECT_DELETION_CHANGED) {
+            return error.message;
         }
         if (error.message.includes('violates foreign key constraint')) {
             return 'Cannot delete project because it has associated records';
@@ -387,33 +420,10 @@ async function assertProjectMutationAllowed(
   tenant: string,
   user: IUserWithRoles,
   projectId: string,
-  action: 'read' | 'update' | 'delete' = 'update',
+  action: 'update' | 'delete',
 ): Promise<ProjectReadDecision & IProject> {
-  const project = await ProjectModel.getById(conn, tenant, projectId);
-  if (!project) {
-    throw new Error('Project not found');
-  }
-  const authorizeRead = await createProjectReadAuthorizer(conn, tenant, user, 'read');
-  const readDecision = await authorizeRead(project);
-  if (!readDecision.allowed || !projectReadProjection(project, readDecision.redactedFields)) {
-    throw new Error('Permission denied: Cannot read project');
-  }
-  if (action === 'read') {
-    return { ...project, allowed: readDecision.allowed, redactedFields: readDecision.redactedFields ?? [] };
-  }
-  const authorizeAction = await createProjectReadAuthorizer(conn, tenant, user, action);
-  const decision = await authorizeAction(project);
-  if (!decision.allowed) {
-    throw new Error(`Permission denied: Cannot ${action} project`);
-  }
-  const redactedFields = Array.from(new Set([
-    ...(readDecision.redactedFields ?? []),
-    ...(decision.redactedFields ?? []),
-  ]));
-  if (isWholeProjectRedacted(redactedFields)) {
-    throw new Error('Permission denied: Cannot update redacted project field');
-  }
-  return { ...project, allowed: decision.allowed, redactedFields };
+  const { project, ...decision } = await assertProjectActionAllowed(conn, tenant, user, projectId, action);
+  return { ...project, ...decision };
 }
 
 type ProjectDeletionWrite = { resource: string; fields?: readonly string[] };
@@ -436,23 +446,30 @@ async function assertProjectDeletionAllowed(
   writes: readonly ProjectDeletionWrite[],
   includeProjectFields = false,
   databaseRoots: readonly ProjectDeletionRoot[] = [],
-): Promise<void> {
+  externalDependencyProjectIds: readonly string[] = [],
+): Promise<string[]> {
   const coarseUpdateDenied = await checkPermission(user, 'project', 'update', trx);
   if (coarseUpdateDenied) throw coarseUpdateDenied;
 
   const databaseEffects = await resolveProjectDeletionEffects(trx, tenant, databaseRoots);
+  const externalDependencyProjects = new Set(externalDependencyProjectIds);
   const affectedProjectIds = new Set([
     projectId,
     ...databaseEffects.flatMap((effect) => effect.projectIds),
+    ...externalDependencyProjects,
   ]);
   const baseFootprint = await resolveProjectDeletionFootprint(trx, writes);
+  const externalDependencyFootprint = externalDependencyProjects.size
+    ? await resolveProjectDeletionFootprint(trx, [{ resource: 'project_task_dependencies' }])
+    : [];
 
-  for (const affectedProjectId of affectedProjectIds) {
+  for (const affectedProjectId of [...affectedProjectIds].sort()) {
     const projectFields = includeProjectFields && affectedProjectId === projectId
       ? Object.keys(await trx('projects').columnInfo())
       : [];
     const deletionFootprint = [
       ...(affectedProjectId === projectId ? baseFootprint : []),
+      ...(externalDependencyProjects.has(affectedProjectId) ? externalDependencyFootprint : []),
       ...databaseEffects
         .filter((effect) => effect.projectIds.includes(affectedProjectId))
         .map(({ resource, fields }) => ({ resource, fields })),
@@ -463,9 +480,10 @@ async function assertProjectDeletionAllowed(
       assertProjectFieldsWritable(updateDecision.redactedFields ?? [], projectFields);
     }
     for (const { resource, fields = [] } of deletionFootprint) {
-      assertProjectChildFieldsWritable(updateDecision.redactedFields ?? [], resource, fields);
+      assertProjectChildFieldsWritable(updateDecision.redactedFields ?? [], resource, fields, { cascade: true });
     }
   }
+  return [...affectedProjectIds];
 }
 
 const PROJECT_DELETION_WRITES: readonly ProjectDeletionWrite[] = [
@@ -529,33 +547,34 @@ async function resolveProjectIdsForStatus(
   return Array.from(new Set(rows.map((row) => row.project_id)));
 }
 
-async function resolveExternalDependencyProjectIds(
+/** Every project that deleting the status writes to: those that map it and those its foreign keys reach. */
+async function resolveStatusDeletionProjectIds(
   trx: Knex.Transaction,
   tenant: string,
-  taskIds: readonly string[],
+  statusId: string,
+  projectId: string,
 ): Promise<string[]> {
-  if (taskIds.length === 0) return [];
-  const dependencies = await tenantScopedTable(trx, 'project_task_dependencies', tenant)
-    .where(function () {
-      this.whereIn('predecessor_task_id', taskIds).orWhereIn('successor_task_id', taskIds);
-    })
-    .select<{ predecessor_task_id: string; successor_task_id: string }[]>(
-      'predecessor_task_id', 'successor_task_id',
-    );
-  const deletingTaskIds = new Set(taskIds);
-  const externalTaskIds = Array.from(new Set(dependencies.flatMap((dependency) => [
-    dependency.predecessor_task_id,
-    dependency.successor_task_id,
-  ]).filter((taskId) => !deletingTaskIds.has(taskId))));
-  if (externalTaskIds.length === 0) return [];
+  const mapped = await resolveProjectIdsForStatus(trx, tenant, statusId);
+  const effects = await resolveProjectDeletionEffects(trx, tenant, [
+    { table: 'statuses', keyColumn: 'status_id', ids: [statusId], projectId },
+  ]);
+  return [...mapped, ...effects.flatMap((effect) => effect.projectIds)];
+}
 
-  const rows = await tenantScopedTable(trx, 'project_tasks as pt', tenant)
-    .join('project_phases as ph', function () {
-      this.on('ph.phase_id', '=', 'pt.phase_id').andOn('ph.tenant', '=', 'pt.tenant');
-    })
-    .whereIn('pt.task_id', externalTaskIds)
-    .select<{ project_id: string }[]>('ph.project_id');
-  return Array.from(new Set(rows.map((row) => row.project_id)));
+/**
+ * Call once the projects are locked, never before. Locking the status row holds off new mappings, which take a key
+ * share on it, so the projects resolved next are the ones the write will reach.
+ */
+async function lockStatus(trx: Knex.Transaction, tenant: string, statusId: string): Promise<void> {
+  await tenantScopedTable(trx, 'statuses', tenant).where({ status_id: statusId }).forUpdate().first('status_id');
+}
+
+/** A project that started using the status while the locks were awaited was never authorized: write nothing. */
+function assertStatusProjectsLocked(currentProjectIds: readonly string[], lockedProjectIds: readonly string[]): void {
+  const locked = new Set(sortedIds(lockedProjectIds));
+  if (sortedIds(currentProjectIds).some((id) => !locked.has(id))) {
+    throw new Error('Project status is not associated with the supplied project');
+  }
 }
 
 export type ProjectPickerClient = ClientPickerOption & { logoUrl: string | null };
@@ -1423,7 +1442,7 @@ async function loadProjectListRows(
     });
     const clientIds = [...new Set(logoRows.map(project => project.client_id))];
     const clients = clientIds.length ? await getAuthorizedProjectPickerClients(trx, tenant, user, clientIds) : [];
-    return { rows, logoRows, clients };
+    return { rows, logoRows, clients, fieldsById };
 }
 
 async function finishProjectListRows(
@@ -1556,10 +1575,11 @@ export const loadProjectListItemsByIds = withAuth(async (
     const projects = await finishProjectListRows(tenant, list);
     const projectTags: Record<string, ITag[]> = {};
     if (projects.length > 0) {
-        const tags = await findTagsByEntityIds(projects.map(project => project.project_id), 'project');
+        const tags = await findTagsByEntityIds(projects.map((project) => project.project_id), 'project');
         if (Array.isArray(tags)) {
             for (const tag of tags) {
-                (projectTags[tag.tagged_id] ??= []).push(tag);
+                const [visible] = projectOwnTagRows([tag], list.fieldsById.get(tag.tagged_id) ?? []);
+                if (visible) (projectTags[tag.tagged_id] ??= []).push(visible);
             }
         }
     }
@@ -1609,6 +1629,8 @@ export const searchProjectListIds = withAuth(async (
   const clientScopeBindings = isInternalUser || !user.clientId ? [] : [user.clientId];
 
   return await withTransaction(knex, async (trx: Knex.Transaction) => {
+    const canReadComments = await canReadTaskComments(trx, user as IUserWithRoles);
+    const searchTypes = PROJECT_LIST_SEARCH_TYPES.filter(type => type !== 'project_task_comment' || canReadComments);
     const scopedDb = tenantDb(trx, tenant);
     const searchIndex = tenantScopedDerivedTableSql(scopedDb, 'app_search_index', 'si');
     // Indexed project rows carry the outside keys the project is linked to, which not everyone may search by.
@@ -1647,14 +1669,13 @@ export const searchProjectListIds = withAuth(async (
       }
     );
 
-    // For ordinary positive searches, indexed text supplies a candidate superset and limits
-    // authorization to projects the query could return. A websearch exclusion can inspect
-    // hidden indexed text before projection, so those queries deliberately fall back to all
-    // visible index entries; the effective projected vector below decides membership.
-    // Detect NOT in PostgreSQL's parsed query so every accepted exclusion syntax is covered.
+    // For ordinary positive searches, indexed text limits the candidate projects. Exclusions
+    // can match after hidden words are removed, and phrases can match when removing a field
+    // brings visible words together. Evaluate both against the projected vector below.
     const candidateQuery = await trx.raw<{ rows: Array<{ project_id: string }> }>(`
       WITH q AS (
-        SELECT parsed_query.*, position('!' in parsed_query.tsq::text) > 0 AS has_exclusion
+        SELECT parsed_query.*,
+          (position('!' in parsed_query.tsq::text) > 0 OR position('<' in parsed_query.tsq::text) > 0) AS requires_projected_vector
         FROM (
           SELECT websearch_to_tsquery('english', ?) AS tsq,
             CASE WHEN ?::text IS NULL THEN NULL ELSE to_tsquery('english', ?::text) END AS prefix_tsq,
@@ -1677,7 +1698,7 @@ export const searchProjectListIds = withAuth(async (
         AND (si.is_private = false OR si.visible_to_user_ids && ARRAY[?]::uuid[])
         AND ${clientScopePredicate}
         AND (
-          q.has_exclusion
+          q.requires_projected_vector
           OR si.search_vector @@ q.tsq
           OR (q.prefix_tsq IS NOT NULL AND si.search_vector @@ q.prefix_tsq)
           OR si.title ILIKE '%' || q.raw || '%'
@@ -1688,11 +1709,10 @@ export const searchProjectListIds = withAuth(async (
             lower(coalesce(si.metadata->>'identifier', '')) = q.identifier
             OR lower(coalesce(si.metadata->>'identifier', '')) LIKE q.identifier || '%'
           ))
-          OR (q.identifier IS NOT NULL AND si.object_type = 'project' AND EXISTS (
-            SELECT 1 FROM ${projects.sql}
-            WHERE p.tenant = si.tenant AND p.project_id = si.object_id::uuid
-              AND (lower(coalesce(p.project_number, '')) = q.identifier
-                OR lower(coalesce(p.project_number, '')) LIKE q.identifier || '%')
+          OR (q.identifier IS NOT NULL AND si.object_type = 'project' AND si.object_id::uuid IN (
+            SELECT p.project_id FROM ${projects.sql}
+            WHERE lower(coalesce(p.project_number, '')) = q.identifier
+              OR lower(coalesce(p.project_number, '')) LIKE q.identifier || '%'
           ))
         )
     `, [
@@ -1700,7 +1720,7 @@ export const searchProjectListIds = withAuth(async (
       ...visibleIndex.bindings,
       ...projectTaskCommentJoin.bindings,
       ...projectPhaseJoin.bindings,
-      [...PROJECT_LIST_SEARCH_TYPES], ['project:read'], user.user_id, isInternalUser, user.user_id,
+      searchTypes, ['project:read'], user.user_id, isInternalUser, user.user_id,
       ...clientScopeBindings,
       ...projects.bindings,
     ]);
@@ -1710,69 +1730,80 @@ export const searchProjectListIds = withAuth(async (
     const candidateProjects = await tenantScopedTable(trx, 'projects', tenant)
       .whereIn('project_id', candidateProjectIds)
       .select<IProject[]>('project_id', 'assigned_to', 'client_id');
-    const authorized = await decideAuthorizedProjects(trx, tenant, user as IUserWithRoles, candidateProjects);
-    const allowedProjects = authorized.flatMap(({ project, redactedFields }) => {
-      const projectId = projectReadProjection(project, redactedFields)?.project_id;
-      return projectId ? [{ projectId, redactedFields }] : [];
+    const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);
+    const decisions = await Promise.all(candidateProjects.map((project) => authorizeProjectRead(project)));
+    // Field readability depends on the redaction set. Reuse that projection across projects
+    // with the same result while keeping each project's authorization decision independent.
+    const projectionsByRedaction = new Map<string, {
+      ids: string[];
+      redactions: string[];
+      policy: ReturnType<typeof createRecordProjectionPolicy>;
+    }>();
+    candidateProjects.forEach((project, index) => {
+      const decision = decisions[index];
+      if (!decision?.allowed || !project.project_id) return;
+      const redactions = decision.redactedFields ?? [];
+      if (!projectReadProjection(project, redactions)?.project_id) return;
+      const key = JSON.stringify(redactions);
+      let projection = projectionsByRedaction.get(key);
+      if (!projection) {
+        projection = {
+          ids: [],
+          redactions,
+          policy: createRecordProjectionPolicy(redactions, PROJECT_RECORD_SOURCE),
+        };
+        projectionsByRedaction.set(key, projection);
+      }
+      projection.ids.push(project.project_id);
     });
-    const allowedProjectIds = allowedProjects.map(({ projectId }) => projectId);
+    const projections = [...projectionsByRedaction.values()]
+      .filter(({ policy }) => policy.readable('project_id', PROJECT_RECORD_SOURCE));
+    const allowedProjectIds = projections.flatMap(({ ids }) => ids);
     if (allowedProjectIds.length === 0) return [];
-    const isProjectSearchFieldHidden = (redactedFields: string[], field: string) =>
-      redactedFields.length > 0 && (
-        isProjectReadFieldHidden(redactedFields, field) || projectRestrictedFields([field], redactedFields).length > 0
-      );
-    const redactedProjectIdsFor = (source: string) => {
-      const [resource, field] = source.split('.', 2);
-      return allowedProjects.flatMap(({ projectId, redactedFields }) => {
-        const redacted = resource === 'projects'
-          ? isProjectSearchFieldHidden(redactedFields, field)
-          : isProjectChildFieldRedacted(redactedFields, resource as 'project_phases' | 'project_tasks' | 'project_task_comments', field);
-        return redacted ? [projectId] : [];
+    const hiddenIds = (field: string, source = PROJECT_RECORD_SOURCE) =>
+      projections.flatMap(({ ids, redactions, policy }) => {
+        if (!policy.readable(field, source)) return ids;
+        if (redactions.length === 0) return [];
+        if (source === PROJECT_RECORD_SOURCE) {
+          return isProjectReadFieldHidden(redactions, field) || projectRestrictedFields([field], redactions).length > 0 ? ids : [];
+        }
+        const childResource = source === PROJECT_PHASE_RECORD_SOURCE ? 'project_phases' : 'project_tasks';
+        return isProjectChildFieldRedacted(redactions, childResource, field) ? ids : [];
       });
-    };
-    const redactedSourceIds: Record<string, string[]> = Object.fromEntries(
-      [...new Set(Object.values(PROJECT_SEARCH_INDEX_FIELD_SOURCES).flatMap((fields) => Object.values(fields).flatMap((sources) => sources)))].map((source) => [source, redactedProjectIdsFor(source)])
-    );
-    const hiddenProjectNumberIds = redactedSourceIds['projects.project_number'];
-    const projectsWithAnyRedactionIds = allowedProjects.flatMap(({ projectId, redactedFields }) =>
-      redactedFields.length > 0 ? [projectId] : []);
-    const projectIdExpression = `CASE
-      WHEN si.object_type = 'project' THEN si.object_id::uuid
-      WHEN si.object_type = 'project_task_comment' THEN ph.project_id
-      ELSE si.parent_id::uuid
+    const hiddenProjectNumberIds = hiddenIds('project_number');
+    const hiddenTaskIds = hiddenIds('task_id', PROJECT_TASK_RECORD_SOURCE);
+    const commentProjectIds = canReadComments ? projections.flatMap(({ ids, redactions, policy }) =>
+      canReadTaskCommentSources(policy) && !isProjectChildFieldRedacted(redactions, 'project_task_comments', 'body') ? ids : [],
+    ) : [];
+    const commentRelation = await createSearchableTaskCommentRelation(trx, tenant, user as IUserWithRoles, commentProjectIds);
+    const commentSql = commentRelation?.query.toSQL();
+    const projectedSearchTypes = commentSql ? searchTypes : searchTypes.filter(type => type !== 'project_task_comment');
+    const commentJoin = commentSql ? `LEFT JOIN (${commentSql.sql}) visible_comment
+      ON si.object_type = 'project_task_comment' AND visible_comment.tenant = si.tenant
+      AND visible_comment.task_comment_id = si.object_id::uuid
+      AND visible_comment.task_id = pt.task_id AND visible_comment.project_id = p.project_id` : '';
+    // Prune direct index owners before loading source rows. Comment ownership follows the live task and phase.
+    const indexedProjectId = `CASE si.object_type
+      WHEN 'project' THEN si.object_id::uuid
+      WHEN 'project_phase' THEN si.parent_id::uuid
+      WHEN 'project_task' THEN si.parent_id::uuid
     END`;
-    const sourceExpressions: Record<string, string> = {
-      'projects.project_name': 'p.project_name',
-      'projects.description': 'p.description',
-      'projects.client_name': 'c.client_name',
-      'projects.project_number': 'p.project_number',
-      'project_phases.phase_name': 'indexed_phase.phase_name',
-      'project_phases.description': 'indexed_phase.description',
-      'project_tasks.task_name': "CASE WHEN si.object_type = 'project_task_comment' THEN pt.task_name ELSE indexed_task.task_name END",
-      'project_tasks.description': 'indexed_task.description',
-      'project_task_comments.task_name': 'pt.task_name',
-      'project_task_comments.body': 'si.body',
-    };
-    const projectSourceProjection = (field: 'title' | 'subtitle' | 'body') => {
-      const bindings: string[][] = [];
-      const branches = PROJECT_LIST_SEARCH_TYPES.map((type) => {
-        const projected = PROJECT_SEARCH_INDEX_FIELD_SOURCES[type][field].map((source) => {
-          const expression = sourceExpressions[source];
-          bindings.push(redactedSourceIds[source]);
-          return `CASE WHEN p.project_id = ANY(?::uuid[]) THEN NULL ELSE ${expression} END`;
-        });
-        // Outside keys have no source column; visibleIndex has already withheld them from those who may not see links.
-        if (type === 'project' && field === 'subtitle') projected.push("si.metadata->>'externalIdentifier'");
-        const value = projected.length > 1
-          ? `concat_ws(' | ', ${projected.map((expression) => `nullif(btrim(${expression}), '')`).join(', ')})`
-          : projected[0];
-        return `WHEN '${type}' THEN ${value}`;
-      });
-      return { sql: `CASE si.object_type ${branches.join(' ')} ELSE si.${field} END`, bindings };
-    };
-    const effectiveTitle = projectSourceProjection('title');
-    const effectiveSubtitle = projectSourceProjection('subtitle');
-    const effectiveBody = projectSourceProjection('body');
+    const projectIdExpression = `CASE WHEN si.object_type = 'project_task_comment'
+      THEN ph.project_id ELSE ${indexedProjectId}
+    END`;
+    const visibleText = (sql: string, field: string, source = PROJECT_RECORD_SOURCE) => ({
+      sql: `CASE WHEN p.project_id = ANY(?::uuid[]) THEN NULL ELSE ${sql} END`,
+      bindings: [hiddenIds(field, source)],
+    });
+    const projectTitle = visibleText('p.project_name', 'project_name');
+    const clientName = visibleText('c.client_name', 'client_name');
+    const projectNumber = visibleText('p.project_number', 'project_number');
+    const phaseTitle = visibleText('indexed_phase.phase_name', 'phase_name', PROJECT_PHASE_RECORD_SOURCE);
+    const taskTitle = visibleText('indexed_task.task_name', 'task_name', PROJECT_TASK_RECORD_SOURCE);
+    const commentTitle = visibleText('pt.task_name', 'task_name', PROJECT_TASK_RECORD_SOURCE);
+    const projectBody = visibleText('p.description', 'description');
+    const phaseBody = visibleText('indexed_phase.description', 'description', PROJECT_PHASE_RECORD_SOURCE);
+    const taskBody = visibleText('indexed_task.description', 'description', PROJECT_TASK_RECORD_SOURCE);
     const searchQuerySql = `
         WITH q AS (
           SELECT
@@ -1788,9 +1819,23 @@ export const searchProjectListIds = withAuth(async (
             si.*,
             p.project_id AS owning_project_id,
             p.project_number AS project_number,
-            ${effectiveTitle.sql} AS effective_title,
-            ${effectiveSubtitle.sql} AS effective_subtitle,
-            ${effectiveBody.sql} AS effective_body
+            CASE si.object_type
+              WHEN 'project' THEN ${projectTitle.sql}
+              WHEN 'project_phase' THEN ${phaseTitle.sql}
+              WHEN 'project_task' THEN ${taskTitle.sql}
+              ELSE ${commentTitle.sql}
+            END AS effective_title,
+            -- Outside keys have no source column; visibleIndex has already withheld them from those who may not see links.
+            CASE WHEN si.object_type = 'project'
+              THEN concat_ws(' | ', nullif(trim(${clientName.sql}), ''), nullif(trim(${projectNumber.sql}), ''), nullif(btrim(si.metadata->>'externalIdentifier'), ''))
+              ELSE ${projectTitle.sql}
+            END AS effective_subtitle,
+            CASE si.object_type
+              WHEN 'project' THEN ${projectBody.sql}
+              WHEN 'project_phase' THEN ${phaseBody.sql}
+              WHEN 'project_task' THEN ${taskBody.sql}
+              ELSE si.body
+            END AS effective_body
           FROM ${visibleIndex.sql}
           LEFT JOIN ${indexedTasks.sql} ON indexed_task.tenant = si.tenant
             AND si.object_type = 'project_task' AND indexed_task.task_id = si.object_id::uuid
@@ -1799,7 +1844,12 @@ export const searchProjectListIds = withAuth(async (
           ${projectTaskCommentJoin.sql}
           ${projectPhaseJoin.sql}
           JOIN ${projects.sql} ON p.tenant = si.tenant AND p.project_id = ${projectIdExpression}
+          ${commentJoin}
           LEFT JOIN ${clients.sql} ON c.tenant = p.tenant AND c.client_id = p.client_id
+          WHERE (si.object_type = 'project_task_comment' OR ${indexedProjectId} = ANY(?::uuid[]))
+            AND NOT (si.object_type = 'project_phase' AND p.project_id = ANY(?::uuid[]))
+            AND NOT (si.object_type = 'project_task' AND p.project_id = ANY(?::uuid[]))
+            ${commentSql ? "AND (si.object_type <> 'project_task_comment' OR visible_comment.task_comment_id IS NOT NULL)" : ''}
         ),
         searchable_with_vector AS (
           SELECT
@@ -1811,7 +1861,8 @@ export const searchProjectListIds = withAuth(async (
         ),
         matched AS (
           SELECT DISTINCT
-            si.owning_project_id::text AS project_id
+            si.owning_project_id::text AS project_id,
+            si.object_type = 'project_task_comment' AS from_comment
           FROM searchable_with_vector si
           CROSS JOIN q
           WHERE si.owning_project_id = ANY(?::uuid[])
@@ -1820,28 +1871,33 @@ export const searchProjectListIds = withAuth(async (
             AND (cardinality(si.visible_to_user_ids) = 0 OR si.visible_to_user_ids && ARRAY[?]::uuid[])
             AND (si.is_internal_only = false OR ?::boolean = true)
             AND (si.is_private = false OR si.visible_to_user_ids && ARRAY[?]::uuid[])
-            AND NOT (si.object_type = 'project_task_comment' AND si.owning_project_id = ANY(?::uuid[]))
             AND ${clientScopePredicate}
             AND (
               si.effective_search_vector @@ q.tsq
-              OR (q.prefix_tsq IS NOT NULL AND si.effective_search_vector @@ q.prefix_tsq)
-              OR si.effective_title ILIKE '%' || q.raw || '%'
-              OR coalesce(si.effective_subtitle, '') ILIKE '%' || q.raw || '%'
-              OR (q.fuzzy_enabled AND si.effective_title % q.raw)
-              OR (q.fuzzy_enabled AND coalesce(si.effective_subtitle, '') % q.raw)
               OR (
-                q.identifier IS NOT NULL
-                AND si.owning_project_id <> ALL(?::uuid[])
-                AND lower(coalesce(si.project_number, '')) = q.identifier
-              )
-              OR (
-                q.identifier_prefix IS NOT NULL
-                AND si.owning_project_id <> ALL(?::uuid[])
-                AND lower(coalesce(si.project_number, '')) LIKE q.identifier_prefix || '%'
+                -- Fallbacks cannot enforce explicit phrase order or exclusions.
+                position('"' in q.raw) = 0 AND position('!' in q.tsq::text) = 0
+                AND (
+                  (q.prefix_tsq IS NOT NULL AND si.effective_search_vector @@ q.prefix_tsq)
+                  OR si.effective_title ILIKE '%' || q.raw || '%'
+                  OR coalesce(si.effective_subtitle, '') ILIKE '%' || q.raw || '%'
+                  OR (q.fuzzy_enabled AND si.effective_title % q.raw)
+                  OR (q.fuzzy_enabled AND coalesce(si.effective_subtitle, '') % q.raw)
+                  OR (
+                    q.identifier IS NOT NULL
+                    AND si.owning_project_id <> ALL(?::uuid[])
+                    AND lower(coalesce(si.project_number, '')) = q.identifier
+                  )
+                  OR (
+                    q.identifier_prefix IS NOT NULL
+                    AND si.owning_project_id <> ALL(?::uuid[])
+                    AND lower(coalesce(si.project_number, '')) LIKE q.identifier_prefix || '%'
+                  )
+                )
               )
             )
         )
-        SELECT project_id
+        SELECT project_id, from_comment
         FROM matched
         WHERE project_id IS NOT NULL
       `;
@@ -1853,29 +1909,42 @@ export const searchProjectListIds = withAuth(async (
       identifier,
       identifierPrefix,
       !isFullNumber,
-      ...effectiveTitle.bindings,
-      ...effectiveSubtitle.bindings,
-      ...effectiveBody.bindings,
+      ...projectTitle.bindings,
+      ...phaseTitle.bindings,
+      ...taskTitle.bindings,
+      ...commentTitle.bindings,
+      ...clientName.bindings,
+      ...projectNumber.bindings,
+      ...projectTitle.bindings,
+      ...projectBody.bindings,
+      ...phaseBody.bindings,
+      ...taskBody.bindings,
       ...visibleIndex.bindings,
       ...indexedTasks.bindings,
       ...indexedPhases.bindings,
       ...projectTaskCommentJoin.bindings,
       ...projectPhaseJoin.bindings,
       ...projects.bindings,
+      ...(commentSql?.bindings ?? []),
       ...clients.bindings,
       allowedProjectIds,
-      [...PROJECT_LIST_SEARCH_TYPES],
+      hiddenIds('phase_id', PROJECT_PHASE_RECORD_SOURCE),
+      hiddenTaskIds,
+      allowedProjectIds,
+      projectedSearchTypes,
       ['project:read'],
       user.user_id,
       isInternalUser,
       user.user_id,
-      projectsWithAnyRedactionIds,
       ...clientScopeBindings,
       hiddenProjectNumberIds,
       hiddenProjectNumberIds,
     ];
-    const result = await trx.raw<{ rows: Array<{ project_id: string }> }>(searchQuerySql, searchQueryBindings);
-    return result.rows.map((row) => row.project_id);
+    const result = await trx.raw<{ rows: Array<{ project_id: string; from_comment: boolean }> }>(searchQuerySql, searchQueryBindings);
+    const commentsCurrent = await commentRelation?.isCurrent();
+    return [...new Set(result.rows
+      .filter(row => !row.from_comment || commentsCurrent)
+      .map(row => row.project_id))];
   });
 });
 
@@ -2015,28 +2084,34 @@ export const getProjectTreeData = withAuth(async (user, { tenant }, projectId?: 
             )
           );
 
+          const policy = createRecordProjectionPolicy(readDecision.redactedFields, PROJECT_RECORD_SOURCE);
+          if (!policy.readable('project_id', PROJECT_RECORD_SOURCE)) return null;
           const phaseNameRestricted = isProjectChildFieldRedacted(readDecision.redactedFields, 'project_phases', 'phase_name');
-          const statusNameRestricted = isProjectChildFieldRedacted(readDecision.redactedFields, 'project_status_mappings', 'custom_name')
+          const statusNameRestricted =
+            isProjectChildFieldRedacted(readDecision.redactedFields, 'project_status_mappings', 'project_status_mapping_id')
+            || isProjectChildFieldRedacted(readDecision.redactedFields, 'project_status_mappings', 'custom_name')
             || isProjectChildFieldRedacted(readDecision.redactedFields, 'statuses', 'name')
             || isProjectChildFieldRedacted(readDecision.redactedFields, 'standard_statuses', 'name');
           return {
             label: projectedProject.project_name ?? '',
             value: projectId,
             type: 'project' as const,
-            children: phases.flatMap((phase, phaseIndex) => phaseNameRestricted ? [] : [{
-              label: phase.phase_name ?? '',
-              value: phase.phase_id,
-              type: 'phase' as const,
-              children: statusNameRestricted ? [] : phaseStatuses[phaseIndex].map((status): {
-                label: string;
-                value: string;
-                type: 'status';
-              } => ({
-                label: status.custom_name || status.name || '',
-                value: status.project_status_mapping_id,
-                type: 'status' as const
-              }))
-            }])
+            children: phaseNameRestricted ? [] : phases.flatMap((phase, phaseIndex) => {
+              const visible = policy.project(phase, PROJECT_PHASE_RECORD_SOURCE);
+              if (!visible?.phase_id) return [];
+              return [{
+                label: visible.phase_name ?? '',
+                value: visible.phase_id,
+                type: 'phase' as const,
+                children: statusNameRestricted ? [] : phaseStatuses[phaseIndex].flatMap(status => {
+                  const projected = policy.project({ ...status, name: status.custom_name || status.name }, PROJECT_STATUS_MAPPING_SOURCE);
+                  const label = projected?.name;
+                  return projected?.project_status_mapping_id && label
+                    ? [{ label, value: projected.project_status_mapping_id, type: 'status' as const }]
+                    : [];
+                }),
+              }];
+            }),
           };
       } catch (error) {
         console.error(`Error processing project ${originalProject.project_id}:`, error);
@@ -2063,6 +2138,11 @@ export const getProjectTreeData = withAuth(async (user, { tenant }, projectId?: 
   }
 });
 
+function projectPhasePatch(phase: Partial<IProjectPhase>): Partial<IProjectPhase> {
+    const fields = ['phase_name', 'description', 'start_date', 'end_date', 'status', 'order_number', 'order_key', 'service_id'] as const;
+    return Object.fromEntries(fields.filter(field => phase[field] !== undefined).map(field => [field, phase[field]]));
+}
+
 export const updatePhase = withAuth(async (user, { tenant }, phaseId: string, phaseData: Partial<IProjectPhase>): Promise<IProjectPhase | ProjectActionError> => {
     try {
         // Skip validation in development mode since we're handling the types correctly
@@ -2070,45 +2150,34 @@ export const updatePhase = withAuth(async (user, { tenant }, phaseId: string, ph
         const denied = await checkPermission(user, 'project', 'update', knex);
         if (denied) return denied;
 
-        const updatedPhase = await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const { projectId, updatedPhase } = await withTransaction(knex, async (trx: Knex.Transaction) => {
             const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);
             if (!projectId) {
                 throw new Error('Project phase not found');
             }
-            const phaseUpdate = { ...phaseData };
-            if ('start_date' in phaseData) {
+            const phaseUpdate = projectPhasePatch(phaseData);
+            if ('tenant' in phaseData || 'phase_id' in phaseData ||
+                (phaseData.project_id !== undefined && phaseData.project_id !== projectId)) {
+                throw new Error('Permission denied: Cannot change project phase ownership or identity');
+            }
+            if ('start_date' in phaseUpdate) {
                 phaseUpdate.start_date = phaseData.start_date ? new Date(phaseData.start_date) : null;
             }
-            if ('end_date' in phaseData) {
+            if ('end_date' in phaseUpdate) {
                 phaseUpdate.end_date = phaseData.end_date ? new Date(phaseData.end_date) : null;
             }
-            const updateDecision = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
-            if ('tenant' in phaseUpdate || 'phase_id' in phaseUpdate) {
-                throw new Error('Permission denied: Cannot change project phase identity');
-            }
-            assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_phases', Object.keys(phaseUpdate));
-            if ('project_id' in phaseUpdate) {
-                if (typeof phaseUpdate.project_id !== 'string' || phaseUpdate.project_id.length === 0) {
-                    throw new Error('Permission denied: Cannot change project phase ownership');
-                }
-                if (phaseUpdate.project_id !== projectId) {
-                    const targetDecision = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, phaseUpdate.project_id, 'update');
-                    assertProjectChildFieldsWritable(targetDecision.redactedFields, 'project_phases', Object.keys(phaseUpdate));
-                }
-            }
+            const { redactedFields } = await assertProjectActionAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
+            assertProjectChildFieldsWritable(redactedFields, 'project_phases', [...Object.keys(phaseUpdate), 'updated_at']);
 
-            const updated = await ProjectModel.updatePhase(trx, tenant, phaseId, phaseUpdate);
-            const responseDecision = updated.project_id === projectId
-                ? updateDecision
-                : await assertProjectMutationAllowed(trx, tenant, user, updated.project_id, 'update');
-            return projectFamilyRow('phase', updated, [...updateDecision.redactedFields, ...responseDecision.redactedFields]);
+            const persistedPhase = await ProjectModel.updatePhase(trx, tenant, phaseId, phaseUpdate, projectId);
+            return { projectId, updatedPhase: projectFamilyRow('phase', persistedPhase, redactedFields) };
         });
 
         await publishEvent({
             eventType: 'PROJECT_PHASE_UPDATED',
             payload: {
                 tenantId: tenant,
-                projectId: updatedPhase.project_id,
+                projectId,
                 phaseId,
                 userId: user.user_id,
                 timestamp: new Date().toISOString(),
@@ -2127,6 +2196,22 @@ export const updatePhase = withAuth(async (user, { tenant }, phaseId: string, ph
     }
 });
 
+/** Returns an expected refusal instead of throwing it: Next.js strips thrown messages in production builds. */
+async function returningProjectActionErrors<T>(run: () => Promise<T>): Promise<T | ProjectActionError> {
+    try {
+        return await run();
+    } catch (error) {
+        const expected = projectActionErrorFrom(error);
+        if (expected) return expected;
+        throw error;
+    }
+}
+
+/** A written phase as the caller may read it. Gates nothing: a phase whose identity is hidden answers with no fields. */
+function writtenPhaseResponse(phase: IProjectPhase, redactedFields: readonly string[]): IProjectPhase {
+    return (projectReadableRecord('phase', phase, redactedFields) ?? {}) as IProjectPhase;
+}
+
 export const markPhaseComplete = withAuth(async (
     user,
     { tenant },
@@ -2134,7 +2219,7 @@ export const markPhaseComplete = withAuth(async (
 ): Promise<{
     phase: IProjectPhase;
     ready_entries: { entry_id: string; description: string }[];
-}> => {
+} | ProjectActionError> => returningProjectActionErrors(async () => {
     const { knex } = await createTenantKnex();
     if (!await hasPermission(user, 'project', 'update', knex)) {
         throw new Error('Permission denied: Cannot update project');
@@ -2203,16 +2288,16 @@ export const markPhaseComplete = withAuth(async (
             }
         }
 
+        const { redactedFields } = updateDecision;
+        const hidesEntry = (field: string) =>
+            isProjectChildFieldRedacted(redactedFields, 'project_billing_schedule_entries', field);
         return {
-            phase: projectFamilyRow('phase', phase, updateDecision.redactedFields),
+            phase: writtenPhaseResponse(phase, redactedFields),
             projectId,
-            ready_entries: readyRows.flatMap((entry) => {
-                const fields = updateDecision.redactedFields;
-                const resource = 'project_billing_schedule_entries';
-                if (isProjectChildFieldRedacted(fields, resource, 'schedule_entry_id')
-                    || isProjectChildFieldRedacted(fields, resource, 'description')) return [];
-                return [{ entry_id: entry.schedule_entry_id, description: entry.description }];
-            }),
+            ready_entries: (hidesEntry('schedule_entry_id') ? [] : readyRows).map((entry) => ({
+                entry_id: entry.schedule_entry_id,
+                ...(hidesEntry('description') ? {} : { description: entry.description }),
+            })) as { entry_id: string; description: string }[],
             ready_events: readyRows.map((entry) => ({
                 entryId: entry.schedule_entry_id,
                 configId: entry.config_id,
@@ -2254,13 +2339,13 @@ export const markPhaseComplete = withAuth(async (
 
     revalidatePath(`/msp/projects/${result.projectId}`);
     return { phase: result.phase, ready_entries: result.ready_entries };
-});
+}));
 
 export const reopenPhase = withAuth(async (
     user,
     { tenant },
     phaseId: string
-): Promise<IProjectPhase> => {
+): Promise<IProjectPhase | ProjectActionError> => returningProjectActionErrors(async () => {
     const { knex } = await createTenantKnex();
     if (!await hasPermission(user, 'project', 'update', knex)) {
         throw new Error('Permission denied: Cannot update project');
@@ -2291,12 +2376,12 @@ export const reopenPhase = withAuth(async (
                 ready_at: null,
                 updated_at: reopenedAt,
             });
-        return { phase: projectFamilyRow('phase', phase, updateDecision.redactedFields), projectId };
+        return { phase: writtenPhaseResponse(phase, updateDecision.redactedFields), projectId };
     });
 
     revalidatePath(`/msp/projects/${result.projectId}`);
     return result.phase;
-});
+}));
 
 export const deletePhase = withAuth(async (user, { tenant }, phaseId: string): Promise<void | ProjectActionError> => {
     try {
@@ -2313,22 +2398,32 @@ export const deletePhase = withAuth(async (user, { tenant }, phaseId: string): P
                 .where({ phase_id: phaseId })
                 .pluck('task_id') as string[];
             const externalDependencyProjectIds = await resolveExternalDependencyProjectIds(trx, tenant, taskIds);
-            await assertProjectDeletionAllowed(
+            const deletionRoots: ProjectDeletionRoot[] = [
+                { table: 'project_phases', keyColumn: 'phase_id', ids: [phaseId], projectId },
+                { table: 'project_tasks', keyColumn: 'task_id', ids: taskIds, projectId },
+            ];
+            const lockedProjectIds = new Set(await assertProjectDeletionAllowed(
                 trx,
                 tenant,
                 user as IUserWithRoles,
                 projectId,
                 PHASE_DELETION_WRITES,
                 false,
-                [
-                    { table: 'project_phases', keyColumn: 'phase_id', ids: [phaseId], projectId },
-                    { table: 'project_tasks', keyColumn: 'task_id', ids: taskIds, projectId },
-                ],
-            );
-            for (const relatedProjectId of externalDependencyProjectIds) {
-                await assertProjectDeletionAllowed(trx, tenant, user as IUserWithRoles, relatedProjectId, [
-                    { resource: 'project_task_dependencies' },
-                ]);
+                deletionRoots,
+                externalDependencyProjectIds,
+            ));
+            const phase = await tenantScopedTable(trx, 'project_phases', tenant)
+                .where({ phase_id: phaseId, project_id: projectId }).forUpdate().first('phase_id');
+            if (!phase) throw new Error('Project phase not found');
+            // The phase and task locks hold off new rows that reference them, so the effects resolved next are final.
+            const currentTaskIds = await tenantScopedTable(trx, 'project_tasks', tenant)
+                .where({ phase_id: phaseId }).orderBy('task_id').forUpdate().pluck<string[]>('task_id');
+            const currentEffects = await resolveProjectDeletionEffects(trx, tenant, deletionRoots);
+            const currentExternalProjects = await resolveExternalDependencyProjectIds(trx, tenant, currentTaskIds);
+            if (currentTaskIds.length !== taskIds.length || currentTaskIds.some(id => !taskIds.includes(id)) ||
+                currentExternalProjects.some(id => !externalDependencyProjectIds.includes(id)) ||
+                currentEffects.some(effect => effect.projectIds.some(id => !lockedProjectIds.has(id)))) {
+                throw new Error('Project phase changed while resolving deletion');
             }
             await ProjectModel.deletePhase(trx, tenant, phaseId, { userId: user.user_id });
             // Queued after the deletes, so the phase is announced once its tasks are.
@@ -2661,6 +2756,15 @@ export const createProject = withAuth(async (
                 assigned_to: validatedData.assigned_to,
             });
 
+            // status_name and is_closed are derived from the stored status, never taken from the caller.
+            const { tenant: _tenant, status_name: _statusName, is_closed: _isClosed, ...chosen } = validatedData;
+            await assertProjectCreateFieldsAllowed(
+                trx,
+                tenant,
+                user,
+                validatedData,
+                submittedProjectFields(chosen, { status: projectStatuses[0].status_id }),
+            );
             if ((await getAuthorizedProjectPickerClients(trx, tenant, user, [validatedData.client_id])).length === 0) {
                 throw new Error('Permission denied: Cannot select this project client');
             }
@@ -2755,12 +2859,13 @@ export const createProject = withAuth(async (
                 }
             }
 
-            const authorize = await createProjectReadAuthorizer(trx, tenant, user);
-            const decision = await authorize(newProject);
-            const projected = decision.allowed ? projectReadProjection(newProject, decision.redactedFields) : null;
-            if (!projected) throw new Error('Permission denied: Cannot read project');
-            const [enriched] = await ProjectModel.enrichDisplayData(trx, tenant, [projected]);
-            const project = projectReadProjection(enriched, decision.redactedFields)!;
+            const responseDecision = await decideProjectResponseProjection(trx, tenant, user as IUserWithRoles, newProject);
+            const projected = responseDecision.allowed
+                ? projectReadProjection(newProject, responseDecision.redactedFields)
+                : null;
+            const enrichedProject = projected
+                ? projectReadProjection((await ProjectModel.enrichDisplayData(trx, tenant, [projected]))[0], responseDecision.redactedFields)
+                : null;
             if (!options?.skipEvents) {
                 const createdAt = new Date();
                 registerAfterCommit(trx, async () => {
@@ -2772,14 +2877,15 @@ export const createProject = withAuth(async (
                             actor: { actorType: 'USER', actorUserId: user.user_id },
                         },
                         payload: buildProjectCreatedPayload({
-                            projectId: project.project_id,
+                            projectId: newProject.project_id,
                             createdByUserId: user.user_id,
                             createdAt,
                         }),
                     });
-                }, `PROJECT_CREATED tenant=${tenant} project=${project.project_id}`);
+                }, `PROJECT_CREATED tenant=${tenant} project=${newProject.project_id}`);
             }
-            return project;
+            // Gates nothing: a caller who may create but not read the row gets no fields, and the row stays.
+            return (enrichedProject ?? {}) as IProject;
         };
 
         // Execute using external transaction if provided, otherwise create a new one.
@@ -2885,20 +2991,13 @@ async function closeProjectBillingSchedule(
 async function authorizeProjectEdit(
     trx: Knex.Transaction, tenant: string, user: IUserWithRoles, projectId: string, lockForUpdate = false,
 ) {
-    const project = await ProjectModel.getById(trx, tenant, projectId, lockForUpdate);
-    if (!project) throw new Error('Project not found');
-    const decideRead = await createProjectReadAuthorizer(trx, tenant, user);
-    const read = await decideRead(project);
-    if (!read.allowed || !projectReadProjection(project, read.redactedFields)) {
-        throw new Error('Permission denied: Cannot read project');
-    }
-    const decideUpdate = await createProjectReadAuthorizer(trx, tenant, user, 'update');
-    const update = await decideUpdate(project);
-    const fields = [...read.redactedFields, ...update.redactedFields];
-    if (!update.allowed || !projectReadProjection(project, fields)) {
+    const { project, redactedFields: fields } = await assertProjectActionAllowed(
+        trx, tenant, user, projectId, 'update', undefined, lockForUpdate,
+    );
+    if (!projectReadProjection(project, fields)) {
         throw new Error('Permission denied: Cannot update project');
     }
-    return { project, fields, decideRead, decideUpdate };
+    return { project, fields };
 }
 
 async function canEditCurrentProjectContact(
@@ -2957,7 +3056,7 @@ export const updateProject = withAuth(async (
         if (readDenied) return readDenied;
 
         const { beforeProject, updatedProject, billingCloseResult, activeStagingClaims, validatedData, responseFields, responseContact } = await withTransaction(knex, async (trx: Knex.Transaction) => {
-            const { project: beforeProject, fields, decideRead, decideUpdate } =
+            const { project: beforeProject, fields } =
                 await authorizeProjectEdit(trx, tenant, user, projectId, true);
             const restricted = projectRestrictedFields(Object.keys(safeProjectData), fields);
             if (restricted.length > 0) {
@@ -2970,6 +3069,11 @@ export const updateProject = withAuth(async (
             }
 
             const validatedData = updateProjectSchema.parse(safeProjectData);
+            assertProjectFieldsWritable(fields, Object.keys(validatedData));
+            const candidateDecision = await assertProjectCandidateAllowed(trx, tenant, {
+                action: 'update', user, project: beforeProject, patch: validatedData,
+            });
+            if (candidateDecision) assertProjectFieldsWritable(candidateDecision.redactedFields, Object.keys(validatedData));
             const clientId = validatedData.client_id ?? beforeProject.client_id;
             const clientChanged = clientId !== beforeProject.client_id;
             const contactChanged = validatedData.contact_name_id !== undefined
@@ -3010,10 +3114,14 @@ export const updateProject = withAuth(async (
                 project = await ProjectModel.update(trx, tenant, projectId, validatedData);
             }
 
-            const [updatedRead, updatedWrite] = await Promise.all([decideRead(project), decideUpdate(project)]);
-            const responseFields = [...fields, ...updatedRead.redactedFields, ...updatedWrite.redactedFields];
+            const updatedDecision = await assertProjectRecordActionAllowed(trx, tenant, user, project, 'update');
+            const responseFields = [...new Set([
+                ...fields,
+                ...(candidateDecision?.redactedFields ?? []),
+                ...updatedDecision.redactedFields,
+            ])];
             const projected = projectReadProjection(project, responseFields);
-            if (!updatedRead.allowed || !updatedWrite.allowed || !projected) {
+            if (!projected) {
                 throw new Error('Permission denied: Cannot update project');
             }
             if (statusChanges !== undefined) {
@@ -3119,36 +3227,56 @@ export const updateProject = withAuth(async (
     }
 });
 
+const PROJECT_DELETION_CHANGED = 'Project dependencies changed while resolving deletion. Please try again.';
+
 export const deleteProject = withAuth(async (
     user,
     { tenant },
-    projectId: string
+    requestedProjectId: string
 ): Promise<(DeletionValidationResult & { success: boolean; deleted?: boolean }) | ActionPermissionError> => {
+    // IDs are compared and sorted against stored values, which are lowercase.
+    const projectId = requestedProjectId.toLowerCase();
     try {
         const { knex } = await createTenantKnex();
 
         const denied = await checkPermission(user, 'project', 'delete', knex);
         if (denied) return denied;
 
-        // Hide dependency details for projects the caller cannot read/delete.
-        // Keep the callback check too so validation and deletion stay guarded inside the wrapper's transaction.
-        await assertProjectMutationAllowed(knex, tenant, user as IUserWithRoles, projectId, 'delete');
+        const authorizeDeletion = async (conn: Knex | Knex.Transaction) => {
+            try {
+                await assertProjectActionAllowed(conn, tenant, user as IUserWithRoles, projectId, 'delete');
+            } catch (error) {
+                if (!isProjectAccessDenial(error)) throw error;
+                throw new Error('Project not found');
+            }
+        };
+        // Unlocked, so a denied caller locks nothing.
+        await authorizeDeletion(knex);
+
+        // Every project the deletion writes to, locked in one sorted pass before the first locking check.
+        let lockedProjectIds = new Set<string>();
+        const assertProjectsLocked = (ids: readonly string[]) => {
+            if (sortedIds(ids).some((id) => !lockedProjectIds.has(id))) {
+                throw new Error(PROJECT_DELETION_CHANGED);
+            }
+        };
+        const lockAndAuthorizeDeletion = async (trx: Knex.Transaction) => {
+            const { projectIds } = await resolveProjectDeletionScope(trx, tenant, projectId);
+            await lockProjects(trx, tenant, projectIds);
+            lockedProjectIds = new Set(sortedIds(projectIds));
+            await authorizeDeletion(trx);
+            assertProjectsLocked((await resolveProjectDeletionScope(trx, tenant, projectId)).projectIds);
+        };
 
         // withTransaction owns the commit, so each deleted task is announced after it and before the project.
         const result = await withTransaction(knex, (outer) => deleteEntityWithValidation('project', projectId, outer, tenant, async (trx, tenantId) => {
-            const phaseIds = await tenantScopedTable(trx as Knex.Transaction, 'project_phases', tenantId)
-                .where({ project_id: projectId })
-                .pluck('phase_id') as string[];
-            const taskIds = phaseIds.length > 0
-                ? await tenantScopedTable(trx as Knex.Transaction, 'project_tasks', tenantId)
-                    .whereIn('phase_id', phaseIds)
-                    .pluck('task_id') as string[]
-                : [];
-            const externalDependencyProjectIds = await resolveExternalDependencyProjectIds(
+            await authorizeDeletion(trx);
+            const { phaseIds, taskIds, externalDependencyProjectIds } = await resolveProjectDeletionScope(
                 trx as Knex.Transaction,
                 tenantId,
-                taskIds,
+                projectId,
             );
+            assertProjectsLocked(externalDependencyProjectIds);
             await assertProjectDeletionAllowed(
                 trx as Knex.Transaction,
                 tenantId,
@@ -3190,7 +3318,7 @@ export const deleteProject = withAuth(async (
                 .delete();
 
             await ProjectModel.delete(trx, tenantId, projectId, { userId: user.user_id });
-        }));
+        }, lockAndAuthorizeDeletion));
 
         const response = {
             ...result,
@@ -3449,18 +3577,20 @@ export const getProjectDetails = withAuth(async (user, { tenant }, projectId: st
                 getAllUsersBasic().then((users) => users.map(user => ({ ...projectUserForPicker(user), roles: [] })))
             ]);
 
+            const visibleChecklists = checklistItemsMap
+                ? projectChecklistItemsByTask(Object.values(checklistItemsMap).flat(), projectRedactions)
+                : {};
             const tasks = projectFamilyRows('task', rawTasks, projectRedactions).map(task => ({
                 ...task,
-                ...(showChecklist && { checklist_items: projectChildRows(checklistItemsMap?.[task.task_id] ?? [],
-                    'task_checklist_items', ['checklist_item_id', 'task_id'], projectRedactions) }),
-                ...(showResources && { resources: projectChildRows(taskResourcesMap?.[task.task_id] ?? [],
-                    'task_resources', ['assignment_id', 'task_id'], projectRedactions) }),
+                ...(showChecklist && { checklist_items: visibleChecklists[task.task_id] || [] }),
+                ...(showResources && {
+                    resources: projectTaskRelationRows(taskResourcesMap?.[task.task_id] || [], projectRedactions, 'task_resources'),
+                }),
             }));
             const visibleTaskIds = new Set(tasks.map(task => task.task_id));
-            const ticketLinks = projectChildRows(
-                Object.values(ticketLinksMap).flat().filter(link => link.task_id && visibleTaskIds.has(link.task_id)),
-                'project_ticket_links', ['link_id', 'task_id', 'ticket_id'], projectRedactions,
-            );
+            const ticketLinks = Object.values(ticketLinksMap)
+                .flat()
+                .filter(link => link.task_id && visibleTaskIds.has(link.task_id));
             const allowedTicketIds = await filterAuthorizedTicketIds(
                 trx, tenant, user as IUserWithRoles, ticketLinks.map(link => link.ticket_id)
             );
@@ -3469,7 +3599,11 @@ export const getProjectDetails = withAuth(async (user, { tenant }, projectId: st
                 ...detail,
                 phases: projectFamilyRows('phase', phases, projectRedactions),
                 tasks,
-                ticketLinks: ticketLinks.map(link => applyTicketLinkRestriction(link, allowedTicketIds)),
+                ticketLinks: projectTaskRelationRows(
+                    ticketLinks.map(link => applyTicketLinkRestriction(link, allowedTicketIds)),
+                    projectRedactions,
+                    'project_ticket_links',
+                ),
                 statuses,
                 users,
                 clients: await loadProjectDetailClient(trx, tenant, user, detail.project),
@@ -3493,44 +3627,58 @@ export const updateProjectStructure = withAuth(async (user, { tenant }, projectI
 
         await withTransaction(knex, async (trx: Knex.Transaction) => {
             const updateDecision = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
-            const updatedAt = new Date();
-            const persistenceUpdates = {
-                phases: updates.phases.map((phase) => ({ ...phase, updated_at: updatedAt })),
-                tasks: updates.tasks.map((task) => ({ ...task, updated_at: updatedAt })),
-            };
-            for (const phase of persistenceUpdates.phases) {
+            const persistenceUpdates: { phases: Partial<IProjectPhase>[]; tasks: Partial<IProjectTask>[] } = { phases: [], tasks: [] };
+            // Resolve task parents only after locking the project. Lock all
+            // addressed phases before any task, regardless of payload order.
+            const taskRefs = await tenantScopedTable(trx, 'project_tasks as pt', tenant)
+                .join('project_phases as ph', function () {
+                    this.on('ph.phase_id', '=', 'pt.phase_id').andOn('ph.tenant', '=', 'pt.tenant');
+                })
+                .where('ph.project_id', projectId)
+                .whereIn('pt.task_id', updates.tasks.flatMap(task => task.task_id ? [task.task_id] : []))
+                .select<{ task_id: string; phase_id: string }[]>('pt.task_id', 'pt.phase_id');
+            const taskPhaseIds = new Map(taskRefs.map(task => [task.task_id, task.phase_id]));
+            const phaseIds = new Set([
+                ...updates.phases.flatMap(phase => phase.phase_id ? [phase.phase_id.toLowerCase()] : []),
+                ...taskPhaseIds.values(),
+            ]);
+            const lockedPhaseIds = new Set(await tenantScopedTable(trx, 'project_phases', tenant)
+                .where({ project_id: projectId })
+                .whereIn('phase_id', [...phaseIds])
+                .orderBy('phase_id')
+                .forUpdate()
+                .pluck<string[]>('phase_id'));
+            if (lockedPhaseIds.size !== phaseIds.size) throw new Error('Project phase not found');
+
+            const lockedTaskIds = new Set<string>();
+            for (const [taskId, phaseId] of [...taskPhaseIds].sort(([a], [b]) => a.localeCompare(b))) {
+                const task = await tenantScopedTable(trx, 'project_tasks', tenant)
+                    .where({ task_id: taskId, phase_id: phaseId }).forUpdate().first('task_id');
+                if (task) lockedTaskIds.add(taskId);
+            }
+            for (const phase of updates.phases) {
                 if (!phase.phase_id) throw new Error('Phase ID is required for update');
-                if ('tenant' in phase || 'project_id' in phase) {
+                if ('tenant' in phase || ('project_id' in phase && phase.project_id !== projectId)) {
                     throw new Error('Permission denied: Cannot change project phase ownership');
                 }
-                const existing = await tenantScopedTable(trx, 'project_phases', tenant)
-                    .where({ phase_id: phase.phase_id, project_id: projectId })
-                    .first<{ phase_id: string }>('phase_id');
-                if (!existing) throw new Error('Project phase not found');
-                assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_phases', Object.keys(phase).filter((field) => field !== 'wbs_code'));
+                const patch = projectPhasePatch(phase);
+                assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_phases', [...Object.keys(patch), 'updated_at']);
+                persistenceUpdates.phases.push({ ...patch, phase_id: phase.phase_id });
             }
-            for (const task of persistenceUpdates.tasks) {
+            for (const task of updates.tasks) {
                 if (!task.task_id) throw new Error('Task ID is required for update');
                 if ('tenant' in task) {
                     throw new Error('Permission denied: Cannot change project task identity');
                 }
-                const existing = await tenantScopedTable(trx, 'project_tasks as pt', tenant)
-                    .join('project_phases as ph', function () {
-                        this.on('ph.phase_id', '=', 'pt.phase_id').andOn('ph.tenant', '=', 'pt.tenant');
-                    })
-                    .where({ 'pt.task_id': task.task_id, 'ph.project_id': projectId })
-                    .first<{ task_id: string }>('pt.task_id');
-                if (!existing) throw new Error('Project task not found');
-                if ('phase_id' in task) {
-                    if (typeof task.phase_id !== 'string' || task.phase_id.length === 0) {
-                        throw new Error('Permission denied: Cannot change project task ownership');
-                    }
-                    const targetPhase = await tenantScopedTable(trx, 'project_phases', tenant)
-                        .where({ phase_id: task.phase_id, project_id: projectId })
-                        .first<{ phase_id: string }>('phase_id');
-                    if (!targetPhase) throw new Error('Project phase not found');
+                const taskId = task.task_id.toLowerCase();
+                if (!lockedTaskIds.has(taskId)) throw new Error('Project task not found');
+                if (task.phase_id !== undefined && (typeof task.phase_id !== 'string' ||
+                    task.phase_id.toLowerCase() !== taskPhaseIds.get(taskId))) {
+                    throw new Error('Permission denied: Cannot change project task ownership');
                 }
-                assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_tasks', Object.keys(task).filter((field) => field !== 'wbs_code'));
+                const patch = updateTaskSchema.omit({ phase_id: true, checklist_items: true }).parse(task);
+                assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_tasks', [...Object.keys(patch), 'updated_at']);
+                persistenceUpdates.tasks.push({ ...patch, order_key: patch.order_key ?? undefined, task_id: task.task_id });
             }
             await ProjectModel.updateStructure(trx, tenant, projectId, persistenceUpdates, { userId: user.user_id });
         });
@@ -3701,9 +3849,13 @@ export const updateProjectStatus = withAuth(async (
             if ('tenant' in statusData || 'status_id' in statusData || 'tenant' in mappingData || 'project_id' in mappingData) {
                 throw new Error('Permission denied: Cannot change project status ownership');
             }
-            const decisions = await Promise.all(affectedProjectIds.map((affectedProjectId =>
-                assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, affectedProjectId, 'update')
-            )));
+            // Each check locks its project, so take them one at a time in sorted order.
+            const decisions: Awaited<ReturnType<typeof assertProjectMutationAllowed>>[] = [];
+            for (const affectedProjectId of sortedIds(affectedProjectIds)) {
+                decisions.push(await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, affectedProjectId, 'update'));
+            }
+            await lockStatus(trx, tenant, statusId);
+            assertStatusProjectsLocked(await resolveProjectIdsForStatus(trx, tenant, statusId), affectedProjectIds);
             for (const decision of decisions) {
                 const projectFields = [
                     ...(Object.keys(statusData).includes('name') ? ['status_name'] : []),
@@ -3717,7 +3869,10 @@ export const updateProjectStatus = withAuth(async (
             }
 
             const status = await ProjectModel.updateProjectStatus(trx, tenant, statusId, statusData, mappingData);
-            return projectChildRows([status], 'statuses', ['status_id'], decisions.flatMap(decision => decision.redactedFields))[0];
+            // Only the answer is narrowed: any affected project's hidden status fields are omitted.
+            return Object.fromEntries(Object.entries(status).filter(([field]) => !decisions.some(
+                ({ redactedFields }) => isProjectChildFieldRedacted(redactedFields, 'statuses', field),
+            ))) as IStatus;
         });
 
         // If the status is closed, publish project closed event
@@ -3762,6 +3917,14 @@ export const deleteProjectStatus = withAuth(async (user, { tenant }, projectId: 
                 { resource: 'statuses' },
                 { resource: 'project_status_mappings' },
             ];
+            // One sorted pass over every affected project before the first check, then the status row.
+            const lockedProjectIds = await resolveStatusDeletionProjectIds(trx, tenant, statusId, projectId);
+            await lockProjects(trx, tenant, lockedProjectIds);
+            await lockStatus(trx, tenant, statusId);
+            assertStatusProjectsLocked(
+                await resolveStatusDeletionProjectIds(trx, tenant, statusId, projectId),
+                lockedProjectIds,
+            );
             for (const affectedProjectId of projectIds) {
                 await assertProjectDeletionAllowed(
                     trx,

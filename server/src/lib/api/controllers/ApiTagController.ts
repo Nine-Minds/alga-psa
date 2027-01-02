@@ -573,22 +573,11 @@ export class ApiTagController extends ApiBaseController {
             throw error;
           }
 
-          const results: { entity_id: string; entity_type: string; tags_created: number }[] = [];
-          
-          for (const entity of validatedData.entities) {
-            const tags = await this.tagService.tagEntity(
-              entity.entity_id,
-              entity.entity_type,
-              validatedData.tags,
-              {},
-              apiRequest.context!
-            );
-            results.push({
-              entity_id: entity.entity_id,
-              entity_type: entity.entity_type,
-              tags_created: tags.length
-            });
-          }
+          const results = await this.tagService.bulkTagEntities(
+            validatedData.entities,
+            validatedData.tags,
+            apiRequest.context!
+          );
           
           return createSuccessResponse({
             results,

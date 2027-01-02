@@ -51,7 +51,10 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_user: unknown, _resource: string, action: string) => !(state.coarseUpdateDenied && action === 'update') }));
 vi.mock('@alga-psa/db', () => {
   const makeTable = (name: string) => {
+      let requestedIds: string[] | undefined;
+      let selectingTaskOwners = false;
       const builder: any = {
+        forUpdate: () => builder,
         where: (conditions: Record<string, string> | string | ((this: any) => void)) => {
           if (typeof conditions === 'function') conditions.call(builder);
           if (typeof conditions === 'object' && conditions['pt.task_id'] === 'foreign-task') state.foreignTask = true;
@@ -62,7 +65,10 @@ vi.mock('@alga-psa/db', () => {
           return builder;
         },
         whereNull: () => builder,
-        whereIn: () => builder,
+        whereIn: (column: string, ids: string[]) => {
+          if (column === 'pt.task_id' || column === 'phase_id') requestedIds = ids;
+          return builder;
+        },
         orWhereIn: () => builder,
         orderBy: () => builder,
         join: (_table: string, callback: (this: any) => void) => {
@@ -70,13 +76,18 @@ vi.mock('@alga-psa/db', () => {
           return builder;
         },
         first: async () => state.foreignTask ? undefined : name.includes('project_phases') ? { project_id: 'p1' } : { phase_id: 'ph1' },
-        select: () => builder,
+        select: (...columns: string[]) => {
+          selectingTaskOwners = columns.includes('pt.phase_id');
+          return builder;
+        },
         columnInfo: async () => Object.fromEntries((state.schemaColumns[name] ?? ['id']).map((column) => [column, { type: 'text' }])),
         then: (resolve: (rows: unknown[]) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(
           state.databaseRows[name]
             ?? (name.includes('project_status_mappings') ? state.statusProjects.map((project_id) => ({ project_id }))
             : name.includes('project_task_dependencies') ? state.dependencyRows
-              : name.includes('project_tasks as pt') ? state.dependencyProjectIds.map((project_id) => ({ project_id }))
+              : name === 'project_tasks as pt' && selectingTaskOwners && requestedIds
+                ? requestedIds.filter(id => id !== 'foreign-task').map(task_id => ({ task_id, phase_id: 'ph1' }))
+                : name.includes('project_tasks as pt') ? state.dependencyProjectIds.map((project_id) => ({ project_id }))
                 : [])
         ).then(resolve, reject),
         update: () => { state.writes.push(name.includes('project_billing_schedule_entries') ? 'billing' : 'phase-lifecycle'); return builder; },
@@ -84,7 +95,7 @@ vi.mock('@alga-psa/db', () => {
         del: () => { state.writes.push(`delete:${name}`); return Promise.resolve(1); },
         pluck: async (column: string) => name === 'project_tasks' && column === 'task_id'
           ? state.deletingTaskIds
-          : name === 'project_phases' && column === 'phase_id' ? state.deletingPhaseIds : [],
+          : name === 'project_phases' && column === 'phase_id' ? requestedIds ?? state.deletingPhaseIds : [],
         returning: async () => [{ phase_id: 'ph1', project_id: 'p1', completed_at: '2026-12-04T00:00:00.000Z' }],
       };
       return builder;
@@ -124,8 +135,9 @@ vi.mock('../models/project', () => ({ default: {
   delete: async () => { state.writes.push('delete-project-model'); state.deleted.project = true; },
   deleteProjectStatus: async () => { state.writes.push('delete-status-model'); state.deleted.status = true; },
 } }));
-vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) =>
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/projectReadAuthorization')>(),
+  createProjectActionDecider: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) =>
     action === 'read' ? state.readDecisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] } : state.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] },
 }));
 vi.mock('@alga-psa/core/server', () => ({
@@ -134,6 +146,7 @@ vi.mock('@alga-psa/core/server', () => ({
       const builder: any = {
         columnInfo: async () => Object.fromEntries((state.schemaColumns[name] ?? ['id']).map((column) => [column, { type: 'text' }])),
         where: () => builder,
+        forUpdate: () => builder,
         whereIn: () => builder,
         select: () => builder,
         then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve(state.databaseRows[name] ?? []).then(resolve),
@@ -281,11 +294,11 @@ describe('project child mutation authorization', () => {
     expect(state.persisted.phase).toBe('initial phase');
   });
 
-  it('allows a phase move and rename when both parent decisions allow the complete write', async () => {
+  it('refuses phase reparenting through the ordinary phase patch even with access to both parents', async () => {
     state.decisions.set('p2', { allowed: true, redactedFields: [] });
     await updatePhase('ph1', { project_id: 'p2', phase_name: 'destination rename' });
-    expect(state.writes).toEqual(['phase']);
-    expect(state.persisted.phase).toBe('destination rename');
+    expect(state.writes).toEqual([]);
+    expect(state.persisted.phase).toBe('initial phase');
   });
 
   it.each([
@@ -294,7 +307,7 @@ describe('project child mutation authorization', () => {
   ] as const)('%s rejects protected phase and billing writes before persistence', async (_name, mutate, field) => {
     state.decisions.set('p1', { allowed: true, redactedFields: [field] });
 
-    await expect(mutate()).rejects.toThrow(/redacted project field/);
+    await expect(mutate()).resolves.toMatchObject({ permissionError: expect.stringMatching(/redacted project field/) });
 
     expect(state.writes).toEqual([]);
   });
@@ -302,7 +315,7 @@ describe('project child mutation authorization', () => {
   it.each([markPhaseComplete, reopenPhase])('%s rejects denied update access after clean read without phase or billing writes', async (mutate) => {
     state.decisions.set('p1', denied);
 
-    await expect(mutate('ph1' as never)).rejects.toThrow(/Cannot update project/);
+    await expect(mutate('ph1' as never)).resolves.toMatchObject({ permissionError: expect.stringMatching(/Cannot update project/) });
 
     expect(state.writes).toEqual([]);
   });

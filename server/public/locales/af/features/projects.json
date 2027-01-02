@@ -421,6 +421,7 @@
     "deleting": "Skrap tans...",
     "deletedSuccess": "Taak suksesvol geskrap",
     "movedSuccess": "Taak suksesvol geskuif",
+    "movedWithoutOtherChanges": "Die taak is geskuif, maar u ander veranderinge is nie gestoor nie.",
     "duplicatedSuccess": "Taak “{{taskName}}” suksesvol gedupliseer!",
     "willBeSetOnCreate": "Word ingestel wanneer u die taak skep",
     "unknownPhase": "Onbekende fase",

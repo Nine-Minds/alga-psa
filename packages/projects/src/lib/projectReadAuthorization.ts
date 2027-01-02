@@ -12,16 +12,20 @@
 
 import type { Knex } from 'knex';
 import type { IProject, IUserWithRoles } from '@alga-psa/types';
+import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import {
   createProjectActionDecider,
+  projectUpdateAuthorizationCandidate,
+  resolveProjectCandidateRedactions,
   toProjectAuthorizationRecord,
   type ProjectAuthorizationAction,
   type ProjectAuthorizationFields,
   type ProjectReadDecision,
 } from '@alga-psa/authorization/projectReadAuthorization';
 import ProjectModel from '../models/project';
+import { assertProjectFieldsWritable } from './projectReadProjection';
 import { projectReadProjection } from './projectListProjection';
 
 // Keep the project package's existing name while delegating client decisions
@@ -95,6 +99,57 @@ async function createProjectMutationDecisionAuthorizer(
   };
 }
 
+/** Authorizes one record as it will be persisted, preserving both read and write redactions. */
+export async function assertProjectRecordActionAllowed(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  project: ProjectAuthorizationFields,
+  action: ProjectAuthorizationAction,
+  apiKeyId?: string | null,
+): Promise<ProjectReadDecision> {
+  const read = await (await createProjectReadAuthorizer(conn, tenant, user, 'read', apiKeyId))(project);
+  if (!read.allowed || !projectReadableRecord('project', project, read.redactedFields ?? [])) {
+    throw new Error('Permission denied: Cannot read project');
+  }
+  if (action === 'read') return { ...read, redactedFields: read.redactedFields ?? [] };
+
+  const write = await (await createProjectReadAuthorizer(conn, tenant, user, action, apiKeyId))(project);
+  const redactedFields = [...new Set([...(read.redactedFields ?? []), ...(write.redactedFields ?? [])])];
+  if (!write.allowed || !projectReadableRecord('project', project, redactedFields)) {
+    throw new Error(`Permission denied: Cannot ${action} project`);
+  }
+  return { ...read, redactedFields };
+}
+
+/** Loads the tenant-scoped project and enforces the requested record action. */
+export async function assertProjectActionAllowed(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  projectId: string,
+  action: ProjectAuthorizationAction,
+  apiKeyId?: string | null,
+  lockForUpdate = action !== 'read' && conn.isTransaction === true,
+): Promise<ProjectReadDecision & { project: IProject }> {
+  const project = await ProjectModel.getById(conn, tenant, projectId, lockForUpdate);
+  if (!project) throw new Error('Project not found');
+  return { project, ...await assertProjectRecordActionAllowed(conn, tenant, user, project, action, apiKeyId) };
+}
+
+/**
+ * What a mutation's response may show of the written row. This gates nothing:
+ * the write must already have passed assertProjectMutationAllowed.
+ */
+export async function decideProjectResponseProjection(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  project: ProjectAuthorizationFields,
+): Promise<ProjectReadDecision> {
+  return (await createProjectReadAuthorizer(conn, tenant, user))(project);
+}
+
 /** Load and project a tenant-scoped record with the decision for this read. */
 export async function readProjectRecord(
   conn: Knex | Knex.Transaction,
@@ -122,53 +177,80 @@ export async function assertProjectReadAllowed(
   projectId: string,
   apiKeyId?: string | null,
 ): Promise<IProject> {
-  const project = await ProjectModel.getById(conn, tenant, projectId);
-  if (!project) throw new Error('Project not found');
-  const authorize = await createProjectReadAuthorizer(conn, tenant, user, 'read', apiKeyId);
-  if (!(await authorize(project)).allowed) throw new Error('Permission denied: Cannot read project');
-  return project;
+  return (await assertProjectActionAllowed(conn, tenant, user, projectId, 'read', apiKeyId)).project;
 }
 
-/**
- * Loads a project and requires both its read scope and the requested mutation scope.
- * Keeping both decisions preserves existing record-level read restrictions.
- */
 export async function assertProjectMutationAllowed(
   conn: Knex | Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
   projectId: string,
   action: 'update' | 'delete',
-  lockForUpdate = false,
+  lockForUpdate = conn.isTransaction === true,
 ): Promise<IProject> {
-  const project = await ProjectModel.getById(conn, tenant, projectId, lockForUpdate);
-  if (!project) {
-    throw new Error('Project not found');
-  }
-
-  const authorizeRead = await createProjectReadAuthorizer(conn, tenant, user, 'read');
-  if (!(await authorizeRead(project)).allowed) {
-    throw new Error('Permission denied: Cannot read project');
-  }
-  const authorizeMutation = await createProjectReadAuthorizer(conn, tenant, user, action);
-  if (!(await authorizeMutation(project)).allowed) {
-    throw new Error(`Permission denied: Cannot ${action} project`);
-  }
-
-  return project;
+  return (await assertProjectActionAllowed(conn, tenant, user, projectId, action, undefined, lockForUpdate)).project;
 }
 
-/** The create gate for MSP project creation: candidate fields are judged by the read rules. */
+/** Creation applies the kernel's candidate rules. Updates also require effective read and update on the merged row. */
+export async function assertProjectCandidateAllowed(
+  trx: Knex.Transaction,
+  tenant: string,
+  input:
+    | { action: 'create'; user: SubjectUserInput; candidate: ProjectAuthorizationFields }
+    | { action: 'update'; user: IUserWithRoles; project: ProjectAuthorizationFields; patch: ProjectAuthorizationFields },
+): Promise<ProjectReadDecision | undefined> {
+  if (input.action === 'create') {
+    await assertRecordCreateAllowed(trx, {
+      tenant,
+      user: input.user,
+      resourceType: 'project',
+      record: toProjectAuthorizationRecord({ ...input.candidate, project_id: null }),
+    }, 'project');
+    return;
+  }
+
+  const candidate = projectUpdateAuthorizationCandidate(input.project, input.patch);
+  if (!candidate) return;
+  try {
+    return await assertProjectRecordActionAllowed(trx, tenant, input.user, candidate, 'update');
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Permission denied: Cannot read project') {
+      throw new Error('Permission denied: Cannot update project scope');
+    }
+    throw error;
+  }
+}
+
 export async function assertProjectCreateAllowed(
   trx: Knex.Transaction,
   tenant: string,
   user: SubjectUserInput,
   candidate: ProjectAuthorizationFields,
 ): Promise<void> {
-  await assertRecordCreateAllowed(trx, {
-    tenant,
-    user,
-    resourceType: 'project',
-    record: toProjectAuthorizationRecord({ ...candidate, project_id: null }),
-  }, 'project');
+  await assertProjectCandidateAllowed(trx, tenant, { action: 'create', user, candidate });
+}
+
+/**
+ * Refuses creating a project with a field the caller's rules would hide from them on it. `submittedFields` names
+ * only what the caller chose: server-generated and defaulted values are not theirs. This does not decide who may
+ * create; call it after assertProjectCreateAllowed and before anything is written.
+ */
+export async function assertProjectCreateFieldsAllowed(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: SubjectUserInput,
+  candidate: ProjectAuthorizationFields,
+  submittedFields: readonly string[],
+  apiKeyId?: string | null,
+): Promise<void> {
+  const redactedFields = await resolveProjectCandidateRedactions(trx, tenant, user, {
+    client_id: candidate.client_id,
+    assigned_to: candidate.assigned_to,
+  }, apiKeyId);
+  try {
+    assertProjectFieldsWritable(redactedFields, submittedFields);
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.startsWith('Permission denied')) throw error;
+    throw new Error('Permission denied: Cannot create a project with fields that are hidden from you');
+  }
 }

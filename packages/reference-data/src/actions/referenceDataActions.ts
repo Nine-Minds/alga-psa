@@ -7,6 +7,7 @@ import { IStandardStatus, IStatus } from '@alga-psa/types';
 import { IStandardServiceType } from '@alga-psa/types';
 import { IInteractionType } from '@alga-psa/types';
 import { withAuth, hasPermission } from '@alga-psa/auth';
+import { statusDeletionPermissions } from '@alga-psa/auth/rbac';
 import { retainStandardCategoryIdentities } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { requireBoardCreator } from '../lib/boardCreator';
 import { BOARD_PERMISSION_DENIED, evaluateBoardMutationPolicy } from '@alga-psa/auth/boardPolicy';
@@ -15,6 +16,8 @@ import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 
 export type ReferenceDataType = 'priorities' | 'statuses' | 'service_types' | 'task_types' | 'interaction_types' | 'service_categories' | 'categories' | 'boards';
+
+const STATUS_DELETE_DENIED = 'Permission denied: Cannot delete status';
 
 interface ReferenceDataConfig {
   sourceTable: string;
@@ -779,7 +782,16 @@ export const deleteReferenceDataItem = withAuth(async (
         if (deletedCount === 0) {
           throw new Error('Item not found or access denied');
         }
-      });
+      }, dataType === 'statuses' ? async trx => {
+        const status = await tenantDb(trx, tenant).table<IStatus>('statuses')
+          .where({ status_id: itemId }).forUpdate().first('status_type', 'item_type', 'board_id');
+        if (!status) throw new Error('Item not found or access denied');
+        const permissions = statusDeletionPermissions(status, _user);
+        if (!permissions) throw new Error(STATUS_DELETE_DENIED);
+        for (const { resource, action } of permissions) {
+          if (!await hasPermission(_user, resource, action, trx)) throw new Error(STATUS_DELETE_DENIED);
+        }
+      } : undefined);
 
       if (result.deleted === true) {
         if (dataType === 'categories') {
@@ -845,11 +857,12 @@ export const deleteReferenceDataItem = withAuth(async (
     };
   } catch (error) {
     console.error('Error deleting reference data item:', error);
-    const message = referenceDataDeleteErrorMessage(error);
+    const denied = error instanceof Error && error.message === STATUS_DELETE_DENIED;
+    const message = denied ? STATUS_DELETE_DENIED : referenceDataDeleteErrorMessage(error);
     return {
       success: false,
       canDelete: false,
-      code: 'VALIDATION_FAILED',
+      code: denied ? 'PERMISSION_DENIED' : 'VALIDATION_FAILED',
       message,
       dependencies: [],
       alternatives: [],

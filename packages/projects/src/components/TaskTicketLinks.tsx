@@ -445,7 +445,8 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
         // Find the selected ticket in available tickets
         const selectedTicketDetails = availableTickets.find(t => t.ticket_id === selectedTicketId);
         
-        if (selectedTicketDetails) {
+        // No link_id means this user's rules hide the link, so there is no row to show.
+        if (selectedTicketDetails && result.link_id) {
           // Create a new link object instead of fetching all links again
           const newLink: IProjectTicketLinkWithDetails = {
             // Keep the persisted id so the billing toggle on this row reaches
@@ -466,6 +467,8 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
           const updatedLinks = [...taskTicketLinks || [], newLink];
           setTaskTicketLinks(updatedLinks);
           onLinksChange?.(updatedLinks);
+        }
+        if (selectedTicketDetails) {
           toast.success(linkT('linkedSuccess', 'Ticket linked successfully'));
         }
       } else {
@@ -606,9 +609,11 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
           is_closed: false
         };
 
-        const updatedLinks = [...(taskTicketLinks || []), newLink];
-        setTaskTicketLinks(updatedLinks);
-        onLinksChange?.(updatedLinks);
+        if (result.link_id) {
+          const updatedLinks = [...(taskTicketLinks || []), newLink];
+          setTaskTicketLinks(updatedLinks);
+          onLinksChange?.(updatedLinks);
+        }
       } else if (shouldLinkNewTicket) {
         // For new tasks, add to temporary list
         const link = addTempTicketLink(ticket);

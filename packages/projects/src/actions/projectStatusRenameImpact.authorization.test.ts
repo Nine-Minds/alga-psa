@@ -31,8 +31,9 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: null }),
 } }));
-vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async () => async (project: { project_id?: string }) =>
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/projectReadAuthorization')>(),
+  createProjectActionDecider: async () => async (project: { project_id?: string }) =>
     state.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] },
 }));
 

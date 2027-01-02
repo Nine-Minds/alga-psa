@@ -6,9 +6,9 @@ import {
   isResolverGovernedUser,
 } from '@alga-psa/authorization/recordCreateAuthorization';
 import type { IUser, IUserWithRoles } from '@alga-psa/types';
-import ProjectModel from '../models/project';
-import { createProjectReadAuthorizer } from './projectReadAuthorization';
-import { assertProjectChildFieldsWritable, isWholeProjectRedacted } from './projectReadProjection';
+import { assertProjectActionAllowed } from './projectReadAuthorization';
+import { lockTaskInPhase, lockTaskPhases } from './projectLocks';
+import { assertProjectChildFieldsWritable } from './projectReadProjection';
 
 /**
  * Task writes for a subject a built-in rule resolver governs (a co-managed seat technician working a shared project).
@@ -19,7 +19,7 @@ import { assertProjectChildFieldsWritable, isWholeProjectRedacted } from './proj
  * The coarse permission for a task write. Today's check is `project:update`, and it still decides for everyone who
  * holds it. A seat technician does not hold it (it would open the project's own edit actions); they hold
  * `project_task:update`, which counts here only while the kernel governs them, and the record-level decision
- * (`assertTaskWriteAllowedOnProject`) still has to allow the write.
+ * (`assertProjectActionAllowed`) still has to allow the write.
  */
 // LEVERAGE: friction task-write-permission-is-project-update — every task write checks `project:update` (the permission to edit the
 // project itself) while the catalog has `project_task:update` for exactly this; a seat technician holds only the latter, so the check
@@ -33,30 +33,6 @@ export async function assertTaskWritePermission(
   if (await hasPermission(user, 'project', 'update', trx)) return;
   if (await hasPermission(user, 'project_task', 'update', trx) && await isResolverGovernedUser(trx, { tenant, user })) return;
   throw new Error('Permission denied: Cannot update project');
-}
-
-/**
- * The record-level WRITE decision on the task's project for a governed subject: the kernel's mutation path, which
- * evaluates the project's `update` rules (own client, shared with the arrangement) and the seat write admission gate
- * (a lapsed seat writes nothing). The task's project is the resource a task write is a write on. Ordinary users
- * keep the read decision their task actions have always made.
- */
-// LEVERAGE: friction task-has-no-kernel-resource — the kernel has `project` and no task/phase resource, so task authority is the parent
-// project's decision, resolved by hand in `resolveProjectIdForTask/Phase` here, in the task comment boundary and in time entries
-// (`ClientPath.parent`). One resource-parent registry for task actions (not only polymorphic time/tag/document rows) would replace all three.
-export async function assertTaskWriteAllowedOnProject(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: IUserWithRoles,
-  projectId: string,
-  /** The project read decision the caller already made (`assertProjectReadAllowedById`); decides `governed` for free. */
-  read: { governed: boolean },
-): Promise<boolean> {
-  if (!read.governed) return false;
-  const project = await ProjectModel.getById(trx, tenant, projectId);
-  const authorize = await createProjectReadAuthorizer(trx, tenant, user, 'update');
-  if (!project || !(await authorize(project)).allowed) throw new Error('Permission denied: Cannot read project');
-  return true;
 }
 
 /**
@@ -128,15 +104,12 @@ export async function assertTaskEditAllowed(
     .where('project_tasks.task_id', taskId)
     .first('project_tasks.*', 'project_phases.project_id') as (Record<string, unknown> & { project_id: string }) | undefined;
   if (!task) throw new Error('Task not found');
-  const project = await ProjectModel.getById(trx, tenant, task.project_id);
-  if (!project) throw new Error('Project not found');
-
-  const read = await (await createProjectReadAuthorizer(trx, tenant, user))(project);
-  if (!read.allowed) throw new Error('Permission denied: Cannot read project');
-  const update = await (await createProjectReadAuthorizer(trx, tenant, user, 'update'))(project);
-  const redactions = [...(read.redactedFields ?? []), ...(update.redactedFields ?? [])];
-  if (!update.allowed || isWholeProjectRedacted(redactions)) throw new Error('Permission denied: Cannot update project');
-  assertProjectChildFieldsWritable(redactions, 'project_tasks', Object.keys(patch));
-  if (read.governed) assertGovernedTaskFieldsWritable(task, patch, redactions);
-  await assertTaskAssigneesInActorProjection(trx, tenant, user, [patch.assigned_to as string | null | undefined], read);
+  const access = await assertProjectActionAllowed(trx, tenant, user, task.project_id, 'update');
+  assertProjectChildFieldsWritable(access.redactedFields, 'project_tasks', Object.keys(patch));
+  // The task can move while the project lock is awaited. The caller writes under the locks taken here.
+  const phaseId = task.phase_id as string;
+  await lockTaskPhases(trx, tenant, [{ phaseId, projectId: task.project_id }]);
+  const locked = await lockTaskInPhase(trx, tenant, taskId, phaseId);
+  if (access.governed) assertGovernedTaskFieldsWritable(locked as unknown as Record<string, unknown>, patch, access.redactedFields);
+  await assertTaskAssigneesInActorProjection(trx, tenant, user, [patch.assigned_to as string | null | undefined], access);
 }

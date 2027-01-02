@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   perms: new Set<string>(),
   allowedProjects: new Set<string>(),
 }));
+const session = vi.hoisted(() => ({ current: null as unknown }));
 const service = vi.hoisted(() => ({
   listTaskCommentsWithDb: vi.fn(async () => [{ note: 'secret', email: 'a@b.c' }]),
   createTaskCommentWithDb: vi.fn(async () => 'new'),
@@ -24,6 +25,9 @@ vi.mock('@alga-psa/db', () => ({
       let ids: string[] = [];
       const q: any = {
         whereIn: (_c: string, v: string[]) => { ids = v; return q; },
+        where: () => q,
+        forUpdate: () => q,
+        first: async () => ({ task_id: 'T1', phase_id: 'PH1', project_id: 'P1' }),
         select: async () => name === 'project_tasks'
           ? [{ task_id: 'T1', project_id: 'P1' }, { task_id: 'T2', project_id: 'P2' }].filter((r) => ids.includes(r.task_id))
           : [{ task_comment_id: 'C2', task_id: 'T2', user_id: 'other' }].filter((r) => ids.includes(r.task_comment_id)),
@@ -35,7 +39,7 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (a: any) => (...args: any[]) => a({ user_id: 'me', user_type: 'internal', tenant: 't1' }, { tenant: 't1' }, ...args),
   getApiKeyUserOverride: () => null,
-  getSession: async () => null,
+  getSession: async () => session.current,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: async (_u: unknown, r: string, a: string) => state.perms.has(`${r}:${a}`),
@@ -64,6 +68,25 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.perms = new Set(['project_task:read', 'project_task:create', 'project_task:update', 'project_task:delete']);
   state.allowedProjects = new Set(['P1']);
+});
+
+const countCoManaged = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/co-managed/coManagedWorkspace', () => ({ isCoManagedWorkspace: async () => true }));
+vi.mock('@alga-psa/co-managed/nativeTaskCommentAccess', () => ({ countCoManagedNativeTaskComments: countCoManaged }));
+
+describe('co-managed comment count faults', () => {
+  it('rethrows a fault instead of reporting a denial', async () => {
+    serves.mockResolvedValueOnce({ served: true });
+    // Reaching the count needs a session that matches the caller.
+    session.current = { session_id: 's1', user: { id: 'me', tenant: 't1' } };
+    const fault = new Error('Connection terminated');
+    countCoManaged.mockRejectedValueOnce(fault);
+    try {
+      await expect(getTaskCommentCountsBatch(['T1'])).rejects.toBe(fault);
+    } finally {
+      session.current = null;
+    }
+  });
 });
 
 describe('task comment actions enforce the shared authorization boundary', () => {

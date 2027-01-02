@@ -945,6 +945,9 @@
       "assignedTo": {
         "label": "Assegnato a"
       },
+      "startDate": {
+        "label": "Data di inizio"
+      },
       "dueDate": {
         "label": "Data di scadenza"
       },

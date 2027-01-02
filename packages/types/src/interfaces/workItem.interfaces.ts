@@ -44,6 +44,9 @@ export interface IExtendedWorkItem extends IWorkItem {
   service_name?: string | null;
   /** Which hierarchy level the effective service came from (task → phase → project). */
   service_source?: ProjectServiceSource;
+  /** Set for someone booked on a task who cannot open its project: only basic details are supplied. */
+  basic_details_only?: boolean;
+  start_date?: Date | string | null;
 
   // Interaction specific fields
   interaction_type?: string;

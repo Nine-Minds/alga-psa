@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import type { IUser } from '@alga-psa/types';
 
 export interface WinOpportunityOptions {
   convert_quote_id?: string;
@@ -7,6 +8,14 @@ export interface WinOpportunityOptions {
   project_name?: string;
   project_status_id?: string;
   project_start_date?: string;
+}
+
+/** Who is winning the deal. Needed only when the win creates a project. */
+export interface OpportunityWinActor {
+  user: IUser;
+  apiKeyId?: string | null;
+  /** The `project:create` grant as the calling surface decides it. */
+  hasProjectCreatePermission: boolean;
 }
 
 interface LinkedAcceptedQuote {
@@ -43,6 +52,10 @@ export interface OpportunityWinConversionDependencies {
       start_date?: string;
     },
     actorUserId: string,
+    authorization?: OpportunityWinActor & {
+      /** What the caller chose, as opposed to what the win filled in. */
+      chosen: { project_name?: string; status_id?: string; start_date?: string };
+    },
   ): Promise<string>;
 }
 
@@ -67,10 +80,18 @@ const defaultDependencies: OpportunityWinConversionDependencies = {
     const billing = await import('@alga-psa/billing/services');
     return billing.convertQuoteToDraftContract(trx, tenant, quoteId, actorUserId);
   },
-  async createProjectFromTemplate(trx, tenant, templateId, projectData, actorUserId) {
+  async createProjectFromTemplate(trx, tenant, templateId, projectData, _actorUserId, authorization) {
+    // Fails closed: a project is never created for a caller nothing can be decided about.
+    if (!authorization) throw new Error('Permission denied: project create required');
     const projects = await import('@alga-psa/projects/services');
-    const user = await tenantDb(trx, tenant).table('users').where({ user_id: actorUserId }).first();
-    return projects.applyProjectTemplate(trx, tenant, templateId, projectData, user);
+    await projects.assertTemplateProjectCreateAllowed(trx, tenant, {
+      user: authorization.user,
+      apiKeyId: authorization.apiKeyId,
+      hasCreatePermission: authorization.hasProjectCreatePermission,
+      candidate: { client_id: projectData.client_id },
+      chosen: authorization.chosen,
+    });
+    return projects.applyProjectTemplate(trx, tenant, templateId, projectData, authorization.user);
   },
 };
 
@@ -81,6 +102,7 @@ export async function prepareOpportunityWinConversions(
   actorUserId: string,
   options: WinOpportunityOptions = {},
   dependencies: OpportunityWinConversionDependencies = defaultDependencies,
+  actor?: OpportunityWinActor,
 ): Promise<{ converted_contract_id?: string; converted_project_id?: string }> {
   const patch: { converted_contract_id?: string; converted_project_id?: string } = {};
 
@@ -107,17 +129,25 @@ export async function prepareOpportunityWinConversions(
     const opportunity = await dependencies.getOpportunityForProject(trx, tenant, opportunityId);
     if (!opportunity) throw new Error('Opportunity not found');
 
+    const projectName = options.project_name?.trim();
+    // A name equal to the title is the default, not a choice.
+    const chosen = {
+      project_name: projectName === opportunity.title.trim() ? undefined : projectName,
+      status_id: options.project_status_id,
+      start_date: options.project_start_date,
+    };
     patch.converted_project_id = await dependencies.createProjectFromTemplate(
       trx,
       tenant,
       options.project_template_id,
       {
-        project_name: options.project_name?.trim() || opportunity.title,
+        project_name: projectName || opportunity.title,
         client_id: opportunity.client_id,
         status_id: options.project_status_id,
         start_date: options.project_start_date,
       },
       actorUserId,
+      ...(actor ? [{ ...actor, chosen }] as const : []),
     );
   }
 

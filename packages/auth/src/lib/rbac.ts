@@ -1,4 +1,4 @@
-import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
+import { isClientUserType, isLicensedUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import type { IUser, IRole, IPermission, IRoleWithPermissions } from '@alga-psa/types';
 import User from '@alga-psa/db/models/user';
 import { createTenantKnex, runWithTenant } from '@alga-psa/db';
@@ -169,4 +169,41 @@ export async function checkMultiplePermissions(
       granted: userPermissions.has(`${check.resource}:${check.action}`)
     }));
   });
+}
+
+/** Status settings use the permission of the surface that administers the type. */
+export function statusMutationPermission(
+  statusType: string | undefined,
+  operation: 'create' | 'update' | 'delete',
+  user: Pick<IUser, 'user_type'>,
+): { resource: string; action: string } | null {
+  if (statusType === 'project' || statusType === 'project_task') {
+    return { resource: 'project', action: 'update' };
+  }
+  if (statusType === 'interaction' && isLicensedUserType(user.user_type)) {
+    return { resource: 'settings', action: operation };
+  }
+  return null;
+}
+
+/** Ticket status deletion through onboarding is a board settings update. */
+export function statusDeletionPermissions(
+  status: { status_type: string; item_type?: string | null; board_id?: string | null },
+  user: Pick<IUser, 'user_type'>,
+): PermissionCheck[] | null {
+  if (status.status_type === 'ticket' && (!status.item_type || status.item_type === 'ticket')) {
+    return status.board_id && isLicensedUserType(user.user_type)
+      ? [{ resource: 'ticket_settings', action: 'update' }]
+      : null;
+  }
+
+  const permissions: PermissionCheck[] = [];
+  for (const type of new Set([status.status_type, status.item_type ?? status.status_type])) {
+    const permission = statusMutationPermission(type, 'delete', user);
+    if (!permission) return null;
+    if (!permissions.some(existing => existing.resource === permission.resource && existing.action === permission.action)) {
+      permissions.push(permission);
+    }
+  }
+  return permissions;
 }

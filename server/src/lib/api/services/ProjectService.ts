@@ -1,4 +1,5 @@
 import { associateCopiedTaskDescriptionImages, TaskDescriptionImageError } from '@shared/lib/taskDescriptionUploadSession';
+import { z } from 'zod';
 import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 /**
@@ -44,15 +45,22 @@ import {
   UpdateProjectTaskData,
   CreateTaskChecklistItemData,
   UpdateTaskChecklistItemData,
-  CreateProjectTicketLinkData,
   ProjectSearchData,
   ProjectExportQuery
 } from '../schemas/project';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
-import { createPredicateGuard, type PredicateGuard } from '../controllers/authorizationKernel';
-import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
+import { apiResourceActionRedactions, authorizedProjectionRedactions, createPredicateGuard, projectApiResourceAction, projectApiResourceRead, reprojectUnderDecision, type AuthorizedProjection, type PredicateGuard } from '../controllers/authorizationKernel';
+import { buildProjectRecordContext } from '../controllers/recordContexts';
+import { PROJECT_PHASE_RECORD_SOURCE, PROJECT_RECORD_SOURCE, PROJECT_TASK_RECORD_SOURCE } from '@alga-psa/authorization/recordProjectionDescriptors';
+import { assertRecordCreateAllowed, isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
+import { projectUpdateAuthorizationCandidate } from '@alga-psa/authorization/projectReadAuthorization';
 import { persistExternalLinksForOwner, queueExternalLinkEvent, type ExternalLinkActor } from '@alga-psa/shared/services/externalLinks/externalLinkLifecycle';
+import { updateProjectSchema } from '../schemas/project';
 import { ProjectModel } from '@alga-psa/projects/models';
+import { assertProjectChecklistWritable, assertProjectChildFieldsWritable, assertProjectFieldsWritable } from '@alga-psa/projects/lib/projectReadProjection';
+import { assertProjectCreateFieldsAllowed } from '@alga-psa/projects/lib/projectReadAuthorization';
+import { resolveProjectDeletionScope } from '@alga-psa/projects/lib/projectDeletionScope';
+import { lockProjects, sortedIds } from '@alga-psa/projects/lib/projectLocks';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { projectKanbanHiddenStatusesKey } from '@alga-psa/projects/lib/kanbanPreferences';
 import { publishEvent, publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
@@ -146,7 +154,120 @@ async function withRestTaskErrors<T>(write: () => Promise<T>): Promise<T> {
   }
 }
 
+/** The fields a write names. Callers whose schema adds defaults or internal values pass what was sent instead. */
+function definedFields(data: object): string[] {
+  return Object.entries(data).filter(([, value]) => value !== undefined).map(([field]) => field);
+}
+
+/**
+ * Refuses a write naming a field that the decisions admitting it hide, matched as the server actions match it.
+ * No decisions means a background caller, which owns its own authorization boundary.
+ */
+function assertSubmittedFieldsWritable(
+  decisions: AuthorizedProjection[],
+  resource: 'projects' | 'project_phases' | 'project_tasks' | 'task_checklist_items',
+  fields: readonly string[],
+): void {
+  const redactedFields = [...new Set(decisions.flatMap(authorizedProjectionRedactions))];
+  asForbidden(() => {
+    if (resource === 'projects') assertProjectFieldsWritable(redactedFields, fields);
+    else assertProjectChildFieldsWritable(redactedFields, resource, fields);
+  });
+}
+
+/** A write guard's refusal as a REST 403. Anything else is a fault and propagates. */
+function asForbidden(guard: () => void): void {
+  try {
+    guard();
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.startsWith('Permission denied')) throw error;
+    throw new ForbiddenError(error.message);
+  }
+}
+
+export interface ProjectMutationResult {
+  project: IProject;
+  decisions: AuthorizedProjection[];
+}
+
+interface ChildMutationResult<T> {
+  record: T;
+  decisions: AuthorizedProjection[];
+}
+
 export class ProjectService extends BaseService<IProject> {
+  /** REST mutations decide on the owning project inside the write transaction. */
+  private async assertProjectActionAllowed(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    project: Record<string, any>,
+    action: 'update' | 'delete',
+  ) {
+    // Background service callers already own their authorization boundary.
+    if (!context.user && !context.apiKeyId) return;
+    const principal = { knex: trx, tenant: context.tenant, user: context.user, apiKeyId: context.apiKeyId };
+    const readable = await projectApiResourceRead({ ...principal, kind: 'project', record: project });
+    if (!readable) throw new NotFoundError('Project not found');
+    const writable = await projectApiResourceAction({
+      ...principal, resource: 'project', action, recordContext: buildProjectRecordContext(project),
+      projectionSource: PROJECT_RECORD_SOURCE, record: project,
+    });
+    if (!writable) throw new ForbiddenError(`Permission denied: Cannot ${action} project`);
+    return { readable, writable };
+  }
+
+  /**
+   * A deletion that takes stored checklist rows with it is a checklist write, so decisions that hide the checklist
+   * refuse it. With no rows stored there is nothing to protect.
+   */
+  private async assertDeletedChecklistsWritable(
+    trx: Knex.Transaction, tenant: string, taskIds: readonly string[], redactedFields: readonly string[],
+  ) {
+    if (redactedFields.length === 0 || taskIds.length === 0) return;
+    const stored = await scopedTable(trx, tenant, 'task_checklist_items')
+      .whereIn('task_id', taskIds).first('checklist_item_id');
+    if (stored) asForbidden(() => assertProjectChecklistWritable(redactedFields));
+  }
+
+  private async assertProjectIdAction(trx: Knex.Transaction, context: ServiceContext, projectId: string, action: 'update' | 'delete') {
+    const project = await tenantDb(trx, context.tenant).table('projects')
+      .where({ project_id: projectId }).forUpdate().first();
+    if (!project) throw new NotFoundError('Project not found');
+    return this.assertProjectActionAllowed(trx, context, project, action);
+  }
+
+  private async assertPhaseProjectActionAllowed(
+    trx: Knex.Transaction, context: ServiceContext, phaseId: string, expectedProjectId?: string,
+  ) {
+    const db = tenantDb(trx, context.tenant);
+    const owner = expectedProjectId ?? (await db.table('project_phases')
+      .where({ phase_id: phaseId }).first('project_id'))?.project_id;
+    if (!owner) throw new NotFoundError('Project phase not found');
+
+    // The project serializes structure and child writes. Recheck the parent
+    // under the child lock in case ownership changed while we waited.
+    const gate = await this.assertProjectIdAction(trx, context, owner, 'update');
+    const phase = await db.table('project_phases')
+      .where({ phase_id: phaseId, project_id: owner }).forUpdate().first('phase_id', 'project_id');
+    if (!phase || (gate && !reprojectUnderDecision(gate.readable, phase, PROJECT_PHASE_RECORD_SOURCE))) {
+      throw new NotFoundError('Project phase not found');
+    }
+    return gate;
+  }
+
+  private async assertTaskProjectActionAllowed(trx: Knex.Transaction, context: ServiceContext, taskId: string) {
+    const db = tenantDb(trx, context.tenant);
+    const current = await db.table('project_tasks').where({ task_id: taskId }).first('phase_id');
+    if (!current) throw new NotFoundError('Task not found');
+    const gate = await this.assertPhaseProjectActionAllowed(trx, context, current.phase_id);
+    const task = await db.table('project_tasks')
+      .where({ task_id: taskId, phase_id: current.phase_id }).forUpdate().first('task_id', 'phase_id');
+    if (!task || (gate && !reprojectUnderDecision(gate.readable, task, PROJECT_TASK_RECORD_SOURCE))) {
+      throw new NotFoundError('Task not found');
+    }
+    return gate;
+  }
+
   private async associateTaskDescriptionImages(
     trx: Knex.Transaction, context: ServiceContext, task: IProjectTask, previous?: IProjectTask,
   ): Promise<void> {
@@ -377,11 +498,46 @@ export class ProjectService extends BaseService<IProject> {
     };
   }
 
-  async createProject(data: CreateProjectData, context: ServiceContext): Promise<IProject> {
+  async createProject(
+    data: CreateProjectData, context: ServiceContext,
+    submittedFields: readonly string[] = definedFields(data),
+  ): Promise<IProject> {
+    const { project } = await this.createWithDecisions(data, context, submittedFields);
+    return project;
+  }
+
+  /**
+   * The stored row, for trusted callers, with the read decision on it for projecting a response. A caller who may
+   * create but not read the row gets no decision. Background callers have no principal and no decision either.
+   */
+  async createWithDecisions(
+    data: CreateProjectData, context: ServiceContext,
+    submittedFields: readonly string[] = definedFields(data),
+  ): Promise<ProjectMutationResult> {
     const knex = await this.getDbForContext(context);
     
-    const project = await withTransaction(knex, async (trx) => {
+    return await withTransaction(knex, async (trx) => {
       const db = tenantDb(trx, context.tenant);
+      if (context.user || context.apiKeyId) {
+        await assertRecordCreateAllowed(trx, {
+          tenant: context.tenant,
+          user: context.user ?? { user_id: context.userId, apiKeyId: context.apiKeyId },
+          resourceType: 'project',
+          record: buildProjectRecordContext(data),
+        }, 'project');
+        // A wbs_code is always generated here, so one that was sent is not stored.
+        await assertProjectCreateFieldsAllowed(
+          trx,
+          context.tenant,
+          context.user ?? { user_id: context.userId },
+          data,
+          submittedFields.filter((field) => field !== 'wbs_code'),
+          context.apiKeyId,
+        ).catch((error: unknown) => {
+          if (error instanceof Error && error.message.startsWith('Permission denied')) throw new ForbiddenError(error.message);
+          throw error;
+        });
+      }
       const projectNumber = data.project_number ?? await SharedNumberingService.getNextNumber('PROJECT', { knex: trx, tenant: context.tenant });
 
       // Generate WBS code
@@ -460,10 +616,16 @@ export class ProjectService extends BaseService<IProject> {
           }),
         });
       }, `PROJECT_CREATED tenant=${context.tenant} project=${project.project_id}`);
-      return project;
+      const readable = (context.user || context.apiKeyId) ? await projectApiResourceRead({
+        knex: trx,
+        tenant: context.tenant,
+        user: context.user ?? { user_id: context.userId },
+        apiKeyId: context.apiKeyId,
+        kind: 'project',
+        record: project,
+      }) : null;
+      return { project, decisions: readable ? [readable] : [] };
     });
-
-    return project;
   }
 
   // Override for BaseService compatibility  
@@ -474,16 +636,37 @@ export class ProjectService extends BaseService<IProject> {
   }
 
   async update(id: string, data: UpdateProjectData, context: ServiceContext): Promise<IProject> {
+    const { project } = await this.updateWithDecisions(id, data, context);
+    return project;
+  }
+
+  async updateWithDecisions(id: string, data: UpdateProjectData, context: ServiceContext): Promise<ProjectMutationResult> {
       const knex = await this.getDbForContext(context);
       
       const result = await withTransaction(knex, async (trx) => {
         const db = tenantDb(trx, context.tenant);
         const beforeProject = await db.table(this.tableName)
           .where({ [this.primaryKey]: id })
+          .forUpdate()
           .first();
         if (!beforeProject) {
           throw new NotFoundError('Project not found');
         }
+
+        const decisions: AuthorizedProjection[] = [];
+        const stored = await this.assertProjectActionAllowed(trx, context, beforeProject, 'update');
+        if (stored) decisions.push(stored.readable, stored.writable);
+        const candidate = projectUpdateAuthorizationCandidate(beforeProject, data);
+        if (candidate) {
+          try {
+            const resulting = await this.assertProjectActionAllowed(trx, context, { ...beforeProject, ...candidate }, 'update');
+            if (resulting) decisions.push(resulting.readable, resulting.writable);
+          } catch (error) {
+            if (error instanceof NotFoundError) throw new ForbiddenError('Permission denied: Cannot update project scope');
+            throw error;
+          }
+        }
+        assertSubmittedFieldsWritable(decisions, 'projects', definedFields(data));
 
         // Handle status name to UUID conversion if needed
         let statusId = data.status;
@@ -557,35 +740,40 @@ export class ProjectService extends BaseService<IProject> {
             }),
           });
         }, `PROJECT_UPDATED tenant=${context.tenant} project=${id}`);
-        return mutation;
+        return { project, decisions };
       });
 
       // Keep events based on the persisted UUID. Named API inputs retain their
       // response compatibility without changing the row used by subscribers.
       return {
-        ...result.project,
-        ...(data.status && !this.isUUID(data.status) ? { status: data.status } : {}),
-      } as IProject;
+        project: {
+          ...result.project,
+          ...(data.status && !this.isUUID(data.status) ? { status: data.status } : {}),
+        },
+        decisions: result.decisions,
+      };
     }
 
 
   async delete(id: string, context: ServiceContext): Promise<void> {
+    // IDs are compared and sorted against stored values, which are lowercase.
+    const projectId = id.toLowerCase();
     const knex = await this.getDbForContext(context);
-    // One transaction for the existence probe, dependency validation and delete;
+    // One transaction for authorization, locks, dependency validation and delete;
     // PROJECT_DELETED is published only if it commits.
     await withTransaction(knex, async (trx) => {
-      const project = await scopedTable(trx, context.tenant, this.tableName)
-        .where({ [this.primaryKey]: id }).first(this.primaryKey);
-      if (!project) throw new NotFoundError('Project not found');
+      // Unlocked, so a denied caller locks nothing.
+      await this.assertProjectDeletable(trx, context, projectId);
 
-      const result = await deleteEntityWithValidation('project', id, trx, context.tenant, async (deleteTrx, tenant) => {
+      const result = await deleteEntityWithValidation('project', projectId, trx, context.tenant, async (deleteTrx, tenant) => {
         const db = tenantDb(deleteTrx, tenant);
-        await db.table('tag_mappings').where({ tagged_type: 'project', tagged_id: id }).delete();
-        await db.table('project_ticket_links').where({ project_id: id }).delete();
-        await db.table('email_reply_tokens').where({ project_id: id }).delete();
-        await db.table('user_preferences').where({ setting_name: projectKanbanHiddenStatusesKey(id) }).delete();
-        await ProjectModel.delete(deleteTrx, tenant, id, { userId: context.userId });
-      });
+        await db.table('tag_mappings').where({ tagged_type: 'project', tagged_id: projectId }).delete();
+        await db.table('project_ticket_links').where({ project_id: projectId }).delete();
+        await db.table('email_reply_tokens').where({ project_id: projectId }).delete();
+        await db.table('user_preferences').where({ setting_name: projectKanbanHiddenStatusesKey(projectId) }).delete();
+        await ProjectModel.delete(deleteTrx, tenant, projectId, { userId: context.userId });
+        // Before dependency validation, so a refused caller receives no dependency details.
+      }, (deleteTrx) => this.lockAndAuthorizeDeletion(deleteTrx, context, projectId));
       if (!result.deleted) {
         throw new ConflictError(result.message ?? 'Project has blocking dependencies', { dependencies: result.dependencies });
       }
@@ -593,10 +781,79 @@ export class ProjectService extends BaseService<IProject> {
       registerAfterCommit(trx, async () => {
         await publishEvent({
           eventType: 'PROJECT_DELETED',
-          payload: { tenantId: context.tenant, projectId: id, userId: context.userId, timestamp: new Date().toISOString() },
+          payload: { tenantId: context.tenant, projectId, userId: context.userId, timestamp: new Date().toISOString() },
         });
-      }, `PROJECT_DELETED tenant=${context.tenant} project=${id}`);
+      }, `PROJECT_DELETED tenant=${context.tenant} project=${projectId}`);
     });
+  }
+
+  private async assertProjectDeletable(trx: Knex.Transaction, context: ServiceContext, projectId: string) {
+    const project = await scopedTable(trx, context.tenant, this.tableName)
+      .where({ [this.primaryKey]: projectId }).first();
+    if (!project) throw new NotFoundError('Project not found');
+    return { project, gate: await this.assertProjectActionAllowed(trx, context, project, 'delete') };
+  }
+
+  /**
+   * Locks every project the deletion writes to in one sorted pass, then authorizes under those locks: the target
+   * for delete and each other project for update of what is written there.
+   */
+  private async lockAndAuthorizeDeletion(trx: Knex.Transaction, context: ServiceContext, projectId: string) {
+    const resolve = () => resolveProjectDeletionScope(trx, context.tenant, projectId);
+    const { projectIds } = await resolve();
+    await lockProjects(trx, context.tenant, projectIds);
+    const locked = new Set(sortedIds(projectIds));
+    const { project, gate } = await this.assertProjectDeletable(trx, context, projectId);
+
+    const scope = await resolve();
+    const affected = sortedIds(scope.projectIds);
+    if (affected.some((id) => !locked.has(id))) {
+      throw new ConflictError('Project dependencies changed while resolving deletion. Please try again.');
+    }
+    // Background service callers already own their authorization boundary.
+    if (!context.user && !context.apiKeyId) return;
+
+    // An update rule that hides the checklist holds here too, without requiring update access to delete.
+    const redactedFields = [
+      ...(gate ? [gate.readable, gate.writable].flatMap(authorizedProjectionRedactions) : []),
+      ...await apiResourceActionRedactions({
+        knex: trx, tenant: context.tenant, user: context.user, apiKeyId: context.apiKeyId,
+        resource: 'project', action: 'update', recordContext: buildProjectRecordContext(project),
+      }),
+    ];
+    await this.assertDeletedChecklistsWritable(trx, context.tenant, scope.taskIds, redactedFields);
+
+    const others = affected.filter((id) => id !== projectId);
+    for (const otherId of others) {
+      await this.assertDeletionMayWrite(trx, context, otherId, [
+        ...(scope.externalDependencyProjectIds.includes(otherId)
+          ? [{ resource: 'project_task_dependencies', fields: Object.keys(await trx('project_task_dependencies').columnInfo()) }]
+          : []),
+        ...scope.effects.filter((effect) => effect.projectIds.includes(otherId)),
+      ]);
+    }
+  }
+
+  /** One refusal for every reason, so it does not say which other project is involved or why. */
+  private async assertDeletionMayWrite(
+    trx: Knex.Transaction, context: ServiceContext, projectId: string,
+    writes: readonly { resource: string; fields: readonly string[] }[],
+  ) {
+    const refusal = () => new ForbiddenError('Permission denied: Cannot delete project data linked to another project');
+    if (!await hasApiContextPermission(context, 'project', 'update', trx)) throw refusal();
+    const project = await scopedTable(trx, context.tenant, this.tableName)
+      .where({ [this.primaryKey]: projectId }).first();
+    if (!project) throw refusal();
+    try {
+      const gate = await this.assertProjectActionAllowed(trx, context, project, 'update');
+      const redactedFields = gate ? [gate.readable, gate.writable].flatMap(authorizedProjectionRedactions) : [];
+      for (const { resource, fields } of writes) {
+        asForbidden(() => assertProjectChildFieldsWritable(redactedFields, resource, fields, { cascade: true }));
+      }
+    } catch (error) {
+      if (error instanceof NotFoundError || error instanceof ForbiddenError) throw refusal();
+      throw error;
+    }
   }
 
   // Project phases
@@ -613,9 +870,18 @@ export class ProjectService extends BaseService<IProject> {
 
 
   async createPhase(projectId: string, data: CreateProjectPhaseData, context: ServiceContext): Promise<IProjectPhase> {
+    return (await this.createPhaseWithDecisions(projectId, data, context)).record;
+  }
+
+  async createPhaseWithDecisions(
+    projectId: string, data: CreateProjectPhaseData, context: ServiceContext,
+    submittedFields: readonly string[] = definedFields(data),
+  ): Promise<ChildMutationResult<IProjectPhase>> {
       const knex = await this.getDbForContext(context);
       
       return withTransaction(knex, async (trx) => {
+        const gate = await this.assertProjectIdAction(trx, context, projectId, 'update');
+        assertSubmittedFieldsWritable(gate ? [gate.readable, gate.writable] : [], 'project_phases', submittedFields);
         const project = await this.getById(projectId, { ...context, db: trx });
         if (!project) {
           throw new NotFoundError('Project not found');
@@ -666,15 +932,24 @@ export class ProjectService extends BaseService<IProject> {
           .insert(phaseData)
           .returning('*');
   
-        return phase;
+        return { record: phase, decisions: gate ? [gate.readable, gate.writable] : [] };
       });
     }
 
 
   async updatePhase(phaseId: string, data: UpdateProjectPhaseData, context: ServiceContext): Promise<IProjectPhase> {
+    return (await this.updatePhaseWithDecisions(phaseId, data, context)).record;
+  }
+
+  async updatePhaseWithDecisions(
+    phaseId: string, data: UpdateProjectPhaseData, context: ServiceContext,
+    submittedFields: readonly string[] = definedFields(data),
+  ): Promise<ChildMutationResult<IProjectPhase>> {
       const knex = await this.getDbForContext(context);
       
       return withTransaction(knex, async (trx) => {
+        const gate = await this.assertPhaseProjectActionAllowed(trx, context, phaseId);
+        assertSubmittedFieldsWritable(gate ? [gate.readable, gate.writable] : [], 'project_phases', submittedFields);
         const updateData = {
           ...data,
           updated_at: new Date()
@@ -689,7 +964,7 @@ export class ProjectService extends BaseService<IProject> {
           throw new NotFoundError('Project phase not found');
         }
   
-        return phase;
+        return { record: phase, decisions: gate ? [gate.readable, gate.writable] : [] };
       });
     }
 
@@ -698,12 +973,17 @@ export class ProjectService extends BaseService<IProject> {
       const knex = await this.getDbForContext(context);
       
       await withRestTaskErrors(() => withTransaction(knex, async (trx) => {
+        const gate = await this.assertPhaseProjectActionAllowed(trx, context, phaseId);
         const phase = await scopedTable(trx, context.tenant, 'project_phases')
           .where({ phase_id: phaseId })
           .first('phase_id');
         if (!phase) {
           throw new NotFoundError('Project phase not found');
         }
+        const decisions = gate ? [gate.readable, gate.writable] : [];
+        const taskIds = await scopedTable(trx, context.tenant, 'project_tasks')
+          .where({ phase_id: phaseId }).pluck('task_id') as string[];
+        await this.assertDeletedChecklistsWritable(trx, context.tenant, taskIds, decisions.flatMap(authorizedProjectionRedactions));
         await ProjectModel.deletePhase(trx, context.tenant, phaseId, { userId: context.userId });
       }));
     }
@@ -736,27 +1016,32 @@ export class ProjectService extends BaseService<IProject> {
     // Surface warnings after the owning transaction has committed and flushed delivery hooks.
     const assetWarnings: string[] = [];
     try {
-      const add = (db: Knex, data: CreateProjectMaterialData) => addMaterial(
-        db,
-        context.tenant,
-        {
-          parent_type: 'project',
-          parent_id: projectId,
-          service_id: data.service_id,
-          quantity: data.quantity,
-          rate: data.rate,
-          currency_code: data.currency_code,
-          description: data.description ?? null,
-          unit_id: data.unit_id ?? null,
-          billing_destination: data.billing_destination,
-          billing_schedule_entry_id: data.billing_schedule_entry_id ?? null,
-        },
-        context.userId ?? null,
-        { assetWarnings },
-      );
-      created = (typeof input === 'function'
-        ? await withTransaction(knex, async (trx) => add(trx, await input(trx)))
-        : await add(knex, input)) as { project_material_id?: string };
+      created = await withTransaction(knex, async (trx) => {
+        const data = typeof input === 'function' ? await input(trx) : input;
+        // Direct service callers still run the record decision under the project lock; controller
+        // callbacks already authorize inside this transaction before validating the body.
+        if (typeof input !== 'function') {
+          await this.assertProjectIdAction(trx, context, projectId, 'update');
+        }
+        return (await addMaterial(
+          trx,
+          context.tenant,
+          {
+            parent_type: 'project',
+            parent_id: projectId,
+            service_id: data.service_id,
+            quantity: data.quantity,
+            rate: data.rate,
+            currency_code: data.currency_code,
+            description: data.description ?? null,
+            unit_id: data.unit_id ?? null,
+            billing_destination: data.billing_destination,
+            billing_schedule_entry_id: data.billing_schedule_entry_id ?? null,
+          },
+          context.userId ?? null,
+          { assetWarnings },
+        )) as { project_material_id?: string };
+      });
     } catch (error) {
       const name = (error as Error)?.name;
       if (error instanceof MaterialValidationError || name === 'MaterialValidationError') {
@@ -792,16 +1077,20 @@ export class ProjectService extends BaseService<IProject> {
   async deleteProjectMaterial(projectId: string, materialId: string, context: ServiceContext): Promise<void> {
     const knex = await this.getDbForContext(context);
 
-    const owned = await scopedTable(knex, context.tenant, 'project_materials')
-      .where({ project_material_id: materialId, project_id: projectId })
-      .first('project_material_id');
-    if (!owned) {
-      throw new NotFoundError('Project material not found');
-    }
-
     let deleted: boolean;
     try {
-      deleted = await deleteMaterial(knex, context.tenant, 'project', materialId, context.userId ?? null);
+      deleted = await withTransaction(knex, async (trx) => {
+        await this.assertProjectIdAction(trx, context, projectId, 'update');
+
+        const owned = await scopedTable(trx, context.tenant, 'project_materials')
+          .where({ project_material_id: materialId, project_id: projectId })
+          .first('project_material_id');
+        if (!owned) {
+          throw new NotFoundError('Project material not found');
+        }
+
+        return deleteMaterial(trx, context.tenant, 'project', materialId, context.userId ?? null);
+      });
     } catch (error) {
       // LEVERAGE: friction material-billed-delete-untyped — deleteMaterial throws a bare Error for billed materials, so callers match its message text.
       if ((error as Error)?.message === 'Cannot delete a billed material.') {
@@ -866,9 +1155,18 @@ export class ProjectService extends BaseService<IProject> {
 
 
   async createTask(phaseId: string, data: CreateProjectTaskData, context: ServiceContext): Promise<IProjectTask> {
+    return (await this.createTaskWithDecisions(phaseId, data, context)).record;
+  }
+
+  async createTaskWithDecisions(
+    phaseId: string, data: CreateProjectTaskData, context: ServiceContext, expectedProjectId?: string,
+    submittedFields: readonly string[] = definedFields(data),
+  ): Promise<ChildMutationResult<IProjectTask>> {
       const knex = await this.getDbForContext(context);
       
       return withRestTaskErrors(() => withTransaction(knex, async (trx) => {
+        const gate = await this.assertPhaseProjectActionAllowed(trx, context, phaseId, expectedProjectId);
+        assertSubmittedFieldsWritable(gate ? [gate.readable, gate.writable] : [], 'project_tasks', submittedFields);
         const db = tenantDb(trx, context.tenant);
         const phase = await db.table('project_phases')
           .where({ phase_id: phaseId })
@@ -908,7 +1206,7 @@ export class ProjectService extends BaseService<IProject> {
         }) as IProjectTask;
         await this.associateTaskDescriptionImages(trx, context, task);
         if (externalLinks?.length) await this.addTaskExternalLinks(trx, context, task.task_id, externalLinks);
-        return task;
+        return { record: task, decisions: gate ? [gate.readable, gate.writable] : [] };
       }));
     }
 
@@ -929,18 +1227,32 @@ export class ProjectService extends BaseService<IProject> {
 
 
   async updateTask(taskId: string, data: InternalUpdateProjectTaskData, context: ServiceContext): Promise<IProjectTask> {
+    return (await this.updateTaskWithDecisions(taskId, data, context)).record;
+  }
+
+  async updateTaskWithDecisions(
+    taskId: string, data: InternalUpdateProjectTaskData, context: ServiceContext,
+    submittedFields: readonly string[] = definedFields(data),
+  ): Promise<ChildMutationResult<IProjectTask>> {
       const knex = await this.getDbForContext(context);
       
       return withRestTaskErrors(() => withTransaction(knex, async (trx) => {
-        const { actual_hours: _derivedActualHours, ...patch } = data as InternalUpdateProjectTaskData & { actual_hours?: number };
+        const gate = await this.assertTaskProjectActionAllowed(trx, context, taskId);
+        assertSubmittedFieldsWritable(gate ? [gate.readable, gate.writable] : [], 'project_tasks', submittedFields);
+        const { actual_hours: _derivedActualHours, wbs_code: _wbs, ...patch } = data as InternalUpdateProjectTaskData & { actual_hours?: number };
         // REST supplies Markdown and clears the internal editor field. Preserve
         // the richer representation when the projection itself did not change.
         if (patch.description !== undefined) {
           const stored = await scopedTable(trx, context.tenant, 'project_tasks')
             .where({ task_id: taskId })
             .forUpdate()
-            .first('description');
+            .first('description', 'description_rich_text');
           if (stored && stored.description === patch.description) delete patch.description_rich_text;
+          // The caller need not have named the editor content for this write to overwrite it.
+          if (stored?.description_rich_text != null && patch.description_rich_text !== undefined
+            && patch.description_rich_text !== stored.description_rich_text) {
+            assertSubmittedFieldsWritable(gate ? [gate.readable, gate.writable] : [], 'project_tasks', ['description_rich_text']);
+          }
         }
 
         const { before, task } = await updateProjectTask(trx, context.tenant, { userId: context.userId }, {
@@ -950,7 +1262,7 @@ export class ProjectService extends BaseService<IProject> {
         if (patch.description !== undefined || patch.description_rich_text !== undefined) {
           await this.associateTaskDescriptionImages(trx, context, task, before);
         }
-        return task;
+        return { record: task, decisions: gate ? [gate.readable, gate.writable] : [] };
       }));
     }
 
@@ -960,6 +1272,9 @@ export class ProjectService extends BaseService<IProject> {
       const knex = await this.getDbForContext(context);
       
       await withRestTaskErrors(() => withTransaction(knex, async (trx) => {
+        const gate = await this.assertTaskProjectActionAllowed(trx, context, taskId);
+        const decisions = gate ? [gate.readable, gate.writable] : [];
+        await this.assertDeletedChecklistsWritable(trx, context.tenant, [taskId], decisions.flatMap(authorizedProjectionRedactions));
         const deleted = await deleteProjectTasks(trx, context.tenant, { userId: context.userId }, [taskId], {
           // C6: release staging claims/boxes on the task (task FKs are NO ACTION) before the delete.
           beforeDelete: () => releaseStagingForTask(trx, context.tenant, taskId, context.userId ?? null),
@@ -982,36 +1297,56 @@ export class ProjectService extends BaseService<IProject> {
 
 
   async createChecklistItem(taskId: string, data: CreateTaskChecklistItemData, context: ServiceContext): Promise<ITaskChecklistItem> {
+    return (await this.createChecklistItemWithDecisions(taskId, data, context)).record;
+  }
+
+  async createChecklistItemWithDecisions(
+    taskId: string, data: CreateTaskChecklistItemData, context: ServiceContext,
+    submittedFields: readonly string[] = definedFields(data),
+  ): Promise<ChildMutationResult<ITaskChecklistItem>> {
       const knex = await this.getDbForContext(context);
       
       return withRestTaskErrors(() => withTransaction(knex, async (trx) => {
+        const gate = await this.assertTaskProjectActionAllowed(trx, context, taskId);
+        assertSubmittedFieldsWritable(gate ? [gate.readable, gate.writable] : [], 'task_checklist_items', submittedFields);
         const items = await this.getTaskChecklistItems(taskId, { ...context, db: trx });
         const [item] = await addProjectTaskChecklistItems(trx, context.tenant, { userId: context.userId }, {
           taskId,
           items: [{ ...data, order_number: data.order_number ?? items.length + 1 }],
         });
-        return item;
+        return { record: item, decisions: gate ? [gate.readable, gate.writable] : [] };
       }));
     }
 
   /** Update one checklist item; the item must belong to the task in the path. */
-  async updateChecklistItem(
-    taskId: string,
-    checklistItemId: string,
-    data: UpdateTaskChecklistItemData,
-    context: ServiceContext
-  ): Promise<ITaskChecklistItem> {
+  async updateChecklistItem(taskId: string, checklistItemId: string, data: UpdateTaskChecklistItemData, context: ServiceContext): Promise<ITaskChecklistItem> {
+    return (await this.updateChecklistItemWithDecisions(taskId, checklistItemId, data, context)).record;
+  }
+
+  async updateChecklistItemWithDecisions(
+    taskId: string, checklistItemId: string, data: UpdateTaskChecklistItemData, context: ServiceContext,
+    submittedFields: readonly string[] = definedFields(data),
+  ): Promise<ChildMutationResult<ITaskChecklistItem>> {
     const knex = await this.getDbForContext(context);
 
-    return withRestTaskErrors(() => withTransaction(knex, (trx) =>
-      updateProjectTaskChecklistItem(trx, context.tenant, { userId: context.userId }, { taskId, itemId: checklistItemId, patch: data })));
+    return withRestTaskErrors(() => withTransaction(knex, async (trx) => {
+      const gate = await this.assertTaskProjectActionAllowed(trx, context, taskId);
+      assertSubmittedFieldsWritable(gate ? [gate.readable, gate.writable] : [], 'task_checklist_items', submittedFields);
+      // The writer rechecks, under the task lock taken above, that the item is on this task.
+      const item = await updateProjectTaskChecklistItem(trx, context.tenant, { userId: context.userId }, { taskId, itemId: checklistItemId, patch: data });
+      return { record: item, decisions: gate ? [gate.readable, gate.writable] : [] };
+    }));
   }
 
   async deleteChecklistItem(taskId: string, checklistItemId: string, context: ServiceContext): Promise<void> {
     const knex = await this.getDbForContext(context);
 
-    await withRestTaskErrors(() => withTransaction(knex, (trx) =>
-      deleteProjectTaskChecklistItem(trx, context.tenant, { userId: context.userId }, { taskId, itemId: checklistItemId })));
+    await withRestTaskErrors(() => withTransaction(knex, async (trx) => {
+      const gate = await this.assertTaskProjectActionAllowed(trx, context, taskId);
+      const decisions = gate ? [gate.readable, gate.writable] : [];
+      asForbidden(() => assertProjectChecklistWritable(decisions.flatMap(authorizedProjectionRedactions)));
+      await deleteProjectTaskChecklistItem(trx, context.tenant, { userId: context.userId }, { taskId, itemId: checklistItemId });
+    }));
   }
 
 
@@ -1098,70 +1433,6 @@ export class ProjectService extends BaseService<IProject> {
           'tickets.status as ticket_status',
           'clients.client_name'
         );
-    }
-
-
-  async createTicketLink(projectId: string, data: CreateProjectTicketLinkData, context: ServiceContext): Promise<IProjectTicketLink> {
-      const knex = await this.getDbForContext(context);
-
-      const linkData = {
-        project_id: projectId,
-        phase_id: data.phase_id ?? null,
-        task_id: data.task_id ?? null,
-        ticket_id: data.ticket_id,
-        // Default true, like every other link path: ticket time bills as
-        // project time unless the caller opts out (alga-2026-0002622).
-        bill_under_project: data.bill_under_project ?? true,
-        tenant: context.tenant,
-        created_at: new Date()
-      };
-
-      // The resolver bills by the link's project, so a phase or task from
-      // another project would leave a link that says one thing and bills another.
-      if (linkData.phase_id) {
-        const phase = await tenantDb(knex, context.tenant).table('project_phases')
-          .where({ phase_id: linkData.phase_id, project_id: projectId })
-          .first('phase_id');
-        if (!phase) {
-          throw new ValidationError('Phase does not belong to this project');
-        }
-      }
-      if (linkData.task_id) {
-        const taskQuery = tenantDb(knex, context.tenant).table('project_tasks');
-        tenantDb(knex, context.tenant).tenantJoin(
-          taskQuery, 'project_phases', 'project_tasks.phase_id', 'project_phases.phase_id',
-        );
-        const task = await taskQuery
-          .where({ 'project_tasks.task_id': linkData.task_id, 'project_phases.project_id': projectId })
-          .modify((query) => {
-            if (linkData.phase_id) query.where('project_tasks.phase_id', linkData.phase_id);
-          })
-          .first('project_tasks.task_id');
-        if (!task) {
-          throw new ValidationError('Task does not belong to this project');
-        }
-      }
-
-      // Same guard the model applies on the UI path. The table is unique only
-      // on (tenant, link_id), so without it one ticket collects duplicate
-      // links and the biller has to clean them up by hand.
-      const existing = await tenantDb(knex, context.tenant).table('project_ticket_links')
-        .where({
-          project_id: linkData.project_id,
-          phase_id: linkData.phase_id,
-          task_id: linkData.task_id,
-          ticket_id: linkData.ticket_id
-        })
-        .first();
-      if (existing) {
-        throw new ConflictError('This ticket is already linked to this project task');
-      }
-
-      const [link] = await tenantDb(knex, context.tenant).table('project_ticket_links')
-        .insert(linkData)
-        .returning('*');
-
-      return link;
     }
 
 
@@ -1593,15 +1864,20 @@ export class ProjectService extends BaseService<IProject> {
   /**
    * Bulk update projects - custom implementation
    */
-  async bulkUpdateProjects(projectIds: string[], updates: any, context: ServiceContext): Promise<IProject[]> {
+  async bulkUpdateProjects(projectIds: string[], updates: UpdateProjectData, context: ServiceContext): Promise<ProjectMutationResult[]> {
+    // Same status forms as update(): any tenant status name, not only the request schema's enum.
+    const patch = updateProjectSchema.extend({ status: z.string().min(1).optional() }).parse(updates);
     const knex = await this.getDbForContext(context);
     
     return withTransaction(knex, async (trx) => {
-      const results: IProject[] = [];
-      
+      // Keep response and patch order while locking all addressed projects in
+      // database UUID order, including when the input uses mixed-case IDs.
+      await tenantDb(trx, context.tenant).table('projects')
+        .whereIn('project_id', projectIds).orderBy('project_id').forUpdate().select('project_id');
+      const results: ProjectMutationResult[] = [];
+
       for (const projectId of projectIds) {
-        const project = await this.update(projectId, updates, { ...context, db: trx });
-        results.push(project);
+        results.push(await this.updateWithDecisions(projectId, patch, { ...context, db: trx }));
       }
       
       return results;
@@ -1611,14 +1887,14 @@ export class ProjectService extends BaseService<IProject> {
   /**
    * Bulk assign projects
    */
-  async bulkAssign(projectIds: string[], assignToUserId: string, context: ServiceContext): Promise<IProject[]> {
+  async bulkAssign(projectIds: string[], assignToUserId: string, context: ServiceContext): Promise<ProjectMutationResult[]> {
     return this.bulkUpdateProjects(projectIds, { assigned_to: assignToUserId }, context);
   }
 
   /**
    * Bulk status update
    */
-  async bulkStatusUpdate(projectIds: string[], status: string, context: ServiceContext): Promise<IProject[]> {
+  async bulkStatusUpdate(projectIds: string[], status: string, context: ServiceContext): Promise<ProjectMutationResult[]> {
     return this.bulkUpdateProjects(projectIds, { status }, context);
   }
 

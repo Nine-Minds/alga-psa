@@ -505,7 +505,6 @@ export type ProjectTaskResponse = z.infer<typeof projectTaskResponseSchema>;
 export type CreateTaskChecklistItemData = z.infer<typeof createTaskChecklistItemSchema>;
 export type UpdateTaskChecklistItemData = z.infer<typeof updateTaskChecklistItemSchema>;
 export type TaskChecklistItemResponse = z.infer<typeof taskChecklistItemResponseSchema>;
-export type CreateProjectTicketLinkData = z.infer<typeof createProjectTicketLinkSchema>;
 export type ProjectTicketLinkResponse = z.infer<typeof projectTicketLinkResponseSchema>;
 export type ProjectSearchData = z.infer<typeof projectSearchSchema>;
 export type ProjectExportQuery = z.infer<typeof projectExportQuerySchema>;

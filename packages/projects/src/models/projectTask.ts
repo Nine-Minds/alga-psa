@@ -71,14 +71,15 @@ const ProjectTaskModel = {
     return task;
   },
 
-  getTaskById: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, taskId: string): Promise<IProjectTask | null> => {
+  getTaskById: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, taskId: string, forUpdate = false, phaseId?: string): Promise<IProjectTask | null> => {
     try {
       if (!tenant) {
         throw new Error('Tenant context is required');
       }
-      const task = await tenantScopedTable(knexOrTrx, 'project_tasks', tenant)
-        .where('task_id', taskId)
-        .first() as IProjectTask | undefined;
+      const query = tenantScopedTable(knexOrTrx, 'project_tasks', tenant).where('task_id', taskId);
+      if (phaseId) query.where({ phase_id: phaseId });
+      if (forUpdate) query.forUpdate();
+      const task = await query.first() as IProjectTask | undefined;
       return task || null;
     } catch (error) {
       console.error('Error getting task by ID:', error);
@@ -346,21 +347,11 @@ const ProjectTaskModel = {
         throw new Error('Tenant context is required');
       }
       
-      // Get phase to find its WBS code
-      const phase = await tenantScopedTable(knexOrTrx, 'project_phases', tenant)
+      // Phase ownership decides membership. WBS codes are editable display data that
+      // can repeat across projects, so matching on them returns other projects' tasks.
+      return await tenantScopedTable(knexOrTrx, 'project_tasks', tenant)
         .where({ phase_id: phaseId })
-        .first();
-        
-      if (!phase) {
-        return [];
-      }
-      
-      // Get all tasks that belong to this phase (based on WBS code)
-      const tasks = await tenantScopedTable(knexOrTrx, 'project_tasks', tenant)
-        .where('wbs_code', 'like', `${phase.wbs_code}.%`)
         .orderBy('order_key');
-        
-      return tasks;
     } catch (error) {
       console.error('Error getting tasks by phase:', error);
       throw error;
@@ -431,13 +422,15 @@ const ProjectTaskModel = {
     }
   },
 
-  deleteTaskTicketLinksByTicketId: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, ticketId: string): Promise<void> => {
+  /** `linkIds` limits the delete to rows the caller has locked and authorized. */
+  deleteTaskTicketLinksByTicketId: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, ticketId: string, linkIds?: readonly string[]): Promise<void> => {
     try {
       if (!tenant) {
         throw new Error('Tenant context is required');
       }
       await tenantScopedTable(knexOrTrx, 'project_ticket_links', tenant)
         .where('ticket_id', ticketId)
+        .modify((query) => { if (linkIds) query.whereIn('link_id', linkIds); })
         .del();
     } catch (error) {
       console.error('Error deleting ticket links by ticket_id:', error);

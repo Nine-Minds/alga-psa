@@ -22,6 +22,9 @@ vi.mock('@alga-psa/db', () => ({
       const q: any = {
         whereIn: (_col: string, values: string[]) => { expect(_col).toBe(key); ids = values; return q; },
         select: async () => rows.filter((r: any) => ids.includes(r[field])),
+        where: () => q,
+        forUpdate: () => q,
+        first: async () => ({ task_id: 'T1', phase_id: 'PH1', project_id: 'P1' }),
       };
       return q;
     },
@@ -37,7 +40,7 @@ vi.mock('../projectReadAuthorization', () => ({
   createProjectActionDecider: async (_trx: unknown, _tenant: string, _user: unknown, action: 'read' | 'update' = 'read') => async (p: { project_id: string }) => ({
     ...(state.decisionOverrides[p.project_id]?.[action] ?? {
       allowed: state.allowedProjects.has(p.project_id),
-      redactedFields: state.redactedProjects.has(p.project_id) ? ['description'] : [],
+      redactedFields: state.redactedProjects.has(p.project_id) ? ['project_task_comments.note'] : [],
     }),
     governed: false,
   }),
@@ -77,6 +80,15 @@ describe('withTaskCommentAccess', () => {
       expect(work).not.toHaveBeenCalled();
     }
   });
+
+  it.each(['project_phases.description', 'task_checklist_items.description'])(
+    'admits native reads under %s and preserves the mutation guard', async (field) => {
+      const decision = { allowed: true, redactedFields: [field] };
+      state.decisionOverrides.P1 = { read: decision, update: decision };
+      await expect(run({ taskId: 'T1' }, 'read')).resolves.toMatchObject({ r: 'ok' });
+      await expect(run({ taskId: 'T1' }, 'create')).rejects.toThrow('Task not found');
+    },
+  );
 
   it.each([
     ['redacted read and unrestricted update', { allowed: true, redactedFields: ['description'] }, { allowed: true, redactedFields: [] }],

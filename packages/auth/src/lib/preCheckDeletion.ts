@@ -5,7 +5,11 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { getDeletionConfig, validateDeletion } from '@alga-psa/core/server';
 import { authorizeTicketRecordAccessConcealed } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { getCurrentUser } from './getCurrentUser';
-import { hasPermission } from './rbac';
+import { createProjectActionDecider } from '@alga-psa/authorization/projectReadAuthorization';
+import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
+import type { IUserWithRoles } from '@alga-psa/types';
+import type { Knex } from 'knex';
+import { hasPermission, statusDeletionPermissions } from './rbac';
 
 function buildPermissionDenied(message: string): DeletionValidationResult {
   return {
@@ -46,6 +50,29 @@ function permissionActionFor(entityType: string): string {
   return 'delete';
 }
 
+type RecordDeletionGate = (trx: Knex.Transaction, tenant: string, user: IUserWithRoles, id: string) => Promise<boolean>;
+
+/** What the ticket gate throws to refuse. The project gate returns false instead. */
+const EXPECTED_GATE_REFUSALS = ['Ticket not found', 'Permission denied: Cannot access ticket'];
+
+const recordDeletionGates: Partial<Record<string, RecordDeletionGate>> = {
+  ticket: async (trx, tenant, user, ticketId) => {
+    await authorizeTicketRecordAccessConcealed({ trx, tenant, user, ticketId, action: 'delete' });
+    return true;
+  },
+  project: async (trx, tenant, user, project_id) => {
+    const project = await tenantDb(trx, tenant).table('projects').where({ project_id })
+      .first('project_id', 'client_id', 'assigned_to');
+    if (!project) return false;
+
+    for (const action of ['read', 'delete'] as const) {
+      const decision = await (await createProjectActionDecider(trx, tenant, user, action))(project);
+      if (!decision.allowed || !projectReadableRecord('project', project, decision.redactedFields)) return false;
+    }
+    return true;
+  },
+};
+
 export async function preCheckDeletion(
   entityType: string,
   entityId: string
@@ -79,41 +106,45 @@ export async function preCheckDeletion(
   }
 
   return withTransaction(knex, async (trx) => {
-    let permission = {
+    const permission = {
       resource: permissionEntityFor(entityType),
       action: permissionActionFor(entityType)
     };
 
     if (entityType === 'status') {
       const status = await tenantDb(trx, tenant).table('statuses')
-        .select('status_type')
+        .select('status_type', 'item_type', 'board_id')
         .where({
           status_id: entityId
         })
-        .first<{ status_type?: string }>();
+        .first<{ status_type: string; item_type?: string | null; board_id?: string | null }>();
 
-      if (status?.status_type === 'project' || status?.status_type === 'project_task') {
-        permission = { resource: 'project', action: 'update' };
+      if (status) {
+        const denied = buildPermissionDenied("You don't have permission to delete status records.");
+        const permissions = statusDeletionPermissions(status, user);
+        if (!permissions) return denied;
+        for (const { resource, action } of permissions) {
+          if (!await hasPermission(user, resource, action, trx)) return denied;
+        }
+        return validateDeletion(trx, config, entityId, tenant);
       }
     }
 
-    if (entityType === 'ticket') {
+    if (entityType !== 'ticket' && !await hasPermission(user, permission.resource, permission.action, trx)) {
+      return buildPermissionDenied(`You don't have permission to delete ${entityType} records.`);
+    }
+
+    const gate = Object.hasOwn(recordDeletionGates, entityType) ? recordDeletionGates[entityType] : undefined;
+    if (gate) {
       try {
-        await authorizeTicketRecordAccessConcealed({
-          trx,
-          tenant,
-          user,
-          ticketId: entityId,
-          action: 'delete'
-        });
-      } catch {
-        // The record gate intentionally conceals client ticket visibility. Keep
-        // preflight failures metadata-free for every denied or unresolved row.
-        return buildPermissionDenied(`You don't have permission to delete ${entityType} records.`);
-      }
-    } else {
-      const canDelete = await hasPermission(user, permission.resource, permission.action, trx);
-      if (!canDelete) {
+        if (!await gate(trx, tenant, user as IUserWithRoles, entityId)) {
+          return buildPermissionDenied(`You don't have permission to delete ${entityType} records.`);
+        }
+      } catch (error) {
+        // Still fail closed, with no dependency metadata. Anything but a refusal is a fault worth seeing.
+        if (!(error instanceof Error) || !EXPECTED_GATE_REFUSALS.includes(error.message)) {
+          console.error(`[preCheckDeletion] ${entityType} record check failed:`, error);
+        }
         return buildPermissionDenied(`You don't have permission to delete ${entityType} records.`);
       }
     }

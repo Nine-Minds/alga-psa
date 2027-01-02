@@ -429,6 +429,7 @@
     "deleting": "Usuwanie…",
     "deletedSuccess": "Zadanie zostało pomyślnie usunięte",
     "movedSuccess": "Zadanie zostało pomyślnie przeniesione",
+    "movedWithoutOtherChanges": "Zadanie zostało przeniesione, ale pozostałe zmiany nie zostały zapisane.",
     "duplicatedSuccess": "Zadanie „{{taskName}}” zostało pomyślnie zduplikowane!",
     "willBeSetOnCreate": "Zostanie ustawiony podczas tworzenia",
     "unknownPhase": "Nieznana faza",

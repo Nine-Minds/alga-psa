@@ -421,6 +421,7 @@
     "deleting": "Deleting...",
     "deletedSuccess": "Task deleted successfully",
     "movedSuccess": "Task moved successfully",
+    "movedWithoutOtherChanges": "The task was moved, but your other changes were not saved.",
     "duplicatedSuccess": "Task \"{{taskName}}\" duplicated successfully!",
     "willBeSetOnCreate": "Will be set on creation",
     "unknownPhase": "Unknown phase",

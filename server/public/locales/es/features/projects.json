@@ -421,6 +421,7 @@
     "deleting": "Eliminando…",
     "deletedSuccess": "Tarea eliminada correctamente",
     "movedSuccess": "Tarea movida correctamente",
+    "movedWithoutOtherChanges": "La tarea se ha movido, pero sus demás cambios no se han guardado.",
     "duplicatedSuccess": "¡La tarea \"{{taskName}}\" se duplicó correctamente!",
     "willBeSetOnCreate": "Se establecerá al crearla",
     "unknownPhase": "Fase desconocida",

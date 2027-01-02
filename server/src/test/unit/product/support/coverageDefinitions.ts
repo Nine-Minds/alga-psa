@@ -133,6 +133,9 @@ export const AUTHORIZATION_ENTRY_POINTS: ReadonlySet<string> = new Set([
   // projects
   'createProjectReadAuthorizer', 'createProjectReadDecider', 'createProjectActionDecider', 'assertProjectReadAllowed', 'assertProjectReadAllowedById',
   'authorizeProjectRecordAccess',
+  // project and project task tags (the project and its tag relation)
+  'decideProjectTagReads', 'visibleProjectTagRows', 'lockProjectTagWrites', 'lockProjectTagDefinition',
+  'readableProjectTaggedIds',
   // assets
   'createAssetReadContext', 'createAssetReadContextWithRules', 'isAssetReadAllowed', 'isAssetActionAllowed',
   'isAssetClientActionAllowed', 'isAssetClientReadAllowed', 'authorizeAssetsForAction', 'filterAssetsAllowedForAction',

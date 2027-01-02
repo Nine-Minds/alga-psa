@@ -1002,6 +1002,10 @@ const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
       estimated_hours: ['project_tasks.estimated_hours'],
       task_updated_at: ['task_updated_at', 'project_tasks.updated_at'],
       is_closed: ['is_closed', 'status', 'status_id', 'project_status_mapping_id', 'statuses.is_closed', 'standard_statuses.is_closed'],
+      completion_timestamps: ['is_closed'],
+      active_staging_claims: ['is_closed'],
+      deposit_reconciliation_needed: ['is_closed'],
+      products_moved_to_hold: ['is_closed'],
     },
   },
   ticket: {

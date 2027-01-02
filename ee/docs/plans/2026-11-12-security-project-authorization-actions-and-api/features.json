@@ -1,0 +1,348 @@
+[
+  {
+    "id": "F001",
+    "description": "updateProject authorizes the candidate (post-update) project, including a changed client_id or assigned_to, for the update action before writing; moving a project to a client outside the caller's scope is denied.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > Candidate-record authorization",
+      "Per-area fix approach > Project actions"
+    ],
+    "fingerprint": "packages/projects/src/actions/projectActions.ts#updateProject",
+    "sourceCardId": "2fcb6d41-6f2e-5bd2-a722-b54d51510492",
+    "category": "tenant-scoping",
+    "severity": "high",
+    "location": "packages/projects/src/actions/projectActions.ts:~1741-1750 (updateProject; was 1806 at review time)",
+    "suggestedFix": "After authorizing the current (stored) project, merge the validated patch with the stored authorization fields (project_id, client_id, assigned_to) and authorize that candidate for mutation before writing it. Client changes must be evaluated using the same client-scope mechanism as creation (the same decision the create path applies to a new project client_id). Denied candidate must not write anything. updateProjectSchema permits client_id and assigned_to because it is a partial of projectSchema, so the candidate check is required, not a schema tweak alone.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F002",
+    "description": "updateTaskWithChecklist (and the same-helper task/checklist/dependency mutations) authorize the owning project for the update action via the shared action-aware project boundary rather than the read-only authorizer.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > Action-aware project boundary",
+      "Per-area fix approach > Project task actions"
+    ],
+    "fingerprint": "packages/projects/src/actions/projectTaskActions.ts#updateTaskWithChecklist",
+    "sourceCardId": "fe608d41-c5d2-5fdf-b4b4-0397870722ac",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/projects/src/actions/projectTaskActions.ts:~604-640 (updateTaskWithChecklist), helper assertProjectReadAllowedById ~504-518",
+    "suggestedFix": "Add a shared assertProjectActionAllowed(projectId, action) boundary backed by createProjectReadAuthorizer(..., action), and route every project child update/delete (task, checklist, dependency, and similar helpers that today call assertProjectReadAllowedById) through it so mutations use authorizeMutation and the appropriate action rules.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F003",
+    "description": "getProjectsWithPhases masks phase names (and dependent attached phase/status values) per project using each project's redactedFields instead of returning raw phase_id/phase_name/statuses after a boolean allow/deny.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > Redaction projection",
+      "Per-area fix approach > Project reads and phase pickers"
+    ],
+    "fingerprint": "packages/projects/src/actions/projectActions.ts#getProjectsWithPhases",
+    "sourceCardId": "6b5370a3-e0ab-5f5f-b028-7d8c7aa35ebc",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/projects/src/actions/projectActions.ts:~736-830 (getProjectsWithPhases; was 857 at review time)",
+    "suggestedFix": "Preserve each project's redactedFields rather than reducing authorization to projected project rows (use the decision-with-redactions path, e.g. decideAuthorizedProjects/createProjectReadDecider, not the boolean filter), and project every attached phase through projectReadableRecord('phase', phase, redactedFields) (or the equivalent phase projection that exists on main) before building the response. Apply the same mechanism to getProjectTreeData, which constructs labels from raw phases.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F004",
+    "description": "Project status actions decide the project boundary fail-closed: an authorization-rule or subject lookup failure denies or propagates instead of silently returning an unrestricted decision, and the file reuses the shared project decider instead of a private kernel copy.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > Fail-closed rule resolution",
+      "Per-area fix approach > Project status actions"
+    ],
+    "fingerprint": "packages/projects/src/actions/projectTaskStatusActions.ts#assertProjectReadAllowed",
+    "sourceCardId": "7a22d789-c11d-5636-aaa2-005f1bdfc685",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/projects/src/actions/projectTaskStatusActions.ts:~300-340 (assertProjectReadAllowed, private kernel build with catch -> []); same swallow exists in packages/projects/src/lib/projectReadAuthorization.ts createProjectReadDecider resolveRules catch",
+    "suggestedFix": "Construct this project boundary with createBundleNarrowingProvider (or the repo equivalent that does not swallow) and allow subject/rule lookup failures to deny or propagate. Reuse the shared project read decider so project status actions cannot maintain a divergent authorization implementation. Because the shared decider on main has the same catch -> [] fallback, fix it there too so every caller inherits fail-closed behavior.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F005",
+    "description": "GET /api/v1/projects/tasks/{taskId}/checklist applies the task projection: the task guard returns the parent decision, a minimal task is projected through projectApiRecord('task', ...), not-found is returned when the projection is null, and a dedicated checklist projection suppresses the collection when the task or checklist relation is hidden.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > REST projection of subordinate collections"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiProjectController.ts#getTaskChecklist",
+    "sourceCardId": "eb965030-35db-59f3-903e-19c88b0ec3e9",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiProjectController.ts:~1927-1990 (getTaskChecklist; was 1927 at review time)",
+    "suggestedFix": "Have the task guard return the parent read decision and project a minimal task through projectApiRecord('task', ...); return not-found when that projection is null. Apply a dedicated checklist projection before serialization, including suppression when the task or checklist relation is hidden.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F006",
+    "description": "GET /api/v1/projects/{id}/task-status-mappings projects mapping rows through a status-mapping projection fed by the parent project's redactedFields, suppressing the collection when the relation is hidden and redacting derived values such as status_name and name.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > REST projection of subordinate collections"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiProjectController.ts#getTaskStatusMappings",
+    "sourceCardId": "eb965030-35db-59f3-903e-19c88b0ec3e9",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiProjectController.ts:~700-760 (getTaskStatusMappings); data from server/src/lib/api/services/ProjectService.ts getProjectTaskStatusMappings ~1529",
+    "suggestedFix": "Add a status-mapping projection definition and feed it the parent's redactedFields. Suppress the collection when the relation is hidden and redact dependent derived values such as status_name before returning individual mappings.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F007",
+    "description": "updatePhase accepts only a runtime allowlist of phase fields (excluding phase_id, project_id, tenant, timestamps); reparenting is not possible through it, and any reparent operation authorizes both source and destination projects.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > Runtime allowlists and command ownership",
+      "Per-area fix approach > Project actions"
+    ],
+    "fingerprint": "packages/projects/src/actions/projectActions.ts#updatePhase",
+    "sourceCardId": "3ce07185-99ca-5d44-862b-8469e39d5535",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/projects/src/actions/projectActions.ts:~970-990 (updatePhase); model packages/projects/src/models/project.ts updatePhase ~584-601",
+    "suggestedFix": "Use a runtime allowlisted phase-update command excluding phase_id, project_id, tenant, and timestamps. If reparenting is supported, make it a separate operation that authorizes both source and destination projects.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F008",
+    "description": "updateProjectStructure resolves every addressed phase and task to its owning project inside the transaction and rejects the whole command unless all belong to the authorized projectId; phase and task updates use separate runtime allowlists.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > Runtime allowlists and command ownership",
+      "Per-area fix approach > Project actions"
+    ],
+    "fingerprint": "packages/projects/src/actions/projectActions.ts#updateProjectStructure",
+    "sourceCardId": "3ce07185-99ca-5d44-862b-8469e39d5535",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/projects/src/actions/projectActions.ts:~2248-2262 (updateProjectStructure); model packages/projects/src/models/project.ts updateStructure ~1080-1118 (task update is keyed on task_id + tenant only)",
+    "suggestedFix": "Resolve every addressed phase and task to its owning project inside the transaction and reject the whole command unless all belong to the authorized projectId. Apply separate runtime allowlists for phase and task mutations, excluding IDs, parent IDs, tenancy, and server-maintained fields.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F009",
+    "description": "createTemplateFromProject authorizes the source project through the shared project read decider inside the cloning transaction before reading or copying any child rows, denies cloning of a denied record, and does not reproduce fields hidden by a redaction decision.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Project templates"
+    ],
+    "fingerprint": "packages/projects/src/actions/projectTemplateActions.ts#createTemplateFromProject",
+    "sourceCardId": "f04fd674-f392-5f29-890c-bc55a948e801",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/projects/src/actions/projectTemplateActions.ts:~185-230 (createTemplateFromProject; was 217 at review time); template detail read ~537-608",
+    "suggestedFix": "Inside the cloning transaction, authorize the source project through the shared project read decider before reading or copying any child rows. Deny cloning when the record decision is denied, and ensure fields hidden by an authorization redaction decision are not reproduced in the template.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F010",
+    "description": "searchProjectListIds matches against an authorization-projected search relation (vector, title, subtitle, body, comments, counts and ranking built only from fields visible to the caller) rather than the raw app_search_index followed by an allow/deny filter.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > Redaction projection",
+      "Per-area fix approach > Project list search"
+    ],
+    "fingerprint": "packages/projects/src/actions/projectActions.ts#searchProjectListIds",
+    "sourceCardId": "52a6db80-e18d-5d88-bdb7-0126b24f32e9",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/projects/src/actions/projectActions.ts:~593-735 (searchProjectListIds; was 658 at review time); UI caller packages/projects/src/components/Projects.tsx:~581",
+    "suggestedFix": "Run matching against an authorization-projected search relation whose vector, title, subtitle, body, comments, counts, and ranking are built only from visible fields. Reuse the masked-relation approach in withProjectSearchAccess (packages/search/src/projectSearchAccess.ts) instead of filtering raw-index matches afterward.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F011",
+    "description": "createStatus, updateStatus and deleteStatus resolve the effective status type before any mutation and enforce a shared type-aware policy: project permissions for project/project-task statuses and settings permissions for interaction statuses, with action-appropriate create/update/delete checks.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Reference-data status actions"
+    ],
+    "fingerprint": "packages/reference-data/src/actions/status-actions/statusActions.ts#createStatus",
+    "sourceCardId": "ff77d10c-5091-503d-bc15-657f81bacca5",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/reference-data/src/actions/status-actions/statusActions.ts:~110-180 (createStatus), updateStatus ~203-306, deleteStatus ~393-440",
+    "suggestedFix": "Resolve the effective status type before any mutation and enforce a shared type-aware policy: project permissions for project/project-task statuses and settings permissions for interaction statuses, with action-appropriate create/update/delete checks. (updateStatus can also change status_type, so both the stored and the requested type must pass.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F012",
+    "description": "preCheckDeletion invokes a per-entity record-authorization gate (registry of deletion-capable entity types, starting with project) before dependency validation, rechecks it inside the deletion transaction, and returns a metadata-free denial for missing or inaccessible records.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > Deletion record-authorization registry",
+      "Per-area fix approach > Deletion preflight"
+    ],
+    "fingerprint": "packages/auth/src/lib/preCheckDeletion.ts#preCheckDeletion",
+    "sourceCardId": "f68f29f8-57bc-5593-b0cb-90ca97e9ec78",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/auth/src/lib/preCheckDeletion.ts:~97-125 (record gate only for ticket); packages/core/src/config/deletion/index.ts project config ~442; packages/core/src/server/deletion/deletionActions.ts deleteEntityWithValidation",
+    "suggestedFix": "Introduce a record-authorization registry for deletion-capable entity types and invoke the appropriate delete gate before all dependency validation. Recheck the same gate inside the deletion transaction before mutation, and return a metadata-free denial for missing or inaccessible records.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F013",
+    "description": "PUT /api/v1/projects/{id} (ApiProjectController.update) authorizes against update scope via a shared action-aware API project assertion built on authorizeApiResource (read scope AND the requested mutation action), and that assertion is applied to delete, bulk, phase, task and checklist mutations.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > Action-aware project boundary",
+      "Per-area fix approach > Project REST API"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiProjectController.ts#update",
+    "sourceCardId": "5b2d6622-448d-5c5c-a288-8a6bff802081",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiProjectController.ts:~2001-2028 (update; was 1907); route server/src/app/api/v1/projects/[id]/route.ts",
+    "suggestedFix": "Add a shared project action assertion built on authorizeApiResource, require both readable scope and the requested mutation action, and migrate update, delete, bulk, phase, task, and checklist mutations to the corresponding action-aware check.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F014",
+    "description": "The API-key/server-action bridge (runWithApiKeyOrSession) runs the same shared product-entitlement gate as withApiKeyAuth before invoking the action, so project-template routes are denied for products that do not include them.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > One authentication-and-entitlement boundary",
+      "Per-area fix approach > Template API-key bridge"
+    ],
+    "fingerprint": "server/src/app/api/projects/templates/route.ts#POST",
+    "sourceCardId": "c6562567-2d1b-5733-ba52-9256f89632f2",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/app/api/projects/templates/route.ts:~28-65 (POST); server/src/lib/api/middleware/runWithApiKeyOrSession.ts; gate in apiAuthMiddleware.ts withApiKeyAuth and productSurfaceRegistry.ts resolveProductApiBehavior (server/src/lib/productSurfaceRegistry.ts:~473)",
+    "suggestedFix": "Make the general API-key/server-action bridge execute the same shared product-entitlement gate as withApiKeyAuth before invoking an action. Authentication and product authorization should be one reusable boundary rather than independently assembled route behavior.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F015",
+    "description": "Shared action-aware project authorization in packages/projects/src/lib/projectReadAuthorization.ts: assertProjectActionAllowed(conn, tenant, user, projectId, action) (read | update | delete) that loads the project, decides through the kernel for the requested action (authorizeMutation for writes), returns the loaded project and redaction set, and fails closed when rule or subject resolution fails.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > Action-aware project boundary",
+      "Mechanism > Fail-closed rule resolution"
+    ],
+    "sourceCardId": "fe608d41-c5d2-5fdf-b4b4-0397870722ac",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/projects/src/lib/projectReadAuthorization.ts (createProjectReadDecider, createProjectReadAuthorizer, assertProjectReadAllowed)",
+    "suggestedFix": "Extend the single shared module (do not add a parallel one): add the action-aware assertion, make resolveRules failures propagate, and keep the boolean/decider forms. Candidate-record authorization (F001) and every child mutation (F002/F016/F007/F008) call this.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F016",
+    "description": "All project/phase/task/status/checklist/dependency mutations in projectActions.ts, projectTaskActions.ts and projectTaskStatusActions.ts call the shared action-aware assertion with the correct action (update or delete) instead of the read-only assertProjectReadAllowed / assertProjectReadAllowedById; the private per-file helpers and the private kernel copy in projectTaskStatusActions.ts are removed.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > Action-aware project boundary",
+      "Per-area fix approach > Project actions"
+    ],
+    "sourceCardId": "fe608d41-c5d2-5fdf-b4b4-0397870722ac",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/projects/src/actions/projectActions.ts (~19 call sites), projectTaskActions.ts (~50 call sites), projectTaskStatusActions.ts (~12 call sites)",
+    "suggestedFix": "Classify each call site as read or mutation by the action it performs and migrate mutations (add/update/delete/move/reorder/copy/status/dependency/checklist) to assertProjectActionAllowed(..., 'update' | 'delete'); keep pure reads on read. Source cards: authz in updateTaskWithChecklist (\"route every project child update/delete through it\") and authz in update (\"migrate update, delete, bulk, phase, task, and checklist mutations\").",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F017",
+    "description": "REST project controller mutations (update, delete, bulkUpdate, bulkAssign, bulkStatusUpdate, createPhase, updatePhase, deletePhase, createPhaseTask, updateTask, deleteTask, createChecklistItem, updateChecklistItem, deleteChecklistItem) all use the shared action-aware API assertion rather than assertProjectReadAllowed / assertTaskProjectAllowed / assertPhaseProjectAllowed.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > Action-aware project boundary",
+      "Per-area fix approach > Project REST API"
+    ],
+    "sourceCardId": "5b2d6622-448d-5c5c-a288-8a6bff802081",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiProjectController.ts (assertProjectReadAllowed ~74, assertPhaseProjectAllowed ~342, assertTaskProjectAllowed ~363 and their mutation callers)",
+    "suggestedFix": "Introduce assertProjectActionAllowed / assertTaskProjectActionAllowed / assertPhaseProjectActionAllowed on the controller, built on authorizeApiResource with action, and call them from every mutating endpoint. Reads keep authorizeApiResourceRead with projection.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F018",
+    "description": "getProjectTreeData builds project, phase and status labels from phases projected through the caller's per-project redactedFields rather than raw phase rows.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > Redaction projection",
+      "Per-area fix approach > Project reads and phase pickers"
+    ],
+    "sourceCardId": "6b5370a3-e0ab-5f5f-b028-7d8c7aa35ebc",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/projects/src/actions/projectActions.ts:~846-960 (getProjectTreeData)",
+    "suggestedFix": "Called out explicitly in the source card for getProjectsWithPhases: apply the same per-project redaction mechanism to getProjectTreeData, which constructs labels from raw phases.",
+    "verifyFirst": true,
+    "extra": true
+  },
+  {
+    "id": "F019",
+    "description": "Project actions that move or address a task via a caller-supplied phase_id (updateTaskWithChecklist phase_id patch and similar) authorize the destination phase's project for update as well as the source.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > Candidate-record authorization",
+      "Per-area fix approach > Project task actions"
+    ],
+    "sourceCardId": "fe608d41-c5d2-5fdf-b4b4-0397870722ac",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/projects/src/actions/projectTaskActions.ts updateTaskWithChecklist (updateTaskSchema permits phase_id, packages/projects/src/schemas/project.schemas.ts ~172)",
+    "suggestedFix": "Derived from the same candidate-record boundary as F001/F007: any patch that can change which project a task belongs to must authorize the destination project, not only the stored one. Confirm whether updateTaskSchema/ProjectTaskModel.updateTask lets phase_id change; if so gate it (or strip it from the allowlist and keep reparenting in the dedicated move action).",
+    "verifyFirst": true,
+    "extra": true
+  },
+  {
+    "id": "F020",
+    "description": "A shared candidate-record helper evaluates create and update of a project's authorization fields (client_id, assigned_to) with one mechanism, so creation and update cannot diverge on client scope.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > Candidate-record authorization"
+    ],
+    "sourceCardId": "2fcb6d41-6f2e-5bd2-a722-b54d51510492",
+    "category": "tenant-scoping",
+    "severity": "high",
+    "location": "packages/projects/src/actions/projectActions.ts createProject (~1466) and updateProject; packages/projects/src/lib/projectReadAuthorization.ts",
+    "suggestedFix": "The source finding says client changes must use \"the same client-scope mechanism as creation\". On main createProject shows no explicit record-level client check, so first establish what creation actually enforces; then expose one candidate-authorization function used by both paths.",
+    "verifyFirst": true,
+    "extra": true
+  },
+  {
+    "id": "F021",
+    "description": "deleteProject runs the record-level delete gate before deleteEntityWithValidation computes dependency metadata (not only inside its callback), so a denied or missing project returns an identical metadata-free denial.",
+    "implemented": true,
+    "prdRefs": [
+      "Mechanism > Deletion record-authorization registry",
+      "Per-area fix approach > Deletion preflight"
+    ],
+    "sourceCardId": "f68f29f8-57bc-5593-b0cb-90ca97e9ec78",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/projects/src/actions/projectActions.ts:~1870-1885 (deleteProject: deleteEntityWithValidation at ~1880 runs validateDeletion before the in-callback record gate)",
+    "suggestedFix": "Called out in the source evidence: \"Calling deleteProject directly has the same leak because deleteEntityWithValidation runs ... before the record gate in its callback\". Gate first, keep the in-transaction recheck.",
+    "verifyFirst": true,
+    "extra": true
+  },
+  {
+    "id": "F022",
+    "description": "Every project-template route that uses runWithApiKeyOrSession (list, categories, detail, apply, duplicate, create) is covered by the shared entitlement gate, with a contract test enumerating the routes.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Template API-key bridge"
+    ],
+    "sourceCardId": "c6562567-2d1b-5733-ba52-9256f89632f2",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/app/api/projects/templates/** (route.ts, [templateId]/route.ts, [templateId]/apply, [templateId]/duplicate, categories)",
+    "suggestedFix": "The source finding says the bridge must be fixed generally (\"related template operations\"), so all callers of runWithApiKeyOrSession (also v1 clients/assets notes routes) inherit the gate; verify none depend on bypassing it.",
+    "verifyFirst": false,
+    "extra": true
+  }
+]

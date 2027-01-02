@@ -84,6 +84,10 @@ vi.mock('@alga-psa/auth', () => ({
     try { return await fn(); } finally { h.state.apiKeyUser = undefined; }
   }),
 }));
+vi.mock('@/lib/productAccess', () => ({
+  getTenantProduct: vi.fn(async () => 'psa'),
+  ProductAccessError: class ProductAccessError extends Error {},
+}));
 vi.mock('@/lib/auth/rbac', () => ({ hasPermission: vi.fn(async (_user: any, resource: string, action: string) => resource === 'ticket'
   ? h.state.ticketPermission : resource === 'rmm' && action === 'execute_command'
     ? h.state.rmmExecutePermission : action === 'update' ? h.state.assetUpdatePermission : h.state.assetPermission) }));

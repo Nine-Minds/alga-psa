@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { projectApiResourceRead } from '../../../lib/api/controllers/authorizationKernel';
 
 /**
  * REST read paths serialize the policy-redacted projection, never the source row. The kernel is mocked (as in
@@ -1192,12 +1193,19 @@ describe('quotes: REST reads serialize the projection', () => {
   );
 });
 
+async function projectMutationResult(project: Record<string, any>) {
+  const decision = await projectApiResourceRead({
+    knex: {} as never, tenant: TENANT, userId: 'project-actor', kind: 'project', record: project,
+  });
+  return { project, decisions: decision ? [decision] : [] };
+}
+
 describe('remaining REST projection consumers', () => {
-  it('project update response reuses the read decision and retains the unrestricted response shape', async () => {
+  it('project update response retains the read and write projections and the unrestricted response shape', async () => {
     hideProjectFields('description', 'budgeted_hours');
     const controller = new ApiProjectController();
     (controller as any).validateData = vi.fn(async () => ({ project_name: 'Renamed' }));
-    (controller as any).service.update = vi.fn(async () => ({ ...state.projects[0], project_name: 'Renamed' }));
+    (controller as any).projectService.updateWithDecisions = vi.fn(() => projectMutationResult({ ...state.projects[0], project_name: 'Renamed' }));
 
     const hidden = await controller.update()(request(`/api/v1/projects/${P1}`, { id: P1 }));
     expect(hidden.status).toBe(200);
@@ -1209,6 +1217,15 @@ describe('remaining REST projection consumers', () => {
     state.decisions.delete(P1);
     const visible = await controller.update()(request(`/api/v1/projects/${P1}`, { id: P1 }));
     expect((await visible.json()).data).toMatchObject({ project_name: 'Renamed', description: 'secret plan', budgeted_hours: 40 });
+  });
+
+  it('rejects a single project update result with an unexpected identity', async () => {
+    const controller = new ApiProjectController();
+    (controller as any).validateData = vi.fn(async () => ({ project_name: 'Renamed' }));
+    (controller as any).projectService.updateWithDecisions = vi.fn(() => projectMutationResult(state.projects[1]));
+
+    const response = await controller.update()(request(`/api/v1/projects/${P1}`, { id: P1 }));
+    expect(response.status).toBe(404);
   });
 
   it('ticket bundle independently projects complete master and child records', async () => {
@@ -3316,7 +3333,7 @@ describe('scoped dependencies and project bulk response projections', () => {
     { method: 'bulkStatusUpdate', service: 'bulkStatusUpdate', payload: { projectIds: [P1], status: 's-2' } },
   ])('project $method serializes only projected mutation results', async ({ method, service, payload }) => {
     const c = new ApiProjectController();
-    (c as any).projectService[service] = vi.fn(async () => [{ ...state.projects[0], project_name: 'Visible updated name' }]);
+    (c as any).projectService[service] = vi.fn(async () => [await projectMutationResult({ ...state.projects[0], project_name: 'Visible updated name' })]);
     const get = () => {
       const req = new NextRequest(`http://localhost/api/v1/projects/${method}`, {
         method: 'PUT', headers: { 'x-api-key': 'k', 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
@@ -3355,7 +3372,7 @@ describe('project bulk writes retain a separate decision for every target', () =
 
   it.each(operations)('$method matches returned rows to their own decision even when reordered', async operation => {
     const c = new ApiProjectController();
-    (c as any).projectService[operation.service] = vi.fn(async () => [state.projects[1], state.projects[0]]);
+    (c as any).projectService[operation.service] = vi.fn(() => Promise.all([state.projects[1], state.projects[0]].map(projectMutationResult)));
     state.decisions.set(P1, { allowed: true, redactedFields: ['projects.description'] });
     state.decisions.set(P2, { allowed: true, redactedFields: ['projects.budgeted_hours'] });
     const response = await invoke(c, operation, [P1, P2]);
@@ -3370,7 +3387,7 @@ describe('project bulk writes retain a separate decision for every target', () =
 
   it.each(operations)('$method performs no writes when any target is denied or suppressed', async operation => {
     const c = new ApiProjectController();
-    const write = vi.fn(async () => [state.projects[0], state.projects[1]]);
+    const write = vi.fn(() => Promise.all([state.projects[0], state.projects[1]].map(projectMutationResult)));
     (c as any).projectService[operation.service] = write;
     for (const decision of [
       { allowed: false, redactedFields: [] },
@@ -3388,7 +3405,7 @@ describe('project bulk writes retain a separate decision for every target', () =
 
   it('fails closed for results outside the authorized target set and malformed target lists', async () => {
     const c = new ApiProjectController();
-    const write = vi.fn(async () => [state.projects[2]]);
+    const write = vi.fn(async () => [await projectMutationResult(state.projects[2])]);
     (c as any).projectService.bulkUpdateProjects = write;
     expect((await invoke(c, operations[0], [P1])).status).toBe(404);
     write.mockClear();

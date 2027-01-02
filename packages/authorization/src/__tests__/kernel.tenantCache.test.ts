@@ -45,3 +45,39 @@ describe('tenant-qualified authorization cache', () => {
     expect(rbacEvaluator).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('concurrent authorization cache loads', () => {
+  it('loads each request snapshot once for concurrent readers', async () => {
+    const load = vi.fn(async () => ['rule']);
+    const cache = new RequestLocalAuthorizationCache();
+
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () => cache.getOrLoad('rules', load))
+    );
+    expect(results).toEqual(Array.from({ length: 10 }, () => ['rule']));
+    expect(cache.get('rules')).toEqual(['rule']);
+    expect(load).toHaveBeenCalledTimes(1);
+
+    await new RequestLocalAuthorizationCache().getOrLoad('rules', load);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('shares a failure across waiters and lets a later lookup retry', async () => {
+    const failure = new Error('Could not load rules');
+    const load = vi.fn<() => Promise<string[]>>().mockRejectedValueOnce(failure).mockResolvedValue(['rule']);
+    const cache = new RequestLocalAuthorizationCache();
+
+    const results = await Promise.allSettled([
+      cache.getOrLoad('rules', load),
+      cache.getOrLoad('rules', load),
+    ]);
+    expect(results).toEqual([
+      { status: 'rejected', reason: failure },
+      { status: 'rejected', reason: failure },
+    ]);
+    expect(cache.get('rules')).toBeUndefined();
+    expect(load).toHaveBeenCalledTimes(1);
+    await expect(cache.getOrLoad('rules', load)).resolves.toEqual(['rule']);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+});

@@ -296,7 +296,7 @@ const ProjectModel = {
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
     projectId: string,
-    lockForUpdate = false,
+    forUpdate = false,
   ): Promise<IProject | null> => {
     if (!tenant) {
       throw new Error('Tenant context is required for getting project');
@@ -318,7 +318,7 @@ const ProjectModel = {
       db.tenantJoin(query, 'users', 'projects.assigned_to', 'users.user_id', { type: 'left' });
       db.tenantJoin(query, 'contacts', 'projects.contact_name_id', 'contacts.contact_name_id', { type: 'left' });
       db.tenantJoin(query, 'statuses as s', 'projects.status', 's.status_id', { type: 'left' });
-      if (lockForUpdate) query.forNoKeyUpdate('projects');
+      if (forUpdate) query.forUpdate('projects');
       const project = await query
         .where('projects.project_id', projectId)
         .first() as IProject | undefined;
@@ -453,9 +453,11 @@ const ProjectModel = {
 
     try {
       await withTransaction(knexOrTrx, async (trx) => {
+        const project = await tenantScopedTable(trx, 'projects', tenant)
+          .where({ project_id: projectId }).forUpdate().first('project_id');
+        if (!project) throw new Error(`Project ${projectId} not found in tenant ${tenant}`);
         const phaseIds = await tenantScopedTable(trx, 'project_phases', tenant)
-          .where('project_id', projectId)
-          .pluck('phase_id') as string[];
+          .where({ project_id: projectId }).orderBy('phase_id').forUpdate().pluck('phase_id') as string[];
         const taskIds = await tenantScopedTable(trx, 'project_tasks', tenant)
           .whereIn('phase_id', phaseIds)
           .pluck('task_id') as string[];
@@ -500,15 +502,17 @@ const ProjectModel = {
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
     phaseId: string,
-    phaseData: Partial<IProjectPhase>
+    phaseData: Partial<IProjectPhase>,
+    projectId?: string
   ): Promise<IProjectPhase> => {
     if (!tenant) {
       throw new Error('Tenant context is required for updating project phase');
     }
 
     try {
-      const [updatedPhase] = await tenantScopedTable<IProjectPhase>(knexOrTrx, 'project_phases', tenant)
-        .where('phase_id', phaseId)
+      const query = tenantScopedTable<IProjectPhase>(knexOrTrx, 'project_phases', tenant).where('phase_id', phaseId);
+      if (projectId) query.where('project_id', projectId);
+      const [updatedPhase] = await query
         .update({
           ...phaseData,
           updated_at: knexOrTrx.fn.now()
@@ -548,6 +552,11 @@ const ProjectModel = {
 
     try {
       await withTransaction(knexOrTrx, async (trx) => {
+        // Authorized callers already hold the project lock. Take the
+        // phase lock before task deletion even for direct model callers.
+        const phase = await tenantScopedTable(trx, 'project_phases', tenant)
+          .where({ phase_id: phaseId }).forUpdate().first('phase_id');
+        if (!phase) throw new Error(`Phase ${phaseId} not found in tenant ${tenant}`);
         const taskIds = await tenantScopedTable(trx, 'project_tasks', tenant)
           .where('phase_id', phaseId)
           .pluck('task_id') as string[];
@@ -946,9 +955,9 @@ const ProjectModel = {
             throw new Error('Phase ID is required for update');
           }
           // Remove wbs_code from updates to prevent override
-          const { wbs_code: _wbs, ...phaseUpdate } = phase as any;
+          const { phase_id, wbs_code: _wbs, ...phaseUpdate } = phase;
           await tenantScopedTable(trx, 'project_phases', tenant)
-            .where({ project_id: projectId, phase_id: phase.phase_id })
+            .where({ project_id: projectId, phase_id })
             .update({
               ...phaseUpdate,
               updated_at: phaseUpdate.updated_at ?? trx.fn.now(),

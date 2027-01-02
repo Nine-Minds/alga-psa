@@ -23,6 +23,11 @@ vi.mock('@/lib/actions/inboundWebhookActions', () => inboundActions);
 const authenticateApiKeyRequest = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api/middleware/apiAuthMiddleware', () => ({ authenticateApiKeyRequest }));
 
+vi.mock('@/lib/productAccess', () => ({
+  getTenantProduct: vi.fn(async () => 'psa'),
+  ProductAccessError: class ProductAccessError extends Error {},
+}));
+
 const webhookFixture = {
   inboundWebhookId: 'webhook-1',
   tenant: 'tenant-a',

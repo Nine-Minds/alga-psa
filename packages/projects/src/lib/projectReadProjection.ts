@@ -1,6 +1,23 @@
-import { isReadFieldHidden, isResourceHidden, isRecordFieldHidden, projectReadableRecord, PROJECT_CLIENT_IDENTITY_FIELDS } from '@alga-psa/authorization/recordProjection';
+import {
+  PROJECT_TASK_RELATIONS,
+  canonicalProjectChildResource,
+  isProjectChildFieldRedacted,
+  isProjectFieldRedacted,
+  isProjectTaskRelationReadable,
+} from '@alga-psa/authorization/projectTaskRelationVisibility';
+import { isReadFieldHidden, isRecordFieldHidden, projectReadableRecord, PROJECT_CLIENT_IDENTITY_FIELDS } from '@alga-psa/authorization/recordProjection';
+import { isProjectChecklistReadable } from '@alga-psa/authorization/projectChecklistProjection';
 import type { IProject } from '@alga-psa/types';
 import type { ProjectAuthorizationFields } from '@alga-psa/authorization/projectReadAuthorization';
+
+export {
+  canonicalProjectChildResource,
+  isProjectChildFieldRedacted,
+  isProjectFieldRedacted,
+  isProjectTaskRelationNamed,
+  isProjectTaskRelationReadable,
+  type ProjectTaskRelation,
+} from '@alga-psa/authorization/projectTaskRelationVisibility';
 
 export type ProjectReadDecision = {
   allowed: boolean;
@@ -25,7 +42,6 @@ export const PROJECT_SEARCH_INDEX_FIELD_SOURCES: Record<ProjectSearchIndexType, 
   project_task: PROJECT_INDEX_FIELD_SOURCES.project_task,
   project_task_comment: PROJECT_INDEX_FIELD_SOURCES.project_task_comment,
 };
-
 const PROJECT_FIELD_SOURCES: Record<string, string[]> = {
   client_name: ['client_id', 'client_name'],
   assigned_to_first_name: ['assigned_to', 'assigned_to_first_name', 'assigned_to_last_name', 'assigned_user'],
@@ -53,43 +69,8 @@ export function isProjectReadFieldHidden(redactedFields: readonly string[], fiel
     || (group !== undefined && isReadFieldHidden(redactedFields, readAliases(group)));
 }
 
-export function isProjectFieldRedacted(redactedFields: readonly string[], field: string): boolean {
-  return redactedFields.some((redacted) =>
-    redacted === '*' || redacted === 'projects.*' || redacted === 'project.*' ||
-    redacted === field || redacted === `projects.${field}` || redacted === `project.${field}`
-  );
-}
-
 export function isWholeProjectRedacted(redactedFields: readonly string[]): boolean {
   return redactedFields.some((field) => field === '*' || field === 'projects.*' || field === 'project.*');
-}
-
-/** Canonical singular aliases shared by child reads and child writes. */
-export function canonicalProjectChildResource(resource: string): string {
-  const aliases: Record<string, string> = {
-    statuses: 'status',
-    standard_statuses: 'standard_status',
-  };
-  return aliases[resource] ?? (resource.endsWith('ies')
-    ? `${resource.slice(0, -3)}y`
-    : resource.endsWith('s')
-      ? resource.slice(0, -1)
-      : resource);
-}
-
-/** Applies the same field and wildcard aliases used by child-write checks to a read projection. */
-export function isProjectChildFieldRedacted(
-  redactedFields: readonly string[],
-  resource: string,
-  field: string,
-): boolean {
-  const childResource = canonicalProjectChildResource(resource);
-  const candidates = [field, `${resource}.${field}`, `${childResource}.${field}`];
-  return isResourceHidden(redactedFields, [resource, childResource])
-    || isReadFieldHidden(redactedFields, [...candidates, ...candidates.map(candidate => `values.${candidate}`)])
-    || redactedFields.some((redacted) =>
-      candidates.some((candidate) => isProjectFieldRedacted([redacted], candidate)),
-    );
 }
 
 export function assertProjectFieldsWritable(redactedFields: readonly string[], fields: readonly string[]): void {
@@ -106,15 +87,35 @@ export function assertProjectFieldsWritable(redactedFields: readonly string[], f
   }
 }
 
-/** Rejects writes to fields redacted on a project-owned child resource. */
+/**
+ * Rejects any checklist write by a caller whose decisions hide the whole checklist, whatever fields it names.
+ * Call only when a checklist is being written.
+ */
+export function assertProjectChecklistWritable(redactedFields: readonly string[]): void {
+  if (!isProjectChecklistReadable(redactedFields)) {
+    throw new Error('Permission denied: Cannot update redacted project fields');
+  }
+}
+
+/**
+ * Rejects writes to fields redacted on a project-owned child resource. A direct write to a task relation the caller
+ * cannot read is refused whole. `cascade` marks rows that only follow a task being moved or deleted, where the named
+ * fields alone decide.
+ */
 export function assertProjectChildFieldsWritable(
   redactedFields: readonly string[],
   resource: string,
   fields: readonly string[],
+  { cascade = false }: { cascade?: boolean } = {},
 ): void {
+  if (resource === 'task_checklist_items') assertProjectChecklistWritable(redactedFields);
+  const relation = PROJECT_TASK_RELATIONS.find((name) => name === resource);
+  if (relation && !cascade && !isProjectTaskRelationReadable(redactedFields, relation)) {
+    throw new Error('Permission denied: Cannot update redacted project fields');
+  }
   const childResource = canonicalProjectChildResource(resource);
   const hidden = fields.filter((field) => {
-    if (resource === 'project_phases' || resource === 'project_tasks' || resource === 'task_checklist_items' || resource === 'project_ticket_links') {
+    if (resource === 'project_phases' || resource === 'project_tasks' || resource === 'task_checklist_items' || (resource === 'project_ticket_links' && !cascade)) {
       return isProjectChildFieldRedacted(redactedFields, resource, field);
     }
     const candidates = [field, `${resource}.${field}`, `${childResource}.${field}`];

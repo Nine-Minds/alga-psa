@@ -847,6 +847,9 @@ function ProjectsList({ initialProjects, initialListViews, initialProjectTags, i
         void refreshTagChoices();
       }
 
+      // A creator whose rules hide the new project gets no row back to list.
+      if (!newProject.project_id) return;
+
       // Create a new object with additional properties
       const projectWithDetails: IProject = {
         ...newProject,

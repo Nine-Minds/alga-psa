@@ -13,8 +13,7 @@ import {
   coManagedAcceptancePendingError,
   isCoManagedAwaitingAcceptanceLazily,
 } from '@alga-psa/licensing/lifecycle';
-import { getTenantProduct, ProductAccessError } from '@/lib/productAccess';
-import { resolveProductApiBehavior } from '@/lib/productSurfaceRegistry';
+import { assertApiKeyProductAccess } from './apiProductAccess';
 import { 
   ApiRequest, 
   AuthenticatedApiRequest,
@@ -102,11 +101,7 @@ export async function withApiKeyAuth(
     try {
       const apiRequest = await authenticateApiKeyRequest(req);
 
-      const productCode = await getTenantProduct(apiRequest.context!.tenant);
-      const pathname = new URL(req.url).pathname;
-      if (resolveProductApiBehavior(productCode, pathname) === 'denied') {
-        throw new ProductAccessError(`api:${pathname}`, productCode);
-      }
+      await assertApiKeyProductAccess(apiRequest.context!.tenant, req.url);
 
       // Run the handler within the tenant context and with the API-key user
       // established, so `withAuth`-wrapped server actions resolve the caller.

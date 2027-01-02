@@ -26,7 +26,7 @@ vi.mock('@alga-psa/db', () => ({
     const filters: Record<string, unknown> = {};
     const builder: any = {
       where(filter: Record<string, unknown> | string, value?: unknown) { if (typeof filter === 'string') filters[filter] = value; else Object.assign(filters, filter); return builder; },
-      select() { return builder; }, orderBy() { return builder; },
+      select() { return builder; }, orderBy() { return builder; }, forUpdate() { return builder; },
       async first() {
         if (table === 'project_phases') return state.phases[String(filters.phase_id)];
         return null;
@@ -58,8 +58,9 @@ vi.mock('../models/projectTask', () => ({ default: {
   getTaskById: async () => ({ ...state.task }),
   getTaskTicketLinks: async () => [],
 } }));
-vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) => {
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/projectReadAuthorization')>(),
+  createProjectActionDecider: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) => {
     if (action === 'update') state.projectChecks.push(project.project_id ?? '');
     return action === 'read' ? { allowed: true, redactedFields: [] } : state.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] };
   },

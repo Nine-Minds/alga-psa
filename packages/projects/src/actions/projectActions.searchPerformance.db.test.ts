@@ -65,6 +65,7 @@ const SEARCH_TERMS = {
   common: 'commonamber',
   rare: 'rarezircon',
   noMatch: 'nevermatchingtoken',
+  phrase: '"search performance fixture"',
   mixedPositiveExclusion: 'commonamber -hiddenamber',
   exclusionOnly: '-hiddenamber',
 } as const;
@@ -220,7 +221,7 @@ async function runBenchmark(): Promise<Record<string, unknown>> {
     const actualQueries = benchmarkState.capturedSearchQueries;
     if (actualQueries.length === 0) throw new Error('Could not capture the actual project search SQL from the transaction raw-query boundary.');
     const statements = actualQueries.map((query, index) => ({
-      label: query.sql.includes('has_exclusion') ? 'candidateLookup'
+      label: query.sql.includes('requires_projected_vector') ? 'candidateLookup'
         : query.sql.includes('searchable_with_vector') ? 'projectedMatch'
           : 'baselineSearch',
       index,
@@ -256,7 +257,7 @@ async function runBenchmark(): Promise<Record<string, unknown>> {
 
   const [pg, settings, indexStats, tenantCounts, indexDefinitions] = await Promise.all([
     benchmarkState.trx.raw('SELECT version() AS version'),
-    benchmarkState.trx.raw("SELECT name, setting, unit FROM pg_settings WHERE name IN ('shared_buffers', 'work_mem', 'effective_cache_size', 'random_page_cost', 'default_text_search_config') ORDER BY name"),
+    benchmarkState.trx.raw("SELECT name, setting, unit, source FROM pg_settings WHERE name IN ('shared_buffers', 'work_mem', 'effective_cache_size', 'random_page_cost', 'default_text_search_config', 'enable_nestloop', 'jit') ORDER BY name"),
     benchmarkState.trx.raw("SELECT relname, indexrelname, idx_scan, idx_tup_read, idx_tup_fetch FROM pg_stat_user_indexes WHERE relname = 'app_search_index' ORDER BY indexrelname"),
     benchmarkState.trx.raw('SELECT object_type, count(*)::int AS count FROM app_search_index WHERE tenant = ? GROUP BY object_type ORDER BY object_type', [tenant]),
     benchmarkState.trx.raw("SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'app_search_index' ORDER BY indexname"),
@@ -334,7 +335,7 @@ describe('project list search performance benchmark (isolated disposable Postgre
     benchmarkState.trx = null;
   });
 
-  it('records authorization, SQL, and total action timings plus real plans for common, rare, and no-match searches', async () => {
+  it('records authorization, SQL, and total action timings and verifies visible result counts', async () => {
     const result = await runBenchmark();
     expect(result.authorization).toMatchObject({
       projectDecisionCounts: {
@@ -344,10 +345,11 @@ describe('project list search performance benchmark (isolated disposable Postgre
         redactedDenied: PROJECT_COUNT / 2,
       },
     });
-    expect(result.searches).toHaveProperty('common');
-    expect(result.searches).toHaveProperty('rare');
-    expect(result.searches).toHaveProperty('noMatch');
     const searches = result.searches as Record<string, { returnedProjectCount: number }>;
+    expect(searches.common.returnedProjectCount).toBe(Math.ceil(PROJECT_COUNT / 4));
+    expect(searches.rare.returnedProjectCount).toBe(PROJECT_COUNT > 2 ? 1 : 0);
+    expect(searches.noMatch.returnedProjectCount).toBe(0);
+    expect(searches.phrase.returnedProjectCount).toBe(PROJECT_COUNT / 2);
     expect(searches).toHaveProperty('mixedPositiveExclusion');
     expect(searches).toHaveProperty('exclusionOnly');
     if (result.revision !== ORIGINAL_STORED_VECTOR_BASELINE) {

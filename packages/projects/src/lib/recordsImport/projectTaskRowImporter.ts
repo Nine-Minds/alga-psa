@@ -6,6 +6,7 @@ import { createProjectTask } from '@alga-psa/shared/lib/projects/projectTaskWrit
 import { associateCopiedTaskDescriptionImages } from '@alga-psa/shared/lib/taskDescriptionUploadSession';
 import { writeTagCell } from '@alga-psa/tags/lib/tagWriteCore';
 import ProjectTaskModel from '../../models/projectTask';
+import { lockProjects } from '../projectLocks';
 import type { ProjectTaskImportFileRow, ProjectTaskImportOptions } from './fields';
 import { describeProjectTaskRowError, failRow, taskMessage } from './projectTaskImportMessages';
 import { assertPriority, findOrCreatePhase, resolveStatus, writableProject } from './projectTaskImportReferences';
@@ -47,6 +48,8 @@ export function createProjectTaskRowImporter(options: ProjectTaskImportOptions):
 
       // Before anything is written, and for every row: access removed during a long import stops the rows that follow.
       const project = await writableProject(context, options.projectId);
+      // Tagging locks the project, which has to be held before the locks that creating the task takes.
+      if (row.tags?.length) await lockProjects(trx, tenant, [project.project_id]);
       const agentIds = (row.additional_agent_ids ?? []).filter((id) => id !== row.assigned_to);
       // Decides only for a user whose view of other people is limited; everyone else passes.
       await assertAssigneesInActorProjection(

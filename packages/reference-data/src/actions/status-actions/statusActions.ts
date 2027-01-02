@@ -2,6 +2,7 @@
 
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
+import { hasPermission, statusMutationPermission } from '@alga-psa/auth/rbac';
 import { withAuth } from '@alga-psa/auth';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
@@ -15,10 +16,26 @@ import { statusActionErrorFrom, type StatusActionError } from './statusActionErr
 
 type StatusSearchEventType = 'STATUS_CREATED' | 'STATUS_UPDATED' | 'STATUS_DELETED';
 
+async function assertStatusMutationAllowed(
+  user: IUserWithRoles,
+  trx: Knex.Transaction,
+  operation: 'create' | 'update' | 'delete',
+  ...statusTypes: ItemType[]
+): Promise<void> {
+  // Some status lookups still classify rows by item_type.
+  if (statusTypes.includes('ticket')) throw new Error('Ticket statuses must be managed from board settings');
+  for (const type of new Set(statusTypes)) {
+    const permission = statusMutationPermission(type, operation, user);
+    if (!permission || !await hasPermission(user, permission.resource, permission.action, trx)) {
+      throw new Error('Permission denied: Cannot manage status');
+    }
+  }
+}
+
 function statusDeleteErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
 
-  if (message === 'Status not found') {
+  if (message === 'Status not found' || message.startsWith('Permission denied') || message.startsWith('Ticket statuses')) {
     return message;
   }
 
@@ -101,13 +118,14 @@ export const createStatus = withAuth(async (user, { tenant }, statusData: Omit<I
     return actionError('Status name is required', 'msp/settings:errors.status.nameRequired');
   }
 
-  if (statusData.status_type === ('ticket' as ItemType)) {
+  if (statusData.status_type === 'ticket' || statusData.item_type === 'ticket') {
     return actionError('Ticket statuses must be managed from board settings', 'msp/settings:errors.status.manageFromBoard');
   }
 
   const {knex: db} = await createTenantKnex();
   try {
     const newStatus = await withTransaction(db, async (trx: Knex.Transaction) => {
+      await assertStatusMutationAllowed(user, trx, 'create', statusData.status_type, statusData.item_type ?? statusData.status_type);
       // Check if status with same name already exists
       const existingStatus = await statusesQuery(trx, tenant)
         .where({
@@ -205,6 +223,7 @@ export const updateStatus = withAuth(async (_user, { tenant }, statusId: string,
         .where({
           status_id: statusId
         })
+        .forUpdate()
         .first() as IStatus | undefined;
 
       if (!currentStatus) {
@@ -212,9 +231,10 @@ export const updateStatus = withAuth(async (_user, { tenant }, statusId: string,
       }
 
       const effectiveStatusType = statusData.status_type || currentStatus.status_type;
-      if (effectiveStatusType === ('ticket' as ItemType)) {
-        throw new Error('Ticket statuses must be managed from board settings');
-      }
+      await assertStatusMutationAllowed(
+        _user, trx, 'update', currentStatus.status_type, currentStatus.item_type ?? currentStatus.status_type,
+        effectiveStatusType, statusData.item_type || currentStatus.item_type || effectiveStatusType,
+      );
 
       // New records are created with the default status, so it must stay open — otherwise
       // every logged interaction is born closed. Existing closed defaults (the old interaction
@@ -397,23 +417,7 @@ export const deleteStatus = withAuth(async (
 
   try {
     const { knex } = await createTenantKnex();
-    const currentStatus = await statusesQuery(knex, tenant)
-      .where({
-        status_id: statusId,
-      })
-      .first() as IStatus | undefined;
-
-    if (currentStatus?.status_type === ('ticket' as ItemType)) {
-      return {
-        success: false,
-        canDelete: false,
-        code: 'VALIDATION_FAILED',
-        message: 'Ticket statuses must be managed from board settings',
-        dependencies: [],
-        alternatives: []
-      };
-    }
-
+    let statusType: ItemType | undefined;
     const result = await deleteEntityWithValidation('status', statusId, knex, tenant, async (trx, tenantId) => {
       const deletedCount = await statusesQuery(trx, tenantId)
         .where({
@@ -424,6 +428,11 @@ export const deleteStatus = withAuth(async (
       if (deletedCount === 0) {
         throw new Error('Status not found');
       }
+    }, async trx => {
+      const status = await statusesQuery(trx, tenant).where({ status_id: statusId }).forUpdate().first();
+      if (!status) throw new Error('Status not found');
+      statusType = status.status_type;
+      await assertStatusMutationAllowed(_user, trx, 'delete', statusType, status.item_type ?? statusType);
     });
 
     if (result.deleted === true) {
@@ -431,7 +440,7 @@ export const deleteStatus = withAuth(async (
         'STATUS_DELETED',
         tenant,
         statusId,
-        currentStatus?.status_type,
+        statusType,
         _user.user_id,
       );
     }
@@ -446,7 +455,7 @@ export const deleteStatus = withAuth(async (
     return {
       success: false,
       canDelete: false,
-      code: 'VALIDATION_FAILED',
+      code: statusDeleteErrorMessage(error).startsWith('Permission denied') ? 'PERMISSION_DENIED' : 'VALIDATION_FAILED',
       message: statusDeleteErrorMessage(error),
       dependencies: [],
       alternatives: []

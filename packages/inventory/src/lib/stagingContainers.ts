@@ -123,6 +123,11 @@ export async function updateContainer(
   custody?: StagingCustodyContext,
 ): Promise<IStagingContainer> {
   return runInTransaction(db, async (trx) => {
+    // Project before box, the order task deletion takes them in.
+    if (patch.task_id) {
+      const owner = await trx('staging_containers').where({ tenant, container_id: containerId }).first('project_id');
+      if (owner) await trx('projects').where({ tenant, project_id: owner.project_id }).forShare().first('project_id');
+    }
     const container = await lockContainer(trx, tenant, containerId);
     const update: Record<string, unknown> = { updated_at: trx.fn.now() };
     let movedTo: string | null = null;

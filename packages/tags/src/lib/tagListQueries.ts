@@ -1,6 +1,8 @@
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import type { ITag, IUserWithRoles, TaggedEntityType } from '@alga-psa/types';
+import { isProjectTaggedType, readableProjectTaggedIds } from '@alga-psa/authorization/projectTaskTagAccess';
+import { projectTaskTagPrincipal } from './projectTaskTagPrincipal';
 import { resolveTagReadScope } from './tagReadScope';
 import { applyUsableDefinitionScope, isTagWriteGoverned } from './tagWriteScope';
 
@@ -37,6 +39,12 @@ export async function loadTagsByType(
     // A resolver-governed seat is offered every definition it can see, including one whose last use it removed: it
     // cannot recreate a definition, so a tag the MSP defined must stay pickable. Everyone else keeps the list as is.
     const seatChoices = Boolean(readScope) && await isTagWriteGoverned(trx, { tenant, user });
+    // Project and task tags follow the project: a text used only on records the caller cannot see is not offered.
+    const visibleIds = isProjectTaggedType(entityType)
+      ? await readableProjectTaggedIds(trx, projectTaskTagPrincipal(trx, tenant, user))
+      : null;
+    const anyMappingQuery = tagMappingsQuery.clone();
+    if (visibleIds) tagMappingsQuery.whereRaw('lower(??::text) = ANY(?::text[])', ['tm.tagged_id', visibleIds]);
     const definitions = await scopedDb.table('tag_definitions as td')
       .distinctOn('td.tag_text')
       .select('td.*')
@@ -44,6 +52,11 @@ export async function loadTagsByType(
       .modify((query) => {
         if (seatChoices && readScope) {
           applyUsableDefinitionScope(trx, tenant, readScope, query, 'td', true);
+          if (visibleIds) {
+            query.where((builder) => builder.whereExists(tagMappingsQuery)
+              .orWhereExists(tagReferencesQuery)
+              .orWhereNotExists(anyMappingQuery));
+          }
           return;
         }
         query.where((builder) => builder.whereExists(tagMappingsQuery).orWhereExists(tagReferencesQuery));

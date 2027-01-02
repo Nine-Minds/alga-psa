@@ -6,6 +6,8 @@ import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
 import { readProjectRecord } from '../lib/projectReadAuthorization';
+import { isChecklistCompletionReadable } from '../lib/projectChecklistProjection';
+import { projectTaskRelationByTask } from '../lib/projectTaskRelationProjection';
 import { findTagsByEntityIds } from '@alga-psa/tags/actions/tagActions';
 import { isTagActionError } from '@alga-psa/tags/actions/tagActionErrors';
 import { Knex } from 'knex';
@@ -192,7 +194,7 @@ function taskToRow(
     ? lookups.priorities[task.priority_id] || ''
     : '';
 
-  const tags = (taskTags[task.task_id] || []).map(t => t.tag_text).join(', ');
+  const tags = (taskTags[task.task_id] || []).map(t => t.tag_text).filter(Boolean).join(', ');
 
   const checklist = checklistCounts[task.task_id];
   const checklistProgress = checklist
@@ -428,10 +430,13 @@ export const exportProjectTasksToCSV = withAuth(async (
       // Resolve lookups, tags, and checklist counts in parallel
       const [lookups, tagsResult, checklistRows] = await Promise.all([
         resolveNameLookups(trx, tenant, tasks),
-        findTagsByEntityIds(taskRowIds, 'project_task').catch(() => []),
+        findTagsByEntityIds(taskRowIds, 'project_task').catch((error) => {
+          console.error('[exportProjectTasksCsv] Failed to load task tags:', error);
+          return [];
+        }),
         tenantScopedTable(trx, 'task_checklist_items', tenant)
           .whereIn('task_id', taskRowIds)
-          .select('task_id', 'completed'),
+          .select('checklist_item_id', 'task_id', 'completed'),
       ]);
       const tagsArray = isTagActionError(tagsResult) ? [] : tagsResult;
       if (isTagActionError(tagsResult)) {
@@ -448,17 +453,21 @@ export const exportProjectTasksToCSV = withAuth(async (
 
       // Build checklist counts map
       const checklistCounts: Record<string, ChecklistCounts> = {};
-      for (const item of checklistRows) {
-        if (!checklistCounts[item.task_id]) {
-          checklistCounts[item.task_id] = { total: 0, completed: 0 };
-        }
-        checklistCounts[item.task_id].total++;
-        if (item.completed) {
-          checklistCounts[item.task_id].completed++;
+      // A count of completed items says nothing a reader may not know only if they may see `completed`.
+      if (isChecklistCompletionReadable(decision.redactedFields)) {
+        for (const item of checklistRows) {
+          if (!checklistCounts[item.task_id]) {
+            checklistCounts[item.task_id] = { total: 0, completed: 0 };
+          }
+          checklistCounts[item.task_id].total++;
+          if (item.completed) {
+            checklistCounts[item.task_id].completed++;
+          }
         }
       }
 
-      const rows = tasks.map(t => taskToRow(t, lookups, taskTags, checklistCounts));
+      const visibleTags = projectTaskRelationByTask(taskTags, decision.redactedFields, 'tag_mappings');
+      const rows = tasks.map(t => taskToRow(t, lookups, visibleTags, checklistCounts));
 
       // Use selected fields if provided, otherwise all fields
       const allFieldKeys = CSV_FIELDS as readonly string[];
@@ -468,6 +477,7 @@ export const exportProjectTasksToCSV = withAuth(async (
 
       const hiddenFields = new Set(requestedFields.filter(field =>
         isRecordFieldHidden('task', field, decision.redactedFields)
+        || (field === 'checklist_progress' && !isChecklistCompletionReadable(decision.redactedFields))
         || (field === 'phase' && isRecordFieldHidden('phase', 'phase_name', decision.redactedFields))
         || (field === 'assigned_team' && isRecordFieldHidden('task', 'assigned_team_id', decision.redactedFields))
         || (field === 'priority' && isRecordFieldHidden('task', 'priority_id', decision.redactedFields))

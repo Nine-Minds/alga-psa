@@ -160,7 +160,7 @@ describe('project task events from My Activities', () => {
     await db('tag_definitions').insert({ tenant: world.tenant, tag_id: ticketTagId, tag_text: 'croquet', tagged_type: 'ticket' });
     await db('tag_mappings').insert({ tenant: world.tenant, mapping_id: uuidv4(), tag_id: ticketTagId, tagged_id: taggedTicket, tagged_type: 'ticket' });
 
-    const tasks = await fetchProjectActivities(world.alice, world.tenant, { projectTaskTagIds: [taskTagId] });
+    const tasks = await fetchProjectActivities(world.alice, world.tenant, { projectTaskTagIds: [taskTagId] }, world.user);
     const tickets = await fetchTicketActivities(world.alice, world.tenant, { ticketTagIds: [ticketTagId] });
     expect(tasks.map(({ id }) => id)).toEqual([taggedTask]);
     expect(tickets.map(({ id }) => id)).toEqual([taggedTicket]);

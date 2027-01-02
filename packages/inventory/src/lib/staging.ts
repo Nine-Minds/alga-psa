@@ -147,14 +147,19 @@ async function loadProject(trx: Knex.Transaction, tenant: string, projectId: str
   return project;
 }
 
-/** A task must belong to the project it is staged against. */
+/**
+ * A task must belong to the project it is staged against, and stay there until the write commits. Writers that
+ * move tasks take the project FOR UPDATE; a share lock holds them off without blocking other staging work.
+ */
 export async function assertTaskInProject(trx: Knex.Transaction, tenant: string, projectId: string, taskId: string | null | undefined): Promise<void> {
   if (!taskId) return;
+  await trx('projects').where({ tenant, project_id: projectId }).forShare().first('project_id');
   const task = await trx('project_tasks as t')
     .join('project_phases as ph', function () {
       this.on('ph.phase_id', '=', 't.phase_id').andOn('ph.tenant', '=', 't.tenant');
     })
     .where({ 't.tenant': tenant, 't.task_id': taskId, 'ph.project_id': projectId })
+    .forShare('t')
     .first('t.task_id');
   if (!task) throw new StagingError('The task does not belong to this project', 'invalid_input');
 }

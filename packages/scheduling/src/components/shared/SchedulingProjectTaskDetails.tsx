@@ -6,6 +6,7 @@ import React from 'react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useOptionalActivityCrossFeature } from '@alga-psa/ui/context';
 import type { SchedulingProjectTaskDetailsRecord } from '../../actions/projectTaskLookupActions';
+import { ProjectTaskBasicDetails } from './ProjectTaskBasicDetails';
 
 interface SchedulingProjectTaskDetailsProps {
   task: SchedulingProjectTaskDetailsRecord;
@@ -27,6 +28,22 @@ export function SchedulingProjectTaskDetails({
   }
 
   const activityCrossFeature = useOptionalActivityCrossFeature();
+  if (task.basic_details_only) {
+    return (
+      <div className="h-full bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div className="flex flex-col gap-block">
+          <h2 className="text-2xl font-semibold">{task.task_name || t('projectTaskDetails.title')}</h2>
+          <ProjectTaskBasicDetails
+            projectName={task.project_name}
+            clientName={task.client_name}
+            startDate={task.start_date}
+            dueDate={task.due_date}
+            statusName={task.status_name}
+          />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="h-full bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
       <div className="flex flex-col gap-block">
@@ -44,7 +61,9 @@ export function SchedulingProjectTaskDetails({
 
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.description.label')}</span>
-          <RichTextViewer className="text-sm mt-fact" content={task.task_description || t('projectTaskDetails.noDescription')} />
+          <RichTextViewer className="text-sm mt-fact" content={task.task_description || t(task.task_description === undefined
+            ? 'projectTaskDetails.notAvailable'
+            : 'projectTaskDetails.noDescription')} />
         </div>
 
         <div>
@@ -59,7 +78,9 @@ export function SchedulingProjectTaskDetails({
 
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.assignedTo.label')}</span>
-          <span className="text-sm block mt-label">{task.assigned_to_name || t('projectTaskDetails.unassigned')}</span>
+          <span className="text-sm block mt-label">{task.assigned_to_name || t(task.assigned_to_name === undefined
+            ? 'projectTaskDetails.notAvailable'
+            : 'projectTaskDetails.unassigned')}</span>
         </div>
 
         <div>
@@ -73,7 +94,7 @@ export function SchedulingProjectTaskDetails({
             <ul className="mt-head list-disc pl-indent text-sm text-[rgb(var(--color-text-700))]">
               {task.checklist_items.map((item) => (
                 <li key={item.checklist_item_id}>
-                  {item.completed ? '[x] ' : '[ ] '}
+                  {item.completed === undefined ? '' : item.completed ? '[x] ' : '[ ] '}
                   {item.item_name || t('projectTaskDetails.untitledItem')}
                 </li>
               ))}

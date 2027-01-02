@@ -110,8 +110,7 @@ export function buildAuthorizationPrincipalSubject(
   return subject;
 }
 
-/** Authorize a resource action with the shared kernel for mutation admission. */
-export async function authorizeApiResource(input: {
+interface ApiResourceActionInput {
   knex: Knex | Knex.Transaction;
   tenant: string;
   user: any;
@@ -119,7 +118,10 @@ export async function authorizeApiResource(input: {
   resource: string;
   action: string;
   recordContext: AuthorizationRecord;
-}): Promise<boolean> {
+  projectionSource?: RedactableRecordSource;
+}
+
+async function decideApiResourceAction(input: ApiResourceActionInput) {
   const kernel = await getAuthorizationKernel();
   const requestCache = new RequestLocalAuthorizationCache();
   const subject = await resolveAuthorizationSubject(input.knex, {
@@ -132,10 +134,26 @@ export async function authorizeApiResource(input: {
     resource: { type: input.resource, action: input.action },
     record: input.recordContext,
   };
-  const decision = input.action === 'read'
-    ? await kernel.authorizeResource(evaluation)
-    : await kernel.authorizeMutation(evaluation);
-  return decision.allowed;
+  return input.action === 'read'
+    ? kernel.authorizeResource(evaluation)
+    : kernel.authorizeMutation(evaluation);
+}
+
+/**
+ * What the caller's rules for an action hide on a record, whether or not they admit the action. For a write that
+ * must honour those rules without requiring the action itself. It gates nothing.
+ */
+export async function apiResourceActionRedactions(input: ApiResourceActionInput): Promise<string[]> {
+  return [...((await decideApiResourceAction(input)).redactedFields ?? [])];
+}
+
+/** Authorize a resource action with the shared kernel for mutation admission. */
+export async function authorizeApiResource(input: ApiResourceActionInput): Promise<boolean> {
+  const decision = await decideApiResourceAction(input);
+  if (!decision.allowed) return false;
+  if (!input.projectionSource) return true;
+  const policy = createRecordProjectionPolicy(decision.redactedFields ?? [], input.projectionSource);
+  return policy.project({}, input.projectionSource) !== null;
 }
 
 /**
@@ -176,13 +194,27 @@ const projectionMark = Symbol('authorizedProjection');
 export type AuthorizedProjection<T = Record<string, any>> = Partial<T> & { readonly [authorizedProjectionBrand]: true };
 
 const projectionPolicy = Symbol('authorizedProjectionPolicy');
+const projectionRedactions = Symbol('authorizedProjectionRedactions');
 
 function markProjection<R extends Record<string, any>>(
-  record: Partial<R>, policy: RecordProjectionPolicy,
+  record: Partial<R>, policy: RecordProjectionPolicy, redactedFields: readonly string[],
 ): AuthorizedProjection<R> {
   Object.defineProperty(record, projectionMark, { value: true, enumerable: false });
   Object.defineProperty(record, projectionPolicy, { value: policy, enumerable: false });
+  Object.defineProperty(record, projectionRedactions, { value: redactedFields, enumerable: false });
   return record as AuthorizedProjection<R>;
+}
+
+/** Retains the projection policy from an admitted mutation for its response. */
+export async function projectApiResourceAction<T extends Record<string, any>>(
+  input: ApiResourceActionInput & { record: T; projectionSource: RedactableRecordSource },
+): Promise<AuthorizedProjection<T> | null> {
+  const decision = await decideApiResourceAction(input);
+  if (!decision.allowed) return null;
+  const redactedFields = decision.redactedFields ?? [];
+  const policy = createRecordProjectionPolicy(redactedFields, input.projectionSource);
+  const projected = policy.project(input.record, input.projectionSource);
+  return projected === null ? null : markProjection(projected, policy, redactedFields);
 }
 
 /**
@@ -237,9 +269,10 @@ export function reprojectUnderDecisions<R extends Record<string, any>>(
     return policy;
   });
   const policy = composeRecordProjectionPolicies(policies);
+  const redactedFields = [...new Set(projections.flatMap(authorizedProjectionRedactions))];
   const project = (row: R): AuthorizedProjection<R> | null => {
     const projected = policy.project(row, source);
-    return projected === null ? null : markProjection<R>(projected, policy);
+    return projected === null ? null : markProjection<R>(projected, policy, redactedFields);
   };
   if (Array.isArray(record)) {
     return (record as R[]).map(project).filter((row) => row !== null);
@@ -249,6 +282,13 @@ export function reprojectUnderDecisions<R extends Record<string, any>>(
 
 export function isAuthorizedProjection(value: unknown): value is AuthorizedProjection {
   return typeof value === 'object' && value !== null && (value as any)[projectionMark] === true;
+}
+
+/** The field redactions of the decision behind `projection`, for write guards that match on the policy's own names. */
+export function authorizedProjectionRedactions(projection: AuthorizedProjection<any>): readonly string[] {
+  const redactedFields: readonly string[] | undefined = (projection as any)[projectionRedactions];
+  if (!redactedFields) throw new Error('authorizedProjectionRedactions requires an authorized projection');
+  return redactedFields;
 }
 
 /** Reads a predicate/display field through the retained policy that authorized this projection. */
@@ -331,7 +371,7 @@ export async function projectApiResourceRead<T extends Record<string, any>>(
   if (projected === null) {
     return null;
   }
-  return markProjection<T>(projected, policy);
+  return markProjection<T>(projected, policy, redactedFields);
 }
 
 /** Batch form for list paths: projects every row, dropping denied/suppressed ones (order preserved). */

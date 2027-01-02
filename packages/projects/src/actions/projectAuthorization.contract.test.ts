@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const readSource = (fileName: string) => readFileSync(path.resolve(__dirname, fileName), 'utf8');
@@ -27,37 +28,139 @@ describe('project authorization kernel contracts', () => {
     expect(projectReadAuthorizationSource).toContain('record: toProjectAuthorizationRecord(project),');
   });
 
+  const recordMutations = [
+    [projectActionsSource, [
+      'createProject', 'updateProject', 'deleteProject', 'addProjectPhase', 'updatePhase',
+      'markPhaseComplete', 'reopenPhase', 'deletePhase', 'reorderPhase', 'updateProjectStructure',
+      'addStatusToProject', 'updateProjectStatus', 'deleteProjectStatus',
+    ]],
+    [projectTaskActionsSource, [
+      'updateTaskWithChecklist', 'addTaskToPhase', 'updateTaskStatus', 'addChecklistItemToTask',
+      'updateChecklistItem', 'deleteChecklistItem', 'deleteTask', 'addTicketLinkInTransaction',
+      'addTicketLinkAction', 'setTicketLinkBillingAction', 'addTaskResourceAction', 'addTaskResourcesAction',
+      'assignTeamToProjectTask', 'removeTeamFromProjectTask', 'removeTaskResourceAction', 'deleteTaskTicketLinkAction',
+      'deleteTaskTicketLinksByTicketIdAction', 'moveTaskToPhase', 'duplicateTaskToPhase', 'reorderTask',
+      'reorderTasksInStatus', 'cleanupOrderKeysForStatus', 'addTaskDependency', 'removeTaskDependency',
+      'updateTaskDependency', 'bulkAddTagsToTasks',
+    ]],
+    [projectTaskStatusActionsSource, [
+      'addStatusToProject', 'copyProjectStatusesToPhase', 'removePhaseStatuses',
+      'updateProjectStatusMapping', 'deleteProjectStatusMapping', 'reorderProjectStatuses',
+    ]],
+  ] as const;
+
+  for (const [source, mutations] of recordMutations) {
+    const file = ts.createSourceFile('actions.ts', source, ts.ScriptTarget.Latest, true);
+    const declarations = new Map<string, ts.Node>();
+    for (const statement of file.statements) {
+      if (ts.isFunctionDeclaration(statement) && statement.name) declarations.set(statement.name.text, statement);
+      if (!ts.isVariableStatement(statement)) continue;
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name)) declarations.set(declaration.name.text, declaration);
+      }
+    }
+
+    it.each(mutations)('T016: %s reaches a shared write gate without read-only project assertions', (mutation) => {
+      const expectedAction = mutation === 'deleteProject' ? 'delete' : 'update';
+      const mutationWrapper = declarations.get('assertProjectMutationAllowed');
+      const visited = new Set<ts.Node>();
+      const actionsReached = new Set<string>();
+      const visit = (node: ts.Node, insideMutationWrapper = false) => {
+        if (visited.has(node)) return;
+        visited.add(node);
+        if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+          const name = node.expression.text;
+          const actionArgument = node.arguments[4];
+          const action = actionArgument && ts.isStringLiteral(actionArgument) ? actionArgument.text : undefined;
+          expect(name, mutation).not.toMatch(/^(assertProjectReadAllowed|createProjectReadDecider)/);
+          if (name === 'createProjectReadAuthorizer') {
+            const argument = node.arguments[3];
+            expect(argument && ts.isStringLiteral(argument) && ['update', 'delete'].includes(argument.text), mutation).toBe(true);
+          }
+          if (name === 'assertProjectActionAllowed') {
+            if (insideMutationWrapper && actionArgument?.getText(file) === 'action') {
+              actionsReached.add('update');
+            } else {
+              expect(action, mutation).toBe(expectedAction);
+              actionsReached.add(action!);
+            }
+          }
+          if (name === 'assertProjectCreateAllowed') actionsReached.add('create');
+          const declaration = declarations.get(name);
+          if (declaration === mutationWrapper && declaration) {
+            if (source === projectActionsSource || action !== undefined) {
+              expect(action, mutation).toBe('update');
+            }
+          }
+          if (declaration) visit(declaration, declaration === mutationWrapper);
+        }
+        ts.forEachChild(node, child => visit(child, insideMutationWrapper));
+      };
+
+      const declaration = declarations.get(mutation);
+      expect(declaration, mutation).toBeDefined();
+      visit(declaration!);
+      const requiredActions = mutation === 'createProject' ? ['create']
+        : mutation === 'deleteProject' ? ['delete', 'update'] : ['update'];
+      expect(actionsReached, mutation).toEqual(new Set(requiredActions));
+    });
+  }
+
+  it('T016: preserves one project kernel and keeps tenant library mutations coarse-gated', () => {
+    for (const [source] of recordMutations) {
+      expect(source).not.toContain('createAuthorizationKernel');
+      expect(source).not.toMatch(/async function assertProjectReadAllowed/);
+    }
+    expect(projectActionsSource).toContain('assertProjectActionAllowed(conn, tenant, user, projectId, action)');
+    for (const source of [projectTaskActionsSource, projectTaskStatusActionsSource]) {
+      expect(source).toContain("const action = typeof actionOrWrites === 'string' ? actionOrWrites : 'update';");
+    }
+    for (const name of ['createTenantProjectStatus', 'updateTenantProjectStatus', 'deleteTenantProjectStatus', 'reorderTenantProjectStatuses']) {
+      const libraryAction = projectTaskStatusActionsSource.split(`export const ${name} =`)[1].split('export const ')[0];
+      expect(libraryAction).toContain("hasPermission(user, 'project', 'update')");
+    }
+    const bootstrap = projectActionsSource.split('export const getProjectTreeData')[1].split('export const updatePhase')[0];
+    expect(bootstrap).toContain("createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles, 'update')");
+    expect(bootstrap).toContain('!coarseUpdateDenied && updateDecision.allowed');
+    const taskType = projectTaskActionsSource.split('export const createCustomTaskType')[1].split('export const addTaskDependency')[0];
+    expect(taskType).toContain("checkPermission(user, 'project', 'create'");
+    const taskEdit = projectTaskActionsSource.split('export const updateTaskWithChecklist')[1].split('export const addTaskToPhase')[0];
+    expect(taskEdit).toContain('taskData.phase_id !== existingTask.phase_id');
+    expect(projectReadAuthorizationSource).toContain('authorizationKernel.authorizeMutation(evaluation)');
+  });
+
   it('T038: narrows project tree/phase/detail/status mutation surfaces through shared project read authorization helpers', () => {
     expect(projectReadAuthorizationSource).toContain('export async function createProjectReadAuthorizer(');
     expect(projectActionsSource).toContain("from '../lib/projectReadAuthorization';");
     expect(projectTaskActionsSource).toContain("from '../lib/projectReadAuthorization';");
-    expect(projectTaskActionsSource).toContain('createProjectMutationAuthorizer');
     expect(projectActionsSource).not.toContain('async function createProjectReadAuthorizer(');
     expect(projectTaskActionsSource).not.toContain('async function createProjectReadAuthorizer(');
     // filterAuthorizedProjects moved with the shared projects-with-phases helpers (alga-2026-0003109).
-    expect(readSource('../lib/projectsWithPhases.ts')).toContain('export async function filterAuthorizedProjects<T extends Partial<IProject>>(');
+    const projectsWithPhasesSource = readSource('../lib/projectsWithPhases.ts');
+    expect(projectsWithPhasesSource).toContain('export async function filterAuthorizedProjects<T extends Partial<IProject>>(');
     expect(projectActionsSource).toContain("from '../lib/projectsWithPhases'");
+    expect(projectActionsSource).not.toContain('async function assertProjectReadAllowed(');
     // The per-project read authorization of getProjectsWithPhases lives in the shared body, so the action and
     // loadReferenceLists redact identically (alga-2026-0003109).
-    const projectsWithPhasesSource = readSource('../lib/projectsWithPhases.ts');
     expect(projectsWithPhasesSource).toContain('const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user);');
     expect(projectsWithPhasesSource).toContain('decision.allowed ? projectReadProjection(project, decision.redactedFields) : null');
     expect(projectsWithPhasesSource).toContain(".whereIn('project_id', projectIds)");
+    expect(projectsWithPhasesSource).toContain('policy.project(phase, PROJECT_PHASE_RECORD_SOURCE)');
+    expect(projectsWithPhasesSource).toContain('statusNamePolicy.project(status, PROJECT_STATUS_MAPPING_SOURCE)');
     expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(decision.redactedFields, 'project_phases', 'phase_name')");
-    expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(decision.redactedFields, 'project_phases', 'wbs_code') ? '' : projected.wbs_code");
+    expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(decision.redactedFields, 'project_phases', 'wbs_code') ? '' : visible.wbs_code");
     expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(decision.redactedFields, 'project_status_mappings', 'custom_name')");
     expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(decision.redactedFields, 'statuses', 'is_closed')");
     expect(projectsWithPhasesSource).toContain('export async function loadProjectsWithPhases(');
     expect(projectActionsSource).toContain('return await loadProjectsWithPhases(knex, tenant, user);');
     expect(projectsWithPhasesSource).not.toContain('createProjectReadDecider');
-    expect(projectActionsSource).toContain('await readProjectRecord(trx, tenant, user as IUserWithRoles, projectId);');
     expect(projectActionsSource).toContain('async function resolveProjectIdForPhase(');
     expect(projectActionsSource).toContain('async function resolveProjectIdsForStatus(');
     expect(projectActionsSource).toContain('const authorizedProjects = validProjects.flatMap((originalProject, index) => {');
     expect(projectActionsSource).toContain('await readProjectRecord(trx, tenant, user as IUserWithRoles, projectId);');
     expect(projectActionsSource).toContain('await authorizeProjectEdit(trx, tenant, user, projectId);');
     expect(projectActionsSource).toContain('await authorizeProjectEdit(trx, tenant, user, projectId, true);');
-    expect(projectActionsSource).toContain("const project = await ProjectModel.getById(trx, tenant, projectId, lockForUpdate);");
+    expect(projectActionsSource).toContain('await assertProjectActionAllowed(');
     expect(projectActionsSource).toContain('const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);');
     expect(projectActionsSource).toContain('const projectIds = await resolveProjectIdsForStatus(trx, tenant, statusId);');
   });
@@ -77,10 +180,9 @@ describe('project authorization kernel contracts', () => {
   });
 
   it('T020: task/checklist/dependency/resource/ticket-link actions enforce reusable parent-project gating', () => {
-    expect(projectTaskActionsSource).toContain('async function assertProjectReadAllowedById(');
     expect(projectTaskActionsSource).toContain('async function resolveProjectIdForTask(');
-    expect(projectTaskActionsSource).toContain('async function resolveProjectIdForChecklistItem(');
-    expect(projectTaskActionsSource).toContain('async function resolveProjectIdForTaskResourceAssignment(');
+    expect(readSource('../lib/projectLocks.ts')).toContain('export async function lockTaskPhases(');
+    expect(projectTaskActionsSource).toContain('await lockTaskPhases(trx');
     expect(projectTaskActionsSource).toContain('async function resolveProjectIdForTaskTicketLink(');
     expect(projectTaskActionsSource).toContain('async function resolveProjectIdsForTicket(');
     expect(projectTaskActionsSource).toContain('export const updateTaskWithChecklist = withAuth(async (');
@@ -94,14 +196,14 @@ describe('project authorization kernel contracts', () => {
     expect(projectTaskActionsSource).toContain('export const addTicketLinkAction = withAuth(async (');
     expect(projectTaskActionsSource).toContain('export const deleteTaskTicketLinkAction = withAuth(async (');
     expect(projectTaskActionsSource).toContain("await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);");
-    expect(projectTaskActionsSource).toContain('const sourceProjectId = await resolveProjectIdForPhase(trx, tenant, existingTask.phase_id);');
-    expect(projectTaskActionsSource).toContain('const projectId = await resolveProjectIdForChecklistItem(trx, tenant, checklistItemId);');
+    expect(projectTaskActionsSource).toContain('const sourceProjectId = await resolveProjectIdForPhase(trx, tenant, sourceTask.phase_id);');
+    expect(projectTaskActionsSource).toContain('const projectId = source && await resolveProjectIdForPhase(trx, tenant, source.phase_id);');
     expect(projectTaskActionsSource).toContain('const projectIds = await resolveProjectIdsForTicket(trx, tenant, ticketId);');
   });
 
   it('T021: status/phase mapping actions enforce parent-project narrowing and close prior zero-check count surfaces', () => {
-    expect(projectTaskStatusActionsSource).toContain("import { createProjectReadAuthorizer } from '../lib/projectReadAuthorization';");
-    expect(projectTaskStatusActionsSource).toContain('async function assertProjectReadAllowed(');
+    expect(projectTaskStatusActionsSource).toContain("from '../lib/projectReadAuthorization';");
+    expect(projectTaskStatusActionsSource).not.toContain('async function assertProjectReadAllowed(');
     expect(projectTaskStatusActionsSource).toContain('export const getProjectStatusMappings = withAuth(async (');
     expect(projectTaskStatusActionsSource).toContain('export const copyProjectStatusesToPhase = withAuth(async (');
     expect(projectTaskStatusActionsSource).toContain('export const removePhaseStatuses = withAuth(async (');
@@ -119,7 +221,6 @@ describe('project authorization kernel contracts', () => {
     expect(projectTaskActionsSource).toContain('export const getPhaseTaskCounts = withAuth(async (');
     expect(projectTaskActionsSource).toContain('export const getProjectTaskData = withAuth(async (');
     expect(projectTaskActionsSource).toContain("await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');");
-    expect(projectTaskActionsSource).toContain("createProjectMutationAuthorizer(trx, tenant, user as IUserWithRoles, 'update')");
     expect(projectTaskStatusActionsSource).toContain('export const getStatusMappingTaskCount = withAuth(async (');
     expect(projectTaskStatusActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, mapping.project_id);');
   });
@@ -128,11 +229,9 @@ describe('project authorization kernel contracts', () => {
     expect(projectTaskActionsSource).toContain('export const moveTaskToPhase = withAuth(async (');
     expect(projectTaskActionsSource).toContain('export const duplicateTaskToPhase = withAuth(async (');
     expect(projectTaskActionsSource).toContain('export const addTicketLinkAction = withAuth(async (');
-    expect(projectTaskActionsSource).toContain('const sourceProjectId = await resolveProjectIdForPhase(trx, tenant, existingTask.phase_id);');
-    expect(projectTaskActionsSource).toContain("await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, sourceProjectId, 'update');");
-    expect(projectTaskActionsSource).toContain("await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, newPhase.project_id, 'update');");
+    expect(projectTaskActionsSource).toContain('const sourceProjectId = await resolveProjectIdForPhase(trx, tenant, sourceTask.phase_id);');
+    expect(projectTaskActionsSource).toContain("await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [sourceProjectId, newPhase.project_id], 'update');");
     expect(projectTaskActionsSource).toContain("await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');");
-    expect(projectTaskActionsSource).toContain("createProjectMutationAuthorizer(trx, tenant, user as IUserWithRoles, 'update')");
     expect(projectTaskActionsSource).toContain('const allowedTicketIds = await filterAuthorizedTicketIds(');
     expect(projectTaskActionsSource).toContain('originalTicketLinks.map((link) => link.ticket_id)');
     expect(projectTaskActionsSource).toContain('if (!allowedTicketIds.has(link.ticket_id)) {');
@@ -185,6 +284,7 @@ describe('project authorization kernel contracts', () => {
     expect(projectTaskActionsSource).toContain('applyTicketLinkRestriction(link, allowedTicketIds)');
     expect(projectActionsSource).toContain('const allowedTicketIds = await filterAuthorizedTicketIds(');
     expect(projectActionsSource).toContain('ticketLinks.map(link => link.ticket_id)');
-    expect(projectActionsSource).toContain('ticketLinks: ticketLinks.map(link => applyTicketLinkRestriction(link, allowedTicketIds)),');
+    expect(projectActionsSource).toContain('ticketLinks.map(link => applyTicketLinkRestriction(link, allowedTicketIds)),');
+    expect(projectActionsSource).toContain('ticketLinks: projectTaskRelationRows(');
   });
 });

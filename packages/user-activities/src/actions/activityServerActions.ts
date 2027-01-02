@@ -97,7 +97,7 @@ export const fetchProjectActivities = withAuth(async (
 ): Promise<ProjectTaskActivity[]> => {
   try {
     // This function already handles tenant isolation internally
-    return await fetchProjectActivitiesInternal(user.user_id, tenant, filters) as ProjectTaskActivity[];
+    return await fetchProjectActivitiesInternal(user.user_id, tenant, filters, user) as ProjectTaskActivity[];
   } catch (error) {
     console.error("Error fetching project activities:", error);
     throw error;
@@ -232,7 +232,7 @@ export const fetchActivityById = withAuth(async (
         activities = await fetchScheduleActivitiesInternal(user.user_id, tenant, {});
         break;
       case ActivityType.PROJECT_TASK:
-        activities = await fetchProjectActivitiesInternal(user.user_id, tenant, {});
+        activities = await fetchProjectActivitiesInternal(user.user_id, tenant, {}, user);
         break;
       case ActivityType.TICKET:
         activities = await fetchTicketActivitiesInternal(user.user_id, tenant, {});
@@ -316,7 +316,7 @@ export const fetchDashboardActivities = withAuth(async (
       workflowTaskActivities
     ] = await Promise.all([
       fetchScheduleActivitiesInternal(user.user_id, tenant, filters),
-      fetchProjectActivitiesInternal(user.user_id, tenant, filters),
+      fetchProjectActivitiesInternal(user.user_id, tenant, filters, user),
       fetchTicketActivitiesInternal(user.user_id, tenant, filters),
       fetchTimeEntryActivitiesInternal(user.user_id, tenant, filters),
       fetchWorkflowTaskActivitiesInternal(user.user_id, tenant, filters)

@@ -74,6 +74,14 @@ export const PROJECT_TASK_CHECKLIST_ITEM_SOURCE: RedactableRecordSource = {
   derived: {},
 };
 
+/** The task comment index body comes from Markdown or falls back to the legacy note. */
+export const PROJECT_TASK_COMMENT_SEARCH_SOURCE: RedactableRecordSource = {
+  resource: ['project_task_comments'],
+  identifier: ids('task_comment_id', 'project_task_comments.task_comment_id'),
+  fields: {},
+  derived: { body: ids('note', 'markdown_content') },
+};
+
 /** Project phases use the shared canonical source aliases for description and parent/project identifiers. */
 export const PROJECT_PHASE_RECORD_SOURCE: RedactableRecordSource = recordSourceFromCoManaged(
   CO_MANAGED_PHASE_FIELD_SOURCE, { title: 'phase_name', description: 'description' }, {
@@ -83,12 +91,12 @@ export const PROJECT_PHASE_RECORD_SOURCE: RedactableRecordSource = recordSourceF
 
 export const PROJECT_STATUS_MAPPING_SOURCE: RedactableRecordSource = {
   resource: ['project_status_mappings'],
-  identifier: ids('project_status_mapping_id', 'project_status_mappings.project_status_mapping_id'),
+  identifier: ids('mapping_id', 'project_status_mapping_id', 'project_status_mappings.project_status_mapping_id'),
   fields: {},
   derived: {
-    status_name: ids('custom_name', 'status_id', 'statuses', 'statuses.name', 'standard_status_id', 'standard_statuses', 'standard_statuses.name'),
-    name: ids('custom_name', 'status_id', 'statuses', 'statuses.name', 'standard_status_id', 'standard_statuses', 'standard_statuses.name'),
-    is_closed: ids('status_id', 'statuses', 'standard_status_id', 'standard_statuses'),
+    status_name: ids('custom_name', 'status_id', 'statuses', 'statuses.name', 'status', 'status.name', 'standard_status_id', 'standard_statuses', 'standard_statuses.name', 'standard_status', 'standard_status.name'),
+    name: ids('status_name', 'custom_name', 'status_id', 'statuses', 'statuses.name', 'status', 'status.name', 'standard_status_id', 'standard_statuses', 'standard_statuses.name', 'standard_status', 'standard_status.name'),
+    is_closed: ids('status_id', 'statuses', 'statuses.is_closed', 'status', 'status.is_closed', 'standard_status_id', 'standard_statuses', 'standard_statuses.is_closed', 'standard_status', 'standard_status.is_closed'),
   },
 };
 
@@ -133,6 +141,8 @@ export const PROJECT_RECORD_SOURCE: RedactableRecordSource = recordSourceFromCoM
   CO_MANAGED_PROJECT_FIELD_SOURCE, { title: 'project_name', description: 'description' }, {
     derived: {
       status_name: ids('status', 'statuses'),
+      is_closed: ids('status', 'statuses', 'statuses.is_closed'),
+      completion_timestamps: ids('is_closed'),
       client_name: ids('client_id', 'clients', 'clients.client_id', 'clients.client_name'),
       contact_name: ids('contact_name_id', 'contacts', 'contacts.full_name'),
       assigned_user_name: [...CO_MANAGED_ASSIGNEE_NAME_ALIASES, 'assigned_to'],

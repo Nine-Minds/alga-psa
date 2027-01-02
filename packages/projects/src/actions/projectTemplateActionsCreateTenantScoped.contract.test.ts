@@ -39,7 +39,7 @@ describe('project template tenant-scoped query contract', () => {
       '/**\n * Apply a template to create a new project'
     );
 
-    expect(actionSource).toContain("tenantScopedTable(trx, 'projects', tenant)");
+    expect(actionSource).toContain("assertProjectActionAllowed(trx, tenant, user, projectId, 'read')");
     expect(actionSource).toContain("tenantScopedTable(trx, 'project_phases', tenant)");
     expect(actionSource).toContain("tenantScopedTable(trx, 'project_status_mappings', tenant)");
     expect(actionSource).toContain("tenantScopedTable(trx, 'project_tasks', tenant)");

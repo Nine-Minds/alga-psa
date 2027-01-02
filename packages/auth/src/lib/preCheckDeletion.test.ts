@@ -21,7 +21,8 @@ vi.mock('./getCurrentUser', () => ({
   getCurrentUser: (...args: any[]) => getCurrentUserMock(...args)
 }));
 
-vi.mock('./rbac', () => ({
+vi.mock('./rbac', async (original) => ({
+  ...await original<typeof import('./rbac')>(),
   hasPermission: (...args: any[]) => hasPermissionMock(...args)
 }));
 

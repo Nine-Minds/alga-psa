@@ -9,7 +9,7 @@ import { ensureEnterpriseOpportunityCloseGatesRegistered, runOpportunityCloseGat
 import { buildOpportunityStageChangedPayload, buildOpportunityStatusChangedPayload } from './opportunityEventBuilders';
 import { publishOpportunityEventAfterCommit } from './opportunityEvents';
 import { removeOpportunityStepScheduleEntries } from './opportunitySteps';
-import { prepareOpportunityWinConversions, type WinOpportunityOptions } from './opportunityWin';
+import { prepareOpportunityWinConversions, type OpportunityWinActor, type WinOpportunityOptions } from './opportunityWin';
 import { recordEvidence } from './stageEngine';
 
 export interface WinOpportunityCoreOptions extends WinOpportunityOptions {
@@ -47,13 +47,15 @@ export async function winOpportunityInTransaction(
   opportunityId: string,
   actorUserId: string,
   options: WinOpportunityCoreOptions = {},
+  /** Required when the win creates a project; importers that pass no template need none. */
+  actor?: OpportunityWinActor,
 ): Promise<IOpportunity> {
   const { converted_contract_id: convertedContractId, ...conversionOptions } = options;
   await ensureEnterpriseOpportunityCloseGatesRegistered();
   await runOpportunityCloseGates(trx, tenant, opportunityId);
   const conversions = {
     ...(convertedContractId ? { converted_contract_id: convertedContractId } : {}),
-    ...await prepareOpportunityWinConversions(trx, tenant, opportunityId, actorUserId, conversionOptions),
+    ...await prepareOpportunityWinConversions(trx, tenant, opportunityId, actorUserId, conversionOptions, undefined, actor),
   };
   const now = new Date().toISOString();
   const updated = await closeOpportunity(trx, tenant, opportunityId, 'won', {

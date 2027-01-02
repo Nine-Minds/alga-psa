@@ -13,12 +13,21 @@ import { loadTagsByType } from '../lib/tagListQueries';
 import {
   assertTagDefinitionManagementAllowed,
   assertTagTargetWritable,
+  assertTagTargetsWritable,
+  isTagMappingVisible,
   isTagDefinitionManagementRestricted,
   isTagTextUsable,
   isTagWriteGoverned,
 } from '../lib/tagWriteScope';
 import { isTagTextValidationFailure, validateTagText } from '../lib/tagTextValidation';
 import { applyTagsToEntity } from '../lib/tagWriteCore';
+import { projectTaskTagPrincipal } from '../lib/projectTaskTagPrincipal';
+import {
+  isProjectTaggedType,
+  lockProjectTagDefinition,
+  readableProjectTaggedIds,
+  visibleProjectTagRows,
+} from '@alga-psa/authorization/projectTaskTagAccess';
 import type { Knex } from 'knex';
 import { v4 as uuidv4, validate as isUuid } from 'uuid';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -289,10 +298,11 @@ export const findTagsByEntityId = withAuth(async (user: IUserWithRoles, { tenant
       if (entityType === 'client' && !(await readableClientTagIds(trx, tenant, user, [entityId])).length) return [];
       // null for a subject nothing narrows; otherwise only mappings on records the caller may read.
       const readScope = await resolveTagReadScope(trx, tenant, user);
-      const tagsWithDefinitions = await TagMapping.getByEntity(
+      const mappings = await TagMapping.getByEntity(
         trx, tenant, entityId, entityType as TaggedEntityType,
         (q) => readScope?.applyToMappings(q, 'tm')
       );
+      const tagsWithDefinitions = await visibleProjectTagRows(trx, projectTaskTagPrincipal(trx, tenant, user), mappings);
       return tagsWithDefinitions.map(tag => ({
         tag_id: tag.mapping_id,
         definition_tag_id: tag.tag_id,
@@ -335,7 +345,7 @@ export const findTagById = withAuth(async (user: IUserWithRoles, { tenant }: Aut
         )
         .first() as TagMappingDefinitionRow | undefined;
 
-      if (!tag) {
+      if (!tag || !await isTagMappingVisible(trx, tenant, user, tag)) {
         console.warn(`Tag with id ${tagId} not found`);
         return undefined;
       }
@@ -542,7 +552,7 @@ export const updateTag = withAuth(async (currentUser: IUserWithRoles, { tenant }
         )
         .first() as TagMappingDefinitionWithDefinitionIdRow | undefined;
 
-      if (!existingTag) {
+      if (!existingTag || !await isTagMappingVisible(trx, tenant, currentUser, existingTag)) {
         throw new Error(`Tag with id ${id} not found`);
       }
 
@@ -595,6 +605,18 @@ export const updateTag = withAuth(async (currentUser: IUserWithRoles, { tenant }
   });
 });
 
+async function countVisibleProjectUses(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  definitionId: string,
+  taggedType: 'project' | 'project_task',
+): Promise<number> {
+  const visible = new Set(await readableProjectTaggedIds(trx, projectTaskTagPrincipal(trx, tenant, user), [definitionId]));
+  const uses = await TagMapping.getEntitiesByTag(trx, tenant, definitionId, taggedType);
+  return uses.filter((use) => visible.has(use.tagged_id.toLowerCase())).length;
+}
+
 export const getTagMappingUsageCount = withAuth(async (user: IUserWithRoles, { tenant }: AuthContext, mappingId: string): Promise<{ tagId: string; tagText: string; usageCount: number } | TagActionError> => {
   const { knex: db } = await createTenantKnex();
   try {
@@ -602,10 +624,10 @@ export const getTagMappingUsageCount = withAuth(async (user: IUserWithRoles, { t
       const mapping = await tagMappingsWithDefinitionsQuery(trx, tenant)
         .modify((query) => joinTagDefinitions(query, trx, tenant))
         .where('tm.mapping_id', mappingId)
-        .select('td.tag_id', 'td.tag_text', 'tm.tagged_type', 'tm.tagged_id')
-        .first<Pick<ITag, 'tag_id' | 'tag_text' | 'tagged_type' | 'tagged_id'>>();
+        .select('td.tag_id', 'td.tag_text', 'tm.tagged_id', 'tm.tagged_type')
+        .first() as { tag_id: string; tag_text: string; tagged_id: string; tagged_type: TaggedEntityType } | undefined;
 
-      if (!mapping) {
+      if (!mapping || !await isTagMappingVisible(trx, tenant, user, mapping)) {
         throw new Error(`Tag mapping with id ${mappingId} not found`);
       }
 
@@ -614,7 +636,11 @@ export const getTagMappingUsageCount = withAuth(async (user: IUserWithRoles, { t
         return permissionError('Permission denied: Cannot read client tags');
       }
 
-      const usageCount = await TagMapping.getUsageCount(trx, tenant, mapping.tag_id);
+      // A project or task definition is counted over the records the caller may see. Deleting a definition does not rest on
+      // this figure: it happens only when no mapping at all remains.
+      const usageCount = isProjectTaggedType(mapping.tagged_type)
+        ? await countVisibleProjectUses(trx, tenant, user, mapping.tag_id, mapping.tagged_type)
+        : await TagMapping.getUsageCount(trx, tenant, mapping.tag_id);
 
       return {
         tagId: mapping.tag_id,
@@ -768,10 +794,11 @@ export const findTagsByEntityIds = withAuth(async (user: IUserWithRoles, { tenan
       const readScope = await resolveTagReadScope(trx, tenant, user);
       const ids = entityType === 'client' ? await readableClientTagIds(trx, tenant, user, entityIds) : entityIds;
       if (!ids.length) return [];
-      const tagsWithDefinitions = await TagMapping.getByEntities(
+      const mappings = await TagMapping.getByEntities(
         trx, tenant, ids, entityType,
         (q) => readScope?.applyToMappings(q, 'tm')
       );
+      const tagsWithDefinitions = await visibleProjectTagRows(trx, projectTaskTagPrincipal(trx, tenant, user), mappings);
       return tagsWithDefinitions.map(tag => ({
         tag_id: tag.mapping_id,
         definition_tag_id: tag.tag_id,
@@ -818,11 +845,17 @@ export const getAllTags = withOptionalAuth(async (user: IUserWithRoles | null, c
           'td.background_color',
           'td.text_color',
           'tm.tenant'
-        ) as ITag[];
+        ) as Array<ITag & { tagged_id: string }>;
 
+      // Project, task, and client mappings follow their owning record's read visibility.
+      const visibleProjectTags = await visibleProjectTagRows(
+        trx,
+        projectTaskTagPrincipal(trx, tenant, user),
+        tags as Array<ITag & { tagged_id: string; tagged_type: TaggedEntityType }>,
+      );
       const visibleClients = new Set(await readableClientTagIds(trx, tenant, user,
-        tags.filter((tag) => tag.tagged_type === 'client').map((tag) => tag.tagged_id)));
-      return tags.filter((tag) => tag.tagged_type !== 'client' || visibleClients.has(tag.tagged_id));
+        visibleProjectTags.filter((tag) => tag.tagged_type === 'client').map((tag) => tag.tagged_id)));
+      return visibleProjectTags.filter((tag) => tag.tagged_type !== 'client' || visibleClients.has(tag.tagged_id));
     });
   } catch (error) {
     console.error('Error getting all tags:', error);
@@ -1009,11 +1042,9 @@ export const bulkApplyTagsToEntities = withAuth(async (
     return { appliedByEntity };
   }
 
-  // A caller a resolver governs (a seat technician) writes only records in its scope: one record out of scope fails
-  // the whole batch before any mapping is written.
-  for (const app of normalized) {
-    await assertTagTargetWritable(trx, tenant, currentUser, taggedType, app.entityId);
-  }
+  // A record the caller may not write (a project task's project, or a seat technician's scope) fails the whole batch
+  // before any mapping is written.
+  await assertTagTargetsWritable(trx, tenant, currentUser, taggedType, normalized.map((app) => app.entityId));
 
   // tag:create gate (mints brand-new definitions) resolved once for the batch.
   const userHasTagCreate = await hasPermissionAsync(currentUser, 'tag', 'create', trx)
@@ -1207,7 +1238,7 @@ export const updateTagColor = withAuth(async (currentUser: IUserWithRoles, { ten
         )
         .first() as TagMappingDefinitionRow | undefined;
 
-      if (!tag) {
+      if (!tag || !await isTagMappingVisible(trx, tenant, currentUser, tag)) {
         throw new Error(`Tag with id ${tagId} not found`);
       }
 
@@ -1291,7 +1322,7 @@ export const updateTagText = withAuth(async (currentUser: IUserWithRoles, { tena
         )
         .first() as TagMappingDefinitionRow | undefined;
 
-      if (!tag) {
+      if (!tag || !await isTagMappingVisible(trx, tenant, currentUser, tag)) {
         throw new Error(`Tag with id ${tagId} not found`);
       }
 
@@ -1490,6 +1521,12 @@ export const deleteAllTagsByText = withAuth(async (currentUser: IUserWithRoles, 
         return {
           deleted_count: 0,
         };
+      }
+
+      // This takes the tag off every record using it, so the caller must be able to write all of them.
+      if (isProjectTaggedType(taggedType)
+        && !await lockProjectTagDefinition(trx, projectTaskTagPrincipal(trx, tenant, currentUser), taggedType, definition.tag_id)) {
+        await throwPermissionErrorAsync(`delete this tag from every ${taggedType === 'project' ? 'project' : 'task'} that uses it`);
       }
 
       // Get count before deletion

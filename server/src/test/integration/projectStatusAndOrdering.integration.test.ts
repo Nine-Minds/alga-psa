@@ -12,6 +12,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { grantPermissions } from '../../../../shared/lib/projects/__tests__/projectTaskEventWorld';
 
 const dbRef = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '' }));
 const userRef = vi.hoisted(() => ({ user: null as any }));
@@ -243,6 +244,15 @@ describe('project status and ordering (CM T0-9b)', () => {
   });
 
   describe('C6: events publish only after commit', () => {
+    beforeEach(async () => {
+      // The service makes the record-level project decision itself, so its caller needs the grants a REST caller has.
+      await grantPermissions(db, fx.tenant, fx.userId, [
+        { resource: 'project', action: 'read' },
+        { resource: 'project', action: 'update' },
+        { resource: 'project', action: 'delete' },
+      ]);
+    });
+
     const service = () => new ProjectService();
     const context = () => ({ tenant: fx.tenant, userId: fx.userId, user: userRef.user } as any);
 

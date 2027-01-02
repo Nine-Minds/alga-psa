@@ -1,0 +1,142 @@
+[
+  {
+    "id": "T001",
+    "description": "DB-backed integration: user with project:update whose update-bundle rule excludes the project (but whose read rule admits it) is denied by updateProject, updatePhase, updateTaskWithChecklist, task/checklist/dependency/status mutations and project delete; the same user is still allowed to read, and a user whose update rule admits the project can write. Fails without the fix (read-only authorizer admits).",
+    "implemented": true,
+    "featureIds": [
+      "F002",
+      "F015",
+      "F016"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "DB-backed integration: updateProject with client_id (or assigned_to) set to a client/user outside the caller's update scope is denied and nothing is written; a legitimate in-scope change succeeds; create and update agree on the same client-scope decision.",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F020",
+      "F015"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "Unit/DB: when bundle-rule or subject lookup throws, the shared project decider and every project status action (addStatusToProject, copy, update, delete, reorder, reads) deny or propagate rather than allowing; no private kernel copy remains in projectTaskStatusActions.ts.",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F015",
+      "F016"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "DB-backed integration: getProjectsWithPhases and getProjectTreeData return masked/omitted phase names and phase-derived status labels for a project whose read rule redacts phase_name / project_phases.phase_name, and unmasked values for an unrestricted project.",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F018"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "API integration: GET /api/v1/projects/tasks/{taskId}/checklist returns not-found (no item names/descriptions) when the key's redactedFields hide project_tasks, suppresses the collection when the checklist relation is hidden, and returns the full list for an unrestricted key.",
+    "implemented": true,
+    "featureIds": [
+      "F005"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "API integration: GET /api/v1/projects/{id}/task-status-mappings suppresses the collection when project_status_mappings is redacted and nulls custom_name / status_name / name when only those are redacted; unrestricted key unchanged.",
+    "implemented": true,
+    "featureIds": [
+      "F006"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "DB-backed integration: updatePhase with project_id, phase_id or tenant in the payload does not change them (rejected or stripped) and cannot move a phase into an unreadable project; an explicit reparent operation, if kept, requires update on both projects.",
+    "implemented": true,
+    "featureIds": [
+      "F007"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "DB-backed integration: updateProjectStructure with a task or phase belonging to another project (readable or unreadable) rejects the whole command with zero rows changed; payload ID/parent/tenant/wbs fields are not written; a valid same-project command still succeeds.",
+    "implemented": true,
+    "featureIds": [
+      "F008"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "DB-backed integration: createTemplateFromProject on a project denied by the caller's record rules throws and creates no template, phase, task or checklist rows; on a project with redacted fields, the template omits those fields; an authorized project clones as before.",
+    "implemented": true,
+    "featureIds": [
+      "F009"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "DB-backed integration: searchProjectListIds does not return a project when the query matches only a field the caller's redaction hides (name, description, task text, comment), and ranking/results for visible fields are unchanged.",
+    "implemented": true,
+    "featureIds": [
+      "F010"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "DB-backed integration: createStatus/updateStatus/deleteStatus: a user without project:update is denied for project and project_task statuses, a user without the settings permission is denied for interaction statuses, ticket statuses keep their current rejection, changing status_type is checked against both types, and authorized users succeed.",
+    "implemented": true,
+    "featureIds": [
+      "F011"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "DB-backed integration: preCheckDeletion and deleteProject on a project hidden by the caller's delete rule return a denial identical to a nonexistent project (no dependency counts or types), the gate also runs before validation in deleteProject, and the in-transaction recheck blocks a project that becomes denied mid-flight; ticket behavior is unchanged.",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F021"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "API integration: with a read rule admitting a project and an update rule excluding it, PUT /api/v1/projects/{id}, DELETE, bulk update/assign/status, phase and task create/update/delete and checklist create/update/delete all return 403; with update scope admitted they succeed.",
+    "implemented": true,
+    "featureIds": [
+      "F013",
+      "F017"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Route/middleware test: an internal API key on an algadesk or co_managed tenant is denied by every /api/projects/templates route (GET, POST, detail, apply, duplicate, categories) before the action runs, and a PSA tenant key still succeeds; runWithApiKeyOrSession calls the same entitlement gate as withApiKeyAuth.",
+    "implemented": true,
+    "featureIds": [
+      "F014",
+      "F022"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "DB-backed integration: updateTaskWithChecklist with a phase_id belonging to a project the caller cannot update is denied (or the field is ignored) and the task stays in its original phase.",
+    "implemented": true,
+    "featureIds": [
+      "F019"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Contract/regression guard: existing source-string contracts (projectAuthorization.contract.test.ts, projectReadAuthorization.test.ts) updated for the new shared helper, plus a guard that no project action module builds its own authorization kernel or calls the read-only assertion from a mutating action.",
+    "implemented": true,
+    "featureIds": [
+      "F015",
+      "F016",
+      "F004"
+    ]
+  }
+]

@@ -35,6 +35,10 @@ import {
   fetchUserActivitiesForApi,
 } from './activityAggregationActions';
 
+vi.mock('./describableProjects', () => ({
+  listedProjectAccess: vi.fn(async () => ({ openable: new Set<string>(), describable: new Set<string>() })),
+}));
+
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const USER = '22222222-2222-4222-8222-222222222222';
 const queries: Array<{ sql: string; bindings: unknown[] }> = [];
@@ -73,7 +77,7 @@ async function asked(run: (filters: ActivityFilters) => Promise<unknown>, filter
 describe('sources that know the client of an item', () => {
   const sources: Array<[string, (filters: ActivityFilters) => Promise<unknown>, string[]]> = [
     ['tickets', (filters) => fetchTicketActivities(USER, TENANT, filters), ['"tickets"."client_id"']],
-    ['project tasks', (filters) => fetchProjectActivities(USER, TENANT, filters), ['"projects"."client_id"']],
+    ['project tasks', (filters) => fetchProjectActivities(USER, TENANT, filters, { user_id: USER } as any), ['"projects"."client_id"']],
     ['time entries', (filters) => fetchTimeEntryActivities(USER, TENANT, filters), ['"tickets"."client_id"', '"projects"."client_id"']],
     ['deal steps', (filters) => fetchOpportunityActivities(USER, TENANT, filters), ['"o"."client_id"']],
   ];
@@ -199,7 +203,7 @@ describe('what the optional columns show', () => {
   it('keeps an item without a client or a board in the list', async () => {
     const [tickets] = await asked((filters) => fetchTicketActivities(USER, TENANT, filters), {});
     expect(tickets.sql).toMatch(/left join "boards"/);
-    const [tasks] = await asked((filters) => fetchProjectActivities(USER, TENANT, filters), {});
+    const [tasks] = await asked((filters) => fetchProjectActivities(USER, TENANT, filters, { user_id: USER } as any), {});
     expect(tasks.sql).toMatch(/left join "clients"/);
   });
 

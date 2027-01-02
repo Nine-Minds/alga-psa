@@ -421,6 +421,7 @@
     "deleting": "Verwijderen…",
     "deletedSuccess": "Taak is succesvol verwijderd",
     "movedSuccess": "Taak is succesvol verplaatst",
+    "movedWithoutOtherChanges": "De taak is verplaatst, maar uw andere wijzigingen zijn niet opgeslagen.",
     "duplicatedSuccess": "Taak \"{{taskName}}\" is succesvol gedupliceerd!",
     "willBeSetOnCreate": "Wordt ingesteld op de schepping",
     "unknownPhase": "Onbekende fase",

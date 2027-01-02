@@ -5,7 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { ApiBaseController } from './ApiBaseController';
-import { ProjectService } from '../services/ProjectService';
+import { ProjectService, type ProjectMutationResult } from '../services/ProjectService';
 import { uuidSchema } from '../schemas/common';
 import {
   createProjectSchema,
@@ -15,6 +15,7 @@ import {
   projectExportQuerySchema,
   updateProjectTaskSchema,
   createProjectPhaseSchema,
+  updateProjectPhaseSchema,
   createProjectTaskSchema,
   projectTaskListQuerySchema,
   createProjectMaterialSchema,
@@ -61,6 +62,14 @@ import { buildProjectRecordContext } from './recordContexts';
 import { ApiRequest, AuthenticatedApiRequest, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError, buildAuthenticatedApiContext, createPaginatedResponse, createServerActionErrorResponse, createSuccessResponse, handleApiError, isServerActionErrorResult } from '../middleware/apiMiddleware';
 import { ZodError } from 'zod';
 import type { Knex } from 'knex';
+
+const CHECKLIST_BODY_ALIASES = { item_text: 'item_name', is_completed: 'completed' };
+
+/** The parsed fields the caller actually sent: a write guard must not refuse a schema default. */
+function sentFields(body: unknown, parsed: object, aliases: Record<string, string> = {}): string[] {
+  const sent = new Set(Object.keys(body && typeof body === 'object' ? body : {}).map((key) => aliases[key] ?? key));
+  return Object.keys(parsed).filter((key) => sent.has(key));
+}
 
 export class ApiProjectController extends ApiBaseController {
   private projectService: ProjectService;
@@ -120,22 +129,28 @@ export class ApiProjectController extends ApiBaseController {
   private async mutateAuthorizedProjects(
     apiRequest: AuthenticatedApiRequest,
     projectIds: string[],
-    mutate: () => Promise<Record<string, any>[]>,
+    mutate: (ids: string[]) => Promise<ProjectMutationResult[]>,
     knex: Awaited<ReturnType<typeof getConnection>>,
   ): Promise<AuthorizedProjection<Record<string, any>>[]> {
     if (!Array.isArray(projectIds) || projectIds.some(id => !uuidSchema.safeParse(id).success)) {
       throw new ValidationError('projectIds must be an array of project UUIDs');
     }
-    const ids = [...new Set(projectIds)];
+    const normalizedIds = projectIds.map(id => id.toLowerCase());
+    const ids = [...new Set(normalizedIds)];
     const projections = await Promise.all(ids.map(id => this.assertProjectReadAllowed(apiRequest, id, knex)));
     const gates = new Map(ids.map((id, index) => [id, projections[index]]));
-    const results = await mutate();
-    return results.map(project => {
-      const gate = gates.get(project.project_id);
-      const projection = gate ? reprojectUnderDecision(gate, project, PROJECT_RECORD_SOURCE) : null;
-      if (!projection) throw new NotFoundError('Project not found');
-      return projection;
+    const results = await mutate(normalizedIds);
+    return results.map(result => {
+      const id = result.project.project_id?.toLowerCase();
+      return this.projectMutationResponse(id ? gates.get(id) : undefined, result);
     });
+  }
+
+  private projectMutationResponse(gate: AuthorizedProjection | undefined, result: ProjectMutationResult) {
+    if (!gate || result.decisions.length === 0) throw new NotFoundError('Project not found');
+    const projection = reprojectUnderDecisions([gate, ...result.decisions], result.project, PROJECT_RECORD_SOURCE);
+    if (!projection) throw new NotFoundError('Project not found');
+    return projection;
   }
 
   private async filterAuthorizedProjects(
@@ -1083,6 +1098,33 @@ export class ApiProjectController extends ApiBaseController {
     };
   }
 
+  /** Creation passes what was sent, so a schema default is never refused as a hidden field. */
+  create() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req);
+        return await this.runWithApiKeyContext(apiRequest, async () => {
+          await this.checkPermission(apiRequest, 'create');
+          const body = await req.clone().json().catch(() => ({}));
+          const data = await this.validateData(apiRequest, createProjectSchema);
+          try {
+            const { project, decisions } = await this.projectService.createWithDecisions(data, apiRequest.context, sentFields(body, data));
+            // The row is stored either way; a caller who may not read it is told only that it was created.
+            const created = decisions.length > 0 ? reprojectUnderDecisions(decisions, project, PROJECT_RECORD_SOURCE) : null;
+            return createSuccessResponse(created ?? {}, 201, undefined, apiRequest);
+          } catch (error) {
+            if (error instanceof Error && error.message.includes('already exists')) {
+              throw new ConflictError(error.message);
+            }
+            throw error;
+          }
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
   /**
    * Link a ticket to a project task: POST /api/v1/tickets/{id}/project-links.
    * Runs the UI's own `addTicketLinkAction` under the API-key identity, so the
@@ -1133,9 +1175,10 @@ export class ApiProjectController extends ApiBaseController {
             return createServerActionErrorResponse(created);
           }
 
-          const link = await this.readTicketProjectLink(
-            apiRequest, ticketId, ticketProjection, created.link_id, knex,
-          );
+          // A caller whose rules hide the link's identity gets no row back; the link is committed either way.
+          const link = created.link_id
+            ? await this.readTicketProjectLink(apiRequest, ticketId, ticketProjection, created.link_id, knex)
+            : {};
           return createSuccessResponse(link, 201, undefined, apiRequest);
         });
       } catch (error) {
@@ -1276,7 +1319,7 @@ export class ApiProjectController extends ApiBaseController {
           const { projectIds, updates } = data;
           const results = await this.mutateAuthorizedProjects(
             apiRequest as AuthenticatedApiRequest, projectIds,
-            () => this.projectService.bulkUpdateProjects(projectIds, updates, apiRequest.context!), knex,
+            ids => this.projectService.bulkUpdateProjects(ids, updates, apiRequest.context!), knex,
           );
 
           return createSuccessResponse(results);
@@ -1348,7 +1391,7 @@ export class ApiProjectController extends ApiBaseController {
           const { projectIds, assignments } = data;
           const results = await this.mutateAuthorizedProjects(
             apiRequest as AuthenticatedApiRequest, projectIds,
-            () => this.projectService.bulkAssign(projectIds, assignments, apiRequest.context!), knex,
+            ids => this.projectService.bulkAssign(ids, assignments, apiRequest.context!), knex,
           );
 
           return createSuccessResponse(results);
@@ -1420,7 +1463,7 @@ export class ApiProjectController extends ApiBaseController {
           const { projectIds, status } = data;
           const results = await this.mutateAuthorizedProjects(
             apiRequest as AuthenticatedApiRequest, projectIds,
-            () => this.projectService.bulkStatusUpdate(projectIds, status, apiRequest.context!), knex,
+            ids => this.projectService.bulkStatusUpdate(ids, status, apiRequest.context!), knex,
           );
 
           return createSuccessResponse(results);
@@ -1573,15 +1616,17 @@ export class ApiProjectController extends ApiBaseController {
           const projectGate = await this.assertProjectReadAllowed(apiRequest as AuthenticatedApiRequest, projectId, knex);
 
           // Parse and validate body
+          const body = await req.clone().json().catch(() => ({}));
           const data = await this.validateData(apiRequest as AuthenticatedApiRequest, createProjectPhaseSchema);
 
-          const phase = await this.projectService.createPhase(
+          const { record: phase, decisions } = await this.projectService.createPhaseWithDecisions(
             projectId,
             data,
-            apiRequest.context!
+            apiRequest.context!,
+            sentFields(body, data),
           );
 
-          return createSuccessResponse(reprojectUnderDecision(projectGate, phase, PROJECT_PHASE_RECORD_SOURCE), 201);
+          return createSuccessResponse(reprojectUnderDecisions([projectGate, ...decisions], phase, PROJECT_PHASE_RECORD_SOURCE), 201);
         });
       } catch (error) {
         return handleApiError(error);
@@ -1653,9 +1698,9 @@ export class ApiProjectController extends ApiBaseController {
           const projectGate = await this.assertPhaseProjectAllowed(apiRequest as AuthenticatedApiRequest, phaseId, knex);
 
           // Parse body
-          const data = await req.json();
+          const data = updateProjectPhaseSchema.omit({ wbs_code: true }).parse(await req.json());
 
-          const phase = await this.projectService.updatePhase(
+          const { record: phase, decisions } = await this.projectService.updatePhaseWithDecisions(
             phaseId,
             data,
             apiRequest.context!
@@ -1665,7 +1710,7 @@ export class ApiProjectController extends ApiBaseController {
             throw new NotFoundError('Phase not found');
           }
 
-          return createSuccessResponse(reprojectUnderDecision(projectGate, phase, PROJECT_PHASE_RECORD_SOURCE));
+          return createSuccessResponse(reprojectUnderDecisions([projectGate, ...decisions], phase, PROJECT_PHASE_RECORD_SOURCE));
         });
       } catch (error) {
         return handleApiError(error);
@@ -1906,19 +1951,22 @@ export class ApiProjectController extends ApiBaseController {
             throw new NotFoundError('Project phase not found');
           }
 
+          const body = await req.clone().json().catch(() => ({}));
           const data = await this.validateData(
             apiRequest as AuthenticatedApiRequest,
             createProjectTaskSchema,
           );
 
-          const task = await this.projectService.createTask(
+          const { record: task, decisions } = await this.projectService.createTaskWithDecisions(
             phaseId,
             data,
-            apiRequest.context!
+            apiRequest.context!,
+            projectId,
+            sentFields(body, data),
           );
 
           return createSuccessResponse(
-            reprojectUnderDecision(projectGate, this.stripInternalTaskFields(task), PROJECT_TASK_RECORD_SOURCE),
+            reprojectUnderDecisions([projectGate, ...decisions], this.stripInternalTaskFields(task), PROJECT_TASK_RECORD_SOURCE),
             201,
           );
         });
@@ -2088,18 +2136,20 @@ export class ApiProjectController extends ApiBaseController {
             ? { ...data, description_rich_text: null }
             : data;
 
-          const task = await this.projectService.updateTask(
+          const { record: task, decisions } = await this.projectService.updateTaskWithDecisions(
             taskId,
             updatePayload,
-            apiRequest.context!
+            apiRequest.context!,
+            // The cleared editor content is ours, not a field the caller sent.
+            sentFields(raw, data),
           );
 
           if (!task) {
             throw new NotFoundError('Task not found');
           }
 
-          const projection = reprojectUnderDecision(
-            projectGate,
+          const projection = reprojectUnderDecisions(
+            [projectGate, ...decisions],
             this.stripInternalTaskFields(task),
             PROJECT_TASK_RECORD_SOURCE,
           );
@@ -2252,6 +2302,10 @@ export class ApiProjectController extends ApiBaseController {
 
           const projectGate = await this.assertTaskProjectAllowed(apiRequest as AuthenticatedApiRequest, taskId, knex);
 
+          if (!reprojectUnderDecision(projectGate, { task_id: taskId }, PROJECT_TASK_RECORD_SOURCE)) {
+            throw new NotFoundError('Task not found');
+          }
+
           const checklist = await this.projectService.getTaskChecklistItems(
             taskId,
             apiRequest.context!
@@ -2273,7 +2327,7 @@ export class ApiProjectController extends ApiBaseController {
         return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
-          const id = await this.extractIdFromPath(apiRequest);
+          const id = (await this.extractIdFromPath(apiRequest)).toLowerCase();
           const knex = await getConnection(apiRequest.context!.tenant);
           const gate = await this.assertProjectReadAllowed(apiRequest, id, knex);
 
@@ -2281,16 +2335,9 @@ export class ApiProjectController extends ApiBaseController {
             ? await this.validateData(apiRequest, this.options.updateSchema)
             : await apiRequest.json();
 
-          const updated = await this.service.update(id, data, apiRequest.context);
-          if (!updated) {
-            throw new NotFoundError(`${this.options.resource} not found`);
-          }
-
-          const projection = reprojectUnderDecision(gate, updated, PROJECT_RECORD_SOURCE);
-          if (!projection) {
-            throw new NotFoundError(`${this.options.resource} not found`);
-          }
-          return createSuccessResponse(projection);
+          const updated = await this.projectService.updateWithDecisions(id, data, apiRequest.context);
+          if (updated.project.project_id?.toLowerCase() !== id) throw new NotFoundError('Project not found');
+          return createSuccessResponse(this.projectMutationResponse(gate, updated));
         });
       } catch (error) {
         return handleApiError(error);
@@ -2389,9 +2436,11 @@ export class ApiProjectController extends ApiBaseController {
           const projectGate = await this.assertTaskProjectAllowed(apiRequest as AuthenticatedApiRequest, taskId, knex);
 
           // Parse body (accepts the legacy item_text / is_completed spellings too)
+          let body: unknown;
           let data;
           try {
-            data = createTaskChecklistItemSchema.parse(await req.json());
+            body = await req.json();
+            data = createTaskChecklistItemSchema.parse(body);
           } catch (error) {
             if (error instanceof ZodError) {
               throw new ValidationError('Validation failed', error.issues);
@@ -2399,13 +2448,14 @@ export class ApiProjectController extends ApiBaseController {
             throw error;
           }
 
-          const checklistItem = await this.projectService.createChecklistItem(
+          const { record: checklistItem, decisions } = await this.projectService.createChecklistItemWithDecisions(
             taskId,
             data,
-            apiRequest.context!
+            apiRequest.context!,
+            sentFields(body, data, CHECKLIST_BODY_ALIASES),
           );
 
-          return createSuccessResponse(reprojectUnderDecision(projectGate, checklistItem, PROJECT_TASK_CHECKLIST_ITEM_SOURCE), 201);
+          return createSuccessResponse(reprojectUnderDecisions([projectGate, ...decisions], checklistItem, PROJECT_TASK_CHECKLIST_ITEM_SOURCE), 201);
         });
       } catch (error) {
         return handleApiError(error);
@@ -2475,9 +2525,11 @@ export class ApiProjectController extends ApiBaseController {
         return await runWithApiContext(apiRequest.context, async () => {
           const projectGate = await this.assertTaskProjectAllowed(apiRequest, taskId, knex);
 
+          let body: unknown;
           let data;
           try {
-            data = updateTaskChecklistItemSchema.parse(await req.json());
+            body = await req.json();
+            data = updateTaskChecklistItemSchema.parse(body);
           } catch (error) {
             if (error instanceof ZodError) {
               throw new ValidationError('Validation failed', error.issues);
@@ -2485,8 +2537,10 @@ export class ApiProjectController extends ApiBaseController {
             throw error;
           }
 
-          const item = await this.projectService.updateChecklistItem(taskId, checklistItemId, data, apiRequest.context!);
-          return createSuccessResponse(reprojectUnderDecision(projectGate, item, PROJECT_TASK_CHECKLIST_ITEM_SOURCE));
+          const { record: item, decisions } = await this.projectService.updateChecklistItemWithDecisions(
+            taskId, checklistItemId, data, apiRequest.context!, sentFields(body, data, CHECKLIST_BODY_ALIASES),
+          );
+          return createSuccessResponse(reprojectUnderDecisions([projectGate, ...decisions], item, PROJECT_TASK_CHECKLIST_ITEM_SOURCE));
         });
       } catch (error) {
         return handleApiError(error);
@@ -2543,7 +2597,8 @@ export class ApiProjectController extends ApiBaseController {
     try {
       await assertResourceOperationOpen(trx, { tenant, user, resourceType: 'project', operation: 'project_materials' }, 'projects');
     } catch (error) {
-      throw new ForbiddenError(error instanceof Error ? error.message : 'Permission denied');
+      if (!(error instanceof Error) || !error.message.startsWith('Permission denied')) throw error;
+      throw new ForbiddenError(error.message);
     }
     if (action === 'update' && !await authorizeApiResource({
       knex: trx, tenant, user, apiKeyId, resource: 'project', action,

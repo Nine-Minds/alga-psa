@@ -31,7 +31,6 @@ describe('project actions tenant-scoped query contract', () => {
     expect(projectsWithPhasesSource).toContain("tenantScopedTable(trx, 'projects', tenant)");
     expect(projectsWithPhasesSource).toContain("tenantScopedTable(trx, 'project_phases', tenant)");
     expect(projectsWithPhasesSource).toContain("db.tenantJoin(statusMappingsQuery, 'standard_statuses as ss'");
-    expect(source).toContain("tenantScopedTable(trx as Knex.Transaction, 'project_tasks', tenantId)");
     expect(source).toContain("tenantScopedTable(trx as Knex.Transaction, 'project_ticket_links', tenantId)");
     expect(source).toContain("tenantScopedTable(trx as Knex.Transaction, 'email_reply_tokens', tenantId)");
     expect(source).toContain("tenantScopedTable(trx as Knex.Transaction, 'user_preferences', tenantId)");
@@ -43,6 +42,15 @@ describe('project actions tenant-scoped query contract', () => {
     expect(source).not.toContain(".andWhere('tenant', tenantId)");
     expect(source).not.toContain(".where({ phase_id: phaseId, tenant })");
     expect(source).not.toContain(".where({ project_id: projectId, tenant: tenantId })");
+  });
+
+  it('uses structural tenant scoping for the deletion scope both deletion paths share', () => {
+    const scope = readFileSync(resolve(__dirname, '../lib/projectDeletionScope.ts'), 'utf8');
+
+    expect(scope).toContain("tenantDb(trx, tenantId).table('project_phases')");
+    expect(scope).toContain("tenantDb(trx, tenantId).table('project_tasks')");
+    expect(scope).toContain("tenantDb(trx, tenant).table('project_task_dependencies')");
+    expect(scope).not.toContain('.where({ tenant');
   });
 
   it('uses facade-derived tables for project list indexed search joins', () => {

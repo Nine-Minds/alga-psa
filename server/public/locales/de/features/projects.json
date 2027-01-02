@@ -421,6 +421,7 @@
     "deleting": "Wird gelöscht…",
     "deletedSuccess": "Aufgabe erfolgreich gelöscht",
     "movedSuccess": "Aufgabe erfolgreich verschoben",
+    "movedWithoutOtherChanges": "Die Aufgabe wurde verschoben, aber Ihre anderen Änderungen wurden nicht gespeichert.",
     "duplicatedSuccess": "Aufgabe \"{{taskName}}\" erfolgreich dupliziert!",
     "willBeSetOnCreate": "Wird bei der Erstellung gesetzt",
     "unknownPhase": "Unbekannte Phase",

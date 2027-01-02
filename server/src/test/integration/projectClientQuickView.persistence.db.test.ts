@@ -127,7 +127,7 @@ beforeAll(async () => {
   await actionDb.transaction(async (trx) => {
     await trx('roles').insert({ tenant, role_id: roleId, role_name: 'Tag reader', msp: true, client: false });
     await trx('user_roles').insert({ tenant, user_id: state.user.user_id, role_id: roleId });
-    for (const [resource, action] of [['client', 'read'], ['client', 'update'], ['billing', 'update'], ['tag', 'read'], ['tag', 'create']]) {
+    for (const [resource, action] of [['client', 'read'], ['client', 'update'], ['billing', 'update'], ['project', 'read'], ['tag', 'read'], ['tag', 'create']]) {
       const permissionId = randomUUID();
       await trx('permissions').insert({
         tenant, permission_id: permissionId, resource, action, msp: true, client: false,

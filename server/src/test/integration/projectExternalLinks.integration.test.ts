@@ -67,7 +67,8 @@ import { projectIndexer } from '@alga-psa/search/indexers/project';
 import { projectTaskIndexer } from '@alga-psa/search/indexers/project_task';
 import { runAppSearch } from '@alga-psa/search/runAppSearch';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
-import { searchProjectListIds, updatePhase } from '../../../../packages/projects/src/actions/projectActions';
+import { searchProjectListIds } from '../../../../packages/projects/src/actions/projectActions';
+import ProjectModel from '../../../../packages/projects/src/models/project';
 import { ProjectService } from '../../lib/api/services/ProjectService';
 import { GET as listProjects } from '../../app/api/v1/projects/route';
 import { GET as listProjectLinks, POST as postProjectLink } from '../../app/api/v1/projects/[id]/external-links/route';
@@ -288,7 +289,8 @@ describe('project and task external links', () => {
       move: (phase_id: string, project_id: string, statusMappingId: string) => withTransaction(db, (trx) =>
         moveProjectTaskToPhase(trx, world.tenant, { userId: world.alice }, { taskId, phaseId: phase_id, statusMappingId })),
     },
-    { moved: 'a phase', move: async (_phase: string, project_id: string) => ok(await updatePhase(world.phaseA, { project_id })) },
+    // The updatePhase action rejects project_id reparenting; exercise the model link-follow path directly.
+    { moved: 'a phase', move: (_phase: string, project_id: string) => withTransaction(db, (trx) => ProjectModel.updatePhase(trx, world.tenant, world.phaseA, { project_id })) },
   ])('follows $moved to another project and answers to that project', async ({ move }) => {
     const otherClient = uuidv4();
     await db('clients').insert({ tenant: world.tenant, client_id: otherClient, client_name: 'Other', client_type: 'company', is_tax_exempt: false });
@@ -433,8 +435,11 @@ describe('project and task external links', () => {
     });
     afterAll(() => { globalThis.__algaAuthorizationKernelSingleton = previousKernel; });
     beforeEach(async () => {
-      // The REST read gate looks permissions up for itself.
-      await grantPermissions(db, world.tenant, world.alice, [{ resource: 'project', action: 'read' }]);
+      // The REST read and write gates look permissions up for themselves.
+      await grantPermissions(db, world.tenant, world.alice, [
+        { resource: 'project', action: 'read' },
+        { resource: 'project', action: 'update' },
+      ]);
       vi.spyOn(BaseService.prototype as any, 'getKnex').mockImplementation(async () => ({ knex: db, tenant: world.tenant }));
     });
     afterEach(() => vi.restoreAllMocks());

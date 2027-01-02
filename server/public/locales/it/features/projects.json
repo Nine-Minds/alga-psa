@@ -421,6 +421,7 @@
     "deleting": "Eliminazione…",
     "deletedSuccess": "Attività eliminata con successo",
     "movedSuccess": "Attività spostata con successo",
+    "movedWithoutOtherChanges": "L’attività è stata spostata, ma le altre modifiche non sono state salvate.",
     "duplicatedSuccess": "Attività \"{{taskName}}\" duplicata con successo!",
     "willBeSetOnCreate": "Verrà impostato alla creazione",
     "unknownPhase": "Fase sconosciuta",

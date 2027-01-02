@@ -945,6 +945,9 @@
       "assignedTo": {
         "label": "Przypisano do"
       },
+      "startDate": {
+        "label": "Data rozpoczęcia"
+      },
       "dueDate": {
         "label": "Termin wykonania"
       },

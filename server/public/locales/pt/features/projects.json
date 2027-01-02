@@ -421,6 +421,7 @@
     "deleting": "Excluindo...",
     "deletedSuccess": "Tarefa excluída com sucesso",
     "movedSuccess": "Tarefa movida com sucesso",
+    "movedWithoutOtherChanges": "A tarefa foi movida, mas as suas outras alterações não foram salvas.",
     "duplicatedSuccess": "Tarefa \"{{taskName}}\" duplicada com sucesso!",
     "willBeSetOnCreate": "Será definido na criação",
     "unknownPhase": "Fase desconhecida",
