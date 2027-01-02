@@ -917,7 +917,8 @@
         "projectNumbering": "Projectnummering",
         "projectStatuses": "Projectstatussen",
         "taskStatuses": "Taakstatussen",
-        "taskPriorities": "Taakprioriteiten"
+        "taskPriorities": "Taakprioriteiten",
+        "externalSystems": "Externe systemen"
       }
     },
     "statuses": {
@@ -1506,7 +1507,9 @@
     "saveAsTemplate": "Opslaan als sjabloon",
     "materials": "Materialen",
     "shareTooltip": "Afdrukken, importeren en exporteren",
-    "staging": "Klaarzetten"
+    "staging": "Klaarzetten",
+    "externalLinks": "Externe koppelingen",
+    "externalLinksLabel": "Externe koppelingen:"
   },
   "projectPhases": {
     "addTask": "Taak toevoegen",
@@ -2304,5 +2307,25 @@
     "hiddenName": "Taaknaam verborgen",
     "clickToEdit": "Klik om te bewerken"
   },
-  "taskCompletionHelp": "Toont het percentage voltooide taken in het hele project"
+  "taskCompletionHelp": "Toont het percentage voltooide taken in het hele project",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Waar deze taak begon. Elke taak kan één oorsprongskoppeling hebben.",
+        "mirror": "Een ander record dat hetzelfde werk als deze taak bijhoudt.",
+        "reference": "Aanvullende informatie voor deze taak."
+      },
+      "originExistsHint": "Deze taak heeft al een oorsprongskoppeling.",
+      "removeMessage": "Deze externe koppeling van de taak verwijderen?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Waar dit project begon. Elk project kan één oorsprongskoppeling hebben.",
+        "mirror": "Een ander record dat hetzelfde werk als dit project bijhoudt.",
+        "reference": "Aanvullende informatie voor dit project."
+      },
+      "originExistsHint": "Dit project heeft al een oorsprongskoppeling.",
+      "removeMessage": "Deze externe koppeling van het project verwijderen?"
+    }
+  }
 }

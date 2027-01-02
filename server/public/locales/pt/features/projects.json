@@ -917,7 +917,8 @@
         "projectNumbering": "Numeração do projeto",
         "projectStatuses": "Status do projeto",
         "taskStatuses": "Status de tarefas",
-        "taskPriorities": "Prioridades de tarefas"
+        "taskPriorities": "Prioridades de tarefas",
+        "externalSystems": "Sistemas externos"
       }
     },
     "statuses": {
@@ -1506,7 +1507,9 @@
     "hoursUsageDescription": "Mostra o uso de horas do orçamento para todo o projeto",
     "templateCreatedSuccess": "Modelo criado com sucesso",
     "shareTooltip": "Imprimir, importar e exportar",
-    "staging": "Preparação"
+    "staging": "Preparação",
+    "externalLinks": "Links externos",
+    "externalLinksLabel": "Links externos:"
   },
   "comments": {
     "title": "Comentários",
@@ -2304,5 +2307,25 @@
     "hiddenName": "Nome da tarefa oculto",
     "clickToEdit": "Clique para editar"
   },
-  "taskCompletionHelp": "Mostra a porcentagem de tarefas concluídas em todo o projeto"
+  "taskCompletionHelp": "Mostra a porcentagem de tarefas concluídas em todo o projeto",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Onde esta tarefa teve origem. Cada tarefa pode ter um link de origem.",
+        "mirror": "Outro registro que acompanha o mesmo trabalho desta tarefa.",
+        "reference": "Informações de apoio para esta tarefa."
+      },
+      "originExistsHint": "Esta tarefa já tem um link de origem.",
+      "removeMessage": "Remover este link externo da tarefa?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Onde este projeto teve origem. Cada projeto pode ter um link de origem.",
+        "mirror": "Outro registro que acompanha o mesmo trabalho deste projeto.",
+        "reference": "Informações de apoio para este projeto."
+      },
+      "originExistsHint": "Este projeto já tem um link de origem.",
+      "removeMessage": "Remover este link externo do projeto?"
+    }
+  }
 }

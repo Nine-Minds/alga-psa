@@ -2687,6 +2687,8 @@
       "externalIdPlaceholder": "np. 42 lub 1234567890",
       "realm": "Obszar",
       "sourceSystem": "System źródłowy",
+      "workspace": "Obszar roboczy",
+      "organization": "Organizacja",
       "url": "URL",
       "urlOptional": "Opcjonalne zastąpienie",
       "urlRequired": "https://...",
@@ -2706,6 +2708,9 @@
     "errors": {
       "ticketNotFound": "Nie znaleziono zgłoszenia",
       "commentNotFound": "Nie znaleziono komentarza w tym zgłoszeniu",
+      "projectNotFound": "Nie znaleziono projektu",
+      "taskNotFound": "Nie znaleziono zadania",
+      "taskCommentNotFound": "Nie znaleziono komentarza w tym zadaniu",
       "linkNotFound": "Nie znaleziono łącza zewnętrznego",
       "systemNotFound": "Nieznany system zewnętrzny",
       "externalIdRequired": "Identyfikator zewnętrzny jest wymagany",

@@ -2537,6 +2537,8 @@
       "externalIdPlaceholder": "z. B. 42 oder 1234567890",
       "realm": "Bereich",
       "sourceSystem": "Quellsystem",
+      "workspace": "Arbeitsbereich",
+      "organization": "Organisation",
       "url": "URL",
       "urlOptional": "Optionale Überschreibung",
       "urlRequired": "https://...",
@@ -2556,6 +2558,9 @@
     "errors": {
       "ticketNotFound": "Ticket nicht gefunden",
       "commentNotFound": "Kommentar auf diesem Ticket nicht gefunden",
+      "projectNotFound": "Projekt nicht gefunden",
+      "taskNotFound": "Aufgabe nicht gefunden",
+      "taskCommentNotFound": "Kommentar zu dieser Aufgabe nicht gefunden",
       "linkNotFound": "Externer Link nicht gefunden",
       "systemNotFound": "Unbekanntes externes System",
       "externalIdRequired": "Externe ID ist erforderlich",

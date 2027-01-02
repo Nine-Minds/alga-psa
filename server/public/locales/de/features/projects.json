@@ -917,7 +917,8 @@
         "projectNumbering": "Projektnummerierung",
         "projectStatuses": "Projektstatus",
         "taskStatuses": "Aufgabenstatus",
-        "taskPriorities": "Aufgabenprioritäten"
+        "taskPriorities": "Aufgabenprioritäten",
+        "externalSystems": "Externe Systeme"
       }
     },
     "statuses": {
@@ -1506,7 +1507,9 @@
     "saveAsTemplate": "Als Vorlage speichern",
     "materials": "Materialien",
     "shareTooltip": "Drucken, importieren und exportieren",
-    "staging": "Bereitstellung"
+    "staging": "Bereitstellung",
+    "externalLinks": "Externe Links",
+    "externalLinksLabel": "Externe Links:"
   },
   "projectPhases": {
     "addTask": "Aufgabe hinzufügen",
@@ -2304,5 +2307,25 @@
     "hiddenName": "Aufgabenname ausgeblendet",
     "clickToEdit": "Klicken Sie zum Bearbeiten"
   },
-  "taskCompletionHelp": "Zeigt den Prozentsatz der abgeschlossenen Aufgaben im gesamten Projekt"
+  "taskCompletionHelp": "Zeigt den Prozentsatz der abgeschlossenen Aufgaben im gesamten Projekt",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Wo diese Aufgabe ihren Ursprung hat. Jede Aufgabe kann einen Ursprungs-Link haben.",
+        "mirror": "Ein weiterer Eintrag, der dieselbe Arbeit wie diese Aufgabe verfolgt.",
+        "reference": "Ergänzende Informationen zu dieser Aufgabe."
+      },
+      "originExistsHint": "Diese Aufgabe hat bereits einen Ursprungs-Link.",
+      "removeMessage": "Diesen externen Link von der Aufgabe entfernen?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Wo dieses Projekt seinen Ursprung hat. Jedes Projekt kann einen Ursprungs-Link haben.",
+        "mirror": "Ein weiterer Eintrag, der dieselbe Arbeit wie dieses Projekt verfolgt.",
+        "reference": "Ergänzende Informationen zu diesem Projekt."
+      },
+      "originExistsHint": "Dieses Projekt hat bereits einen Ursprungs-Link.",
+      "removeMessage": "Diesen externen Link vom Projekt entfernen?"
+    }
+  }
 }

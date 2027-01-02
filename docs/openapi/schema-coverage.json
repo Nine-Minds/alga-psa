@@ -6954,6 +6954,24 @@
     ]
   },
   {
+    "route_path": "/api/v1/projects/by-external-link",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiProjectExternalLinkController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/externalLink.ts",
+      "server/src/lib/api/schemas/project.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/externalLink.ts",
+      "server/src/lib/api/schemas/project.ts"
+    ]
+  },
+  {
     "route_path": "/api/v1/projects/export",
     "edition": "CE",
     "methods": [
@@ -6998,6 +7016,24 @@
     ],
     "canonical_schemas": [
       "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/project.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/projects/tasks/by-external-link",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiProjectExternalLinkController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/externalLink.ts",
+      "server/src/lib/api/schemas/project.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/externalLink.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -7098,6 +7134,44 @@
     ]
   },
   {
+    "route_path": "/api/v1/projects/tasks/{taskId}/external-links",
+    "edition": "CE",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiProjectExternalLinkController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/externalLink.ts",
+      "server/src/lib/api/schemas/project.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/externalLink.ts",
+      "server/src/lib/api/schemas/project.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/projects/tasks/{taskId}/external-links/{linkId}",
+    "edition": "CE",
+    "methods": [
+      "DELETE",
+      "PATCH"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiProjectExternalLinkController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/externalLink.ts",
+      "server/src/lib/api/schemas/project.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/externalLink.ts",
+      "server/src/lib/api/schemas/project.ts"
+    ]
+  },
+  {
     "route_path": "/api/v1/projects/{id}",
     "edition": "CE",
     "methods": [
@@ -7112,6 +7186,44 @@
     ],
     "canonical_schemas": [
       "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/project.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/projects/{id}/external-links",
+    "edition": "CE",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiProjectExternalLinkController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/externalLink.ts",
+      "server/src/lib/api/schemas/project.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/externalLink.ts",
+      "server/src/lib/api/schemas/project.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/projects/{id}/external-links/{linkId}",
+    "edition": "CE",
+    "methods": [
+      "DELETE",
+      "PATCH"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiProjectExternalLinkController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/externalLink.ts",
+      "server/src/lib/api/schemas/project.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/externalLink.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },

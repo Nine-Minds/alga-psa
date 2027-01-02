@@ -11,9 +11,15 @@ import {
   buildProjectTaskUnassignedPayload,
   buildProjectUpdatedPayload,
 } from '@alga-psa/workflow-streams';
+import {
+  buildProjectExternalLinkPayload,
+  buildProjectTaskExternalLinkPayload,
+  type ExternalLinkChange,
+} from '@alga-psa/shared/lib/externalLinks/externalLinkWorkflowEventPayloads';
+import type { EmitterCase } from '../harness';
 import type { EmitterContracts } from '../registryTypes';
 import { NO_EMITTER_UMBRELLA_TICKET } from '../registryTypes';
-import { IDS, NOW, project, projectTask } from '../fixtures';
+import { IDS, NOW, project, projectExternalLink, projectTask, taskCommentExternalLink, taskExternalLink } from '../fixtures';
 
 /**
  * Projects. Task/lifecycle builders predate this card (domainEventBuilders); PROJECT_CREATED got
@@ -24,6 +30,7 @@ const ACTIONS = 'packages/projects/src/actions';
 const SERVICE = 'server/src/lib/api/services/ProjectService.ts';
 /** Every task write goes through projectTaskWriteCore, so its events have one emitter. */
 const TASK_EVENTS = 'shared/lib/projects/projectTaskEvents.ts';
+const LINK_EVENTS = 'shared/services/externalLinks/externalLinkLifecycle.ts#publishExternalLinkChange';
 
 type ProjectEventType =
   | 'PROJECT_CREATED'
@@ -32,6 +39,8 @@ type ProjectEventType =
   | 'PROJECT_APPROVAL_REQUESTED'
   | 'PROJECT_APPROVAL_GRANTED'
   | 'PROJECT_APPROVAL_REJECTED'
+  | `PROJECT_EXTERNAL_LINK_${ExternalLinkChange}`
+  | `PROJECT_TASK_EXTERNAL_LINK_${ExternalLinkChange}`
   | 'PROJECT_TASK_CREATED'
   | 'PROJECT_TASK_ASSIGNED'
   | 'PROJECT_TASK_UNASSIGNED'
@@ -40,6 +49,20 @@ type ProjectEventType =
   | 'PROJECT_TASK_COMPLETED'
   | 'PROJECT_TASK_DEPENDENCY_BLOCKED'
   | 'PROJECT_TASK_DEPENDENCY_UNBLOCKED';
+
+const projectLink = (change: ExternalLinkChange) => ({
+  status: 'covered' as const,
+  cases: [
+    { site: LINK_EVENTS, build: () => buildProjectExternalLinkPayload(`PROJECT_EXTERNAL_LINK_${change}`, projectExternalLink, [], IDS.user) },
+  ] as [EmitterCase],
+});
+const taskLink = (change: ExternalLinkChange) => ({
+  status: 'covered' as const,
+  cases: [
+    { site: LINK_EVENTS, build: () => buildProjectTaskExternalLinkPayload(`PROJECT_TASK_EXTERNAL_LINK_${change}`, taskExternalLink, [], IDS.user) },
+    { site: LINK_EVENTS, build: () => buildProjectTaskExternalLinkPayload(`PROJECT_TASK_EXTERNAL_LINK_${change}`, taskCommentExternalLink, [], null) },
+  ] as [EmitterCase, ...EmitterCase[]],
+});
 
 const updatedProject = {
   ...project,
@@ -290,4 +313,11 @@ export const projectContracts = {
       },
     ],
   },
+
+  PROJECT_EXTERNAL_LINK_ADDED: projectLink('ADDED'),
+  PROJECT_EXTERNAL_LINK_UPDATED: projectLink('UPDATED'),
+  PROJECT_EXTERNAL_LINK_REMOVED: projectLink('REMOVED'),
+  PROJECT_TASK_EXTERNAL_LINK_ADDED: taskLink('ADDED'),
+  PROJECT_TASK_EXTERNAL_LINK_UPDATED: taskLink('UPDATED'),
+  PROJECT_TASK_EXTERNAL_LINK_REMOVED: taskLink('REMOVED'),
 } satisfies Pick<EmitterContracts, ProjectEventType>;

@@ -1,18 +1,43 @@
 import type { TicketOriginDisplay } from './ticket.interfaces';
 
 /**
- * External system registry and ticket/comment external-reference links.
+ * External system registry and external-reference links.
  *
- * A ticket (or one of its comments) may hold many structured references to
- * records in external systems — the Discord thread it was raised in, the
- * GitHub issue it mirrors, the vendor case it references. Built-in systems are
+ * A ticket, a project, a project task, or a comment on either may hold many
+ * structured references to records in external systems — the Discord thread it
+ * was raised in, the GitHub issue it mirrors, the vendor case it references. Built-in systems are
  * declared in code; tenants may add their own under the `custom:<slug>`
  * namespace. See docs/plans/2026-09-13-ticket-external-system-link-plan.md.
  */
 
-export const EXTERNAL_ENTITY_LINK_ENTITY_TYPES = ['ticket', 'comment'] as const;
+export const TICKET_LINK_ENTITY_TYPES = ['ticket', 'comment'] as const;
+export type TicketLinkEntityType = (typeof TICKET_LINK_ENTITY_TYPES)[number];
+
+export const TASK_LINK_ENTITY_TYPES = ['project_task', 'project_task_comment'] as const;
+export type TaskLinkEntityType = (typeof TASK_LINK_ENTITY_TYPES)[number];
+
+export const EXTERNAL_ENTITY_LINK_ENTITY_TYPES = [
+  ...TICKET_LINK_ENTITY_TYPES,
+  'project',
+  ...TASK_LINK_ENTITY_TYPES,
+] as const;
 export type ExternalEntityLinkEntityType =
   (typeof EXTERNAL_ENTITY_LINK_ENTITY_TYPES)[number];
+
+export type ExternalLinkOwnerColumn = 'ticket_id' | 'project_id' | 'task_id';
+
+/**
+ * The owner columns a link of each type carries; every other owner column is null. The CHECK in
+ * server/migrations/20261230100000_external_links_project_task_owners.cjs states the same rule;
+ * externalLinkOwnerRule.contract.test.ts keeps the two in step.
+ */
+export const EXTERNAL_LINK_OWNER_COLUMNS = {
+  ticket: ['ticket_id'],
+  comment: ['ticket_id'],
+  project: ['project_id'],
+  project_task: ['project_id', 'task_id'],
+  project_task_comment: ['project_id', 'task_id'],
+} as const satisfies Record<ExternalEntityLinkEntityType, readonly ExternalLinkOwnerColumn[]>;
 
 export const EXTERNAL_LINK_RELATIONSHIPS = ['origin', 'mirror', 'reference'] as const;
 export type ExternalLinkRelationship =
@@ -58,8 +83,13 @@ export interface ExternalSystemDefinition {
   icon: string;
   /** `{realm}` and `{external_id}` placeholders. Absent requires a URL unless allowTextIdentity is set. */
   urlTemplate?: string;
-  /** Other addresses of the same records, recognised when reading the site from a URL; never rendered. */
+  /**
+   * Other addresses of the same records, recognised when reading the site from a URL; never rendered.
+   * `{any}` stands for one path segment that does not identify the record (a title slug, a project).
+   */
   alternateUrlTemplates?: readonly string[];
+  /** Address of a project-level record (board, project). Project links use only this one, never `urlTemplate`. */
+  projectUrlTemplate?: string;
   /** How many path segments a realm has, when fixed (`owner/repo` is 2). */
   realmPathSegments?: number;
   /** Retained identities can remain useful after the source system is retired. */
@@ -107,6 +137,52 @@ export const BUILT_IN_EXTERNAL_SYSTEMS: readonly ExternalSystemDefinition[] = [
     icon: 'SquareKanban',
     urlTemplate: 'https://{realm}/browse/{external_id}',
     realmLabel: 'Site',
+    originCategory: 'other',
+  },
+  {
+    // Card and board ids are global, so there is no site.
+    key: 'trello',
+    label: 'Trello',
+    icon: 'SquareKanban',
+    urlTemplate: 'https://trello.com/c/{external_id}',
+    projectUrlTemplate: 'https://trello.com/b/{external_id}',
+    originCategory: 'other',
+  },
+  {
+    key: 'asana',
+    label: 'Asana',
+    icon: 'SquareKanban',
+    urlTemplate: 'https://app.asana.com/1/{realm}/task/{external_id}',
+    alternateUrlTemplates: ['https://app.asana.com/1/{realm}/project/{any}/task/{external_id}'],
+    projectUrlTemplate: 'https://app.asana.com/1/{realm}/project/{external_id}',
+    realmPathSegments: 1,
+    realmLabel: 'Workspace',
+    realmLabelKey: 'externalLinks.fields.workspace',
+    originCategory: 'other',
+  },
+  {
+    // No projectUrlTemplate: Linear documents no project address without its title slug.
+    key: 'linear',
+    label: 'Linear',
+    icon: 'SquareKanban',
+    urlTemplate: 'https://linear.app/{realm}/issue/{external_id}',
+    alternateUrlTemplates: ['https://linear.app/{realm}/issue/{external_id}/{any}'],
+    realmPathSegments: 1,
+    realmLabel: 'Workspace',
+    realmLabelKey: 'externalLinks.fields.workspace',
+    originCategory: 'other',
+  },
+  {
+    // No urlTemplate: Microsoft documents no work item address without the project, so an explicit URL is
+    // required. Work item ids are unique per organization, so the project is not part of the site.
+    key: 'azure_devops',
+    label: 'Azure DevOps',
+    icon: 'SquareKanban',
+    alternateUrlTemplates: ['https://dev.azure.com/{realm}/{any}/_workitems/edit/{external_id}'],
+    projectUrlTemplate: 'https://dev.azure.com/{realm}/{external_id}',
+    realmPathSegments: 1,
+    realmLabel: 'Organization',
+    realmLabelKey: 'externalLinks.fields.organization',
     originCategory: 'other',
   },
   {
@@ -179,14 +255,16 @@ export interface IExternalEntityLink {
   tenant?: string;
   link_id?: string;
   entity_type: ExternalEntityLinkEntityType;
-  /** The ticket_id or comment_id the link describes. */
+  /** Id of the ticket, project, task or comment the link describes. */
   entity_id: string;
-  /** Always set; denormalized ticket id for comment links. */
-  ticket_id: string;
+  /** Owner columns, set per EXTERNAL_LINK_OWNER_COLUMNS and denormalized for comment links. */
+  ticket_id: string | null;
+  project_id?: string | null;
+  task_id?: string | null;
   /** Registry key: built-in or `custom:<slug>`. */
   system: string;
   external_id: string;
-  /** For comment links, the ticket-level external id (thread / issue). */
+  /** For comment links, the external id of the parent record (thread / issue). */
   external_parent_id?: string | null;
   realm?: string | null;
   /** Explicit link-out; overrides the system's urlTemplate when present. */
@@ -202,4 +280,10 @@ export interface IExternalEntityLink {
   created_by?: string | null;
   created_at?: string;
   updated_at?: string;
+}
+
+/** A link owned by a ticket: on the ticket itself or on one of its comments. */
+export interface ITicketExternalEntityLink extends IExternalEntityLink {
+  entity_type: TicketLinkEntityType;
+  ticket_id: string;
 }

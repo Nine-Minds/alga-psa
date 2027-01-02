@@ -2537,6 +2537,8 @@
       "externalIdPlaceholder": "t.ex. 42 eller 1234567890",
       "realm": "Realm",
       "sourceSystem": "Källsystem",
+      "workspace": "Arbetsyta",
+      "organization": "Organisation",
       "url": "URL",
       "urlOptional": "Valfri åsidosättning",
       "urlRequired": "https://...",
@@ -2556,6 +2558,9 @@
     "errors": {
       "ticketNotFound": "Ärendet hittades inte",
       "commentNotFound": "Kommentaren hittades inte i det här ärendet",
+      "projectNotFound": "Projektet hittades inte",
+      "taskNotFound": "Uppgiften hittades inte",
+      "taskCommentNotFound": "Kommentaren hittades inte i den här uppgiften",
       "linkNotFound": "Den externa länken hittades inte",
       "systemNotFound": "Okänt externt system",
       "externalIdRequired": "Externt ID krävs",

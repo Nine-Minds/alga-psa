@@ -917,7 +917,8 @@
         "projectNumbering": "Projeknommering",
         "projectStatuses": "Projekstatusse",
         "taskStatuses": "Taakstatusse",
-        "taskPriorities": "Taakprioriteite"
+        "taskPriorities": "Taakprioriteite",
+        "externalSystems": "Eksterne stelsels"
       }
     },
     "statuses": {
@@ -1506,7 +1507,9 @@
     "hoursUsageDescription": "Wys hoeveel van die begrote ure vir die hele projek gebruik is.",
     "templateCreatedSuccess": "Sjabloon suksesvol geskep",
     "shareTooltip": "Druk, voer in en voer uit",
-    "staging": "Voorbereiding"
+    "staging": "Voorbereiding",
+    "externalLinks": "Eksterne skakels",
+    "externalLinksLabel": "Eksterne skakels:"
   },
   "comments": {
     "title": "Opmerkings",
@@ -2304,5 +2307,25 @@
     "hiddenName": "Taaknaam versteek",
     "clickToEdit": "Klik om te wysig"
   },
-  "taskCompletionHelp": "Wys die persentasie voltooide take in die hele projek"
+  "taskCompletionHelp": "Wys die persentasie voltooide take in die hele projek",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Waar hierdie taak ontstaan het. Elke taak kan een oorsprongskakel hê.",
+        "mirror": "’n Ander rekord wat dieselfde werk as hierdie taak naspoor.",
+        "reference": "Ondersteunende inligting vir hierdie taak."
+      },
+      "originExistsHint": "Hierdie taak het reeds ’n oorsprongskakel.",
+      "removeMessage": "Wil u hierdie eksterne skakel van die taak verwyder?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Waar hierdie projek ontstaan het. Elke projek kan een oorsprongskakel hê.",
+        "mirror": "’n Ander rekord wat dieselfde werk as hierdie projek naspoor.",
+        "reference": "Ondersteunende inligting vir hierdie projek."
+      },
+      "originExistsHint": "Hierdie projek het reeds ’n oorsprongskakel.",
+      "removeMessage": "Wil u hierdie eksterne skakel van die projek verwyder?"
+    }
+  }
 }

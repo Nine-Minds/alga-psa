@@ -189,6 +189,8 @@ const APPLICATION_ERROR_STATUS: Record<string, number> = {
 // preserving the machine-readable code (e.g. origin_exists, duplicate_external_link).
 const EXTERNAL_LINK_ERROR_STATUS: Record<string, number> = {
   ticket_not_found: 404,
+  project_not_found: 404,
+  task_not_found: 404,
   comment_not_found: 404,
   link_not_found: 404,
   system_not_found: 422,

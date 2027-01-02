@@ -917,7 +917,8 @@
         "projectNumbering": "Projektnumrering",
         "projectStatuses": "Projektstatusar",
         "taskStatuses": "Uppgiftsstatusar",
-        "taskPriorities": "Uppgiftsprioriteter"
+        "taskPriorities": "Uppgiftsprioriteter",
+        "externalSystems": "Externa system"
       }
     },
     "statuses": {
@@ -1506,7 +1507,9 @@
     "hoursUsageDescription": "Visar förbrukningen av budgeterade timmar för hela projektet",
     "templateCreatedSuccess": "Mallen har skapats",
     "shareTooltip": "Skriv ut, importera och exportera",
-    "staging": "Förberedelse"
+    "staging": "Förberedelse",
+    "externalLinks": "Externa länkar",
+    "externalLinksLabel": "Externa länkar:"
   },
   "comments": {
     "title": "Kommentarer",
@@ -2304,5 +2307,25 @@
     "hiddenName": "Uppgiftsnamnet är dolt",
     "clickToEdit": "Klicka för att redigera"
   },
-  "taskCompletionHelp": "Visar andelen slutförda uppgifter i hela projektet"
+  "taskCompletionHelp": "Visar andelen slutförda uppgifter i hela projektet",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Där den här uppgiften skapades. Varje uppgift kan ha en ursprungslänk.",
+        "mirror": "En annan post som följer samma arbete som den här uppgiften.",
+        "reference": "Kompletterande information för den här uppgiften."
+      },
+      "originExistsHint": "Den här uppgiften har redan en ursprungslänk.",
+      "removeMessage": "Ta bort den här externa länken från uppgiften?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Där det här projektet skapades. Varje projekt kan ha en ursprungslänk.",
+        "mirror": "En annan post som följer samma arbete som det här projektet.",
+        "reference": "Kompletterande information för det här projektet."
+      },
+      "originExistsHint": "Det här projektet har redan en ursprungslänk.",
+      "removeMessage": "Ta bort den här externa länken från projektet?"
+    }
+  }
 }

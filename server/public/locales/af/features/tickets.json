@@ -2675,6 +2675,8 @@
       "externalIdPlaceholder": "bv. 42 of 1234567890",
       "realm": "Domein",
       "sourceSystem": "Bronstelsel",
+      "workspace": "Werkruimte",
+      "organization": "Organisasie",
       "url": "URL",
       "urlOptional": "Opsionele vervangingswaarde",
       "urlRequired": "https://...",
@@ -2694,6 +2696,9 @@
     "errors": {
       "ticketNotFound": "Ondersteuningskaartjie nie gevind nie.",
       "commentNotFound": "Die opmerking is nie op hierdie ondersteuningskaartjie gevind nie.",
+      "projectNotFound": "Projek nie gevind nie.",
+      "taskNotFound": "Taak nie gevind nie.",
+      "taskCommentNotFound": "Die opmerking is nie op hierdie taak gevind nie.",
       "linkNotFound": "Eksterne skakel nie gevind nie.",
       "systemNotFound": "Onbekende eksterne stelsel",
       "externalIdRequired": "’n Eksterne ID word vereis.",

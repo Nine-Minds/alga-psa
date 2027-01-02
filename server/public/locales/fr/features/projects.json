@@ -917,7 +917,8 @@
         "projectNumbering": "Numérotation du projet",
         "projectStatuses": "Statuts du projet",
         "taskStatuses": "Statuts de tâche",
-        "taskPriorities": "Priorités de tâche"
+        "taskPriorities": "Priorités de tâche",
+        "externalSystems": "Systèmes externes"
       }
     },
     "statuses": {
@@ -1506,7 +1507,9 @@
     "saveAsTemplate": "Enregistrer comme modèle",
     "materials": "Matériaux",
     "shareTooltip": "Imprimer, importer et exporter",
-    "staging": "Préparation"
+    "staging": "Préparation",
+    "externalLinks": "Liens externes",
+    "externalLinksLabel": "Liens externes :"
   },
   "projectPhases": {
     "addTask": "Ajouter une tâche",
@@ -2304,5 +2307,25 @@
     "hiddenName": "Nom de la tâche masqué",
     "clickToEdit": "Cliquer pour modifier"
   },
-  "taskCompletionHelp": "Affiche le pourcentage de tâches terminées sur l’ensemble du projet"
+  "taskCompletionHelp": "Affiche le pourcentage de tâches terminées sur l’ensemble du projet",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Où cette tâche a commencé. Chaque tâche peut avoir un lien d’origine.",
+        "mirror": "Un autre enregistrement qui suit le même travail que cette tâche.",
+        "reference": "Informations complémentaires pour cette tâche."
+      },
+      "originExistsHint": "Cette tâche possède déjà un lien d'origine.",
+      "removeMessage": "Supprimer ce lien externe de la tâche ?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Où ce projet a commencé. Chaque projet peut avoir un lien d’origine.",
+        "mirror": "Un autre enregistrement qui suit le même travail que ce projet.",
+        "reference": "Informations complémentaires pour ce projet."
+      },
+      "originExistsHint": "Ce projet possède déjà un lien d'origine.",
+      "removeMessage": "Supprimer ce lien externe du projet ?"
+    }
+  }
 }

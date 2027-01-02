@@ -2675,6 +2675,8 @@
       "externalIdPlaceholder": "bv. 42 of 1234567890",
       "realm": "Domein",
       "sourceSystem": "Bronsysteem",
+      "workspace": "Werkruimte",
+      "organization": "Organisatie",
       "url": "URL",
       "urlOptional": "Optionele overschrijving",
       "urlRequired": "https://...",
@@ -2694,6 +2696,9 @@
     "errors": {
       "ticketNotFound": "Ticket niet gevonden",
       "commentNotFound": "Opmerking niet gevonden op dit ticket",
+      "projectNotFound": "Project niet gevonden",
+      "taskNotFound": "Taak niet gevonden",
+      "taskCommentNotFound": "Opmerking niet gevonden bij deze taak",
       "linkNotFound": "Externe koppeling niet gevonden",
       "systemNotFound": "Onbekend extern systeem",
       "externalIdRequired": "Externe ID is vereist",

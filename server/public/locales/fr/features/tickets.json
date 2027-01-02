@@ -2675,6 +2675,8 @@
       "externalIdPlaceholder": "p. ex. 42 ou 1234567890",
       "realm": "Domaine",
       "sourceSystem": "Système source",
+      "workspace": "Espace de travail",
+      "organization": "Organisation",
       "url": "URL",
       "urlOptional": "Remplacement facultatif",
       "urlRequired": "https://...",
@@ -2694,6 +2696,9 @@
     "errors": {
       "ticketNotFound": "Ticket introuvable",
       "commentNotFound": "Commentaire introuvable sur ce ticket",
+      "projectNotFound": "Projet introuvable",
+      "taskNotFound": "Tâche introuvable",
+      "taskCommentNotFound": "Commentaire introuvable sur cette tâche",
       "linkNotFound": "Lien externe introuvable",
       "systemNotFound": "Système externe inconnu",
       "externalIdRequired": "L'ID externe est obligatoire",
