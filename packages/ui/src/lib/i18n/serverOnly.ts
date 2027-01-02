@@ -110,7 +110,7 @@ async function initI18next(locale: SupportedLocale, namespaces: string[] = []) {
     ns: requestedNamespaces,
     lng: locale,
     // Resources are added below; disable backend to avoid extra fetching.
-    initImmediate: false,
+    initAsync: false,
   });
 
   const fallback =

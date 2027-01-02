@@ -10,7 +10,10 @@
 import type { TicketTimelineSlaEvent } from '@alga-psa/shared/lib/ticketActivity';
 
 /** `t(key, englishDefault, interpolationValues)`. Keys live in the `features/tickets` namespace. */
-export type SlaTimelineTranslator = (key: string, fallback: string, values?: Record<string, unknown>) => string;
+export type SlaTimelineTranslator = (
+  key: string,
+  ...args: [fallback: string] | [fallback: string, values: Record<string, unknown>]
+) => string;
 
 /** Formats an ISO instant for display (date and time). */
 export type SlaTimelineInstantFormatter = (iso: string) => string;
