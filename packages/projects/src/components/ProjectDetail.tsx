@@ -88,6 +88,7 @@ import type { ITeam } from '@alga-psa/types';
 import RemoveTeamDialog from './RemoveTeamDialog';
 import { useTheme } from 'next-themes';
 import { useTranslation } from 'react-i18next';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 const PROJECT_VIEW_MODE_SETTING = 'project_detail_view_mode';
 const PROJECT_PHASES_PANEL_VISIBLE_SETTING = 'project_phases_panel_visible';
@@ -1591,7 +1592,7 @@ export default function ProjectDetail({
         if (stale) return;
 
         // A seat technician's metrics carry no budget-derived hours (the keys are absent); there is nothing to show.
-        setProjectMetrics(metrics && metrics.budgetedHours !== undefined ? {
+        setProjectMetrics(metrics && metrics.budgetedHours != null ? {
           taskCompletionPercentage: metrics.taskCompletionPercentage,
           hoursCompletionPercentage: metrics.hoursCompletionPercentage ?? 0,
           budgetedHours: metrics.budgetedHours,
@@ -2342,6 +2343,7 @@ export default function ProjectDetail({
         handleError(getErrorMessage(reorderResult));
         return;
       }
+      invalidateReferenceList('projectsWithPhases');
 
       // Calculate the new order key locally for immediate UI update
       
@@ -2995,6 +2997,7 @@ export default function ProjectDetail({
         handleError(getErrorMessage(updatedPhase));
         return;
       }
+      invalidateReferenceList('projectsWithPhases');
 
       setProjectPhases(prevPhases =>
         prevPhases.map((p): IProjectPhase =>
@@ -3046,6 +3049,7 @@ export default function ProjectDetail({
         handleError(getErrorMessage(deleteResult));
         return;
       }
+      invalidateReferenceList('projectsWithPhases');
       setProjectPhases(prevPhases =>
         prevPhases.filter(phase => phase.phase_id !== deletePhaseConfirmation.phaseId)
       );

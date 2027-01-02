@@ -362,18 +362,24 @@ describe('Entra contact link client isolation & guards (S5 — T010, F022–F024
       displayName: 'Alpha Alice',
     });
 
-    // Local-only matching must NOT match clientB's contact. Creating in clientA hits the
-    // tenant-wide contacts(tenant, email) uniqueness guard instead of linking clientB's row.
-    await expect(
-      reconcileEntraUserToContact({
-        tenantId: fx.tenantId,
-        clientId: fx.clientA,
-        managedTenantId: fx.managedTenantId,
-        mappingId: fx.mappingA,
-        expectedMappingRevision: 1,
-        user: userAlice,
-      })
-    ).rejects.toThrow(/EMAIL_EXISTS/);
+    // Local-only matching must NOT match clientB's contact. The address belongs to a contact at the
+    // sibling client, so the reconciler refuses to create or link and queues an email-ownership
+    // conflict for review (it used to surface the tenant-wide contacts(tenant, email) guard as a throw).
+    const conflictResult = await reconcileEntraUserToContact({
+      tenantId: fx.tenantId,
+      clientId: fx.clientA,
+      managedTenantId: fx.managedTenantId,
+      mappingId: fx.mappingA,
+      expectedMappingRevision: 1,
+      user: userAlice,
+    });
+    expect(conflictResult).toMatchObject({ action: 'conflict', dismissed: false });
+    const conflictItems = await db('entra_contact_reconciliation_queue').where({
+      tenant: fx.tenantId,
+      entra_object_id: 'entra-obj-alice',
+      status: 'open',
+    });
+    expect(conflictItems).toHaveLength(1);
 
     // Verify clientB's contact was never linked or modified and no link was created.
     const betaContactAfter = await db('contacts')

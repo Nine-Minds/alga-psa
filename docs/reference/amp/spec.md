@@ -1,4 +1,4 @@
-# AMP format v2.17.0
+# AMP format v2.19.0
 
 ## Container
 
@@ -33,8 +33,8 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-(`2.17.0` for a package in which a quote line's description was edited for its quote, else
-`2.16.0` for one in which a record holds a tax provider setting, else `2.15.0` for one in which a
+(`2.19.0` for a package in which a time sheet holds the audit of a reversal, else `2.18.0` for a package in which a quote decision holds signed content, else `2.17.0` for one in which a quote
+line's description was edited for its quote, else `2.16.0` for one in which a record holds a tax provider setting, else `2.15.0` for one in which a
 document or folder names its `audience`, else `2.14.0` for one with `protected_files` rows, otherwise `2.13.0`), package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
 the canonical ordering rules below. The attachment hash is SHA-256 of UTF-8
@@ -101,7 +101,7 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x` through `2.17.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x` through `2.19.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
@@ -162,6 +162,17 @@ for its quote and differs from the product's text. Only a package in which a quo
 `2.17.0`; every other package is written without the column. An older destination refuses such a package,
 because it would show the line with the product's text again. A package without the column restores every
 line as not edited.
+
+AMP 2.18 adds to `quote_decisions` the signed content of a quote decision: `snapshot_id`, `snapshot_version`,
+`snapshot_content`, `snapshot_hash` and `snapshot_standard_layout_code`. It adds no table. Only a package in which one of these
+columns holds a value declares `2.18.0`, whatever lower minors its other data needs. A writer that declares an
+older version leaves these columns out and refuses a value it would have to drop. See
+[Signed quote content](#signed-quote-content-amp-218).
+
+AMP 2.19 adds to `time_sheets` the audit of a reversed approval: `reversal_reason`, `reversed_at` and
+`reversed_by_package_record_id`. It adds no table. Only a package in which one of these columns holds a value declares
+`2.19.0`, whatever lower minors its other data needs. A writer that declares an older version leaves these columns out
+and refuses a value it would have to drop.
 
 A minor version can add optional tables or columns while preserving the
 meaning of existing fields. A column a later minor added (`AMP_ADDITIVE_COLUMNS`) is
@@ -287,7 +298,7 @@ person that no longer exists, so it carries their original ids as text beside th
 `record_entity` names (`AMP_INVALID_REFERENCE` otherwise). No other record may point at an audit entry. See the
 [dictionary](data-dictionary.md#audit-log-amp-213).
 
-A 2.7 to 2.12 package is still a complete transfer: it is checked against the tables and
+A 2.7 to 2.13 package is still a complete transfer: it is checked against the tables and
 columns of its own minor, and what it left out is in its exclusions.
 
 A contract service inherits its currency through the line's contract.
@@ -300,6 +311,32 @@ reporting an unsupported version. Upgrade the reader and retain the original fil
 Validation errors use stable codes from `AMP_ERROR_CODES`, including
 `AMP_UNSUPPORTED_VERSION`, `AMP_INVALID_PACKAGE_STRUCTURE`, `AMP_LIMIT_EXCEEDED`, `AMP_INVALID_VALUE`,
 `AMP_INVALID_REFERENCE`, and `AMP_HASH_MISMATCH`.
+
+## Signed quote content (AMP 2.18)
+
+`snapshot_content` is the content a client was shown when deciding a quote, and `snapshot_hash` is the lowercase hex
+SHA-256 of its canonical JSON. `snapshot_id`, `snapshot_version` (1), `snapshot_content` and `snapshot_hash` are either
+all present or all absent. The package holds the content and hash as made at signing, so the content names records and
+files by the ids of the source.
+
+The exporter and the importer verify version, content and hash. A package with a partial or unverifiable set is refused
+before a workspace exists (`TRANSFER_SNAPSHOT_INVALID`). The importer then rewrites the ids at the paths below to the
+ids of the destination and computes the hash again. **The restored hash therefore differs from the one made at
+signing.** The package keeps the original pair.
+
+| Rewritten path | Names |
+| --- | --- |
+| `pdf.viewModel.quote_id`, `.client_id`, `.contact_id` | The quote, client and contact |
+| `quote_item_id`, `applies_to_item_id`, `service_id`, `applies_to_service_id`, `location_id`, `location.id` in every collection of lines under `pdf.viewModel` | Lines, services and locations |
+| `location_id`, `location.id` of `pdf.viewModel.groups_by_location` | Locations |
+| `pdf.viewModel` `client.logo_url`, `contact.logo_url`, `tenant.logo_url` | Files and documents |
+| Links in `pdf.viewModel.terms_and_conditions_block`, `.terms_and_conditions_rich` and `view.quote.terms_and_conditions_block` | Files and documents |
+| Literal image sources in `pdf.templateAst` | Files and documents |
+| `pdf.templateId` | The layout. A built-in layout has another id in each installation and is named by `snapshot_standard_layout_code` |
+
+Everything else stays as signed. The id of a record or file that no longer existed at the source also stays, since no
+reader can resolve it on either side. A record that still exists but is not in the package blocks the export, as does
+content that is damaged or over the content limit; in that case all four fields are left out, never some of them.
 
 ## Graph and import semantics
 

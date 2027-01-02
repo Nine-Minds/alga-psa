@@ -46,6 +46,7 @@ import {
   resolveFixedPlanLevelBaseRate,
   type FixedPlanServiceRow,
 } from '../billing/compute/computeFixedCharges';
+import { resolveCatalogMemberRate, toInvoiceBundleService } from '../billing/pricing/resolveInvoiceBundleFee';
 
 export interface CatalogPriceChange {
   serviceId: string;
@@ -364,41 +365,15 @@ function resolveInvoiceAlignedLineRate(
   // price from the invoice bundle-fee calculation.
   const catalogMemberRates = new Map(fixedServiceMembers.map((service) => [
     service.config_id,
-    resolveMemberRate({
+    resolveCatalogMemberRate(service, {
       period,
       currency: bundle.currency,
-      revisions: [],
       catalogPrices,
       tenantDefaultCurrency: bundle.tenantDefaultCurrency,
-    }, {
-      ...service,
-      service_base_rate: null,
-      base_rate_provenance: 'inherited',
-      configuration_custom_rate: null,
-      service_line_custom_rate: null,
     }),
   ]));
-  const invoiceBundleServices: FixedPlanServiceRow[] = bundleServices.map((service) => {
-    const resolved = catalogMemberRates.get(service.config_id);
-    const isCatalogRate = resolved?.source === 'catalog';
-    const isLegacyCatalogRate = resolved?.source === 'catalog_legacy';
-    const catalogRate = resolved && (isCatalogRate || isLegacyCatalogRate)
-      ? resolved.rateCents
-      : null;
-    return {
-      service_id: service.service_id,
-      service_name: service.service_id,
-      default_rate: isLegacyCatalogRate ? catalogRate : null,
-      currency_rate: isCatalogRate ? catalogRate : null,
-      tax_rate_id: null,
-      config_id: service.config_id,
-      service_quantity: service.service_quantity,
-      configuration_quantity: service.configuration_quantity,
-      service_base_rate: service.service_base_rate ?? null,
-      base_rate_basis: service.base_rate_basis,
-      pricing_basis: service.pricing_basis,
-    };
-  });
+  const invoiceBundleServices: FixedPlanServiceRow[] = bundleServices.map((service) =>
+    toInvoiceBundleService(service, catalogMemberRates.get(service.config_id)));
   // Use the invoice blocker decision itself. It checks stored member shares,
   // including a valid zero-cent share, before considering any schedule.
   const invoiceLineCustomRate = bundle.line.custom_rate == null

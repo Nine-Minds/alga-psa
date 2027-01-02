@@ -29,6 +29,13 @@ async function requireInvRead(user: any): Promise<void> {
   }
 }
 
+/** For readers that return another record's rows: `inventory:read` alone does not open them. */
+async function requireRead(user: any, resource: 'purchase_order' | 'sales_order'): Promise<void> {
+  if (!(await hasPermission(user, resource, 'read'))) {
+    throw new Error(`Permission denied: ${resource} read required`);
+  }
+}
+
 export type InventoryReportingActionError = ActionMessageError | ActionPermissionError;
 
 function inventoryReportingActionErrorFrom(error: unknown): InventoryReportingActionError | null {
@@ -479,6 +486,7 @@ export interface OpenPosWidget {
 export const openPosWidget = withAuth(async (user, { tenant }): Promise<OpenPosWidget | InventoryReportingActionError> => {
   return withInventoryReportingActionErrors(async () => {
     await requireInvRead(user);
+    await requireRead(user, 'purchase_order');
     const { knex: db } = await createTenantKnex();
     return withTransaction(db, async (trx: Knex.Transaction) => {
     const scopedDb = tenantDb(trx, tenant);
@@ -499,6 +507,7 @@ export interface OpenSosWidget {
 export const openSosWidget = withAuth(async (user, { tenant }): Promise<OpenSosWidget | InventoryReportingActionError> => {
   return withInventoryReportingActionErrors(async () => {
     await requireInvRead(user);
+    await requireRead(user, 'sales_order');
     const { knex: db } = await createTenantKnex();
     return withTransaction(db, async (trx: Knex.Transaction) => {
     const scopedDb = tenantDb(trx, tenant);

@@ -55,9 +55,12 @@ vi.mock('dotenv', () => ({
 vi.mock('@alga-psa/workflows/runtime/worker', () => ({
   initializeWorkflowRuntimeV2: (...args: unknown[]) => initializeWorkflowRuntimeV2Mock(...args),
   registerWorkflowDocumentPreviewGenerator: (...args: unknown[]) => registerWorkflowDocumentPreviewGeneratorMock(...args),
+  registerWorkflowQuotePublication: vi.fn(),
   registerWorkflowEmailProvider: (...args: unknown[]) => registerWorkflowEmailProviderMock(...args),
   registerWorkflowInAppNotificationEventPublisher: (...args: unknown[]) => registerWorkflowInAppNotificationEventPublisherMock(...args)
 }));
+
+vi.mock('@alga-psa/opportunities/lib/quoteLifecycleHooks', () => ({ onQuoteSent: vi.fn() }));
 
 vi.mock('@alga-psa/workflows/workers', () => ({
   WorkflowDataStoreSweepWorker: class {
@@ -146,7 +149,8 @@ vi.mock('@alga-psa/core/server', () => ({
 vi.mock('@alga-psa/email', () => ({
   TenantEmailService: class TenantEmailService {},
   StaticTemplateProcessor: class StaticTemplateProcessor {},
-  EmailProviderManager: class EmailProviderManager {}
+  EmailProviderManager: class EmailProviderManager {},
+  warnOnceIfSystemEmailIntendedButMissing: vi.fn()
 }));
 
 // Worker boot safety (capability gate, A6): the gate must be unable to stop the

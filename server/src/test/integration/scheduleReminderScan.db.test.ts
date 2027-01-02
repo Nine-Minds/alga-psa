@@ -66,8 +66,29 @@ async function importNewYorkRecurrence(rule: string | string[], start: Date): Pr
   return imported.pattern;
 }
 
+/**
+ * The server subscriber and the worker activity that publishes to it. The
+ * subscriber and the registry it prepares on registration import the job
+ * handlers. That takes longer than one test's timeout when no earlier file has
+ * compiled them, so both are loaded in setup.
+ */
+async function loadMaintenanceDispatch() {
+  const subscriber = await import('../../lib/eventBus/subscribers/maintenanceJobSubscriber');
+  const { prepareMaintenanceRegistry } = await import('../../lib/jobs/runMaintenanceJobExclusive');
+  await prepareMaintenanceRegistry();
+  // Load the independently deployed worker as a test fixture. The CE build
+  // must have no project dependency on the EE worker.
+  const activityPath = fileURLToPath(new URL(
+    '../../../../ee/temporal-workflows/src/activities/maintenance-fanout-activities.ts',
+    import.meta.url,
+  ));
+  const { runMaintenanceJobActivity } = await import(activityPath);
+  return { ...subscriber, runMaintenanceJobActivity };
+}
+
 describe('schedule entry reminder scan', () => {
   let db: Knex;
+  let maintenance: Awaited<ReturnType<typeof loadMaintenanceDispatch>>;
   let tenant: string;
   let user: string;
   let scheduleRole: string;
@@ -100,6 +121,7 @@ describe('schedule entry reminder scan', () => {
   beforeAll(async () => {
     wireLocalTestDbEnv();
     db = await createTestDbConnection({ recreate: false });
+    maintenance = await loadMaintenanceDispatch();
   }, 900_000);
   beforeEach(async () => {
     tenants = [];
@@ -1330,27 +1352,18 @@ describe('schedule entry reminder scan', () => {
     const entryId = await entry();
     expect((await selector()).map((row) => row.tenant)).not.toContain(former);
 
-    const { registerMaintenanceJobSubscriber, unregisterMaintenanceJobSubscriber } =
-      await import('../../lib/eventBus/subscribers/maintenanceJobSubscriber');
-    // Load the independently deployed worker as a test fixture. The CE build
-    // must have no project dependency on the EE worker.
-    const activityPath = fileURLToPath(new URL(
-      '../../../../ee/temporal-workflows/src/activities/maintenance-fanout-activities.ts',
-      import.meta.url,
-    ));
-    const { runMaintenanceJobActivity } = await import(activityPath);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(leadTime);
-    await registerMaintenanceJobSubscriber();
+    await maintenance.registerMaintenanceJobSubscriber();
     try {
-      await expect(runMaintenanceJobActivity({ jobName: 'schedule-reminder-scan' })).resolves.toEqual({
+      await expect(maintenance.runMaintenanceJobActivity({ jobName: 'schedule-reminder-scan' })).resolves.toEqual({
         jobName: 'schedule-reminder-scan', requested: true,
       });
       expect(await notifications()).toMatchObject([{ user_id: user, metadata: { entryId, leadMinutes: 15 } }]);
       expect(await ledgers(former)).toMatchObject([{ entry_id: retained }]);
       expect(broadcast).toHaveBeenCalledOnce();
     } finally {
-      await unregisterMaintenanceJobSubscriber();
+      await maintenance.unregisterMaintenanceJobSubscriber();
     }
   });
 });

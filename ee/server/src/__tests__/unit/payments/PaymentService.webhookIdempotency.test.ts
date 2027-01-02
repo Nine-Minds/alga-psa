@@ -19,6 +19,7 @@ const store = vi.hoisted(() => ({
   tables: {} as Record<string, Row[]>,
   seq: 0,
   algaPayEnabled: false,
+  recoveredCredit: false,
 }));
 
 function rows(table: string): Row[] {
@@ -50,8 +51,27 @@ function makeBuilder(table: string, predicates: Array<(row: Row) => boolean> = [
 
   const builder: any = {
     clone: () => makeBuilder(table, [...predicates]),
+    modify(apply: (query: any) => void) { apply(builder); return builder; },
+    orderByRaw: () => builder,
     where(a: any, b?: any, c?: any) {
-      if (typeof a === 'object' && a !== null) {
+      if (typeof a === 'function') {
+        // The expiry lookup matches a recovered session OR the link's current session.
+        const groups: Array<(row: Row) => boolean> = [];
+        const query = {
+          whereRaw(_expression: string, [sessionId]: [string]) {
+            groups.push((row) => row.credit_recovery_checkout?.session_id === sessionId);
+            return query;
+          },
+          orWhere(apply: (group: any) => void) {
+            const group = makeBuilder(table);
+            apply(group);
+            groups.push((row) => group.matchingRows().includes(row));
+            return query;
+          },
+        };
+        a(query);
+        predicates.push((row) => groups.some((matches) => matches(row)));
+      } else if (typeof a === 'object' && a !== null) {
         predicates.push((row) => Object.entries(a).every(([key, value]) => row[key] === value));
       } else if (c !== undefined) {
         predicates.push((row) => {
@@ -73,15 +93,34 @@ function makeBuilder(table: string, predicates: Array<(row: Row) => boolean> = [
       predicates.push((row) => values.includes(row[column]));
       return builder;
     },
-    whereRaw(sql: string, bindings: string[] = []) {
-      if (sql.includes('COALESCE')) {
+    matchingRows: matched,
+    whereNotExists(query: { matchingRows: () => Row[] }) {
+      predicates.push(() => query.matchingRows().length === 0);
+      return builder;
+    },
+    whereRaw(expression: string, bindings: string[] = []) {
+      if (table === 'payment_webhook_events' && rows(table).every((row) => !row.event_data?.data?.object)) {
+        // Synthetic events here have no provider payload. Exercise receipt
+        // matching against the actual JSONB in the migrated PostgreSQL suite.
+        if (expression === 'event_data @> ?::jsonb') predicates.push(() => false);
+        return builder;
+      }
+      if (expression === "(metadata->>'payment_intent' IS NULL OR metadata->>'payment_intent' = ?)") {
+        predicates.push((row) => row.metadata?.payment_intent == null || row.metadata.payment_intent === bindings[0]);
+      } else if (expression.includes('COALESCE')) {
         predicates.push((row) => (row.metadata?.payment_intent ?? bindings[0]) === bindings[1]);
-      } else if (sql.endsWith('IS NULL')) {
+      } else if (expression.endsWith('IS NULL')) {
         predicates.push((row) => row.metadata?.payment_intent == null);
-      } else if (sql === "metadata->>'payment_intent' = ?") {
+      } else if (expression === "metadata->>'payment_intent' = ?") {
         predicates.push((row) => row.metadata?.payment_intent === bindings[0]);
       } else {
-        throw new Error(`Unexpected test predicate: ${sql}`);
+        throw new Error(`Unexpected SQL predicate: ${expression}`);
+      }
+      return builder;
+    },
+    havingRaw() {
+      if (table !== 'payment_webhook_events' || matched().length) {
+        throw new Error('Receipt aggregation requires the migrated PostgreSQL fixture');
       }
       return builder;
     },
@@ -133,8 +172,11 @@ function makeBuilder(table: string, predicates: Array<(row: Row) => boolean> = [
 const knexStub = vi.hoisted(() => ({
   transaction: (work: (conn: unknown) => unknown) => work(knexStub),
   fn: { now: () => 'now()' },
-  raw: vi.fn((sql: string, bindings: string[] = []) =>
-    sql.includes('to_regclass') ? undefined : JSON.parse(bindings[0] ?? '{}')),
+  raw: vi.fn((sql: string, bindings: string[] = []) => {
+    if (sql.includes('to_regclass')) return { rows: [{ exists: false }] };
+    if (sql.includes('jsonb_build_object')) return { expire_state: 'confirmed', payment_intent: bindings[0] };
+    return JSON.parse(bindings[0] ?? '{}');
+  }),
 }));
 
 vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', async (importOriginal) => ({
@@ -142,7 +184,9 @@ vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', async (importOr
   isAlgaPayFlagEnabled: async () => store.algaPayEnabled,
 }));
 vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
-  resolveInvoiceCollectionOwner: vi.fn(async () => ({ owner: 'direct' })),
+  resolveInvoiceCollectionOwner: vi.fn(async () => ({
+    owner: 'direct', reason: 'direct-assumed', ...(store.recoveredCredit ? { initialCreditResolved: true } : {}),
+  })),
 }));
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => knexStub),
@@ -178,7 +222,8 @@ const recordExternalPayment = vi.hoisted(() => vi.fn(async (_knex: unknown, _ten
 }));
 
 vi.mock('@alga-psa/billing/services/accountingSync/recordExternalPayment', () => ({ recordExternalPayment }));
-vi.mock('@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers', () => ({
+vi.mock('@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers', async (importOriginal) => ({
+  ...await importOriginal(),
   registerInvoiceTerminalStatusHandler: vi.fn(),
   listActiveInvoicePaymentLinks: vi.fn(async () => []),
   listPendingInvoicePaymentLinks: vi.fn(async () => []),
@@ -190,7 +235,10 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn(a
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
-vi.mock('../../../lib/payments/StripePaymentProvider', () => ({ createStripePaymentProvider: vi.fn() }));
+vi.mock('../../../lib/payments/StripePaymentProvider', () => ({
+  createStripePaymentProvider: vi.fn(),
+  StripeCheckoutExpirationUnconfirmedError: class extends Error {},
+}));
 vi.mock('../../../lib/payments/SavedPaymentMethodService', () => ({ SavedPaymentMethodService: { create: vi.fn() } }));
 vi.mock('../../../lib/payments/AutopayService', () => ({ AutopayService: { create: vi.fn() } }));
 vi.mock('../../../lib/temporal/invoiceAutopay', () => ({ signalInvoiceAutopay: vi.fn() }));
@@ -239,7 +287,8 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
       payment_webhook_events: [],
       invoice_payments: [],
       invoice_payment_links: [
-        { invoice_id: INVOICE, provider_type: 'stripe', external_link_id: 'cs_live_1', status: 'active', payment_link_id: 'link-1' },
+        { link_id: 'link-1', invoice_id: INVOICE, provider_type: 'stripe', status: 'active', external_link_id: 'cs_live_1' },
+        { link_id: 'link-2', invoice_id: INVOICE, provider_type: 'stripe', status: 'active', external_link_id: 'cs_live_2' },
       ],
       invoices: [
         {
@@ -255,6 +304,7 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
     };
     store.seq = 0;
     store.algaPayEnabled = false;
+    store.recoveredCredit = false;
     recordExternalPayment.mockClear();
     service = await PaymentService.create(TENANT);
   });
@@ -268,6 +318,7 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
       confirmProviderExpiration(row: typeof link): Promise<void>;
     };
     retirement.provider = {
+      providerType: 'stripe',
       expirePaymentLink: vi.fn().mockRejectedValue(new Error('Session is already closed')),
       getPaymentLinkStatus: vi.fn().mockResolvedValue({ status: 'succeeded', paymentId: PAYMENT_INTENT }),
     };
@@ -305,6 +356,7 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
       confirmProviderExpiration(row: typeof link): Promise<void>;
     };
     retirement.provider = {
+      providerType: 'stripe',
       expirePaymentLink: vi.fn().mockRejectedValue(new Error('Session is already closed')),
       getPaymentLinkStatus: vi.fn().mockResolvedValue({
         status: 'succeeded', paymentId: PAYMENT_INTENT, amount: link.amount, currency: link.currency,
@@ -328,7 +380,7 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
     const link = { invoice_id: INVOICE, link_id: 'link-1', external_link_id: 'cs_live_1', provider_type: 'stripe', status: 'active' };
     store.tables.invoice_payment_links = [link];
     const provider = vi.fn().mockResolvedValue({ status: 'succeeded', paymentId: PAYMENT_INTENT });
-    (service as any).provider = { getPaymentLinkStatus: provider };
+    (service as any).provider = { providerType: 'stripe', getPaymentLinkStatus: provider };
     recordExternalPayment.mockResolvedValueOnce({ success: false, error: 'Posting unavailable' } as any);
 
     await expect(service.processWebhookEvent(checkoutSessionCompleted({ eventId: 'evt_failed' })))
@@ -368,6 +420,7 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
   });
 
   it('records once when payment_intent.succeeded arrives before checkout.session.completed', async () => {
+    store.recoveredCredit = true;
     const first = await service.processWebhookEvent(paymentIntentSucceeded());
     expect(first).toMatchObject({ success: true, paymentRecorded: true });
     expect(store.tables.invoices[0].status).toBe('paid');
@@ -380,8 +433,9 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
     // The duplicate never reaches the AR landing at all.
     expect(recordExternalPayment).toHaveBeenCalledTimes(1);
     expect(webhookRow('evt_cs')).toMatchObject({ processed: true, processing_status: 'completed' });
-    // handleCheckoutCompleted still retires the link on the duplicate path.
+    // The sibling event completes only its own Checkout Session.
     expect(store.tables.invoice_payment_links[0].status).toBe('completed');
+    expect(store.tables.invoice_payment_links[1].status).toBe('active');
   });
 
   it('records once in the reverse order (checkout.session.completed first)', async () => {
@@ -394,6 +448,13 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
     expect(paymentRows()).toHaveLength(1);
     expect(recordExternalPayment).toHaveBeenCalledTimes(1);
     expect(webhookRow('evt_pi')).toMatchObject({ processed: true, processing_status: 'completed' });
+  });
+
+  it('preserves active links when a completion has no session ID', async () => {
+    store.recoveredCredit = true;
+    expect(await service.processWebhookEvent(checkoutSessionCompleted({ externalLinkId: undefined })))
+      .toMatchObject({ success: true, paymentRecorded: true });
+    expect(store.tables.invoice_payment_links.map((link) => link.status)).toEqual(['active', 'active']);
   });
 
   it('ignores a same-reference refund row when deciding the payment already landed', async () => {

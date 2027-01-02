@@ -56,7 +56,8 @@ describe('phase-aware project status settings contracts', () => {
     expect(settingsSource).toContain("'settings.statuses.pending_apply_hint'");
 
     const drawerSource = readFileSync(path.resolve(__dirname, '../../ProjectDetailsEdit.tsx'), 'utf8');
-    expect(drawerSource).toContain('statusSettingsRef.current?.commitPendingChanges()');
+    expect(drawerSource).toContain('const statusChanges = statusSettingsRef.current?.getPendingChanges();');
+    expect(drawerSource).toContain('await updateProject(project.project_id, patch, statusChanges);');
     expect(drawerSource).toContain('ref={statusSettingsRef}');
 
     const phaseItemSource = readFileSync(path.resolve(__dirname, '../../PhaseListItem.tsx'), 'utf8');

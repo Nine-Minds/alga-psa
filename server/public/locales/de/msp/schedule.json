@@ -510,6 +510,10 @@
     "exceptions": {
       "form": {
         "title": "Ausnahme hinzufügen",
+        "rangeTitle": "Ausnahmen hinzufügen",
+        "dateRange": {
+          "label": "Datumsbereich"
+        },
         "date": {
           "label": "Wählen Sie Datum aus"
         },
@@ -518,6 +522,7 @@
           "placeholder": "Benutzer auswählen"
         },
         "isAvailable": {
+          "rangeLabel": "An diesen Tagen verfügbar",
           "label": "An diesem Tag verfügbar"
         },
         "reason": {
@@ -526,9 +531,12 @@
         }
       },
       "common": {
+        "unknownUser": "Unbekannter Benutzer",
         "companyWide": "Unternehmensweit"
       },
       "actions": {
+        "addingRange": "Ausnahmen werden hinzugefügt…",
+        "addRange": "Ausnahmen hinzufügen",
         "add": "Ausnahme hinzufügen"
       },
       "list": {
@@ -540,6 +548,10 @@
         }
       },
       "feedback": {
+        "addRangeError": "Ausnahmen konnten nicht hinzugefügt werden",
+        "invalidRange": "Wählen Sie einen Datumsbereich von 1 bis {{maxDays}} Tagen.",
+        "rangeResult": "Hinzugefügte Tage: {{added}}. Übersprungene Tage: {{skipped}}.",
+        "refreshError": "Bestehende Ausnahmen konnten nicht neu geladen werden",
         "selectDateError": "Bitte wählen Sie ein Datum aus",
         "addSuccess": "Ausnahme hinzugefügt",
         "addError": "Ausnahme konnte nicht hinzugefügt werden",

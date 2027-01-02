@@ -66,13 +66,18 @@ function ratioBadgeVariant(value: number | null): 'success' | 'warning' | 'error
 }
 
 function hasWarnings(fields: ProfitabilityMetricFields): boolean {
-  return fields.uncostedMinutes > 0
+  return (fields.uncostedMinutes ?? 0) > 0
     || fields.unattributedMinutes > 0
     || fields.unapprovedMinutes > 0
     || fields.zeroDurationEntryCount > 0
-    || fields.uncostedMaterialCount > 0
+    || (fields.uncostedMaterialCount ?? 0) > 0
     || fields.unconvertedRevenueCount > 0
-    || fields.materialCurrencyMismatchCount > 0;
+    || (fields.materialCurrencyMismatchCount ?? 0) > 0;
+}
+
+/** A line's labor and material cost together; `null` when the server withheld them. */
+function lineCost(line: ContractLineProfitabilityRow): number | null {
+  return line.laborCost === null || line.materialCost === null ? null : line.laborCost + line.materialCost;
 }
 
 function rowName(row: AgreementProfitabilityRow): string {
@@ -132,11 +137,16 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   );
 
   const formatCents = (cents: number): string => formatCurrency(cents / 100, currencyCode);
-  const formatPercent = (value: number | null): string => (
-    value === null
+  // Cost and margin the server withheld read as "Hidden": never zero, and not the dash, which
+  // already means a figure cannot be calculated.
+  const hiddenLabel = t('contractReports.profitability.hidden', { defaultValue: 'Hidden' });
+  const formatCost = (cents: number | null): string => (cents === null ? hiddenLabel : formatCents(cents));
+  const formatMarginPct = ({ marginPct, costHidden }: ProfitabilityMetricFields): string => {
+    if (costHidden) return hiddenLabel;
+    return marginPct === null
       ? t('units.dash', { defaultValue: '—' })
-      : t('contractReports.profitability.formats.percent', { defaultValue: '{{value}}%', value: value.toFixed(1) })
-  );
+      : t('contractReports.profitability.formats.percent', { defaultValue: '{{value}}%', value: marginPct.toFixed(1) });
+  };
   const formatHours = (minutes: number): string => t('contractReports.profitability.formats.hours', {
     defaultValue: '{{value}} hrs',
     value: (minutes / 60).toFixed(1),
@@ -231,29 +241,29 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
       dataIndex: 'laborCost',
       kind: 'number',
       keep: 4,
-      render: (value: number) => formatCents(value),
+      render: (value: number | null) => formatCost(value),
     },
     {
       title: t('contractReports.profitability.table.materialCost', { defaultValue: 'Material cost' }),
       dataIndex: 'materialCost',
       kind: 'number',
       keep: 5,
-      render: (value: number) => formatCents(value),
+      render: (value: number | null) => formatCost(value),
     },
     {
       title: t('contractReports.profitability.table.margin', { defaultValue: 'Margin' }),
       dataIndex: 'margin',
       kind: 'number',
       keep: 1,
-      render: (value: number) => formatCents(value),
+      render: (value: number | null) => formatCost(value),
     },
     {
       title: t('contractReports.profitability.table.marginPct', { defaultValue: 'Margin %' }),
       dataIndex: 'marginPct',
       kind: 'status',
       keep: 3,
-      render: (value: number | null) => (
-        <Badge variant={ratioBadgeVariant(value)}>{formatPercent(value)}</Badge>
+      render: (value: number | null, record: T) => (
+        <Badge variant={ratioBadgeVariant(value)}>{formatMarginPct(record)}</Badge>
       ),
     },
     {
@@ -385,22 +395,22 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       key: 'laborCost',
       header: t('contractReports.profitability.table.laborCost', { defaultValue: 'Labor cost' }),
-      render: (row) => formatCents(row.laborCost),
+      render: (row) => formatCost(row.laborCost),
     },
     {
       key: 'materialCost',
       header: t('contractReports.profitability.table.materialCost', { defaultValue: 'Material cost' }),
-      render: (row) => formatCents(row.materialCost),
+      render: (row) => formatCost(row.materialCost),
     },
     {
       key: 'margin',
       header: t('contractReports.profitability.table.margin', { defaultValue: 'Margin' }),
-      render: (row) => formatCents(row.margin),
+      render: (row) => formatCost(row.margin),
     },
     {
       key: 'marginPct',
       header: t('contractReports.profitability.table.marginPct', { defaultValue: 'Margin %' }),
-      render: (row) => formatPercent(row.marginPct),
+      render: (row) => formatMarginPct(row),
     },
     {
       key: 'hours',
@@ -467,12 +477,12 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       key: 'cost',
       header: t('contractReports.profitability.table.cost', { defaultValue: 'Cost' }),
-      render: (row) => formatCents(row.laborCost + row.materialCost),
+      render: (row) => formatCost(lineCost(row)),
     },
     {
       key: 'margin',
       header: t('contractReports.profitability.table.margin', { defaultValue: 'Margin' }),
-      render: (row) => formatCents(row.margin),
+      render: (row) => formatCost(row.margin),
     },
     {
       key: 'hours',
@@ -487,6 +497,9 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   ));
 
   const summaryWarnings = summary ? warningItems(summary, t, locale) : [];
+  const hiddenNotice = t('contractReports.profitability.hiddenNotice', {
+    defaultValue: 'Cost and margin are hidden by your access rules.',
+  });
 
   const expandedAgreementRows = agreements.filter(
     (agreement) => expandedAgreements.has(agreement.clientContractId ?? agreement.rowType)
@@ -607,7 +620,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
         )}
       </div>
 
-      {summary && !summary.costRatesConfigured && (
+      {summary && summary.costRatesConfigured === false && (
         <Alert id="profitability-cost-rates-empty-state">
           <AlertDescription className="flex flex-col gap-toolbar sm:flex-row sm:items-center sm:justify-between">
             <span>
@@ -636,14 +649,20 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
         </Alert>
       )}
 
+      {summary?.costHidden && (
+        <p id="profitability-hidden-notice" className="text-sm text-muted-foreground">
+          {hiddenNotice}
+        </p>
+      )}
+
       {summary && (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-block">
           {[
             [t('contractReports.profitability.summary.revenue', { defaultValue: 'Revenue' }), formatCents(summary.revenue)],
-            [t('contractReports.profitability.summary.laborCost', { defaultValue: 'Labor cost' }), formatCents(summary.laborCost)],
-            [t('contractReports.profitability.summary.materialCost', { defaultValue: 'Material cost' }), formatCents(summary.materialCost)],
-            [t('contractReports.profitability.summary.margin', { defaultValue: 'Margin' }), formatCents(summary.margin)],
-            [t('contractReports.profitability.summary.marginPct', { defaultValue: 'Margin %' }), formatPercent(summary.marginPct)],
+            [t('contractReports.profitability.summary.laborCost', { defaultValue: 'Labor cost' }), formatCost(summary.laborCost)],
+            [t('contractReports.profitability.summary.materialCost', { defaultValue: 'Material cost' }), formatCost(summary.materialCost)],
+            [t('contractReports.profitability.summary.margin', { defaultValue: 'Margin' }), formatCost(summary.margin)],
+            [t('contractReports.profitability.summary.marginPct', { defaultValue: 'Margin %' }), formatMarginPct(summary)],
             [t('contractReports.profitability.summary.ehr', { defaultValue: 'Effective hourly rate' }), formatRate(summary.effectiveHourlyRate)],
           ].map(([label, value]) => (
             <Card key={label} className="p-card">
@@ -686,7 +705,9 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
             columns={clientColumns}
             pagination
             pageSize={10}
-            initialSorting={[{ id: 'marginPct', desc: false }]}
+            initialSorting={summary?.costHidden
+              ? [{ id: 'revenue', desc: true }]
+              : [{ id: 'marginPct', desc: false }]}
             onRowClick={(row) => {
               setSelectedClient(row);
               setSelectedAgreement(null);
@@ -775,8 +796,8 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
                           )}
                         </td>
                         <td className="py-list-row pr-3">{formatCents(line.revenue)}</td>
-                        <td className="py-list-row pr-3">{formatCents(line.laborCost + line.materialCost)}</td>
-                        <td className="py-list-row pr-3">{formatCents(line.margin)}</td>
+                        <td className="py-list-row pr-3">{formatCost(lineCost(line))}</td>
+                        <td className="py-list-row pr-3">{formatCost(line.margin)}</td>
                         <td className="py-list-row pr-3">{formatHours(line.totalMinutes)}</td>
                       </tr>
                     ))}
@@ -840,14 +861,16 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
           ]}
         />
 
+        {summary?.costHidden && <p>{hiddenNotice}</p>}
+
         {summary && (
           <PrintableSummary
             metrics={[
               { label: t('contractReports.profitability.summary.revenue', { defaultValue: 'Revenue' }), value: formatCents(summary.revenue) },
-              { label: t('contractReports.profitability.summary.laborCost', { defaultValue: 'Labor cost' }), value: formatCents(summary.laborCost) },
-              { label: t('contractReports.profitability.summary.materialCost', { defaultValue: 'Material cost' }), value: formatCents(summary.materialCost) },
-              { label: t('contractReports.profitability.summary.margin', { defaultValue: 'Margin' }), value: formatCents(summary.margin) },
-              { label: t('contractReports.profitability.summary.marginPct', { defaultValue: 'Margin %' }), value: formatPercent(summary.marginPct) },
+              { label: t('contractReports.profitability.summary.laborCost', { defaultValue: 'Labor cost' }), value: formatCost(summary.laborCost) },
+              { label: t('contractReports.profitability.summary.materialCost', { defaultValue: 'Material cost' }), value: formatCost(summary.materialCost) },
+              { label: t('contractReports.profitability.summary.margin', { defaultValue: 'Margin' }), value: formatCost(summary.margin) },
+              { label: t('contractReports.profitability.summary.marginPct', { defaultValue: 'Margin %' }), value: formatMarginPct(summary) },
               { label: t('contractReports.profitability.summary.ehr', { defaultValue: 'Effective hourly rate' }), value: formatRate(summary.effectiveHourlyRate) },
             ]}
           />
@@ -862,7 +885,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
           </section>
         )}
 
-        {summary && !summary.costRatesConfigured && (
+        {summary && summary.costRatesConfigured === false && (
           <section className="app-print-table-section" style={{ marginBottom: '10pt' }}>
             <p>
               {t('contractReports.profitability.empty.costRates', {

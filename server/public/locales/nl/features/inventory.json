@@ -173,6 +173,7 @@
         "cutoverRisk": "overgang {{date}} — {{backordered}} van {{ordered}} in backorder",
         "cutoverStaging": "overgang {{date}} — {{staged}} van {{ordered}} klaargezet",
         "vanShortage": "{{service}}-tekort met {{jobs}} installaties vandaag",
+        "vanShortageNoJobs": "{{service}}-tekort",
         "overdueLoaner": "{{service}}-leeneenheid {{days}}d achterstallig",
         "ghostTech": "{{count}} hardwaretickets gesloten, geen onderdelen gefactureerd",
         "rmaVendor": "verschuldigde creditering — geen reactie {{days}} dagen",
@@ -337,9 +338,12 @@
       },
       "margin": {
         "title": "Marge lopende maand",
+        "atRiskTitle": "Marge in gevaar",
         "vsLastMonth": "t.o.v. vorige mnd",
         "meta": "{{margin}} marge · {{revenue}} omzet · {{cogs}} COGS",
         "priceCreep": "{{count}} offerte(s) en {{sos}} nog tegen oude kostprijs — {{amount}} marge in gevaar.",
+        "priceCreepQuotes": "{{count}} offerte(s) nog tegen oude kostprijs — {{amount}} marge in gevaar.",
+        "priceCreepSos": "{{sos}} nog tegen oude kostprijs — {{amount}} marge in gevaar.",
         "noSos": "geen open SO's"
       },
       "rma": {
@@ -357,8 +361,10 @@
       "subtitle": "{{count}} geplande overgang(en)",
       "eyebrow": "Deze week",
       "scope": "{{qty}}× {{name}} — {{staged}} klaargezet · {{backordered}} in backorder",
+      "scopeStaged": "{{qty}}× {{name}} — {{staged}} klaargezet",
       "itemFallback": "artikel",
       "scopeFallback": "{{staged}} klaargezet · {{backordered}} in backorder",
+      "scopeStagedFallback": "{{staged}} klaargezet",
       "feeder": "Aangevoerd door {{po}} {{vendor}}, ETA {{eta}} — {{slack}}d speling.",
       "vendorFallback": "leverancier",
       "noEta": "geen ETA",
@@ -711,6 +717,7 @@
     },
     "vendorProducts": {
       "costNonNegative": "De leverancierskosten mogen niet negatief zijn.",
+      "currencyRequired": "Kies een valuta voor deze prijslijstregel.",
       "duplicate": "Deze leveranciersaanbieding bestaat al. Vernieuw de pagina en bewerk de bestaande aanbieding.",
       "recordInvalid": "De geselecteerde leverancier of het geselecteerde product is niet meer geldig. Vernieuw de pagina en probeer het opnieuw.",
       "vendorAndProductRequired": "Kies zowel een leverancier als een product voordat u de aanbieding opslaat."

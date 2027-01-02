@@ -44,11 +44,8 @@ vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
 // `@alga-psa/db` above is stubbed down to the two functions the action uses, which the real scope
 // resolver's own imports do not survive. This suite's subject is unrestricted, which is the scope a
 // tenant without bundle rules resolves to anyway — narrowing is covered by the client-scope tests.
-vi.mock('@alga-psa/reporting/lib/reports/clientScope', () => ({
-  resolveReportClientScope: async () => ({
-    narrowed: false,
-    narrowAnchors: () => undefined,
-  }),
+vi.mock('@alga-psa/shared/lib/ticketQuery/ticketPopulationScope', () => ({
+  resolveTicketPopulationScope: async () => ({ apply: (query: Knex.QueryBuilder) => query }),
 }));
 import { getGhostUsageReport } from '../actions/ghostUsageActions';
 

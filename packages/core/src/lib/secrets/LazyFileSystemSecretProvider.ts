@@ -69,7 +69,7 @@ export class FileSystemSecretProvider implements ISecretProvider {
     return this.writeBasePathPromise;
   }
 
-  async getAppSecret(name: string): Promise<string | undefined> {
+  async getAppSecret(name: string, options?: { strict?: boolean }): Promise<string | undefined> {
     try {
       validateSecretComponent(name, 'app secret name');
     } catch (error) {
@@ -81,7 +81,7 @@ export class FileSystemSecretProvider implements ISecretProvider {
     }
     const basePath = await this.getBasePath();
     const filePath = await appSecretPath(basePath, name);
-    return readFileContentSafe(filePath);
+    return readFileContentSafe(filePath, options);
   }
 
   async getTenantSecret(tenantId: string, name: string, options?: { strict?: boolean }): Promise<string | undefined> {

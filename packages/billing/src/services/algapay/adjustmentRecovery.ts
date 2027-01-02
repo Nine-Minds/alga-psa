@@ -4,18 +4,21 @@ import {
   type AlgapayAdjustmentAttemptRow, type AlgapayAdjustmentEffectRow, type AlgapayAdjustmentLegRow,
   type AlgapayAdjustmentRow,
 } from '@alga-psa/db';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { type AdjustmentRetryInput } from './adjustmentActionInput';
 import {
   authorizeAlgaPayAdjustmentOperation, hasAlgaPayAdjustmentScope, isAlgaPayAdjustmentAdmissionEnabled,
-  isAlgaPayAdjustmentStaff, readCurrentAlgaPayAdjustmentStaff,
+  isAlgaPayAdjustmentStaff, readAlgaPayAdjustmentInvoice, readCurrentAlgaPayAdjustmentStaff,
   resolveAlgaPayAdjustmentPermissions,
 } from './adjustmentAuthorization';
 import { inspectAlgaPayRetryCapacity } from './adjustmentQuote';
 import { minor, sumMinor } from './adjustmentQuoteCalculation';
 import { cashEligibilityError, cashRefundPayload } from './adjustmentQuoteForInput';
+import { algaPayPaymentDisplayReference } from './paymentDisplayReference';
 import { ALGAPAY_OPERATION_REFUND_CREATE } from './refundHandlers';
+import { pickRepaymentWait, readRepaymentWaits } from './repaymentWait';
 import { createKnexAlgaPaySyncTx, lockAlgaPayConnectionSync } from './syncStore';
 
 export type AdjustmentOutcome = 'pending' | 'partially_complete' | 'complete' | 'failed_action_required';
@@ -56,7 +59,8 @@ function retryable(leg: AlgapayAdjustmentLegRow, attempt: AlgapayAdjustmentAttem
 }
 
 export async function readAlgaPayAdjustment(
-  knex: Knex, tenant: string, user: IUserWithRoles, adjustmentId: string, admissionEnabled: boolean,
+  knex: Knex, tenant: string, user: IUserWithRoles,
+  locator: string | { invoiceId: string; submissionKey: string; transactionReference?: string }, admissionEnabled: boolean,
 ) {
   return knex.transaction(async trx => {
     const ledger = algapayAdjustmentTables(trx, tenant);
@@ -64,9 +68,17 @@ export async function readAlgaPayAdjustment(
     if (!principal) return null;
     const modes = await resolveAlgaPayAdjustmentPermissions(trx, principal, tenant);
     if (!modes.length) return null;
-    const ids = { adjustment_id: adjustmentId };
-    const adjustment = await ledger.adjustments().findOne(ids);
+    const adjustment = await ledger.adjustments().findOne(typeof locator === 'string'
+      ? { adjustment_id: locator }
+      : {
+          source_invoice_id: locator.invoiceId,
+          submission_key: locator.submissionKey,
+          actor_user_id: principal.user_id,
+          ...(locator.transactionReference ? { source_transaction_id: locator.transactionReference } : {}),
+        });
     if (!adjustment || !await hasAlgaPayAdjustmentScope(trx, principal, tenant, adjustment)) return null;
+    const adjustmentId = adjustment.adjustment_id;
+    const ids = { adjustment_id: adjustmentId };
     const [legs, attempts, effects] = await Promise.all([
       ledger.legs().findMany(ids, { column: 'kind' }),
       ledger.attempts().findMany(ids, { column: 'attempt_number' }),
@@ -75,11 +87,38 @@ export async function readAlgaPayAdjustment(
 
     if (!legs.some(leg => modes.includes(leg.kind === 'cash' ? 'refund' : 'credit'))) return null;
 
+    const applicationIds = effects.flatMap(effect =>
+      effect.effect_kind === 'credit_application' && effect.credit_allocation_id ? [effect.credit_allocation_id] : []);
+    const applicationInvoices = new Map<string, string>();
+    if (applicationIds.length) {
+      const scope = await createClientScopeContext(trx, tenant, principal);
+      const allocations = await tenantDb(trx, tenant).table('credit_allocations')
+        .whereIn('allocation_id', applicationIds).select('allocation_id', 'invoice_id');
+      for (const { allocation_id, invoice_id } of allocations) {
+        const target = await readAlgaPayAdjustmentInvoice(trx, tenant, scope, invoice_id);
+        if (target?.client_id === adjustment.client_id && target.billing_profile_id === adjustment.billing_profile_id
+          && target.currency_code === adjustment.currency_code) {
+          applicationInvoices.set(allocation_id, invoice_id);
+        }
+      }
+    }
+
+    const delegation = adjustment.mode === 'repayment'
+      ? await algapayTables(trx, tenant).invoiceDelegations().where({
+        invoice_id: adjustment.source_invoice_id, connection_id: adjustment.connection_id,
+      }).first()
+      : undefined;
+    const repaymentWait = pickRepaymentWait(delegation
+      ? (await readRepaymentWaits(trx, tenant, delegation, adjustment.client_id))
+        .filter(wait => wait.adjustmentId === adjustmentId)
+      : []);
+
     return {
       kind: 'adjustment' as const,
       adjustmentId,
       mode: adjustment.mode,
       createdAt: adjustment.created_at.toISOString(),
+      paymentDisplayReference: algaPayPaymentDisplayReference(adjustment.connection_id, adjustment.source_transaction_id),
       source: {
         invoiceId: adjustment.source_invoice_id,
         paymentId: adjustment.source_payment_id,
@@ -102,6 +141,7 @@ export async function readAlgaPayAdjustment(
         return {
           legId: leg.leg_id, replacesLegId: leg.replaces_leg_id, kind: leg.kind, state: leg.state, amount: minor(leg.reserved_minor, 'entitlement', 1),
           retry: canRetry && latest ? { failedAttemptId: latest.attempt_id } : null,
+          repaymentWait: leg.kind === 'cash' ? repaymentWait : null,
           attempts: history.map(attempt => ({
             attemptId: attempt.attempt_id, attemptNumber: attempt.attempt_number,
             supersedesAttemptNumber: attempt.supersedes_attempt_number, state: attempt.state, failureCode: safeFailure(attempt),
@@ -112,7 +152,9 @@ export async function readAlgaPayAdjustment(
             effectId: effect.effect_id, kind: effect.effect_kind, attemptId: effect.attempt_id,
             transactionId: effect.transaction_id, reversalPaymentId: effect.reversal_payment_id,
             creditNoteInvoiceId: effect.credit_note_invoice_id, creditTrackingId: effect.credit_tracking_id,
-            creditAllocationId: effect.credit_allocation_id, amount: minor(effect.amount_minor, 'effect amount', 1),
+            creditAllocationId: effect.credit_allocation_id,
+            applicationInvoiceId: effect.credit_allocation_id ? applicationInvoices.get(effect.credit_allocation_id) ?? null : null,
+            amount: minor(effect.amount_minor, 'effect amount', 1),
             postedAt: effect.posted_at.toISOString(),
           })),
         };
@@ -253,7 +295,7 @@ async function recoverAlgaPayAdjustmentLeg(
       let commandId: string | null = null;
       if (leg.kind === 'cash') {
         const route = { source, amounts: { cash: amount } };
-        if (await cashEligibilityError(trx, tenant, route, adjustment.reason, true)) {
+        if (await cashEligibilityError(trx, tenant, route, adjustment.reason, true, adjustment.mode)) {
           throw new RecoveryRejected('source_unavailable');
         }
         const { command, created } = await createKnexAlgaPaySyncTx(trx).insertCommand(tenant, {

@@ -79,6 +79,10 @@ vi.mock('../src/actions/invoiceQueries', () => ({
     due_date: new Date(2026, 0, 31), payment_method: null,
   })),
 }));
+vi.mock('../src/services/algapay/hostedLinkResolver', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/services/algapay/hostedLinkResolver')>()),
+  hasAlgaPayRepaymentHold: vi.fn(async () => false),
+}));
 vi.mock('../src/services/ensureInvoiceEmailLinks', () => ({
   ensureInvoiceEmailLinks: ({ html, text }: { html: string; text: string }) => ({ html, text }),
 }));
@@ -95,6 +99,7 @@ vi.mock('../src/services/algapay', async (importOriginal) => ({
   resolveInvoiceDeliveryPlan: vi.fn(async () => mocks.plan),
   executeDelegatedInvoiceDelivery: mocks.delegatedDelivery,
   isAlgaPayFlagEnabled: vi.fn(async () => false),
+  resolveInitialInvoiceEmailBalance: vi.fn(async () => ({ held: false })),
 }));
 
 import { getInvoiceEmailRecipientAction, scheduleInvoiceEmailAction, sendInvoiceEmailAction } from '../src/actions/invoiceJobActions';

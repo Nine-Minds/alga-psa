@@ -213,7 +213,7 @@ const ticket = {
   entered_at: new Date('2026-03-14T10:00:00.000Z').toISOString(),
 } as any;
 
-function sharedDataSource(screen: { readOnly?: boolean } = {}): TicketDataSource {
+function sharedDataSource(screen: { readOnly?: boolean; frozenFields?: readonly string[] } = {}): TicketDataSource {
   return composeTicketDataSource(nativeTicketDataSource, {
     capabilities: { ...NO_TICKET_CAPABILITIES },
     screen,
@@ -270,6 +270,12 @@ describe('TicketInfo Entry layout on a shared (non-native) data source', () => {
 
   it('disables the category picker when the screen is read-only', async () => {
     renderEntry(sharedDataSource({ readOnly: true }));
+    await waitFor(() => expect(screen.getByTestId('category-picker')).toHaveTextContent('Hardware'));
+    expect(screen.getByTestId('category-picker')).toHaveAttribute('data-disabled', 'true');
+  });
+
+  it('disables the category picker, keeping the current name, when only category_id is frozen', async () => {
+    renderEntry(sharedDataSource({ frozenFields: ['category_id'] }));
     await waitFor(() => expect(screen.getByTestId('category-picker')).toHaveTextContent('Hardware'));
     expect(screen.getByTestId('category-picker')).toHaveAttribute('data-disabled', 'true');
   });

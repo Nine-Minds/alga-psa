@@ -22,10 +22,20 @@ vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => ({})),
-  tenantDb: vi.fn(() => {
-    const empty = { where: () => empty, whereIn: () => empty, first: async () => undefined };
-    return { table: () => empty };
-  }),
+  tenantDb: vi.fn(() => ({
+    table: () => {
+      const query = {
+        where: () => query,
+        whereIn: () => query,
+        whereRaw: () => query,
+        select: () => query,
+        limit: () => query,
+        as: () => query,
+        first: async () => undefined,
+      };
+      return query;
+    },
+  })),
   algapayTables: () => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => null }) }) }),
 }));
 vi.mock('@alga-psa/core/logger', () => ({
