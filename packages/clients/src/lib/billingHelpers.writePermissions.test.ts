@@ -6,6 +6,8 @@ const state = vi.hoisted(() => ({
 }));
 const hasPermission = vi.hoisted(() => vi.fn());
 const createTenantKnex = vi.hoisted(() => vi.fn(async () => ({ knex: {} })));
+const scopePermits = vi.hoisted(() => vi.fn());
+const assertAssignableInvoiceTemplate = vi.hoisted(() => vi.fn());
 const writers = vi.hoisted(() => ({
   createService: vi.fn(),
   updateService: vi.fn(),
@@ -26,13 +28,15 @@ vi.mock('@alga-psa/auth', () => {
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission }));
 vi.mock('@alga-psa/auth/lib/commercialAccess', () => ({ assertCommercialReadPermission: vi.fn() }));
 vi.mock('@alga-psa/auth/lib/catalogCostPolicy', () => ({ catalogCostPolicyForUser: vi.fn() }));
-vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({ createClientScopeContext: vi.fn() }));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ permits: scopePermits }),
+}));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex,
   withTransaction: (_knex: unknown, callback: (trx: unknown) => unknown) => callback('trx'),
   tenantDb: () => ({ table: () => ({ first: async () => ({ product_code: state.productCode }) }) }),
 }));
-vi.mock('@alga-psa/shared/billingClients', () => writers);
+vi.mock('@alga-psa/shared/billingClients', () => ({ ...writers, assertAssignableInvoiceTemplate }));
 vi.mock('@shared/billingClients/prepaidBalanceAlertSettings', () => ({}));
 
 import * as actions from './billingHelpers';
@@ -105,6 +109,8 @@ describe('billing helper write permissions', () => {
     state.productCode = 'psa';
     for (const writer of Object.values(writers)) writer.mockResolvedValue(saved);
     writers.setClientTemplate.mockResolvedValue(undefined);
+    scopePermits.mockResolvedValue(true);
+    assertAssignableInvoiceTemplate.mockResolvedValue(undefined);
   });
 
   it.each(cases)('$name returns a permission error and writes nothing without the grant', async (testCase) => {
@@ -148,6 +154,20 @@ describe('billing helper write permissions', () => {
     await expect(call(testCase)).resolves.toMatchObject({ messageKey: testCase.key });
 
     expect(writers[testCase.writer]).not.toHaveBeenCalled();
+  });
+
+  it('setClientTemplateAsync writes nothing for a client or layout it cannot use', async () => {
+    hasPermission.mockResolvedValue(true);
+
+    scopePermits.mockResolvedValue(false);
+    await expect(actions.setClientTemplateAsync('client-1', 'template-1')).rejects.toThrow('Client not found');
+    expect(scopePermits).toHaveBeenCalledWith('client', 'client-1');
+
+    scopePermits.mockResolvedValue(true);
+    assertAssignableInvoiceTemplate.mockRejectedValue(new Error('unusable layout'));
+    await expect(actions.setClientTemplateAsync('client-1', 'template-1')).rejects.toThrow('unusable layout');
+
+    expect(writers.setClientTemplate).not.toHaveBeenCalled();
   });
 
   it('createDefaultTaxSettingsAsync still returns null for AlgaDesk without a billing grant', async () => {

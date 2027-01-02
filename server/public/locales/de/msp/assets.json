@@ -2816,6 +2816,7 @@
       "location": "An diesem Standort befindet sich derzeit keine Ausstattung."
     },
     "errors": {
+      "load": "Die Ausstattung konnte nicht geladen werden.",
       "permissionDenied": "Sie haben keine Berechtigung, die gehaltene Ausstattung anzuzeigen."
     },
     "sheet": {

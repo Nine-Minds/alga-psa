@@ -467,7 +467,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
             <Button
               id={`generic-plan-service-actions-${value}`}
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">
@@ -562,7 +562,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
               onRowClick={!disableEditing ? (row) => { if (canEditService(row)) handleEditService(row); } : undefined}
             />
             {planServices.length === 0 && (
-              <p className="text-sm text-muted-foreground mt-2">
+              <p className="text-sm text-muted-foreground mt-head">
                 {t('services.generic.emptyState', {
                   defaultValue: 'No services currently associated with this contract line.',
                 })}
@@ -585,7 +585,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
             ) : (
               <>
                 <div className="mb-block">
-                  <div className="grid grid-cols-1 gap-2 max-h-60 overflow-y-auto border rounded p-2">
+                  <div className="grid grid-cols-1 gap-toolbar max-h-60 overflow-y-auto border rounded p-inset">
                     {servicesAvailableToAdd.map(service => {
                       // Use service_type_name directly from the service object (fetched via updated getServices)
                       const serviceTypeName = service.service_type_name || t('common.notAvailable', { defaultValue: 'N/A' }); // No cast needed now that IService includes service_type_name
@@ -619,7 +619,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
                       return (
                         <div
                           key={service.service_id}
-                          className={`flex items-center space-x-toolbar p-2 hover:bg-muted/50 rounded ${!hasResolvedRate ? 'bg-warning/10' : ''}`}
+                          className={`flex items-center space-x-toolbar p-inset hover:bg-muted/50 rounded ${!hasResolvedRate ? 'bg-warning/10' : ''}`}
                         >
                           <div>
                             <Checkbox
@@ -695,7 +695,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
                   disabled={selectedServicesToAdd.length === 0}
                   className="w-full sm:w-auto"
                 >
-                  <Plus className="h-4 w-4 mr-toolbar" />
+                  <Plus className="h-4 w-4" />
                   {t('services.generic.addSelectedServices', {
                     defaultValue: 'Add selected ({{count}}) services',
                     count: selectedServicesToAdd.length,

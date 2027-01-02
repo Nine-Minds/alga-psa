@@ -103,7 +103,7 @@ export default function PackBoxDialog({ isOpen, onClose, onPacked, projectId, bo
               const max = packableQuantity(line, box!.container_id);
               const checked = (picked[line.staging_line_id] ?? 0) > 0;
               return (
-                <div key={line.staging_line_id} className="flex items-center gap-toolbar p-2">
+                <div key={line.staging_line_id} className="flex items-center gap-toolbar p-inset">
                   <Checkbox
                     id={`staging-pack-line-${line.staging_line_id}`}
                     checked={checked}
@@ -151,7 +151,7 @@ export default function PackBoxDialog({ isOpen, onClose, onPacked, projectId, bo
           {t('common:actions.cancel', 'Cancel')}
         </Button>
         <Button id="staging-pack-submit" onClick={handlePack} disabled={isSaving || candidates.length === 0}>
-          {isSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+          {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
           {st('submit', 'Pack')}
         </Button>
       </DialogFooter>

@@ -225,7 +225,7 @@ export const ProjectPhases: React.FC<ProjectPhasesProps> = ({
               variant="outline"
               size="sm"
             >
-              <Upload className="h-4 w-4 mr-1" />
+              <Upload className="h-4 w-4" />
               {t('projectPhases.import', 'Import')}
             </Button>
           )}

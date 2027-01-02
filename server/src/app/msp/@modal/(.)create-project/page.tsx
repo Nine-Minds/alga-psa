@@ -11,7 +11,8 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function CreateProjectModalPage() {
+export default async function CreateProjectModalPage() {
+
   return (
     <WorkspaceRouteLayout>
       <CreateProjectRouteClient closeMode="back" />

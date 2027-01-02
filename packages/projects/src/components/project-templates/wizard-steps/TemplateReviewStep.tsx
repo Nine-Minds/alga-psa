@@ -51,7 +51,7 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
             {t('templates.wizard.review.templateInformation', 'Template information')}
           </h4>
         </div>
-        <dl className="space-y-2 text-sm">
+        <dl className="space-y-head text-sm">
           <div className="flex justify-between">
             <dt className="text-gray-600">{t('templates.wizard.review.name', 'Name:')}</dt>
             <dd className="font-medium">{data.template_name}</dd>
@@ -105,7 +105,7 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
                 return (
                   <div
                     key={mapping.temp_id}
-                    className="flex items-center gap-toolbar px-3 py-2 rounded-full text-sm border-2"
+                    className="flex items-center gap-toolbar p-inset rounded-full text-sm border-2"
                     style={{
                       backgroundColor: addTransparency(statusColor, 0.15),
                       borderColor: statusColor
@@ -175,13 +175,13 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
 
                 return (
                   <div key={phase.temp_id}>
-                    <h5 className="text-sm font-semibold text-gray-700 mb-head pb-2 border-b">
+                    <h5 className="text-sm font-semibold text-gray-700 mb-head pb-line border-b">
                       {phase.phase_name}
                     </h5>
 
                     {effectiveStatusMappings.length === 0 ? (
                       // Fallback: show tasks as a simple list if no status columns
-                      <ul className="space-y-fact pl-4">
+                      <ul className="space-y-fact pl-indent">
                         {phaseTasks
                           .sort((a, b) => a.order_number - b.order_number)
                           .map((task, index) => {
@@ -194,12 +194,12 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
                                 <div className="flex-1">
                                   <span className="font-medium">{task.task_name}</span>
                                   {task.estimated_hours && (
-                                    <span className="text-gray-500 ml-2">
+                                    <span className="text-gray-500 ml-toolbar">
                                       ({Number(task.estimated_hours) / 60}h)
                                     </span>
                                   )}
                                   {taskChecklists.length > 0 && (
-                                    <span className="text-gray-500 ml-2">
+                                    <span className="text-gray-500 ml-toolbar">
                                       [{taskChecklists.length} {t('common:pagination.itemsLabel', 'items')}]
                                     </span>
                                   )}
@@ -257,7 +257,7 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
                                 </div>
 
                                 {/* Tasks in this status */}
-                                <div className="p-2 space-y-board-card bg-[rgb(var(--color-border-50))] min-h-[60px]">
+                                <div className="p-inset space-y-board-card bg-[rgb(var(--color-border-50))] min-h-14">
                                   {statusTasks
                                     .sort((a, b) => a.order_number - b.order_number)
                                     .map((task) => {
@@ -267,7 +267,7 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
                                       return (
                                         <div
                                           key={task.temp_id}
-                                          className="bg-[rgb(var(--color-card))] p-2 rounded border border-[rgb(var(--color-border-200))] text-xs"
+                                          className="bg-[rgb(var(--color-card))] p-inset rounded border border-[rgb(var(--color-border-200))] text-xs"
                                         >
                                           <div className="font-medium text-gray-900 mb-fact">
                                             {task.task_name}

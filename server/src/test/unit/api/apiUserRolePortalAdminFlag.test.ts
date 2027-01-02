@@ -186,6 +186,7 @@ vi.mock('@alga-psa/db', async () => {
   const { tenantDb } = await import('../../../../../packages/db/src/lib/tenantDb');
   return {
     BaseService: BaseServiceStub,
+    lockClientPortalMutations: async () => undefined,
     withTransaction: async (_knex: unknown, cb: (trx: any) => Promise<unknown>) => cb(trxStub),
     runWithTenant: async (_tenant: string, fn: () => Promise<unknown>) => fn(),
     getConnection: async () => ({
@@ -299,6 +300,26 @@ describe('PUT /api/v1/users/{id}/roles (replace)', () => {
     await controller.replaceRoles()(replaceRequest([MSP_ADMIN]));
 
     expect(flag()).toBe(true);
+  });
+});
+
+describe('REST MSP role grants', () => {
+  it('denies an elevated grant on the user-role replacement endpoint', async () => {
+    seed({ userType: 'internal', contactId: null, roleIds: [CLIENT_USER] });
+    const controller = await replaceRolesController();
+
+    const response = await controller.replaceRoles()(replaceRequest([MSP_ADMIN]));
+
+    expect(response.status).toBe(403);
+    expect(roleIdsOfUser()).toEqual([CLIENT_USER]);
+  });
+
+  it.each(['assignRolesToUser', 'replaceUserRoles'])('denies %s before changing assignments', async (method) => {
+    seed({ userType: 'internal', contactId: null, roleIds: [CLIENT_USER] });
+    const service = await permissionRoleService();
+
+    await expect(service[method]('user-1', [MSP_ADMIN], context)).rejects.toMatchObject({ statusCode: 403 });
+    expect(roleIdsOfUser()).toEqual([CLIENT_USER]);
   });
 });
 

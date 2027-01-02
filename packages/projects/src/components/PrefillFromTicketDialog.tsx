@@ -15,6 +15,7 @@ import { getAllPriorities } from '@alga-psa/reference-data/actions';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { X } from 'lucide-react';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTicketIntegration } from '../context/TicketIntegrationContext';
 import TicketSelect, { TicketOption } from './TicketSelect';
 import { mapTicketToTaskFields, TaskPrefillFields } from '../lib/taskTicketMapping';
@@ -365,60 +366,60 @@ export default function PrefillFromTicketDialog({
           {hasActiveFilters && (
             <div className="flex flex-wrap gap-toolbar">
               {searchValue && (
-                <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                <Badge variant="default-muted" size="lg">
                   {t('taskTicketLinks.searchFilterLabel', 'Search: {{value}}', { value: searchValue })}
                   <button onClick={() => removeFilter('search')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
-                </span>
+                </Badge>
               )}
               {selectedCategories.length > 0 && (
-                <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                <Badge variant="default-muted" size="lg">
                   {t('taskTicketLinks.categoriesFilterLabel', 'Categories: {{count}}', { count: selectedCategories.length })}
                   <button onClick={() => removeFilter('category')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
-                </span>
+                </Badge>
               )}
               {selectedUser && (
-                <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                <Badge variant="default-muted" size="lg">
                   {t('taskTicketLinks.assignedFilterLabel', 'Assigned: {{name}}', {
                     name: users.find(u => u.user_id === selectedUser)?.first_name ?? '',
                   })}
                   <button onClick={() => removeFilter('user')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
-                </span>
+                </Badge>
               )}
               {selectedBoard && (
-                <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                <Badge variant="default-muted" size="lg">
                   {t('taskTicketLinks.boardFilterLabel', 'Board: {{name}}', {
                     name: boards.find(b => b.board_id === selectedBoard)?.board_name ?? '',
                   })}
                   <button onClick={() => removeFilter('board')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
-                </span>
+                </Badge>
               )}
               {selectedPriority && selectedPriority !== 'all' && (
-                <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                <Badge variant="default-muted" size="lg">
                   {t('taskTicketLinks.priorityFilterLabel', 'Priority: {{label}}', {
                     label: priorityOptions.find(p => p.value === selectedPriority)?.label ?? '',
                   })}
                   <button onClick={() => removeFilter('priority')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
-                </span>
+                </Badge>
               )}
               {selectedTicketStatus !== 'all' && (
-                <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                <Badge variant="default-muted" size="lg">
                   {t('taskTicketLinks.statusFilterLabel', 'Status: {{label}}', {
                     label: statusOptions.find(s => s.value === selectedTicketStatus)?.label ?? '',
                   })}
                   <button onClick={() => removeFilter('status')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
-                </span>
+                </Badge>
               )}
               <Button
                 id="prefill-clear-filters-button"

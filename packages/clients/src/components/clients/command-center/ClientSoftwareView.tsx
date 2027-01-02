@@ -185,7 +185,7 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
         <div className="text-xs font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))] mb-head">
           {t('clientSoftware.installedOn', { defaultValue: 'Installed on' })}
         </div>
-        <ul className="flex flex-wrap gap-x-toolbar gap-y-1 text-sm">
+        <ul className="flex flex-wrap gap-x-toolbar gap-y-fact text-sm">
           {row.assets.map((asset) => (
             <li key={asset.asset_id}>
               <Link
@@ -225,7 +225,7 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
             onClick={() => void handleExport()}
             disabled={exporting || !data || data.total === 0}
           >
-            <Download className="w-4 h-4 mr-1.5" aria-hidden="true" />
+            <Download className="w-4 h-4" aria-hidden="true" />
             {t('clientSoftware.exportCsv', { defaultValue: 'Export CSV' })}
           </Button>
         }
@@ -249,7 +249,7 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
             <Link
               id={`${id}-empty-assets-link`}
               href="/msp/assets"
-              className="mt-2 inline-block font-semibold text-primary-600 hover:text-primary-800 hover:underline"
+              className="mt-head inline-block font-semibold text-primary-600 hover:text-primary-800 hover:underline"
             >
               {t('clientSoftware.emptyAssetsLink', { defaultValue: 'View assets' })}
             </Link>

@@ -1237,6 +1237,7 @@
     "thisClient": "kunden"
   },
   "clientQuickView": {
+    "saveRetry": "Det gick inte att spara kunduppgifterna. Försök spara igen.",
     "notFound": "Kunden hittades inte",
     "loadError": "Det gick inte att läsa in kunduppgifterna",
     "contactsLoadError": "Det gick inte att läsa in kundens kontakter",
@@ -2000,6 +2001,7 @@
   },
   "clientDrawer": {
     "loadFailed": "Det gick inte att läsa in kunduppgifterna.",
+    "permissionDenied": "Du har inte behörighet att visa den här kunden.",
     "loading": "Läser in…",
     "notFound": "Kunden hittades inte."
   },

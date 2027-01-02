@@ -293,7 +293,7 @@ export default function ScheduledReportsList() {
                         </p>
                       ) : null}
                       {schedule.lastRunWarnings.length > 0 ? (
-                        <ul className="mt-fact space-y-0.5 text-xs text-[rgb(var(--color-text-600))]">
+                        <ul className="mt-fact space-y-title text-xs text-[rgb(var(--color-text-600))]">
                           {schedule.lastRunWarnings.map((warning) => (
                             <li key={`${warning.kind}-${warning.id}`}>
                               {warning.status === 'failed'

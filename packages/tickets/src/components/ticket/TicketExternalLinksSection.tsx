@@ -447,7 +447,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         onClick={() => void handleSave()}
         disabled={saving}
       >
-        {saving ? <Loader2 className="mr-toolbar h-4 w-4 animate-spin" /> : null}
+        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
         {editingLink
           ? t('common:actions.saveChanges')
           : t('externalLinks.actions.add', 'Add link')}
@@ -473,7 +473,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
             }
       }
     >
-      <div className="space-y-2">
+      <div className="space-y-head">
         {error ? (
           <p id={`${id}-error`} className="text-sm text-red-600 dark:text-red-400">
             {error}
@@ -498,7 +498,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
                 <div
                   key={link.link_id}
                   id={`${id}-row-${link.link_id}`}
-                  className="group flex items-center gap-toolbar rounded-md px-2 py-1.5 transition-colors hover:bg-[rgb(var(--color-border-50))]"
+                  className="group flex items-center gap-toolbar rounded-md p-inset transition-colors hover:bg-[rgb(var(--color-border-50))]"
                 >
                   <ExternalSystemIcon iconName={link.display.icon} />
                   <div className="flex min-w-0 flex-1 flex-col items-start gap-fact">
@@ -530,7 +530,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
                         </span>
                       </span>
                     )}
-                    <div className="flex flex-wrap items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-toolbar">
                       <Badge size="sm" variant={link.relationship === 'origin' ? 'info' : 'default-muted'}>
                         {relationshipLabel(link.relationship)}
                       </Badge>
@@ -553,7 +553,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
                         <Button
                           id={`${id}-actions-${link.link_id}`}
                           variant="ghost"
-                          className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100"
+                          size="icon-xs" className="opacity-0 group-hover:opacity-100"
                           onClick={(event) => event.stopPropagation()}
                         >
                           <span className="sr-only">

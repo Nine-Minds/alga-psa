@@ -7,6 +7,7 @@
 import { IRole, IUserRole, getRoleAssignmentViolation, isManagedRoleOwnershipError, MANAGED_ROLE_ERROR_LOCALE_KEY } from '@alga-psa/types';
 import { addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorRejected, removeUserRoles, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
+import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { checkClientPortalRoleScope, CLIENT_ONLY_ROLE_FILTER } from '@alga-psa/auth/lib/clientPortalRoleScope';
 import { isClientUserType } from '@alga-psa/types';
@@ -157,6 +158,7 @@ export const assignRoleToUser = withAuth(async (
             // The shared write re-derives contacts.is_client_admin from the role set
             // in this transaction (client users only).
             // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+            await assertMspRoleGrantsWithinActorPermissions(currentUser.user_id, tenant, trx, [roleId], userId);
             const [userRole] = await addUserRoles(trx, tenant, userId, [roleId]);
 
             return userRole as IUserRole;

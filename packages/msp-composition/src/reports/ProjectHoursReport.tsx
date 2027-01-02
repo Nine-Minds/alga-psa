@@ -171,7 +171,7 @@ export default function ProjectHoursView() {
                             aria-expanded={expanded}
                             onClick={() => setExpandedProjectId(expanded ? null : project.projectId)}
                           >
-                            <ExpandIcon className="mt-0.5 h-4 w-4 text-[rgb(var(--color-text-500))]" />
+                            <ExpandIcon className="mt-title h-4 w-4 text-[rgb(var(--color-text-500))]" />
                             <span>
                               <span className="block font-medium text-[rgb(var(--color-text-900))]">{project.projectName}</span>
                               <span className="block text-xs text-[rgb(var(--color-text-500))]">
@@ -199,9 +199,9 @@ export default function ProjectHoursView() {
                             {project.phases.length === 0 ? (
                               <p className="text-sm text-[rgb(var(--color-text-500))]">{emptyText}</p>
                             ) : (
-                              <ul className="space-y-2">
+                              <ul className="space-y-board-card">
                                 {project.phases.map((phase) => (
-                                  <li key={phase.phaseId} className="grid gap-2 text-sm md:grid-cols-[1fr_90px_90px_90px_110px]">
+                                  <li key={phase.phaseId} className="grid gap-toolbar text-sm md:grid-cols-[1fr_90px_90px_90px_110px]">
                                     <span className="text-[rgb(var(--color-text-700))]">{phase.phaseName}</span>
                                     <span className="text-right text-[rgb(var(--color-text-700))]">{formatHours(phase.estimatedHours)}</span>
                                     <span className="text-right text-[rgb(var(--color-text-700))]">{formatHours(phase.actualHours)}</span>
@@ -242,7 +242,7 @@ export default function ProjectHoursView() {
               </p>
             ) : (
               report.topOverruns.map((task) => (
-                <div key={task.taskId} className="grid gap-2 p-card text-sm md:grid-cols-[2fr_1fr_90px_90px_90px]">
+                <div key={task.taskId} className="grid gap-toolbar p-card text-sm md:grid-cols-[2fr_1fr_90px_90px_90px]">
                   <span className="font-medium text-[rgb(var(--color-text-900))]">{task.taskName}</span>
                   <span className="text-[rgb(var(--color-text-500))]">{task.projectName}</span>
                   <span className="text-right text-[rgb(var(--color-text-700))]">{formatHours(task.estimatedHours)}</span>

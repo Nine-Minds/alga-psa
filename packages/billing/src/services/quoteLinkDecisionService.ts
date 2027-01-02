@@ -342,6 +342,9 @@ async function decideInTransaction(
         committed: await readCommittedSnapshot(trx, tenant, quote.quote_id, publicRefByItemId),
       };
     }
+    // Not reachable: the link sends no expected total (the fingerprint check covers it).
+    case 'total_changed':
+      return { status: 'changed' };
     case 'already_decided':
     case 'not_pending': {
       // Lost a race or repeated a submit, or the MSP moved the quote underneath the page.

@@ -19,6 +19,7 @@ import {
   deleteAdHocActivity,
 } from '@alga-psa/user-activities/actions';
 import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface AdHocDetailPanelProps {
   activityId: string;
@@ -138,11 +139,11 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
         <DrawerHeader
           title={t('drawer.adHoc.title', { defaultValue: 'Ad hoc item' })}
           badges={(
-            <span className="px-2 py-0.5 text-xs font-medium bg-gray-500/15 text-gray-600 rounded">
+            <Badge className="bg-gray-500/15 text-gray-600 border-transparent">
               {isDone
                 ? t('drawer.adHoc.statusDone', { defaultValue: 'Done' })
                 : t('drawer.adHoc.statusOpen', { defaultValue: 'Open' })}
-            </span>
+            </Badge>
           )}
         />
 
@@ -211,7 +212,7 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
               variant="soft"
               onClick={handleToggleDone}
             >
-              {isDone ? <Circle className="h-4 w-4 mr-toolbar" /> : <CheckCircle2 className="h-4 w-4 mr-toolbar" />}
+              {isDone ? <Circle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
               {isDone
                 ? t('table.adHoc.markNotDone', { defaultValue: 'Mark as not done' })
                 : t('table.adHoc.markDone', { defaultValue: 'Mark as done' })}
@@ -223,7 +224,7 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
                 onClick={() => setConvertTarget('ticket')}
                 disabled={title.trim().length === 0}
               >
-                <Ticket className="h-4 w-4 mr-toolbar" />
+                <Ticket className="h-4 w-4" />
                 {t('table.adHoc.convertToTicket', { defaultValue: 'Convert to ticket' })}
               </Button>
             )}
@@ -234,7 +235,7 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
                 onClick={() => setConvertTarget('task')}
                 disabled={title.trim().length === 0}
               >
-                <ListChecks className="h-4 w-4 mr-toolbar" />
+                <ListChecks className="h-4 w-4" />
                 {t('table.adHoc.convertToTask', { defaultValue: 'Convert to project task' })}
               </Button>
             )}

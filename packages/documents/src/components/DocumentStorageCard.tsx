@@ -97,7 +97,7 @@ function VideoPreviewComponent({ fileId, mimeType, fileName, onClick }: VideoPre
                     {mimeType}
                 </p>
                 <div className="mt-head opacity-0 group-hover:opacity-100 transition-opacity">
-                    <div className="bg-black bg-opacity-50 text-white p-2 rounded-full">
+                    <div className="bg-black bg-opacity-50 text-white p-toolbar rounded-full">
                         <Play className="w-4 h-4" />
                     </div>
                 </div>
@@ -123,7 +123,7 @@ function VideoPreviewComponent({ fileId, mimeType, fileName, onClick }: VideoPre
                 className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                 onClick={onClick}
             >
-                <div className="bg-black bg-opacity-50 text-white p-2 rounded-full pointer-events-none">
+                <div className="bg-black bg-opacity-50 text-white p-toolbar rounded-full pointer-events-none">
                     <Eye className="w-6 h-6" />
                 </div>
             </div>
@@ -193,7 +193,7 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
                     }}
                     className="mb-head"
                 >
-                    <Download className="w-4 h-4 mr-toolbar" />
+                    <Download className="w-4 h-4" />
                     {t('documents.downloadToPlay', 'Download to play')}
                 </Button>
                 <div className="text-xs text-[rgb(var(--color-text-400))] mt-help">
@@ -239,7 +239,7 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
                     variant="outline"
                     size="sm"
                 >
-                    <Download className="w-4 h-4 mr-toolbar" />
+                    <Download className="w-4 h-4" />
                     {t('documents.downloadVideo', 'Download video')}
                 </Button>
             </div>
@@ -653,14 +653,14 @@ function DocumentStorageCardComponent({
             >
                 <div className="flex-1">
                     <div className="flex items-start justify-between mb-head">
-                        <div className="flex-1 min-w-0 mr-2">
+                        <div className="flex-1 min-w-0 mr-toolbar">
                             <div className="flex items-center space-x-toolbar">
                                 {getFileIcon()}
                                 <h3 className="text-sm font-medium text-[rgb(var(--color-text-900))] truncate">
                                     {document.document_name}
                                 </h3>
                             </div>
-                            <p className="mt-1 text-xs text-[rgb(var(--color-text-500))] truncate">
+                            <p className="mt-fact text-xs text-[rgb(var(--color-text-500))] truncate">
                                 {document.created_by_full_name || (document.created_by
                                     ? t('documents.card.userWithId', {
                                       id: document.created_by.substring(0, 8),
@@ -668,12 +668,12 @@ function DocumentStorageCardComponent({
                                     })
                                     : t('documents.card.unknownUser', { defaultValue: 'Unknown user' }))}
                                 {document.entered_at && (
-                                    <span className="ml-1">
+                                    <span className="ml-toolbar">
                                         • {formatDate(document.entered_at)}
                                     </span>
                                 )}
                                 {!document.entered_at && document.updated_at && (
-                                    <span className="ml-1">
+                                    <span className="ml-toolbar">
                                         • {formatDate(document.updated_at)}
                                     </span>
                                 )}
@@ -687,14 +687,14 @@ function DocumentStorageCardComponent({
                                 </p>
                             )}
                             {(productImage === 'chosen' || productImage === 'default') && (
-                                <Badge variant="success" size="sm" className="mt-2">
+                                <Badge variant="success" size="sm" className="mt-head">
                                     {t('documents.productImage.current', 'Product image')}
                                 </Badge>
                             )}
                             {showVisibilityControls && (
-                                <div className="mt-2 flex items-center gap-toolbar">
-                                    <span
-                                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                                <div className="mt-head flex items-center gap-toolbar">
+                                    <Badge
+                                        className={`border-transparent ${
                                             document.is_client_visible && document.comment_attachment_is_public !== false
                                                 ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
                                                 : 'bg-gray-100 text-gray-700 dark:bg-[rgb(var(--color-border-100))] dark:text-[rgb(var(--color-text-600))]'
@@ -703,7 +703,7 @@ function DocumentStorageCardComponent({
                                         {document.is_client_visible && document.comment_attachment_is_public !== false
                                             ? t('documents.visibility.clientVisible', 'Client visible')
                                             : t('documents.visibility.internalOnly', 'Internal')}
-                                    </span>
+                                    </Badge>
                                     {onToggleVisibility && (
                                         <div onClick={(e) => e.stopPropagation()}>
                                             <VisibilityToggle
@@ -796,7 +796,7 @@ function DocumentStorageCardComponent({
                                                     className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                                                     onClick={handleFullSizeView}
                                                 >
-                                                    <div className="bg-black bg-opacity-50 text-white p-2 rounded-full pointer-events-none">
+                                                    <div className="bg-black bg-opacity-50 text-white p-toolbar rounded-full pointer-events-none">
                                                         <Eye className="w-6 h-6" />
                                                     </div>
                                                 </div>
@@ -827,12 +827,12 @@ function DocumentStorageCardComponent({
                     const isPdfTarget = isTextDocument;
 
                     return (
-                    <div className="mt-block pt-block flex flex-row flex-wrap gap-1 justify-end border-t border-[rgb(var(--color-border-100))]">
+                    <div className="mt-block pt-block flex flex-row flex-wrap gap-toolbar justify-end border-t border-[rgb(var(--color-border-100))]">
                         <Tooltip content={isPdfTarget ? t('documents.downloadAsPdf', 'Download as PDF') : t('documents.download', 'Download')}>
                             <Button
                                 id={`download-document-${document.document_id}-button`}
                                 variant="ghost"
-                                size="sm"
+                                size="icon-xs"
                                 onClick={async (e) => {
                                     e.stopPropagation();
 
@@ -855,7 +855,7 @@ function DocumentStorageCardComponent({
                                     }
                                 }}
                                 disabled={isDeleteProcessing}
-                                className="text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-border-100))] p-1.5"
+                                className="text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-border-100))]"
                             >
                                 <Download className="w-4 h-4" />
                             </Button>
@@ -865,7 +865,7 @@ function DocumentStorageCardComponent({
                                 <Button
                                     id={`download-document-${document.document_id}-markdown-button`}
                                     variant="ghost"
-                                    size="sm"
+                                    size="icon-xs"
                                     onClick={async (e) => {
                                         e.stopPropagation();
                                         if (!document.document_id) return;
@@ -878,7 +878,7 @@ function DocumentStorageCardComponent({
                                         }
                                     }}
                                     disabled={isDeleteProcessing}
-                                    className="text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-border-100))] p-1.5"
+                                    className="text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-border-100))]"
                                 >
                                     <FileText className="w-4 h-4" />
                                 </Button>
@@ -889,14 +889,14 @@ function DocumentStorageCardComponent({
                                 <Button
                                     id={`use-as-product-image-${document.document_id}-button`}
                                     variant="ghost"
-                                    size="sm"
+                                    size="icon-xs"
                                     aria-label={t('documents.productImage.use', 'Use as product image')}
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         void onUseAsProductImage(document);
                                     }}
                                     disabled={isDeleteProcessing}
-                                    className="text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-primary-600))] hover:bg-[rgb(var(--color-primary-500)/0.1)] p-1.5"
+                                    className="text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-primary-600))] hover:bg-[rgb(var(--color-primary-500)/0.1)]"
                                 >
                                     <ImagePlus className="w-4 h-4" />
                                 </Button>
@@ -907,13 +907,13 @@ function DocumentStorageCardComponent({
                                 <Button
                                     id={`share-document-${document.document_id}-button`}
                                     variant="ghost"
-                                    size="sm"
+                                    size="icon-xs"
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         onShare(document);
                                     }}
                                     disabled={isDeleteProcessing}
-                                    className="text-[rgb(var(--color-text-600))] hover:text-blue-600 hover:bg-blue-500/10 p-1.5"
+                                    className="text-[rgb(var(--color-text-600))] hover:text-blue-600 hover:bg-blue-500/10"
                                 >
                                     <Share2 className="w-4 h-4" />
                                 </Button>
@@ -924,13 +924,13 @@ function DocumentStorageCardComponent({
                                 <Button
                                     id={`disassociate-document-${document.document_id}-button`}
                                     variant="ghost"
-                                    size="sm"
+                                    size="icon-xs"
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         handleDisassociate();
                                     }}
                                     disabled={isDeleteProcessing}
-                                    className="text-[rgb(var(--color-text-600))] hover:text-orange-600 hover:bg-orange-500/10 p-1.5"
+                                    className="text-[rgb(var(--color-text-600))] hover:text-orange-600 hover:bg-orange-500/10"
                                 >
                                     <Unlink className="w-4 h-4" />
                                 </Button>
@@ -941,13 +941,13 @@ function DocumentStorageCardComponent({
                                 <Button
                                     id={`move-document-${document.document_id}-button`}
                                     variant="ghost"
-                                    size="sm"
+                                    size="icon-xs"
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         onMove(document);
                                     }}
                                     disabled={isDeleteProcessing}
-                                    className="text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-primary-600))] hover:bg-[rgb(var(--color-primary-500)/0.1)] p-1.5"
+                                    className="text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-primary-600))] hover:bg-[rgb(var(--color-primary-500)/0.1)]"
                                 >
                                     <FolderInput className="w-4 h-4" />
                                 </Button>
@@ -958,13 +958,13 @@ function DocumentStorageCardComponent({
                                 <Button
                                     id={`delete-document-${document.document_id}-button`}
                                     variant="ghost"
-                                    size="sm"
+                                    size="icon-xs"
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         handleDelete();
                                     }}
                                     disabled={isDeleteProcessing}
-                                    className="text-[rgb(var(--color-text-600))] hover:text-red-600 hover:bg-red-500/10 p-1.5"
+                                    className="text-[rgb(var(--color-text-600))] hover:text-red-600 hover:bg-red-500/10"
                                 >
                                     <Trash2 className="w-4 h-4" />
                                 </Button>
@@ -1054,7 +1054,7 @@ function DocumentStorageCardComponent({
                                 }}
                                 className="mt-block"
                             >
-                                <Download className="w-4 h-4 mr-toolbar" />
+                                <Download className="w-4 h-4" />
                                 {t('documents.downloadFile', 'Download file')}
                             </Button>
                         </div>
