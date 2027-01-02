@@ -155,7 +155,7 @@ export default function BackNav({ backTo, href, onBack, id = 'back-navigation-bu
         id={id}
         ref={ref}
         variant="soft"
-        size="sm"
+        size="icon"
         label={label}
         aria-label={label}
         onClick={handleNavigation}
@@ -165,7 +165,7 @@ export default function BackNav({ backTo, href, onBack, id = 'back-navigation-bu
           if (!event.currentTarget.matches(':focus-visible')) event.preventDefault();
         }}
         // As tall as the other controls of its row; a title beside it has the same minimum height.
-        className={cn('h-control w-control shrink-0 p-0', className)}
+        className={className}
         data-back-nav
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />

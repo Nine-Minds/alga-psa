@@ -6,6 +6,7 @@ import { MessageCircle } from 'lucide-react';
 import type { SurveyResponseListItem } from '@alga-psa/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 type ResponsesListProps = {
@@ -21,7 +22,7 @@ export default function ResponsesList({ responses }: ResponsesListProps) {
         <CardTitle className="text-base font-semibold text-text-900">
           {t('dashboard.responsesList.title', { defaultValue: 'Recent responses' })}
         </CardTitle>
-        <div className="rounded-lg bg-primary-500/10 p-2 shadow-sm">
+        <div className="rounded-lg bg-primary-500/10 p-toolbar shadow-sm">
           <MessageCircle className="h-4 w-4 text-primary-500" />
         </div>
       </CardHeader>
@@ -39,7 +40,7 @@ export function ResponsesTable({ responses }: ResponsesListProps) {
 
   return responses.length === 0 ? (
     <div className="flex h-40 flex-col items-center justify-center gap-block rounded-lg bg-gradient-to-br from-primary-500/5 to-transparent p-tile">
-      <div className="rounded-full bg-primary-500/15 p-3">
+      <div className="rounded-full bg-primary-500/15 p-field">
         <MessageCircle className="h-6 w-6 text-primary-500" />
       </div>
       <p className="text-center text-sm font-medium text-text-600">
@@ -94,9 +95,9 @@ export function ResponsesTable({ responses }: ResponsesListProps) {
                   })}
               </TableCell>
               <TableCell>
-                <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-transparent">
                   {response.rating} ★
-                </span>
+                </Badge>
               </TableCell>
               <TableCell className="max-w-[240px]">
                 {response.comment ? (

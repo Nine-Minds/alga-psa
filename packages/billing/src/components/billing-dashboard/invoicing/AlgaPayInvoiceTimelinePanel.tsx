@@ -238,7 +238,7 @@ function InvoiceTimeline({
                     setRefundDialogOpen(true);
                   }}
                 >
-                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                  <RotateCcw className="h-3.5 w-3.5" />
                   {t('invoicePreview.algapay.issueRefund', { defaultValue: 'Issue refund' })}
                 </Button>
               ) : null}
@@ -281,7 +281,7 @@ function InvoiceTimeline({
           {view.payouts.length > 0 ? (
             <div
               id="algapay-invoice-payouts-strip"
-              className="flex flex-wrap items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-xs"
+              className="flex flex-wrap items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-inset text-xs"
             >
               <span className="font-medium text-[rgb(var(--color-text-700))]">
                 {t('invoicePreview.algapay.payoutsLabel', { defaultValue: 'Linked payouts:' })}
@@ -306,12 +306,12 @@ function InvoiceTimeline({
 
           <ol
             id="algapay-invoice-timeline-list"
-            className="space-y-head border-l-2 border-[rgb(var(--color-border-200))] pl-3"
+            className="space-y-head border-l-2 border-[rgb(var(--color-border-200))] pl-indent"
           >
             {view.timeline.map((evt) => (
               <li
                 key={evt.eventKey}
-                className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-2.5 text-xs"
+                className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-inset text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-toolbar">
                   <div className="flex flex-wrap items-center gap-label">

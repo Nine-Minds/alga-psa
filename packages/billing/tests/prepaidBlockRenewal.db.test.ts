@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import knexLib from 'knex';
 import type { Knex } from 'knex';
@@ -143,7 +143,14 @@ async function setup(opts: {
   }
 }
 
+// Pin today before the fixture's 2027-01-01 rollover and 2027-06-30 block expirations
+// so re-ownership eligibility does not drift with the wall clock.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T12:00:00Z') });
+});
+
 afterEach(async () => {
+  vi.useRealTimers();
   if (!db) return;
   for (const table of [
     'hour_block_time_allocations', 'hour_block_audit', 'hour_block_service_scopes', 'hour_blocks',

@@ -380,7 +380,7 @@ export default function ReduceLicensesModal({
                     {getPerMonthText(newMonthlyTotal)}
                   </span>
                 </div>
-                <div className="flex justify-between items-center mt-2">
+                <div className="flex justify-between items-center mt-head">
                   <span className="text-sm text-muted-foreground">
                     {t('removalModal.confirmation.newLicenseCount', { defaultValue: 'New license count' })}
                   </span>
@@ -392,7 +392,7 @@ export default function ReduceLicensesModal({
                     })}
                   </span>
                 </div>
-                <div className="flex justify-between items-center mt-2">
+                <div className="flex justify-between items-center mt-head">
                   <span className="text-sm font-semibold">
                     {t('removalModal.confirmation.monthlySavings', { defaultValue: 'Monthly savings' })}
                   </span>

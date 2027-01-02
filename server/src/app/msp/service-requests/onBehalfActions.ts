@@ -12,6 +12,7 @@ import {
   resolveLookupOptionsForFields,
   ServiceRequestSubmissionValidationError,
   type LookupOption,
+  type ServiceRequestPaymentLink,
   type ServiceRequestPortalCatalogItem,
   type ServiceRequestSubmissionAttachmentInput,
   type ServiceRequestSubmissionExecutionStatus,
@@ -21,6 +22,7 @@ import {
 import { getFieldElementKind } from '@alga-psa/ui/form-fields';
 import { describeSubmissionIssues } from '../../../lib/service-requests/submissionIssueMessages';
 import {
+  completeMspSubmission,
   listDefinitionsForRequester,
   MspSubmissionError,
   resolveRequesterForMspSubmission,
@@ -54,6 +56,7 @@ export type OnBehalfSubmitOutcome =
       replayed: boolean;
       /** How the request settled. `success` means it was saved; this says whether it was processed. */
       executionStatus: ServiceRequestSubmissionExecutionStatus;
+      paymentLink: ServiceRequestPaymentLink | null;
     }
   | { status: 'error'; code: 'forbidden' | 'contact_not_found' | 'not_visible' | 'invalid' | 'failed'; message: string };
 
@@ -246,29 +249,26 @@ export const submitOnBehalfServiceRequestAction = withAuth(async (
 
   // The submission (and its uploaded files) is committed. Execute it on the plain connection so
   // the workflow engine can see the rows. A failed execution is stored on the submission and the
-  // outcome stays a success, as before; an unexpected throw is reported as an error and the
-  // uploaded files stay because the committed submission references them.
-  let settled = recordedOutcome.recorded;
-  if (settled.runDeferredExecution) {
-    try {
-      settled = await settled.runDeferredExecution(knex);
-    } catch {
-      // The submission is committed; report it as saved but still pending rather than an error
-      // the technician would answer by submitting it again.
-      return {
-        status: 'success',
-        submissionId: settled.submissionId,
-        ticketId: null,
-        replayed: false,
-        executionStatus: 'pending',
-      };
-    }
+  // outcome stays a success, as before; an unexpected throw is reported as saved-but-pending so
+  // the technician does not answer by submitting it again.
+  try {
+    const settled = await completeMspSubmission(knex, tenant, recordedOutcome.recorded);
+    return {
+      status: 'success',
+      executionStatus: settled.executionStatus,
+      submissionId: settled.submissionId,
+      ticketId: settled.createdTicketId ?? null,
+      replayed: settled.replayed === true,
+      paymentLink: settled.paymentLink,
+    };
+  } catch {
+    return {
+      status: 'success',
+      submissionId: recordedOutcome.recorded.submissionId,
+      ticketId: recordedOutcome.recorded.replayed ? recordedOutcome.recorded.createdTicketId ?? null : null,
+      replayed: recordedOutcome.recorded.replayed === true,
+      executionStatus: recordedOutcome.recorded.replayed ? recordedOutcome.recorded.executionStatus : 'pending',
+      paymentLink: null,
+    };
   }
-  return {
-    status: 'success',
-    executionStatus: settled.executionStatus,
-    submissionId: settled.submissionId,
-    ticketId: settled.createdTicketId ?? null,
-    replayed: settled.replayed === true,
-  };
 });

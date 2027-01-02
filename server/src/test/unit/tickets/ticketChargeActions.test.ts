@@ -47,6 +47,7 @@ vi.mock('@alga-psa/inventory/lib', async () => ({
 }));
 vi.mock('@alga-psa/inventory/lib/consume', () => ({
   InsufficientStockError: class extends Error {},
+  insufficientStockMessageFrom: (err: Error) => err.message,
   stockConflictResultFrom: vi.fn(),
 }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({

@@ -396,26 +396,26 @@ export function TenantProjectTaskStatusSettings() {
       description={t('settings.statuses.task_status_library_description', `Manage your organization's project task statuses. These statuses can be used across all projects.`)}
     >
       {statuses.length === 0 ? (
-        <div className="text-center py-8 text-gray-500">
+        <div className="text-center py-empty text-gray-500">
           <p>{t('settings.statuses.task_status_library_empty', 'No project task statuses found')}</p>
-          <p className="text-sm mt-2">
+          <p className="text-sm mt-head">
             {t('settings.statuses.task_status_library_empty_hint', 'Create your first status to get started')}
           </p>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-board-card">
           {statuses.map((status, index) => (
             <div
               key={status.status_id}
               className="flex flex-wrap items-center justify-between gap-toolbar px-tile-x py-tile-y border rounded-lg hover:shadow-sm transition-shadow"
             >
-              <div className="flex items-center gap-3 flex-1">
-                <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-toolbar flex-1">
+                <div className="flex flex-col gap-fact">
                   <Button
                     onClick={() => handleMoveUp(index)}
                     disabled={index === 0}
                     variant="ghost"
-                    size="icon"
+                    size="icon-bare"
                     tooltipText={t('settings.statuses.move_up', 'Move up')}
                     id={`move-up-${status.status_id}`}
                   >
@@ -425,7 +425,7 @@ export function TenantProjectTaskStatusSettings() {
                     onClick={() => handleMoveDown(index)}
                     disabled={index === statuses.length - 1}
                     variant="ghost"
-                    size="icon"
+                    size="icon-bare"
                     tooltipText={t('settings.statuses.move_down', 'Move down')}
                     id={`move-down-${status.status_id}`}
                   >
@@ -433,12 +433,12 @@ export function TenantProjectTaskStatusSettings() {
                   </Button>
                 </div>
                 {/* Icon and color preview */}
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   {status.icon && (() => {
                     const IconComponent = getProjectStatusIconComponent(status.icon);
                     return IconComponent ? (
                       <div
-                        className="flex items-center justify-center w-8 h-8 rounded"
+                        className="flex items-center justify-center w-control h-control rounded"
                         style={{ backgroundColor: status.color || '#6B7280' }}
                       >
                         <IconComponent className="w-4 h-4 text-white" />
@@ -447,7 +447,7 @@ export function TenantProjectTaskStatusSettings() {
                   })()}
                   {!status.icon && status.color && (
                     <div
-                      className="w-8 h-8 rounded border border-gray-300"
+                      className="w-control h-control rounded border border-gray-300"
                       style={{ backgroundColor: status.color }}
                     />
                   )}
@@ -467,7 +467,7 @@ export function TenantProjectTaskStatusSettings() {
                   onClick={() => openEditDialog(status)}
                   id={`edit-status-${status.status_id}`}
                 >
-                  <Edit2 className="w-4 h-4 mr-1" />
+                  <Edit2 className="w-4 h-4" />
                   {t('common:actions.edit', 'Edit')}
                 </Button>
                 <Button
@@ -476,7 +476,7 @@ export function TenantProjectTaskStatusSettings() {
                   onClick={() => handleDelete(status)}
                   id={`delete-status-${status.status_id}`}
                 >
-                  <Trash2 className="w-4 h-4 mr-1" />
+                  <Trash2 className="w-4 h-4" />
                   {t('common:actions.delete', 'Delete')}
                 </Button>
               </div>
@@ -524,8 +524,8 @@ export function TenantProjectTaskStatusSettings() {
                   : 'flex items-start gap-toolbar rounded-lg border border-[rgb(var(--color-border-200))] bg-gray-50 p-tile text-xs text-gray-600 dark:bg-[rgb(var(--color-border-50))] dark:text-gray-300'}
               >
                 {renameImpact.keeping.columns > 0
-                  ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-                  : <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />}
+                  ? <AlertTriangle className="mt-title h-4 w-4 shrink-0 text-amber-500" />
+                  : <Info className="mt-title h-4 w-4 shrink-0 text-gray-400" />}
                 <div className="space-y-fact">
                   <p className="font-medium">
                     {t('settings.statuses.rename_impact_title', 'Where this rename lands')}
@@ -571,7 +571,7 @@ export function TenantProjectTaskStatusSettings() {
                 {t('settings.statuses.preview', 'Preview')}
               </label>
               <div
-                className="p-tile rounded-lg border min-h-[120px]"
+                className="p-tile rounded-lg border min-h-28"
                 style={{
                   backgroundColor: (() => {
                     const hex = formData.color || '#6B7280';
@@ -586,7 +586,7 @@ export function TenantProjectTaskStatusSettings() {
               >
                 <div className="flex items-center gap-toolbar mb-head">
                   <div
-                    className="inline-flex items-center gap-toolbar px-3 py-1.5 rounded-lg"
+                    className="inline-flex items-center gap-toolbar p-inset rounded-lg"
                     style={{
                       backgroundColor: formData.color || '#6B7280',
                       border: '1px solid rgba(0,0,0,0.1)'
@@ -634,11 +634,11 @@ export function TenantProjectTaskStatusSettings() {
                     <Button
                       type="button"
                       variant="outline"
-                      className="w-full flex items-center gap-toolbar px-4 py-2.5 justify-start h-auto"
+                      size="row" className="flex items-center"
                       id="color-picker-trigger"
                     >
                       <div
-                        className="w-8 h-8 rounded-md border-2 border-white shadow-sm"
+                        className="w-control h-control rounded-md border-2 border-white shadow-sm"
                         style={{ backgroundColor: formData.color || '#6B7280' }}
                       />
                       <div className="flex-1 text-left">
@@ -662,14 +662,14 @@ export function TenantProjectTaskStatusSettings() {
                   type="button"
                   onClick={() => setShowIconPicker(true)}
                   variant="outline"
-                  className="w-full flex items-center gap-toolbar px-4 py-2.5 justify-start h-auto"
+                  size="row" className="flex items-center"
                   id="icon-picker-trigger"
                 >
                   {formData.icon && (() => {
                     const IconComponent = getProjectStatusIconComponent(formData.icon);
                     return IconComponent ? (
                       <div
-                        className="flex items-center justify-center w-8 h-8 rounded"
+                        className="flex items-center justify-center w-control h-control rounded"
                         style={{ backgroundColor: formData.color || '#6B7280' }}
                       >
                         <IconComponent className="w-4 h-4 text-white" />
@@ -697,7 +697,7 @@ export function TenantProjectTaskStatusSettings() {
                     {Object.entries(iconCategories).map(([category, icons]) => (
                       <div key={category}>
                         <h4 className="text-xs font-semibold text-gray-600 mb-head">{t(`settings.statuses.icon_categories.${category}`, category)}</h4>
-                        <div className="grid grid-cols-9 gap-1">
+                        <div className="grid grid-cols-9 gap-toolbar">
                           {icons.map((iconName) => {
                             const IconComponent = getProjectStatusIconComponent(iconName);
                             if (!IconComponent) return null;
@@ -713,7 +713,7 @@ export function TenantProjectTaskStatusSettings() {
                                 variant="ghost"
                                 size="icon"
                                 className={`
-                                  w-control h-control rounded border
+                                  rounded border
                                   hover:border-primary-500 hover:bg-primary-50
                                   ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white'}
                                 `}
@@ -738,13 +738,13 @@ export function TenantProjectTaskStatusSettings() {
                 id="is-closed"
                 checked={formData.is_closed}
                 onChange={(e) => setFormData({ ...formData, is_closed: e.target.checked })}
-                containerClassName="mt-0.5"
+                containerClassName="mt-title"
                 label={
                   <div className="flex-1">
                     <span className="text-sm font-medium text-gray-700 cursor-pointer block">
                       {t('settings.statuses.mark_closed', 'Mark as closed status')}
                     </span>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                    <p className="text-xs text-gray-500 mt-title">
                       {t('settings.statuses.mark_closed_help', 'Tasks with this status will be considered complete')}
                     </p>
                   </div>

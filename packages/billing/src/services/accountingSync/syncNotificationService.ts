@@ -1,6 +1,6 @@
 import { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
-import { tenantDb } from '@alga-psa/db';
+import { resolveMspAdminRoleId, tenantDb } from '@alga-psa/db';
 import { createNotificationFromTemplateInternal } from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
 
 /**
@@ -21,15 +21,19 @@ export interface SyncNotificationService {
   notifyNewExceptions(realm: string, count: number): Promise<void>;
 }
 
-async function findAdminUserIds(knex: Knex, tenantId: string): Promise<string[]> {
+export async function findAdminUserIds(knex: Knex, tenantId: string): Promise<string[]> {
+  const adminRoleId = await resolveMspAdminRoleId(knex, tenantId);
+  if (!adminRoleId) {
+    return [];
+  }
+
   const db = tenantDb(knex, tenantId);
   const query = db.table('users')
     .where('users.user_type', 'internal')
-    .whereRaw('LOWER(roles.role_name) = ?', ['admin'])
+    .where('user_roles.role_id', adminRoleId)
     .whereNot('users.is_inactive', true)
     .distinct('users.user_id');
   db.tenantJoin(query, 'user_roles', 'user_roles.user_id', 'users.user_id');
-  db.tenantJoin(query, 'roles', 'roles.role_id', 'user_roles.role_id');
   const rows = (await query) as unknown as Array<{ user_id: string }>;
 
   return rows.map((row) => row.user_id);

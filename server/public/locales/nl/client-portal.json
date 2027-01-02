@@ -336,22 +336,10 @@
     "configurationTitle": "Aanmelden mislukt",
     "configurationMessage": "Aanmelden is mislukt. Probeer het opnieuw of neem contact op met uw dienstverlener.",
     "registration": {
-      "messages": {
-        "verified": "Gebruiker geverifieerd en geregistreerd"
-      },
-      "errors": {
-        "verifyFailed": "Gebruiker kon niet worden geverifieerd en geregistreerd",
-        "invalidToken": "Ongeldig token",
-        "tokenExpired": "Token verlopen",
-        "tokenNotActive": "Token is nog niet actief",
-        "unknown": "Onbekende fout"
-      },
       "user": "Gebruiker",
       "clientPortalUser": "Klantenportaalgebruiker",
       "mspUser": "MSP-gebruiker",
-      "resetExpiration": "1 uur",
-      "verificationExpiration": "24 uur",
-      "superadminRole": "Superbeheerdersrol"
+      "resetExpiration": "1 uur"
     },
     "clientLogoAlt": "Bedrijfslogo",
     "logoAlt": "Logo",

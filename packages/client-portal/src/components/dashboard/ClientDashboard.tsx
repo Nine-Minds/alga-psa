@@ -333,12 +333,10 @@ export function ClientDashboard({
   if (error) {
     return (
       <div className="space-y-block">
-        <Card>
-          <CardContent className="p-empty">
-            <div className="text-center text-[rgb(var(--color-text-700))]">
-              <p>{errorMessage || t('dashboard.error')}</p>
-            </div>
-          </CardContent>
+        <Card className="p-empty">
+          <div className="text-center text-[rgb(var(--color-text-700))]">
+            <p>{errorMessage || t('dashboard.error')}</p>
+          </div>
         </Card>
       </div>
     );
@@ -347,12 +345,10 @@ export function ClientDashboard({
   if (!metrics) {
     return (
       <div className="space-y-block">
-        <Card>
-          <CardContent className="p-empty">
-            <div className="text-center text-[rgb(var(--color-text-700))]">
-              <p>{t('dashboard.loading')}</p>
-            </div>
-          </CardContent>
+        <Card className="p-empty">
+          <div className="text-center text-[rgb(var(--color-text-700))]">
+            <p>{t('dashboard.loading')}</p>
+          </div>
         </Card>
       </div>
     );
@@ -538,7 +534,7 @@ export function ClientDashboard({
                       className="w-full"
                       onClick={card.action.onClick}
                     >
-                      <PlusCircle className="mr-toolbar h-4 w-4" />
+                      <PlusCircle className="h-4 w-4" />
                       {card.action.label}
                     </Button>
                   )}
@@ -566,7 +562,7 @@ export function ClientDashboard({
           action={(
             <Link
               href="/client-portal/tickets"
-              className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-600))]"
+              className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-600))]"
             >
               {t('dashboard.activity.viewTickets', 'View all tickets')}
               <ArrowRight className="h-3 w-3" />
@@ -589,7 +585,7 @@ export function ClientDashboard({
                     key={`${activity.type}-${idx}`}
                     className="flex gap-toolbar py-list-row border-b border-[rgb(var(--color-border-100))] last:border-0"
                   >
-                    <div className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ${visuals.iconBg}`}>
+                    <div className={`flex h-control w-control flex-shrink-0 items-center justify-center rounded-full ${visuals.iconBg}`}>
                       <Icon className={`h-4 w-4 ${visuals.iconText}`} />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -606,7 +602,7 @@ export function ClientDashboard({
                           activity.description ||
                           t(activityDescriptionKey(activity), { defaultValue: '' });
                         return description ? (
-                          <div className="mt-0.5 text-xs text-[rgb(var(--color-text-600))] line-clamp-2">
+                          <div className="mt-title text-xs text-[rgb(var(--color-text-600))] line-clamp-2">
                             {description}
                           </div>
                         ) : null;
@@ -646,9 +642,9 @@ export function ClientDashboard({
                 return (
                   <div
                     key={appointment.appointment_request_id}
-                    className="flex gap-toolbar rounded-md border border-[rgb(var(--color-border-100))] p-2 hover:border-[rgb(var(--color-primary-300))] transition-colors"
+                    className="flex gap-toolbar rounded-md border border-[rgb(var(--color-border-100))] p-inset hover:border-[rgb(var(--color-primary-300))] transition-colors"
                   >
-                    <div className="chip-primary flex w-12 flex-col items-center justify-center rounded py-1.5">
+                    <div className="chip-primary flex w-12 flex-col items-center justify-center rounded py-list-row">
                       <div className="text-[11px] font-semibold uppercase tracking-wider">
                         {dt ? dt.toLocaleDateString(locale, { month: 'short' }) : '—'}
                       </div>
@@ -660,7 +656,7 @@ export function ClientDashboard({
                       <div className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
                         {appointment.service_name}
                       </div>
-                      <div className="mt-fact flex items-center gap-1 text-xs text-[rgb(var(--color-text-600))]">
+                      <div className="mt-fact flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-600))]">
                         <Clock className="h-3 w-3" />
                         {dt
                           ? formatDate(dt, { hour: '2-digit', minute: '2-digit' })
@@ -716,7 +712,7 @@ export function ClientDashboard({
                 return (
                   <li
                     key={d.asset_id}
-                    className="flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-100))] p-2"
+                    className="flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-100))] p-inset"
                   >
                     <Icon className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-text-500))]" />
                     <div className="min-w-0 flex-1">

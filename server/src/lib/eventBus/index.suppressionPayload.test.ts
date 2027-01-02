@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
+import { trackReadiness } from '../../../../packages/event-bus/src/testing/fakeRedis';
 
 type XAddCall = {
   stream: string;
@@ -39,6 +40,7 @@ vi.mock('redis', () => ({
     client.quit = vi.fn(async () => {
       client.emit('end');
     });
+    trackReadiness(client);
     client.xGroupCreate = vi.fn(async () => undefined);
     client.xAdd = vi.fn(async (stream: string, _id: string, fields: Record<string, string>) => {
       redisState.xAddCalls.push({ stream, fields });
@@ -52,6 +54,8 @@ vi.mock('redis', () => ({
 describe('EventBus workflow payload suppression flags', () => {
   afterEach(() => {
     redisState.xAddCalls.length = 0;
+    // The shared Redis client is process-wide and survives vi.resetModules().
+    delete (globalThis as unknown as Record<symbol, unknown>)[Symbol.for('alga.core.redis')];
     vi.resetModules();
     vi.clearAllMocks();
   });

@@ -511,22 +511,10 @@
     "configurationTitle": "Inloggningen misslyckades",
     "configurationMessage": "Inloggningen misslyckades. Försök igen eller kontakta din tjänsteleverantör.",
     "registration": {
-      "messages": {
-        "verified": "Användaren har verifierats och registrerats"
-      },
-      "errors": {
-        "verifyFailed": "Det gick inte att verifiera och registrera användaren",
-        "invalidToken": "Ogiltig token",
-        "tokenExpired": "Token har gått ut",
-        "tokenNotActive": "Token är inte aktiv än",
-        "unknown": "Okänt fel"
-      },
       "user": "Användare",
       "clientPortalUser": "Kundportalanvändare",
       "mspUser": "MSP-användare",
-      "resetExpiration": "1 timme",
-      "verificationExpiration": "24 timmar",
-      "superadminRole": "Superadministratörsroll"
+      "resetExpiration": "1 timme"
     },
     "clientLogoAlt": "Kundlogotyp",
     "logoAlt": "Logotyp",

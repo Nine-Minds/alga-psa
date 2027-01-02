@@ -93,7 +93,7 @@ function ProviderLoading({ title }: { title: string }) {
       title={t('integrations.setup.connection', { defaultValue: 'Connection' })}
       description={provider?.description}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <Spinner size="sm" />
         <span className="text-sm text-muted-foreground">
           {t('integrations.rmm.setup.loadingProvider', {

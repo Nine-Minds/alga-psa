@@ -97,7 +97,7 @@ export function CreatePostDialog({
               {t('marketing.posts.createDialog.noChannels', 'No active channels — add one on the Channels page first.')}
             </p>
           ) : (
-            <div className="space-y-fact rounded-md border border-[rgb(var(--color-border-200))] p-2">
+            <div className="space-y-fact rounded-md border border-[rgb(var(--color-border-200))] p-inset">
               {channels.map((channel) => (
                 <Checkbox
                   key={channel.channel_id}

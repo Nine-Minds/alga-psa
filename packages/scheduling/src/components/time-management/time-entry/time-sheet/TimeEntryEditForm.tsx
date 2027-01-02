@@ -15,6 +15,7 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { MinusCircle, XCircle, Info, AlertTriangle } from 'lucide-react';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { TimeEntryFormProps } from './types';
 import { TimeEntryDurationFields, parseDurationInputValue } from './TimeEntryDurationFields';
 import { TimeEntryServiceSelect } from './TimeEntryServiceSelect';
@@ -619,16 +620,16 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
             {t('timeEntryForm.labels.service', { defaultValue: 'Service' })} {!serviceOptional && <span className="text-red-500">*</span>}
           </span>
           {isOperational && (
-            <span className="chip-primary inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium">
+            <Badge size="sm" className="chip-primary border-transparent">
               {t('timeEntryForm.labels.operational', { defaultValue: 'Operational - not billed' })}
-            </span>
+            </Badge>
           )}
           {/* Where the prefilled service came from (task → phase → project).
               Disappears as soon as the value no longer matches the prefill. */}
           {serviceSourceLabel && (
-            <span className="chip-primary inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium">
+            <Badge size="sm" className="chip-primary border-transparent">
               {serviceSourceLabel}
-            </span>
+            </Badge>
           )}
         </label>
         <TimeEntryServiceSelect
@@ -835,7 +836,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
         </div>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-head">
         <label className="block text-sm font-medium text-gray-700">
           {t('timeEntryForm.labels.duration', { defaultValue: 'Duration' })}
         </label>
@@ -894,8 +895,8 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
           placeholder={t('timeEntryForm.placeholders.addNotes', { defaultValue: 'Add notes' })}
           disabled={!isEditable}
           ref={lastNoteInputRef}
-          wrapperClassName="mb-0 px-0"
-          className="min-h-[7.5rem] text-sm"
+          wrapperClassName="mb-0"
+          minLines="many" className="text-sm"
         />
       </div>
 

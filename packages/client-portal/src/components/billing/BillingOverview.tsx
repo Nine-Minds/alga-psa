@@ -66,7 +66,7 @@ const InvoicesTab = dynamic(() => import('./InvoicesTab'), {
     <div className="h-control skeleton-fill rounded w-full mb-block"></div>
     <div className="space-y-block">
       {[...Array(5)].map((_, i) => (
-        <div key={i} className="h-12 skeleton-fill rounded w-full"></div>
+        <div key={i} className="h-control-lg skeleton-fill rounded w-full"></div>
       ))}
     </div>
   </div>
@@ -77,7 +77,7 @@ const QuotesTab = dynamic(() => import('./QuotesTab'), {
     <div className="h-control skeleton-fill rounded w-full mb-block"></div>
     <div className="space-y-block">
       {[...Array(4)].map((_, i) => (
-        <div key={i} className="h-12 skeleton-fill rounded w-full"></div>
+        <div key={i} className="h-control-lg skeleton-fill rounded w-full"></div>
       ))}
     </div>
   </div>
@@ -88,7 +88,7 @@ const HoursByServiceTab = dynamic(() => import('./HoursByServiceTab'), {
     <div className="h-24 skeleton-fill rounded w-full mb-block"></div>
     <div className="space-y-block">
       {[...Array(5)].map((_, i) => (
-        <div key={i} className="h-12 skeleton-fill rounded w-full"></div>
+        <div key={i} className="h-control-lg skeleton-fill rounded w-full"></div>
       ))}
     </div>
   </div>
@@ -99,7 +99,7 @@ const UsageMetricsTab = dynamic(() => import('./UsageMetricsTab'), {
     <div className="h-24 skeleton-fill rounded w-full mb-block"></div>
     <div className="space-y-block">
       {[...Array(5)].map((_, i) => (
-        <div key={i} className="h-12 skeleton-fill rounded w-full"></div>
+        <div key={i} className="h-control-lg skeleton-fill rounded w-full"></div>
       ))}
     </div>
   </div>

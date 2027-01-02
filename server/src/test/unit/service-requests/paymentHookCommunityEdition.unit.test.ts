@@ -11,6 +11,7 @@ describe('Community Edition payment hook', () => {
   it('is not implemented by any built-in provider', () => {
     for (const provider of [storeOnlyExecutionProvider, ticketOnlyExecutionProvider]) {
       expect(provider.checkAwaitingPayment).toBeUndefined();
+      expect(provider.getPaymentLink).toBeUndefined();
     }
   });
 

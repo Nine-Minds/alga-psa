@@ -34,7 +34,7 @@ export const SlaTicketsAtRisk: React.FC<SlaTicketsAtRiskProps> = ({ data, loadin
         <CardContent>
           <div className="animate-pulse space-y-block">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="h-12 bg-gray-100 rounded"></div>
+              <div key={i} className="h-control-lg bg-gray-100 rounded"></div>
             ))}
           </div>
         </CardContent>
@@ -96,18 +96,18 @@ export const SlaTicketsAtRisk: React.FC<SlaTicketsAtRiskProps> = ({ data, loadin
           <table className="w-full">
             <thead>
               <tr className="border-b border-gray-200">
-                <th className="text-left py-list-row px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.ticket', { defaultValue: 'Ticket' })}</th>
-                <th className="text-left py-list-row px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.client', { defaultValue: 'Client' })}</th>
-                <th className="text-left py-list-row px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.priority', { defaultValue: 'Priority' })}</th>
-                <th className="text-left py-list-row px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.slaType', { defaultValue: 'SLA type' })}</th>
-                <th className="text-left py-list-row px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.timeRemaining', { defaultValue: 'Time remaining' })}</th>
-                <th className="text-left py-list-row px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.progress', { defaultValue: 'Progress' })}</th>
+                <th className="text-left py-list-row px-cell-x text-sm font-medium text-gray-600">{t('sla.dashboard.columns.ticket', { defaultValue: 'Ticket' })}</th>
+                <th className="text-left py-list-row px-cell-x text-sm font-medium text-gray-600">{t('sla.dashboard.columns.client', { defaultValue: 'Client' })}</th>
+                <th className="text-left py-list-row px-cell-x text-sm font-medium text-gray-600">{t('sla.dashboard.columns.priority', { defaultValue: 'Priority' })}</th>
+                <th className="text-left py-list-row px-cell-x text-sm font-medium text-gray-600">{t('sla.dashboard.columns.slaType', { defaultValue: 'SLA type' })}</th>
+                <th className="text-left py-list-row px-cell-x text-sm font-medium text-gray-600">{t('sla.dashboard.columns.timeRemaining', { defaultValue: 'Time remaining' })}</th>
+                <th className="text-left py-list-row px-cell-x text-sm font-medium text-gray-600">{t('sla.dashboard.columns.progress', { defaultValue: 'Progress' })}</th>
               </tr>
             </thead>
             <tbody>
               {data.map((ticket) => (
                 <tr key={`${ticket.ticketId}-${ticket.slaType}`} className="border-b border-gray-100 hover:bg-gray-50">
-                  <td className="py-list-row px-3">
+                  <td className="py-list-row px-cell-x">
                     <Link
                       id={`sla-at-risk-ticket-link-${ticket.ticketId}-${ticket.slaType}`}
                       href={`/msp/tickets/${ticket.ticketId}`}
@@ -117,13 +117,13 @@ export const SlaTicketsAtRisk: React.FC<SlaTicketsAtRiskProps> = ({ data, loadin
                     </Link>
                     <p className="text-xs text-gray-500 truncate max-w-[200px]">{ticket.ticketTitle}</p>
                   </td>
-                  <td className="py-list-row px-3 text-sm text-gray-700">{ticket.companyName}</td>
-                  <td className="py-list-row px-3">
+                  <td className="py-list-row px-cell-x text-sm text-gray-700">{ticket.companyName}</td>
+                  <td className="py-list-row px-cell-x">
                     <Badge variant="outline" className="text-xs">
                       {ticket.priorityName}
                     </Badge>
                   </td>
-                  <td className="py-list-row px-3">
+                  <td className="py-list-row px-cell-x">
                     <Badge
                       variant="outline"
                       className={`text-xs ${ticket.slaType === 'response' ? 'border-blue-300 text-blue-700' : 'border-purple-300 text-purple-700'}`}
@@ -133,15 +133,15 @@ export const SlaTicketsAtRisk: React.FC<SlaTicketsAtRiskProps> = ({ data, loadin
                         : t('sla.dashboard.labels.resolution', { defaultValue: 'Resolution' })}
                     </Badge>
                   </td>
-                  <td className="py-list-row px-3">
-                    <div className="flex items-center gap-1">
+                  <td className="py-list-row px-cell-x">
+                    <div className="flex items-center gap-toolbar">
                       <Clock className={`h-4 w-4 ${ticket.minutesRemaining < 0 ? 'text-red-500' : 'text-amber-500'}`} />
                       <span className={`text-sm font-medium ${ticket.minutesRemaining < 0 ? 'text-red-600' : 'text-gray-700'}`}>
                         {formatTimeRemaining(ticket.minutesRemaining)}
                       </span>
                     </div>
                   </td>
-                  <td className="py-list-row px-3">
+                  <td className="py-list-row px-cell-x">
                     <div className="flex items-center gap-toolbar">
                       <div className="flex-1 h-2 bg-gray-200 rounded-full overflow-hidden max-w-[100px]">
                         <div

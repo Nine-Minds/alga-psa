@@ -83,11 +83,16 @@ describe('accounting sync exception tasks', () => {
     dbRef.tenant = tenantId;
     await ctx.db('roles')
       .where({ tenant: tenantId })
-      .whereRaw("LOWER(role_name) = 'admin'")
-      .update({ role_name: ctx.db.raw("role_name || ' (seeded)'") });
+      .where(function () {
+        this.whereRaw("LOWER(role_name) = 'admin'").orWhere({ system_role_key: 'msp_admin' });
+      })
+      .update({
+        role_name: ctx.db.raw("role_name || ' (seeded)'"),
+        system_role_key: null,
+      });
     // Client-portal role first: an unordered lookup by name alone picks it.
     portalAdminRole = await createRole(ctx.db, tenantId, 'Admin', true);
-    mspAdminRole = await createRole(ctx.db, tenantId, 'Admin');
+    mspAdminRole = await createRole(ctx.db, tenantId, 'Admin', false, 'msp_admin');
   });
 
   afterEach(async () => {
@@ -132,10 +137,10 @@ describe('accounting sync exception tasks', () => {
   const allTasks = () => ctx.db('workflow_tasks').where({ tenant: tenantId });
   const removeMspAdminRole = () => ctx.db('roles')
     .where({ tenant: tenantId, role_id: mspAdminRole })
-    .update({ role_name: 'Former Admin' });
+    .update({ system_role_key: null });
   const restoreMspAdminRole = () => ctx.db('roles')
     .where({ tenant: tenantId, role_id: mspAdminRole })
-    .update({ role_name: 'Admin' });
+    .update({ system_role_key: 'msp_admin' });
 
   /** A non-admin internal user can neither read nor change the task, and it stays open. */
   async function expectClosedToNonAdmin(taskId: string) {
@@ -155,7 +160,7 @@ describe('accounting sync exception tasks', () => {
   const unresolved = [
     {
       name: 'the role is missing',
-      cause: /no MSP role/i,
+      cause: /no MSP Admin role/i,
       arrange: async () => {
         await removeMspAdminRole();
         return service();

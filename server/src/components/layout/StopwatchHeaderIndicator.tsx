@@ -89,7 +89,7 @@ export default function StopwatchHeaderIndicator() {
             label,
             clock,
           })}
-          className={`gap-toolbar px-2 ${isPaused ? 'text-amber-700' : 'text-emerald-700'}`}
+          className={isPaused ? 'text-amber-700' : 'text-emerald-700'}
         >
           <Timer className="h-4 w-4" />
           <span id="stopwatch-header-clock" className="tabular-nums text-sm">{clock}</span>
@@ -121,21 +121,21 @@ export default function StopwatchHeaderIndicator() {
           <div className="flex flex-wrap gap-toolbar">
             {isPaused ? (
               <Button id="stopwatch-header-resume" size="sm" variant="soft" onClick={() => { void resume(); }}>
-                <Play className="mr-1 h-4 w-4" />
+                <Play className="h-4 w-4" />
                 {t('header.stopwatch.resume', { defaultValue: 'Resume' })}
               </Button>
             ) : (
               <Button id="stopwatch-header-pause" size="sm" variant="soft" onClick={() => { void pause(); }}>
-                <Pause className="mr-1 h-4 w-4" />
+                <Pause className="h-4 w-4" />
                 {t('header.stopwatch.pause', { defaultValue: 'Pause' })}
               </Button>
             )}
             <Button id="stopwatch-header-stop" size="sm" variant="soft" onClick={handleStop}>
-              <StopCircle className="mr-1 h-4 w-4" />
+              <StopCircle className="h-4 w-4" />
               {t('header.stopwatch.stop', { defaultValue: 'Stop and log' })}
             </Button>
             <Button id="stopwatch-header-discard" size="sm" variant="ghost" onClick={() => { void requestDiscard(); }}>
-              <Trash2 className="mr-1 h-4 w-4" />
+              <Trash2 className="h-4 w-4" />
               {t('header.stopwatch.discard', { defaultValue: 'Discard' })}
             </Button>
           </div>

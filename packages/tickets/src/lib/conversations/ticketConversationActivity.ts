@@ -1,8 +1,8 @@
 import type { CommentAuthorType } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { isConversationUuid, isTicketConversationsOpen, missingInboundFileNames, resolveConversationAccess,
-  type ConversationActor, type ConversationOwnerRef } from '@alga-psa/conversations/server';
+import { isConversationUuid, isTicketConversationsOpen, missingInboundFileNames, refusedInboundFiles, resolveConversationAccess,
+  type ConversationActor, type ConversationOwnerRef, type InboundFileRefusal } from '@alga-psa/conversations/server';
 import { commentAudienceVisibleSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { isReplyTokenMarker } from '../commentNoise';
 import { messageFiles, type TicketConversationFile } from './conversationView';
@@ -25,6 +25,8 @@ export interface TicketConversationActivityEntry {
   files?: TicketConversationFile[];
   /** Names of files that arrived with a conversation message and could not be saved. */
   missingFiles?: string[];
+  /** Files that arrived with a conversation message and were refused on purpose. */
+  refusedFiles?: Array<{ name: string; reason: InboundFileRefusal }>;
 }
 
 /**
@@ -97,6 +99,7 @@ export async function readTicketConversationActivity(
   const entries = readable.map(({ metadata, ...row }) => ({
     ...row, createdAt: new Date(row.createdAt).toISOString(), files: [] as TicketConversationFile[],
     missingFiles: row.conversationId === null ? [] : missingInboundFileNames(metadata),
+    refusedFiles: row.conversationId === null ? [] : refusedInboundFiles(metadata),
   }));
   // A main link only asks whether its message is readable; that answer needs no file work.
   if (isMainLink) return entries;

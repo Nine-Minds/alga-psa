@@ -2,6 +2,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import axios from 'axios';
 import { XeroClientService } from './xeroClientService';
 
+// Only the successful refresh persists; keep storage away from real infrastructure.
+vi.mock('@alga-psa/db', () => ({ createTenantKnex: async () => ({ knex: {}, tenant: 'refresh-tenant' }) }));
+vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: async () => ({
+  getTenantSecret: async () => undefined,
+  getAppSecret: async () => undefined,
+  setTenantSecret: async () => undefined,
+}) }));
+vi.mock('../providerDisconnect/lock', () => ({
+  withProviderCredentialLock: async (_db: unknown, _tenant: string, _provider: string, fn: (db: unknown) => unknown) => fn({}),
+  getProviderCredentialWriteDisposition: async () => 'allowed',
+}));
+vi.mock('../providerDisconnect/retire', () => ({ retireTerminalDisconnectRecord: async () => undefined }));
+
 /**
  * Token-refresh classification through the real client with mocked HTTP.
  * Terminal failures must surface as reconnect-required codes so the sync cycle
@@ -74,5 +87,20 @@ describe('Xero refresh-token classification', () => {
 
     expect(failure).toBeTruthy();
     expect(['XERO_REFRESH_FAILED', 'XERO_REFRESH_EXPIRED', 'XERO_UNAUTHORIZED']).not.toContain(failure.code);
+  });
+});
+
+// https://developer.xero.com/documentation/guides/oauth2/auth-flow: "Refresh tokens expire after 60 days."
+// The token response does not say so, so the client's own default applies.
+describe('Xero refresh-token lifetime', () => {
+  it('defaults to 60 days when the token response gives none', async () => {
+    const client = makeClient();
+    vi.spyOn(axios, 'post').mockResolvedValue({ data: { access_token: 'a', refresh_token: 'r', expires_in: 1800 } });
+    const before = Date.now();
+
+    await client.refreshAccessToken(true);
+
+    const lifetime = Date.parse(client.connection.refreshTokenExpiresAt) - before;
+    expect(Math.round(lifetime / (24 * 60 * 60 * 1000))).toBe(60);
   });
 });

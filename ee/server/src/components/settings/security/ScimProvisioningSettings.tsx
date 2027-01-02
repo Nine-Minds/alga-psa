@@ -97,7 +97,7 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
 
   if (loading) {
     return (
-      <div className="py-16" role="status">
+      <div className="py-empty" role="status">
         <LoadingIndicator
           layout="stacked"
           text={t('security.scim.loading', { defaultValue: 'Loading user provisioning' })}
@@ -115,7 +115,7 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
     <SettingsSections>
       {error && (
         <div
-          className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] px-4 py-3 text-sm text-[rgb(var(--badge-error-text))]"
+          className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-tile text-sm text-[rgb(var(--badge-error-text))]"
           role="alert"
         >
           {error}
@@ -145,7 +145,7 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
                   setOneTimeToken(result.token);
                 })}
               >
-                <KeyRound className="mr-2 h-4 w-4" />
+                <KeyRound className="h-4 w-4" />
                 {t('security.scim.setup.create', { defaultValue: 'Generate connection' })}
               </Button>
             </SettingsRow>
@@ -189,7 +189,7 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
                 </Code>
                 <Button
                   id="copy-scim-endpoint-button"
-                  variant="outline"
+                  variant="outline" size="icon"
                   aria-label={t('security.scim.connection.copyUrl', { defaultValue: 'Copy tenant URL' })}
                   onClick={() => void navigator.clipboard.writeText(endpoint)}
                 >
@@ -200,11 +200,11 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
 
             {oneTimeToken && (
               <div className="rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-tile">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[rgb(var(--badge-warning-text))]">
+                <div className="flex items-center gap-toolbar text-sm font-semibold text-[rgb(var(--badge-warning-text))]">
                   <KeyRound className="h-4 w-4" />
                   {t('security.scim.connection.oneTimeToken', { defaultValue: 'Copy this token now' })}
                 </div>
-                <p className="my-2 text-xs text-[rgb(var(--badge-warning-text))]">
+                <p className="my-head text-xs text-[rgb(var(--badge-warning-text))]">
                   {t('security.scim.connection.oneTimeWarning', {
                     defaultValue: 'For security, Alga cannot show this value again.',
                   })}
@@ -215,7 +215,7 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
                   </Code>
                   <Button
                     id="copy-scim-token-button"
-                    variant="outline"
+                    variant="outline" size="icon"
                     onClick={() => void navigator.clipboard.writeText(oneTimeToken)}
                   >
                     <Clipboard className="h-4 w-4" />
@@ -234,7 +234,7 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
                   setOneTimeToken(result.token);
                 })}
               >
-                <RefreshCw className="mr-2 h-4 w-4" />
+                <RefreshCw className="h-4 w-4" />
                 {t('security.scim.connection.rotate', { defaultValue: 'Rotate token' })}
               </Button>
               {connection.hasPreviousToken && (
@@ -366,7 +366,7 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
               })}
             >
               {overview?.unresolved.map((identity) => (
-                <div key={identity.unresolvedId} className="flex flex-col justify-between gap-2 rounded-md border border-[rgb(var(--color-border-200))] p-tile md:flex-row md:items-center">
+                <div key={identity.unresolvedId} className="flex flex-col justify-between gap-head rounded-md border border-[rgb(var(--color-border-200))] p-tile md:flex-row md:items-center">
                   <div>
                     <div className="font-medium text-[rgb(var(--color-text-800))]">{identity.displayName ?? identity.userName}</div>
                     <div className="text-xs text-[rgb(var(--color-text-500))]">
