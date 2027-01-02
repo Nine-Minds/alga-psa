@@ -124,7 +124,7 @@ export function ActivityCard({ activity, onViewDetails, onActionComplete, render
         </div>
         
         {activity.assignedToNames && activity.assignedToNames.length > 0 && (
-          <div className="flex -space-x-2">
+          <div className="flex -space-x-toolbar">
             {activity.assignedToNames.map((name, i) => (
               <div
                 key={i}
@@ -156,7 +156,7 @@ export function ScheduleCard({ activity, onViewDetails, onActionComplete, readOn
       onActionComplete={onActionComplete}
       readOnly={readOnly}
       renderExtra={() => (
-        <div className="mt-2 pt-2 border-t border-gray-100">
+        <div className="mt-head pt-line border-t border-gray-100">
           <div className="flex items-center gap-toolbar text-xs">
             <span className="text-gray-600">
               {activity.startDate && formatDate(activity.startDate)} - {activity.endDate && formatDate(activity.endDate)}
@@ -180,7 +180,7 @@ export function ProjectTaskCard({ activity, onViewDetails, onActionComplete, rea
       onActionComplete={onActionComplete}
       readOnly={readOnly}
       renderExtra={() => (
-        <div className="mt-2 pt-2 border-t border-gray-100">
+        <div className="mt-head pt-line border-t border-gray-100">
           <div className="flex items-center gap-toolbar text-xs">
             {projectTask.projectName && (
               <span className="text-gray-600">{projectTask.projectName}</span>
@@ -206,9 +206,9 @@ export function TicketCard({ activity, onViewDetails, onActionComplete, readOnly
       onActionComplete={onActionComplete}
       readOnly={readOnly}
       renderExtra={() => (
-        <div className="mt-2 pt-2 border-t border-gray-100">
+        <div className="mt-head pt-line border-t border-gray-100">
           <div className="flex items-center gap-toolbar text-xs">
-            <span className="font-identifier bg-gray-100 px-1 rounded">#{ticket.ticketNumber}</span>
+            <span className="font-identifier bg-gray-100 px-fact rounded">#{ticket.ticketNumber}</span>
             {ticket.clientName && (
               <span className="text-gray-600">{ticket.clientName}</span>
             )}
@@ -231,7 +231,7 @@ export function TimeEntryCard({ activity, onViewDetails, onActionComplete, readO
       onActionComplete={onActionComplete}
       readOnly={readOnly}
       renderExtra={() => (
-        <div className="mt-2 pt-2 border-t border-gray-100">
+        <div className="mt-head pt-line border-t border-gray-100">
           <div className="flex items-center gap-toolbar text-xs">
             <span className="text-gray-600">
               {t('card.duration', { defaultValue: 'Duration: {{hours}}h', hours: (timeEntry.billableDuration / 60).toFixed(1) })}
@@ -260,7 +260,7 @@ export function WorkflowTaskCard({ activity, onViewDetails, onActionComplete, re
       onActionComplete={onActionComplete}
       readOnly={readOnly}
       renderExtra={() => (
-        <div className="mt-2 pt-2 border-t border-gray-100">
+        <div className="mt-head pt-line border-t border-gray-100">
           <div className="flex items-center gap-toolbar text-xs">
             {workflowTask.formId && (
               <span className="text-blue-600">{t('card.hasForm', { defaultValue: 'Has form' })}</span>

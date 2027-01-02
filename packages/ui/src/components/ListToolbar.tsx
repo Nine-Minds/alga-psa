@@ -72,6 +72,24 @@ export const LIST_FILTER_DENSITY_PRESETS: ReadonlyArray<ListFilterDensity> = [
   { filterPadding: LIST_PADDING_PLUS_12, filterGap: FILTER_GAP_PLUS_8, filterControlClass: FILTER_CONTROL_PLUS_4 },
 ];
 
+/**
+ * The list's rows for each density step, same index. `[&>td_*]:!text-[Xpx]` makes what stands inside a
+ * cell follow the row's text size.
+ */
+export const LIST_ROW_DENSITY_CLASSES: ReadonlyArray<string> = [
+  '[&>td]:!py-[max(1px,calc(var(--ui-space-list-row)-10px))] [&>td]:!text-[11px] [&>td_*]:!text-[11px]',
+  '[&>td]:!py-[max(2px,calc(var(--ui-space-list-row)-8px))] [&>td]:!text-[12px] [&>td_*]:!text-[12px]',
+  '[&>td]:!py-[max(3px,calc(var(--ui-space-list-row)-6px))] [&>td]:!text-[12px] [&>td_*]:!text-[12px]',
+  '[&>td]:!py-[calc(var(--ui-space-list-row)-4px)] [&>td]:!text-[13px] [&>td_*]:!text-[13px]',
+  '[&>td]:!py-[calc(var(--ui-space-list-row)-2px)] [&>td]:!text-[13px] [&>td_*]:!text-[13px]',
+  '[&>td]:!py-list-row [&>td]:!text-[14px] [&>td_*]:!text-[14px]',
+  '[&>td]:!py-[calc(var(--ui-space-list-row)+2px)] [&>td]:!text-[14px] [&>td_*]:!text-[14px]',
+  '[&>td]:!py-[calc(var(--ui-space-list-row)+4px)] [&>td]:!text-[15px] [&>td_*]:!text-[15px]',
+  '[&>td]:!py-[calc(var(--ui-space-list-row)+8px)] [&>td]:!text-[15px] [&>td_*]:!text-[15px]',
+  '[&>td]:!py-[calc(var(--ui-space-list-row)+12px)] [&>td]:!text-[16px] [&>td_*]:!text-[16px]',
+  '[&>td]:!py-[calc(var(--ui-space-list-row)+16px)] [&>td]:!text-[17px] [&>td_*]:!text-[17px]',
+];
+
 /** The preset index for a 0-100 density level on a step-10 slider. */
 export function listDensityIndex(level: number, step = 10): number {
   return Math.min(LIST_FILTER_DENSITY_PRESETS.length - 1, Math.max(0, Math.round(level / step)));
@@ -197,7 +215,7 @@ export function ListPageActions({ id, controls, secondary: actions = [], primary
         <>
           <div className={crowded ? 'hidden @7xl:contents' : 'hidden @3xl:contents'}>
             {secondary.map(({ id: actionId, label, icon: Icon, onSelect, href, disabled, destructive: isDestructive, title }) => {
-              const content = <>{Icon ? <Icon className="mr-2 h-4 w-4" /> : null}{label}</>;
+              const content = <>{Icon ? <Icon className="h-4 w-4" /> : null}{label}</>;
               return (
                 <Button key={actionId} id={actionId} variant={isDestructive ? 'destructive' : 'outline'} onClick={onSelect} disabled={disabled} title={title} asChild={!!href}>
                   {href ? <Link href={href}>{content}</Link> : content}
@@ -208,7 +226,7 @@ export function ListPageActions({ id, controls, secondary: actions = [], primary
           <div className={crowded ? '@7xl:hidden' : '@3xl:hidden'}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button id={`${id}-more`} variant="outline" className="w-control px-0" aria-label={moreLabel} title={moreLabel}>
+                <Button id={`${id}-more`} variant="outline" size="icon" aria-label={moreLabel} title={moreLabel}>
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -246,10 +264,10 @@ export function ListCard({ className, ...rest }: React.HTMLAttributes<HTMLDivEle
  * The sticky toolbar band at the top of a ListCard. It owns the distance to the list it heads: the
  * list under it takes the same `filterPadding` with `pt-0`.
  */
-export function ListToolbarSurface({ density = LIST_BASE, children, ...rest }: { density?: Pick<ListFilterDensity, 'filterPadding'> } & React.HTMLAttributes<HTMLDivElement>) {
+export function ListToolbarSurface({ density = LIST_BASE, className, children, ...rest }: { density?: Pick<ListFilterDensity, 'filterPadding'> } & React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={`sticky top-0 z-40 bg-[rgb(var(--color-card))] rounded-t-lg ${density.filterPadding} pb-head`}
+      className={cn('sticky top-0 z-40 bg-[rgb(var(--color-card))] rounded-t-lg', density.filterPadding, 'pb-head', className)}
       data-list-toolbar=""
       {...rest}
     >
@@ -310,13 +328,13 @@ export function ListToolbarFiltersToggle({ id, open, activeCount, label, onToggl
       id={id}
       variant={open ? 'soft' : 'outline'}
       onClick={onToggle}
-      className="shrink-0 flex items-center gap-1.5"
+      className="shrink-0 flex items-center"
       {...rest}
     >
       <Filter className="h-4 w-4" />
       {label}
       {activeCount > 0 && (
-        <span className="chip-primary ml-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold">
+        <span className="chip-primary inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold">
           {activeCount}
         </span>
       )}
@@ -336,7 +354,7 @@ export function ListToolbarResetButton({ id, active, label, onClick }: {
       variant="ghost"
       size="sm"
       onClick={onClick}
-      className={`shrink-0 flex items-center gap-1 ${active ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
+      className={`shrink-0 flex items-center ${active ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
       id={id}
       disabled={!active}
     >

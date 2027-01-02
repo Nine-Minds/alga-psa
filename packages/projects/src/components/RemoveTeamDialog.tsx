@@ -114,7 +114,7 @@ export const RemoveTeamDialog: React.FC<RemoveTeamDialogProps> = ({
           }))}
         />
         {mode === 'selective' && (
-          <div className="space-y-2 border border-gray-100 rounded p-tile">
+          <div className="space-y-head border border-gray-100 rounded p-tile">
             <div className="text-xs text-gray-500">
               {tr(
                 'removeTeamMode.selectiveHint',

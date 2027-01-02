@@ -327,9 +327,9 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
                 {result.failed.map((f, i) => (
                   <div
                     key={i}
-                    className="flex items-start gap-toolbar p-2 rounded text-sm bg-destructive/10 text-destructive"
+                    className="flex items-start gap-toolbar p-inset rounded text-sm bg-destructive/10 text-destructive"
                   >
-                    <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                    <AlertCircle className="w-4 h-4 flex-shrink-0 mt-title" />
                     <span>
                       <strong>{f.filename}</strong>: {f.error}
                     </span>
@@ -377,7 +377,7 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
               {files.map((file, i) => (
                 <div
                   key={i}
-                  className="flex items-center gap-toolbar p-2 rounded bg-[rgb(var(--color-border-100))]"
+                  className="flex items-center gap-toolbar p-inset rounded bg-[rgb(var(--color-border-100))]"
                 >
                   <FileText className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
                   <span className="text-sm flex-1 truncate">{file.name}</span>

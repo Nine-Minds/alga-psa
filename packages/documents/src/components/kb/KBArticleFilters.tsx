@@ -72,11 +72,10 @@ export default function KBArticleFilters({
             <Button
               id="kb-filters-clear"
               variant="ghost"
-              size="sm"
+              size="xs"
               onClick={onClearFilters}
-              className="h-7 px-2 text-xs"
             >
-              <X className="w-3 h-3 mr-1" />
+              <X className="w-3 h-3" />
               {t('filters.actions.clear', { defaultValue: 'Clear' })}
             </Button>
           )}

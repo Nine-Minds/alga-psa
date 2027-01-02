@@ -251,8 +251,7 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
         <Button
           id={`${activity.type}-actions-menu-${activity.id}`}
           variant="ghost"
-          size="sm"
-          className="h-control w-control p-0"
+          size="icon"
         >
           <span className="sr-only">{t('drawer.menu.openMenu', { defaultValue: 'Open menu' })}</span>
           <MoreVertical className="h-4 w-4" />
@@ -302,7 +301,7 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
             >
               {action.id === 'edit' ? t('drawer.menu.goToPage', { defaultValue: 'Go to page' }) : action.label}
               {action.disabledReason && action.disabled && (
-                <span className="text-xs text-gray-400 ml-2">{action.disabledReason}</span>
+                <span className="text-xs text-gray-400 ml-toolbar">{action.disabledReason}</span>
               )}
             </DropdownMenuItem>
           ))}

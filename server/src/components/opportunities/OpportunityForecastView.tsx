@@ -88,7 +88,7 @@ export function OpportunityForecastView() {
               pct: Math.round(r.weight * 100),
             })}
             {r.weight_source === 'seller_calibration' ? (
-              <span className="ml-1.5 text-[11px] text-[rgb(var(--color-primary-600))]">
+              <span className="ml-toolbar text-[11px] text-[rgb(var(--color-primary-600))]">
                 {t('opportunities.forecast.calibrated', 'calibrated')}
               </span>
             ) : null}
@@ -184,7 +184,7 @@ export function OpportunityForecastView() {
               <div className="text-[11px] font-bold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
                 {t('opportunities.forecast.floor', 'Floor (signed and verbal)')}
               </div>
-              <div className="mt-1 text-2xl font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+              <div className="mt-title text-2xl font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
                 {fmt(currencyBand.floor_mrr_cents, currencyBand.currency_code)}
                 <span className="text-sm font-medium text-[rgb(var(--color-text-400))]">
                   {t('opportunities.perMonthSuffix', '/mo')}
@@ -200,7 +200,7 @@ export function OpportunityForecastView() {
               <div className="text-[11px] font-bold uppercase tracking-wider text-[rgb(var(--color-primary-600))]">
                 {t('opportunities.forecast.ceiling', 'Ceiling (evidence-weighted)')}
               </div>
-              <div className="mt-1 text-2xl font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+              <div className="mt-title text-2xl font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
                 {fmt(currencyBand.ceiling_mrr_cents, currencyBand.currency_code)}
                 <span className="text-sm font-medium text-[rgb(var(--color-text-400))]">
                   {t('opportunities.perMonthSuffix', '/mo')}

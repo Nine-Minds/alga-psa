@@ -154,7 +154,7 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
         </div>
 
         {pricingBasis === 'unit' && (
-          <div className="pl-6 border-l-2 border-[rgb(var(--color-border-200))] space-y-label">
+          <div className="pl-inset-x border-l-2 border-[rgb(var(--color-border-200))] space-y-label">
             <Label htmlFor={`${idPrefix}fixed-service-unit-rate`}>
               {t('fixedConfig.fields.unitRate.label', { defaultValue: 'Unit rate' })}
             </Label>
@@ -194,7 +194,7 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
         )}
 
         {!hideProration && (
-        <div className="flex items-center space-x-toolbar pt-2">
+        <div className="flex items-center space-x-toolbar pt-head">
           <Switch
             id={`${idPrefix}fixed-service-enable-proration`}
             checked={enableProration}
@@ -210,7 +210,7 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
         )}
 
         {!hideProration && enableProration && (
-          <div className="pl-6 border-l-2 border-[rgb(var(--color-border-200))]">
+          <div className="pl-inset-x border-l-2 border-[rgb(var(--color-border-200))]">
             <Label htmlFor={`${idPrefix}fixed-service-billing-cycle-alignment`}>
               {t('fixedConfig.fields.billingCycleAlignment.label', {
                 defaultValue: 'Billing cycle alignment',

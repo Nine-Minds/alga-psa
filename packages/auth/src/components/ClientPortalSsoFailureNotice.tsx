@@ -46,7 +46,7 @@ export default function ClientPortalSsoFailureNotice() {
       role="alert"
       className="max-w-md w-full mx-auto mb-block rounded-lg border border-error bg-error/10 p-tile flex gap-toolbar"
     >
-      <AlertTriangle className="w-5 h-5 text-error shrink-0 mt-0.5" />
+      <AlertTriangle className="w-5 h-5 text-error shrink-0 mt-title" />
       <div className="space-y-title">
         <p className="text-sm font-semibold">{title}</p>
         <p className="text-sm text-[rgb(var(--color-text-600))] break-words">{message}</p>

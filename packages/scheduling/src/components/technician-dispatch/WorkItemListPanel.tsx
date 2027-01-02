@@ -66,7 +66,7 @@ const WorkItemListPanel: React.FC<WorkItemListPanelProps> = ({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             onClear={() => onSearchChange('')}
-            className="mb-0 w-full h-9 text-sm"
+            className="mb-0 w-full text-sm"
             containerClassName="flex-1"
           />
           <Button

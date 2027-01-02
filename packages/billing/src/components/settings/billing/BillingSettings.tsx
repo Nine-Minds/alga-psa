@@ -42,29 +42,29 @@ const PaymentSettingsSkeleton: React.FC = () => {
     <div className="space-y-field">
       {/* Form Fields Skeleton */}
       <div className="flex items-center justify-between">
-        <div className="space-y-2">
+        <div className="space-y-head">
           <Skeleton className="h-5 w-48" />
           <Skeleton className="h-4 w-64" />
         </div>
         <Skeleton className="h-6 w-12" />
       </div>
       <div className="flex items-center justify-between">
-        <div className="space-y-2">
+        <div className="space-y-head">
           <Skeleton className="h-5 w-48" />
           <Skeleton className="h-4 w-64" />
         </div>
         <Skeleton className="h-6 w-12" />
       </div>
-      <div className="space-y-2">
+      <div className="space-y-head">
         <Skeleton className="h-5 w-32" />
         <Skeleton className="h-4 w-48" />
         <Skeleton className="h-control w-48" />
       </div>
 
       {/* Loading Indicator */}
-      <div className="flex flex-col items-center justify-center py-4">
+      <div className="flex flex-col items-center justify-center py-tile-y">
         <Spinner size="md" />
-        <p className="mt-2 text-muted-foreground">
+        <p className="mt-head text-muted-foreground">
           {t('payments.loading', { defaultValue: 'Loading payment settings...' })}
         </p>
       </div>

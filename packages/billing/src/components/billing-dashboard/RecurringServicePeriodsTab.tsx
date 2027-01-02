@@ -1,6 +1,7 @@
 'use client';
 
 import React, { startTransition, useEffect, useMemo, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { type ActionPermissionErrorShape } from '@alga-psa/ui/lib/errorHandling';
 import {
   getRecurringServicePeriodManagementView,
@@ -15,6 +16,7 @@ import {
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ListPage } from '@alga-psa/ui/components/ListToolbar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 type ManagementViewResult = RecurringServicePeriodManagementView | ActionPermissionErrorShape;
 type RegenerationPreviewResult =
@@ -358,7 +360,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
               defaultValue: 'Schedule key',
             })}
             <input
-              className="mt-label w-full rounded-md border px-3 h-control text-sm"
+              className="mt-label w-full rounded-md border px-control-x h-control text-sm"
               value={scheduleKeyInput}
               onChange={(event) => setScheduleKeyInput(event.target.value)}
               placeholder={t('recurringServicePeriods.fields.scheduleKeyPlaceholder', {
@@ -366,9 +368,8 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
               })}
             />
           </label>
-          <button
-            type="button"
-            className="min-h-control rounded-md bg-primary px-control-x py-1 text-sm font-medium text-primary-foreground disabled:opacity-50"
+          <Button
+            id="recurring-periods-load"
             onClick={() => {
               startTransition(() => {
                 void loadView(scheduleKeyInput);
@@ -383,7 +384,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
               : t('recurringServicePeriods.actions.openSchedule', {
                 defaultValue: 'Open schedule',
               })}
-          </button>
+          </Button>
         </div>
         {error ? (
           <div className="rounded-md border border-destructive/30 bg-destructive/5 p-tile text-sm text-destructive">
@@ -488,9 +489,8 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                   })}
                 </p>
               </div>
-              <button
-                type="button"
-                className="min-h-control rounded-md bg-primary px-control-x py-1 text-sm font-medium text-primary-foreground disabled:opacity-50"
+              <Button
+                id="recurring-periods-repair-missing"
                 onClick={() => {
                   startTransition(() => {
                     void handleRepairMissingRows();
@@ -505,7 +505,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                   : t('recurringServicePeriods.actions.repairMissing', {
                     defaultValue: 'Repair missing service periods',
                   })}
-              </button>
+              </Button>
             </div>
           ) : (
             <>
@@ -606,12 +606,11 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                         <td className="px-block py-head">
                           <div className="flex flex-wrap gap-label">
                             {allowedGovernanceActions(row).map((action) => (
-                              <span
+                              <Badge
                                 key={`${row.record.recordId}:${action}`}
-                                className="rounded-full border px-2 py-0.5 text-xs"
                               >
                                 {translateGovernanceAction(action, t)}
-                              </span>
+                              </Badge>
                             ))}
                           </div>
                         </td>
@@ -639,14 +638,14 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                     defaultValue: 'Candidate records JSON',
                   })}
                   <textarea
-                    className="mt-label min-h-40 w-full rounded-md border px-3 py-2 font-code text-xs"
+                    className="mt-label min-h-40 w-full rounded-md border px-control-x py-fact font-code text-xs"
                     value={candidateRecordsJson}
                     onChange={(event) => setCandidateRecordsJson(event.target.value)}
                   />
                 </label>
-                <button
-                  type="button"
-                  className="min-h-control rounded-md border px-control-x py-1 text-sm font-medium disabled:opacity-50"
+                <Button
+                  id="recurring-periods-preview-regeneration"
+                  variant="outline"
                   onClick={() => {
                     startTransition(() => {
                       void handlePreviewRegeneration();
@@ -661,7 +660,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                     : t('recurringServicePeriods.actions.previewRegeneration', {
                       defaultValue: 'Preview regeneration',
                     })}
-                </button>
+                </Button>
 
                 {regenerationPreview && !isPermissionError(regenerationPreview) ? (
                   <div className="space-y-label" data-testid="regeneration-preview">
@@ -676,7 +675,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                         {regenerationPreview.conflicts.map((conflict) => (
                           <li
                             key={`${conflict.recordId}:${conflict.kind}`}
-                            className="rounded-md border border-warning/30 bg-warning/5 px-3 py-2"
+                            className="rounded-md border border-warning/30 bg-warning/5 px-inset-x py-list-row"
                           >
                             <div className="font-medium">
                               {translateConflictKind(conflict.kind, t)}: {conflict.recordId}
@@ -688,7 +687,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                         ))}
                       </ul>
                     ) : (
-                      <div className="rounded-md border border-success/30 bg-success/5 px-3 py-2 text-sm">
+                      <div className="rounded-md border border-success/30 bg-success/5 p-inset text-sm">
                         {t('recurringServicePeriods.values.noConflicts', {
                           defaultValue: 'No regeneration conflicts were detected for the supplied candidates.',
                         })}
