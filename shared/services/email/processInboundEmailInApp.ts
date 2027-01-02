@@ -32,7 +32,8 @@ import {
   type InboundReplyReopenPolicyContext,
 } from './inboundReplyReopen';
 import type { InboundReplyAckDeciderResult } from './inboundReplyAcknowledgementDecider';
-import { canArchiveOriginalEmail, importConversationReplyFiles, processInboundEmailArtifactsBestEffort } from './processInboundEmailArtifacts';
+import { importConversationReplyFiles } from './conversationReplyFiles';
+import { canArchiveOriginalEmail, processInboundEmailArtifactsBestEffort } from './processInboundEmailArtifacts';
 import {
   applyEmbeddedImageUrlMappingsToStoredBodies,
   blocksFromEmailBody,
