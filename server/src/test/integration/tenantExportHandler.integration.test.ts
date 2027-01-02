@@ -204,7 +204,9 @@ describe('what the package carries', () => {
       await insert('asset_type_registry', { type_id: randomUUID(), slug: `kind-${asset}`, name: 'Kind', fields_schema: '[]', is_builtin: true });
       await insert('assets', { asset_id: asset, asset_tag: asset, name: 'Laptop', status: 'active', client_id: ids.client, asset_type: `kind-${asset}` });
       await insert('software_catalog', { software_id: software, name: `App ${software}`, normalized_name: `app ${software}` });
-      await insert('asset_software', { asset_id: asset, software_id: software, install_date: '2026-03-01' });
+      const firstInstall = randomUUID(), secondInstall = randomUUID();
+      await insert('asset_software', { asset_id: asset, software_id: software, install_id: firstInstall, install_key: 'fixture-1', install_date: '2026-03-01', version: '1.0' });
+      await insert('asset_software', { asset_id: asset, software_id: software, install_id: secondInstall, install_key: 'fixture-2', install_date: '2026-03-02', version: '2.0' });
       await insert('statuses', { status_id: status, name: `Active ${status}`, status_type: 'project', item_type: 'project', order_number: zone.length });
       await insert('projects', { project_id: project, project_name: 'Dated', client_id: ids.client, status, project_number: project, wbs_code: String(zone.length),
         start_date: '2026-03-01T00:00:00Z', end_date: '2026-03-31T00:00:00Z' });
@@ -217,7 +219,8 @@ describe('what the package carries', () => {
       const reader = await readPackage(job.exportJobId);
       const row = (table: string, id: string) =>
         reader.allRows(table as AmpTable).find(item => String(item.source_record_id).includes(id))!;
-      expect(row('software_installations', asset).installed_at).toBe('2026-03-01T00:00:00.000Z');
+      expect(row('software_installations', firstInstall)).toMatchObject({ installed_at: '2026-03-01T00:00:00.000Z', version: '1.0' });
+      expect(row('software_installations', secondInstall)).toMatchObject({ installed_at: '2026-03-02T00:00:00.000Z', version: '2.0' });
       expect(row('projects', project)).toMatchObject({ starts_on: '2026-03-01', ends_on: '2026-03-31' });
       expect(row('tax_rates', rate).starts_on).toBe('2026-03-01');
       expect(row('invoices', rate)).toMatchObject({ invoice_date: '2026-03-01T00:00:00.000Z', due_date: '2026-03-31T00:00:00.000Z',

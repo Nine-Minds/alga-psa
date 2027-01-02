@@ -324,7 +324,7 @@ export class DattoRmmClient {
   }
 
   /** One HTTP call through the per-credential concurrency cap. */
-  private async dispatch<R>(config: Parameters<AxiosInstance['request']>[0]): Promise<{ data: R }> {
+  private async dispatch<R>(config: Parameters<AxiosInstance['request']>[0]): Promise<{ data: R; status: number }> {
     const release = await acquireSlot(this.limiter());
     try {
       return await this.http.request<R>(config);
@@ -453,6 +453,7 @@ export class DattoRmmClient {
     path: string;
     params?: Record<string, any>;
     data?: any;
+    requireCompleteResponse?: boolean;
   }): Promise<T> {
     let triedStoredToken = false;
     let reauthed = false;
@@ -474,6 +475,9 @@ export class DattoRmmClient {
           data: args.data,
           headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
         });
+        if (args.requireCompleteResponse && res.status === 206) {
+          throw new Error('Incomplete Datto RMM software inventory');
+        }
         return res.data;
       } catch (err) {
         const status = statusOf(err);
@@ -550,6 +554,7 @@ export class DattoRmmClient {
     path: string;
     params?: Record<string, any>;
     data?: any;
+    requireCompleteResponse?: boolean;
   }): Promise<T> {
     return this.send<T>({ ...args, url: this.resolveUrl(args.path) });
   }
@@ -572,11 +577,17 @@ export class DattoRmmClient {
 
   /** Yields one array of items per page, following pageDetails.nextPageUrl until it is absent. */
   async *paginate<T>(path: string, itemsKey: string, params?: Record<string, any>): AsyncGenerator<T[], void, undefined> {
-    let page = await this.request<any>({ method: 'GET', path, params: { ...(params || {}), max: PAGE_SIZE } });
+    const requireCompleteResponse = itemsKey === 'software';
+    let page = await this.request<any>({
+      method: 'GET', path, params: { ...(params || {}), max: PAGE_SIZE }, requireCompleteResponse,
+    });
     const seen = new Set<string>();
 
     for (let pageNum = 1; pageNum <= MAX_PAGES; pageNum += 1) {
       const items = page?.[itemsKey];
+      if (itemsKey === 'software' && !Array.isArray(items)) {
+        throw new Error('Incomplete Datto RMM software inventory');
+      }
       yield Array.isArray(items) ? (items as T[]) : [];
 
       const next = page?.pageDetails?.nextPageUrl;
@@ -590,7 +601,7 @@ export class DattoRmmClient {
       }
       seen.add(target.url);
 
-      page = await this.send<any>({ method: 'GET', url: target.url, path: target.path });
+      page = await this.send<any>({ method: 'GET', url: target.url, path: target.path, requireCompleteResponse });
     }
     throw new Error(`Datto RMM pagination for ${path} exceeded ${MAX_PAGES} pages; the list may be incomplete.`);
   }

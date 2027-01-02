@@ -93,7 +93,9 @@ beforeEach(async () => {
     tenant, software_id: softwareId, name: 'Google Chrome', publisher: 'Google', normalized_name: 'google chrome',
     category: 'Browser', software_type: 'application',
   });
-  await trx('asset_software').insert({ tenant, asset_id: assetId, software_id: softwareId, version: '1.0' });
+  await trx('asset_software').insert(['1.0', '2.0'].map(version => ({
+    install_key: `fixture-${version}`, tenant, asset_id: assetId, software_id: softwareId, version,
+  })));
 
   readerId = await createTestUserWithPermissions(trx, tenant, ['asset:read']);
   readerKey = (await createTestApiKey(trx, readerId, tenant)).api_key;
@@ -128,7 +130,9 @@ describe('GET /api/v1/software/search with x-api-key', () => {
     expect(status).toBe(200);
     expect(body.pagination.page).toBe(1);
     expect(body.pagination.limit).toBe(10);
-    expect(body.data.some((r: { name: string }) => /chrome/i.test(r.name))).toBe(true);
+    expect(body.data).toEqual(expect.arrayContaining([expect.objectContaining({
+      name: 'Google Chrome', install_count: 1, assets: [expect.objectContaining({ asset_name: 'Search target' })],
+    })]));
   });
 
   it('401s (not 500) with neither a key nor a session', async () => {

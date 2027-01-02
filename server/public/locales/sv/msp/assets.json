@@ -1816,6 +1816,7 @@
       "message": "{{name}} markeras som avinstallerad på den här enheten. Installationshistoriken sparas."
     },
     "success": {
+      "alreadyInstalled": "Den här installationen finns redan i listan",
       "added": "Programvara tillagd",
       "updated": "Programvara uppdaterad",
       "removed": "Programvara markerad som avinstallerad"
@@ -2124,6 +2125,7 @@
       "billingProfileUnavailable": "Den valda faktureringsprofilen är inte tillgänglig för den här kunden.",
       "mspDefaultCompanyMissing": "Det går inte att spara en MSP-ägd tillgång eftersom denna klientorganisation inte har något standardföretag konfigurerat.",
       "mspClientMismatch": "MSP-ägda tillgångar måste tillhöra ditt eget företags kundpost.",
+      "softwareChangesPaused": "Programvaruändringar är pausade tills en administratör har slutfört uppgraderingen.",
       "ticketUpdateDenied": "Du har inte behörighet att uppdatera det här ärendet.",
       "projectUpdateDenied": "Du har inte behörighet att uppdatera det här projektet.",
       "removeLinkDenied": "Du har inte behörighet att ta bort den här tillgångskopplingen."

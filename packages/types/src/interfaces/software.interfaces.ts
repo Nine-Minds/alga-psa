@@ -48,6 +48,9 @@ export interface AssetSoftwareInstall {
   tenant: string;
   asset_id: string;
   software_id: string;
+  install_id: string;
+  architecture: string | null;
+  last_installed_at: string | null;
   version: string | null;
   install_date: string | null;
   install_path: string | null;
@@ -71,6 +74,10 @@ export interface AssetSoftwareDisplayItem {
   publisher: string | null;
   category: SoftwareCategory;
   software_type: SoftwareType;
+  install_id: string;
+  architecture: string | null;
+  install_path: string | null;
+  last_installed_at: string;
   version: string | null;
   install_date: string | null;
   size_bytes: number | null;
@@ -166,22 +173,20 @@ export interface UpdateSoftwareCatalogRequest {
 }
 
 /**
- * One title in a full-replace software write (REST PUT or the Software tab).
+ * One installation in a full-replace software write.
  *
  * `name` and `publisher` are the catalog identity: together they decide which
- * software_catalog row the install lands on. For the per-device fields an
+ * software_catalog row unless an existing install_id selects a row. For the per-device fields an
  * OMITTED key keeps the stored value and an explicit `null` clears it.
  */
-export interface ReplaceAssetSoftwareItem {
+export interface ReplaceAssetSoftwareItem extends AssetSoftwareEntryFields {
   name: string;
   publisher?: string | null;
-  version?: string | null;
-  install_date?: string | null;
-  size_bytes?: number | null;
+  install_id?: string;
 }
 
 /**
- * Body of a full-replace software write: titles absent from `software` are
+ * Body of a full-replace software write: installations absent from `software` are
  * marked uninstalled (their history is kept). An empty array is valid and
  * marks everything uninstalled.
  */
@@ -190,38 +195,36 @@ export interface ReplaceAssetSoftwareRequest {
 }
 
 export interface ReplaceAssetSoftwareResult {
-  /** Titles newly installed or reinstalled by this write. */
+  /** Installations newly installed or reinstalled by this write. */
   installed: number;
   uninstalled: number;
-  /** Titles currently installed on the asset after the write. */
+  /** Installations currently installed on the asset after the write. */
   total_current: number;
 }
 
 /** What one device records about a title: omitted keeps the stored value, `null` clears it. */
 export interface AssetSoftwareEntryFields {
+  install_path?: string | null;
+  architecture?: string | null;
   version?: string | null;
   install_date?: string | null;
   size_bytes?: number | null;
 }
 
-/** A title added by title: `name` + `publisher` resolve (or create) its catalog row. */
+/** Resolve the catalog title by name and publisher. Omit intent for legacy upsert. */
 export interface AddAssetSoftwareEntryParams extends AssetSoftwareEntryFields {
+  intent?: 'add';
   name: string;
   publisher?: string | null;
   software_id?: never;
+  install_id?: never;
 }
 
-/**
- * A title the asset already has, edited by its catalog id.
- *
- * The id is the only safe identity for an existing row, because the
- * `normalized_name` it was stored under depends on which writer created it:
- * the shared RMM sync strips punctuation, the NinjaOne sync only lowercases.
- * Re-deriving the identity from the displayed title would miss those rows and
- * install a duplicate beside the one on screen.
- */
+/** Target a catalog title and, if several installations match, the installation to edit. */
 export interface EditAssetSoftwareEntryParams extends AssetSoftwareEntryFields {
+  intent?: never;
   software_id: string;
+  install_id?: string;
   name?: never;
   publisher?: never;
 }
@@ -249,6 +252,7 @@ export interface SoftwareChangeEvent {
   asset_name: string;
   software_id: string;
   software_name: string;
+  install_id: string;
   change_type: 'installed' | 'uninstalled' | 'version_changed';
   old_version?: string | null;
   new_version?: string | null;
@@ -311,8 +315,9 @@ export interface ClientSoftwareSummaryRow {
   title: string;
   /** Distinct non-null versions currently installed across the client's assets. */
   versions: string[];
-  /** Distinct assets with the title currently installed (equals install count: PK is tenant+asset+software). */
+  /** Distinct assets with the title currently installed. */
   asset_count: number;
+  install_count: number;
   /** First assets by name, capped at CLIENT_SOFTWARE_ASSET_PREVIEW_LIMIT; asset_count is the total. */
   assets: ClientSoftwareAssetRef[];
   last_seen: string | null;

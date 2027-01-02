@@ -3700,7 +3700,8 @@
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Att tillämpa migreringen kräver en direkt PostgreSQL-anslutning. Be administratören att ställa in DB_HOST_ADMIN och DB_PORT_ADMIN mot PostgreSQL och inte mot PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Källkontakten importerades inte. Kommentaren behåller källans författarnamn som text.",
         "COMMENT_AUTHOR_UNAVAILABLE": "Källkontakten importerades inte och källan saknar författarnamn. Kommentaren har ingen författartillskrivning.",
-        "RECORD_CARRIED_NOT_APPLIED": "Faktureringsposter följer med som referens och skapas inte. Detta är en partiell import, inte en fullständig överföring av klientorganisationen. Behåll källinstallationen tillgänglig; använd en destination med stöd för återställning av fakturering innan klientorganisationen överförs."
+        "RECORD_CARRIED_NOT_APPLIED": "Faktureringsposter följer med som referens och skapas inte. Detta är en partiell import, inte en fullständig överföring av klientorganisationen. Behåll källinstallationen tillgänglig; använd en destination med stöd för återställning av fakturering innan klientorganisationen överförs.",
+        "SOFTWARE_CHANGES_PAUSED": "Programvaruändringar är pausade tills en administratör har slutfört uppgraderingen."
       },
       "sourceHistory": {
         "title": "Historik i källpaketet",

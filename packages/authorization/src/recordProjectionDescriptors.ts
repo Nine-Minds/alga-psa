@@ -816,6 +816,7 @@ export const ASSET_SOFTWARE_SOURCE: RedactableRecordSource = {
   identifier: ids(
     'software_id', 'asset_software.software_id', 'software_catalog.software_id',
     'asset_id', 'asset_software.asset_id',
+    'install_id', 'asset_software.install_id',
   ),
   fields: {
     name: ids('software_name', 'software_catalog.name'),
@@ -823,6 +824,9 @@ export const ASSET_SOFTWARE_SOURCE: RedactableRecordSource = {
     category: ids('category', 'software_catalog.category'),
     software_type: ids('software_type', 'software_catalog.software_type'),
     version: ids('version', 'asset_software.version'),
+    install_path: ids('install_path', 'asset_software.install_path'),
+    architecture: ids('architecture', 'asset_software.architecture'),
+    last_installed_at: ids('last_installed_at', 'asset_software.last_installed_at'),
     install_date: ids('install_date', 'asset_software.install_date'),
     size_bytes: ids('size_bytes', 'asset_software.size_bytes'),
     first_seen_at: ids('first_seen_at', 'asset_software.first_seen_at'),
@@ -830,7 +834,7 @@ export const ASSET_SOFTWARE_SOURCE: RedactableRecordSource = {
     is_managed: ids('software_catalog.is_managed'),
     is_security_relevant: ids('software_catalog.is_security_relevant'),
   },
-  derived: {},
+  derived: { last_installed_at: ids('first_seen_at', 'asset_software.first_seen_at') },
 };
 
 /** Summary values are calculated from authorized software rows before this response projection. */

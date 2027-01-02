@@ -41,6 +41,7 @@ vi.mock('@alga-psa/db', () => {
     }
   }
   const knex: any = {};
+  knex.transaction = (work: (trx: unknown) => unknown) => work(knex);
   knex.raw = (_sql: string, bindings: string[]) => ({ __merge: JSON.parse(bindings[0]) });
   return {
     createTenantKnex: vi.fn(async () => ({ knex })),
@@ -51,7 +52,7 @@ vi.mock('@alga-psa/db', () => {
 vi.mock('@ee/lib/integrations/datto/softwareInventory', () => ({
   syncAssetSoftwareList: vi.fn(async (_knex: any, _tenant: string, assetId: string, list: any[]) => {
     syncCalls.push({ assetId, list });
-    return { installed: list.length, uninstalled: 0, catalogCreated: list.length };
+    return { applied: true, installed: list.length, uninstalled: 0, catalogCreated: list.length };
   }),
 }));
 

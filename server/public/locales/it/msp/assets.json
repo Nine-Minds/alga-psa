@@ -1816,6 +1816,7 @@
       "message": "{{name}} sarà contrassegnato come disinstallato su questo dispositivo. La cronologia di installazione viene conservata."
     },
     "success": {
+      "alreadyInstalled": "Questa installazione è già presente nell’elenco",
       "added": "Software aggiunto",
       "updated": "Software aggiornato",
       "removed": "Software contrassegnato come disinstallato"
@@ -2124,6 +2125,7 @@
       "billingProfileUnavailable": "Il profilo di fatturazione selezionato non è disponibile per questo cliente.",
       "mspDefaultCompanyMissing": "Impossibile salvare un asset di proprietà MSP perché questo tenant non ha un’azienda predefinita configurata.",
       "mspClientMismatch": "Gli asset di proprietà MSP devono appartenere al record cliente della tua azienda.",
+      "softwareChangesPaused": "Le modifiche al software sono sospese finché un amministratore non completa l’aggiornamento.",
       "ticketUpdateDenied": "Non hai l’autorizzazione per modificare questo ticket.",
       "projectUpdateDenied": "Non hai l’autorizzazione per modificare questo progetto.",
       "removeLinkDenied": "Non hai l’autorizzazione per rimuovere questo collegamento all’asset."

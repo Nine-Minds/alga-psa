@@ -5,6 +5,7 @@ export const citusRuntimeFiles = Object.freeze([
   'server/src/test/integration/ampMigrationPipeline.integration.test.ts',
   'server/src/lib/migrations/ampWorkspaceRecordDetails.db.test.ts',
   'server/src/lib/migrations/ampWorkspaceContractTemplates.db.test.ts',
+  'server/src/test/unit/migrations/softwareInstallationSwitch.db.test.ts',
   'server/src/test/integration/billing/defaultTaxRate.integration.test.ts',
   'server/src/test/integration/importJobReferences.integration.test.ts',
   'server/src/test/integration/invoiceTicketImmutable.integration.test.ts',

@@ -6,6 +6,7 @@ import { isValidInteractionType } from '@alga-psa/shared/lib/interactions/intera
 import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_BILLING_TABLES, AMP_SOURCE_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { templateAmountSlotKey } from '@alga-psa/shared/billingClients/templateAmounts';
 import { projectInsertWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
+import { asSoftwareWriteError, SoftwareChangesPausedError, unboundSoftwareInstallationKey } from '@alga-psa/shared/rmm/softwareInventory';
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { IMMUTABLE_ENTITIES, composedTexts, jsonReferenceDocuments, nativeJsonDocument, nativeText } from '../workspaceJsonReferences';
@@ -323,7 +324,28 @@ class WorkspaceApplier implements EntityApplier {
     // Native catalogs (categories, severities, urgencies, impacts...) require an author; the import actor owns them.
     // A record that carries its own author and has none stays without one.
     if (info.created_by && native.created_by == null && !((billing || added) && 'created_by' in native)) native.created_by = context.actorUserId;
-    if (isParentScoped(mapping.table)) {
+    if (this.entityType === 'software_installations') {
+      const installation = { ...native, inventory_source: null };
+      const key = unboundSoftwareInstallationKey({
+        version: native.version as string | null | undefined,
+        install_path: native.install_path as string | null | undefined,
+        architecture: native.architecture as string | null | undefined,
+      });
+      try {
+        if (key) {
+          const inserted = await own.table('asset_software').insert({ ...installation, install_key: key })
+            .onConflict(['tenant', 'asset_id', 'software_id', 'install_key']).ignore().returning('install_id');
+          if (inserted.length) return { targetEntityType: this.targetEntityType, targetEntityId: id };
+        }
+        // Older packages or multiple observations can carry the same tuple.
+        // Keep every transferred row, even when its discriminators are identical.
+        await own.table('asset_software').insert({ ...installation, install_key: `legacy:${id}` });
+      } catch (error) {
+        // The import report stores codes and translates them when read.
+        if (asSoftwareWriteError(error) instanceof SoftwareChangesPausedError) throw new Error('SOFTWARE_CHANGES_PAUSED');
+        throw error;
+      }
+    } else if (isParentScoped(mapping.table)) {
       delete native.tenant;
       await own.insertParentScoped(mapping.table, native);
     } else await own.table(mapping.table).insert(this.entityType === 'projects'

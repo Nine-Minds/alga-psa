@@ -2,7 +2,8 @@
  * Software Search API Routes
  * Path: /api/v1/software/search
  *
- * GET - Search software across all assets (fleet-wide)
+ * GET - Search catalog titles across readable assets.
+ * The legacy install_count field counts distinct devices. Each preview entry represents one device.
  *
  * Query parameters:
  * - search: search term for name/publisher

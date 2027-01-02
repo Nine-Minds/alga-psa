@@ -1,7 +1,9 @@
 import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Knex } from 'knex';
+import knex, { type Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
+import { syncAssetSoftwareList } from '@alga-psa/shared/rmm/softwareInventory';
+import { createRequire } from 'node:module';
 import { createWorkspaceTestDbConnection } from '../../../db/test-utils/workspaceConnection';
 
 /**
@@ -71,12 +73,41 @@ vi.mock('../lib/assetReadAuthorization', async (importOriginal) => {
   };
 });
 
+// The route runs in-process with an allowed read decision. The action still
+// resolves the asset and authorizes the write against the database fixture.
+vi.mock('server/src/lib/api/controllers/assetReadGuard', () => ({
+  readAssetGateForRequest: async () => ({ projection: {}, denied: null }),
+}));
+vi.mock('server/src/lib/api/controllers/authorizationKernel', () => ({
+  isAuthorizedProjectionFieldReadable: () => true,
+  reprojectUnderDecision: (_decision: unknown, record: unknown) => record,
+}));
+vi.mock('server/src/lib/api/middleware/runWithApiKeyOrSession', () => ({
+  runWithApiKeyOrSession: (_request: Request, run: () => unknown) => run(),
+}));
+
 import {
   getAssetSoftware,
+  getClientSoftwareSummary,
+  getRecentSoftwareChanges,
   markAssetSoftwareUninstalled,
   replaceAssetSoftware,
   upsertAssetSoftwareEntry,
 } from './softwareActions';
+
+async function putSoftware(assetId: string, software: Parameters<typeof replaceAssetSoftware>[1]) {
+  // Load the Next route at runtime so the assets package typecheck stays
+  // independent of the server application's compiler configuration.
+  const { PUT } = await vi.importActual<{
+    PUT(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response>;
+  }>('../../../../server/src/app/api/v1/assets/[id]/software/route');
+  const response = await PUT(new Request(`http://localhost/api/v1/assets/${assetId}/software`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ software }),
+  }), { params: Promise.resolve({ id: assetId }) });
+  return { status: response.status, body: await response.json() };
+}
 
 let db: Knex;
 
@@ -121,8 +152,7 @@ async function seedTenant(conn: Knex, tenant: string, clientId: string): Promise
   });
 }
 
-async function seedAsset(conn: Knex, tenant: string, clientId: string): Promise<string> {
-  const assetId = randomUUID();
+async function seedAsset(conn: Knex, tenant: string, clientId: string, assetId: string = randomUUID()): Promise<string> {
   await insertTestAssets(conn, {
     tenant,
     asset_id: assetId,
@@ -138,6 +168,160 @@ async function seedAsset(conn: Knex, tenant: string, clientId: string): Promise<
   });
   return assetId;
 }
+
+it('preserves a migrated installation through duplicate Add, side-by-side Add and targeted Edit', async () => {
+  const name = 'Compiler';
+  const publisher = 'Example Org';
+  const tenant = randomUUID();
+  const clientId = randomUUID();
+  const assetId = randomUUID();
+  const softwareId = randomUUID();
+  const database = `software_add_test_${randomUUID().replaceAll('-', '')}`;
+  const connection = {
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT || 5432),
+    user: process.env.DB_USER_ADMIN,
+    password: process.env.DB_PASSWORD_ADMIN,
+  };
+  const admin = knex({ client: 'pg', connection: { ...connection, database: 'postgres' } });
+  const scratch = knex({ client: 'pg', connection: { ...connection, database } });
+  const require = createRequire(import.meta.url);
+  const original = '20251130120002_create_software_inventory_tables.cjs';
+  const distribution = '20261112130000_distribute_software_inventory.cjs';
+  const expansion = '20270101000000_preserve_software_installations.cjs';
+  const migrate = (names: string[]) => scratch.migrate.latest({
+    migrationSource: {
+      getMigrations: async () => names,
+      getMigrationName: migration => String(migration),
+      getMigration: async migration => require(`../../../../server/migrations/${migration}`),
+    },
+  });
+  // Load the server-side cutover at test runtime, as with the PUT route below.
+  const { cutoverSoftwareInstallations } = await vi.importActual<{
+    cutoverSoftwareInstallations: (connection: Knex) => Promise<void>;
+  }>('../../../../server/migrations/utils/softwareInstallationCutover.cjs');
+
+  let created = false;
+  try {
+    await admin.raw('CREATE DATABASE ??', [database]);
+    created = true;
+    // Use the same minimal parent schema and migration order as the cutover rehearsal.
+    await scratch.raw(`
+      CREATE TABLE tenants (tenant uuid PRIMARY KEY);
+      CREATE TABLE clients (tenant uuid, client_id uuid, client_name text, PRIMARY KEY (tenant, client_id));
+      CREATE TABLE assets (tenant uuid, asset_id uuid, client_id uuid, name text, asset_type text,
+        PRIMARY KEY (tenant, asset_id));
+      CREATE TABLE asset_associations (tenant uuid, asset_id uuid, entity_type text, entity_id uuid,
+        created_at timestamptz);
+      CREATE FUNCTION on_update_timestamp() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN NEW.updated_at = now(); RETURN NEW; END
+      $$;
+    `);
+    if (process.env.TEST_DB_BACKEND === 'citus') {
+      await scratch.raw('CREATE EXTENSION IF NOT EXISTS citus');
+      await scratch.raw("SELECT citus_set_coordinator_host('localhost', 5432)");
+      await scratch.raw("SELECT citus_set_node_property('localhost', 5432, 'shouldhaveshards', true)");
+      await scratch.raw("SELECT create_distributed_table('tenants', 'tenant', shard_count := 4)");
+      await scratch.raw("SELECT create_distributed_table('clients', 'tenant', colocate_with => 'tenants')");
+      await scratch.raw("SELECT create_distributed_table('assets', 'tenant', colocate_with => 'clients')");
+    }
+    await migrate([original, distribution]);
+    await scratch('tenants').insert({ tenant });
+    await scratch('clients').insert({ tenant, client_id: clientId, client_name: 'Write client' });
+    await scratch('assets').insert({
+      tenant, asset_id: assetId, client_id: clientId, name: 'Write workstation', asset_type: 'workstation',
+    });
+    await scratch('software_catalog').insert({
+      tenant, software_id: softwareId, name, normalized_name: 'compiler', publisher,
+    });
+    const legacy = {
+      tenant, asset_id: assetId, software_id: softwareId, version: '1', install_path: null,
+      is_current: true, install_date: '2026-10-01', size_bytes: 42,
+      first_seen_at: new Date('2026-10-01T08:00:00Z'), last_seen_at: new Date('2026-10-02T08:00:00Z'),
+    };
+    await scratch('asset_software').insert(legacy);
+    await migrate([original, distribution, expansion]);
+    const installs = () => scratch('asset_software').where({ tenant, asset_id: assetId }).orderBy('version');
+    const [expanded] = await installs();
+    await cutoverSoftwareInstallations(scratch);
+    expect(await installs()).toEqual([expanded]);
+    expect(expanded).toMatchObject({
+      ...legacy, install_date: expect.any(Date), size_bytes: '42',
+      install_id: expect.any(String), install_key: 'legacy', inventory_source: null, architecture: null,
+    });
+    expect(installedDay(expanded)).toBe(legacy.install_date);
+
+    Object.assign(holder, {
+      knex: scratch, tenant, userId: randomUUID(), permissions: new Set(['read', 'update']),
+      readableClientIds: new Set([clientId]), updateAllowed: true, redactedFields: [],
+    });
+    const add = (version: string) => upsertAssetSoftwareEntry(assetId, { intent: 'add', name, publisher, version });
+    const duplicate = { software_id: softwareId, installed: false };
+    const summary = () => getClientSoftwareSummary({ clientId });
+    expect(await add('1')).toEqual(duplicate);
+    expect(await installs()).toEqual([expanded]);
+    expect(await summary()).toMatchObject({
+      total: 1, rows: [{ asset_count: 1, install_count: 1, versions: ['1'] }],
+    });
+
+    expect(await add('2')).toEqual({ software_id: softwareId, installed: true });
+    const rows = await installs();
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toEqual(expanded);
+    expect(rows[1]).toMatchObject({ software_id: softwareId, version: '2', is_current: true });
+    expect(new Set(rows.map(row => row.install_id)).size).toBe(2);
+    expect(await getAssetSoftware({ asset_id: assetId })).toMatchObject({
+      total: 2,
+      software: expect.arrayContaining(rows.map(row => expect.objectContaining({
+        install_id: row.install_id, version: row.version,
+      }))),
+    });
+    const twoVersionSummary = {
+      total: 1, rows: [{ asset_count: 1, install_count: 2, versions: ['1', '2'], assets: [{ asset_id: assetId }] }],
+    };
+    expect(await summary()).toMatchObject(twoVersionSummary);
+
+    for (const version of ['1', '2']) {
+      expect(await add(version)).toEqual(duplicate);
+      expect(await installs()).toEqual(rows);
+    }
+    expect(await summary()).toMatchObject(twoVersionSummary);
+
+    const edit = (version?: string) => upsertAssetSoftwareEntry(assetId, {
+      software_id: softwareId, install_id: rows[1].install_id, version,
+    });
+    expect(await edit('1')).toMatchObject({
+      actionError: 'Another installation already has these identity fields',
+    });
+    expect(await installs()).toEqual(rows);
+    expect(await summary()).toMatchObject(twoVersionSummary);
+
+    expect(await edit('3')).toEqual(duplicate);
+    const [one, three] = await installs();
+    expect(one).toEqual(expanded);
+    expect(three).toMatchObject({ install_id: rows[1].install_id, version: '3', is_current: true });
+    expect(await edit()).toEqual(duplicate);
+    expect(await summary()).toMatchObject({
+      total: 1, rows: [{ asset_count: 1, install_count: 2, versions: ['1', '3'] }],
+    });
+
+    for (const identity of [{ install_path: '/opt/compiler' }, { architecture: 'arm64' }]) {
+      const addSibling = () => upsertAssetSoftwareEntry(assetId, { intent: 'add', name, publisher, version: '1', ...identity });
+      expect(await addSibling()).toEqual({ software_id: softwareId, installed: true });
+      expect(await addSibling()).toEqual(duplicate);
+    }
+    const withSiblings = await installs();
+    expect(withSiblings).toHaveLength(4);
+    expect(withSiblings.find(row => row.install_id === expanded.install_id)).toEqual(expanded);
+  } finally {
+    try {
+      await scratch.destroy();
+      if (created) await admin.raw('DROP DATABASE ??', [database]);
+    } finally {
+      await admin.destroy();
+    }
+  }
+}, 30_000);
 
 describe('asset software writes against the database', () => {
   let trx: Knex.Transaction;
@@ -171,6 +355,148 @@ describe('asset software writes against the database', () => {
     await trx?.rollback().catch(() => undefined);
   });
 
+  it.each([false, true])('preserves an AMP-restored install on duplicate Add (fallback key: %s)', async fallback => {
+    const name = 'Portable Compiler';
+    const publisher = 'Example Org';
+    const softwareId = randomUUID();
+    await trx('software_catalog').insert({
+      tenant, software_id: softwareId, name, normalized_name: 'portable compiler', publisher,
+    });
+    // Exercise the AMP applier's key allocation. Only the references already
+    // resolved by the import ledger are supplied by the fixture.
+    const { WORKSPACE_APPLIERS } = await vi.importActual<{
+      WORKSPACE_APPLIERS: {
+        software_installations: {
+          apply(
+            trx: Knex.Transaction,
+            context: {
+              tenant: string;
+              targetPolicies: { transfer: true };
+              columns: (trx: Knex, table: string) => Promise<Record<string, Knex.ColumnInfo>>;
+              resolveReference: (trx: Knex, entity: string, reference: string) => Promise<string>;
+            },
+            payload: Record<string, unknown>,
+          ): Promise<{ targetEntityId: string }>;
+        };
+      };
+    }>('@alga-psa/jobs/lib/migrations/apply/workspaceAppliers');
+    const restore = (current: number) => WORKSPACE_APPLIERS.software_installations.apply(trx, {
+      tenant,
+      targetPolicies: { transfer: true },
+      columns: async (db, table) => db(table).columnInfo(),
+      resolveReference: async (_db, _entity, reference) => reference,
+    }, {
+      asset_package_record_id: assetId, software_package_record_id: softwareId,
+      version: '1', path: null, architecture: null, current,
+      first_seen_at: '2026-10-01T08:00:00Z', last_seen_at: '2026-10-02T08:00:00Z',
+      installed_at: '2026-10-01', last_installed_at: '2026-10-01T08:00:00Z', size: 42,
+      removed_at: current ? null : '2026-10-03T08:00:00Z',
+    });
+    if (fallback) await restore(0);
+    const { targetEntityId } = await restore(1);
+    const byId = () => installs().orderBy('install_id');
+    const before = await byId();
+    const restored = before.find(row => row.install_id === targetEntityId);
+    expect(restored).toMatchObject({
+      install_key: fallback ? `legacy:${targetEntityId}` : expect.stringMatching(/^v1:[0-9a-f]{64}$/),
+      inventory_source: null, version: '1', install_path: null, architecture: null, is_current: true,
+    });
+
+    const add = (version: string) => upsertAssetSoftwareEntry(assetId, {
+      intent: 'add', name, publisher, version, install_path: null, architecture: null,
+    });
+    expect(await add(' 1 ')).toEqual({ software_id: softwareId, installed: false });
+    expect(await byId()).toEqual(before);
+    expect(await getClientSoftwareSummary({ clientId })).toMatchObject({
+      total: 1, rows: [{ asset_count: 1, install_count: 1, versions: ['1'] }],
+    });
+
+    expect(await add('2')).toEqual({ software_id: softwareId, installed: true });
+    const after = await byId();
+    const added = after.find(row => row.version === '2');
+    expect(added).toMatchObject({ install_id: expect.any(String), software_id: softwareId, is_current: true });
+    expect(after.filter(row => row.install_id !== added.install_id)).toEqual(before);
+    expect(await getClientSoftwareSummary({ clientId })).toMatchObject({
+      total: 1, rows: [{ asset_count: 1, install_count: 2, versions: ['1', '2'] }],
+    });
+
+    expect(await upsertAssetSoftwareEntry(assetId, {
+      software_id: softwareId, install_id: added.install_id, version: '1',
+    })).toMatchObject({ actionError: 'Another installation already has these identity fields' });
+    expect(await byId()).toEqual(after);
+  });
+
+  it('checks an edited installation using its retained path and architecture', async () => {
+    const name = 'Compiler';
+    const fields = { install_path: '/opt/compiler', architecture: 'arm64' };
+    const softwareId = randomUUID();
+    await trx('software_catalog').insert({ tenant, software_id: softwareId, name, normalized_name: 'compiler' });
+    await trx('asset_software').insert({
+      tenant, asset_id: assetId, software_id: softwareId, install_key: 'legacy', version: '1', ...fields,
+    });
+    expect(await upsertAssetSoftwareEntry(assetId, {
+      intent: 'add', name, version: '2', ...fields,
+    })).toEqual({ software_id: softwareId, installed: true });
+    const byVersion = () => installs().orderBy('version');
+    const before = await byVersion();
+    const target = { software_id: softwareId, install_id: before[1].install_id };
+
+    expect(await upsertAssetSoftwareEntry(assetId, { ...target, version: '1' })).toMatchObject({
+      actionError: 'Another installation already has these identity fields',
+    });
+    expect(await byVersion()).toEqual(before);
+
+    expect(await upsertAssetSoftwareEntry(assetId, { ...target, version: '1', install_path: null }))
+      .toEqual({ software_id: softwareId, installed: false });
+    expect(await installs().where({ install_id: target.install_id }).first()).toMatchObject({
+      version: '1', install_path: null, architecture: 'arm64',
+    });
+
+    const legacyId = before[0].install_id;
+    expect(await markAssetSoftwareUninstalled(assetId, softwareId, legacyId)).toEqual({ uninstalled: true });
+    const history = () => installs().where({ install_id: legacyId }).first();
+    const inactive = await history();
+    expect(await upsertAssetSoftwareEntry(assetId, { ...target, ...fields }))
+      .toEqual({ software_id: softwareId, installed: false });
+    expect(await history()).toEqual(inactive);
+    expect(await installs().where({ install_id: target.install_id }).first()).toMatchObject({
+      version: '1', is_current: true, ...fields,
+    });
+  });
+
+  it('keeps installation duplicate checks scoped to the asset, tenant and catalog title', async () => {
+    const name = 'Compiler';
+    const softwareId = randomUUID();
+    await trx('software_catalog').insert({ tenant, software_id: softwareId, name, normalized_name: 'compiler' });
+    await trx('asset_software').insert({
+      tenant, asset_id: assetId, software_id: softwareId, install_key: 'legacy', version: '1',
+    });
+    const [original] = await installs();
+    const add = (id: string) => upsertAssetSoftwareEntry(id, { intent: 'add', name, version: '1' });
+    expect(await add(await seedAsset(trx, tenant, clientId))).toEqual({ software_id: softwareId, installed: true });
+
+    const otherTenant = randomUUID();
+    const otherClient = randomUUID();
+    await seedTenant(trx, otherTenant, otherClient);
+    await seedAsset(trx, otherTenant, otherClient, assetId);
+    await trx('software_catalog').insert({ tenant: otherTenant, software_id: softwareId, name, normalized_name: 'compiler' });
+    holder.tenant = otherTenant;
+    holder.readableClientIds.add(otherClient);
+    expect(await add(assetId)).toEqual({ software_id: softwareId, installed: true });
+    expect(await installs()).toEqual([original]);
+    expect(await getClientSoftwareSummary({ clientId: otherClient })).toMatchObject({
+      total: 1, rows: [{ asset_count: 1, install_count: 1, versions: ['1'] }],
+    });
+
+    holder.tenant = tenant;
+    const otherTitle = await upsertAssetSoftwareEntry(assetId, {
+      intent: 'add', name, publisher: 'Other publisher', version: '1',
+    });
+    expect(otherTitle).toMatchObject({ installed: true });
+    expect(await installs()).toHaveLength(2);
+    expect(await installs().where({ software_id: softwareId }).first()).toEqual(original);
+  });
+
   it('installs a list, then marks the titles missing from the next list uninstalled', async () => {
     const firstSync = new Date('2026-11-01T08:00:00.000Z');
     const first = await replaceAssetSoftware(assetId, [
@@ -189,14 +515,14 @@ describe('asset software writes against the database', () => {
     const second = await replaceAssetSoftware(assetId, [
       { name: 'Google Chrome', publisher: 'Google LLC', version: '126.0' },
     ], secondSync);
-    expect(second).toEqual({ installed: 0, uninstalled: 1, total_current: 1 });
+    expect(second).toEqual({ installed: 1, uninstalled: 2, total_current: 1 });
 
     // The uninstalled row is kept, not deleted: the history and the version stay.
-    expect(await installs()).toHaveLength(2);
+    expect(await installs()).toHaveLength(3);
     const uninstalledSlack = await rowFor('Slack');
     expect(uninstalledSlack).toMatchObject({ is_current: false, version: '4.1' });
     expect(uninstalledSlack!.uninstalled_at).toEqual(secondSync);
-    expect(await rowFor('Google Chrome')).toMatchObject({ version: '126.0', is_current: true });
+    expect((await installs()).filter(row => row.is_current)).toMatchObject([{ version: '126.0', is_current: true }]);
   });
 
   it('reinstalls a title without losing its original first_seen_at', async () => {
@@ -206,13 +532,13 @@ describe('asset software writes against the database', () => {
 
     const reinstall = await replaceAssetSoftware(
       assetId,
-      [{ name: 'Slack', publisher: 'Slack Technologies', version: '4.3' }],
+      [{ name: 'Slack', publisher: 'Slack Technologies', version: '4.1' }],
       new Date('2026-11-03T08:00:00.000Z'),
     );
 
     expect(reinstall).toEqual({ installed: 1, uninstalled: 0, total_current: 1 });
     const slack = await rowFor('Slack');
-    expect(slack).toMatchObject({ is_current: true, uninstalled_at: null, version: '4.3' });
+    expect(slack).toMatchObject({ is_current: true, uninstalled_at: null, version: '4.1' });
     expect(slack!.first_seen_at).toEqual(firstSync);
     expect(await installs()).toHaveLength(1);
   });
@@ -292,6 +618,7 @@ describe('asset software writes against the database', () => {
       asset_id: assetId,
       software_id: softwareId,
       version: '14.0.1',
+      install_key: 'legacy',
       first_seen_at: firstSeen,
       last_seen_at: firstSeen,
       is_current: true,
@@ -344,6 +671,294 @@ describe('asset software writes against the database', () => {
     expect(slack!.first_seen_at).toEqual(new Date('2026-11-01T08:00:00.000Z'));
   });
 
+  it('targets a sibling by installation ID and aggregates current installs by distinct device', async () => {
+    const items = [
+      { name: 'Compiler', version: '1.0', install_path: '/opt/example/one' },
+      { name: 'Compiler', version: '2.0', install_path: '/opt/example/two' },
+    ];
+    expect(await replaceAssetSoftware(assetId, items)).toEqual({ installed: 2, uninstalled: 0, total_current: 2 });
+    const [one, two] = (await installs()).sort((left, right) => left.version.localeCompare(right.version));
+    const { software_id, install_id } = one;
+    let summary: any = await getClientSoftwareSummary({ clientId });
+    expect(summary.rows).toMatchObject([{
+      asset_count: 1, install_count: 2, versions: ['1.0', '2.0'], assets: [{ asset_id: assetId }],
+    }]);
+    expect(await upsertAssetSoftwareEntry(assetId, { software_id, version: '1.1' }))
+      .toMatchObject({ actionError: expect.stringContaining('install_id') });
+    expect(await markAssetSoftwareUninstalled(assetId, software_id))
+      .toMatchObject({ actionError: expect.stringContaining('install_id') });
+
+    expect(await upsertAssetSoftwareEntry(assetId, { software_id, install_id, version: '1.1' }))
+      .toMatchObject({ installed: false });
+    expect(await markAssetSoftwareUninstalled(assetId, software_id, install_id)).toEqual({ uninstalled: true });
+    expect(await getRecentSoftwareChanges(assetId)).toMatchObject({ uninstalled: [{ install_id, version: '1.1' }] });
+    expect(await getAssetSoftware({ asset_id: assetId })).toMatchObject({ software: [{ install_id: two.install_id }], total: 1 });
+    const otherAsset = await seedAsset(trx, tenant, clientId);
+    await replaceAssetSoftware(otherAsset, [items[0], { ...items[0], version: '3.0' }]);
+    summary = await getClientSoftwareSummary({ clientId, page: 'all' });
+    expect(summary.rows).toMatchObject([{
+      asset_count: 2, install_count: 3, versions: ['1.0', '2.0', '3.0'],
+    }]);
+    expect(new Set(summary.rows[0].assets.map((asset: any) => asset.asset_id))).toEqual(new Set([assetId, otherAsset]));
+
+    // Full replacement still removes omitted siblings when one retained ID is explicit.
+    expect(await replaceAssetSoftware(otherAsset, [{ name: 'Compiler', version: '3.0', install_path: '/opt/example/one' }]))
+      .toEqual({ installed: 0, uninstalled: 1, total_current: 1 });
+    expect(await replaceAssetSoftware(assetId, [{ name: 'Compiler', install_id: two.install_id, install_path: null }]))
+      .toEqual({ installed: 0, uninstalled: 0, total_current: 1 });
+    expect(await getAssetSoftware({ asset_id: assetId })).toMatchObject({
+      software: [{ install_id: two.install_id, version: '2.0', install_path: null }],
+    });
+  });
+
+  it('retains sibling IDs and omitted metadata when a PUT reorders partial entries', async () => {
+    const name = 'Compiler';
+    await replaceAssetSoftware(assetId, [
+      { name, version: '1', install_path: '/opt/one', size_bytes: 123 },
+      { name, version: '2', install_path: '/opt/two', size_bytes: 456 },
+    ]);
+    const byVersion = async () => new Map((await installs()).map(row => [row.version, row]));
+    const before = await byVersion();
+    expect(await replaceAssetSoftware(assetId, [{ name, version: '2' }, { name, version: '1' }]))
+      .toEqual({ installed: 0, uninstalled: 0, total_current: 2 });
+    let after = await byVersion();
+    expect(after.size).toBe(2);
+    for (const [version, prior] of before) {
+      expect(after.get(version)).toMatchObject({
+        install_id: prior.install_id, first_seen_at: prior.first_seen_at,
+        install_path: prior.install_path, size_bytes: prior.size_bytes, is_current: true,
+      });
+    }
+
+    expect(await replaceAssetSoftware(assetId, [
+      { name, version: '1', install_path: null, size_bytes: null },
+      { name, version: '2', size_bytes: null },
+    ])).toEqual({ installed: 0, uninstalled: 0, total_current: 2 });
+    after = await byVersion();
+    expect(after.get('1')).toMatchObject({ install_id: before.get('1').install_id, install_path: null, size_bytes: null });
+    expect(after.get('2')).toMatchObject({ install_id: before.get('2').install_id, install_path: '/opt/two', size_bytes: null });
+  });
+
+  it('resolves a broad PUT entry after its sibling is matched, and requires IDs when both remain ambiguous', async () => {
+    const name = 'Compiler';
+    await replaceAssetSoftware(assetId, [
+      { name, version: '1', install_path: '/opt/one' },
+      { name, version: '1', install_path: '/opt/two' },
+    ]);
+    const preimage = await installs();
+    expect(await replaceAssetSoftware(assetId, [{ name, version: '1' }]))
+      .toMatchObject({ actionError: expect.stringContaining('Installation ID') });
+    expect(await installs()).toEqual(preimage);
+
+    expect(await replaceAssetSoftware(assetId, [
+      { name, version: '1', size_bytes: 321 },
+      { name, version: '1', install_path: '/opt/two' },
+    ])).toEqual({ installed: 0, uninstalled: 0, total_current: 2 });
+    const rows = await installs();
+    expect(rows.find(row => row.install_path === '/opt/one')).toMatchObject({ size_bytes: '321' });
+    expect(rows.find(row => row.install_path === '/opt/two')).toMatchObject({ size_bytes: null });
+    expect(new Set(rows.map(row => row.install_id))).toEqual(new Set(preimage.map(row => row.install_id)));
+  });
+
+  it('rejects conflicting direct targets and an implicit duplicate of a direct target', async () => {
+    const entry = { name: 'Compiler', version: '1', install_path: '/opt/a' };
+    await replaceAssetSoftware(assetId, [entry]);
+    const before = await installs();
+    const targeted = { ...entry, install_id: before[0].install_id };
+    expect(await replaceAssetSoftware(assetId, [targeted, { ...targeted, version: '2' }]))
+      .toMatchObject({ actionError: expect.stringContaining('Conflicting identity') });
+    expect(await replaceAssetSoftware(assetId, [targeted, entry]))
+      .toMatchObject({ actionError: expect.stringContaining('Multiple entries') });
+    expect(await installs()).toEqual(before);
+  });
+
+  it('keeps a uniquely resolvable clear beside an entry with omitted identity fields', async () => {
+    const name = 'Compiler';
+    await replaceAssetSoftware(assetId, [
+      { name, version: '1', install_path: '/opt/a' },
+      { name, version: '2', install_path: '/opt/a' },
+    ]);
+    const prior = await installs().orderBy('version');
+    expect(await replaceAssetSoftware(assetId, [
+      { name, install_path: '/opt/a' },
+      { name, version: '1', install_path: null },
+    ])).toEqual({ installed: 0, uninstalled: 0, total_current: 2 });
+    const rows = await installs().orderBy('version');
+    expect(rows).toMatchObject([
+      { install_id: prior[0].install_id, version: '1', install_path: null },
+      { install_id: prior[1].install_id, version: '2', install_path: '/opt/a' },
+    ]);
+  });
+
+  it.each([false, true])('creates the first null-path sibling through PUT with reversed order %s', async reversed => {
+    const withPath = { name: 'Compiler', version: '1', install_path: '/opt/a' };
+    const withoutPath = { ...withPath, install_path: null };
+    await replaceAssetSoftware(assetId, [{ ...withPath, size_bytes: 42, install_date: '2026-10-01' }]);
+    const [original] = await installs();
+    expect(await installs()).toHaveLength(1);
+
+    const ordered = reversed ? [withoutPath, withPath] : [withPath, withoutPath];
+    expect(await putSoftware(assetId, ordered)).toMatchObject({
+      status: 200, body: { data: { installed: 1, uninstalled: 0, total_current: 2 } },
+    });
+    const stableRows = async () => (await installs().orderBy('install_id')).map(row =>
+      Object.fromEntries(Object.entries(row).filter(([column]) =>
+        column !== 'last_seen_at' && column !== 'installation_write_toggle')));
+    const after = await stableRows();
+    expect(after).toHaveLength(2);
+    expect(await trx('software_catalog').where({ tenant })).toHaveLength(1);
+    expect(after.find(row => row.install_path === '/opt/a')).toMatchObject({
+      install_id: original.install_id, first_seen_at: original.first_seen_at,
+      last_installed_at: original.last_installed_at, install_date: original.install_date,
+      size_bytes: '42', version: '1', is_current: true,
+    });
+    expect(after.find(row => row.install_path === null)).toMatchObject({
+      install_id: expect.any(String), software_id: original.software_id, version: '1', is_current: true,
+    });
+    expect(new Set(after.map(row => row.install_id)).size).toBe(2);
+
+    const activity = await getRecentSoftwareChanges(assetId);
+    for (const replay of [ordered, [...ordered].reverse()]) {
+      expect(await putSoftware(assetId, replay)).toMatchObject({
+        status: 200, body: { data: { installed: 0, uninstalled: 0, total_current: 2 } },
+      });
+      expect(await stableRows()).toEqual(after);
+      expect(await getRecentSoftwareChanges(assetId)).toEqual(activity);
+    }
+  });
+
+  it.each([false, true])('rejects a cross-source duplicate via PUT with reversed order %s', async reversed => {
+    const title = { name: 'Compiler', publisher: 'Example Org' };
+    await syncAssetSoftwareList(trx, tenant, assetId, [{ ...title, version: '1' }],
+      new Date('2026-11-01T08:00:00Z'), { source: 'ninjaone' });
+    expect(await upsertAssetSoftwareEntry(assetId, { ...title, intent: 'add', version: '2' }))
+      .toMatchObject({ installed: true });
+    const snapshot = async () => ({
+      installs: await installs().orderBy('version'),
+      history: await trx('asset_history').where({ tenant, asset_id: assetId }).orderBy('history_id'),
+      catalog: await trx('software_catalog').where({ tenant }).orderBy('software_id'),
+      asset: await trx('assets').where({ tenant, asset_id: assetId }).first(),
+    });
+    const before = await snapshot();
+    const [provider, manual] = before.installs;
+    expect(before.installs).toMatchObject([
+      { version: '1', install_path: null, architecture: null, inventory_source: 'ninjaone', is_current: true },
+      { version: '2', install_path: null, architecture: null, inventory_source: 'manual', is_current: true },
+    ]);
+    const keep = { ...title, install_id: provider.install_id, version: '1' };
+    const edit = { ...title, install_id: manual.install_id, version: '1' };
+
+    expect(await putSoftware(assetId, reversed ? [edit, keep] : [keep, edit])).toEqual({
+      status: 400, body: { error: 'Another installation already has these identity fields' },
+    });
+    expect(await snapshot()).toEqual(before);
+
+    // The provider takes the manual row's old version while the manual row
+    // moves away from it. Only the final set of identities should be checked.
+    expect(await putSoftware(assetId, [{ ...keep, version: '2' }, { ...edit, version: '3' }]))
+      .toMatchObject({ status: 200, body: { data: { installed: 0, uninstalled: 0, total_current: 2 } } });
+    expect(await putSoftware(assetId, [keep, { ...edit, version: '3' }]))
+      .toMatchObject({ status: 200, body: { data: { installed: 0, uninstalled: 0, total_current: 2 } } });
+    expect(await installs().orderBy('version')).toMatchObject([
+      { install_id: provider.install_id, inventory_source: 'ninjaone', version: '1', is_current: true },
+      { install_id: manual.install_id, inventory_source: 'manual', version: '3', is_current: true },
+    ]);
+  });
+
+  it('adds three independent installations and edits and removes only the selected sibling', async () => {
+    const entry = { intent: 'add' as const, name: 'Compiler', publisher: 'Example Org' };
+    const byVersion = () => installs().orderBy('version');
+    const summary = () => getClientSoftwareSummary({ clientId });
+    const first = await upsertAssetSoftwareEntry(assetId, { ...entry, version: '1', install_date: '2026-10-01' });
+    expect(first).toMatchObject({ installed: true });
+    const [one] = await byVersion();
+    const { software_id } = one;
+    expect(await upsertAssetSoftwareEntry(assetId, { ...entry, version: '2', install_date: '2026-10-02' }))
+      .toEqual({ software_id, installed: true });
+    const [keptOne, two] = await byVersion();
+    expect(keptOne).toEqual(one);
+    expect(await upsertAssetSoftwareEntry(assetId, { ...entry, version: '3' }))
+      .toEqual({ software_id, installed: true });
+    const rows = await byVersion();
+    expect(rows).toHaveLength(3);
+    expect(rows.slice(0, 2)).toEqual([one, two]);
+    expect(new Set(rows.map(row => row.install_id)).size).toBe(3);
+    expect(rows.every(row => row.software_id === software_id && row.is_current)).toBe(true);
+    expect(await trx('software_catalog').where({ tenant })).toHaveLength(1);
+    expect(await summary()).toMatchObject({ rows: [{ asset_count: 1, install_count: 3, versions: ['1', '2', '3'] }] });
+
+    const { install_id } = two;
+    expect(await upsertAssetSoftwareEntry(assetId, { software_id, install_id, version: '2.1' }))
+      .toEqual({ software_id, installed: false });
+    expect(await markAssetSoftwareUninstalled(assetId, software_id, install_id)).toEqual({ uninstalled: true });
+    const [afterOne, afterTwo, afterThree] = await byVersion();
+    expect([afterOne, afterThree]).toEqual([one, rows[2]]);
+    expect(afterTwo).toMatchObject({
+      install_id, version: '2.1', is_current: false, uninstalled_at: expect.any(Date),
+      first_seen_at: two.first_seen_at, install_date: two.install_date,
+    });
+    expect(await summary()).toMatchObject({
+      rows: [{ asset_count: 1, install_count: 2, versions: ['1', '3'], assets: [{ asset_id: assetId }] }],
+    });
+
+    expect(await upsertAssetSoftwareEntry(assetId, { ...entry, version: '3', install_date: '2026-10-03' }))
+      .toEqual({ software_id, installed: false });
+    expect(await byVersion()).toEqual([afterOne, afterTwo, afterThree]);
+    expect(await upsertAssetSoftwareEntry(assetId, { ...entry, version: '2.1' }))
+      .toEqual({ software_id, installed: true });
+    const reactivated = await byVersion();
+    expect(reactivated).toHaveLength(3);
+    expect(reactivated[1]).toMatchObject({
+      install_id, first_seen_at: two.first_seen_at, install_date: two.install_date, is_current: true,
+    });
+  });
+
+  it.each([false, true])('reactivates the null-path sibling with reversed PUT order %s', async reversed => {
+    const name = 'Example';
+    const withPath = { name, version: '1', install_path: '/opt/a' };
+    const withoutPath = { name, version: '1', install_path: null };
+    const firstSeen = new Date('2026-11-01T08:00:00Z');
+    const removedAt = new Date('2026-11-02T08:00:00Z');
+    const restoredAt = new Date('2026-11-03T08:00:00Z');
+    expect(await replaceAssetSoftware(assetId, [withPath, withoutPath], firstSeen))
+      .toEqual({ installed: 2, uninstalled: 0, total_current: 2 });
+    const before = new Map((await installs()).map(row => [row.install_path, row.install_id]));
+
+    expect(await replaceAssetSoftware(assetId, [withPath], removedAt))
+      .toEqual({ installed: 0, uninstalled: 1, total_current: 1 });
+    expect((await installs()).find(row => row.install_path === null)).toMatchObject({
+      install_id: before.get(null), is_current: false, uninstalled_at: removedAt,
+    });
+
+    const restored = reversed ? [withoutPath, withPath] : [withPath, withoutPath];
+    expect(await replaceAssetSoftware(assetId, restored, restoredAt))
+      .toEqual({ installed: 1, uninstalled: 0, total_current: 2 });
+    const rows = await installs();
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        install_id: before.get(row.install_path), first_seen_at: firstSeen,
+        is_current: true, uninstalled_at: null,
+        last_installed_at: row.install_path === null ? restoredAt : firstSeen,
+      });
+    }
+  });
+
+  it('rejects an Add intent combined with a target', async () => {
+    const target = { software_id: randomUUID(), install_id: randomUUID() };
+    const entry = { ...target, intent: 'add' as const, name: 'Compiler' };
+    // @ts-expect-error Exercise validation for a malformed request at runtime.
+    expect(await upsertAssetSoftwareEntry(assetId, entry))
+      .toMatchObject({ actionError: expect.stringContaining('Add requires a title') });
+    expect(await installs()).toHaveLength(0);
+  });
+
+  it('keeps manual validation for titles unsupported by the manual normalizer', async () => {
+    expect(await replaceAssetSoftware(assetId, [{ name: 'ソフトウェア' }]))
+      .toMatchObject({ actionError: expect.any(String) });
+    expect(await installs()).toEqual([]);
+  });
+
   it('shows the written list through the read action', async () => {
     await replaceAssetSoftware(assetId, [
       { name: 'Google Chrome', publisher: 'Google LLC', version: '125.0' },
@@ -364,6 +979,7 @@ describe('asset software writes against the database', () => {
     const unreadable = await Promise.all([
       replaceAssetSoftware(assetId, [{ name: 'Slack' }]),
       upsertAssetSoftwareEntry(assetId, { name: 'Slack' }),
+      upsertAssetSoftwareEntry(assetId, { intent: 'add', name: 'Slack' }),
       markAssetSoftwareUninstalled(assetId, randomUUID()),
     ]);
     const missing = await replaceAssetSoftware(randomUUID(), [{ name: 'Slack' }]);
@@ -378,6 +994,7 @@ describe('asset software writes against the database', () => {
     const denied = await Promise.all([
       replaceAssetSoftware(assetId, [{ name: 'Slack' }]),
       upsertAssetSoftwareEntry(assetId, { name: 'Slack' }),
+      upsertAssetSoftwareEntry(assetId, { intent: 'add', name: 'Slack' }),
       markAssetSoftwareUninstalled(assetId, randomUUID()),
     ]);
     expect(denied.every((result: any) => /Cannot update assets/.test(result.permissionError ?? ''))).toBe(true);
@@ -389,6 +1006,7 @@ describe('asset software writes against the database', () => {
     const denied = await Promise.all([
       replaceAssetSoftware(assetId, [{ name: 'Slack' }]),
       upsertAssetSoftwareEntry(assetId, { name: 'Slack' }),
+      upsertAssetSoftwareEntry(assetId, { intent: 'add', name: 'Slack' }),
       markAssetSoftwareUninstalled(assetId, randomUUID()),
     ]);
     expect(denied.every((result: any) => /Cannot update assets/.test(result.permissionError ?? ''))).toBe(true);
@@ -476,4 +1094,32 @@ describe('concurrent asset software replacements', () => {
     expect(rows.every((row) => row.is_current)).toBe(true);
     expect(await db('software_catalog').where({ tenant })).toHaveLength(2);
   });
+  it('rejects an older snapshot that waited for the newer asset write to commit', async () => {
+    const olderAt = new Date('2026-11-01T08:00:00Z');
+    const newerAt = new Date('2026-11-02T08:00:00Z');
+    const newerWrite = await db.transaction();
+    await newerWrite('assets').where({ tenant, asset_id: assetId }).forUpdate().first();
+    const older = replaceAssetSoftware(assetId, [{ name: 'Older snapshot' }], olderAt);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    try {
+      holder.knex = newerWrite;
+      expect(await replaceAssetSoftware(assetId, [{ name: 'Newer snapshot' }], newerAt))
+        .toEqual({ installed: 1, uninstalled: 0, total_current: 1 });
+      await newerWrite.commit();
+    } finally {
+      holder.knex = db;
+      if (!newerWrite.isCompleted()) await newerWrite.rollback();
+    }
+    expect(await older).toEqual({ installed: 0, uninstalled: 0, total_current: 1 });
+    const catalogRows = await db('software_catalog').where({ tenant });
+    expect(catalogRows.map(row => row.name)).toEqual(['Newer snapshot']);
+  });
+
+  it.each([null, 'Example Publisher'])('resolves concurrent catalog misses for publisher %s', async publisher => {
+    const otherAsset = await seedAsset(db, tenant, clientId);
+    await Promise.all([assetId, otherAsset].map(id => replaceAssetSoftware(id, [{ name: 'Catalog Race', publisher }])));
+    expect(await db('software_catalog').where({ tenant })).toHaveLength(1);
+    expect(await db('asset_software').where({ tenant, is_current: true })).toHaveLength(2);
+  });
+
 });

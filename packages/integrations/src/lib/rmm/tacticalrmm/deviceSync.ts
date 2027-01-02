@@ -295,15 +295,17 @@ const BYTE_UNIT_TO_GB: Record<string, number> = {
 
 /** Tactical's agent formats disk sizes with ByteCountSI ("476.9 GB"); older payloads carry raw bytes. */
 export function parseTacticalSizeToGb(value: unknown): number | null {
-  if (typeof value === 'number') {
-    return Number.isFinite(value) ? Math.round((value / 1e9) * 10) / 10 : null;
-  }
-  const m = String(value ?? '').trim().match(/^([\d.]+)\s*([a-zA-Z]+)$/);
-  if (!m) return null;
-  const n = Number(m[1]);
-  const factor = BYTE_UNIT_TO_GB[m[2].toLowerCase()];
-  if (!Number.isFinite(n) || factor === undefined) return null;
-  return Math.round(n * factor * 10) / 10;
+  const bytes = parseTacticalSizeToBytes(value);
+  return bytes === null ? null : Math.round((bytes / 1e9) * 10) / 10;
+}
+
+export function parseTacticalSizeToBytes(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  const match = String(value ?? '').trim().match(/^([\d.]+)\s*([a-zA-Z]+)$/);
+  if (!match) return null;
+  const amount = Number(match[1]);
+  const factor = BYTE_UNIT_TO_GB[match[2].toLowerCase()];
+  return Number.isFinite(amount) && factor !== undefined ? amount * (factor * 1e9) : null;
 }
 
 export interface TacticalHardware {

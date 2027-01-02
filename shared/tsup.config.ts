@@ -123,6 +123,7 @@ export default defineConfig({
     'rmm/signedInUserMappings': 'rmm/signedInUserMappings.ts',
     'rmm/autoAssignFromSignedInUser': 'rmm/autoAssignFromSignedInUser.ts',
     'rmm/mappingBillingProfile': 'rmm/mappingBillingProfile.ts',
+    'rmm/softwareInventory': 'rmm/softwareInventory.ts',
     'rmm/strongKeyAssetMatcher': 'rmm/strongKeyAssetMatcher.ts',
     'models/assetAssignmentModel': 'models/assetAssignmentModel.ts',
     'models/assetCheckoutModel': 'models/assetCheckoutModel.ts',

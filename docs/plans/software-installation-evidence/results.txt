@@ -1,0 +1,312 @@
+{
+  "provider": "ninjaone",
+  "eligible": 9,
+  "empty": 1,
+  "incomplete": 1,
+  "failed": 1,
+  "affected": 5,
+  "fixtureIncidence": "55.6%",
+  "rawRows": 16,
+  "missing": {
+    "version": 3,
+    "path": 10,
+    "architecture": 14,
+    "vendorId": 16
+  },
+  "unknownPublisher": 0,
+  "blankPublisher": 1,
+  "inferredOnlyArchitecture": 1,
+  "adjacentChecked": 4,
+  "unchangedDuringUpgrade": 1,
+  "reorderedChecked": 9,
+  "duplicateGroups": 7,
+  "separates": {
+    "version": 3,
+    "path": 1,
+    "architecture": 1,
+    "vendorId": 0,
+    "version+path": 4,
+    "version+architecture": 4,
+    "path+architecture": 2,
+    "version+path+architecture": 5,
+    "version+path+architecture+vendorId": 5
+  },
+  "groups": [
+    {
+      "device": "windows-server",
+      "catalog": "[\"example runtime\",\"Example Org\"]",
+      "rawNames": [
+        "Example Runtime"
+      ],
+      "size": 2,
+      "exactRepeats": 0,
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 2,
+        "path": 0,
+        "architecture": 0,
+        "vendorId": 0
+      }
+    },
+    {
+      "device": "windows-desktop",
+      "catalog": "[\"example runtime\",\"Example Org\"]",
+      "rawNames": [
+        "Example Runtime"
+      ],
+      "size": 2,
+      "exactRepeats": 0,
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 2,
+        "path": 2,
+        "architecture": 0,
+        "vendorId": 0
+      }
+    },
+    {
+      "device": "linux-server",
+      "catalog": "[\"example runtime\",\"Example Org\"]",
+      "rawNames": [
+        "Example Runtime"
+      ],
+      "size": 2,
+      "exactRepeats": 0,
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 2,
+        "path": 2,
+        "architecture": 2,
+        "vendorId": 0
+      }
+    },
+    {
+      "device": "windows-laptop",
+      "catalog": "[\"example runtime\",\"Example Org\"]",
+      "rawNames": [
+        "Example Runtime"
+      ],
+      "size": 3,
+      "exactRepeats": 1,
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 3,
+        "path": 0,
+        "architecture": 0,
+        "vendorId": 0
+      }
+    },
+    {
+      "device": "linux-desktop",
+      "catalog": "[\"example runtime\",\"Example Org\"]",
+      "rawNames": [
+        "Example Runtime"
+      ],
+      "size": 2,
+      "exactRepeats": 0,
+      "classification": "metadata-conflict",
+      "distinct": 1,
+      "observationsWithField": {
+        "version": 0,
+        "path": 0,
+        "architecture": 0,
+        "vendorId": 0
+      }
+    },
+    {
+      "device": "windows-vm",
+      "catalog": "[\"example tool\",\"Example Org\"]",
+      "rawNames": [
+        " Example Tool ",
+        "example tool"
+      ],
+      "size": 2,
+      "exactRepeats": 0,
+      "classification": "normalization-collision",
+      "distinct": 1,
+      "observationsWithField": {
+        "version": 2,
+        "path": 0,
+        "architecture": 0,
+        "vendorId": 0
+      }
+    },
+    {
+      "device": "mac-desktop",
+      "catalog": "[\"example runtime\",\"Example Org\"]",
+      "rawNames": [
+        "Example Runtime"
+      ],
+      "size": 2,
+      "exactRepeats": 0,
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 2,
+        "path": 2,
+        "architecture": 0,
+        "vendorId": 0
+      }
+    }
+  ]
+}
+{
+  "provider": "tactical",
+  "eligible": 9,
+  "empty": 1,
+  "incomplete": 1,
+  "failed": 1,
+  "affected": 5,
+  "fixtureIncidence": "55.6%",
+  "rawRows": 16,
+  "missing": {
+    "version": 3,
+    "path": 10,
+    "architecture": 14,
+    "vendorId": 16
+  },
+  "unknownPublisher": 0,
+  "blankPublisher": 1,
+  "inferredOnlyArchitecture": 1,
+  "adjacentChecked": 4,
+  "unchangedDuringUpgrade": 1,
+  "reorderedChecked": 9,
+  "duplicateGroups": 7,
+  "separates": {
+    "version": 3,
+    "path": 1,
+    "architecture": 1,
+    "vendorId": 0,
+    "version+path": 4,
+    "version+architecture": 4,
+    "path+architecture": 2,
+    "version+path+architecture": 5,
+    "version+path+architecture+vendorId": 5
+  },
+  "groups": [
+    {
+      "device": "windows-server",
+      "catalog": "[\"example runtime\",\"Example Org\"]",
+      "rawNames": [
+        "Example Runtime"
+      ],
+      "size": 2,
+      "exactRepeats": 0,
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 2,
+        "path": 0,
+        "architecture": 0,
+        "vendorId": 0
+      }
+    },
+    {
+      "device": "windows-desktop",
+      "catalog": "[\"example runtime\",\"Example Org\"]",
+      "rawNames": [
+        "Example Runtime"
+      ],
+      "size": 2,
+      "exactRepeats": 0,
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 2,
+        "path": 2,
+        "architecture": 0,
+        "vendorId": 0
+      }
+    },
+    {
+      "device": "linux-server",
+      "catalog": "[\"example runtime\",\"Example Org\"]",
+      "rawNames": [
+        "Example Runtime"
+      ],
+      "size": 2,
+      "exactRepeats": 0,
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 2,
+        "path": 2,
+        "architecture": 2,
+        "vendorId": 0
+      }
+    },
+    {
+      "device": "windows-laptop",
+      "catalog": "[\"example runtime\",\"Example Org\"]",
+      "rawNames": [
+        "Example Runtime"
+      ],
+      "size": 3,
+      "exactRepeats": 1,
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 3,
+        "path": 0,
+        "architecture": 0,
+        "vendorId": 0
+      }
+    },
+    {
+      "device": "linux-desktop",
+      "catalog": "[\"example runtime\",\"Example Org\"]",
+      "rawNames": [
+        "Example Runtime"
+      ],
+      "size": 2,
+      "exactRepeats": 0,
+      "classification": "metadata-conflict",
+      "distinct": 1,
+      "observationsWithField": {
+        "version": 0,
+        "path": 0,
+        "architecture": 0,
+        "vendorId": 0
+      }
+    },
+    {
+      "device": "windows-vm",
+      "catalog": "[\"example tool\",\"Example Org\"]",
+      "rawNames": [
+        " Example Tool ",
+        "Example  Tool™"
+      ],
+      "size": 2,
+      "exactRepeats": 0,
+      "classification": "normalization-collision",
+      "distinct": 1,
+      "observationsWithField": {
+        "version": 2,
+        "path": 0,
+        "architecture": 0,
+        "vendorId": 0
+      }
+    },
+    {
+      "device": "mac-desktop",
+      "catalog": "[\"example runtime\",\"Example Org\"]",
+      "rawNames": [
+        "Example Runtime"
+      ],
+      "size": 2,
+      "exactRepeats": 0,
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 2,
+        "path": 2,
+        "architecture": 0,
+        "vendorId": 0
+      }
+    }
+  ]
+}

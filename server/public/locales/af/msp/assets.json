@@ -1816,6 +1816,7 @@
       "message": "{{name}} sal op hierdie toestel as gedeïnstalleer gemerk word. Die installasiegeskiedenis word behou."
     },
     "success": {
+      "alreadyInstalled": "Hierdie installasie is reeds gelys",
       "added": "Sagteware bygevoeg",
       "updated": "Sagteware bygewerk",
       "removed": "Sagteware as gedeïnstalleer gemerk"
@@ -2124,6 +2125,7 @@
       "vendorUnavailable": "Die gekose verskaffer is nie beskikbaar nie.",
       "workspaceMember": "Hierdie bate behoort aan ’n gedeelde werkruimte en kan dus nie aan een persoon toegewys word nie.",
       "billingProfileUnavailable": "Die gekose faktureringsprofiel is nie vir hierdie kliënt beskikbaar nie.",
+      "softwareChangesPaused": "Sagtewareveranderinge is onderbreek totdat ’n administrateur die opgradering voltooi.",
       "ticketUpdateDenied": "U het nie toestemming om hierdie ondersteuningskaartjie by te werk nie.",
       "projectUpdateDenied": "U het nie toestemming om hierdie projek by te werk nie.",
       "removeLinkDenied": "U het nie toestemming om hierdie bateskakel te verwyder nie."

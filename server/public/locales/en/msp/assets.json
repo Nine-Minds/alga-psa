@@ -1816,6 +1816,7 @@
       "message": "{{name}} will be marked uninstalled on this device. Its install history is kept."
     },
     "success": {
+      "alreadyInstalled": "This installation is already listed",
       "added": "Software added",
       "updated": "Software updated",
       "removed": "Software marked uninstalled"
@@ -2124,6 +2125,7 @@
       "billingProfileUnavailable": "Selected billing profile is not available for this client.",
       "mspDefaultCompanyMissing": "Cannot save an MSP-owned asset because this tenant has no default company configured",
       "mspClientMismatch": "MSP-owned assets must belong to your own company client record",
+      "softwareChangesPaused": "Software changes are paused until an administrator finishes the upgrade.",
       "ticketUpdateDenied": "You don't have permission to update this ticket.",
       "projectUpdateDenied": "You don't have permission to update this project.",
       "removeLinkDenied": "You don't have permission to remove this asset link."

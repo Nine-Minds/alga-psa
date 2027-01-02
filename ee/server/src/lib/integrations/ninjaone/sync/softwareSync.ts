@@ -13,6 +13,7 @@ import axios from 'axios';
 import { Knex } from 'knex';
 import { createTenantKnex } from '@/lib/db';
 import { tenantDb } from '@alga-psa/db';
+import { syncAssetSoftwareList, withoutNamelessSoftware } from '@alga-psa/shared/rmm/softwareInventory';
 import { createNinjaOneClient } from '../ninjaOneClient';
 import {
   recordSyncError,
@@ -22,7 +23,6 @@ import {
 } from './syncOutcome';
 import type { NinjaOneSoftware } from '../../../../interfaces/ninjaone.interfaces';
 import type {
-  SoftwareCatalogEntry,
   SoftwareCategory,
   SoftwareType,
 } from '@/interfaces/software.interfaces';
@@ -88,6 +88,7 @@ export interface SoftwareItem {
   installDate?: string;
   size?: number;
   location?: string;
+  architecture?: string;
 }
 
 /**
@@ -135,170 +136,88 @@ function isSecurityRelevant(name: string): boolean {
 /**
  * Transform NinjaOne software data to our format
  */
-function transformSoftware(ninjaSoftware: NinjaOneSoftware[]): SoftwareItem[] {
-  return ninjaSoftware
-    .filter(sw => sw.name) // Filter out items without names
-    .map(sw => ({
-      name: sw.name || 'Unknown',
+function transformSoftware(ninjaSoftware: NinjaOneSoftware[], assetId: string): SoftwareItem[] {
+  if (!Array.isArray(ninjaSoftware)) throw new Error('Incomplete NinjaOne software inventory');
+  const { named, nameless, incomplete } = withoutNamelessSoftware(ninjaSoftware, sw => sw?.name);
+  if (incomplete) throw new Error('Incomplete NinjaOne software inventory');
+  if (nameless) {
+    logger.warn('[SoftwareSync] Skipped software entries without a name', { assetId, count: nameless });
+  }
+  return named.map(sw => ({
+    name: sw.name!,
+    version: sw.version,
+    publisher: sw.publisher,
+    installDate: sw.installDate,
+    size: sw.size,
+    location: sw.location,
+    architecture: typeof sw.architecture === 'string' ? sw.architecture : undefined,
+  })).sort((a, b) => a.name.localeCompare(b.name) || JSON.stringify(a).localeCompare(JSON.stringify(b)));
+}
+
+const ninjaCatalogOptions = {
+  normalizeName,
+  catalogAttributes: (name: string) => ({
+    category: inferSoftwareCategory(name),
+    software_type: inferSoftwareType(name),
+    is_security_relevant: isSecurityRelevant(name),
+  }),
+};
+
+async function persistDeviceSoftware(
+  knex: Knex,
+  tenant: string,
+  asset: { asset_id: string; asset_type: string },
+  software: SoftwareItem[],
+  observedAt: Date,
+  history?: { performedBy?: string },
+) {
+  return knex.transaction(async trx => {
+    const stats = await syncAssetSoftwareList(trx, tenant, asset.asset_id, software.map(sw => ({
+      name: sw.name,
       version: sw.version,
       publisher: sw.publisher,
-      installDate: sw.installDate,
-      size: sw.size,
-      location: sw.location,
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name)); // Sort alphabetically
-}
+      installPath: sw.location,
+      architecture: sw.architecture,
+      install_date: sw.installDate ? new Date(sw.installDate).toISOString().slice(0, 10) : undefined,
+      size_bytes: sw.size,
+    })), observedAt, { source: 'ninjaone', ...ninjaCatalogOptions });
+    if (!stats.applied) return stats;
 
-/**
- * Find or create a software catalog entry
- * Uses normalized name + publisher for deduplication
- * (exported for its unit test)
- */
-export async function findOrCreateSoftwareCatalogEntry(
-  knex: Knex,
-  tenant: string,
-  software: { name: string; publisher?: string }
-): Promise<string> {
-  const normalizedName = normalizeName(software.name);
-  const publisher = software.publisher?.trim() || null;
-  const db = tenantDb(knex, tenant);
+    const db = tenantDb(trx, tenant);
+    const extensionTable = asset.asset_type === 'workstation' ? 'workstation_assets' : 'server_assets';
+    const current = await db.table('v_asset_software_details')
+      .where({ asset_id: asset.asset_id, is_current: true })
+      .select('software_name as name', 'publisher', 'version', 'install_path as location', 'architecture',
+        trx.raw('install_date::text AS "installDate"'), trx.raw('size_bytes::float8 AS size'))
+      .orderBy(['software_name', 'software_id', 'install_id']);
+    await db.table(extensionTable).where({ asset_id: asset.asset_id })
+      .update({ installed_software: JSON.stringify(current) });
+    await db.table('assets').where({ asset_id: asset.asset_id })
+      .update({ last_rmm_sync_at: observedAt.toISOString() });
 
-  // Try to find existing entry
-  const existing = await db.table('software_catalog')
-    .where({
-      normalized_name: normalizedName,
-      publisher,
-    })
-    .first();
-
-  if (existing) {
-    return existing.software_id;
-  }
-
-  // Create new entry. A batch syncs ~25 devices concurrently, so several devices
-  // reporting the same new title race here: ON CONFLICT DO NOTHING lets the
-  // losers fall through to re-read the winner's row instead of failing the
-  // whole device on idx_software_catalog_unique_name_publisher.
-  const [entry] = await db.table('software_catalog')
-    .insert({
-      tenant,
-      name: software.name.trim(),
-      normalized_name: normalizedName,
-      publisher,
-      category: inferSoftwareCategory(software.name),
-      software_type: inferSoftwareType(software.name),
-      is_managed: false,
-      is_security_relevant: isSecurityRelevant(software.name),
-    })
-    .onConflict(['tenant', 'normalized_name', 'publisher'])
-    .ignore()
-    .returning('software_id');
-
-  if (entry?.software_id) {
-    return entry.software_id;
-  }
-
-  const winner = await db.table('software_catalog')
-    .where({ normalized_name: normalizedName, publisher })
-    .first('software_id');
-  if (!winner) {
-    throw new Error(`Software catalog entry for "${software.name}" was neither inserted nor found`);
-  }
-  return winner.software_id;
-}
-
-/**
- * Sync asset software to normalized tables
- * Handles upsert for existing software and soft-delete for uninstalled software
- */
-async function syncAssetSoftwareToNormalizedTables(
-  knex: Knex,
-  tenant: string,
-  assetId: string,
-  softwareList: SoftwareItem[],
-  syncTimestamp: Date
-): Promise<{ installed: number; uninstalled: number; catalogCreated: number }> {
-  const stats = { installed: 0, uninstalled: 0, catalogCreated: 0 };
-  const db = tenantDb(knex, tenant);
-
-  // Get current software IDs for this asset
-  const currentSoftware = await db.table('asset_software')
-    .where({ asset_id: assetId, is_current: true })
-    .select('software_id');
-  const currentSoftwareIds = new Set(currentSoftware.map(s => s.software_id));
-
-  // Track which software we see in this sync
-  const seenSoftwareIds = new Set<string>();
-
-  // Process each software item from RMM
-  for (const sw of softwareList) {
-    if (!sw.name) continue;
-
-    // Find or create catalog entry
-    const softwareId = await findOrCreateSoftwareCatalogEntry(knex, tenant, {
-      name: sw.name,
-      publisher: sw.publisher,
-    });
-
-    seenSoftwareIds.add(softwareId);
-
-    // Check if already exists for this asset
-    const existing = await db.table('asset_software')
-      .where({ asset_id: assetId, software_id: softwareId })
-      .first();
-
-    if (existing) {
-      // Update last_seen_at and potentially re-install if it was uninstalled
-      const updateData: Record<string, unknown> = {
-        last_seen_at: syncTimestamp,
-        version: sw.version || existing.version,
-        install_path: sw.location || existing.install_path,
-        size_bytes: sw.size || existing.size_bytes,
-      };
-
-      // If it was previously uninstalled, mark as re-installed
-      if (!existing.is_current) {
-        updateData.is_current = true;
-        updateData.uninstalled_at = null;
-        stats.installed++;
-      }
-
-      await db.table('asset_software')
-        .where({ asset_id: assetId, software_id: softwareId })
-        .update(updateData);
-    } else {
-      // New software installation
-      await db.table('asset_software').insert({
+    if (history && (stats.installed || stats.uninstalled)) {
+      await db.table('asset_history').insert({
         tenant,
-        asset_id: assetId,
-        software_id: softwareId,
-        version: sw.version || null,
-        install_date: sw.installDate ? new Date(sw.installDate) : null,
-        install_path: sw.location || null,
-        size_bytes: sw.size || null,
-        first_seen_at: syncTimestamp,
-        last_seen_at: syncTimestamp,
-        is_current: true,
+        asset_id: asset.asset_id,
+        changed_by: history.performedBy ?? null,
+        change_type: 'software_update',
+        changes: JSON.stringify({
+          installed: stats.installed,
+          uninstalled: stats.uninstalled,
+          installed_ids: stats.installedIds,
+          uninstalled_ids: stats.uninstalledIds,
+          source: 'ninjaone_sync',
+        }),
+        changed_at: observedAt.toISOString(),
       });
-      stats.installed++;
-      stats.catalogCreated++;
     }
-  }
-
-  // Mark software that's no longer present as uninstalled (soft delete)
-  for (const softwareId of currentSoftwareIds) {
-    if (!seenSoftwareIds.has(softwareId)) {
-      await db.table('asset_software')
-        .where({ asset_id: assetId, software_id: softwareId, is_current: true })
-        .update({
-          is_current: false,
-          uninstalled_at: syncTimestamp,
-        });
-      stats.uninstalled++;
+    if (stats.conflictingObservations) {
+      logger.warn('[SoftwareSync] Conflicting installation metadata', {
+        assetId: asset.asset_id, count: stats.conflictingObservations,
+      });
     }
-  }
-
-  return stats;
+    return stats;
+  });
 }
 
 /**
@@ -356,8 +275,6 @@ export async function syncSoftwareInventory(
 
     logger.info('[SoftwareSync] Found assets to sync', { count: assets.length });
 
-    const syncTimestamp = new Date();
-
     // Process in batches (smaller batches since software data is larger)
     for (let i = 0; i < assets.length; i += batchSize) {
       const batch = assets.slice(i, i + batchSize);
@@ -372,61 +289,21 @@ export async function syncSoftwareInventory(
               throw new Error(`Invalid device ID: ${asset.rmm_device_id}`);
             }
 
+            const syncTimestamp = new Date();
             // Fetch software from NinjaOne
             const ninjaSoftware = await client.getDeviceSoftware(deviceId) as NinjaOneSoftware[];
-            const software = transformSoftware(ninjaSoftware);
+            const software = transformSoftware(ninjaSoftware, asset.asset_id);
 
             result.totalSoftwareItems += software.length;
 
-            // Sync to normalized tables
-            const stats = await syncAssetSoftwareToNormalizedTables(
-              knex,
-              tenantId,
-              asset.asset_id,
-              software,
-              syncTimestamp
+            const stats = await persistDeviceSoftware(
+              knex, tenantId, asset, software, syncTimestamp,
+              trackChanges ? { performedBy } : undefined,
             );
-
             result.softwareInstalled += stats.installed;
             result.softwareUninstalled += stats.uninstalled;
             result.catalogEntriesCreated += stats.catalogCreated;
-
-            // Also update the JSONB column for backwards compatibility
-            // This can be removed once frontend migrates to normalized tables
-            const extensionTable = asset.asset_type === 'workstation'
-              ? 'workstation_assets'
-              : 'server_assets';
-
-            await db.table(extensionTable)
-              .where({ asset_id: asset.asset_id })
-              .update({
-                installed_software: JSON.stringify(software),
-              });
-
-            // Update the main asset's last sync timestamp
-            await db.table('assets')
-              .where({ asset_id: asset.asset_id })
-              .update({
-                last_rmm_sync_at: syncTimestamp.toISOString(),
-              });
-
-            // Track changes in asset history if enabled
-            if (trackChanges && (stats.installed > 0 || stats.uninstalled > 0)) {
-              await db.table('asset_history').insert({
-                tenant: tenantId,
-                asset_id: asset.asset_id,
-                changed_by: performedBy || 'system',
-                change_type: 'software_update',
-                changes: JSON.stringify({
-                  installed: stats.installed,
-                  uninstalled: stats.uninstalled,
-                  source: 'ninjaone_sync',
-                }),
-                changed_at: syncTimestamp.toISOString(),
-              });
-            }
-
-            result.assetsUpdated++;
+            if (stats.applied) result.assetsUpdated++;
 
             logger.debug('[SoftwareSync] Updated software inventory for asset', {
               assetId: asset.asset_id,
@@ -523,37 +400,10 @@ export async function syncDeviceSoftware(
 
     const client = await createNinjaOneClient(tenantId, undefined, {});
     const deviceId = parseInt(asset.rmm_device_id, 10);
-    const ninjaSoftware = await client.getDeviceSoftware(deviceId) as NinjaOneSoftware[];
-    const software = transformSoftware(ninjaSoftware);
-
     const syncTimestamp = new Date();
-
-    // Sync to normalized tables
-    const stats = await syncAssetSoftwareToNormalizedTables(
-      knex,
-      tenantId,
-      assetId,
-      software,
-      syncTimestamp
-    );
-
-    // Also update the JSONB column for backwards compatibility
-    const extensionTable = asset.asset_type === 'workstation'
-      ? 'workstation_assets'
-      : 'server_assets';
-
-    await db.table(extensionTable)
-      .where({ asset_id: assetId })
-      .update({
-        installed_software: JSON.stringify(software),
-      });
-
-    // Update main asset
-    await db.table('assets')
-      .where({ asset_id: assetId })
-      .update({
-        last_rmm_sync_at: syncTimestamp.toISOString(),
-      });
+    const ninjaSoftware = await client.getDeviceSoftware(deviceId) as NinjaOneSoftware[];
+    const software = transformSoftware(ninjaSoftware, assetId);
+    const stats = await persistDeviceSoftware(knex, tenantId, asset, software, syncTimestamp);
 
     return {
       success: true,
@@ -566,37 +416,6 @@ export async function syncDeviceSoftware(
     logger.error('[SoftwareSync] Failed to sync device software', { assetId, error: extractErrorInfo(error) });
     return { success: false, error: errorMessage };
   }
-}
-
-/**
- * Calculate differences between two software lists
- */
-function calculateSoftwareChanges(
-  previous: SoftwareItem[],
-  current: SoftwareItem[]
-): {
-  added: SoftwareItem[];
-  removed: SoftwareItem[];
-  updated: SoftwareItem[];
-} {
-  const previousNames = new Set(previous.map(s => s.name.toLowerCase()));
-  const currentNames = new Set(current.map(s => s.name.toLowerCase()));
-
-  const added = current.filter(s => !previousNames.has(s.name.toLowerCase()));
-  const removed = previous.filter(s => !currentNames.has(s.name.toLowerCase()));
-
-  // Find version changes
-  const updated: SoftwareItem[] = [];
-  const previousMap = new Map(previous.map(s => [s.name.toLowerCase(), s]));
-
-  current.forEach(sw => {
-    const prev = previousMap.get(sw.name.toLowerCase());
-    if (prev && prev.version !== sw.version) {
-      updated.push(sw);
-    }
-  });
-
-  return { added, removed, updated };
 }
 
 /**
@@ -618,6 +437,7 @@ export async function searchSoftwareAcrossAssets(
   clientName: string;
   software: {
     softwareId: string;
+    installId: string;
     name: string;
     version: string | null;
     publisher: string | null;
@@ -644,13 +464,14 @@ export async function searchSoftwareAcrossAssets(
         'client_id',
         'client_name',
         'software_id',
+        'install_id',
         'software_name',
         'version',
         'publisher',
         'category',
         'install_date'
       )
-      .orderBy('software_name')
+      .orderBy(['software_name', 'software_id', 'asset_id', 'install_id'])
       .limit(limit);
 
     if (companyId) {
@@ -670,6 +491,7 @@ export async function searchSoftwareAcrossAssets(
       clientName: row.client_name,
       software: {
         softwareId: row.software_id,
+        installId: row.install_id,
         name: row.software_name,
         version: row.version,
         publisher: row.publisher,

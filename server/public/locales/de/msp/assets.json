@@ -1816,6 +1816,7 @@
       "message": "{{name}} wird auf diesem Gerät als deinstalliert markiert. Der Installationsverlauf bleibt erhalten."
     },
     "success": {
+      "alreadyInstalled": "Diese Installation ist bereits aufgeführt",
       "added": "Software hinzugefügt",
       "updated": "Software aktualisiert",
       "removed": "Software als deinstalliert markiert"
@@ -2124,6 +2125,7 @@
       "billingProfileUnavailable": "Das ausgewählte Abrechnungsprofil ist für diesen Kunden nicht verfügbar.",
       "mspDefaultCompanyMissing": "Ein MSP-eigenes Asset kann nicht gespeichert werden, da für diesen Mandanten kein Standardunternehmen konfiguriert ist.",
       "mspClientMismatch": "MSP-eigene Assets müssen dem eigenen Kundenkonto Ihres Unternehmens zugeordnet sein.",
+      "softwareChangesPaused": "Softwareänderungen sind angehalten, bis ein Administrator das Upgrade abschließt.",
       "ticketUpdateDenied": "Sie sind nicht berechtigt, dieses Ticket zu bearbeiten.",
       "projectUpdateDenied": "Sie sind nicht berechtigt, dieses Projekt zu bearbeiten.",
       "removeLinkDenied": "Sie sind nicht berechtigt, diese Asset-Verknüpfung zu entfernen."

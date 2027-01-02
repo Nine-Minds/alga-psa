@@ -87,6 +87,8 @@ function parseBooleanParam(value: string | null, name: string, defaultValue: boo
 
 /** The asset-missing error, whatever language the boundary rewrote its sentence into. */
 const ASSET_NOT_FOUND_KEY = 'msp/assets:errors.asset.notFoundRefresh';
+/** Writes wait for the operator to finish the software inventory upgrade. */
+const SOFTWARE_CHANGES_PAUSED_KEY = 'msp/assets:errors.asset.softwareChangesPaused';
 
 function assetActionErrorResponse(value: unknown): NextResponse | null {
   const expectedError = assetActionErrorFrom(value);
@@ -102,7 +104,9 @@ function assetActionErrorResponse(value: unknown): NextResponse | null {
     ? 403
     : notFound
       ? 404
-      : 400;
+      : getActionErrorMessageKey(value) === SOFTWARE_CHANGES_PAUSED_KEY
+        ? 503
+        : 400;
 
   return NextResponse.json({ error: message }, { status });
 }
@@ -128,7 +132,7 @@ function summarizeVisibleSoftware(
   const typeReadable = currentReadable && (!hasVisibleRows || readable('software_type'));
   const securityReadable = currentReadable && (!hasVisibleRows || readable('is_security_relevant'));
   const managedReadable = currentReadable && (!hasVisibleRows || readable('is_managed'));
-  const firstSeenReadable = currentReadable && (!hasVisibleRows || readable('first_seen_at'));
+  const lastInstalledReadable = currentReadable && (!hasVisibleRows || (readable('last_installed_at') && readable('first_seen_at')));
   const byType: Record<SoftwareType, number> = {
     application: 0,
     driver: 0,
@@ -142,10 +146,10 @@ function summarizeVisibleSoftware(
   }
 
   const recentSince = Date.now() - 30 * 24 * 60 * 60 * 1000;
-  const recentlyInstalled = firstSeenReadable
+  const recentlyInstalled = lastInstalledReadable
     ? currentRows.filter((row) => {
-      const firstSeen = new Date(row.first_seen_at).getTime();
-      return Number.isFinite(firstSeen) && firstSeen >= recentSince;
+      const lastInstalled = new Date(row.last_installed_at ?? row.first_seen_at).getTime();
+      return Number.isFinite(lastInstalled) && lastInstalled >= recentSince;
     }).length
     : null;
 
@@ -239,7 +243,9 @@ export async function GET(
     visibleRows = visibleRows.sort((left, right) => {
       const leftName = fieldReadable('name') && typeof left.name === 'string' ? left.name.toLocaleLowerCase() : left.software_id;
       const rightName = fieldReadable('name') && typeof right.name === 'string' ? right.name.toLocaleLowerCase() : right.software_id;
-      return leftName.localeCompare(rightName);
+      return (leftName ?? '').localeCompare(rightName ?? '')
+        || (left.software_id ?? '').localeCompare(right.software_id ?? '')
+        || (left.install_id ?? '').localeCompare(right.install_id ?? '');
     });
 
     const total = visibleRows.length;
@@ -271,16 +277,7 @@ export async function GET(
   }
 }
 
-/**
- * Full replacement of an asset's software list. Titles absent from the body are
- * marked uninstalled (their history is kept), an empty array uninstalls
- * everything, and two items that resolve to the same catalog identity (same
- * normalized name + publisher) collapse with the LAST one winning.
- *
- * On an asset linked to an RMM (rmm_provider set) the provider's next sync runs
- * this same replacement from the device's own list, so manual changes may be
- * overwritten at that point.
- */
+/** Full replacement of the current installations. An empty snapshot uninstalls all software. */
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }

@@ -1,0 +1,564 @@
+[
+  {
+    "provider": "ninjaone",
+    "device": "windows-server",
+    "status": "complete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org "
+      },
+      {
+        "name": "Example Runtime",
+        "version": "2.0",
+        "publisher": " Example Org "
+      }
+    ]
+  },
+  {
+    "provider": "ninjaone",
+    "device": "windows-server",
+    "status": "complete",
+    "sequence": 2,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "2.0",
+        "publisher": " Example Org ",
+        "size": 4096
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org "
+      }
+    ]
+  },
+  {
+    "provider": "ninjaone",
+    "device": "windows-desktop",
+    "status": "complete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "location": "C:\\Program Files\\Example"
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "location": "C:\\Program Files (x86)\\Example"
+      }
+    ]
+  },
+  {
+    "provider": "ninjaone",
+    "device": "windows-desktop",
+    "status": "complete",
+    "sequence": 2,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "location": "C:\\Program Files (x86)\\Example",
+        "size": 4096
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "location": "C:\\Program Files\\Example"
+      }
+    ]
+  },
+  {
+    "provider": "ninjaone",
+    "device": "linux-server",
+    "status": "complete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "location": "/opt/example",
+        "architecture": "arm64"
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "location": "/opt/example",
+        "architecture": "amd64"
+      }
+    ]
+  },
+  {
+    "provider": "ninjaone",
+    "device": "linux-server",
+    "status": "complete",
+    "sequence": 2,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "location": "/opt/example",
+        "architecture": "amd64",
+        "size": 4096
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "location": "/opt/example",
+        "architecture": "arm64"
+      }
+    ]
+  },
+  {
+    "provider": "ninjaone",
+    "device": "windows-laptop",
+    "status": "complete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org "
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org "
+      },
+      {
+        "name": "Example Runtime",
+        "version": "2.0",
+        "publisher": " Example Org "
+      }
+    ]
+  },
+  {
+    "provider": "ninjaone",
+    "device": "linux-desktop",
+    "status": "complete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "publisher": " Example Org "
+      },
+      {
+        "name": "Example Runtime",
+        "publisher": " Example Org ",
+        "installDate": "2026-12-20"
+      }
+    ]
+  },
+  {
+    "provider": "ninjaone",
+    "device": "windows-vm",
+    "status": "complete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": " Example Tool ",
+        "version": "1.0",
+        "publisher": " Example Org "
+      },
+      {
+        "name": "example tool",
+        "version": "1.0",
+        "publisher": " Example Org "
+      }
+    ]
+  },
+  {
+    "provider": "ninjaone",
+    "device": "empty",
+    "status": "complete",
+    "sequence": 1,
+    "items": []
+  },
+  {
+    "provider": "ninjaone",
+    "device": "singleton",
+    "status": "complete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": "Standalone",
+        "publisher": ""
+      }
+    ]
+  },
+  {
+    "provider": "ninjaone",
+    "device": "mac-desktop",
+    "status": "complete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "location": "/Applications/Example"
+      },
+      {
+        "name": "Example Runtime",
+        "version": "2.0",
+        "publisher": " Example Org ",
+        "location": "/Applications/Example"
+      }
+    ]
+  },
+  {
+    "provider": "ninjaone",
+    "device": "mac-desktop",
+    "status": "complete",
+    "sequence": 2,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "2.0",
+        "publisher": " Example Org ",
+        "location": "/Applications/Example",
+        "size": 4096
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "location": "/Applications/Example"
+      }
+    ]
+  },
+  {
+    "provider": "ninjaone",
+    "device": "partial",
+    "status": "incomplete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org "
+      }
+    ]
+  },
+  {
+    "provider": "ninjaone",
+    "device": "failed",
+    "status": "failed",
+    "sequence": 1
+  },
+  {
+    "provider": "tactical",
+    "device": "windows-server",
+    "status": "complete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org "
+      },
+      {
+        "name": "Example Runtime",
+        "version": "2.0",
+        "publisher": " Example Org "
+      }
+    ]
+  },
+  {
+    "provider": "tactical",
+    "device": "windows-server",
+    "status": "complete",
+    "sequence": 2,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "2.0",
+        "publisher": " Example Org ",
+        "size_bytes": 4096
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org "
+      }
+    ]
+  },
+  {
+    "provider": "tactical",
+    "device": "windows-desktop",
+    "status": "complete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "install_path": "C:\\Program Files\\Example"
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "install_path": "C:\\Program Files (x86)\\Example"
+      }
+    ]
+  },
+  {
+    "provider": "tactical",
+    "device": "windows-desktop",
+    "status": "complete",
+    "sequence": 2,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "install_path": "C:\\Program Files (x86)\\Example",
+        "size_bytes": 4096
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "install_path": "C:\\Program Files\\Example"
+      }
+    ]
+  },
+  {
+    "provider": "tactical",
+    "device": "linux-server",
+    "status": "complete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "install_path": "/opt/example",
+        "architecture": "arm64"
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "install_path": "/opt/example",
+        "architecture": "amd64"
+      }
+    ]
+  },
+  {
+    "provider": "tactical",
+    "device": "linux-server",
+    "status": "complete",
+    "sequence": 2,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "install_path": "/opt/example",
+        "architecture": "amd64",
+        "size_bytes": 4096
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "install_path": "/opt/example",
+        "architecture": "arm64"
+      }
+    ]
+  },
+  {
+    "provider": "tactical",
+    "device": "windows-laptop",
+    "status": "complete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org "
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org "
+      },
+      {
+        "name": "Example Runtime",
+        "version": "2.0",
+        "publisher": " Example Org "
+      }
+    ]
+  },
+  {
+    "provider": "tactical",
+    "device": "linux-desktop",
+    "status": "complete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "publisher": " Example Org "
+      },
+      {
+        "name": "Example Runtime",
+        "publisher": " Example Org ",
+        "installDate": "2026-12-20"
+      }
+    ]
+  },
+  {
+    "provider": "tactical",
+    "device": "windows-vm",
+    "status": "complete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": " Example Tool ",
+        "version": "1.0",
+        "publisher": " Example Org "
+      },
+      {
+        "name": "Example  Tool\u2122",
+        "version": "1.0",
+        "publisher": " Example Org "
+      }
+    ]
+  },
+  {
+    "provider": "tactical",
+    "device": "empty",
+    "status": "complete",
+    "sequence": 1,
+    "items": []
+  },
+  {
+    "provider": "tactical",
+    "device": "singleton",
+    "status": "complete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": "Standalone",
+        "publisher": ""
+      }
+    ]
+  },
+  {
+    "provider": "tactical",
+    "device": "mac-desktop",
+    "status": "complete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "install_path": "/Applications/Example"
+      },
+      {
+        "name": "Example Runtime",
+        "version": "2.0",
+        "publisher": " Example Org ",
+        "install_path": "/Applications/Example"
+      }
+    ]
+  },
+  {
+    "provider": "tactical",
+    "device": "mac-desktop",
+    "status": "complete",
+    "sequence": 2,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "2.0",
+        "publisher": " Example Org ",
+        "install_path": "/Applications/Example",
+        "size_bytes": 4096
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "install_path": "/Applications/Example"
+      }
+    ]
+  },
+  {
+    "provider": "tactical",
+    "device": "partial",
+    "status": "incomplete",
+    "sequence": 1,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org "
+      }
+    ]
+  },
+  {
+    "provider": "tactical",
+    "device": "failed",
+    "status": "failed",
+    "sequence": 1
+  },
+  {
+    "provider": "ninjaone",
+    "device": "mac-desktop",
+    "status": "complete",
+    "sequence": 3,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "3.0",
+        "publisher": " Example Org ",
+        "location": "/Applications/Example",
+        "size": 4096
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "location": "/Applications/Example"
+      }
+    ]
+  },
+  {
+    "provider": "tactical",
+    "device": "mac-desktop",
+    "status": "complete",
+    "sequence": 3,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "3.0",
+        "publisher": " Example Org ",
+        "install_path": "/Applications/Example",
+        "size_bytes": 4096
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "install_path": "/Applications/Example"
+      }
+    ]
+  }
+]

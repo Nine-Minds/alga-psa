@@ -36,7 +36,10 @@ import {
 import type { Knex } from 'knex';
 import { CodedError } from '@alga-psa/ui/lib/errorHandling';
 import {
+  asSoftwareWriteError,
   findOrCreateSoftwareCatalogEntry,
+  lockAssetForSoftwareWrite,
+  SoftwareInventoryInputError,
   syncAssetSoftwareList,
 } from '@alga-psa/shared/rmm/softwareInventory';
 import { assetActionErrorFrom, type AssetActionError } from './assetActionErrors';
@@ -45,6 +48,7 @@ import {
   parseReplaceAssetSoftwareItems,
   parseUpsertAssetSoftwareEntry,
   SOFTWARE_ID_INVALID_MESSAGE,
+  INSTALL_ID_INVALID_MESSAGE,
   SOFTWARE_NAME_REQUIRED_MESSAGE,
   SOFTWARE_NAME_UNSUPPORTED_MESSAGE,
 } from '../lib/softwareWriteValidation';
@@ -141,25 +145,6 @@ async function authorizeSoftwareAssetWrite(
 }
 
 /**
- * Serializes software writers per asset. asset_software is keyed on
- * (tenant, asset_id, software_id), so two concurrent full replacements of the
- * same asset would otherwise race on insert. Cross-asset catalog races are
- * unchanged: the catalog's unique index does not cover a NULL publisher
- * (Postgres NULLs are distinct), exactly as before this write path existed.
- */
-async function lockAssetForSoftwareWrite(
-  trx: Knex.Transaction,
-  tenant: string,
-  assetId: string
-): Promise<void> {
-  const locked = await tenantScopedTable(trx, tenant, 'assets')
-    .where({ asset_id: assetId })
-    .forUpdate()
-    .first('asset_id');
-  if (!locked) throw new Error('Asset not found');
-}
-
-/**
  * The catalog row an edit names, within the tenant. An existing install is
  * identified by this id and never by its title: the `normalized_name` a row
  * was stored under depends on the writer that created it (the shared RMM sync
@@ -198,20 +183,22 @@ function emptyToNull(value: string | null | undefined): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
+function manualSoftwareWriteTime(previous?: string | Date | null): Date {
+  return new Date(Math.max(Date.now(), previous ? new Date(previous).getTime() + 1 : 0));
+}
+
 /** Only the keys the caller actually sent travel on, so an omitted field keeps the stored value. */
 function toSyncItem(item: ReplaceAssetSoftwareItem) {
-  const sync: {
-    name: string;
-    publisher?: string | null;
-    version?: string | null;
-    install_date?: string | null;
-    size_bytes?: number | null;
-  } = { name: item.name };
-  if (item.publisher !== undefined) sync.publisher = item.publisher;
-  if (item.version !== undefined) sync.version = emptyToNull(item.version);
-  if (item.install_date !== undefined) sync.install_date = emptyToNull(item.install_date);
-  if (item.size_bytes !== undefined) sync.size_bytes = item.size_bytes;
-  return sync;
+  return {
+    name: item.name,
+    ...(item.publisher !== undefined ? { publisher: item.publisher } : {}),
+    ...(item.install_id !== undefined ? { installId: item.install_id } : {}),
+    ...(item.version !== undefined ? { version: emptyToNull(item.version) } : {}),
+    ...(item.install_path !== undefined ? { installPath: item.install_path } : {}),
+    ...(item.architecture !== undefined ? { architecture: item.architecture } : {}),
+    ...(item.install_date !== undefined ? { install_date: item.install_date } : {}),
+    ...(item.size_bytes !== undefined ? { size_bytes: item.size_bytes } : {}),
+  };
 }
 
 function emptyAssetSoftwareSummary(): AssetSoftwareSummary {
@@ -316,6 +303,7 @@ export const getAssetSoftware = withAuth(async (
     const rows = await query
       .select(
         'software_id',
+        'install_id', 'install_path', 'architecture', 'last_installed_at',
         'software_name as name',
         'publisher',
         'category',
@@ -328,12 +316,16 @@ export const getAssetSoftware = withAuth(async (
         'is_managed',
         'is_security_relevant'
       )
-      .orderBy('software_name')
+      .orderBy(['software_name', 'software_id', 'install_id'])
       .limit(limit)
       .offset(offset);
 
     const software: AssetSoftwareDisplayItem[] = rows.map((row: any) => ({
       software_id: row.software_id,
+      install_id: row.install_id,
+      install_path: row.install_path,
+      architecture: row.architecture,
+      last_installed_at: row.last_installed_at,
       name: row.name,
       publisher: row.publisher,
       category: row.category as SoftwareCategory,
@@ -381,12 +373,17 @@ export const getAssetSoftwareForApi = withAuth(async (
     const rows = await tenantScopedTable(knex, tenant, 'v_asset_software_details')
       .where('asset_id', assetId)
       .select(
+        'install_id', 'install_path', 'architecture', 'last_installed_at',
         'software_id', 'software_name as name', 'publisher', 'category', 'software_type', 'version',
         'install_date', 'size_bytes', 'first_seen_at', 'is_current', 'is_managed', 'is_security_relevant',
       )
-      .orderBy('software_name');
+      .orderBy(['software_name', 'software_id', 'install_id']);
     return rows.map((row: any) => ({
       software_id: row.software_id,
+      install_id: row.install_id,
+      install_path: row.install_path,
+      architecture: row.architecture,
+      last_installed_at: row.last_installed_at,
       name: row.name,
       publisher: row.publisher,
       category: row.category as SoftwareCategory,
@@ -472,7 +469,7 @@ export const getAssetSoftwareSummary = withAuth(async (user, { tenant }, assetId
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
     const recentResult = await baseQuery()
-      .where('first_seen_at', '>=', thirtyDaysAgo.toISOString())
+      .where('last_installed_at', '>=', thirtyDaysAgo.toISOString())
       .count('* as count')
       .first();
     const recently_installed_count = parseInt(String(recentResult?.count || 0), 10);
@@ -600,9 +597,9 @@ export const searchSoftwareFleetWide = withAuth(async (
         'sc.is_managed',
         'sc.is_security_relevant'
       )
-      .count('asw.asset_id as install_count')
+      .countDistinct('asw.asset_id as install_count')
       .groupBy('sc.software_id', 'sc.name', 'sc.publisher', 'sc.category', 'sc.software_type', 'sc.is_managed', 'sc.is_security_relevant')
-      .orderBy('install_count', 'desc')
+      .orderBy('install_count', 'desc').orderBy('sc.software_id')
       .limit(limit)
       .offset(offset);
 
@@ -619,6 +616,7 @@ export const searchSoftwareFleetWide = withAuth(async (
       }
 
       const assetRows = await assetsQuery
+        .distinctOn('asset_id')
         .select(
           'asset_id',
           'asset_name',
@@ -628,6 +626,7 @@ export const searchSoftwareFleetWide = withAuth(async (
           'version',
           'install_date'
         )
+        .orderBy(['asset_id', 'install_id'])
         .limit(10); // Limit assets per software to avoid huge responses
 
       results.push({
@@ -746,7 +745,7 @@ export const replaceAssetSoftware = withAuth(async (
 
     const { knex } = await createTenantKnex();
     return await knex.transaction(async (trx) => {
-      await lockAssetForSoftwareWrite(trx, tenant, assetId);
+      const lockedAsset = await lockAssetForSoftwareWrite(trx, tenant, assetId);
       await authorizeSoftwareAssetWrite(trx, tenant, user, assetId);
 
       const stats = await syncAssetSoftwareList(
@@ -754,7 +753,7 @@ export const replaceAssetSoftware = withAuth(async (
         tenant,
         assetId,
         parsed.items.map(toSyncItem),
-        syncTimestamp ?? new Date(),
+        syncTimestamp ?? manualSoftwareWriteTime(lockedAsset.software_inventory_observed_at),
         { explicitNulls: true }
       );
 
@@ -765,7 +764,7 @@ export const replaceAssetSoftware = withAuth(async (
       };
     });
   } catch (error) {
-    const expected = assetActionErrorFrom(error);
+    const expected = assetActionErrorFrom(error instanceof SoftwareInventoryInputError ? softwareInputError(error.message) : error);
     if (expected) {
       return expected;
     }
@@ -774,18 +773,21 @@ export const replaceAssetSoftware = withAuth(async (
   }
 });
 
-/**
- * Add one title to an asset, or edit the per-device fields of one it already
- * has, without touching the rest of the list.
- *
- * An entry carrying `software_id` edits the install of that catalog row: the id
- * is the identity, so a title the NinjaOne sync normalized differently is still
- * the row on screen and not a new one. An entry carrying `name` (+ optional
- * `publisher`) adds a title, creating the catalog row when the tenant has none;
- * renaming is therefore remove + add, never an edit. A reinstall clears
- * uninstalled_at and keeps the original first_seen_at. Requires asset:update on
- * the record.
- */
+async function findInstallForMutation(
+  trx: Knex.Transaction, tenant: string, assetId: string, softwareId: string,
+  installId?: string, currentOnly = false,
+) {
+  let query = tenantScopedTable(trx, tenant, 'asset_software').where({ asset_id: assetId, software_id: softwareId });
+  if (installId) query = query.where({ install_id: installId });
+  if (currentOnly) query = query.where({ is_current: true });
+  const rows = await query.select('install_id', 'is_current').orderBy('is_current', 'desc').limit(2);
+  if (rows.length > 1 && (rows[0].is_current === rows[1].is_current)) {
+    throw softwareInputError('install_id is required when multiple installations match');
+  }
+  return rows[0];
+}
+
+/** Add a distinct installation, or update a targeted or unambiguously matched installation. */
 export const upsertAssetSoftwareEntry = withAuth(async (
   user,
   { tenant },
@@ -799,55 +801,30 @@ export const upsertAssetSoftwareEntry = withAuth(async (
 
     const { knex } = await createTenantKnex();
     return await knex.transaction(async (trx) => {
-      await lockAssetForSoftwareWrite(trx, tenant, assetId);
+      const lockedAsset = await lockAssetForSoftwareWrite(trx, tenant, assetId);
       await authorizeSoftwareAssetWrite(trx, tenant, user, assetId);
 
+      const adding: boolean = input.intent === 'add';
       const softwareId = input.software_id !== undefined
         ? await requireSoftwareCatalogId(trx, tenant, input.software_id)
         : await findOrCreateSoftwareCatalogEntry(trx, tenant, {
           name: input.name.trim(),
           publisher: emptyToNull(input.publisher),
-        });
+        }, { matchDisplayName: adding });
+      const existing = adding ? undefined : await findInstallForMutation(trx, tenant, assetId, softwareId, input.install_id);
+      if (input.install_id && !existing) throw softwareInputError('Installation not found on this asset');
 
-      const now = new Date();
-      const existing = await tenantScopedTable(trx, tenant, 'asset_software')
-        .where({ asset_id: assetId, software_id: softwareId })
-        .first('version', 'install_date', 'size_bytes', 'is_current');
-
-      if (!existing) {
-        await tenantScopedTable(trx, tenant, 'asset_software').insert({
-          tenant,
-          asset_id: assetId,
-          software_id: softwareId,
-          version: emptyToNull(input.version),
-          install_date: emptyToNull(input.install_date),
-          size_bytes: input.size_bytes ?? null,
-          first_seen_at: now,
-          last_seen_at: now,
-          is_current: true,
-        });
-        return { software_id: softwareId, installed: true };
-      }
-
-      // Omitted stays, an explicit null (or a cleared field) clears.
-      const patch: Record<string, unknown> = { last_seen_at: now };
-      if (input.version !== undefined) patch.version = emptyToNull(input.version);
-      if (input.install_date !== undefined) patch.install_date = emptyToNull(input.install_date);
-      if (input.size_bytes !== undefined) patch.size_bytes = input.size_bytes;
-      const reinstalled = !existing.is_current;
-      if (reinstalled) {
-        patch.is_current = true;
-        patch.uninstalled_at = null;
-      }
-
-      await tenantScopedTable(trx, tenant, 'asset_software')
-        .where({ asset_id: assetId, software_id: softwareId })
-        .update(patch);
-
-      return { software_id: softwareId, installed: reinstalled };
+      const stats = await syncAssetSoftwareList(trx, tenant, assetId, [{
+        ...toSyncItem({ ...input, name: input.name ?? '' }),
+        installId: existing?.install_id,
+        softwareId,
+      }], manualSoftwareWriteTime(lockedAsset.software_inventory_observed_at), {
+        explicitNulls: true, replace: false, preserveCurrent: adding,
+      });
+      return { software_id: softwareId, installed: stats.installed > 0 };
     });
   } catch (error) {
-    const expected = assetActionErrorFrom(error);
+    const expected = assetActionErrorFrom(error instanceof SoftwareInventoryInputError ? softwareInputError(error.message) : error);
     if (expected) {
       return expected;
     }
@@ -865,24 +842,31 @@ export const markAssetSoftwareUninstalled = withAuth(async (
   user,
   { tenant },
   assetId: string,
-  softwareId: string
+  softwareId: string,
+  installId?: string,
 ): Promise<MarkAssetSoftwareUninstalledResult | AssetActionError> => {
   try {
     if (!isSoftwareId(softwareId)) throw softwareInputError(SOFTWARE_ID_INVALID_MESSAGE);
+    if (installId !== undefined && !isSoftwareId(installId)) throw softwareInputError(INSTALL_ID_INVALID_MESSAGE);
 
     const { knex } = await createTenantKnex();
     return await knex.transaction(async (trx) => {
-      await lockAssetForSoftwareWrite(trx, tenant, assetId);
+      const lockedAsset = await lockAssetForSoftwareWrite(trx, tenant, assetId);
       await authorizeSoftwareAssetWrite(trx, tenant, user, assetId);
 
-      const updated = await tenantScopedTable(trx, tenant, 'asset_software')
-        .where({ asset_id: assetId, software_id: softwareId, is_current: true })
-        .update({ is_current: false, uninstalled_at: new Date() });
+      const existing = await findInstallForMutation(trx, tenant, assetId, softwareId, installId, true);
+      if (!existing) return { uninstalled: false };
 
-      return { uninstalled: Number(updated) > 0 };
+      const now = manualSoftwareWriteTime(lockedAsset.software_inventory_observed_at);
+      await tenantScopedTable(trx, tenant, 'asset_software')
+        .where({ asset_id: assetId, software_id: softwareId, install_id: existing.install_id })
+        .update({ is_current: false, uninstalled_at: now, installation_write_toggle: trx.raw('NOT installation_write_toggle') });
+      await tenantScopedTable(trx, tenant, 'assets').where({ asset_id: assetId })
+        .update({ software_inventory_observed_at: now });
+      return { uninstalled: true };
     });
   } catch (error) {
-    const expected = assetActionErrorFrom(error);
+    const expected = assetActionErrorFrom(asSoftwareWriteError(error));
     if (expected) {
       return expected;
     }
@@ -917,9 +901,10 @@ export const getRecentSoftwareChanges = withAuth(async (
     const installed = await tenantScopedTable(knex, tenant, 'v_asset_software_details')
       .where('asset_id', assetId)
       .where('is_current', true)
-      .where('first_seen_at', '>=', sinceDate.toISOString())
+      .where('last_installed_at', '>=', sinceDate.toISOString())
       .select(
         'software_id',
+        'install_id', 'install_path', 'architecture', 'last_installed_at',
         'software_name as name',
         'publisher',
         'category',
@@ -932,7 +917,7 @@ export const getRecentSoftwareChanges = withAuth(async (
         'is_managed',
         'is_security_relevant'
       )
-      .orderBy('first_seen_at', 'desc');
+      .orderBy('last_installed_at', 'desc').orderBy(['software_id', 'install_id']);
 
     // Recently uninstalled
     const uninstalled = await tenantScopedTable(knex, tenant, 'v_asset_software_details')
@@ -941,6 +926,7 @@ export const getRecentSoftwareChanges = withAuth(async (
       .where('uninstalled_at', '>=', sinceDate.toISOString())
       .select(
         'software_id',
+        'install_id', 'install_path', 'architecture', 'last_installed_at',
         'software_name as name',
         'publisher',
         'category',
@@ -953,11 +939,15 @@ export const getRecentSoftwareChanges = withAuth(async (
         'is_managed',
         'is_security_relevant'
       )
-      .orderBy('uninstalled_at', 'desc');
+      .orderBy('uninstalled_at', 'desc').orderBy(['software_id', 'install_id']);
 
     return {
       installed: installed.map((row: any) => ({
         software_id: row.software_id,
+        install_id: row.install_id,
+        install_path: row.install_path,
+        architecture: row.architecture,
+        last_installed_at: row.last_installed_at,
         name: row.name,
         publisher: row.publisher,
         category: row.category as SoftwareCategory,
@@ -972,6 +962,10 @@ export const getRecentSoftwareChanges = withAuth(async (
       })),
       uninstalled: uninstalled.map((row: any) => ({
         software_id: row.software_id,
+        install_id: row.install_id,
+        install_path: row.install_path,
+        architecture: row.architecture,
+        last_installed_at: row.last_installed_at,
         name: row.name,
         publisher: row.publisher,
         category: row.category as SoftwareCategory,
@@ -1022,9 +1016,6 @@ function buildClientSoftwareQuery(
 /**
  * Software installed across all of one client's assets, grouped by catalog
  * software_id (never the raw title). MSP-side, read-only, requires asset:read.
- *
- * "Installs" is intentionally not returned: asset_software is keyed on
- * (tenant, asset_id, software_id), so installs always equals asset_count.
  */
 export const getClientSoftwareSummary = withAuth(async (
   user,
@@ -1057,8 +1048,9 @@ export const getClientSoftwareSummary = withAuth(async (
       .select(
         knex.raw('array_remove(array_agg(DISTINCT asw.version), NULL) as versions'),
         knex.raw('count(DISTINCT asw.asset_id) as asset_count'),
+        knex.raw('count(*) as install_count'),
         knex.raw(
-          `(array_agg(jsonb_build_object('asset_id', a.asset_id, 'name', a.name) ORDER BY a.name, a.asset_id))[1:${CLIENT_SOFTWARE_ASSET_PREVIEW_LIMIT}] as assets`
+          `(array_agg(DISTINCT jsonb_build_array(a.name, a.asset_id) ORDER BY jsonb_build_array(a.name, a.asset_id)))[1:${CLIENT_SOFTWARE_ASSET_PREVIEW_LIMIT}] as assets`
         ),
         knex.raw('max(asw.last_seen_at) as last_seen')
       )
@@ -1078,12 +1070,10 @@ export const getClientSoftwareSummary = withAuth(async (
     const mapped: ClientSoftwareSummaryRow[] = rows.map((row: any) => ({
       software_id: String(row.software_id),
       title: String(row.title),
-      versions: ((row.versions ?? []) as string[]).slice().sort(),
+      versions: ((row.versions ?? []) as string[]).filter(version => version.trim()).sort(),
       asset_count: parseInt(String(row.asset_count), 10),
-      assets: ((row.assets ?? []) as Array<{ asset_id: string; name: string }>).map((asset) => ({
-        asset_id: asset.asset_id,
-        name: asset.name,
-      })),
+      install_count: parseInt(String(row.install_count), 10),
+      assets: ((row.assets ?? []) as Array<[string, string]>).map(([name, asset_id]) => ({ asset_id, name })),
       last_seen: row.last_seen ? new Date(row.last_seen).toISOString() : null,
     }));
 

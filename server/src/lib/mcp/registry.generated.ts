@@ -8867,6 +8867,28 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "array",
           "items": {
             "type": "object",
+            "properties": {
+              "software_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "install_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "install_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "architecture": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
             "additionalProperties": {}
           }
         },
@@ -8890,7 +8912,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/assets/{id}/software",
     "displayName": "Replace asset software inventory",
     "summary": "Replace asset software inventory",
-    "description": "Replaces the complete software list of the asset. Titles absent from the body are marked uninstalled — never deleted, so their install history is kept — and an empty software array is valid and uninstalls everything. Within one title, an OMITTED field keeps the stored value while an explicit null clears it. Two items that resolve to the same catalog identity (same normalized name and publisher) collapse into one row, and the LAST such item in the list wins. At most 5000 items per request. On an asset linked to an RMM (rmm_provider set) the provider periodically replaces this same list from the device, so software added, edited, or removed through this endpoint may be overwritten at the next sync.",
+    "description": "Replaces the complete software list of the asset. Installations absent from the body are marked uninstalled — never deleted, so their install history is kept — and an empty software array is valid and uninstalls everything. Within one title, an OMITTED field keeps the stored value while an explicit null clears it. A title can have multiple installations distinguished by version, path, or reported architecture. Supply install_id to edit a specific existing installation in place. Repeated observations collapse deterministically. At most 5000 items per request. On an asset linked to an RMM (rmm_provider set) the provider periodically replaces this same list from the device, so software added, edited, or removed through this endpoint may be overwritten at the next sync.",
     "tags": [
       "Assets"
     ],
@@ -8920,6 +8942,25 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "type": "string",
                 "maxLength": 500,
                 "description": "Software title. With publisher it forms the catalog identity; a title that normalizes to nothing (no letters, digits, \".\", \"+\" or \"-\") is rejected."
+              },
+              "install_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "ID from GET for an existing installation on this asset. When supplied, it selects the installation and its catalog title."
+              },
+              "install_path": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 32768
+              },
+              "architecture": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 128
               },
               "publisher": {
                 "type": [
@@ -8976,21 +9017,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "integer",
                 "null"
               ],
-              "description": "Titles newly installed or reinstalled by this request (null when the reader may not see install state)."
+              "description": "Installations newly installed or reinstalled by this request (null when the reader may not see install state)."
             },
             "uninstalled": {
               "type": [
                 "integer",
                 "null"
               ],
-              "description": "Titles marked uninstalled by this request."
+              "description": "Installations marked uninstalled by this request."
             },
             "total_current": {
               "type": [
                 "integer",
                 "null"
               ],
-              "description": "Titles currently installed on the asset after the request."
+              "description": "Installations currently installed on the asset after the request."
             }
           },
           "required": [

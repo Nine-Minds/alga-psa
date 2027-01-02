@@ -3700,7 +3700,8 @@
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "’n Direkte PostgreSQL-verbinding is nodig om die migrasie toe te pas. Vra u administrateur om DB_HOST_ADMIN en DB_PORT_ADMIN vir PostgreSQL op te stel en nie vir PgBouncer nie.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Die bronkontakpersoon is nie ingevoer nie. Die opmerking behou die oorspronklike skrywer se naam as teks.",
         "COMMENT_AUTHOR_UNAVAILABLE": "Die bronkontakpersoon is nie ingevoer nie en die bron het geen skrywersnaam verskaf nie. Geen skrywer word by die opmerking aangedui nie.",
-        "RECORD_CARRIED_NOT_APPLIED": "Faktureringsrekords word ter verwysing saamgedra en word nie geskep nie. Dit is ’n gedeeltelike invoer, nie ’n volledige huurdersoordrag nie. Hou die broninstallasie beskikbaar; gebruik ’n bestemming wat die herstel van fakturering ondersteun voordat die huurder oorgedra word."
+        "RECORD_CARRIED_NOT_APPLIED": "Faktureringsrekords word ter verwysing saamgedra en word nie geskep nie. Dit is ’n gedeeltelike invoer, nie ’n volledige huurdersoordrag nie. Hou die broninstallasie beskikbaar; gebruik ’n bestemming wat die herstel van fakturering ondersteun voordat die huurder oorgedra word.",
+        "SOFTWARE_CHANGES_PAUSED": "Sagtewareveranderinge is onderbreek totdat ’n administrateur die opgradering voltooi."
       },
       "sourceHistory": {
         "title": "Geskiedenis in die bronpakket",

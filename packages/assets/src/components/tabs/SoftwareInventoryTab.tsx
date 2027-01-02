@@ -23,7 +23,7 @@ import type {
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatYmd } from '@alga-psa/ui/lib/i18n/useFormatYmd';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
-import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
+import { localizedActionErrorText, unwrapAssetActionResult } from '../../actions/assetActionErrors';
 import {
   canWriteAssetSoftware,
   getAssetSoftware,
@@ -136,7 +136,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
   const total = data?.total ?? 0;
   const unknownValue = t('softwareInventoryTab.values.unknown', { defaultValue: 'Unknown' });
   const rows = useMemo<Row[]>(
-    () => (data?.software ?? []).map((item) => ({ ...item, id: item.software_id })),
+    () => (data?.software ?? []).map((item) => ({ ...item, id: item.install_id })),
     [data],
   );
 
@@ -158,17 +158,11 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
     const saved = unwrapAssetActionResult(await upsertAssetSoftwareEntry(
       asset.asset_id,
       target
-        // An existing install is edited by its catalog id. Re-deriving the
-        // identity from the title on screen would miss rows another writer
-        // normalized differently (the NinjaOne sync only lowercases) and
-        // install a duplicate beside the one being edited.
-        ? { software_id: target.software_id, version: values.version, install_date: values.install_date }
+        ? { software_id: target.software_id, install_id: target.install_id, version: values.version, install_date: values.install_date }
         : {
+          intent: 'add',
           name: values.name,
           publisher: values.publisher,
-          // An add has nothing to clear, so an empty field is omitted instead
-          // of sent as null: adding a title this device already has keeps what
-          // is stored for it rather than wiping the version silently.
           ...(values.version !== null ? { version: values.version } : {}),
           ...(values.install_date !== null ? { install_date: values.install_date } : {}),
         },
@@ -176,11 +170,13 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
     if (target && values.category !== undefined && values.category !== target.category) {
       unwrapAssetActionResult(await updateSoftwareCatalogEntry(target.software_id, { category: values.category }));
     }
-    // An add that landed on a title the device already had edited that install:
-    // say so rather than claim an addition that never happened.
-    toast.success(target || !saved.installed
-      ? t('softwareInventoryTab.success.updated', { defaultValue: 'Software updated' })
-      : t('softwareInventoryTab.success.added', { defaultValue: 'Software added' }));
+    if (target) {
+      toast.success(t('softwareInventoryTab.success.updated', { defaultValue: 'Software updated' }));
+    } else if (saved.installed) {
+      toast.success(t('softwareInventoryTab.success.added', { defaultValue: 'Software added' }));
+    } else {
+      toast.success(t('softwareInventoryTab.success.alreadyInstalled', { defaultValue: 'This installation is already listed' }));
+    }
     setDialogMode(null);
     setEditing(null);
     await afterMutation();
@@ -190,12 +186,12 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
     if (!removing) return;
     setIsRemoving(true);
     try {
-      unwrapAssetActionResult(await markAssetSoftwareUninstalled(asset.asset_id, removing.software_id));
+      unwrapAssetActionResult(await markAssetSoftwareUninstalled(asset.asset_id, removing.software_id, removing.install_id));
       toast.success(t('softwareInventoryTab.success.removed', { defaultValue: 'Software marked uninstalled' }));
       setRemoving(null);
       await afterMutation({ rowsOnPageBefore: rows.length });
     } catch (cause) {
-      handleError(cause, t('softwareInventoryTab.errors.removeFailed', {
+      handleError(cause, localizedActionErrorText(cause) ?? t('softwareInventoryTab.errors.removeFailed', {
         defaultValue: 'Could not mark this software uninstalled.',
       }));
     } finally {
@@ -218,7 +214,14 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
         kind: 'identifier',
         keep: 1,
         sortable: false,
-        render: (value: string | null) => <span className="text-gray-500">{value || unknownValue}</span>,
+        render: (value: string | null, record: Row) => (
+          <div className="text-gray-500">
+            {value || unknownValue}
+            {(record.architecture || record.install_path) && (
+              <div className="text-xs break-all">{[record.architecture, record.install_path].filter(Boolean).join(' · ')}</div>
+            )}
+          </div>
+        ),
       },
       {
         title: t('softwareInventoryTab.table.publisher', { defaultValue: 'Publisher' }),
@@ -246,7 +249,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
     if (!canUpdate) return base;
     return [...base, {
       title: t('softwareInventoryTab.table.actions', { defaultValue: 'Actions' }),
-      dataIndex: 'software_id',
+      dataIndex: 'install_id',
       kind: 'actions',
       keep: 'always',
       // Row buttons cannot end in "…": wide enough for them in every language.
@@ -255,7 +258,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
       render: (_value: string, record: Row) => (
         <div className="flex items-center gap-toolbar">
           <Button
-            id={`asset-software-edit-${record.software_id}`}
+            id={`asset-software-edit-${record.install_id}`}
             variant="outline"
             size="xs"
             onClick={() => { setEditing(record); setDialogMode('edit'); }}
@@ -263,7 +266,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
             {t('softwareInventoryTab.actions.edit', { defaultValue: 'Edit' })}
           </Button>
           <Button
-            id={`asset-software-remove-${record.software_id}`}
+            id={`asset-software-remove-${record.install_id}`}
             variant="outline"
             size="xs"
             onClick={() => setRemoving(record)}

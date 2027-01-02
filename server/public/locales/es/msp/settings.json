@@ -3700,7 +3700,8 @@
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "La aplicación de la migración requiere una conexión directa a PostgreSQL. Pida a su administrador que configure DB_HOST_ADMIN y DB_PORT_ADMIN apuntando a PostgreSQL y no a PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "El contacto de origen no se importó. El comentario conserva el nombre del autor de origen como texto.",
         "COMMENT_AUTHOR_UNAVAILABLE": "El contacto de origen no se importó y el origen no incluye un nombre de autor. El comentario queda sin atribución de autor.",
-        "RECORD_CARRIED_NOT_APPLIED": "Los registros de facturación se incluyen como referencia y no se crean. Esta es una importación parcial, no una transferencia completa del inquilino. Mantenga disponible la instalación de origen; utilice un destino que admita la restauración de la facturación antes de transferir el inquilino."
+        "RECORD_CARRIED_NOT_APPLIED": "Los registros de facturación se incluyen como referencia y no se crean. Esta es una importación parcial, no una transferencia completa del inquilino. Mantenga disponible la instalación de origen; utilice un destino que admita la restauración de la facturación antes de transferir el inquilino.",
+        "SOFTWARE_CHANGES_PAUSED": "Los cambios de software están en pausa hasta que un administrador termine la actualización."
       },
       "sourceHistory": {
         "title": "Historial del paquete de origen",

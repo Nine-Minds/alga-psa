@@ -2644,6 +2644,7 @@
   "clientSoftware": {
     "columns": {
       "assets": "Zasoby",
+      "installs": "Instalacje",
       "lastSeen": "Ostatnio widziano",
       "title": "Tytuł",
       "versions": "Wersje"

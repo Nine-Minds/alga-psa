@@ -11,7 +11,7 @@
  */
 
 import { normalizeSoftwareName } from '@alga-psa/shared/rmm/softwareInventory';
-import type { ReplaceAssetSoftwareItem, UpsertAssetSoftwareEntryParams } from '@alga-psa/types';
+import type { AssetSoftwareEntryFields, ReplaceAssetSoftwareItem, UpsertAssetSoftwareEntryParams } from '@alga-psa/types';
 
 /**
  * Ceiling on one full-replace payload, above the few thousand titles a
@@ -42,6 +42,7 @@ export function isSoftwareId(value: unknown): value is string {
 }
 
 export const SOFTWARE_ID_INVALID_MESSAGE = 'software_id must be a UUID';
+export const INSTALL_ID_INVALID_MESSAGE = 'install_id must be a UUID';
 
 /** True only for a real calendar date: 2026-02-30 and 2026-13-01 are rejected. */
 export function isCalendarDate(value: string): boolean {
@@ -59,6 +60,7 @@ function optionalText(value: unknown, field: string, maxLength: number): Parsed<
   if (value === undefined) return { value: undefined };
   if (value === null) return { value: null };
   if (typeof value !== 'string') return { error: `${field} must be a string or null` };
+  if (value.includes('\0')) return { error: `${field} cannot contain NUL characters` };
   if (value.length > maxLength) return { error: `${field} must be at most ${maxLength} characters` };
   return { value };
 }
@@ -85,7 +87,7 @@ function optionalSize(value: unknown, field: string): Parsed<number | null | und
 function parseEntryFields(
   entry: Record<string, unknown>,
   at: string,
-): Parsed<{ version?: string | null; install_date?: string | null; size_bytes?: number | null }> {
+): Parsed<AssetSoftwareEntryFields> {
   const version = optionalText(entry.version, `${at}version`, SOFTWARE_VERSION_MAX);
   if ('error' in version) return version;
   const installDate = optionalCalendarDate(entry.install_date, `${at}install_date`);
@@ -93,7 +95,14 @@ function parseEntryFields(
   const sizeBytes = optionalSize(entry.size_bytes, `${at}size_bytes`);
   if ('error' in sizeBytes) return sizeBytes;
 
-  const fields: { version?: string | null; install_date?: string | null; size_bytes?: number | null } = {};
+  const path = optionalText(entry.install_path, `${at}install_path`, 32_768);
+  if ('error' in path) return path;
+  const architecture = optionalText(entry.architecture, `${at}architecture`, 128);
+  if ('error' in architecture) return architecture;
+
+  const fields: AssetSoftwareEntryFields = {};
+  if (path.value !== undefined) fields.install_path = path.value;
+  if (architecture.value !== undefined) fields.architecture = architecture.value;
   if (version.value !== undefined) fields.version = version.value;
   if (installDate.value !== undefined) fields.install_date = installDate.value;
   if (sizeBytes.value !== undefined) fields.size_bytes = sizeBytes.value;
@@ -143,7 +152,7 @@ export function parseReplaceAssetSoftwareItems(
     // The catalog matches a new title on its normalized name; one that
     // normalizes away (punctuation or non-Latin script only) would merge
     // unrelated software into a single catalog row.
-    if (normalizeSoftwareName(entry.name) === '') {
+    if (entry.install_id === undefined && normalizeSoftwareName(entry.name) === '') {
       return { error: `${at}.name ${USABLE_NAME_HINT}` };
     }
 
@@ -154,6 +163,10 @@ export function parseReplaceAssetSoftwareItems(
 
     const item: ReplaceAssetSoftwareItem = { name: entry.name };
     if (publisher.value !== undefined) item.publisher = publisher.value;
+    if (entry.install_id !== undefined) {
+      if (!isSoftwareId(entry.install_id)) return { error: `${at}.${INSTALL_ID_INVALID_MESSAGE}` };
+      item.install_id = entry.install_id.toLowerCase();
+    }
     items.push({ ...item, ...fields.value });
   }
 
@@ -172,14 +185,25 @@ export function parseUpsertAssetSoftwareEntry(
     return { error: 'software entry must be an object' };
   }
   const raw = entry as Record<string, unknown>;
+  if (raw.intent !== undefined && raw.intent !== 'add') return { error: 'intent must be add when supplied' };
+  if (raw.intent === 'add' && (raw.software_id !== undefined || raw.install_id !== undefined)) {
+    return { error: 'Add requires a title without software_id or install_id' };
+  }
+
   const fields = parseEntryFields(raw, '');
   if ('error' in fields) return { error: fields.error };
 
   if (raw.software_id !== undefined && raw.software_id !== null) {
     if (!isSoftwareId(raw.software_id)) return { error: SOFTWARE_ID_INVALID_MESSAGE };
-    return { entry: { software_id: raw.software_id, ...fields.value } };
+    if (raw.install_id !== undefined && !isSoftwareId(raw.install_id)) return { error: INSTALL_ID_INVALID_MESSAGE };
+    return { entry: {
+      software_id: raw.software_id.toLowerCase(),
+      ...(typeof raw.install_id === 'string' ? { install_id: raw.install_id.toLowerCase() } : {}),
+      ...fields.value,
+    } };
   }
 
+  if (raw.install_id !== undefined) return { error: 'install_id requires software_id' };
   if (typeof raw.name !== 'string' || raw.name.trim() === '') {
     return { error: SOFTWARE_NAME_REQUIRED_MESSAGE };
   }
@@ -195,6 +219,7 @@ export function parseUpsertAssetSoftwareEntry(
   return {
     entry: {
       name: raw.name,
+      ...(raw.intent === 'add' ? { intent: raw.intent } : {}),
       ...(publisher.value !== undefined ? { publisher: publisher.value } : {}),
       ...fields.value,
     },

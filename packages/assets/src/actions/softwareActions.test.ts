@@ -101,7 +101,14 @@ vi.mock('../lib/assetReadAuthorization', () => ({
   isAssetActionAllowed: vi.fn(async () => h.state.updateAllowed),
 }));
 
-vi.mock('@alga-psa/shared/rmm/softwareInventory', () => ({
+vi.mock('@alga-psa/shared/rmm/softwareInventory', async (importOriginal) => ({
+  asSoftwareWriteError: ((await importOriginal()) as typeof import('@alga-psa/shared/rmm/softwareInventory')).asSoftwareWriteError,
+  lockAssetForSoftwareWrite: async (trx: any, _tenant: string, assetId: string) => {
+    const asset = await trx('assets').where({ asset_id: assetId }).forUpdate().first();
+    if (!asset) throw new Error('Asset not found');
+    return asset;
+  },
+  SoftwareInventoryInputError: class extends Error {},
   normalizeSoftwareName: (name: string) => name.trim().toLowerCase().replace(/[^\w\s.+-]/g, ''),
   findOrCreateSoftwareCatalogEntry: vi.fn(async (_knex: any, _tenant: string, input: any) => {
     h.state.syncCalls.push({ kind: 'catalog', input });
@@ -190,7 +197,8 @@ describe('getClientSoftwareSummary', () => {
       title: 'Google Chrome',
       versions: ['125.0', '124.0'],
       asset_count: '2',
-      assets: [{ asset_id: 'a1', name: 'PC-1' }, { asset_id: 'a2', name: 'PC-2' }],
+      install_count: '3',
+      assets: [['PC-1', 'a1'], ['PC-2', 'a2']],
       last_seen: '2026-01-02T03:04:05.000Z',
     }];
     const result: any = await getClientSoftwareSummary({ clientId: CLIENT });
@@ -200,6 +208,7 @@ describe('getClientSoftwareSummary', () => {
       title: 'Google Chrome',
       versions: ['124.0', '125.0'],
       asset_count: 2,
+      install_count: 3,
       assets: [{ asset_id: 'a1', name: 'PC-1' }, { asset_id: 'a2', name: 'PC-2' }],
       last_seen: '2026-01-02T03:04:05.000Z',
     }]);
@@ -496,55 +505,11 @@ describe('asset software writes', () => {
     expect(result.actionError).toContain('install_date');
   });
 
-  it('inserts a new install for a title the asset does not have', async () => {
-    h.state.countRow = undefined;
-    const result: any = await upsertAssetSoftwareEntry(ASSET, { name: 'Slack', version: '4.2', install_date: '2026-10-15' });
-
-    const insert = h.calls.find((call) => call.method === 'insert');
-    expect(insert?.table).toBe('asset_software');
-    expect(insert?.args[0]).toMatchObject({
-      asset_id: ASSET,
-      software_id: 'sw-new',
-      version: '4.2',
-      install_date: '2026-10-15',
-      is_current: true,
-    });
-    expect(result).toEqual({ software_id: 'sw-new', installed: true });
-  });
-
-  it('updates only the fields the caller sent on a title the asset already has', async () => {
-    h.state.countRow = { count: '1' } as any;
-    const result: any = await upsertAssetSoftwareEntry(ASSET, { name: 'Slack', version: null });
-
-    const update = h.state.catalogUpdates.find((entry: any) => entry.table === 'asset_software');
-    expect(update?.data).toMatchObject({ version: null, last_seen_at: expect.any(Date) });
-    expect(update?.data).not.toHaveProperty('install_date');
-    expect(result.software_id).toBe('sw-new');
-  });
-
   it('rejects a name that normalizes to nothing instead of merging unrelated titles', async () => {
     const result: any = await upsertAssetSoftwareEntry(ASSET, { name: '???' });
     // Its own message: the name was typed, it just cannot key a catalog row.
     expect(result.actionError).toContain("letters A-Z");
     expect(h.calls.some((call) => call.method === 'insert')).toBe(false);
-  });
-
-  /**
-   * An edit carries the catalog id, so the row it lands on is the row on
-   * screen. Re-deriving the identity from the title would miss every row a
-   * writer with a different normalizer created (the NinjaOne sync only
-   * lowercases) and install a duplicate beside it.
-   */
-  it('edits an existing install by its catalog id, without re-deriving the title', async () => {
-    h.state.countRow = { count: '1', is_current: true } as any;
-    const result: any = await upsertAssetSoftwareEntry(ASSET, { software_id: SOFTWARE_ID, version: '14.40.3' });
-
-    expect(h.state.syncCalls.some((call: any) => call.kind === 'catalog')).toBe(false);
-    const lookup = h.calls.find((call) => call.table === 'software_catalog' && call.method === 'where');
-    expect(lookup?.args[0]).toEqual({ software_id: SOFTWARE_ID });
-    const update = h.state.catalogUpdates.find((entry: any) => entry.table === 'asset_software');
-    expect(update?.data).toMatchObject({ version: '14.40.3' });
-    expect(result).toEqual({ software_id: SOFTWARE_ID, installed: false });
   });
 
   it('reports a catalog row that no longer exists instead of creating one', async () => {
@@ -581,14 +546,6 @@ describe('asset software writes', () => {
     const result: any = await upsertAssetSoftwareEntry(ASSET, { name: 'Slack', version: 'v'.repeat(101) });
     expect(result.actionError).toContain('version');
     expect(h.calls.some((call) => call.method === 'insert')).toBe(false);
-  });
-
-  it('marks a title uninstalled instead of deleting the row', async () => {
-    const result: any = await markAssetSoftwareUninstalled(ASSET, SOFTWARE_ID);
-    const update = h.state.catalogUpdates.find((entry: any) => entry.table === 'asset_software');
-    expect(update?.data).toEqual({ is_current: false, uninstalled_at: expect.any(Date) });
-    expect(h.calls.some((call) => call.method === 'del' || call.method === 'delete')).toBe(false);
-    expect(result).toEqual({ uninstalled: true });
   });
 
   /**

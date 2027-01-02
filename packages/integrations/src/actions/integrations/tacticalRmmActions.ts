@@ -1,15 +1,29 @@
 'use server';
 
+import logger from '@alga-psa/core/logger';
+import {
+  SOFTWARE_CHANGES_PAUSED_MESSAGE_KEY,
+  SoftwareChangesPausedError,
+  syncAssetSoftwareList,
+  withoutNamelessSoftware,
+  type SoftwareInventoryItem,
+} from '@alga-psa/shared/rmm/softwareInventory';
 import axios, { AxiosError } from 'axios';
 import { randomBytes } from 'crypto';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { createAssetReadContext, filterAssetsAllowedForAction } from '@alga-psa/authorization/assetReadAuthorization';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import type { Knex } from 'knex';
-import { isAxiosUnauthorized, TacticalRmmClient, normalizeTacticalBaseUrl } from '../../lib/rmm/tacticalrmm/tacticalApiClient';
+import {
+  IncompleteTacticalSoftwareInventoryError,
+  isAxiosUnauthorized,
+  TacticalRmmClient,
+  normalizeTacticalBaseUrl,
+} from '../../lib/rmm/tacticalrmm/tacticalApiClient';
 import { computeTacticalAgentStatus } from '../../lib/rmm/tacticalrmm/agentStatus';
 import { getWebhookBaseUrl } from '../../utils/email/webhookHelpers';
 import { isRmmContactAssignmentMode } from '@alga-psa/shared/rmm/userMatching';
@@ -35,6 +49,7 @@ import {
   extractOsFields,
   extractVitals,
   inferAssetTypeFromTacticalAgent,
+  parseTacticalSizeToBytes,
   publishRmmSyncEvent,
   runTacticalRmmDeviceSync,
   tenantScopedTable,
@@ -907,125 +922,13 @@ export const backfillTacticalRmmAlerts = withAuth(async (
   }
 });
 
-function normalizeSoftwareName(name: string): string {
-  return name
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(/[^\w\s.+-]/g, '');
-}
-
-async function findOrCreateSoftwareCatalogEntry(
-  knex: any,
-  tenant: string,
-  input: { name: string; publisher?: string | null }
-): Promise<string> {
-  const normalizedName = normalizeSoftwareName(input.name);
-  const publisher = input.publisher ? String(input.publisher).trim() : null;
-
-  const existing = await tenantScopedTable(knex, 'software_catalog', tenant)
-    .where({ normalized_name: normalizedName, publisher })
-    .first(['software_id']);
-  if (existing?.software_id) return existing.software_id;
-
-  const [row] = await tenantScopedTable(knex, 'software_catalog', tenant)
-    .insert({
-      tenant,
-      name: input.name.trim(),
-      normalized_name: normalizedName,
-      publisher,
-      category: 'application',
-      software_type: 'application',
-      is_managed: false,
-      is_security_relevant: false,
-    })
-    .returning(['software_id']);
-
-  return row.software_id;
-}
-
-async function syncAssetSoftwareToNormalizedTables(
-  knex: any,
-  tenant: string,
-  assetId: string,
-  softwareList: Array<{ name: string; version?: string | null; publisher?: string | null; installPath?: string | null }>,
-  syncTimestamp: Date
-): Promise<{ installed: number; uninstalled: number; catalogCreated: number }> {
-  const stats = { installed: 0, uninstalled: 0, catalogCreated: 0 };
-
-  const currentSoftware = await tenantScopedTable(knex, 'asset_software', tenant)
-    .where({ asset_id: assetId, is_current: true })
-    .select('software_id');
-  const currentSoftwareIds = new Set<string>(
-    currentSoftware.map((s: { software_id: unknown }) => String(s.software_id))
-  );
-
-  const seenSoftwareIds = new Set<string>();
-
-  for (const sw of softwareList) {
-    if (!sw?.name) continue;
-
-    const softwareId = await findOrCreateSoftwareCatalogEntry(knex, tenant, {
-      name: sw.name,
-      publisher: sw.publisher || null,
-    });
-
-    seenSoftwareIds.add(softwareId);
-
-    const existing = await tenantScopedTable(knex, 'asset_software', tenant)
-      .where({ asset_id: assetId, software_id: softwareId })
-      .first();
-
-    if (existing) {
-      const updateData: Record<string, any> = {
-        last_seen_at: syncTimestamp,
-        version: sw.version || existing.version,
-        install_path: sw.installPath || existing.install_path,
-      };
-
-      if (!existing.is_current) {
-        updateData.is_current = true;
-        updateData.uninstalled_at = null;
-        stats.installed += 1;
-      }
-
-      await tenantScopedTable(knex, 'asset_software', tenant)
-        .where({ asset_id: assetId, software_id: softwareId })
-        .update(updateData);
-    } else {
-      await tenantScopedTable(knex, 'asset_software', tenant).insert({
-        tenant,
-        asset_id: assetId,
-        software_id: softwareId,
-        version: sw.version || null,
-        install_path: sw.installPath || null,
-        first_seen_at: syncTimestamp,
-        last_seen_at: syncTimestamp,
-        is_current: true,
-      });
-      stats.installed += 1;
-      stats.catalogCreated += 1;
-    }
-  }
-
-  for (const softwareId of currentSoftwareIds) {
-    if (!seenSoftwareIds.has(softwareId)) {
-      await tenantScopedTable(knex, 'asset_software', tenant)
-        .where({ asset_id: assetId, software_id: softwareId, is_current: true })
-        .update({ is_current: false, uninstalled_at: syncTimestamp });
-      stats.uninstalled += 1;
-    }
-  }
-
-  return stats;
-}
-
 export const ingestTacticalRmmSoftwareInventory = withAuth(async (
   user,
   { tenant }
 ): Promise<{
   success: boolean;
   error?: string;
+  messageKey?: string;
   items_processed?: number;
   items_created?: number;
   items_updated?: number;
@@ -1033,7 +936,7 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
   errors?: string[];
 }> => {
   const permitted = await hasPermission(user as any, 'system_settings', 'update');
-  if (!permitted) return { success: false, error: 'Forbidden' };
+  if (!permitted || !await hasPermission(user as any, 'asset', 'update')) return { success: false, error: 'Forbidden' };
 
   const errors: string[] = [];
 
@@ -1047,6 +950,24 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
       return { success: false, error: 'Tactical RMM is not configured yet. Save settings first.' };
     }
 
+    const mappings: Array<{ external_entity_id: string; alga_entity_id: string }> = await tenantScopedTable(knex, 'tenant_external_entity_mappings', tenant)
+      .where({ integration_type: PROVIDER, alga_entity_type: 'asset' })
+      .select(['external_entity_id', 'alga_entity_id']);
+
+    const assetIds = [...new Set(mappings.map(mapping => String(mapping.alga_entity_id)))];
+    const assets: Array<{ asset_id: string; client_id?: string | null }> = assetIds.length
+      ? await tenantScopedTable(knex, 'assets', tenant).whereIn('asset_id', assetIds).select(['asset_id', 'client_id'])
+      : [];
+    if (!assets.length) return { success: true, items_processed: 0, items_created: 0, items_updated: 0, items_failed: 0 };
+    const allowed = new Set((await filterAssetsAllowedForAction(
+      knex, tenant, await createAssetReadContext(knex, tenant, user), assets, 'update',
+    )).map(asset => asset.asset_id));
+    if (!allowed.size) return { success: true, items_processed: 0, items_created: 0, items_updated: 0, items_failed: 0 };
+    const assetIdByAgentId = new Map<string, string>();
+    for (const m of mappings) {
+      if (allowed.has(String(m.alga_entity_id))) assetIdByAgentId.set(String(m.external_entity_id), String(m.alga_entity_id));
+    }
+
     const authMode = (integration.settings?.auth_mode as TacticalRmmAuthMode) || 'api_key';
     const client = await buildConfiguredTacticalClient({
       tenant,
@@ -1056,22 +977,15 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
 
     // GET /software/ returns one row per agent: { id, agent: <numeric pk>, software: [...] }.
     // The pk is not the agent_id our mappings key on, so the agent list bridges the two.
-    const res = await client.request<any>({ method: 'GET', path: '/software/' });
+    const syncTs = new Date();
+    const res = await client.request<any>({ method: 'GET', path: '/software/', requireCompleteResponse: true });
 
-    const rows: any[] = Array.isArray(res)
-      ? res
-      : Array.isArray((res as any)?.results)
-        ? (res as any).results
-        : [];
-
-    const mappings = await tenantScopedTable(knex, 'tenant_external_entity_mappings', tenant)
-      .where({ integration_type: PROVIDER, alga_entity_type: 'asset' })
-      .select(['external_entity_id', 'alga_entity_id']);
-
-    const assetIdByAgentId = new Map<string, string>();
-    for (const m of mappings) {
-      assetIdByAgentId.set(String((m as any).external_entity_id), String((m as any).alga_entity_id));
+    if (res?.next || res?.complete === false || (!Array.isArray(res) &&
+      (!Array.isArray(res?.results) || (typeof res.count === 'number' && res.count !== res.results.length)))) {
+      throw new IncompleteTacticalSoftwareInventoryError();
     }
+
+    const rows: any[] = Array.isArray(res) ? res : res.results;
 
     const agentIdByPk = new Map<string, string>();
     if (rows.some((r) => r && typeof r === 'object' && !('agent_id' in r) && 'agent' in r)) {
@@ -1083,42 +997,85 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
       }
     }
 
-    const softwareByAgent = new Map<string, Array<{ name: string; version?: string | null; publisher?: string | null; installPath?: string | null }>>();
+    const softwareByAgent = new Map<string, SoftwareInventoryItem[]>();
+    const incompleteAgents = new Set<string>();
+    const namelessByAgent = new Map<string, number>();
+    const nameOf = (item: any) => String(item?.name ?? item?.software_name ?? item?.product_name ?? '').trim();
     for (const r of rows) {
       const agentId = r?.agent_id
         ? String(r.agent_id)
         : agentIdByPk.get(String(r?.agent ?? r?.device_id ?? r?.device ?? '')) ?? '';
-      if (!agentId) continue;
+      if (!assetIdByAgentId.has(agentId)) continue;
+      if (r.complete === false || ('software' in r && !Array.isArray(r.software))) {
+        incompleteAgents.add(agentId);
+        continue;
+      }
 
-      const items: any[] = Array.isArray(r?.software) ? r.software : [r];
+      const flat = !Array.isArray(r?.software);
+      // A row with neither a software list nor a name field is a missing list, not a nameless program.
+      if (flat && !['name', 'software_name', 'product_name'].some(field => field in r)) {
+        incompleteAgents.add(agentId);
+        continue;
+      }
+      const { named, nameless } = withoutNamelessSoftware<any>(flat ? [r] : r.software, nameOf);
+      if (nameless) namelessByAgent.set(agentId, (namelessByAgent.get(agentId) ?? 0) + nameless);
       const list = softwareByAgent.get(agentId) || [];
-      for (const item of items) {
-        const name = String(item?.name ?? item?.software_name ?? item?.product_name ?? '').trim();
-        if (!name) continue;
+      for (const item of named) {
+        const name = nameOf(item);
+        const date = String(item?.install_date ?? '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+        const day = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
+        const bytes = parseTacticalSizeToBytes(item?.size_bytes ?? item?.size);
         list.push({
           name,
+          install_date: day && Number.isFinite(day.getTime()) && day.toISOString().startsWith(date) ? date : undefined,
+          size_bytes: bytes !== null && bytes >= 0 && Number.isSafeInteger(Math.round(bytes)) ? Math.round(bytes) : undefined,
           version: item?.version ? String(item.version) : null,
           publisher: item?.publisher ? String(item.publisher) : null,
           installPath: item?.install_path ? String(item.install_path) : (item?.location ? String(item.location) : null),
+          architecture: typeof item?.architecture === 'string' ? item.architecture : undefined,
         });
       }
-      if (list.length) softwareByAgent.set(agentId, list);
+      softwareByAgent.set(agentId, list);
     }
 
-    const syncTs = new Date();
+    // Counted across the agent's rows: one named entry anywhere makes the rest skippable.
+    for (const [agentId, count] of namelessByAgent) {
+      if (incompleteAgents.has(agentId)) continue;
+      if (!softwareByAgent.get(agentId)?.length) {
+        incompleteAgents.add(agentId);
+        continue;
+      }
+      logger.warn('[TacticalRMM] Skipped software entries without a name', {
+        assetId: assetIdByAgentId.get(agentId), count,
+      });
+    }
+    for (const agentId of incompleteAgents) {
+      softwareByAgent.delete(agentId);
+      if (assetIdByAgentId.has(agentId)) errors.push(`Incomplete software inventory for agent ${agentId}.`);
+    }
     let processed = 0;
     let updatedAssets = 0;
     let installed = 0;
 
     for (const [agentId, softwareList] of softwareByAgent.entries()) {
-      processed += softwareList.length;
       const assetId = assetIdByAgentId.get(agentId);
       if (!assetId) continue;
+      processed += softwareList.length;
       try {
-        const stats = await syncAssetSoftwareToNormalizedTables(knex, tenant, assetId, softwareList, syncTs);
+        const stats = await syncAssetSoftwareList(knex, tenant, assetId, softwareList, syncTs, {
+          source: 'tacticalrmm',
+          normalizePublisher: publisher => publisher ? publisher.trim() : null,
+        });
         installed += stats.installed;
-        updatedAssets += 1;
-      } catch {
+        if (stats.applied) updatedAssets += 1;
+        if (stats.conflictingObservations) {
+          logger.warn('[TacticalRMM] Conflicting software installation metadata', {
+            assetId, count: stats.conflictingObservations,
+          });
+        }
+      } catch (error) {
+        // Every further agent would be refused the same way.
+        if (error instanceof SoftwareChangesPausedError) throw error;
         errors.push(`Failed to ingest software for agent ${agentId}.`);
       }
     }
@@ -1136,7 +1093,13 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
       errors: errors.length ? errors : undefined,
     };
   } catch (err) {
-    return { success: false, error: axiosErrorToMessage(err) };
+    if (err instanceof SoftwareChangesPausedError) {
+      return { success: false, error: err.message, messageKey: SOFTWARE_CHANGES_PAUSED_MESSAGE_KEY };
+    }
+    return {
+      success: false,
+      error: err instanceof IncompleteTacticalSoftwareInventoryError ? err.message : axiosErrorToMessage(err),
+    };
   }
 });
 

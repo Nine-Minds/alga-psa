@@ -12,7 +12,12 @@ const state = vi.hoisted(() => ({
   clientError: null as Error | null,
 }));
 
-vi.mock('@/lib/db', () => ({ createTenantKnex: async () => ({ knex: {} }) }));
+vi.mock('@/lib/db', () => ({ createTenantKnex: async () => ({ knex: { transaction: async (work: (trx: unknown) => unknown) => work({ raw: () => undefined }) } }) }));
+
+vi.mock('@alga-psa/shared/rmm/softwareInventory', async (importOriginal) => ({
+  withoutNamelessSoftware: ((await importOriginal()) as typeof import('@alga-psa/shared/rmm/softwareInventory')).withoutNamelessSoftware,
+  syncAssetSoftwareList: async () => ({ applied: true, installed: 0, uninstalled: 0, catalogCreated: 0 }),
+}));
 
 vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
@@ -21,9 +26,10 @@ vi.mock('@alga-psa/db', () => ({
       for (const m of ['where', 'whereNotNull', 'whereIn', 'andWhere', 'first', 'insert', 'returning']) {
         builder[m] = () => builder;
       }
-      builder.select = async () => (name === 'assets' ? state.assets : []);
+      builder.select = () => (name === 'assets' ? Promise.resolve(state.assets) : builder);
       builder.update = async () => 1;
-      builder.then = (resolve: (v: unknown) => unknown) => resolve(undefined);
+      builder.orderBy = () => builder;
+      builder.then = (resolve: (v: unknown) => unknown) => resolve([]);
       return builder;
     },
   }),

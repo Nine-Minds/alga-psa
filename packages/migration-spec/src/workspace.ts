@@ -831,6 +831,8 @@ export const AMP_WORKSPACE_FIELDS = {
     last_seen_at: { kind: 'timestamp' },
     current: { kind: 'flag' },
     removed_at: { kind: 'timestamp' },
+    architecture: { kind: 'text' },
+    last_installed_at: { kind: 'timestamp' },
   },
   asset_facts: {
     asset_package_record_id: { kind: 'reference', target: 'assets', required: true },

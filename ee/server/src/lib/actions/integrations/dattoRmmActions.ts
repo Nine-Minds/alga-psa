@@ -897,10 +897,12 @@ export const ingestDattoRmmSoftwareInventory = withAdvancedAssetsAccess(async (
   input?: { force?: boolean }
 ): Promise<DattoSyncResult> => {
   const permitted = await hasPermission(user as any, 'system_settings', 'update');
-  if (!permitted) return { success: false, error: 'Forbidden' } as DattoSyncResult;
+  if (!permitted || !await hasPermission(user as any, 'asset', 'update')) {
+    return { success: false, error: 'Forbidden' } as DattoSyncResult;
+  }
 
   try {
-    return await runDattoRmmSoftwareIngest({ tenant, force: Boolean(input?.force) });
+    return await runDattoRmmSoftwareIngest({ tenant, force: Boolean(input?.force), user });
   } catch (err) {
     return { success: false, error: dattoErrorMessage(err) } as DattoSyncResult;
   }

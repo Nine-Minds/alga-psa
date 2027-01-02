@@ -337,7 +337,7 @@ describe('AMP validator attacks', () => {
   it('reports a newer version before the unfamiliar tables it introduces', () => {
     const result = buildWith(path => {
       const db = rawDb(path);
-      db.exec("UPDATE amp_manifest SET format_version = '2.20.0'; CREATE TABLE future_entity (name TEXT)");
+      db.exec("UPDATE amp_manifest SET format_version = '2.21.0'; CREATE TABLE future_entity (name TEXT)");
       db.close();
     });
     expect(result.valid).toBe(false);
@@ -666,6 +666,11 @@ describe('AMP validator attacks', () => {
     expect(write({ client_contracts: [{ ...contract, template_package_record_id: 't' }] })).toThrow('Column "client_contracts.template_package_record_id" requires AMP 2.11.0 or later.');
     expect(write({ contract_templates: [{ ...row('t'), name: 'Gold', billing_frequency: 'monthly', state: 'published', currency_code: 'USD' }] }))
       .toThrow('Table "contract_templates" requires AMP 2.11.0 or later.');
+    const installation = { ...row('install'), asset_package_record_id: 'device', software_package_record_id: 'app' };
+    expect(write({ software_installations: [{ ...installation, architecture: 'arm64' }] }))
+      .toThrow('Column "software_installations.architecture" requires AMP 2.20.0 or later.');
+    expect(write({ software_installations: [{ ...installation, last_installed_at: '2026-11-01T12:00:00Z' }] }))
+      .toThrow('Column "software_installations.last_installed_at" requires AMP 2.20.0 or later.');
   }, DOWNGRADE_TIMEOUT_MS);
 
   it('writes a 2.9 package a 2.9 reader can open, and never drops a value to do so', () => {

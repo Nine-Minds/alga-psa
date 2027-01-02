@@ -26,6 +26,7 @@ vi.mock('@ee/lib/integrations/datto/buildClient', () => ({
 
 vi.mock('@ee/lib/integrations/datto/softwareInventory', () => ({
   syncAssetSoftwareList: vi.fn(async (_knex: any, _tenant: string, _assetId: string, list: any[]) => ({
+    applied: true,
     installed: list.length,
     uninstalled: 0,
     catalogCreated: list.length,
@@ -103,6 +104,7 @@ describe('device sync keeps the software ingest marker', () => {
     ingestCalls.length = 0;
     softwareListCalls.length = 0;
     db = createFakeDb(seedDattoTables());
+    db.knex.transaction = (work: (trx: unknown) => unknown) => work(db.knex);
   });
 
   it('survives a device sync, so the following software ingest skips the unchanged device', async () => {
@@ -153,6 +155,7 @@ describe('device sync location', () => {
   beforeEach(() => {
     ingestCalls.length = 0;
     db = createFakeDb(seedDattoTables());
+    db.knex.transaction = (work: (trx: unknown) => unknown) => work(db.knex);
   });
 
   it('writes the site name as the asset location on create and on every update', async () => {

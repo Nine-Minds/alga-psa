@@ -1,6 +1,13 @@
 import axios from 'axios';
 
+import logger from '@alga-psa/core/logger';
 import { createTenantKnex } from '@alga-psa/db';
+import {
+  SOFTWARE_CHANGES_PAUSED_MESSAGE_KEY,
+  SoftwareChangesPausedError,
+  withoutNamelessSoftware,
+} from '@alga-psa/shared/rmm/softwareInventory';
+import { createAssetReadContext, filterAssetsAllowedForAction, type AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
 
 import { tenantScopedTable } from './db';
 import { syncAssetSoftwareList } from './softwareInventory';
@@ -80,6 +87,7 @@ export async function runDattoRmmSoftwareIngest(args: {
   tenant: string;
   deviceUids?: string[];
   force?: boolean;
+  user?: AssetAuthUser;
 }): Promise<DattoSyncResult> {
   const { tenant } = args;
   const errors: string[] = [];
@@ -112,12 +120,13 @@ export async function runDattoRmmSoftwareIngest(args: {
 
     // Mappings outlive assets that were deleted in Alga; only ingest into assets that still exist.
     const assetIds = Array.from(new Set(mappings.map((m) => String(m.alga_entity_id))));
-    const existingAssets = assetIds.length
-      ? ((await tenantScopedTable(knex, 'assets', tenant).whereIn('asset_id', assetIds).select(['asset_id'])) as Array<
-          Record<string, any>
-        >)
+    const existingAssets: Array<{ asset_id: string; client_id?: string | null }> = assetIds.length
+      ? await tenantScopedTable(knex, 'assets', tenant).whereIn('asset_id', assetIds).select(['asset_id', 'client_id'])
       : [];
-    const existingAssetIds = new Set(existingAssets.map((a) => String(a.asset_id)));
+    const allowedAssets = args.user && existingAssets.length
+      ? await filterAssetsAllowedForAction(knex, tenant, await createAssetReadContext(knex, tenant, args.user), existingAssets, 'update')
+      : existingAssets;
+    const existingAssetIds = new Set(allowedAssets.map((a) => String(a.asset_id)));
 
     const targets = mappings.filter((m) => {
       const metadata = (typeof m.metadata === 'object' && m.metadata) || {};
@@ -130,46 +139,58 @@ export async function runDattoRmmSoftwareIngest(args: {
       return audited !== auditStamp((metadata as any).softwareIngestedAuditDate);
     });
 
-    const syncTs = new Date();
     let processed = 0;
     let installed = 0;
     let updatedAssets = 0;
     let failed = 0;
     let handled = 0;
     let haltReason: string | null = null;
+    let paused: SoftwareChangesPausedError | null = null;
 
-    await forEachLimited(targets, DATTO_SOFTWARE_INGEST_CONCURRENCY, () => haltReason !== null, async (mapping) => {
+    await forEachLimited(targets, DATTO_SOFTWARE_INGEST_CONCURRENCY, () => haltReason !== null || paused !== null, async (mapping) => {
       const deviceUid = String(mapping.external_entity_id);
       handled += 1;
       try {
+        const syncTs = new Date();
         const software = await client.listDeviceSoftware(deviceUid);
-        const softwareList = software
-          .map((s) => ({
-            name: String(s?.name ?? '').trim(),
-            version: s?.version ? String(s.version) : null,
-          }))
-          .filter((s) => s.name);
+        const { named, nameless, incomplete } = withoutNamelessSoftware(software, item => item?.name);
+        if (incomplete) throw new Error('Incomplete Datto software inventory');
+        if (nameless) {
+          logger.warn('[DattoRMM] Skipped software entries without a name', {
+            assetId: String(mapping.alga_entity_id), count: nameless,
+          });
+        }
+        const softwareList = named.map(item => (
+          { name: item.name!, version: item.version ? String(item.version) : null }
+        ));
 
-        const stats = await syncAssetSoftwareList(knex, tenant, String(mapping.alga_entity_id), softwareList, syncTs);
+        const stats = await knex.transaction(async trx => {
+          const result = await syncAssetSoftwareList(trx, tenant, String(mapping.alga_entity_id), softwareList, syncTs, {
+            source: 'datto',
+          });
+          const stamp = auditStamp(((mapping.metadata as any) ?? {}).lastAuditDate);
+          if (result.applied && stamp) {
+            await tenantScopedTable(trx, 'tenant_external_entity_mappings', tenant)
+              .where({ id: mapping.id })
+              .update({
+                metadata: trx.raw(`COALESCE(metadata, '{}'::jsonb) || ?::jsonb`, [
+                  JSON.stringify({ softwareIngestedAuditDate: stamp }),
+                ]),
+              });
+          }
+          return result;
+        });
         processed += softwareList.length;
         installed += stats.installed;
-        updatedAssets += 1;
-
-        // Merge instead of overwriting so a concurrent device sync's metadata keys survive.
-        const stamp = auditStamp(((mapping.metadata as any) ?? {}).lastAuditDate);
-        if (stamp) {
-          await tenantScopedTable(knex, 'tenant_external_entity_mappings', tenant)
-            .where({ id: mapping.id })
-            .update({
-              metadata: knex.raw(`COALESCE(metadata, '{}'::jsonb) || ?::jsonb`, [
-                JSON.stringify({ softwareIngestedAuditDate: stamp }),
-              ]),
-            });
-        }
+        if (stats.applied) updatedAssets += 1;
       } catch (err) {
         // A device deleted in Datto since the last device sync is not a failure.
         if (isNotFound(err)) return;
         failed += 1;
+        if (err instanceof SoftwareChangesPausedError) {
+          paused = err;
+          return;
+        }
         if (isAccountWideFailure(err)) {
           // Concurrent workers can hit the same failure; report it once.
           haltReason ??= describeFailure(err);
@@ -179,6 +200,19 @@ export async function runDattoRmmSoftwareIngest(args: {
         if (errors.length < 20) errors.push(message);
       }
     });
+
+    if (paused !== null) {
+      // Every further device would be refused the same way.
+      return {
+        success: false,
+        items_processed: processed,
+        items_created: installed,
+        items_updated: updatedAssets,
+        items_failed: failed + targets.length - handled,
+        error: (paused as SoftwareChangesPausedError).message,
+        messageKey: SOFTWARE_CHANGES_PAUSED_MESSAGE_KEY,
+      };
+    }
 
     if (haltReason !== null) {
       const notChecked = targets.length - handled;

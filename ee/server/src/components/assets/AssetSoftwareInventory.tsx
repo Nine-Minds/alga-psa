@@ -93,9 +93,10 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
     <div className={`bg-white rounded-lg border border-gray-200 ${className}`}>
       {/* Header */}
       <Button
-        id="asset-software-inventory-toggle"
+        id={`asset-software-inventory-${asset.asset_id}`}
         variant="ghost"
         size="row"
+        aria-expanded={isExpanded}
         className="justify-between font-normal"
         onClick={() => setIsExpanded(!isExpanded)}
       >
@@ -130,7 +131,7 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
             ) : (
               <div className="divide-y divide-gray-100">
                 {displaySoftware.map((sw) => (
-                  <div key={sw.software_id} className="px-tile-x py-list-row hover:bg-gray-50">
+                  <div key={sw.install_id} className="px-tile-x py-list-row hover:bg-gray-50">
                     <div className="flex items-start justify-between">
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-gray-900 truncate">
@@ -144,6 +145,11 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
                             <span className="text-xs text-gray-400">{t('assetSoftwareInventory.by', { publisher: sw.publisher })}</span>
                           )}
                         </div>
+                        {(sw.architecture || sw.install_path) && (
+                          <p className="text-xs break-all text-[rgb(var(--color-text-500))]">
+                            {[sw.architecture, sw.install_path].filter(Boolean).join(' · ')}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -168,10 +174,13 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
         <div className="border-t border-gray-200 p-tile">
           <div className="flex flex-wrap gap-toolbar">
             {allSoftware.slice(0, 3).map((sw) => (
-              <Badge variant="default-muted"
-                key={`preview-${sw.software_id}`}
+              <Badge
+                variant="default-muted"
+                key={`preview-${sw.install_id}`}
+                title={sw.install_path ?? undefined}
               >
-                {sw.name.length > 20 ? `${sw.name.substring(0, 20)}...` : sw.name}
+                {[sw.name.length > 20 ? `${sw.name.substring(0, 20)}...` : sw.name, sw.version, sw.architecture]
+                  .filter(Boolean).join(' · ')}
               </Badge>
             ))}
             {inventory.total > 3 && (

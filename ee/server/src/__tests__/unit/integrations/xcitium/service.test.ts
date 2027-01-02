@@ -157,7 +157,11 @@ describe('Xcitium manual sync', () => {
     h.software.mockResolvedValue([{ name: 'Synthetic Application', version: '1.2', publisher: 'Test' }]);
     await syncXcitiumCompany('tenant-a', 'mapping', 'actor', selection);
     expect(h.software).toHaveBeenCalledWith(selection, expect.objectContaining({ id: 10, uuid: selection.uuid }));
-    expect(h.syncSoftware).toHaveBeenCalledWith(h.ingest.mock.calls[0][0].knex, 'tenant-a', 'asset', [{ name: 'Synthetic Application', version: '1.2', publisher: 'Test' }]);
+    expect(h.syncSoftware).toHaveBeenCalledWith(
+      h.ingest.mock.calls[0][0].knex, 'tenant-a', 'asset',
+      [{ name: 'Synthetic Application', version: '1.2', publisher: 'Test' }],
+      expect.any(Date), { source: 'xcitium' },
+    );
   });
   it('imports the device and preserves existing inventory when its software read fails', async () => {
     h.software.mockRejectedValue(new Error('Incomplete software inventory'));
@@ -179,8 +183,11 @@ describe('Xcitium manual sync', () => {
       .toEqual({ imported: 3, assigned: 0, softwareFailed: 1, healthFailed: 0 });
     expect(h.ingest).toHaveBeenCalledTimes(3);
     expect(h.syncSoftware).toHaveBeenCalledTimes(2);
-    expect(h.syncSoftware).toHaveBeenCalledWith(expect.anything(), 'tenant-a', 'asset-11', []);
-    expect(h.syncSoftware).toHaveBeenCalledWith(expect.anything(), 'tenant-a', 'asset-12', [{ name: 'Synthetic Application' }]);
+    expect(h.syncSoftware).toHaveBeenCalledWith(expect.anything(), 'tenant-a', 'asset-11', [], expect.any(Date), { source: 'xcitium' });
+    expect(h.syncSoftware).toHaveBeenCalledWith(
+      expect.anything(), 'tenant-a', 'asset-12', [{ name: 'Synthetic Application' }],
+      expect.any(Date), { source: 'xcitium' },
+    );
   });
   it('does not read software or assign contacts for deleted devices', async () => {
     h.mapping.contact_assignment_mode = 'auto';
@@ -195,7 +202,7 @@ describe('Xcitium manual sync', () => {
     h.software.mockResolvedValue([]);
     h.syncSoftware.mockRejectedValue(new Error('Catalog write failed'));
     await expect(syncXcitiumCompany('tenant-a', 'mapping', 'actor', selection)).rejects.toThrow('Catalog write');
-    expect(h.syncSoftware).toHaveBeenCalledWith(expect.anything(), 'tenant-a', 'asset', []);
+    expect(h.syncSoftware).toHaveBeenCalledWith(expect.anything(), 'tenant-a', 'asset', [], expect.any(Date), { source: 'xcitium' });
     expect(h.queries.every(q => !q.patch)).toBe(true);
   });
   it('uses guarded assignment only after opt-in, without writing owner as current user', async () => {

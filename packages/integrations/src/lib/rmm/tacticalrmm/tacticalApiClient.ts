@@ -1,5 +1,11 @@
 import axios, { AxiosError, AxiosInstance } from 'axios';
 
+export class IncompleteTacticalSoftwareInventoryError extends Error {
+  constructor() {
+    super('Incomplete Tactical RMM software inventory');
+  }
+}
+
 export type TacticalRmmAuthMode = 'api_key' | 'knox';
 
 export interface TacticalBetaPage<T> {
@@ -99,6 +105,7 @@ export class TacticalRmmClient {
     path: string;
     params?: Record<string, any>;
     data?: any;
+    requireCompleteResponse?: boolean;
     // Avoid infinite loops: one refresh attempt max.
     _didRefresh?: boolean;
   }): Promise<T> {
@@ -112,6 +119,9 @@ export class TacticalRmmClient {
         data: args.data,
         headers,
       });
+      if (args.requireCompleteResponse && res.status === 206) {
+        throw new IncompleteTacticalSoftwareInventoryError();
+      }
       return res.data;
     } catch (err) {
       if (

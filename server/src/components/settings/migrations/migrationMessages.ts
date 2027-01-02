@@ -5,6 +5,7 @@ const messages: Record<string, string> = {
   "CONTRACT_OWNER_UNAVAILABLE": "The contract’s organization was not imported.",
   "TIME_ENTRY_TICKET_UNAVAILABLE": "The time entry’s ticket was not imported.",
   "TIME_ENTRY_TECHNICIAN_UNMAPPED": "The time entry was skipped because the technician has no active MSP user mapping.",
+  "SOFTWARE_CHANGES_PAUSED": "Software changes are paused until an administrator finishes the upgrade.",
   "CATALOG_PRICES_DEFERRED": "Prices were left for separate review in Price books.",
   "MIGRATION_DIRECT_DATABASE_REQUIRED": "Migration apply requires a direct PostgreSQL connection. Ask your administrator to configure DB_HOST_ADMIN and DB_PORT_ADMIN for PostgreSQL, not PgBouncer.",
   "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "The source contact was not imported. The comment keeps the source author name as text.",

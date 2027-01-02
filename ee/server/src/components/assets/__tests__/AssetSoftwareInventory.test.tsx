@@ -27,7 +27,7 @@ vi.mock('@alga-psa/assets/actions/softwareActions', () => ({
 import { AssetSoftwareInventory } from '../AssetSoftwareInventory';
 
 const item = (id: string, name: string) => ({
-  software_id: id, name, publisher: 'Vendor', category: null, software_type: 'application', version: '1.0',
+  software_id: id, install_id: `install-${id}`, name, publisher: 'Vendor', category: null, software_type: 'application', version: '1.0',
   install_date: null, size_bytes: null, first_seen_at: '2026-01-01T00:00:00.000Z',
   is_current: true, is_managed: false, is_security_relevant: false,
 });
@@ -52,13 +52,13 @@ describe('AssetSoftwareInventory (EE drawer panel)', () => {
   it('renders from asset_software even when the legacy JSON is empty, counting the full total', async () => {
     render(<AssetSoftwareInventory asset={tactical} />);
     expect(await screen.findByText('assetSoftwareInventory.appsCount:count=7')).toBeTruthy();
-    expect(screen.getByText('Google Chrome')).toBeTruthy();
+    expect(screen.getByText('Google Chrome · 1.0')).toBeTruthy();
     expect(getAssetSoftware).toHaveBeenCalledWith({ asset_id: 'a1', search: undefined, limit: 100 });
   });
 
   it('searches server-side after a debounce and reports shown vs total', async () => {
     render(<AssetSoftwareInventory asset={tactical} />);
-    await screen.findByText('Google Chrome');
+    await screen.findByText('Google Chrome · 1.0');
     fireEvent.click(screen.getByText('assetSoftwareInventory.heading'));
     getAssetSoftware.mockResolvedValue(list([item('s2', 'Zoom')], 1));
     vi.useFakeTimers({ shouldAdvanceTime: true });

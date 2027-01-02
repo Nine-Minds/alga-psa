@@ -10,6 +10,7 @@
 //    Never retry progressively older baselines after a failure.
 // 2. Build the baseline schema with prepareUpgradeSchema (CE+EE combined, baseline's own
 //    migration helpers), apply it to a fresh database, run the baseline's dev seeds.
+//    Add the rows in scripts/lib/upgrade-existing-data.mjs: an install with data.
 // 3. Snapshot, apply the PR's combined migrations with `migrate.latest`, snapshot again.
 // 4. Structural N-1 assertions (scripts/lib/n1-schema.mjs): ledger append-only, no table or
 //    column dropped, no type narrowed, no primary/unique constraint lost.
@@ -32,6 +33,7 @@ import knex from 'knex';
 
 import { assertN1, snapshotSchema } from '../lib/n1-schema.mjs';
 import { classifySmokeFailure, environmentMessages } from '../lib/smoke-failure.mjs';
+import { seedExistingSoftwareInstall } from '../lib/upgrade-existing-data.mjs';
 import { prepareReleaseNodeModules } from '../lib/upgrade-release-deps.mjs';
 import { prepareUpgradeSchema } from '../lib/upgrade-schema-source.mjs';
 
@@ -149,6 +151,8 @@ async function main(argv) {
       await db.seed.run({ directory: seedDir, loadExtensions: ['.cjs'] });
       log('baseline dev seeds applied');
     }
+    await seedExistingSoftwareInstall(db);
+    log('existing software installation added');
     const before = await snapshotSchema(db);
 
     process.chdir(path.join(prDir, 'server'));
@@ -226,6 +230,7 @@ async function checkCurrentBase({ admin, tip, tipDir, pr, prDir, database }) {
   await withFreshDatabase(admin, database, async db => {
     process.chdir(path.join(tipDir, 'server'));
     await db.migrate.latest({ directory: tip.directory, loadExtensions: ['.cjs'] });
+    await seedExistingSoftwareInstall(db);
     const before = await snapshotSchema(db);
     process.chdir(path.join(prDir, 'server'));
     await db.migrate.latest({ directory: pr.directory, loadExtensions: ['.cjs'] });

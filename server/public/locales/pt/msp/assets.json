@@ -1816,6 +1816,7 @@
       "message": "{{name}} será marcado como desinstalado neste dispositivo. O histórico de instalação é mantido."
     },
     "success": {
+      "alreadyInstalled": "Esta instalação já está na lista",
       "added": "Software adicionado",
       "updated": "Software atualizado",
       "removed": "Software marcado como desinstalado"
@@ -2124,6 +2125,7 @@
       "billingProfileUnavailable": "O perfil de faturamento selecionado não está disponível para este cliente.",
       "mspDefaultCompanyMissing": "Não é possível salvar um ativo de propriedade do MSP porque este locatário não tem uma empresa padrão configurada.",
       "mspClientMismatch": "Ativos de propriedade do MSP devem pertencer ao registro de cliente da sua própria empresa.",
+      "softwareChangesPaused": "As alterações de software estão pausadas até que um administrador conclua a atualização.",
       "ticketUpdateDenied": "Você não tem permissão para atualizar este ticket.",
       "projectUpdateDenied": "Você não tem permissão para atualizar este projeto.",
       "removeLinkDenied": "Você não tem permissão para remover este vínculo do ativo."

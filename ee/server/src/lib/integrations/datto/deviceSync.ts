@@ -63,6 +63,8 @@ export interface DattoSyncResult {
   items_failed: number;
   errors?: string[];
   error?: string;
+  /** Translates `error` at the action boundary. */
+  messageKey?: string;
 }
 
 export interface DattoDeviceSyncOptions {

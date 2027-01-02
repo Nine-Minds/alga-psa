@@ -335,7 +335,7 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 | `asset_printers` | `asset_package_record_id`, `model`, `address`, `networked`, `color`, `duplex`, `paper_size`, `supplies` |
 | `asset_mobile_devices` | `asset_package_record_id`, `os`, `os_version`, `model`, `imei`, `phone`, `carrier`, `supervised`, `applications` |
 | `software` | `name`, `publisher`, `category`, `kind`, `managed`, `security_relevant` |
-| `software_installations` | `asset_package_record_id`, `software_package_record_id`, `version`, `installed_at`, `path`, `size`, `first_seen_at`, `last_seen_at`, `current`, `removed_at` |
+| `software_installations` | `asset_package_record_id`, `software_package_record_id`, `version`, `installed_at`, `path`, `size`, `first_seen_at`, `last_seen_at`, `current`, `removed_at`; from 2.20, `architecture`, `last_installed_at` |
 | `asset_facts` | `asset_package_record_id`, `kind`, `namespace`, `key`, `label`, `text`, `number`, `flag`, `value`, `source` |
 | `asset_changes` | `asset_package_record_id`, `actor_package_record_id`, `kind`, `changes`, `occurred_at` |
 | `asset_relationships` | `parent_package_record_id`, `child_package_record_id`, `kind` |

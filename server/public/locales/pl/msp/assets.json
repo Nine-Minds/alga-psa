@@ -1818,6 +1818,7 @@
       "message": "{{name}} zostanie oznaczone jako odinstalowane na tym urządzeniu. Historia instalacji zostanie zachowana."
     },
     "success": {
+      "alreadyInstalled": "Ta instalacja jest już na liście",
       "added": "Oprogramowanie dodane",
       "updated": "Oprogramowanie zaktualizowane",
       "removed": "Oprogramowanie oznaczone jako odinstalowane"
@@ -2126,6 +2127,7 @@
       "billingProfileUnavailable": "Wybrany profil rozliczeniowy jest niedostępny dla tego klienta.",
       "mspDefaultCompanyMissing": "Nie można zapisać zasobu należącego do MSP, ponieważ ta organizacja nie ma skonfigurowanej domyślnej firmy.",
       "mspClientMismatch": "Zasoby należące do MSP muszą należeć do rekordu klienta Twojej firmy.",
+      "softwareChangesPaused": "Zmiany w oprogramowaniu są wstrzymane, dopóki administrator nie dokończy aktualizacji.",
       "ticketUpdateDenied": "Nie masz uprawnień do aktualizowania tego zgłoszenia.",
       "projectUpdateDenied": "Nie masz uprawnień do aktualizowania tego projektu.",
       "removeLinkDenied": "Nie masz uprawnień do usunięcia tego powiązania zasobu."

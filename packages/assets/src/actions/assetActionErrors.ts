@@ -161,6 +161,9 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
 
   if (error instanceof Error) {
     const message = error.message;
+    if (error.name === 'SoftwareChangesPausedError') {
+      return actionError(message, 'msp/assets:errors.asset.softwareChangesPaused');
+    }
     if (isAuthorizationThrow(error)) {
       // A refusal thrown as a keyed CodedError keeps its key, so the withAuth
       // boundary localizes the sentence a dialog then shows. Un-keyed throws —

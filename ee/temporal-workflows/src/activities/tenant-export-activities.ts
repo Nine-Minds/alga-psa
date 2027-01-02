@@ -84,6 +84,7 @@ const TENANT_TABLES_EXPORT_ORDER: string[] = [
   'asset_remote_access_links',
   'asset_history',
   'asset_associations',
+  'software_catalog',
   'asset_software',
   'asset_maintenance_schedules',
 

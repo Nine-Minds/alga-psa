@@ -1816,6 +1816,7 @@
       "message": "{{name}} sera marqué comme désinstallé sur cet appareil. Son historique d'installation est conservé."
     },
     "success": {
+      "alreadyInstalled": "Cette installation figure déjà dans la liste",
       "added": "Logiciel ajouté",
       "updated": "Logiciel mis à jour",
       "removed": "Logiciel marqué comme désinstallé"
@@ -2124,6 +2125,7 @@
       "billingProfileUnavailable": "Le profil de facturation sélectionné n'est pas disponible pour ce client.",
       "mspDefaultCompanyMissing": "Impossible d’enregistrer un actif appartenant au MSP car aucune entreprise par défaut n’est configurée pour ce locataire.",
       "mspClientMismatch": "Les actifs appartenant au MSP doivent être rattachés à la fiche client de votre propre entreprise.",
+      "softwareChangesPaused": "Les modifications logicielles sont suspendues jusqu’à ce qu’un administrateur termine la mise à niveau.",
       "ticketUpdateDenied": "Vous n’êtes pas autorisé à modifier ce ticket.",
       "projectUpdateDenied": "Vous n’êtes pas autorisé à modifier ce projet.",
       "removeLinkDenied": "Vous n’êtes pas autorisé à supprimer ce lien avec l’actif."

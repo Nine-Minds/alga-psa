@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   keyOnly: false,
   writes: [] as Array<{ assetId: string; items: unknown[] }>,
   result: null as unknown,
+  installations: [] as Array<Record<string, unknown>>,
 }));
 const principal = vi.hoisted(() => ({
   user_id: 'asset-software-write-user',
@@ -62,7 +63,7 @@ vi.mock('server/src/lib/authorization/kernel', () => ({
   })),
 }));
 vi.mock('@alga-psa/assets/actions/softwareActions', () => ({
-  getAssetSoftwareForApi: vi.fn(async () => []),
+  getAssetSoftwareForApi: vi.fn(async () => state.installations),
   replaceAssetSoftware: vi.fn(async (assetId: string, items: unknown[]) => {
     state.writes.push({ assetId, items });
     return state.result ?? { installed: 2, uninstalled: 1, total_current: 3 };
@@ -76,6 +77,7 @@ beforeEach(() => {
   state.keyOnly = false;
   state.writes = [];
   state.result = null;
+  state.installations = [];
 });
 
 const put = (body: unknown, options?: { raw?: string }) => software.PUT(
@@ -167,6 +169,16 @@ describe('asset software PUT response and authorization', () => {
     expect(body._links.self.href).toBe('/api/v1/assets/write-asset/software');
   });
 
+  it('answers 503 while the installation switch is still pending', async () => {
+    state.result = {
+      actionError: 'Software changes are paused until an administrator finishes the upgrade.',
+      messageKey: 'msp/assets:errors.asset.softwareChangesPaused',
+    };
+    const response = await put({ software: [{ name: 'Example Runtime' }] });
+    expect(response.status).toBe(503);
+    expect(JSON.stringify(await response.json())).toContain('until an administrator finishes the upgrade');
+  });
+
   it('maps a permission error to 403', async () => {
     state.result = { permissionError: 'Permission denied: Cannot update assets' };
     const response = await put({ software: [] });
@@ -208,4 +220,25 @@ describe('asset software PUT response and authorization', () => {
     expect(response.status).toBe(200);
     expect((await response.json()).data).toEqual({ installed: null, uninstalled: null, total_current: null });
   });
+});
+
+it('paginates same-title installation IDs independently and preserves targeting fields in PUT', async () => {
+  const first = '00000000-0000-4000-8000-000000000001';
+  const second = '00000000-0000-4000-8000-000000000002';
+  state.installations = [
+    { software_id: 'title-id', install_id: second, name: 'Compiler', version: '2', is_current: true },
+    { software_id: 'title-id', install_id: first, name: 'Compiler', version: '1', is_current: true },
+  ];
+  for (const [page, id] of [[1, first], [2, second]]) {
+    const response = await software.GET(new Request(
+      `http://localhost/api/v1/assets/write-asset/software?limit=1&page=${page}`,
+      { headers: { 'x-api-key': 'key-secret' } },
+    ), { params: Promise.resolve({ id: 'write-asset' }) });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ data: [{ install_id: id }], pagination: { total: 2 } });
+  }
+  const items = [{ install_id: first, name: 'Compiler', version: null, architecture: 'x64', install_path: '/opt/compiler' }];
+  expect((await put({ software: items })).status).toBe(200);
+  expect(state.writes[0].items).toEqual(items);
+  expect((await put({ software: [{ name: 'Compiler', install_id: 'bad-id' }] })).status).toBe(400);
 });

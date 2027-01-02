@@ -1816,6 +1816,7 @@
       "message": "{{name}} wordt op dit apparaat als verwijderd gemarkeerd. De installatiegeschiedenis blijft bewaard."
     },
     "success": {
+      "alreadyInstalled": "Deze installatie staat al in de lijst",
       "added": "Software toegevoegd",
       "updated": "Software bijgewerkt",
       "removed": "Software als verwijderd gemarkeerd"
@@ -2124,6 +2125,7 @@
       "billingProfileUnavailable": "Het geselecteerde factureringsprofiel is niet beschikbaar voor deze klant.",
       "mspDefaultCompanyMissing": "Kan een MSP-eigen asset niet opslaan omdat deze tenant geen standaardbedrijf heeft geconfigureerd.",
       "mspClientMismatch": "MSP-eigen assets moeten gekoppeld zijn aan het klantrecord van uw eigen bedrijf.",
+      "softwareChangesPaused": "Softwarewijzigingen zijn gepauzeerd totdat een beheerder de upgrade heeft voltooid.",
       "ticketUpdateDenied": "U hebt geen toestemming om dit ticket bij te werken.",
       "projectUpdateDenied": "U hebt geen toestemming om dit project bij te werken.",
       "removeLinkDenied": "U hebt geen toestemming om deze assetkoppeling te verwijderen."

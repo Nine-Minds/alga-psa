@@ -774,12 +774,17 @@ export const WORKSPACE_MAPPING = {
     managed: 'is_managed',
     security_relevant: 'is_security_relevant',
   } },
-  software_installations: { table: 'asset_software', key: 'asset_id', identity: ['asset_id', 'software_id'], columns: {
+  // Regenerate install_key from the restored discriminators in the unbound namespace.
+  // Indistinguishable or undiscriminated history gets a per-row legacy key.
+  // inventory_source stays null until a destination provider can match the row.
+  software_installations: { table: 'asset_software', key: 'install_id', identity: ['asset_id', 'software_id', 'install_id'], columns: {
     asset_package_record_id: 'asset_id',
     software_package_record_id: 'software_id',
     version: 'version',
     installed_at: 'install_date',
     path: 'install_path',
+    architecture: 'architecture',
+    last_installed_at: 'last_installed_at',
     size: 'size_bytes',
     first_seen_at: 'first_seen_at',
     last_seen_at: 'last_seen_at',
@@ -3027,6 +3032,8 @@ export const CORE_DETAIL_MAPPING = {
     resolution: 'is_resolution',
     automatic: 'is_system_generated',
   } },
+  // Leave software_inventory_observed_at null so the first complete destination
+  // snapshot is accepted regardless of the source workspace's observation clock.
   assets: { table: 'assets', key: 'asset_id', columns: {
     purchase_cost_minor: 'purchase_cost',
     purchase_cost_currency: 'purchase_cost_currency',

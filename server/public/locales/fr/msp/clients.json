@@ -2580,6 +2580,7 @@
   "clientSoftware": {
     "columns": {
       "assets": "Actifs",
+      "installs": "Installations",
       "lastSeen": "Dernière détection",
       "title": "Titre",
       "versions": "Versions"

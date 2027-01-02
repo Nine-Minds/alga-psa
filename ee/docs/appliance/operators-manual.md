@@ -82,6 +82,28 @@ Application update flow (what "Run update" does):
 This flow is application-only in v1: it moves all AlgaPSA services to the
 release pinned by the channel without touching the OS or k3s.
 
+### Finish the software inventory upgrade
+
+An appliance that already has software inventory needs one manual step after the update to the release that keeps side-by-side installations of one program. Software inventory is read-only until you run it. A new appliance needs nothing.
+
+The order and the warnings are the same as in the [setup guide](../../../docs/getting-started/setup_guide.md#finish-the-software-inventory-upgrade):
+
+1. Take a database backup.
+2. Tell your team to stop editing software and running imports.
+3. Apply the update, and wait until every pod in the `msp` namespace runs the new release.
+4. On the appliance host, run the switch:
+
+   ```bash
+   sudo kubectl --kubeconfig /etc/rancher/k3s/k3s.yaml -n msp exec deploy/alga-core-sebastian -- \
+     sh -c 'cd /app/server && PGHOST=$DB_HOST_ADMIN PGPORT=$DB_PORT_ADMIN PGDATABASE=$DB_NAME_SERVER PGUSER=$DB_USER_ADMIN PGPASSWORD=$DB_PASSWORD_ADMIN node scripts/cutover-software-installations.cjs --writers-drained'
+   ```
+
+   `DB_HOST_ADMIN` and `DB_PORT_ADMIN` point at Postgres directly, not at PgBouncer.
+5. Resume software edits and imports.
+6. Verify by saving a change to a device's software list.
+
+There is no automatic way back. Returning to the old release means restoring the backup.
+
 ## OS/K3s Maintenance In v1
 
 Ubuntu package updates and k3s upgrades are not automated in v1.
