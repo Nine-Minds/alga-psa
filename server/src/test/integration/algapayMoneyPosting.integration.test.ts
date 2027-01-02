@@ -1981,6 +1981,15 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const migration = createRequire(import.meta.url);
     await migration('../../../../ee/server/migrations/20251124120000_create_payment_provider_tables.cjs').up(db);
     await migration('../../../../ee/server/migrations/20260926091000_create_autopay_tables.cjs').up(db);
+    // Collection checks also read the ACH and credit-recovery columns every migrated database has.
+    // The ACH migration adds a constraint, so apply the set once per suite database.
+    if (!await db.schema.hasColumn('invoice_autopay_attempts', 'submission_reservation')) {
+      for (const name of [
+        '20261222150000_track_legacy_checkout_credit_recovery', '20261228031312_stripe_ach_autopay',
+        '20261228035400_recover_stripe_ach_work', '20270101044055_mark_unsubmitted_recovered_autopay',
+        '20270101044057_reserve_recovered_autopay_submission',
+      ]) await migration(`../../../../ee/server/migrations/${name}.cjs`).up(db);
+    }
     const tenant = f.tenant;
     const [{ payment_method_id }] = await db('payment_methods').insert({
       tenant, client_id: f.clientId, billing_profile_id: f.profileId, type: 'credit_card',
