@@ -142,7 +142,7 @@ export interface AlgaPaySyncEngineDeps {
   pollerOptions?: Partial<AlgaPayEventPollerOptions>;
   snapshotOptions?: Partial<AlgaPaySnapshotRepairOptions>;
   /** New collection admission and eligible zero-cash status rules. */
-  isCollectionEnabled?: (tenant: string) => Promise<boolean>;
+  isCollectionEnabled?: (tenant: string) => Promise<boolean | 'unknown'>;
   /** Optional resolver mapping a local delegation row to its remote `external_reference`. */
   externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
 }
@@ -742,6 +742,23 @@ export class AlgaPaySyncEngine {
     };
   }
 
+  private async resolveCollectionFlag(
+    tenant: string,
+  ): Promise<{ collectionEnabled: boolean | undefined; collectionUnknown: boolean }> {
+    if (!this.deps.isCollectionEnabled) {
+      return { collectionEnabled: undefined, collectionUnknown: false };
+    }
+    try {
+      const result = await this.deps.isCollectionEnabled(tenant);
+      if (result === 'unknown') {
+        return { collectionEnabled: false, collectionUnknown: true };
+      }
+      return { collectionEnabled: result, collectionUnknown: false };
+    } catch {
+      return { collectionEnabled: false, collectionUnknown: true };
+    }
+  }
+
   private async executeClaimedCommand(
     tenant: string,
     connectionId: string,
@@ -753,7 +770,7 @@ export class AlgaPaySyncEngine {
   }> {
     let capturedContext: AlgaPayCommandHandlerContext | null = null;
     try {
-      const collectionEnabled = await this.deps.isCollectionEnabled?.(tenant);
+      const { collectionEnabled, collectionUnknown } = await this.resolveCollectionFlag(tenant);
       const runWithContext = async (client: AlgaPayClient, route: ResolvedAlgaPayRoute) => {
         const ctx: AlgaPayCommandHandlerContext = {
           tenant,
@@ -766,6 +783,7 @@ export class AlgaPaySyncEngine {
           clock: this.clock,
           externalReferenceResolver: this.deps.externalReferenceResolver,
           collectionEnabled,
+          collectionUnknown,
         };
         capturedContext = ctx;
         return handler.execute(ctx);
@@ -1369,7 +1387,7 @@ export class AlgaPaySyncEngine {
   }> {
     const afterCommitCallbacks: Array<() => Promise<void>> = [];
 
-    const collectionEnabled = await this.deps.isCollectionEnabled?.(tenant);
+    const { collectionEnabled, collectionUnknown } = await this.resolveCollectionFlag(tenant);
     const accountingConnections = this.deps.store.rootKnex && events.some(event =>
       event.type === 'refund.succeeded' && this.registry.resolveEventHandler(event.type))
       ? await prepareAdjustmentAccounting(tenant) : undefined;
@@ -1454,6 +1472,7 @@ export class AlgaPaySyncEngine {
             clock: this.clock,
             rootKnex: this.deps.store.rootKnex,
             collectionEnabled,
+            collectionUnknown,
             accountingConnections,
             externalReferenceResolver: this.deps.externalReferenceResolver,
             onAfterCommit: (callback) => {
@@ -1661,7 +1680,7 @@ export class AlgaPaySyncEngine {
   ): Promise<AlgaPaySnapshotRepairResult> {
     const afterCommitCallbacks: Array<() => Promise<void>> = [];
 
-    const collectionEnabled = await this.deps.isCollectionEnabled?.(tenant);
+    const { collectionEnabled, collectionUnknown } = await this.resolveCollectionFlag(tenant);
     const accountingConnections = this.deps.store.rootKnex && snapshot.reversals.some(reversal =>
       reversal.kind === 'refund' && reversal.status.trim().toLowerCase() === 'succeeded')
       ? await prepareAdjustmentAccounting(tenant) : undefined;
@@ -1708,6 +1727,7 @@ export class AlgaPaySyncEngine {
           recordDiscrepancy,
           rootKnex: this.deps.store.rootKnex,
           collectionEnabled,
+          collectionUnknown,
           accountingConnections,
           externalReferenceResolver: this.deps.externalReferenceResolver,
           onAfterCommit: (callback) => {
@@ -2079,6 +2099,18 @@ export class AlgaPaySyncEngine {
         }
       }
       poll = await this.pollEvents(tenant, connectionId, options.poll);
+    }
+
+    if (this.registry.resolveEventHandler('refund.succeeded')) {
+      const { replayRefundsAwaitingFlag } = await import('./moneyPostingHandlers');
+      await replayRefundsAwaitingFlag({
+        tenant,
+        connectionId,
+        store: this.deps.store,
+        clock: this.clock,
+        resolveCollectionFlag: (t) => this.resolveCollectionFlag(t),
+        externalReferenceResolver: this.deps.externalReferenceResolver,
+      });
     }
 
     if (!options.skipOutbox) {

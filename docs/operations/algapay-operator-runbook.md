@@ -225,6 +225,10 @@ A claimed refund stays unheld while its command has no outcome and remains `pend
 
 Claims are only made while `alga-pay` is on, but they are settled regardless of the flag. A refund claimed with the flag on can gain a review item and hold after the flag is turned off; it can be resolved once the flag is on again.
 
+**Feature flag lookup outages.** When a flag lookup fails during sync, Alga distinguishes the outage from `alga-pay` being evaluated off or PostHog being intentionally unconfigured (`not_configured`). Unmatched and provisional-legacy succeeded refunds are deferred without posting the payment reversal, so invoice balances do not reopen unheld while the flag state is unknown. Deferred refunds wait without a time limit, and sync logs a warning once any refund has waited at least 1 hour. When flag evaluation recovers, `algapay-sync` (`runConnectionSync` via `replayRefundsAwaitingFlag`) replays waiting refunds before dispatching queued outbox commands so each refund is recorded once, with a review item and collection hold when `alga-pay` is on or normally when it is off. Installations where PostHog is not configured (`not_configured`) are unaffected and post refunds immediately without deferral.
+
+To inspect refunds waiting on a flag lookup, query `algapay_transaction_identities` where `transaction_kind = 'refund_awaiting_identity'`, `applied_at IS NULL`, and `metadata->'deferred_refund'->>'awaiting' = 'flag'`. During a prolonged PostHog outage, set `FEATURE_FLAG_TENANTS__ALGA_PAY` to resolve the flag locally so the next sync cycle replays waiting refunds without waiting on PostHog.
+
 A `reversal_mismatch` item saying that reversals, refund credit and outstanding refunds exceeded the original payment means the source is over-committed. Credit already issued or used is not changed, new refunds and adjustments on that source are refused, and requests already accepted can still execute. Review pending adjustment legs and refund commands on that payment.
 
 ## 4. Installation replacement and writer transfer
