@@ -17,6 +17,7 @@ import { checkClientPortalRoleScope, CLIENT_ONLY_ROLE_FILTER } from '../lib/clie
 import { assertSecuritySettingsPermission } from '../lib/securitySettingsPermission';
 import { isBuiltInRoleName } from '../lib/policy/builtInRoles';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
+import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 
 const policyEngine = new PolicyEngine();
 
@@ -494,6 +495,7 @@ export const assignRoleToUser = withAuth(async (currentUser, { tenant }, userId:
         // The shared write re-derives contacts.is_client_admin from the role set
         // in this transaction (client users only).
         // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+        await assertMspRoleGrantsWithinActorPermissions(currentUser.user_id, tenant, trx, [roleId], userId);
         const [userRole] = await addUserRoles(trx, tenant, userId, [roleId]);
 
         return userRole;

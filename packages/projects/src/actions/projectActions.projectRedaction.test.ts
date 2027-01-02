@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({
   rows: [{ project_id: 'p1', project_name: 'Visible', description: 'secret', budgeted_hours: 5400, client_id: 'c1', assigned_to: 'u1' }],
   enrichedInput: [] as any[],
+  resources: [] as any[],
+  checklist: [] as any[],
   decision: { allowed: true, redactedFields: ['*'] },
+  permission: true,
   update: vi.fn(),
   findUser: vi.fn(),
   decide: vi.fn(),
@@ -23,26 +26,29 @@ vi.mock('@alga-psa/auth', () => ({
 }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
-  withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => fn({}),
+  withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => fn({ raw: vi.fn() }),
   tenantDb: () => ({
     table: (table: string) => {
-      if (table === 'contacts') {
-        const query = {
-          modify: () => query,
-          orderBy: () => query,
-          select: async () => [directoryContact, { contact_name_id: 'other-contact', full_name: 'Other contact', client_id: 'c2' }],
-        };
-        return query;
-      }
-      if (table === 'clients') {
-        return { select: () => ({ whereIn: async () => [
-          { client_id: 'c1', client_name: 'restored client' },
-          { client_id: 'c2', client_name: 'Other client' },
-        ] }) };
-      }
-      const builder = { where: () => builder, select: () => Promise.resolve(
-        table === 'time_entries' ? [{ billable_duration: 60 }] : [{ is_closed: true }]
-      ) };
+      let id: string | undefined;
+      let ids: string[] | undefined;
+      let columns: string[] = [];
+      const rows = () => {
+        if (table === 'projects') return h.tenant === 'tenant' ? h.rows : [];
+        if (table === 'contacts') return [directoryContact, { contact_name_id: 'other-contact', full_name: 'Other contact', client_id: 'c2' }];
+        if (table === 'clients' || table === 'clients as c') return [{ client_id: 'c1', client_name: 'restored client' }, { client_id: 'c2', client_name: 'Other client' }];
+        if (table === 'time_entries') return [{ billable_duration: 60 }];
+        if (table === 'project_tasks') return [{ is_closed: true }];
+        return [];
+      };
+      const builder = {
+        where: (filters: any) => { id = filters?.project_id; return builder; },
+        whereRaw: () => builder, modify: () => builder, orderBy: () => builder,
+        select: (...fields: string[]) => { columns = fields; return builder; },
+        whereIn: (_field: string, values: string[]) => { ids = values; return builder; },
+        first: async () => rows().find((row: any) => !id || row.project_id === id),
+        then: (resolve: (rows: any[]) => unknown, reject: (error: unknown) => unknown) =>
+          Promise.resolve(rows().filter((row: any) => !ids || ids.includes(row.project_id ?? row.contact_name_id ?? row.client_id))).then(resolve, reject),
+      };
       return builder;
     },
     tenantJoin: vi.fn(),
@@ -54,7 +60,13 @@ vi.mock('../models/project', () => ({ default: {
     tenant === 'tenant' ? h.rows.find(record => record.project_id === id) : undefined,
   getPhases: async () => [],
   getEffectiveStatusMappings: async () => [],
-  getByIdsRecords: async () => h.rows,
+  getByIds: async (_trx: unknown, _tenant: string, ids: string[]) => h.rows.filter(row => ids.includes(row.project_id)),
+  getMaskedByIds: async (_trx: unknown, _tenant: string, ids: string[], fields: string[]) => {
+    const { projectReadProjection } = await import('../lib/projectListProjection');
+    const rows = h.rows.filter(row => ids.includes(row.project_id));
+    h.enrichedInput = rows.map(row => projectReadProjection(row as never, fields)).filter(Boolean);
+    return h.enrichedInput.map(row => ({ ...row, description: 'restored secret', client_name: 'restored client' }));
+  },
   getById: async () => h.rows[0],
   update: h.update,
   enrichDisplayData: async (_trx: unknown, _tenant: string, records: any[]) => {
@@ -74,13 +86,14 @@ vi.mock('@alga-psa/authorization/projectReadAuthorization', async importOriginal
 }));
 vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({
   getAllUsers: async () => [],
+  getAllUsersBasic: async () => [],
   findUserById: h.findUser,
 }));
 vi.mock('../models/projectTask', () => ({ default: {
   getTasks: async () => [{ task_id: 'task-1', task_name: h.taskName, ...h.taskDescription }],
-  getAllTaskChecklistItems: async () => ({}),
+  getAllTaskChecklistItems: async () => ({ 'task-1': h.checklist }),
   getAllTaskTicketLinks: async () => ({}),
-  getAllTaskResources: async () => ({}),
+  getAllTaskResources: async () => ({ 'task-1': h.resources }),
 } }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({
@@ -88,8 +101,15 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishWorkflowEvent: vi.fn(),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
-vi.mock('@alga-psa/tags/models/tagMapping', () => ({ default: { getByEntities: async () => [] } }));
+vi.mock('@alga-psa/tags/actions/tagActions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/tags/actions/tagActions')>()),
+  findTagsByEntityIds: async () => [],
+}));
 vi.mock('../../../clients/src/lib/authHelpers', () => ({ hasPermissionAsync: async () => true }));
+vi.mock('@alga-psa/authorization/clientReadAuthorization', () => ({
+  createClientAccessDecider: async () => async () => ({ allowed: true, redactedFields: [] }),
+  createContactReadDecider: async () => async () => ({ allowed: true, redactedFields: [] }),
+}));
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({
     narrowing: async () => ({ apply: (query: unknown) => query }),
@@ -118,6 +138,8 @@ import { getProject, getProjectDetails, getProjectMetadata, getProjects, loadPro
 describe('project list/detail authorization and enrichment', () => {
   beforeEach(() => {
     h.enrichedInput = [];
+    h.resources = [];
+    h.checklist = [];
     h.decision = { allowed: true, redactedFields: ['*'] };
     h.update.mockReset();
     h.findUser.mockReset().mockResolvedValue({ user_id: 'u1', first_name: 'Private manager' });
@@ -259,6 +281,24 @@ describe('project list/detail authorization and enrichment', () => {
     },
   );
 
+  it('projects checklist fields and assignment identities out of nested detail rows', async () => {
+    h.checklist = [{ checklist_item_id: 'check-1', task_id: 'task-1', item_name: 'Visible step', description: 'Private checklist text' }];
+    h.resources = [{ assignment_id: 'assignment-1', task_id: 'task-1', additional_user_id: 'private-assignee', first_name: 'Private assignee' }];
+    h.decision.redactedFields = ['fields.task_checklist_items.description', 'task_resources.additional_user_id'];
+
+    const restricted = await getProjectDetails('p1');
+    expect(restricted).toHaveProperty('tasks.0.checklist_items', [{
+      checklist_item_id: 'check-1', task_id: 'task-1', item_name: 'Visible step',
+    }]);
+    expect(restricted).toHaveProperty('tasks.0.resources', [{ assignment_id: 'assignment-1', task_id: 'task-1' }]);
+    expect(JSON.stringify(restricted)).not.toMatch(/private checklist|private.assignee/i);
+
+    h.decision.redactedFields = [];
+    expect(await getProjectDetails('p1')).toMatchObject({
+      tasks: [{ checklist_items: h.checklist, resources: h.resources }],
+    });
+  });
+
   it('keeps budget-derived metrics out of the response when the reader cannot see the budget', async () => {
     h.decision.redactedFields = ['projects.budgeted_hours'];
     expect(await calculateProjectCompletion('p1')).toEqual({
@@ -295,8 +335,8 @@ describe('project list/detail authorization and enrichment', () => {
 
   it('rejects updating a redacted field before persisting changes', async () => {
     h.decision.redactedFields = ['description'];
-    await expect(updateProject('p1', { description: 'replacement' })).resolves.toEqual({
-      permissionError: 'Permission denied: Cannot update redacted project field',
+    await expect(updateProject('p1', { description: 'replacement' })).resolves.toMatchObject({
+      messageKey: 'projects:errors.project.restrictedFields', messageParams: { fields: 'description' },
     });
     expect(h.update).not.toHaveBeenCalled();
   });

@@ -31,6 +31,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('../../actions/projectActions', () => ({
+  searchProjectClientsForPicker: vi.fn(async () => ({ clients: [], total: 0 })),
   addProjectPhase: (...args: unknown[]) => addProjectPhaseMock(...args),
   createProject: (...args: unknown[]) => createProjectMock(...args),
   getProjectStatuses: () => Promise.resolve([

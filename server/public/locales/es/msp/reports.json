@@ -672,7 +672,9 @@
         "adHocAgreement": "Ad hoc / manual",
         "unattributedAgreement": "Sin atribuir",
         "unknownAgreement": "Acuerdo desconocido"
-      }
+      },
+      "hidden": "Oculto",
+      "hiddenNotice": "El costo y el margen están ocultos por sus reglas de acceso."
     },
     "columnsMenu": {
       "label": "Columnas",
