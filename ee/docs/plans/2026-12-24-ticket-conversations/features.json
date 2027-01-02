@@ -543,7 +543,7 @@
     "id": "F061",
     "area": "Email receive",
     "description": "Pro: reply files import into the conversation and not into ticket documents",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -552,7 +552,7 @@
     "id": "F062",
     "area": "Email receive",
     "description": "Pro: bounces and automatic replies are recorded as automated and raise no attention",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -588,7 +588,7 @@
     "id": "F066",
     "area": "Held replies",
     "description": "Pro: a quarantined conversation reply keeps its source so an administrator can read and release it",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -615,7 +615,7 @@
     "id": "F069",
     "area": "Board policy",
     "description": "Pro: a board option, off by default, applies the existing reopen policy to email conversations",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -633,7 +633,7 @@
     "id": "F071",
     "area": "Board policy",
     "description": "Pro: a reply past the cutoff creates one linked follow-up ticket with an equivalent conversation",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]

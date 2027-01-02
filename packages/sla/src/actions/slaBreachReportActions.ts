@@ -1,6 +1,5 @@
 'use server';
 
-import { CodedError } from '@alga-psa/ui/lib/errorHandling';
 import { z } from 'zod';
 import type { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
@@ -8,22 +7,21 @@ import {
   createTenantKnex,
   localDateForInstant,
   resolveEffectiveTimeZone,
+  tenantDb,
   withTransaction,
 } from '@alga-psa/db';
 import { type IUserWithRoles } from '@alga-psa/types';
-import {
-  createTicketReadScope,
-  narrowTicketQueryToReadable,
-} from '@alga-psa/authorization/ticketReadAuthorization';
+import type { PredicateClause } from '@alga-psa/predicates';
+import { resolveTicketPopulationScope } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
+import { ticketReportHref } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
+import { filterReportTickets, ticketBucketDimension, ticketRange, ticketReportPredicate } from '@alga-psa/reporting/actions/ticketReportPopulation';
 import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
-import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
 import {
   reportingActionErrorFrom,
   type ReportingActionError,
 } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import {
   clampReportRangeToToday,
-  rangeConditionSql,
   resolveReportRange,
   type ReportDateRange,
   type ReportRangeInput,
@@ -55,6 +53,7 @@ export interface SlaBreachOutcome {
   total: number;
   met: number;
   breached: number;
+  links?: { measured: string; breached: string };
   /** Percentage points to one decimal; null when nothing was measured. */
   breachRate: number | null;
 }
@@ -64,6 +63,7 @@ export interface SlaBreachRateRow {
   dimensionName: string;
   /** Tickets in the window with at least one SLA outcome. */
   ticketCount: number;
+  href?: string;
   response: SlaBreachOutcome;
   resolution: SlaBreachOutcome;
 }
@@ -75,6 +75,7 @@ export interface SlaBreachRateReport {
   rows: SlaBreachRateRow[];
   totals: {
     ticketCount: number;
+    href?: string;
     response: SlaBreachOutcome;
     resolution: SlaBreachOutcome;
   };
@@ -134,27 +135,6 @@ export type GetSlaBreachedTicketsInput = z.infer<typeof DrillInputSchema>;
  */
 const SLA_BREACH_REPORT_ID = 'sla-breach' as const;
 
-// The catalog currently allows all readable tickets. Only server policy may narrow this to 'own'.
-async function restrictVisibleTickets(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: IUserWithRoles,
-  query: Knex.QueryBuilder,
-  rowScope: SlaBreachRowScope = 'all',
-): Promise<void> {
-  if (rowScope === 'own') query.where('t.assigned_to', user.user_id);
-  const readScope = await createTicketReadScope(trx, tenant, user);
-  // ID filtering cannot project redactions onto joined fields or aggregate outcomes.
-  if (readScope.rules.some(rule => rule.redactedFields?.length)) {
-    throw new CodedError(
-      'Permission denied: SLA reporting cannot project restricted ticket fields',
-      'PERMISSION_DENIED',
-      'msp/reports:errors.report.access.notPermitted',
-    );
-  }
-  await narrowTicketQueryToReadable(trx, readScope, query, 't');
-}
-
 async function windowForViewer(
   knex: Knex,
   tenant: string,
@@ -194,18 +174,23 @@ function addOutcome(target: SlaBreachOutcome, source: SlaBreachOutcome): SlaBrea
 
 const EMPTY_OUTCOME: SlaBreachOutcome = { total: 0, met: 0, breached: 0, breachRate: null };
 
-/**
- * The window predicate plus the SLA-outcome predicate every query here shares.
- * `rangeConditionSql` ends a custom window at midnight after its last day, so
- * the final day is included whole and tomorrow is not.
- */
-function applyWindow(
-  query: Knex.QueryBuilder,
-  window: ResolvedReportRange,
-  timeZone: string,
-): Knex.QueryBuilder {
-  const condition = rangeConditionSql('t.entered_at', window, timeZone);
-  return query.whereRaw(condition.sql, condition.bindings);
+const tracked: PredicateClause = { path: 'sla_policy_id', operator: 'is_not_empty' };
+const measured: PredicateClause = { path: 'sla_measured', operator: 'equals', value: true };
+const recordedBreach: PredicateClause = { path: 'sla_recorded_breach', operator: 'equals', value: true };
+
+function outcomePopulation(path: 'sla_response_met' | 'sla_resolution_met'): { measured: PredicateClause; breached: PredicateClause } {
+  return {
+    measured: { path, operator: 'is_not_empty' },
+    breached: { path, operator: 'equals', value: false },
+  };
+}
+
+function outcomeLinks(clauses: PredicateClause[], path: 'sla_response_met' | 'sla_resolution_met') {
+  const outcome = outcomePopulation(path);
+  return {
+    measured: ticketReportHref('client', [...clauses, outcome.measured]),
+    breached: ticketReportHref('client', [...clauses, outcome.breached]),
+  };
 }
 
 export const getSlaBreachRateReport = withAuth(
@@ -225,26 +210,22 @@ export const getSlaBreachRateReport = withAuth(
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
 
       return await withTransaction(knex, async (trx: Knex.Transaction) => {
-        const scopedDb = await clientScopedTenantDb(trx, tenant, user, {
-          reportId: 'sla.breach_rate',
-          passthrough: [],
-        });
-
-        const query = scopedDb.table('tickets as t').whereNotNull('t.sla_policy_id');
-        applyWindow(query, reportWindow, timeZone);
-        query.where(function withOutcome(this: Knex.QueryBuilder) {
-          this.whereNotNull('t.sla_response_met').orWhereNotNull('t.sla_resolution_met');
-        });
+        const scopedDb = tenantDb(trx, tenant);
+        const scope = await resolveTicketPopulationScope(trx, tenant, user, 'client');
+        const clauses = [tracked, measured, ...ticketRange('entered_at', reportWindow, timeZone, new Date())];
+        const query = filterReportTickets(scope.apply(scopedDb.table('tickets as t')), tenant, clauses);
+        const response = outcomePopulation('sla_response_met');
+        const resolution = outcomePopulation('sla_resolution_met');
+        const countOutcome = (name: string, clause: PredicateClause) => {
+          const { sql, bindings } = ticketReportPredicate(tenant, [clause]);
+          return trx.raw(`COUNT(*) FILTER (WHERE ${sql}) AS ??`, [...bindings, name]);
+        };
 
         if (dimension === 'technician') {
           scopedDb.tenantJoin(query, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
         } else {
           scopedDb.tenantJoin(query, 'clients as c', 't.client_id', 'c.client_id', { type: 'left' });
         }
-
-        // Ticket visibility before the aggregate: the count behind a rate and the
-        // tickets the drill lists are then the same set.
-        await restrictVisibleTickets(trx, tenant, user, query);
 
         const rows = (await query
           .select(
@@ -255,10 +236,10 @@ export const getSlaBreachRateReport = withAuth(
               ? trx.raw("NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') as dimension_name")
               : trx.raw('c.client_name as dimension_name'),
             trx.raw('COUNT(*) as ticket_count'),
-            trx.raw('SUM(CASE WHEN t.sla_response_met IS NOT NULL THEN 1 ELSE 0 END) as response_total'),
-            trx.raw('SUM(CASE WHEN t.sla_response_met = false THEN 1 ELSE 0 END) as response_breached'),
-            trx.raw('SUM(CASE WHEN t.sla_resolution_met IS NOT NULL THEN 1 ELSE 0 END) as resolution_total'),
-            trx.raw('SUM(CASE WHEN t.sla_resolution_met = false THEN 1 ELSE 0 END) as resolution_breached'),
+            countOutcome('response_total', response.measured),
+            countOutcome('response_breached', response.breached),
+            countOutcome('resolution_total', resolution.measured),
+            countOutcome('resolution_breached', resolution.breached),
           )
           .groupByRaw(
             dimension === 'technician'
@@ -266,13 +247,18 @@ export const getSlaBreachRateReport = withAuth(
               : 't.client_id, c.client_name',
           )) as Array<Record<string, unknown>>;
 
-        const mapped: SlaBreachRateRow[] = rows.map((row) => ({
-          dimensionId: (row.dimension_id as string | null) ?? null,
-          dimensionName: (row.dimension_name as string | null) ?? '',
-          ticketCount: toCount(row.ticket_count),
-          response: outcome(row.response_total, row.response_breached),
-          resolution: outcome(row.resolution_total, row.resolution_breached),
-        }));
+        const mapped: SlaBreachRateRow[] = rows.map(row => {
+          const dimensionId = (row.dimension_id as string | null) ?? null;
+          const population = [...clauses, ticketBucketDimension(dimension === 'technician' ? 'assigned_to' : 'client_id', dimensionId)];
+          return {
+            dimensionId,
+            dimensionName: (row.dimension_name as string | null) ?? '',
+            ticketCount: toCount(row.ticket_count),
+            href: ticketReportHref('client', population),
+            response: { ...outcome(row.response_total, row.response_breached), links: outcomeLinks(population, 'sla_response_met') },
+            resolution: { ...outcome(row.resolution_total, row.resolution_breached), links: outcomeLinks(population, 'sla_resolution_met') },
+          };
+        });
 
         // Worst first, then by volume: the row a manager acts on is at the top,
         // and a 100% rate over one ticket does not outrank 40% over fifty.
@@ -297,7 +283,12 @@ export const getSlaBreachRateReport = withAuth(
           rangeDays: reportWindow.rangeDays,
           range: reportWindow.range,
           rows: mapped,
-          totals,
+          totals: {
+            ...totals,
+            href: ticketReportHref('client', clauses),
+            response: { ...totals.response, links: outcomeLinks(clauses, 'sla_response_met') },
+            resolution: { ...totals.resolution, links: outcomeLinks(clauses, 'sla_resolution_met') },
+          },
         };
       });
     } catch (error) {
@@ -330,26 +321,16 @@ export const getSlaBreachedTickets = withAuth(
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
 
       return await withTransaction(knex, async (trx: Knex.Transaction) => {
-        const scopedDb = await clientScopedTenantDb(trx, tenant, user, {
-          reportId: 'sla.breach_rate',
-          passthrough: [],
-        });
-
-        const query = scopedDb.table('tickets as t').whereNotNull('t.sla_policy_id');
-        applyWindow(query, reportWindow, timeZone);
-        query.where(function breachedOnly(this: Knex.QueryBuilder) {
-          this.where('t.sla_response_met', false).orWhere('t.sla_resolution_met', false);
-        });
-
-        const dimensionColumn = dimension === 'technician' ? 't.assigned_to' : 't.client_id';
-        if (dimensionId === null) query.whereNull(dimensionColumn);
-        else query.where(dimensionColumn, dimensionId);
+        const scopedDb = tenantDb(trx, tenant);
+        const scope = await resolveTicketPopulationScope(trx, tenant, user, 'client');
+        const query = filterReportTickets(scope.apply(scopedDb.table('tickets as t')), tenant, [
+          tracked, recordedBreach, ...ticketRange('entered_at', reportWindow, timeZone, new Date()),
+          ticketBucketDimension(dimension === 'technician' ? 'assigned_to' : 'client_id', dimensionId),
+        ]);
 
         scopedDb.tenantJoin(query, 'clients as c', 't.client_id', 'c.client_id', { type: 'left' });
         scopedDb.tenantJoin(query, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
         scopedDb.tenantJoin(query, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
-
-        await restrictVisibleTickets(trx, tenant, user, query);
 
         const rows = (await query
           .select(

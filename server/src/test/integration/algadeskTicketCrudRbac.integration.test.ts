@@ -53,6 +53,7 @@ function schemaTable(table: string) {
 }
 
 async function cleanupTenant(tenantId: string): Promise<void> {
+  await tenantTable(tenantId, 'ticket_audit_logs').del();
   await tenantTable(tenantId, 'tickets').del();
   await tenantTable(tenantId, 'next_number').del();
   await tenantTable(tenantId, 'categories').del();
@@ -280,6 +281,7 @@ describe('AlgaDesk ticket create/update integration', () => {
         },
         fixture.tenantId,
         trx,
+        TEST_ACTIVITY,
       );
     });
 
@@ -299,3 +301,6 @@ describe('AlgaDesk ticket create/update integration', () => {
 
   }, HOOK_TIMEOUT);
 });
+
+
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };

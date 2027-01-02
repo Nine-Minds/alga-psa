@@ -785,7 +785,8 @@ describe("BillingEngine billing timing", () => {
     ).toHaveBeenCalledWith("client-1", {
       startDate: "2025-02-01",
       endDate: "2025-03-01",
-    });
+      // Invoice runs load the lines' service configurations with them.
+    }, true);
     expect(getBillingCycle).not.toHaveBeenCalled();
   });
 

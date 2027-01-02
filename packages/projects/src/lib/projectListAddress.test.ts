@@ -35,10 +35,20 @@ describe('the address of the project list', () => {
   });
 
   it('gives a saved view the filters it had, and takes them back', () => {
-    const filters = { status: 'all' as const, projectStatus: 'all', managerId: 'm', tags: ['x'], deadlineType: 'on' as const, deadlineDate: '2026-01-01' };
+    const filters = { status: 'all' as const, projectStatus: 'all', managerId: 'm', tagIds: ['a0000000-0000-4000-8000-000000000001'], deadlineType: 'on' as const, deadlineDate: '2026-01-01' };
     expect(toProjectViewFilters(projectListValues(filters))).toEqual({
       ...filters, clientId: undefined, contactId: undefined, deadlineEndDate: undefined,
     });
+  });
+});
+
+describe('tags in a saved view', () => {
+  const id = 'a0000000-0000-4000-8000-000000000001';
+  const known = [{ tag_id: id, tag_text: 'on site', tagged_id: '', tagged_type: 'project' as const }];
+
+  it('are stored by id, also when an older link gave the text', () => {
+    const values = { ...baseline.values, tags: ['on site', id, 'no such tag'] };
+    expect(toProjectViewFilters(values, known).tagIds).toEqual([id]);
   });
 });
 

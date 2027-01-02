@@ -2532,6 +2532,19 @@ describe('T010: named message mutations', () => {
     expect(await storedMessage()).toMatchObject({ note: authorizedMention });
   });
 
+  it('lets an MSP author still edit and delete a named message', async () => {
+    const { tenant, owner } = await world();
+    const author = await createUser(tenant, ['read', 'update', 'delete']);
+    signIn(author);
+    const { conversationId } = await createViaAction(owner.ownerId);
+    const { commentId } = published(await postTicketConversationMessage(owner.ownerId, conversationId, messageInput()));
+
+    expect(await updateComment(commentId, { note })).toBeUndefined();
+    expect(await comments(tenant).where('comment_id', commentId).first('note')).toEqual({ note });
+    expect(await deleteComment(commentId)).toBeUndefined();
+    expect(await comments(tenant).where('comment_id', commentId)).toEqual([]);
+  });
+
   it('edits, reacts and deletes with ordinary ownership and no native ticket side effects', async () => {
     const { tenant, owner, tech } = await world();
     const user = await createUser(tenant, ['read', 'update', 'delete']);

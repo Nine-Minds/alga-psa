@@ -113,7 +113,7 @@ function tenantScopedTable<Row extends object = Record<string, any>>(
 export const getClientTaxSettings = withAuth(async (user, { tenant }, clientId: string): Promise<IClientTaxSettings | null | TaxSettingsActionError> => {
   try {
     const { knex: db } = await createTenantKnex();
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
       const taxSettings = await tenantScopedTable<IClientTaxSettings>(trx, tenant, 'client_tax_settings')
         .where({ client_id: clientId })
         .first();
@@ -321,7 +321,7 @@ export const updateTaxRegion = withAuth(async (
     // concurrent default save (which locks the rate and then this region) blocks
     // until this mutation commits, then re-validates the region as inactive and
     // refuses to save an invalid default.
-    return withTransaction(knex, async (trx) => {
+    return await withTransaction(knex, async (trx) => {
       const regionLocked = await lockTaxRegionRow(trx, tenant, region_code);
       if (!regionLocked) {
         return actionError(`Tax region with code "${region_code}" not found.`, 'msp/billing-settings:errors.taxRegion.notFoundCode', { code: region_code });

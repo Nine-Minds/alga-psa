@@ -103,4 +103,44 @@ describe('SubmitOnBehalfPage renders the shared v2 request form', () => {
     expect((formData as FormData).get('name')).toBe('Alice Smith');
     expect((formData as FormData).get('__algaClientSubmissionKey')).toEqual(expect.any(String));
   });
+
+  it.each([
+    ['awaiting_payment', 'Request saved, waiting for payment'],
+    ['unpaid', 'Request saved, not paid'],
+    ['something_new', 'Request saved'],
+  ])('does not report a %s request as submitted and done', async (executionStatus, title) => {
+    const user = userEvent.setup();
+    listOnBehalfCatalogAction.mockResolvedValue([{ definitionId: 'def-1', title: 'License' }]);
+    getOnBehalfDefinitionFormAction.mockResolvedValue({
+      form: {
+        title: 'License',
+        description: null,
+        initialValues: {},
+        visibilityRules: [],
+        formSchema: { fields: [{ key: 'note', type: 'short-text', label: 'Note' }] },
+      },
+      visibilityContext: { requesterUserId: 'user-1', clientId: 'client-1', contactId: 'contact-1' },
+    });
+    submitOnBehalfServiceRequestAction.mockResolvedValue({
+      status: 'success',
+      executionStatus,
+      submissionId: 'submission-1',
+      ticketId: null,
+      replayed: false,
+    });
+
+    render(
+      <SubmitOnBehalfPage
+        canSubmit
+        initialClientId="client-1"
+        initialContactId="contact-1"
+        initialDefinitionId="def-1"
+      />
+    );
+    await user.click(await screen.findByRole('button', { name: 'Submit request' }));
+
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.queryByText('Service request submitted')).not.toBeInTheDocument();
+    expect(screen.queryByText('No ticket was created for this request.')).not.toBeInTheDocument();
+  });
 });

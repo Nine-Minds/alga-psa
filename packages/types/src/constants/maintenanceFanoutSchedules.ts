@@ -65,6 +65,8 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'co-managed-upload-cleanup', cron: '17 * * * *' },
   // Abandoned conversation uploads and unsent copies past their retention window.
   { jobName: 'conversation-file-cleanup', cron: '37 * * * *' },
+  // EE-only: held conversation replies past retention. Not in the CE catalog.
+  { jobName: 'held-reply-source-cleanup', cron: '23 * * * *' },
 
   // Server-registered jobs (registerServerMaintenanceJobs.ts).
   { jobName: 'create-client-contract-line-cycles', cron: '0 0 * * *' },
@@ -80,6 +82,8 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   // EE-only, as Community has no tax provider. Every minute so a draft gets its tax soon after
   // an outage; the tick only wakes tenants with queued work.
   { jobName: 'tax-provider-operations', cron: '* * * * *' },
+  // Every minute; the tick only wakes tenants with a request abandoned mid-execution.
+  { jobName: 'service-request-recovery', cron: '* * * * *' },
   { jobName: 'rmm-polling-reconcile', cron: '*/5 * * * *' },
   { jobName: 'recover-comment-publications', cron: '* * * * *' },
   { jobName: 'generate-recurring-tickets', cron: '*/15 * * * *' },

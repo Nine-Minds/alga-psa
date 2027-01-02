@@ -25,6 +25,8 @@ import {
   bootExtensionAuth, bucket, foreignKeys, manifest, registryCounts, seedEntry, signOut, stagingKey,
   type ExtensionAuthHarness, type TestUser,
 } from './helpers/extensionAuthHarness';
+import { makeBundle } from '../helpers/extensionBundleFixtures';
+import { bundle, MANIFEST, tarEntry } from '../unit/helpers/bundleFixtures';
 
 type RequestHeaders = Record<string, string>;
 
@@ -130,16 +132,17 @@ describe('ext-bundles with an authorized key', () => {
     const headers: RequestHeaders = {
       'x-api-key': publisherKey, 'x-alga-admin': 'true', ...(withTenant ? { 'x-tenant-id': h.tenant } : {}),
     };
-    const bytes = new Uint8Array(200_000).map((_, i) => (i * 7) % 251);
+    const manifestJson = manifest();
+    const bytes = await makeBundle(manifestJson, { 'asset.txt': 'abcdefg'.repeat(30_000) });
 
     const uploaded = await uploadBundle(headers, bytes);
     expect(uploaded.status).toBe(200);
     expect(uploaded.headers.get('x-request-id')).toBeTruthy();
     const { upload: staged } = await uploaded.json();
     expect(staged.key).toMatch(new RegExp(`^tenants/${h.tenant}/_staging/[0-9a-f-]{36}/bundle\\.tar\\.zst$`));
-    expect(bucket.objects.get(staged.key)!.equals(Buffer.from(bytes))).toBe(true);
+    expect(bucket.objects.get(staged.key)!.equals(bytes)).toBe(true);
 
-    const finalized = await finalizeBundle(headers, staged.key);
+    const finalized = await finalizeBundle(headers, staged.key, manifestJson);
     expect(finalized.status).toBe(200);
     const result = await finalized.json();
     const hash = createHash('sha256').update(bytes).digest('hex');
@@ -153,8 +156,10 @@ describe('ext-bundles with an authorized key', () => {
 
   const publish = async (apiKey: string, name: string, version: string) => {
     const headers = { 'x-api-key': apiKey };
-    const { upload: staged } = await (await uploadBundle(headers, Buffer.from(randomUUID()))).json();
-    const response = await finalizeBundle(headers, staged.key, manifest(name, { version }));
+    const manifestJson = manifest(name, { version });
+    const bytes = await makeBundle(manifestJson, { nonce: randomUUID() });
+    const { upload: staged } = await (await uploadBundle(headers, bytes)).json();
+    const response = await finalizeBundle(headers, staged.key, manifestJson);
     return { status: response.status, body: await response.json() };
   };
 
@@ -187,6 +192,23 @@ describe('ext-bundles with an authorized key', () => {
       status: 409,
       body: { code: 'EXTENSION_ENTRY_UNASSIGNED', error: expect.stringContaining('Contact support') },
     });
+  });
+
+  it('answers 413 with the limit for an over-limit bundle and publishes nothing', async () => {
+    const headers = { 'x-api-key': publisherKey };
+    const oversized = bundle(tarEntry('manifest.json', MANIFEST.padEnd(1024 * 1024 + 1)));
+    const { upload: staged } = await (await uploadBundle(headers, oversized)).json();
+    const before = await registryCounts(h.db);
+
+    const response = await postJson(finalize, 'finalize', headers, { key: staged.key });
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({
+      code: 'BUNDLE_LIMIT_EXCEEDED',
+      details: { limit: 'manifestBytes', max: 1024 * 1024 },
+    });
+    expect(await registryCounts(h.db)).toEqual(before);
+    expect([...bucket.objects.keys()]).toEqual([staged.key]);
   });
 
   it('aborts its own staged upload and leaves its own published bundle alone', async () => {

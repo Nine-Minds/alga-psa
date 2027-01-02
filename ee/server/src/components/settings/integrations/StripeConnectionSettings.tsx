@@ -130,7 +130,9 @@ export const StripeConnectionSettings: React.FC = () => {
         await loadConfig();
       } else {
         console.error('Stripe connect failed:', result.error);
-        toast.error(t('integrations.stripe.errors.connect', { defaultValue: 'Failed to connect Stripe' }));
+        // A coded refusal carries an explanation written for the user.
+        toast.error((result.code && result.error) ||
+          t('integrations.stripe.errors.connect', { defaultValue: 'Failed to connect Stripe' }));
       }
     } catch (error) {
       console.error('Stripe connect error:', error);
@@ -151,7 +153,9 @@ export const StripeConnectionSettings: React.FC = () => {
         await loadConfig();
       } else {
         console.error('Stripe disconnect failed:', result.error);
-        toast.error(t('integrations.stripe.errors.disconnect', { defaultValue: 'Failed to disconnect Stripe' }));
+        // A coded refusal carries an explanation written for the user.
+        toast.error((result.code && result.error) ||
+          t('integrations.stripe.errors.disconnect', { defaultValue: 'Failed to disconnect Stripe' }));
       }
     } catch (error) {
       console.error('Stripe disconnect error:', error);
@@ -170,7 +174,8 @@ export const StripeConnectionSettings: React.FC = () => {
         toast.success(result.data?.status || t('integrations.stripe.toasts.connectionSuccess', { defaultValue: 'Connection successful!' }));
       } else {
         console.error('Stripe test failed:', result.error);
-        toast.error(t('integrations.stripe.errors.testConnection', { defaultValue: 'Connection test failed' }));
+        // A coded refusal carries an explanation written for the user.
+        toast.error((result.code && result.error) || t('integrations.stripe.errors.testConnection', { defaultValue: 'Connection test failed' }));
       }
     } catch (error) {
       console.error('Stripe test error:', error);
@@ -190,7 +195,9 @@ export const StripeConnectionSettings: React.FC = () => {
         await loadConfig();
       } else {
         console.error('Stripe webhook retry failed:', result.error);
-        toast.error(t('integrations.stripe.errors.configureWebhook', { defaultValue: 'Failed to configure webhook' }));
+        // A coded refusal carries an explanation written for the user.
+        toast.error((result.code && result.error) ||
+          t('integrations.stripe.errors.configureWebhook', { defaultValue: 'Failed to configure webhook' }));
       }
     } catch (error) {
       console.error('Stripe webhook retry error:', error);

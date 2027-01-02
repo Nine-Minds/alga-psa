@@ -66,3 +66,5 @@ export async function createProjectActionDecider(
     };
   };
 }
+
+export { authorizeProjectRecordAccess } from './projectReadAuthorization';

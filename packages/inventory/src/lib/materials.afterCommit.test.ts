@@ -85,6 +85,7 @@ function makeQuery(table: string) {
   const builder: any = {
     where: () => builder,
     select: () => builder,
+    forUpdate: () => builder,
     first: async () => {
       if (table === 'tickets') return { ticket_id: input.parent_id, client_id: 'client-1' };
       if (table === 'service_catalog') return { service_id: input.service_id, manufacturer: 'Acme Systems' };

@@ -19,6 +19,8 @@ import {
   columnsRequiringAmp216,
   columnsRequiringAmp217,
   columnsRequiringAmp218,
+  columnsRequiringAmp219,
+  columnsRequiringAmp220,
   AMP_SCHEMA_SQL,
   AMP_TABLE_COLUMNS,
   AMP_LIMITS,
@@ -183,7 +185,7 @@ export class AmpPackageBuilder {
       }
       // An older reader checks the column set of a table exactly.
       const present = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>;
-      for (const [minimum, columnsRequiring] of [['2.8.0', columnsRequiringAmp28], ['2.9.0', columnsRequiringAmp29], ['2.10.0', columnsRequiringAmp210], ['2.11.0', columnsRequiringAmp211], ['2.12.0', columnsRequiringAmp212], ['2.13.0', columnsRequiringAmp213], ['2.15.0', columnsRequiringAmp215], ['2.16.0', columnsRequiringAmp216], ['2.17.0', columnsRequiringAmp217], ['2.18.0', columnsRequiringAmp218]] as const) {
+      for (const [minimum, columnsRequiring] of [['2.8.0', columnsRequiringAmp28], ['2.9.0', columnsRequiringAmp29], ['2.10.0', columnsRequiringAmp210], ['2.11.0', columnsRequiringAmp211], ['2.12.0', columnsRequiringAmp212], ['2.13.0', columnsRequiringAmp213], ['2.15.0', columnsRequiringAmp215], ['2.16.0', columnsRequiringAmp216], ['2.17.0', columnsRequiringAmp217], ['2.18.0', columnsRequiringAmp218], ['2.19.0', columnsRequiringAmp219], ['2.20.0', columnsRequiringAmp220]] as const) {
         for (const { name: table } of present) for (const column of columnsRequiring(completedManifest.format_version, table)) {
           if (db.prepare(`SELECT 1 FROM ${table} WHERE "${column}" IS NOT NULL LIMIT 1`).get()) {
             throw new Error(`Column "${table}.${column}" requires AMP ${minimum} or later.`);

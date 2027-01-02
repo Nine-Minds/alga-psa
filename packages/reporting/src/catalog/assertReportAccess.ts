@@ -1,7 +1,6 @@
 import type { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/auth';
 import { isEnterprise } from '@alga-psa/core/features';
-import { tenantDb, User } from '@alga-psa/db';
 import { resolveTenantTier } from '@alga-psa/licensing';
 import {
   resolveProductCode,
@@ -21,9 +20,9 @@ import { ClientScopeRefusedError } from '../lib/reports/clientScope/refusal';
 import {
   findReport,
   isUnrestrictedOnly,
+  reportScopeResources,
   type ReportCatalogEntry,
   type ReportId,
-  type ReportRosterScope,
 } from './reportCatalog';
 
 /**
@@ -119,7 +118,7 @@ export async function assertReportAccess(
   }
 
   if (isUnrestrictedOnly(entry)) {
-    const scope = await resolveReportClientScope(knex, { tenant, user });
+    const scope = await resolveReportClientScope(knex, { tenant, user, resources: reportScopeResources(entry) });
     if (scope.narrowed) {
       throw new ClientScopeRefusedError({
         code: entry.clientScope.reason,
@@ -161,48 +160,4 @@ export async function reportAccessRefusal(
   }
 }
 
-/** Which people's rows a `roster-or-self` report may show; `userIds: null` means the whole roster. */
-export interface RosterScope {
-  /** Whose work the figures cover, which the payload passes on so the viewer is told. */
-  scope: ReportRosterScope;
-  /** The user ids in scope, or `null` for everyone. */
-  userIds: string[] | null;
-}
-
-/**
- * Whose hours a `roster-or-self` report may show.
- *
- * The same rule time delegation documents and timesheet approval applies: seeing someone else's time
- * needs `time_sheet:approve`, and `time_sheet:read_all` only widens that from the people you manage to
- * everyone (see `assertCanActOnBehalf` / `fetchTimeSheetsForApproval` in @alga-psa/scheduling). Reading
- * `read_all` on its own would be the wrong predicate — the permission catalog grants it to Technician
- * and withholds it from Manager, so it would hand the roster to the technicians and withhold it from
- * the people who approve their timesheets.
- *
- * The managed set is resolved here rather than imported from @alga-psa/scheduling because
- * reporting -> scheduling -> clients -> inventory -> reporting is a cycle; the two readers of the rule
- * resolve the same two tables (`teams.manager_id` and the reports-to chain).
- */
-export async function resolveRosterScope(user: IUserWithRoles, knex: Knex): Promise<RosterScope> {
-  if (!(await hasPermission(user, 'time_sheet', 'approve', knex))) {
-    return { scope: 'self', userIds: [user.user_id] };
-  }
-  if (await hasPermission(user, 'time_sheet', 'read_all', knex)) {
-    return { scope: 'all', userIds: null };
-  }
-
-  const scopedDb = tenantDb(knex, user.tenant);
-  const teamQuery = scopedDb.table('teams').where({ 'teams.manager_id': user.user_id });
-  scopedDb.tenantJoin(teamQuery, 'team_members', 'teams.team_id', 'team_members.team_id');
-  const teamRows = (await teamQuery.select('team_members.user_id')) as { user_id: string }[];
-
-  const managed = new Set<string>([user.user_id]);
-  for (const row of teamRows) managed.add(row.user_id);
-  for (const userId of await User.getReportsToSubordinateIds(knex, user.user_id)) managed.add(userId);
-
-  const userIds = [...managed];
-  // An approver who manages nobody is looking at their own work and nothing else; one who manages a team
-  // is looking at that team and not the tenant. Either way the figures are narrower than the report's
-  // title promises, so the payload says which it is.
-  return { scope: userIds.length === 1 ? 'self' : 'managed', userIds };
-}
+export { resolveRosterScope, type RosterScope } from '@alga-psa/shared/lib/ticketQuery/ticketReportRoster';

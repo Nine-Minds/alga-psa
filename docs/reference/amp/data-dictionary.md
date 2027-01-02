@@ -552,7 +552,7 @@ These entities are restored by a full transfer like the other billing entities.
 | `invoice_charge_fixed_details` | `invoice_charge_fixed_details` | `detail_package_record_id`, `base_rate`, `prorated`, `fair_value_minor`, `proportion`, `allocated_minor`, `tax_minor`, `tax_rate`, `taxable`, `tax_region` |
 | `invoice_notes` | `invoice_annotations` | `invoice_package_record_id`, `author_package_record_id`, `body`, `internal` |
 | `quote_activities` | `quote_activities` | `quote_package_record_id`, `kind`, `description`, `actor_package_record_id`, `details` |
-| `quote_decisions` | `quote_decisions` | `quote_package_record_id`, `decision`, `method`, `actor_package_record_id`, `contact_package_record_id`, `signer_name`, `signer_email`, `signer_title`, `comment`, `selections`, `agreement_hash`, `agreement_version`, `content_fingerprint`, `ip_address`, `user_agent`, `decided_at` |
+| `quote_decisions` | `quote_decisions` | `quote_package_record_id`, `decision`, `method`, `actor_package_record_id`, `contact_package_record_id`, `signer_name`, `signer_email`, `signer_title`, `comment`, `selections`, `agreement_hash`, `agreement_version`, `content_fingerprint`, `ip_address`, `user_agent`, `decided_at`, `snapshot_id`, `snapshot_version`, `snapshot_content`, `snapshot_hash`, `snapshot_standard_layout_code` |
 | `hour_blocks` | `hour_blocks` | `organization_package_record_id`, `service_package_record_id`, `contract_line_package_record_id`, `client_contract_package_record_id`, `invoice_package_record_id`, `charge_package_record_id`, `period_package_record_id`, `source_kind`, `state`, `total_minutes`, `remaining_minutes`, `hourly_rate_minor`, `purchase_amount_minor`, `currency_code`, `purchased_at`, `valid_from`, `expires_on`, `first_allocated_at`, `voided_at`, `voided_by_package_record_id`, `void_reason`, `notes` |
 | `hour_block_allocations` | `hour_block_time_allocations` | `block_package_record_id`, `time_package_record_id`, `minutes` |
 | `hour_block_services` | `hour_block_service_scopes` | `block_package_record_id`, `service_package_record_id` |
@@ -577,7 +577,7 @@ Further fields on entities described above:
 | `invoice_charges` | `manual_credit`, `external_tax_minor`, `external_tax_code`, `external_tax_rate`, `unit_code`, `unit_label`, `profile_source`, `adjustment_kind`, `adjustment_revision`, `adjustment_scope`, `adjustment_base_minor`, `adjustment_reason`, `adjustment_period_start`, `adjustment_period_end`, `manual_details`, `bundle` |
 | `quotes` | `internal_notes`, `terms_blocks`, `recurring_section_title`, `one_time_section_title`, `viewed_at`, `cancelled_at`, `archived_at`, `accepted_by_package_record_id`, `rejection_reason` |
 | `quote_items` | `item_kind`, `item_name`, `item_sku`, `phase`, `cost_minor`, `cost_currency_code`, `location_package_record_id`, `catalog_description`, `catalog_description_edited` (2.17), `unit_code` |
-| `hour_block_allocations` | `prepaid_contract_line_package_record_id` (2.18) |
+| `hour_block_allocations` | `prepaid_contract_line_package_record_id` (2.20) |
 | `invoice_time_links` | `snapshot` |
 | `services` | `sku`, `unit_code`, `cost_minor`, `cost_currency_code` |
 | `time_records` | `unresolved_reason`, `acknowledged_at`, `acknowledged_by_package_record_id` |
@@ -809,7 +809,7 @@ Fields 2.10 added to workspace and billing entities:
 | `projects` | `number`, `contact_package_record_id`, `inactive`, `client_view` |
 | `project_phases` | `completed_at` |
 | `work_items` | `starts_at`, `team_package_record_id`, `kind`, `rich_description` |
-| `time_sheets` | `approver_package_record_id` |
+| `time_sheets` | `approver_package_record_id`, `reversal_reason` (2.19), `reversed_at` (2.19), `reversed_by_package_record_id` (2.19) |
 | `calendar_entries` | `all_day` |
 | `interactions` | `duration_minutes`, `state_package_record_id`, `labels` |
 | `appointments` | `approver_package_record_id`, `approved_at`, `decline_reason`, `requester_phone`, `preferred_person_package_record_id`, `company_name` |
@@ -1005,15 +1005,6 @@ the package. The entries are in no particular order: sort them by `occurred_at`.
 (the client's own IT) or `organization_private` (the workspace's own staff). The tenant-owner and co-managed exports
 write it for `shared_it` only, because `client_visible` says the rest.
 
-### Prepaid funding line of an hour block draw (AMP 2.18)
-
-| Entity | Field | Type | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `hour_block_allocations` | `prepaid_contract_line_package_record_id` | reference to `contract_lines` | `NULL` | The prepaid contract line a standalone block's draw was billed against; the block itself keeps its own owner |
-
-A package in which no draw names such a line declares an earlier version and has no such column, in the package and
-in the CSV bundle. A package without the column restores every draw with `NULL`.
-
 ### Quote line description edited (AMP 2.17)
 
 | Entity | Field | Type | Default | Meaning |
@@ -1047,7 +1038,7 @@ not on it is held back.
 
 | `record_type` | Operations that travel |
 | --- | --- |
-| `invoices` | `invoice_finalized`, `invoice_unfinalized`, `invoice_deleted`, `invoice_tax_refreshed_external`, `bulk_invoice_operation`, and changes made through the API (`CREATE`, `UPDATE`) without replaced invoice lines |
+| `invoices` | `invoice_finalized`, `invoice_auto_finalize_refused` (without its `reason`), `invoice_unfinalized`, `invoice_deleted`, `invoice_tax_refreshed_external`, `bulk_invoice_operation`, and changes made through the API (`CREATE`, `UPDATE`) without replaced invoice lines |
 | `transactions` | `transaction_created`, `bulk_transaction_operation` |
 | `credit_tracking` | `credit_expiration`, `credit_expiration_update`, `credit_manual_expiration`, `credit_transfer`, `bulk_credit_operation` |
 | `client_contracts` | `contract_auto_renewal_extension` |
@@ -1071,6 +1062,36 @@ Up to three statements in `exclusions` have fixed ids. They say how many entries
 
 A field whose name looks like a secret (`password`, `token`, `api_key` and the like) is left out at any depth, even from
 an entry that travels.
+
+### Signed quote content (AMP 2.18)
+
+| `quote_decisions` field | Meaning |
+| --- | --- |
+| `snapshot_id` | Identity of the captured copy, carried as it is |
+| `snapshot_version` | Shape of the content; 1 |
+| `snapshot_content` | JSON of what the signer was shown: text, amounts, images, agreement and layout. Ids in it are those of the source |
+| `snapshot_hash` | SHA-256 of the canonical JSON of `snapshot_content`, as made at signing |
+| `snapshot_standard_layout_code` | Code of the built-in layout named by the content, when it is one. Not covered by the hash |
+
+The first four travel together or not at all. The [spec](spec.md#signed-quote-content-amp-218) says what the import
+rewrites; the hash of the restored content differs from `snapshot_hash`.
+
+### Time sheet reversal audit (AMP 2.19)
+
+| `time_sheets` field | Meaning |
+| --- | --- |
+| `reversal_reason` | Why an approval was reversed |
+| `reversed_at` | When it was reversed |
+| `reversed_by_package_record_id` | The person who reversed it; a reference to `people` |
+
+### Prepaid funding line of an hour block draw (AMP 2.20)
+
+| Entity | Field | Type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `hour_block_allocations` | `prepaid_contract_line_package_record_id` | reference to `contract_lines` | `NULL` | The prepaid contract line a standalone block's draw was billed against; the block itself keeps its own owner |
+
+A package in which no draw names such a line declares an earlier version and has no such column, in the package and
+in the CSV bundle. A package without the column restores every draw with `NULL`.
 
 ### Price book, cadence and work item fields
 

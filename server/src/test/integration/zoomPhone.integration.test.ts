@@ -538,7 +538,9 @@ it('hides client-visible voicemail from the portal after its ticket moves to ano
   await table('tickets').where({ ticket_id }).update({ client_id: other.clientId, contact_name_id: other.contactId });
   expect(await listed(next)).toEqual([[handoff], [handoff], [handoff]]);
   for (const document_id of voicemail) {
-    await expect(downloadClientDocument(document_id)).rejects.toThrow('Document not found or access denied');
+    await expect(downloadClientDocument(document_id)).resolves.toEqual({
+      actionError: 'Document not found or access denied',
+    });
   }
 });
 
@@ -674,7 +676,9 @@ it.each(['teams-phone', '3cx', 'yeastar', 'zoom-phone'])('keeps %s media with it
   // Only the call leaves the tile. The original interaction still plays it.
   expect(await staff()).toEqual({ tile: [note], ticket: [], direct: false });
   expect(await client(other.contactId)).toEqual([[], [], []]);
-  await expect(downloadClientDocument(document_id)).rejects.toThrow('Document not found or access denied');
+  await expect(downloadClientDocument(document_id)).resolves.toEqual({
+    actionError: 'Document not found or access denied',
+  });
   expect(await media()).toEqual(['recording', 'transcript']);
 
   await table('interactions').where({ interaction_id: interactionId })

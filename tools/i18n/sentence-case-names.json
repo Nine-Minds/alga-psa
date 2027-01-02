@@ -181,6 +181,9 @@
     "Zoom Phone"
   ],
   "keep": {
+    "msp/reports": {
+      "reportsPage.sections.ticketEntriesDrillDown": ["Ticket"]
+    },
     "common": {
       "clients.locations.form.locationNameHelper": ["Warehouse"],
       "clients.locations.form.placeholder.locationName": ["Warehouse"],
@@ -262,6 +265,7 @@
       "errors.statusUpdate.emailNotConfigured": ["Settings"]
     },
     "features/billing": {
+      "quotes.detail.totalChanged.body": ["Accept"],
       "namedTerms.system": ["Net"],
       "invoices.locations.needMoreLocations": ["Client"],
       "quotes.locations.needMoreLocations": ["Client"]
@@ -1045,6 +1049,9 @@
   },
   "localizedKeep": {
     "af": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ondersteuningskaartjie"]
+      },
       "common": {
         "clients.locations.form.locationNameHelper": ["Pakhuis"],
         "clients.locations.form.placeholder.locationName": ["Pakhuis"],
@@ -1081,6 +1088,7 @@
         "launch.noPeriods": ["Instellings"]
       },
       "features/billing": {
+        "quotes.detail.totalChanged.body": ["Aanvaar"],
         "namedTerms.system": ["Netto"]
       },
       "features/inventory": {
@@ -1204,6 +1212,9 @@
       }
     },
     "es": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ticket"]
+      },
       "common": {
         "clients.locations.form.locationNameHelper": ["Almacén"],
         "clients.locations.form.placeholder.locationName": ["Almacén"],
@@ -1538,9 +1549,15 @@
         "groupedAction.disconnected.message": ["Configuración"],
         "graph.errors.switchToList": ["Lista"],
         "textTemplateEditor.placeholder": ["Insertar"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Aceptar"]
       }
     },
     "fr": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ticket"]
+      },
       "common": {
         "emailRecipients.placeholder": ["Entrée"],
         "labels.layout.letter-2x5": ["Lettre"],
@@ -1847,9 +1864,15 @@
         "graph.errors.switchToList": ["Liste"],
         "textTemplateEditor.placeholder": ["Insérer"],
         "emailRecipientsEditor.placeholder": ["Entrée"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Accepter"]
       }
     },
     "it": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ticket"]
+      },
       "common": {
         "clients.locations.form.locationNameHelper": ["Magazzino"],
         "clients.locations.form.placeholder.locationName": ["Magazzino"],
@@ -2185,9 +2208,15 @@
         "groupedAction.disconnected.message": ["Impostazioni"],
         "textTemplateEditor.placeholder": ["Inserisci"],
         "emailRecipientsEditor.placeholder": ["Invio"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Accetta"]
       }
     },
     "nl": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ticket"]
+      },
       "common": {
         "clients.locations.form.locationNameHelper": ["Magazijn"],
         "clients.locations.form.placeholder.locationName": ["Magazijn"],
@@ -2507,9 +2536,15 @@
         "inputMappingEditor.removeMapping": ["Delete"],
         "groupedAction.disconnected.message": ["Instellingen"],
         "textTemplateEditor.placeholder": ["Veld"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Offerte"]
       }
     },
     "pl": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Zgłoszenie"]
+      },
       "common": {
         "clients.locations.form.locationNameHelper": ["Magazyn"],
         "clients.locations.form.placeholder.locationName": ["Magazyn"],
@@ -2647,6 +2682,7 @@
         "templateEditor.codeReadonly": ["Visual"]
       },
       "features/billing": {
+        "quotes.detail.totalChanged.body": ["Zaakceptuj"],
         "quotes.detail.rejectPrompt": ["Ci"]
       },
       "msp/integrations": {
@@ -2832,6 +2868,9 @@
       }
     },
     "pt": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Chamado"]
+      },
       "common": {
         "labels.layout.letter-2x5": ["Letter"],
         "labels.layout.letter-full": ["Letter"],
@@ -3205,9 +3244,15 @@
         "inputMappingEditor.removeMapping": ["Excluir"],
         "groupedAction.disconnected.message": ["Configurações"],
         "textTemplateEditor.placeholder": ["Inserir"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Aceitar"]
       }
     },
     "sv": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ärende"]
+      },
       "common": {
         "emailRecipients.placeholder": ["Retur"],
         "pages.mcpAuthorize.consentScope": ["Profil"]
@@ -3475,6 +3520,9 @@
         "inputMappingEditor.removeMapping": ["Delete"],
         "groupedAction.disconnected.message": ["Inställningar"],
         "textTemplateEditor.placeholder": ["Infoga"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Acceptera"]
       }
     }
   }
