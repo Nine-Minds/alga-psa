@@ -110,8 +110,6 @@ const createQuoteItemBaseSchema = z.object({
   // through the editor must not reject them.
   tax_rate: z.number().min(0).optional().nullable(),
   location_id: z.string().guid().optional().nullable(),
-  cost: z.number().int().min(0).optional().nullable(),
-  cost_currency: z.string().trim().length(3).optional().nullable(),
   // The picture itself is server-written; a caller only says which one to use.
   image_choice: z.enum(['none', 'product']).optional(),
 });

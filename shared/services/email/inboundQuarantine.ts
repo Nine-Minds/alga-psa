@@ -17,10 +17,10 @@ import type { Knex } from 'knex';
  *      notifier and worker runtimes (email-service, Temporal worker) register an
  *      event publisher that the server's subscriber turns into notifications.
  *
- * Nothing here ever throws into the caller: surfacing failures are logged and
- * swallowed, and must never change a quarantine outcome.
+ * `surfaceInboundQuarantine` never throws into the caller: surfacing failures are
+ * logged and swallowed, and must never change a quarantine outcome.
  *
- * Never stored: message bodies, raw headers. Subject is truncated.
+ * Never stored here: message bodies, raw headers. Subject is truncated.
  */
 
 import { createHash, randomUUID } from 'node:crypto';
@@ -159,9 +159,14 @@ export type InboundQuarantineRecordResult =
 
 const TABLE = 'inbound_email_quarantine';
 
+/** Extension point: more durable state that commits with the quarantine record, or not at all.
+ * Runs for a new record and for a redelivery of one, never for a capped message. */
+export type InboundQuarantineHold = (trx: Knex.Transaction, quarantineId: string) => Promise<void>;
+
 export async function recordInboundQuarantine(
   input: InboundQuarantineRecordInput,
   trx?: Knex.Transaction,
+  hold?: InboundQuarantineHold,
 ): Promise<InboundQuarantineRecordResult> {
   const messageIdHash = hashQuarantineMessageId(input.messageId);
   const subject = truncateQuarantineSubject(input.subject);
@@ -186,7 +191,10 @@ export async function recordInboundQuarantine(
     const existing = await db.table(TABLE)
       .where({ provider_id: input.providerId, message_id_hash: messageIdHash })
       .first('id');
-    if (existing) return { status: 'duplicate' } as const;
+    if (existing) {
+      await hold?.(trx, existing.id);
+      return { status: 'duplicate' } as const;
+    }
 
     const countRow = await db.table(TABLE)
       .where({ provider_id: input.providerId })
@@ -227,7 +235,18 @@ export async function recordInboundQuarantine(
       .onConflict(['tenant', 'provider_id', 'message_id_hash'])
       .ignore()
       .returning('id');
-    if (!Array.isArray(inserted) || inserted.length === 0) return { status: 'duplicate' } as const;
+    if (!Array.isArray(inserted) || inserted.length === 0) {
+      if (hold) {
+        // A concurrent delivery won the insert; its row is committed and visible.
+        const winner = await db.table(TABLE)
+          .where({ provider_id: input.providerId, message_id_hash: messageIdHash })
+          .first('id');
+        if (!winner) throw new Error('Inbound quarantine record disappeared after claim');
+        await hold(trx, winner.id);
+      }
+      return { status: 'duplicate' } as const;
+    }
+    await hold?.(trx, id);
 
     return {
       status: 'inserted',
@@ -272,9 +291,9 @@ export async function surfaceInboundQuarantine(input: InboundQuarantineRecordInp
 /** Conversation admission must commit its quarantine before acknowledging the
  * message. The durable caller also owns the inbox transition in this transaction. */
 export async function commitInboundConversationQuarantine(
-  input: InboundQuarantineRecordInput, trx?: Knex.Transaction,
+  input: InboundQuarantineRecordInput, trx?: Knex.Transaction, hold?: InboundQuarantineHold,
 ): Promise<void> {
-  const result = await recordInboundQuarantine(input, trx);
+  const result = await recordInboundQuarantine(input, trx, hold);
   if (result.status !== 'inserted') return;
   const notify = () => dispatchInboundQuarantineNotification(result.notification);
   if (trx) {

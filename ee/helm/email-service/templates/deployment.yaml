@@ -308,6 +308,24 @@ spec:
                   key: {{ if .Values.appSecrets.existingSecret }}{{ .Values.appSecrets.keys.cryptoKey | quote }}{{ else }}CRYPTO_KEY{{ end }}
             {{- end }}
 
+            {{- with .Values.ai }}
+            {{- range $name, $value := dict "AI_CHAT_PROVIDER" .chatProvider "OPENROUTER_CHAT_MODEL" .openrouterChatModel "AI_GATEWAY_URL" .gatewayUrl "AI_GATEWAY_MODEL" .gatewayModel "AI_GATEWAY_ROLLOUT_ALL" .gatewayRolloutAll "AI_GATEWAY_BYPASS" .gatewayBypass "VERTEX_PROJECT_ID" .vertexProjectId "VERTEX_LOCATION" .vertexLocation "VERTEX_CHAT_MODEL" .vertexChatModel "VERTEX_OPENAPI_BASE_URL" .vertexOpenapiBaseUrl }}
+            {{- if $value }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- end }}
+            {{- range $name, $ref := dict "OPENROUTER_API_KEY" .openrouterApiKeySecretKeyRef "AI_GATEWAY_SERVICE_SECRET" .gatewayServiceSecretKeyRef "GOOGLE_CLOUD_ACCESS_TOKEN" .googleCloudAccessTokenSecretKeyRef }}
+            {{- if and $ref $ref.name }}
+            - name: {{ $name }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $ref.name | quote }}
+                  key: {{ $ref.key | default $name | quote }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
+
             {{- range .Values.extraEnv }}
             - name: {{ .name }}
               {{- if hasKey . "valueFrom" }}

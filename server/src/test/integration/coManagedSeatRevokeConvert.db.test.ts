@@ -210,8 +210,10 @@ describeDb('revoking and converting seat technicians', { shuffle: false }, () =>
     const [seatRole] = await rolesOf(sponsor, tech.user_id);
     // The technician is outside the licensed count; the two staff fill the MSP's two seats.
     expect(await countLicensedInternalUsers(db, sponsor)).toBe(2);
+    const { user_id: actorUserId } = await db('users').where({ tenant: sponsor, user_type: 'internal', seat_reader: false }).first('user_id');
+    await db('user_roles').insert({ tenant: sponsor, user_id: actorUserId, role_id: technicianRole });
     const convert = (roleIds: string[]) => convertCoManagedSeatTechnicianToMspUser(db, { sponsorTenant: sponsor,
-      assignmentId: tech.assignment_id, roleIds, seatAdmission: mspSeatAdmissionForConversion });
+      actorUserId, assignmentId: tech.assignment_id, roleIds, seatAdmission: mspSeatAdmissionForConversion });
 
     const refused = await refusedWith(convert([technicianRole]), 'MSP_SEAT_LIMIT');
     expect(refused).toBeInstanceOf(CoManagedSeatEndError);
@@ -257,9 +259,14 @@ describeDb('revoking and converting seat technicians', { shuffle: false }, () =>
     const technicianRole = await roleId(sponsor, 'Technician');
     const [seatRole] = await rolesOf(sponsor, tech.user_id);
     const clientRole = (await db('roles').where({ tenant: sponsor, client: true, msp: false }).first())?.role_id;
+    const actorUserId = await createUser(db, sponsor, { user_type: 'internal' });
+    await db('user_roles').insert({ tenant: sponsor, user_id: actorUserId, role_id: technicianRole });
     const convert = (roleIds: string[], by: object = { userId: tech.user_id }) => convertCoManagedSeatTechnicianToMspUser(db,
-      { sponsorTenant: sponsor, roleIds, seatAdmission: mspSeatAdmissionForConversion, ...by });
+      { sponsorTenant: sponsor, actorUserId, roleIds, seatAdmission: mspSeatAdmissionForConversion, ...by });
 
+    const adminRole = await roleId(sponsor, 'Admin');
+    await refusedWith(convert([adminRole]), 'FORBIDDEN');
+    expect(await rolesOf(sponsor, tech.user_id)).toEqual([seatRole]);
     await refusedWith(convert([]), 'ROLE_REQUIRED');
     await refusedWith(convert([seatRole]), 'ROLE_NOT_ALLOWED');
     await refusedWith(convert([technicianRole, seatRole]), 'ROLE_NOT_ALLOWED');
@@ -301,9 +308,12 @@ describeDb('revoking and converting seat technicians', { shuffle: false }, () =>
       .toMatchObject({ name: 'ManagedRoleOwnershipError', code: 'MANAGED_ROLE_MEMBERSHIP' });
     expect(await rolesOf(sponsor, tech.user_id)).toEqual([seatRole]);
 
-    // An ordinary internal user takes any role through the same writers.
-    await roles.assignRolesToUser(ordinary, [technicianRole], context);
-    await roles.replaceUserRoles(ordinary, [technicianRole, adminRole], context);
+    const grantor = await createUser(db, sponsor, { user_type: 'internal' });
+    await db('user_roles').insert([{ tenant: sponsor, user_id: grantor, role_id: technicianRole },
+      { tenant: sponsor, user_id: grantor, role_id: adminRole }]);
+    const grantContext = { ...context, userId: grantor };
+    await roles.assignRolesToUser(ordinary, [technicianRole], grantContext);
+    await roles.replaceUserRoles(ordinary, [technicianRole, adminRole], grantContext);
     await runWithTenant(sponsor, () => db.transaction((trx) => User.updateUserRoles(trx, ordinary, [{ role_id: technicianRole } as any, { role_id: adminRole } as any])));
     expect((await rolesOf(sponsor, ordinary)).sort()).toEqual([technicianRole, adminRole].sort());
 
