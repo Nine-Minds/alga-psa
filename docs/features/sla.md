@@ -119,7 +119,7 @@ The settings page includes an SLA dashboard tab with:
 - **Breach rates by dimension** — grouped by priority, technician, or client
 - **Trend data** — daily compliance rate over a configurable date range (7d, 14d, 30d, 90d)
 - **Recent breaches table** — ticket list with breach details
-- **Tickets at risk** — tickets approaching their SLA deadline
+- **Tickets at risk** — tickets with an unfinished, running response or resolution clock that has a quarter or less of its time left. Breached tickets are not included. The badge, the ticket list and the counts share `SLA_AT_RISK_REMAINING_FRACTION` in `shared/lib/ticketQuery/ticketSlaSql.ts`
 
 ### Deadline Explanation
 
