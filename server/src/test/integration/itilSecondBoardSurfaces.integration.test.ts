@@ -64,6 +64,7 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import {
   cleanupItilSecondBoardFixture,
   createItilSecondBoardFixture,
+  grantItilFixtureTicketUpdate,
   expectedItilCategoryOwnership,
   type ItilSecondBoardFixture,
 } from './fixtures/itilSecondBoardFixture';
@@ -771,6 +772,7 @@ const SURFACES: Surface[] = [
     claims: ['Activities inline priority', 'Activities inline picker'],
     probe: async (db, fixture) => {
       const ticketId = await insertProbeTicket(db, fixture, fixture.boards.itilTwo);
+      await grantItilFixtureTicketUpdate(db, fixture);
       const { updateActivityPriorityById } = await import(
         '../../../../packages/user-activities/src/actions/activityStatusActions'
       );
