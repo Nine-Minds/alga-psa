@@ -8,8 +8,10 @@ import type { IUserWithRoles } from '@alga-psa/types';
 import logger from '@alga-psa/core/logger';
 import { getStoredQboCredentialsMap, QboClientService, resolveTenantQboEnvironment } from '@alga-psa/integrations/lib/qbo/qboClientService';
 import { getStoredXeroConnections } from '@alga-psa/integrations/lib/xero/xeroClientService';
+import { resolveXeroRealmAliasIds } from '@alga-psa/integrations/lib/xero/xeroRealmIdentity';
 import { isAccountingReconnectRequired } from '@alga-psa/integrations/lib/accountingReconnectHeuristic';
 import { PROVIDER_XERO, type ProviderType } from '@alga-psa/integrations/lib/providerDisconnect';
+import { resolveWorkflowTaskSubject } from '@shared/workflow/persistence/workflowTaskAccess';
 import {
   getAccountingSyncSettings,
   updateAccountingSyncSettings,
@@ -157,12 +159,21 @@ export const runAccountingSyncNow = withAuth(async (
   const target = resolution.target;
 
   const { integration, adapter, refreshTokenExpiresAt } = target;
+  let organisationName: string | null = null;
+  if (integration.adapterType === 'xero') {
+    const xeroConnections = await getStoredXeroConnections(tenant).catch(() => ({} as Record<string, any>));
+    organisationName = xeroConnections[integration.targetRealm]?.tenantName ?? null;
+  } else {
+    const qboCredentials = await getStoredQboCredentialsMap(tenant).catch(() => ({} as Record<string, any>));
+    organisationName = qboCredentials[integration.targetRealm]?.companyName ?? null;
+  }
 
   const result = await runAccountingSyncCycle({
     knex,
     tenantId: tenant,
     adapterType: integration.adapterType,
     targetRealm: integration.targetRealm,
+    organisationName,
     adapter,
     refreshTokenExpiresAt,
     force: true
@@ -311,7 +322,8 @@ export const resolveAccountingDriftAccept = withAuth(async (
   await new WorkflowTaskSyncExceptionService(knex, tenant).resolve(
     'accounting_sync_drift',
     'invoice',
-    invoiceId
+    invoiceId,
+    { adapterType: integration.adapterType, targetRealm: integration.targetRealm }
   );
 
   return { resolved: true };
@@ -584,11 +596,27 @@ export const getAccountingSyncHealth = withAuth(async (
   }
 
   const ledger = new SyncMappingLedger(knex, tenant, adapterType);
+  const subject = await resolveWorkflowTaskSubject(knex, tenant, user);
+  const realmAliases =
+    adapterType === 'xero'
+      ? resolveXeroRealmAliasIds(xeroConnections, realm)
+      : [realm];
+  const providerOwnedRealms =
+    adapterType === 'xero'
+      ? Array.from(new Set([...Object.keys(xeroConnections), ...realmAliases]))
+      : Array.from(new Set([...Object.keys(qboCredentials), realm]));
+
   const [lastCycle, opCounts, statusCounts, openExceptions, autoApplyCreditsEnabled] = await Promise.all([
     new SyncCycleRepository(knex).getLatestCycle(tenant, adapterType, realm),
     new SyncOperationsRepository(knex).countByStatus(tenant, adapterType, realm),
     ledger.countByStatus(realm),
-    new WorkflowTaskSyncExceptionService(knex, tenant).countOpen(realm),
+    new WorkflowTaskSyncExceptionService(knex, tenant).countOpen({
+      adapterType,
+      targetRealm: realm,
+      realmAliases,
+      providerOwnedRealms,
+      subject,
+    }),
     adapterType === 'quickbooks_online' ? readAutoApplyCreditsPreference(tenant, realm) : Promise.resolve(null)
   ]);
 

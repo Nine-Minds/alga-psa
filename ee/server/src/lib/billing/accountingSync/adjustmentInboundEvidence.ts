@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { OPEN_EXCEPTION_STATUSES } from '@shared/workflow/persistence/accountingExceptionScope';
 import type { AccountingExternalChange, AdjustmentAccountingBinding, AdjustmentAccountingRemoteRecord } from '@alga-psa/types';
 import type { AdjustmentOwnershipDispute } from './adjustmentDelivery';
 
@@ -70,7 +71,7 @@ export async function reopenUnsettledObservations(
   const tasks = tenantDb(conn, tenantId).table('workflow_tasks').where({
     task_definition_type: 'system',
     system_task_definition_task_type: 'accounting_sync_drift',
-  }).whereNotIn('status', ['pending', 'in_progress'])
+  }).whereNotIn('status', [...OPEN_EXCEPTION_STATUSES])
     .whereRaw("context_data->>'entity_type' = ?", ['algapay_adjustment_inbound'])
     .whereRaw("context_data->>'adapter_type' = ?", [adapterType])
     .whereRaw("context_data->'unresolved_observations' @> ?::jsonb", [JSON.stringify([{}])]);

@@ -307,9 +307,18 @@ async function collectProcessedActivities(
     scheduleRangeStart, scheduleRangeEnd, scheduleHasMore, adHocHasMore, scheduleSourceComplete, adHocSourceComplete };
 }
 
-/** The sources know the assignees by id only; their names are looked up once, for the rows that are shown. */
+/** The sources know the assignees and claimants by id only; their names are looked up once, for the rows that are shown. */
 async function withAssigneeNames(tenantId: string, activities: Activity[]): Promise<Activity[]> {
-  const ids = [...new Set(activities.flatMap((activity) => activity.assignedTo ?? []))];
+  const ids = [
+    ...new Set(
+      activities.flatMap((activity) => [
+        ...(activity.assignedTo ?? []),
+        ...(activity.type === ActivityType.WORKFLOW_TASK && (activity as { claimedBy?: string }).claimedBy
+          ? [(activity as { claimedBy?: string }).claimedBy!]
+          : []),
+      ])
+    ),
+  ];
   if (ids.length === 0) return activities;
   try {
     const { knex, tenant } = await createTenantKnex(tenantId);
@@ -317,10 +326,22 @@ async function withAssigneeNames(tenantId: string, activities: Activity[]): Prom
       await tenantDb(knex, tenant).table('users').whereIn('user_id', ids).select('user_id', 'first_name', 'last_name', 'username');
     const names = new Map(users.map((user) =>
       [user.user_id, `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || user.username || '']));
-    return activities.map((activity) => ({
-      ...activity,
-      assignedToNames: (activity.assignedTo ?? []).map((id) => names.get(id)).filter((name): name is string => !!name),
-    }));
+    return activities.map((activity) => {
+      const assignedNames = (activity.assignedTo ?? []).map((id) => names.get(id)).filter((name): name is string => !!name);
+      if (activity.type === ActivityType.WORKFLOW_TASK) {
+        const claimedBy = (activity as { claimedBy?: string }).claimedBy;
+        const claimedByName = claimedBy ? names.get(claimedBy) || undefined : undefined;
+        return {
+          ...activity,
+          claimedByName,
+          assignedToNames: assignedNames.length > 0 ? assignedNames : (claimedByName ? [claimedByName] : []),
+        };
+      }
+      return {
+        ...activity,
+        assignedToNames: assignedNames,
+      };
+    });
   } catch (error) {
     // The rows are worth showing without the names.
     console.error('Error loading assignee names:', error);

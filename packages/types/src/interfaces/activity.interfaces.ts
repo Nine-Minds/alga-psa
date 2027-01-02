@@ -166,6 +166,10 @@ export interface WorkflowTaskActivity extends ActivityBase {
   formId?: string;
   contextData?: Record<string, any>;
   assignedRoles?: string[];
+  claimedBy?: string;
+  claimedByName?: string;
+  claimedAt?: ISO8601String;
+  systemTaskType?: string;
 }
 
 /**
@@ -239,6 +243,12 @@ export interface ActivityFilters {
   workItemType?: string;
   executionId?: string;
   includeHidden?: boolean;
+  /** Narrow workflow tasks to a dedicated system scope (e.g. accounting sync exceptions). */
+  taskScope?: 'accounting_exceptions';
+  /** Accounting sync provider when `taskScope === 'accounting_exceptions'`. */
+  accountingProvider?: 'quickbooks_online' | 'xero';
+  /** Accounting organisation/connection realm when `taskScope === 'accounting_exceptions'`. */
+  accountingRealm?: string;
   /**
    * Opportunity-specific: whose deal work to show — steps handed to the user
    * ('assigned', the default), work on deals they own ('owned'), or both.
@@ -427,21 +437,38 @@ export function workflowTaskToActivity(
   task: any, // This should be replaced with the actual workflow task interface
   execution?: IWorkflowExecution
 ): WorkflowTaskActivity {
+  const contextData = task.context_data || execution?.context_data;
+  const contextClientId =
+    typeof contextData?.alga_client_id === 'string' && contextData.alga_client_id.trim()
+      ? contextData.alga_client_id.trim()
+      : undefined;
+  const contextClientName =
+    typeof contextData?.client_name === 'string' && contextData.client_name.trim()
+      ? contextData.client_name.trim()
+      : undefined;
+  const status = task.status;
+
   return {
     id: task.task_id,
     title: task.title || 'Workflow task',
     description: task.description,
     type: ActivityType.WORKFLOW_TASK,
-    status: task.status,
+    status,
     priority: mapWorkflowPriority(task.priority),
     dueDate: task.due_date,
     assignedTo: task.assigned_users || [],
     assignedRoles: task.assigned_roles || [],
+    claimedBy: task.claimed_by || undefined,
+    claimedAt: task.claimed_at || undefined,
+    systemTaskType: task.system_task_definition_task_type || undefined,
+    clientId: task.client_id || contextClientId,
+    clientName: task.client_name || contextClientName,
+    isClosed: status === 'completed' || status === 'cancelled' || status === 'canceled',
     sourceId: task.task_id,
     sourceType: ActivityType.WORKFLOW_TASK,
     executionId: task.execution_id || execution?.execution_id || '',
     formId: task.form_id,
-    contextData: task.context_data || execution?.context_data,
+    contextData,
     actions: generateWorkflowTaskActions(task),
     tenant: task.tenant || execution?.tenant || '',
     createdAt: task.created_at || execution?.created_at || new Date().toISOString(),

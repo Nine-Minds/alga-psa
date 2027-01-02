@@ -63,7 +63,9 @@ export function useActivitiesCache() {
   }, []);
 
   const generateCacheKey = useCallback((filters: ActivityFilters, page: number, pageSize: number): CacheKey => {
-    const filterKeys = Object.keys(filters).sort();
+    const filterKeys = Object.keys(filters)
+      .filter((key) => filters[key as keyof ActivityFilters] !== undefined)
+      .sort();
     const filterString = filterKeys
       .map((key) => {
         const value = filters[key as keyof ActivityFilters];

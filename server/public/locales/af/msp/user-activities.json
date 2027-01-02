@@ -436,5 +436,68 @@
       "move": "U groep kon nie verander word nie. Probeer weer.",
       "create": "Die groep kon nie geskep word nie. Probeer weer."
     }
+  },
+  "accountingExceptions": {
+    "title": "Rekeningkunde-sinkronisasie-uitsonderings",
+    "drawerTitle": "Rekeningkunde-sinkronisasie-uitsondering",
+    "banner": "Wys oop {{provider}}-sinkronisasie-uitsonderings vir {{organisation}}. U gestoorde aktiwiteitsfilters en aansigte word tydelik omseil.",
+    "showAllActivities": "Wys alle aktiwiteite",
+    "status": {
+      "pending": "Oop",
+      "claimed": "Geëis",
+      "in_progress": "Besig",
+      "completed": "Voltooi",
+      "cancelled": "Gekanselleer",
+      "canceled": "Gekanselleer",
+      "expired": "Verval"
+    },
+    "direction": {
+      "inbound": "Inkomend ({{provider}} → Alga)",
+      "outbound": "Uitgaand (Alga → {{provider}})"
+    },
+    "actions": {
+      "claim": "Eis taak",
+      "unclaim": "Laat taak los",
+      "dismiss": "Verwerp",
+      "complete": "Voltooi taak"
+    },
+    "toast": {
+      "claimed": "Taak geëis",
+      "claimFailed": "Kon nie taak eis nie",
+      "unclaimed": "Taak losgelaat",
+      "unclaimFailed": "Kon nie taak loslaat nie",
+      "dismissed": "Uitsondering verwerp",
+      "dismissFailed": "Kon nie taak verwerp nie",
+      "completed": "Uitsondering as voltooi gemerk",
+      "completeFailed": "Kon nie taak voltooi nie"
+    },
+    "sections": {
+      "affectedRecords": "Geaffekteerde rekords",
+      "impact": "Impak",
+      "nextStep": "Wat om volgende te doen"
+    },
+    "fields": {
+      "claimedBy": "Geëis deur {{name}}",
+      "createdAt": "Geskep {{date}}",
+      "lastSeenAt": "Laas gesien {{date}}",
+      "direction": "Rigting",
+      "occurredAt": "Plaasgevind",
+      "amount": "Bedrag",
+      "client": "Kliënt",
+      "providerCustomer": "{{provider}}-kliënt (ongekoppel)",
+      "providerPaymentId": "{{provider}}-betalings-ID",
+      "paymentReference": "Betalingsverwysing",
+      "algaInvoiceNumber": "Alga-faktuurnommer",
+      "providerInvoiceId": "{{provider}}-faktuur-ID",
+      "invoiceNumber": "Faktuurnommer",
+      "unmappedInvoices": "Ongekoppelde {{provider}}-fakture waarna hierdie betaling verwys"
+    },
+    "links": {
+      "openInvoice": "Maak faktuur oop",
+      "openClient": "Maak kliënt oop",
+      "openBatch": "Maak uitvoergroep oop",
+      "openSettings": "Maak {{provider}}-instellings oop"
+    },
+    "bannerNoOrg": "Wys oop {{provider}}-sinkronisasie-uitsonderings. U gestoorde aktiwiteitsfilters en aansigte word tydelik omseil."
   }
 }

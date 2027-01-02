@@ -2990,7 +2990,7 @@
         "defaultOrganisationDescription": "L’organizzazione predefinita viene utilizzata per sincronizzazione, esportazioni e mappature.",
         "outstandingItems": "Elementi in sospeso",
         "outstandingItemsDescription": "Elementi che richiedono ancora una verifica o un altro tentativo di sincronizzazione.",
-        "outstandingItemsReconnect": "In tutte le organizzazioni collegate. Questi elementi vengono conservati fino alla riconnessione a Xero.",
+        "outstandingItemsReconnect": "In tutte le organizzazioni collegate. Questi elementi vengono conservati fino alla riconnessione a {{provider}}.",
         "refreshTokenValidUntilProvider": "Autorizzazione {{provider}} valida fino al {{date}}. I token vengono rinnovati automaticamente.",
         "syncSucceeded": "Sincronizzazione completata",
         "syncStopped": "Sincronizzazione interrotta",

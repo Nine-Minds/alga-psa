@@ -12,7 +12,12 @@ import { ActivityType } from '@alga-psa/types';
 import { useActivityListViews, type LoadedActivityListViews } from '../hooks/useActivityListViews';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { ACTIVITY_BOARD_PARAM, parseActivityKey } from '../lib/activityBoardLink';
+import {
+  ACCOUNTING_EXCEPTION_LINK_PARAMS,
+  ACTIVITY_BOARD_PARAM,
+  parseActivityKey,
+} from '../lib/activityBoardLink';
+import { ACCOUNTING_EXCEPTIONS_TASK_SCOPE } from '@alga-psa/shared/workflow/persistence/accountingExceptionLinks';
 
 interface UserActivitiesDashboardProps {
   /** Left out for a person who may not use saved views. */
@@ -66,6 +71,25 @@ export function UserActivitiesDashboard({ initialListViews }: UserActivitiesDash
   const list = useActivityListViews(initialListViews);
   const { filterState } = list;
   const { filters, hasOverride, setOverrideFilters, clearOverride } = filterState;
+  const isAccountingExceptionScope = filters.taskScope === ACCOUNTING_EXCEPTIONS_TASK_SCOPE;
+
+  const stripAccountingExceptionParams = useCallback(() => {
+    if (!searchParams) return;
+    const hasAny = ACCOUNTING_EXCEPTION_LINK_PARAMS.some((param) => searchParams.has(param));
+    if (!hasAny) return;
+    const next = new URLSearchParams(searchParams.toString());
+    for (const param of ACCOUNTING_EXCEPTION_LINK_PARAMS) {
+      next.delete(param);
+    }
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : (pathname ?? ''), { scroll: false });
+  }, [pathname, router, searchParams]);
+
+  const handleClearAccountingExceptionScope = useCallback(() => {
+    clearOverride();
+    setEphemeralView(null);
+    stripAccountingExceptionParams();
+  }, [clearOverride, stripAccountingExceptionParams]);
 
   // Generic handler for "View All" clicks
   const handleViewAll = (types: ActivityType[]) => {
@@ -99,12 +123,15 @@ export function UserActivitiesDashboard({ initialListViews }: UserActivitiesDash
 
   const tableViewContent = (
     <ActivitiesDataTableSection
-      title={hasOverride
-        ? t('dashboard.filteredTitle', { defaultValue: 'Filtered activities' })
-        : t('dashboard.allActivitiesTitle', { defaultValue: 'All activities' })}
+      title={isAccountingExceptionScope
+        ? t('accountingExceptions.title', { defaultValue: 'Accounting sync exceptions' })
+        : hasOverride
+          ? t('dashboard.filteredTitle', { defaultValue: 'Filtered activities' })
+          : t('dashboard.allActivitiesTitle', { defaultValue: 'All activities' })}
       id="all-activities-table-section"
       focusActivityKey={focusActivityKey}
       onFocusConsumed={handleFocusConsumed}
+      onClearAccountingExceptionScope={handleClearAccountingExceptionScope}
       {...list}
     />
   );
@@ -120,14 +147,16 @@ export function UserActivitiesDashboard({ initialListViews }: UserActivitiesDash
     setViewModePreference(newView);
     // An explicit switch also wins over any ephemeral/focus override this visit.
     setEphemeralView(newView);
-    // An explicit switch ends any View All narrowing, in both directions.
+    // An explicit switch ends any View All or accounting-exception narrowing, in both directions.
     clearOverride();
+    stripAccountingExceptionParams();
   };
 
-  // Effective view mode: an ephemeral override wins, else the activity deep link forces the
-  // table, else the focus deep link forces cards, else the saved preference.
+  // Effective view mode: an ephemeral override wins, else the accounting-exceptions or
+  // activity deep link forces the table, else the focus deep link forces cards, else the
+  // saved preference.
   const effectiveViewMode: UserActivitiesViewMode =
-    ephemeralView ?? (focusActivityKey ? 'table' : focusNotifications ? 'cards' : viewMode);
+    ephemeralView ?? (isAccountingExceptionScope || focusActivityKey ? 'table' : focusNotifications ? 'cards' : viewMode);
 
   // Pick the main content. Table always wins when selected; otherwise the focus
   // deep link renders the focus layout, else the standard card view.

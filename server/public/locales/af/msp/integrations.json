@@ -3010,7 +3010,7 @@
         "defaultOrganisationDescription": "Die verstekorganisasie word vir sinchronisasie, uitvoere en karterings gebruik.",
         "outstandingItems": "Uitstaande items",
         "outstandingItemsDescription": "Items wat nog hersien of weer gesinchroniseer moet word.",
-        "outstandingItemsReconnect": "Vir alle gekoppelde organisasies. Hierdie items bly behoue totdat u Xero weer koppel.",
+        "outstandingItemsReconnect": "Vir alle gekoppelde organisasies. Hierdie items bly behoue totdat u {{provider}} weer koppel.",
         "refreshTokenExpiredProvider": "Die token vir {{provider}} het verval. Koppel weer om sinchronisasie te hervat.",
         "refreshTokenExpiryProvider": "Die token vir {{provider}} verval {{date}}",
         "refreshTokenValidUntilProvider": "Magtiging vir {{provider}} is geldig tot {{date}}. Tokens word outomaties hernu.",

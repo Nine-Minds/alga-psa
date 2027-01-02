@@ -3010,7 +3010,7 @@
         "defaultOrganisationDescription": "⟦Ŧħḗ ḓḗƒȧŭŀŧ ȯřɠȧƞīşȧŧīȯƞ īş ŭşḗḓ ƒȯř şẏƞƈ, ḗẋƥȯřŧş, ȧƞḓ ḿȧƥƥīƞɠş.⟧",
         "outstandingItems": "⟦Ȯŭŧşŧȧƞḓīƞɠ īŧḗḿş⟧",
         "outstandingItemsDescription": "⟦Īŧḗḿş ŧħȧŧ şŧīŀŀ ƞḗḗḓ řḗṽīḗẇ ȯř ȧƞȯŧħḗř şẏƞƈ ȧŧŧḗḿƥŧ.⟧",
-        "outstandingItemsReconnect": "⟦Ȧƈřȯşş ȧŀŀ ŀīƞķḗḓ ȯřɠȧƞīşȧŧīȯƞş. Ŧħḗşḗ īŧḗḿş ȧřḗ ƥřḗşḗřṽḗḓ ŭƞŧīŀ ẏȯŭ řḗƈȯƞƞḗƈŧ Ẋḗřȯ.⟧",
+        "outstandingItemsReconnect": "⟦Ȧƈřȯşş ȧŀŀ ŀīƞķḗḓ ȯřɠȧƞīşȧŧīȯƞş. Ŧħḗşḗ īŧḗḿş ȧřḗ ƥřḗşḗřṽḗḓ ŭƞŧīŀ ẏȯŭ řḗƈȯƞƞḗƈŧ {{provider}}.⟧",
         "refreshTokenExpiredProvider": "⟦{{provider}} ŧȯķḗƞ ḗẋƥīřḗḓ — řḗƈȯƞƞḗƈŧ ŧȯ řḗşŭḿḗ şẏƞƈīƞɠ.⟧",
         "refreshTokenExpiryProvider": "⟦{{provider}} ŧȯķḗƞ ḗẋƥīřḗş {{date}}⟧",
         "refreshTokenValidUntilProvider": "⟦{{provider}} ȧŭŧħȯřīẑȧŧīȯƞ ṽȧŀīḓ ŭƞŧīŀ {{date}}. Ŧȯķḗƞş řḗƒřḗşħ ȧŭŧȯḿȧŧīƈȧŀŀẏ.⟧",

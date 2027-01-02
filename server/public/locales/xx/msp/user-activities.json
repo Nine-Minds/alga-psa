@@ -436,5 +436,68 @@
       "move": "⟦Ƈȯŭŀḓƞ'ŧ ƈħȧƞɠḗ ẏȯŭř ɠřȯŭƥ. Ŧřẏ ȧɠȧīƞ.⟧",
       "create": "⟦Ƈȯŭŀḓƞ'ŧ ƈřḗȧŧḗ ŧħḗ ɠřȯŭƥ. Ŧřẏ ȧɠȧīƞ.⟧"
     }
+  },
+  "accountingExceptions": {
+    "title": "⟦Ȧƈƈȯŭƞŧīƞɠ şẏƞƈ ḗẋƈḗƥŧīȯƞş⟧",
+    "drawerTitle": "⟦Ȧƈƈȯŭƞŧīƞɠ şẏƞƈ ḗẋƈḗƥŧīȯƞ⟧",
+    "banner": "⟦Şħȯẇīƞɠ ȯƥḗƞ {{provider}} şẏƞƈ ḗẋƈḗƥŧīȯƞş ƒȯř {{organisation}}. Ẏȯŭř şȧṽḗḓ ȧƈŧīṽīŧẏ ƒīŀŧḗřş ȧƞḓ ṽīḗẇş ȧřḗ ŧḗḿƥȯřȧřīŀẏ ƀẏƥȧşşḗḓ.⟧",
+    "showAllActivities": "⟦Şħȯẇ ȧŀŀ ȧƈŧīṽīŧīḗş⟧",
+    "status": {
+      "pending": "⟦Ȯƥḗƞ⟧",
+      "claimed": "⟦Ƈŀȧīḿḗḓ⟧",
+      "in_progress": "⟦Īƞ ƥřȯɠřḗşş⟧",
+      "completed": "⟦Ƈȯḿƥŀḗŧḗḓ⟧",
+      "cancelled": "⟦Ƈȧƞƈḗŀŀḗḓ⟧",
+      "canceled": "⟦Ƈȧƞƈḗŀŀḗḓ⟧",
+      "expired": "⟦Ḗẋƥīřḗḓ⟧"
+    },
+    "direction": {
+      "inbound": "⟦Īƞƀȯŭƞḓ ({{provider}} → Ȧŀɠȧ)⟧",
+      "outbound": "⟦Ȯŭŧƀȯŭƞḓ (Ȧŀɠȧ → {{provider}})⟧"
+    },
+    "actions": {
+      "claim": "⟦Ƈŀȧīḿ ŧȧşķ⟧",
+      "unclaim": "⟦Ŭƞƈŀȧīḿ ŧȧşķ⟧",
+      "dismiss": "⟦Ḓīşḿīşş⟧",
+      "complete": "⟦Ƈȯḿƥŀḗŧḗ ŧȧşķ⟧"
+    },
+    "toast": {
+      "claimed": "⟦Ŧȧşķ ƈŀȧīḿḗḓ⟧",
+      "claimFailed": "⟦Ƒȧīŀḗḓ ŧȯ ƈŀȧīḿ ŧȧşķ⟧",
+      "unclaimed": "⟦Ŧȧşķ ŭƞƈŀȧīḿḗḓ⟧",
+      "unclaimFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƞƈŀȧīḿ ŧȧşķ⟧",
+      "dismissed": "⟦Ḗẋƈḗƥŧīȯƞ ḓīşḿīşşḗḓ⟧",
+      "dismissFailed": "⟦Ƒȧīŀḗḓ ŧȯ ḓīşḿīşş ŧȧşķ⟧",
+      "completed": "⟦Ḗẋƈḗƥŧīȯƞ ḿȧřķḗḓ ƈȯḿƥŀḗŧḗ⟧",
+      "completeFailed": "⟦Ƒȧīŀḗḓ ŧȯ ƈȯḿƥŀḗŧḗ ŧȧşķ⟧"
+    },
+    "sections": {
+      "affectedRecords": "⟦Ȧƒƒḗƈŧḗḓ řḗƈȯřḓş⟧",
+      "impact": "⟦Īḿƥȧƈŧ⟧",
+      "nextStep": "⟦Ẇħȧŧ ŧȯ ḓȯ ƞḗẋŧ⟧"
+    },
+    "fields": {
+      "claimedBy": "⟦Ƈŀȧīḿḗḓ ƀẏ {{name}}⟧",
+      "createdAt": "⟦Ƈřḗȧŧḗḓ {{date}}⟧",
+      "lastSeenAt": "⟦Ŀȧşŧ şḗḗƞ {{date}}⟧",
+      "direction": "⟦Ḓīřḗƈŧīȯƞ⟧",
+      "occurredAt": "⟦Ȯƈƈŭřřḗḓ⟧",
+      "amount": "⟦Ȧḿȯŭƞŧ⟧",
+      "client": "⟦Ƈŀīḗƞŧ⟧",
+      "providerCustomer": "⟦{{provider}} ƈŭşŧȯḿḗř (ŭƞŀīƞķḗḓ)⟧",
+      "providerPaymentId": "⟦{{provider}} ƥȧẏḿḗƞŧ ĪḒ⟧",
+      "paymentReference": "⟦Ƥȧẏḿḗƞŧ řḗƒḗřḗƞƈḗ⟧",
+      "algaInvoiceNumber": "⟦Ȧŀɠȧ īƞṽȯīƈḗ ƞŭḿƀḗř⟧",
+      "providerInvoiceId": "⟦{{provider}} īƞṽȯīƈḗ ĪḒ⟧",
+      "invoiceNumber": "⟦Īƞṽȯīƈḗ ƞŭḿƀḗř⟧",
+      "unmappedInvoices": "⟦Ŭƞḿȧƥƥḗḓ {{provider}} īƞṽȯīƈḗş řḗƒḗřḗƞƈḗḓ ƀẏ ŧħīş ƥȧẏḿḗƞŧ⟧"
+    },
+    "links": {
+      "openInvoice": "⟦Ȯƥḗƞ īƞṽȯīƈḗ⟧",
+      "openClient": "⟦Ȯƥḗƞ ƈŀīḗƞŧ⟧",
+      "openBatch": "⟦Ȯƥḗƞ ḗẋƥȯřŧ ƀȧŧƈħ⟧",
+      "openSettings": "⟦Ȯƥḗƞ {{provider}} şḗŧŧīƞɠş⟧"
+    },
+    "bannerNoOrg": "⟦Şħȯẇīƞɠ ȯƥḗƞ {{provider}} şẏƞƈ ḗẋƈḗƥŧīȯƞş. Ẏȯŭř şȧṽḗḓ ȧƈŧīṽīŧẏ ƒīŀŧḗřş ȧƞḓ ṽīḗẇş ȧřḗ ŧḗḿƥȯřȧřīŀẏ ƀẏƥȧşşḗḓ.⟧"
   }
 }

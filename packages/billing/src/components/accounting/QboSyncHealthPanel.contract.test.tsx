@@ -68,8 +68,8 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('next/link', () => ({
-  default: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
-    <a href={href} className={className}>{children}</a>
+  default: ({ id, href, children, className }: { id?: string; href: string; children: React.ReactNode; className?: string }) => (
+    <a id={id} href={href} className={className}>{children}</a>
   ),
 }));
 
@@ -654,6 +654,66 @@ describe('QboSyncHealthPanel contracts', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Make default' }));
     expect(await screen.findByText('Organisation removed; reconnect required')).toBeInTheDocument();
     expect(runAccountingSyncNowMock).not.toHaveBeenCalled();
+  });
+
+  it('links Open exceptions to the exact scoped QBO and Xero User Activities drilldown URL', async () => {
+    const { default: Panel } = await import('./QboSyncHealthPanel');
+    const { unmount } = render(<Panel adapterType="quickbooks_online" />);
+
+    const qboLink = await waitFor(() => {
+      const el = document.getElementById('qbo-sync-open-exceptions-link');
+      if (!el) throw new Error('missing qbo link');
+      return el;
+    });
+    expect(qboLink).toHaveAttribute(
+      'href',
+      '/msp/user-activities?scope=accounting-exceptions&provider=quickbooks_online&realm=realm-1'
+    );
+    unmount();
+
+    getAccountingSyncHealthMock.mockResolvedValue({
+      ...healthConnected,
+      adapterType: 'xero',
+      realms: [{ realmId: 'xero-conn-9', isDefault: true }],
+    });
+    render(<Panel adapterType="xero" />);
+    const xeroLink = await waitFor(() => {
+      const el = document.getElementById('qbo-sync-open-exceptions-link');
+      if (!el) throw new Error('missing xero link');
+      return el;
+    });
+    expect(xeroLink).toHaveAttribute(
+      'href',
+      '/msp/user-activities?scope=accounting-exceptions&provider=xero&realm=xero-conn-9'
+    );
+  });
+
+  it('interpolates provider name in outstandingItemsReconnect and refreshes on accounting-exceptions-changed', async () => {
+    getAccountingSyncHealthMock.mockResolvedValue({
+      ...healthConnected,
+      adapterType: 'quickbooks_online',
+      reconnectRequired: true,
+      openExceptions: 4,
+    });
+    const { default: Panel } = await import('./QboSyncHealthPanel');
+    render(<Panel adapterType="quickbooks_online" />);
+
+    expect(await screen.findByText(/until you reconnect QuickBooks/i)).toBeInTheDocument();
+    expect(screen.queryByText(/until you reconnect Xero/i)).not.toBeInTheDocument();
+    const initialCalls = getAccountingSyncHealthMock.mock.calls.length;
+
+    getAccountingSyncHealthMock.mockResolvedValue({
+      ...healthConnected,
+      adapterType: 'quickbooks_online',
+      reconnectRequired: true,
+      openExceptions: 3,
+    });
+    window.dispatchEvent(new CustomEvent('accounting-exceptions-changed'));
+
+    await waitFor(() => {
+      expect(getAccountingSyncHealthMock.mock.calls.length).toBeGreaterThan(initialCalls);
+      expect(document.getElementById('qbo-sync-open-exceptions-link')).toHaveTextContent('3');
+    });
   });
 
 });

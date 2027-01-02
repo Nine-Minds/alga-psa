@@ -76,6 +76,8 @@ export default defineConfig({
     'workflow/runtime/index': 'workflow/runtime/index.ts',
     'workflow/runtime/designer/draftFromTicket': 'workflow/runtime/designer/draftFromTicket.ts',
     'workflow/persistence/index': 'workflow/persistence/index.ts',
+    'workflow/persistence/accountingExceptionLinks': 'workflow/persistence/accountingExceptionLinks.ts',
+    'workflow/persistence/accountingExceptionScope': 'workflow/persistence/accountingExceptionScope.ts',
     'workflow/streams/index': 'workflow/streams/index.ts',
     'workflow/streams/eventBusSchema': 'workflow/streams/eventBusSchema.ts',
     'workflow/streams/redisStreamClient': 'workflow/streams/redisStreamClient.ts',

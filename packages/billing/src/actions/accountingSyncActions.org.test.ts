@@ -10,8 +10,8 @@ const countOpenMock = vi.hoisted(() => vi.fn(async () => 0));
 const readAutoApplyMock = vi.hoisted(() => vi.fn(async () => null));
 const qboCredentialsMock = vi.hoisted(() => vi.fn<() => Promise<Record<string, { environment?: 'sandbox' | 'production' }>>>(async () => ({})));
 const resolveTenantQboEnvironmentMock = vi.hoisted(() => vi.fn(async () => 'production' as 'sandbox' | 'production'));
-const xeroConnectionsMock = vi.hoisted(() => vi.fn<() => Promise<Record<string, { tenantName: string; accessTokenExpiresAt?: string }>>>(async () => ({
-  'conn-1': { tenantName: 'Acme Org' }
+const xeroConnectionsMock = vi.hoisted(() => vi.fn<() => Promise<Record<string, { connectionId?: string; xeroTenantId?: string; tenantName: string; accessTokenExpiresAt?: string }>>>(async () => ({
+  'conn-1': { connectionId: 'conn-1', xeroTenantId: 'xero-org-1', tenantName: 'Acme Org' }
 })));
 
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: unknown) => fn }));
@@ -63,7 +63,7 @@ vi.mock('@alga-psa/integrations/lib/providerDisconnect', () => ({
 import { getAccountingSyncHealth, getInvoiceSyncStatuses } from './accountingSyncActions';
 
 const TENANT = 'tenant-org';
-const USER = { user_id: 'u1', roles: [] } as any;
+const USER = { user_id: 'u1', user_type: 'internal', roles: [{ role_id: 'role-admin' }] } as any;
 
 interface QueryRecord {
   table: string;
@@ -114,7 +114,9 @@ beforeEach(() => {
   resolveSyncTargetMock.mockResolvedValue(xeroTarget());
   qboCredentialsMock.mockResolvedValue({});
   resolveTenantQboEnvironmentMock.mockResolvedValue('production');
-  xeroConnectionsMock.mockResolvedValue({ 'conn-1': { tenantName: 'Acme Org' } });
+  xeroConnectionsMock.mockResolvedValue({
+    'conn-1': { connectionId: 'conn-1', xeroTenantId: 'xero-org-1', tenantName: 'Acme Org' }
+  });
   tenantDbMock.mockImplementation((_knex: unknown, _tenant: unknown) => ({
     table: (table: string) => makeBuilder(table, [])
   }));
@@ -234,7 +236,17 @@ describe('accounting sync actions organisation scoping', () => {
     expect(health.organisationName).toBe('Acme Org');
     expect(countOperationsByStatusMock).toHaveBeenCalledWith(TENANT, 'xero', 'conn-1');
     expect(countLedgerByStatusMock).toHaveBeenCalledWith('conn-1');
-    expect(countOpenMock).toHaveBeenCalledWith('conn-1');
+    expect(countOpenMock).toHaveBeenCalledWith({
+      adapterType: 'xero',
+      targetRealm: 'conn-1',
+      realmAliases: ['conn-1', 'xero-org-1'],
+      providerOwnedRealms: ['conn-1', 'xero-org-1'],
+      subject: {
+        userId: 'u1',
+        userType: 'internal',
+        roleIds: ['role-admin'],
+      },
+    });
     expect(getLatestCycleMock).toHaveBeenCalledWith(TENANT, 'xero', 'conn-1');
   });
 

@@ -857,4 +857,226 @@ describe('paymentApplier — over-application guard', () => {
     expect(stats.paymentsApplied).toBe(0);
     expect(exceptions.createOrUpdate).not.toHaveBeenCalled();
   });
+
+  it('populates structured QBO unmapped payment context, resolves client, and obeys copy guardrails', async () => {
+    const ledger = makeFakeLedger(null);
+    ledger.findByExternalId.mockImplementation(async (entityType: string, externalId: string) => {
+      if (entityType === 'client' && externalId === 'qbo-cust-9') {
+        return { id: 'cmap-9', alga_entity_id: 'alga-client-9', external_entity_id: 'qbo-cust-9' };
+      }
+      return null;
+    });
+    const knex: any = Object.assign(
+      vi.fn((table: string) => {
+        const q: any = {
+          where: vi.fn(() => q),
+          select: vi.fn(() => q),
+          first: vi.fn(async () =>
+            table === 'clients' ? { client_id: 'alga-client-9', client_name: 'Acme Holdings' } : undefined
+          )
+        };
+        return q;
+      }),
+      { transaction: vi.fn(async (cb: any) => cb(knex)), fn: { now: vi.fn() } }
+    );
+
+    const exceptions = makeFakeExceptions();
+    const stats = emptyCycleStats();
+
+    await applyExternalPaymentChange(
+      {
+        knex,
+        tenantId: 't1',
+        adapterType: 'quickbooks_online',
+        targetRealm: 'qbo-realm-1',
+        organisationName: 'Acme Books LLC',
+        ledger: ledger as any,
+        exceptions,
+        stats
+      },
+      {
+        entityType: 'Payment',
+        externalId: 'qbo-pay-44',
+        syncToken: '0',
+        deleted: false,
+        updatedAt: '2026-12-01T15:00:00.000Z',
+        payload: {
+          PaymentRefNum: 'CHK-889',
+          TotalAmt: 450.25,
+          CurrencyRef: { value: 'CAD' },
+          TxnDate: '2026-12-01',
+          CustomerRef: { value: 'qbo-cust-9', name: 'Acme Holdings QBO' },
+          Line: [
+            {
+              Amount: 450.25,
+              LinkedTxn: [{ TxnType: 'Invoice', TxnId: 'qbo-inv-901', TxnNum: 'INV-2026-901' }]
+            }
+          ]
+        }
+      }
+    );
+
+    expect(exceptions.createOrUpdate).toHaveBeenCalledTimes(1);
+    const call = exceptions.createOrUpdate.mock.calls[0][0];
+    expect(call.type).toBe('accounting_sync_unmapped_payment');
+    expect(call.title).toContain('QuickBooks payment was not applied');
+    expect(call.context).toMatchObject({
+      adapter_type: 'quickbooks_online',
+      provider_label: 'QuickBooks',
+      realm: 'qbo-realm-1',
+      organisation_name: 'Acme Books LLC',
+      direction: 'inbound',
+      summary_code: 'unmapped_invoice',
+      external_payment_id: 'qbo-pay-44',
+      payment_reference: 'CHK-889',
+      external_invoice_id: 'qbo-inv-901',
+      external_invoice_number: 'INV-2026-901',
+      unmapped_external_invoices: [
+        { external_invoice_id: 'qbo-inv-901', external_invoice_number: 'INV-2026-901' }
+      ],
+      alga_client_id: 'alga-client-9',
+      client_name: 'Acme Holdings',
+      provider_customer_name: 'Acme Holdings QBO',
+      amount_cents: 45025,
+      currency_code: 'CAD',
+      external_sync_token: '0',
+      record_links: expect.objectContaining({
+        client_href: '/msp/clients/alga-client-9',
+        settings_href: '/msp/settings?tab=integrations&category=accounting&accounting_integration=qbo'
+      })
+    });
+    expect(String(call.context.what_happened)).toContain('QuickBooks Payment ID: qbo-pay-44');
+    expect(String(call.context.what_happened)).toContain('Payment reference: CHK-889');
+    expect(String(call.context.what_happened)).toContain('QuickBooks Invoice ID qbo-inv-901');
+    expect(String(call.context.what_happened)).toContain('Invoice #INV-2026-901');
+    // Copy guardrails
+    expect(String(call.context.impact)).toMatch(/did not apply/i);
+    expect(String(call.context.impact)).toMatch(/previously exported invoices were not affected/i);
+    expect(String(call.context.next_step)).toMatch(/intentionally managed only in QuickBooks/i);
+    expect(String(call.context.next_step)).toMatch(/corresponds to an Alga invoice that should be linked/i);
+    expect(String(call.context.next_step)).toMatch(/do not manually record the same payment a second time/i);
+    const allCopy = `${call.title} ${call.context.what_happened} ${call.context.impact} ${call.context.next_step}`;
+    expect(allCopy).not.toMatch(/harmless|safe to ignore/i);
+  });
+
+  it('populates structured Xero unmapped payment context with Xero labels and separated invoice ID/number', async () => {
+    const ledger = makeFakeLedger(null);
+    const exceptions = makeFakeExceptions();
+    const stats = emptyCycleStats();
+
+    await applyExternalPaymentChange(
+      {
+        knex: makeFakeKnex(),
+        tenantId: 't1',
+        adapterType: 'xero',
+        targetRealm: 'xero-conn-1',
+        organisationName: 'Northwind Pty Ltd',
+        ledger: ledger as any,
+        exceptions,
+        stats
+      },
+      {
+        entityType: 'Payment',
+        externalId: 'xero-pay-77',
+        syncToken: 'v1',
+        deleted: false,
+        updatedAt: '2026-12-02T09:00:00.000Z',
+        normalized: {
+          reference: 'BANK-77',
+          currency: 'AUD',
+          txnDate: '2026-12-02T00:00:00.000Z',
+          customerExternalId: 'xero-contact-1',
+          customerName: 'Unmapped Xero Co',
+          totalCents: 12500,
+          allocations: [
+            {
+              externalInvoiceId: 'xero-inv-uuid-1',
+              externalInvoiceNumber: 'INV-0077',
+              amountCents: 12500
+            }
+          ],
+          isCreditApplication: false
+        }
+      }
+    );
+
+    const call = exceptions.createOrUpdate.mock.calls[0][0];
+    expect(call.title).toContain('Xero payment was not applied');
+    expect(call.title).not.toContain('QuickBooks');
+    expect(call.context).toMatchObject({
+      adapter_type: 'xero',
+      provider_label: 'Xero',
+      realm: 'xero-conn-1',
+      organisation_name: 'Northwind Pty Ltd',
+      direction: 'inbound',
+      external_payment_id: 'xero-pay-77',
+      payment_reference: 'BANK-77',
+      provider_customer_name: 'Unmapped Xero Co',
+      amount_cents: 12500,
+      currency_code: 'AUD',
+      unmapped_external_invoices: [
+        { external_invoice_id: 'xero-inv-uuid-1', external_invoice_number: 'INV-0077' }
+      ],
+      record_links: expect.objectContaining({
+        settings_href: '/msp/settings?tab=integrations&category=accounting&accounting_integration=xero'
+      })
+    });
+    expect(String(call.context.what_happened)).toContain('Xero Payment ID: xero-pay-77');
+    expect(String(call.context.what_happened)).toContain('Xero Invoice ID xero-inv-uuid-1 (Invoice #INV-0077)');
+    expect(String(call.context.next_step)).not.toContain('QuickBooks');
+  });
+
+  it('auto-resolves an unmapped payment exception when the payment is later applied or deleted in the provider', async () => {
+    const exceptions = makeFakeExceptions();
+    const stats = emptyCycleStats();
+
+    // 1. Deleted unmapped payment (no existing mapping) -> resolves scoped exception
+    const deletedLedger = makeFakeLedger(null);
+    await applyExternalPaymentChange(
+      {
+        knex: makeFakeKnex(),
+        tenantId: 't1',
+        adapterType: 'quickbooks_online',
+        targetRealm: 'r1',
+        ledger: deletedLedger as any,
+        exceptions,
+        stats
+      },
+      makeInvoiceChange({ externalId: 'pay-del-1', deleted: true })
+    );
+    expect(exceptions.resolve).toHaveBeenCalledWith(
+      'accounting_sync_unmapped_payment',
+      'external_payment',
+      'pay-del-1',
+      { adapterType: 'quickbooks_online', targetRealm: 'r1' }
+    );
+
+    // 2. Previously unmapped payment now has mapped invoice -> applies and resolves scoped exception
+    exceptions.resolve.mockClear();
+    const invoiceMapping = { id: 'imap-1', alga_entity_id: 'alga-inv-1', external_entity_id: 'inv-ext-001', sync_status: 'synced', metadata: {} };
+    const mappedLedger = makeFakeLedger(null);
+    mappedLedger.findByExternalId
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(invoiceMapping);
+
+    await applyExternalPaymentChange(
+      {
+        knex: makeFakeKnex(),
+        tenantId: 't1',
+        adapterType: 'xero',
+        targetRealm: 'xero-conn-2',
+        ledger: mappedLedger as any,
+        exceptions,
+        stats
+      },
+      makeInvoiceChange({ externalId: 'pay-now-mapped' })
+    );
+    expect(exceptions.resolve).toHaveBeenCalledWith(
+      'accounting_sync_unmapped_payment',
+      'external_payment',
+      'pay-now-mapped',
+      { adapterType: 'xero', targetRealm: 'xero-conn-2' }
+    );
+  });
 });

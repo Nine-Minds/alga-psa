@@ -2006,13 +2006,29 @@ function normalizeQboPayment(
     const invoiceTxn = linkedTxns.find((txn: any) => txn?.TxnType === 'Invoice' && txn?.TxnId);
     const amountCents = toMinorUnits(Number(line?.Amount), 'en-US', paymentCurrency);
     if (invoiceTxn && Number.isFinite(amountCents) && amountCents > 0) {
-      allocations.push({ externalInvoiceId: String(invoiceTxn.TxnId), amountCents });
+      const externalInvoiceNumber =
+        typeof invoiceTxn.TxnNum === 'string' && invoiceTxn.TxnNum.trim().length > 0
+          ? invoiceTxn.TxnNum.trim()
+          : null;
+      allocations.push({
+        externalInvoiceId: String(invoiceTxn.TxnId),
+        ...(externalInvoiceNumber ? { externalInvoiceNumber } : {}),
+        amountCents
+      });
     }
   }
 
   const ref = payload?.PaymentRefNum;
   const reference = typeof ref === 'string' && ref.trim().length > 0 ? ref.trim() : externalId;
   const txnDate = typeof payload?.TxnDate === 'string' ? payload.TxnDate : undefined;
+  const customerExternalId =
+    payload?.CustomerRef?.value !== undefined && payload?.CustomerRef?.value !== null
+      ? String(payload.CustomerRef.value)
+      : null;
+  const customerName =
+    typeof payload?.CustomerRef?.name === 'string' && payload.CustomerRef.name.trim().length > 0
+      ? payload.CustomerRef.name.trim()
+      : null;
   const totalCents = Number.isFinite(Number(payload?.TotalAmt))
     ? toMinorUnits(Number(payload?.TotalAmt), 'en-US', paymentCurrency)
     : undefined;
@@ -2024,6 +2040,8 @@ function normalizeQboPayment(
     reference,
     currency,
     txnDate,
+    customerExternalId,
+    customerName,
     totalCents,
     unappliedCents,
     allocations,

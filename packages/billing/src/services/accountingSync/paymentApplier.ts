@@ -15,7 +15,8 @@ import {
   isNonPayableInvoiceStatus
 } from './recordExternalPayment';
 import type { AccountingSyncCycleStats } from './accountingSync.types';
-import type { SyncExceptionService } from './syncExceptions.types';
+import type { SyncExceptionService, SyncExceptionUnmappedInvoiceRef } from './syncExceptions.types';
+import { buildAccountingSettingsHref } from './syncExceptionService';
 import { isNormalizedPaymentPayload, providerForAdapterType } from './normalizedChange';
 
 /**
@@ -44,9 +45,23 @@ interface RecordedAllocation {
 }
 
 interface PaymentTargetInvoiceRow {
+  invoice_number?: string | null;
+  client_id?: string | null;
+  currency_code?: string | null;
   status: string;
   total_amount: number;
   credit_applied: number | null;
+}
+
+interface ResolvedPaymentContextInfo {
+  algaClientId: string | null;
+  clientName: string | null;
+  providerCustomerName: string | null;
+  algaInvoiceNumber: string | null;
+  currencyCode: string | null;
+  amountCents: number | null;
+  occurredAt: string;
+  paymentReference: string | null;
 }
 
 export interface PaymentApplierDeps {
@@ -54,6 +69,7 @@ export interface PaymentApplierDeps {
   tenantId: string;
   adapterType: string;
   targetRealm: string;
+  organisationName?: string | null;
   ledger: SyncMappingLedger;
   exceptions: SyncExceptionService;
   stats: AccountingSyncCycleStats;
@@ -110,15 +126,143 @@ function isCreditApplicationPayment(payload: Record<string, any> | undefined): b
   );
 }
 
+/** Explicit payment reference (excluding fallback to externalId) for structured display. */
+function explicitPaymentReference(change: AccountingExternalChange): string | null {
+  const normalized = isNormalizedPaymentPayload(change.normalized) ? change.normalized : null;
+  if (normalized) {
+    const trimmed = normalized.reference?.trim();
+    return trimmed && trimmed !== change.externalId ? trimmed : null;
+  }
+  const raw = (change.payload as any)?.PaymentRefNum ?? (change.payload as any)?.Reference;
+  return typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : null;
+}
+
+function paymentOccurredAt(change: AccountingExternalChange): string {
+  const normalized = isNormalizedPaymentPayload(change.normalized) ? change.normalized : null;
+  const candidate =
+    normalized?.txnDate ??
+    (typeof (change.payload as any)?.TxnDate === 'string' ? String((change.payload as any).TxnDate) : undefined) ??
+    change.updatedAt;
+  if (candidate) {
+    const parsed = new Date(candidate);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toISOString();
+    }
+  }
+  return new Date().toISOString();
+}
+
+function paymentAmountCents(change: AccountingExternalChange, fallbackCents?: number): number | null {
+  const normalized = isNormalizedPaymentPayload(change.normalized) ? change.normalized : null;
+  if (typeof normalized?.totalCents === 'number' && Number.isFinite(normalized.totalCents)) {
+    return normalized.totalCents;
+  }
+  const rawTotal = (change.payload as any)?.TotalAmt ?? (change.payload as any)?.Amount;
+  if (rawTotal !== undefined && rawTotal !== null && Number.isFinite(Number(rawTotal))) {
+    return toCents(rawTotal, paymentCurrency(change) ?? 'USD');
+  }
+  if (typeof fallbackCents === 'number' && Number.isFinite(fallbackCents) && fallbackCents > 0) {
+    return fallbackCents;
+  }
+  return null;
+}
+
+async function resolveClientInfoForPayment(
+  deps: PaymentApplierDeps,
+  change: AccountingExternalChange,
+  knownInvoiceId?: string | null,
+): Promise<ResolvedPaymentContextInfo> {
+  const normalized = isNormalizedPaymentPayload(change.normalized) ? change.normalized : null;
+  const payload = change.payload as Record<string, any> | undefined;
+  const customerExternalId =
+    normalized?.customerExternalId ??
+    (payload?.CustomerRef?.value != null ? String(payload.CustomerRef.value) : null) ??
+    (payload?.Invoice?.Contact?.ContactID != null ? String(payload.Invoice.Contact.ContactID) : null) ??
+    (payload?.Contact?.ContactID != null ? String(payload.Contact.ContactID) : null);
+  const providerCustomerName =
+    normalized?.customerName ??
+    (typeof payload?.CustomerRef?.name === 'string' && payload.CustomerRef.name.trim() ? payload.CustomerRef.name.trim() : null) ??
+    (typeof payload?.Invoice?.Contact?.Name === 'string' && payload.Invoice.Contact.Name.trim() ? payload.Invoice.Contact.Name.trim() : null) ??
+    (typeof payload?.Contact?.Name === 'string' && payload.Contact.Name.trim() ? payload.Contact.Name.trim() : null);
+
+  let algaClientId: string | null = null;
+  let clientName: string | null = null;
+  let algaInvoiceNumber: string | null = null;
+  let invoiceCurrency: string | null = null;
+
+  if (knownInvoiceId) {
+    try {
+      const inv = await tenantDb(deps.knex, deps.tenantId)
+        .table('invoices')
+        .where({ invoice_id: knownInvoiceId })
+        .select('invoice_number', 'client_id', 'currency_code')
+        .first<{ invoice_number?: string | null; client_id?: string | null; currency_code?: string | null } | undefined>();
+      if (inv) {
+        algaInvoiceNumber = inv.invoice_number ?? null;
+        algaClientId = inv.client_id ?? null;
+        invoiceCurrency = inv.currency_code ?? null;
+      }
+    } catch {
+      // Best-effort lookup in mocked unit-test environments
+    }
+  }
+
+  if (!algaClientId && customerExternalId) {
+    try {
+      const clientMapping = await deps.ledger.findByExternalId('client', customerExternalId, deps.targetRealm);
+      if (clientMapping?.alga_entity_id) {
+        algaClientId = clientMapping.alga_entity_id;
+      }
+    } catch {
+      // Best-effort lookup
+    }
+  }
+
+  if (algaClientId) {
+    try {
+      const client = await tenantDb(deps.knex, deps.tenantId)
+        .table('clients')
+        .where({ client_id: algaClientId })
+        .select('client_name')
+        .first<{ client_name?: string | null } | undefined>();
+      clientName = client?.client_name ?? null;
+    } catch {
+      // Best-effort lookup
+    }
+  }
+
+  return {
+    algaClientId,
+    clientName,
+    providerCustomerName,
+    algaInvoiceNumber,
+    currencyCode: paymentCurrency(change) ?? invoiceCurrency ?? null,
+    amountCents: paymentAmountCents(change),
+    occurredAt: paymentOccurredAt(change),
+    paymentReference: explicitPaymentReference(change),
+  };
+}
+
+interface UnmappedInvoiceItem {
+  externalInvoiceId: string;
+  externalInvoiceNumber: string | null;
+  amountCents: number;
+}
+
 async function resolveAllocations(
   deps: PaymentApplierDeps,
   change: AccountingExternalChange
-): Promise<{ allocations: PaymentAllocation[]; unmappedExternalIds: string[] }> {
+): Promise<{
+  allocations: PaymentAllocation[];
+  unmappedExternalIds: string[];
+  unmappedInvoices: UnmappedInvoiceItem[];
+}> {
   const normalized = isNormalizedPaymentPayload(change.normalized) ? change.normalized : null;
 
   if (normalized) {
     const allocations: PaymentAllocation[] = [];
     const unmappedExternalIds: string[] = [];
+    const unmappedInvoices: UnmappedInvoiceItem[] = [];
 
     for (const allocation of normalized.allocations) {
       const invoiceMapping = await deps.ledger.findByExternalId(
@@ -128,6 +272,11 @@ async function resolveAllocations(
       );
       if (!invoiceMapping) {
         unmappedExternalIds.push(allocation.externalInvoiceId);
+        unmappedInvoices.push({
+          externalInvoiceId: allocation.externalInvoiceId,
+          externalInvoiceNumber: allocation.externalInvoiceNumber ?? null,
+          amountCents: allocation.amountCents
+        });
         continue;
       }
       allocations.push({
@@ -137,12 +286,13 @@ async function resolveAllocations(
       });
     }
 
-    return { allocations, unmappedExternalIds };
+    return { allocations, unmappedExternalIds, unmappedInvoices };
   }
 
   const lines = Array.isArray(change.payload?.Line) ? (change.payload!.Line as any[]) : [];
   const allocations: PaymentAllocation[] = [];
   const unmappedExternalIds: string[] = [];
+  const unmappedInvoices: UnmappedInvoiceItem[] = [];
   const currency = paymentCurrency(change) ?? 'USD';
 
   for (const line of lines) {
@@ -158,9 +308,14 @@ async function resolveAllocations(
     }
 
     const externalInvoiceId = String(invoiceTxn.TxnId);
+    const externalInvoiceNumber =
+      typeof invoiceTxn.TxnNum === 'string' && invoiceTxn.TxnNum.trim().length > 0
+        ? invoiceTxn.TxnNum.trim()
+        : null;
     const invoiceMapping = await deps.ledger.findByExternalId('invoice', externalInvoiceId, deps.targetRealm);
     if (!invoiceMapping) {
       unmappedExternalIds.push(externalInvoiceId);
+      unmappedInvoices.push({ externalInvoiceId, externalInvoiceNumber, amountCents });
       continue;
     }
 
@@ -171,7 +326,7 @@ async function resolveAllocations(
     });
   }
 
-  return { allocations, unmappedExternalIds };
+  return { allocations, unmappedExternalIds, unmappedInvoices };
 }
 
 /** Rolls the change back; the caller records it instead of blocking the cursor. */
@@ -187,6 +342,7 @@ async function recordRefusedReversal(
   refusal: LinkedPaymentReversalRefused
 ): Promise<void> {
   const providerLabel = providerForAdapterType(deps.adapterType) === 'xero' ? 'Xero' : 'QuickBooks';
+  const info = await resolveClientInfoForPayment(deps, change, refusal.allocation.invoiceId);
   deps.stats.paymentsSkipped += 1;
   const result = await deps.exceptions.createOrUpdate({
     type: 'accounting_sync_unmapped_payment',
@@ -194,12 +350,35 @@ async function recordRefusedReversal(
     entityId: change.externalId,
     title: `${providerLabel} changed a payment linked to an AlgaPay refund`,
     context: {
+      adapter_type: deps.adapterType,
+      provider_label: providerLabel,
+      realm: deps.targetRealm,
+      organisation_name: deps.organisationName ?? null,
+      direction: 'inbound',
+      occurred_at: info.occurredAt,
+      summary_code: 'linked_adjustment_payment',
+      what_happened: `${providerLabel} payment (${providerLabel} Payment ID: ${change.externalId}) was modified or deleted in ${providerLabel}, but it is linked to an AlgaPay refund or adjustment in Alga. ${refusal.message}`,
+      impact: 'Alga did not reverse this payment automatically so AlgaPay settlement records stay intact.',
+      next_step: `Review the linked invoice and AlgaPay adjustment in Alga, then reconcile the payment in ${providerLabel} before resolving this task.`,
       external_payment_id: change.externalId,
+      payment_reference: info.paymentReference,
+      external_sync_token: change.syncToken ?? null,
+      external_updated_at: change.updatedAt ?? null,
       reason: 'linked_adjustment_payment',
       detail: refusal.message,
       alga_invoice_id: refusal.allocation.invoiceId,
+      alga_invoice_number: info.algaInvoiceNumber,
+      alga_client_id: info.algaClientId,
+      client_name: info.clientName,
+      provider_customer_name: info.providerCustomerName,
       alga_payment_id: refusal.allocation.algaPaymentId,
-      realm: deps.targetRealm
+      amount_cents: info.amountCents ?? refusal.allocation.amountCents,
+      currency_code: info.currencyCode,
+      record_links: {
+        client_href: info.algaClientId ? `/msp/clients/${encodeURIComponent(info.algaClientId)}` : null,
+        invoice_href: `/msp/invoices/${encodeURIComponent(refusal.allocation.invoiceId)}`,
+        settings_href: buildAccountingSettingsHref(deps.adapterType),
+      }
     }
   });
   if (result.created) {
@@ -442,7 +621,7 @@ async function loadTargetInvoices(
   for (const invoiceId of invoiceIds) {
     const invoiceRow = await tenantDb(deps.knex, deps.tenantId).table('invoices')
       .where({ invoice_id: invoiceId })
-      .select('status', 'total_amount', 'credit_applied')
+      .select('invoice_number', 'client_id', 'currency_code', 'status', 'total_amount', 'credit_applied')
       .first<PaymentTargetInvoiceRow | undefined>();
 
     if (invoiceRow) {
@@ -480,6 +659,11 @@ export async function applyExternalPaymentChange(
   // Deletion: reverse everything we recorded for this payment.
   if (change.deleted) {
     if (!existing || existing.metadata?.deleted) {
+      // A previously unmapped payment was deleted in the provider: clear any open unmapped exception.
+      await deps.exceptions.resolve('accounting_sync_unmapped_payment', 'external_payment', change.externalId, {
+        adapterType: deps.adapterType,
+        targetRealm: deps.targetRealm,
+      });
       deps.stats.paymentsSkipped += 1;
       return;
     }
@@ -500,6 +684,10 @@ export async function applyExternalPaymentChange(
       return;
     }
 
+    await deps.exceptions.resolve('accounting_sync_unmapped_payment', 'external_payment', change.externalId, {
+      adapterType: deps.adapterType,
+      targetRealm: deps.targetRealm,
+    });
     deps.stats.paymentsReversed += 1;
     logger.info('[accountingSync] Reversed deleted external payment', {
       tenantId: deps.tenantId,
@@ -527,6 +715,7 @@ export async function applyExternalPaymentChange(
     );
     const locallyReversed = unlinked.find((row) => row.metadata?.locally_reversed);
     if (locallyReversed) {
+      const info = await resolveClientInfoForPayment(deps, change, locallyReversed.metadata?.allocations?.[0]?.invoiceId ?? null);
       deps.stats.paymentsSkipped += 1;
       const result = await deps.exceptions.createOrUpdate({
         type: 'accounting_sync_unmapped_payment',
@@ -534,13 +723,39 @@ export async function applyExternalPaymentChange(
         entityId: change.externalId,
         title: `${providerLabel} payment was reversed in AlgaPSA only`,
         context: {
+          adapter_type: deps.adapterType,
+          provider_label: providerLabel,
+          realm: deps.targetRealm,
+          organisation_name: deps.organisationName ?? null,
+          direction: 'inbound',
+          occurred_at: info.occurredAt,
+          summary_code: 'locally_reversed',
+          what_happened: `${providerLabel} payment (${providerLabel} Payment ID: ${change.externalId}${info.paymentReference ? `, Payment reference: ${info.paymentReference}` : ''}) is still active in ${providerLabel}, but was reversed in AlgaPSA only.`,
+          impact: 'Alga did not re-apply this payment so the local reversal is preserved.',
+          next_step: `Void or reverse the payment in ${providerLabel} if it should stay reversed, or confirm whether it should be reconciled manually before completing this task.`,
           external_payment_id: change.externalId,
+          payment_reference: info.paymentReference,
           reference: changeReference(change),
+          external_sync_token: change.syncToken ?? null,
+          external_updated_at: change.updatedAt ?? null,
           reason: 'locally_reversed',
           alga_payment_id: locallyReversed.alga_entity_id,
+          alga_invoice_id: locallyReversed.metadata?.allocations?.[0]?.invoiceId ?? null,
+          alga_invoice_number: info.algaInvoiceNumber,
+          alga_client_id: info.algaClientId,
+          client_name: info.clientName,
+          provider_customer_name: info.providerCustomerName,
+          amount_cents: info.amountCents,
+          currency_code: info.currencyCode,
           locally_reversed_at: locallyReversed.metadata?.locally_reversed_at ?? null,
           locally_reversed_by: locallyReversed.metadata?.locally_reversed_by ?? null,
-          realm: deps.targetRealm
+          record_links: {
+            client_href: info.algaClientId ? `/msp/clients/${encodeURIComponent(info.algaClientId)}` : null,
+            invoice_href: locallyReversed.metadata?.allocations?.[0]?.invoiceId
+              ? `/msp/invoices/${encodeURIComponent(locallyReversed.metadata.allocations[0].invoiceId)}`
+              : null,
+            settings_href: buildAccountingSettingsHref(deps.adapterType),
+          }
         }
       });
       if (result.created) {
@@ -554,22 +769,73 @@ export async function applyExternalPaymentChange(
     }
   }
 
-  const { allocations, unmappedExternalIds } = await resolveAllocations(deps, change);
+  const { allocations, unmappedExternalIds, unmappedInvoices } = await resolveAllocations(deps, change);
 
   if (unmappedExternalIds.length > 0) {
     // Apply nothing: partial application would leave the books half-agreed.
+    const info = await resolveClientInfoForPayment(deps, change, null);
+    const unmappedInvoiceRefs: SyncExceptionUnmappedInvoiceRef[] = unmappedInvoices.map((item) => ({
+      external_invoice_id: item.externalInvoiceId,
+      external_invoice_number: item.externalInvoiceNumber ?? null,
+    }));
+    const invoiceIdList = unmappedInvoiceRefs.map((item) => item.external_invoice_id).join(', ');
+    const invoiceDescriptions = unmappedInvoiceRefs
+      .map((item) =>
+        item.external_invoice_number
+          ? `${item.external_invoice_id} (Invoice #${item.external_invoice_number})`
+          : item.external_invoice_id
+      )
+      .join(', ');
+    const paymentIdentity = info.paymentReference
+      ? `${providerLabel} Payment ID: ${change.externalId}, Payment reference: ${info.paymentReference}`
+      : `${providerLabel} Payment ID: ${change.externalId}`;
+    const totalUnmappedCents = unmappedInvoices.reduce((sum, item) => sum + item.amountCents, 0);
+    const amountCents = info.amountCents ?? (totalUnmappedCents > 0 ? totalUnmappedCents : null);
+    const firstUnmapped = unmappedInvoiceRefs[0];
+    const impactBase =
+      'Alga did not apply this payment to any invoice. No Alga payment record was created, and previously exported invoices were not affected.';
+    const impact =
+      allocations.length > 0
+        ? `${impactBase} Partial allocations on this payment were also held back so Alga and ${providerLabel} do not drift.`
+        : impactBase;
+
     deps.stats.unmappedIgnored += 1;
     const result = await deps.exceptions.createOrUpdate({
       type: 'accounting_sync_unmapped_payment',
       entityType: 'external_payment',
       entityId: change.externalId,
-      title: `${providerLabel} payment references an unknown invoice`,
+      title: `${providerLabel} payment was not applied — referenced invoice is unmapped`,
       context: {
+        adapter_type: deps.adapterType,
+        provider_label: providerLabel,
+        realm: deps.targetRealm,
+        organisation_name: deps.organisationName ?? null,
+        direction: 'inbound',
+        occurred_at: info.occurredAt,
+        summary_code: 'unmapped_invoice',
+        reason: 'unmapped_invoice',
+        what_happened: `${providerLabel} payment (${paymentIdentity}) references ${providerLabel} Invoice ID ${invoiceDescriptions}, which is not mapped to any invoice in Alga.`,
+        impact,
+        next_step: `Check whether ${providerLabel} Invoice ID ${invoiceIdList} belongs to an invoice intentionally managed only in ${providerLabel} (such as historical or out-of-scope billing), or corresponds to an Alga invoice that should be linked. If it is intentionally ${providerLabel}-only, dismiss or complete this task after confirming. If it should be tracked in Alga, link or map the invoice in Accounting settings first and run Sync now — do not manually record the same payment a second time in Alga if it will be synced.`,
         external_payment_id: change.externalId,
+        payment_reference: info.paymentReference,
         reference: changeReference(change),
+        external_invoice_id: firstUnmapped?.external_invoice_id ?? null,
+        external_invoice_number: firstUnmapped?.external_invoice_number ?? null,
         unmapped_external_invoice_ids: unmappedExternalIds,
+        unmapped_external_invoices: unmappedInvoiceRefs,
+        alga_client_id: info.algaClientId,
+        client_name: info.clientName,
+        provider_customer_name: info.providerCustomerName,
+        amount_cents: amountCents,
+        currency_code: info.currencyCode,
         total_amount: (change.payload as any)?.TotalAmt ?? null,
-        realm: deps.targetRealm
+        external_sync_token: change.syncToken ?? null,
+        external_updated_at: change.updatedAt ?? null,
+        record_links: {
+          client_href: info.algaClientId ? `/msp/clients/${encodeURIComponent(info.algaClientId)}` : null,
+          settings_href: buildAccountingSettingsHref(deps.adapterType),
+        }
       }
     });
     if (result.created) {
@@ -666,6 +932,9 @@ export async function applyExternalPaymentChange(
   if (nonPayableTargets.length > 0) {
     // Apply nothing: a payment linked to a voided/draft/cancelled invoice is an
     // operator-facing sync exception, not a cursor-blocking applier failure.
+    const primaryTarget = nonPayableTargets[0];
+    const info = await resolveClientInfoForPayment(deps, change, primaryTarget.allocation.invoiceId);
+    const invoiceLabel = info.algaInvoiceNumber ?? primaryTarget.invoice?.invoice_number ?? null;
     deps.stats.paymentsSkipped += 1;
     const result = await deps.exceptions.createOrUpdate({
       type: 'accounting_sync_unmapped_payment',
@@ -673,16 +942,42 @@ export async function applyExternalPaymentChange(
       entityId: change.externalId,
       title: `${providerLabel} payment targets a non-payable invoice`,
       context: {
+        adapter_type: deps.adapterType,
+        provider_label: providerLabel,
+        realm: deps.targetRealm,
+        organisation_name: deps.organisationName ?? null,
+        direction: 'inbound',
+        occurred_at: info.occurredAt,
+        summary_code: 'targets_non_payable_invoice',
+        what_happened: `${providerLabel} payment (${providerLabel} Payment ID: ${change.externalId}${info.paymentReference ? `, Payment reference: ${info.paymentReference}` : ''}) targets an Alga invoice${invoiceLabel ? ` (${invoiceLabel})` : ''} whose status is "${primaryTarget.invoice?.status ?? 'non-payable'}".`,
+        impact: 'Alga did not apply this payment to the non-payable invoice, and no Alga payment record was created.',
+        next_step: `Open the invoice in Alga to verify why it is ${primaryTarget.invoice?.status ?? 'non-payable'}, then either finalize it or adjust the payment in ${providerLabel} before retrying sync.`,
         external_payment_id: change.externalId,
+        payment_reference: info.paymentReference,
         reference: changeReference(change),
+        external_invoice_id: primaryTarget.allocation.externalInvoiceId,
+        alga_invoice_id: primaryTarget.allocation.invoiceId,
+        alga_invoice_number: invoiceLabel,
+        alga_client_id: info.algaClientId,
+        client_name: info.clientName,
+        provider_customer_name: info.providerCustomerName,
+        amount_cents: info.amountCents ?? primaryTarget.allocation.amountCents,
+        currency_code: info.currencyCode,
+        external_sync_token: change.syncToken ?? null,
+        external_updated_at: change.updatedAt ?? null,
         reason: 'targets_non_payable_invoice',
         targets: nonPayableTargets.map(({ allocation, invoice }) => ({
           alga_invoice_id: allocation.invoiceId,
+          alga_invoice_number: invoice?.invoice_number ?? null,
           external_invoice_id: allocation.externalInvoiceId,
           invoice_status: invoice?.status ?? null
         })),
         total_amount: (change.payload as any)?.TotalAmt ?? null,
-        realm: deps.targetRealm
+        record_links: {
+          client_href: info.algaClientId ? `/msp/clients/${encodeURIComponent(info.algaClientId)}` : null,
+          invoice_href: `/msp/invoices/${encodeURIComponent(primaryTarget.allocation.invoiceId)}`,
+          settings_href: buildAccountingSettingsHref(deps.adapterType),
+        }
       }
     });
     if (result.created) {
@@ -729,6 +1024,8 @@ export async function applyExternalPaymentChange(
       }) <= 0;
 
       if (isFullySettled || secondarySettled) {
+        const info = await resolveClientInfoForPayment(deps, change, allocation.invoiceId);
+        const invoiceLabel = info.algaInvoiceNumber ?? invoiceRow.invoice_number ?? null;
         deps.stats.paymentsSkipped += 1;
         const result = await deps.exceptions.createOrUpdate({
           type: 'accounting_sync_unmapped_payment',
@@ -736,12 +1033,36 @@ export async function applyExternalPaymentChange(
           entityId: change.externalId,
           title: `${providerLabel} payment targets an already-settled invoice`,
           context: {
+            adapter_type: deps.adapterType,
+            provider_label: providerLabel,
+            realm: deps.targetRealm,
+            organisation_name: deps.organisationName ?? null,
+            direction: 'inbound',
+            occurred_at: info.occurredAt,
+            summary_code: 'over_application',
+            what_happened: `${providerLabel} payment (${providerLabel} Payment ID: ${change.externalId}${info.paymentReference ? `, Payment reference: ${info.paymentReference}` : ''}) targets an Alga invoice${invoiceLabel ? ` (${invoiceLabel})` : ''} that is already settled (${invoiceRow.status}).`,
+            impact: 'Alga did not apply this payment to prevent a duplicate payment or over-application.',
+            next_step: `Check the invoice payment history in Alga and ${providerLabel} for a duplicate payment, then void/adjust the duplicate in ${providerLabel} before resolving this task.`,
             external_payment_id: change.externalId,
+            payment_reference: info.paymentReference,
             reference: changeReference(change),
+            external_invoice_id: allocation.externalInvoiceId,
             alga_invoice_id: allocation.invoiceId,
+            alga_invoice_number: invoiceLabel,
+            alga_client_id: info.algaClientId,
+            client_name: info.clientName,
+            provider_customer_name: info.providerCustomerName,
+            amount_cents: info.amountCents ?? allocation.amountCents,
+            currency_code: info.currencyCode,
+            external_sync_token: change.syncToken ?? null,
+            external_updated_at: change.updatedAt ?? null,
             invoice_status: invoiceRow.status,
             reason: 'over_application',
-            realm: deps.targetRealm
+            record_links: {
+              client_href: info.algaClientId ? `/msp/clients/${encodeURIComponent(info.algaClientId)}` : null,
+              invoice_href: `/msp/invoices/${encodeURIComponent(allocation.invoiceId)}`,
+              settings_href: buildAccountingSettingsHref(deps.adapterType),
+            }
           }
         });
         if (result.created) {
@@ -807,6 +1128,12 @@ export async function applyExternalPaymentChange(
     deps.stats.paymentsReversed += 1;
   }
   deps.stats.paymentsApplied += 1;
+
+  // If this payment was previously filed as unmapped/skipped, auto-resolve the exception now that it applied cleanly.
+  await deps.exceptions.resolve('accounting_sync_unmapped_payment', 'external_payment', change.externalId, {
+    adapterType: deps.adapterType,
+    targetRealm: deps.targetRealm,
+  });
 
   logger.info('[accountingSync] Applied external payment', {
     tenantId: deps.tenantId,

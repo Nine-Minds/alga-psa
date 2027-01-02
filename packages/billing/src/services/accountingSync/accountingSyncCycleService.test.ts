@@ -68,12 +68,16 @@ vi.mock('./accountingSyncSettings', () => ({
   }))
 }));
 
-vi.mock('./syncExceptionService', () => ({
-  WorkflowTaskSyncExceptionService: vi.fn().mockImplementation(function () { return ({
-    createOrUpdate: vi.fn(async () => ({ created: true })),
-    resolve: vi.fn(async () => undefined)
-  }); })
-}));
+vi.mock('./syncExceptionService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./syncExceptionService')>();
+  return {
+    ...actual,
+    WorkflowTaskSyncExceptionService: vi.fn().mockImplementation(function () { return ({
+      createOrUpdate: vi.fn(async () => ({ created: true })),
+      resolve: vi.fn(async () => undefined)
+    }); })
+  };
+});
 
 vi.mock('./syncNotificationService', () => ({
   DefaultSyncNotificationService: vi.fn().mockImplementation(function () { return ({
@@ -482,7 +486,11 @@ describe('runAccountingSyncCycle', () => {
           context: expect.objectContaining({ adapter_type: 'xero' })
         })
       );
-      expect(notifications.notifyConnectionExpired).toHaveBeenCalledWith('xero-conn-1', expect.any(String));
+      expect(notifications.notifyConnectionExpired).toHaveBeenCalledWith(
+        'xero-conn-1',
+        expect.any(String),
+        expect.objectContaining({ adapterType: 'xero' })
+      );
     }
   );
 
@@ -621,8 +629,18 @@ describe('runAccountingSyncCycle', () => {
     expect(markDone).toHaveBeenCalledTimes(1);
     expect(markDone).toHaveBeenCalledWith(TENANT, 'op-ok');
     expect(markFailed).toHaveBeenCalledWith(TENANT, 'op-bad', 'Invalid reference: ItemRef 99');
-    expect(exceptions.resolve).toHaveBeenCalledWith('accounting_sync_export_error', 'invoice', 'inv-ok');
-    expect(exceptions.resolve).not.toHaveBeenCalledWith('accounting_sync_export_error', 'invoice', 'inv-bad');
+    expect(exceptions.resolve).toHaveBeenCalledWith(
+      'accounting_sync_export_error',
+      'invoice',
+      'inv-ok',
+      { adapterType: ADAPTER_TYPE, targetRealm: REALM }
+    );
+    expect(exceptions.resolve).not.toHaveBeenCalledWith(
+      'accounting_sync_export_error',
+      'invoice',
+      'inv-bad',
+      expect.anything()
+    );
     expect(exceptions.createOrUpdate).toHaveBeenCalledWith(expect.objectContaining({
       type: 'accounting_sync_export_error',
       entityId: 'inv-bad',
@@ -819,7 +837,7 @@ describe('runAccountingSyncCycle', () => {
       expect.objectContaining({
         type: 'accounting_sync_export_error',
         entityId: 'inv-val',
-        title: 'Scheduled accounting export failed validation',
+        title: 'Scheduled QuickBooks export failed validation',
         context: expect.objectContaining({
           details: expect.stringContaining('missing_item_mapping')
         })
@@ -1033,7 +1051,12 @@ describe('runAccountingSyncCycle', () => {
       notifications: makeFakeNotifications()
     });
 
-    expect(exceptions.resolve).toHaveBeenCalledWith('accounting_sync_export_error', 'invoice', 'inv-heal');
+    expect(exceptions.resolve).toHaveBeenCalledWith(
+      'accounting_sync_export_error',
+      'invoice',
+      'inv-heal',
+      { adapterType: ADAPTER_TYPE, targetRealm: REALM }
+    );
   });
 
   it('drain: drift mapping reset and exception resolved after successful re-export', async () => {
@@ -1090,7 +1113,12 @@ describe('runAccountingSyncCycle', () => {
       'map-drift',
       expect.objectContaining({ syncStatus: 'synced' })
     );
-    expect(exceptions.resolve).toHaveBeenCalledWith('accounting_sync_drift', 'invoice', 'inv-drift');
+    expect(exceptions.resolve).toHaveBeenCalledWith(
+      'accounting_sync_drift',
+      'invoice',
+      'inv-drift',
+      { adapterType: ADAPTER_TYPE, targetRealm: REALM }
+    );
   });
 
   it('drain includes export_credit_memo ops in the same batch as export_invoice ops', async () => {
@@ -1297,7 +1325,12 @@ describe('runAccountingSyncCycle', () => {
     expect(repo.markDone).toHaveBeenCalledTimes(2);
     expect(result.stats?.opsProcessed).toBe(2);
     // A successful export clears any earlier vendor-bill export-error exception.
-    expect(exceptions.resolve).toHaveBeenCalledWith('accounting_sync_export_error', 'vendor_bill', 'bill-1');
+    expect(exceptions.resolve).toHaveBeenCalledWith(
+      'accounting_sync_export_error',
+      'vendor_bill',
+      'bill-1',
+      { adapterType: ADAPTER_TYPE, targetRealm: REALM }
+    );
     expect(result.status).toBe('succeeded');
 
     restoreExportServiceDefault();
@@ -1337,7 +1370,12 @@ describe('runAccountingSyncCycle', () => {
 
     expect(createBatch).not.toHaveBeenCalled();
     expect(repo.markDone).toHaveBeenCalledWith(TENANT, 'op-vb-mapped');
-    expect(exceptions.resolve).toHaveBeenCalledWith('accounting_sync_export_error', 'vendor_bill', 'bill-mapped');
+    expect(exceptions.resolve).toHaveBeenCalledWith(
+      'accounting_sync_export_error',
+      'vendor_bill',
+      'bill-mapped',
+      { adapterType: ADAPTER_TYPE, targetRealm: REALM }
+    );
     expect(result.stats?.opsProcessed).toBe(1);
 
     restoreExportServiceDefault();
@@ -1392,7 +1430,7 @@ describe('runAccountingSyncCycle', () => {
         type: 'accounting_sync_export_error',
         entityType: 'vendor_bill',
         entityId: 'bill-val',
-        title: 'Scheduled vendor bill export failed validation',
+        title: 'Scheduled QuickBooks vendor bill export failed validation',
         context: expect.objectContaining({
           details: expect.stringContaining('QBO_VENDOR_BILL_EXPENSE_ACCOUNT_REQUIRED')
         })

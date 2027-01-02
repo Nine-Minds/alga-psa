@@ -22,7 +22,8 @@ import { applyExternalCustomerChange } from './customerApplier';
 import { applyExternalDocumentChange } from './driftDetector';
 import { applyExternalVoidToInvoice } from './externalVoidApplier';
 import { getAccountingSyncSettings } from './accountingSyncSettings';
-import { WorkflowTaskSyncExceptionService } from './syncExceptionService';
+import { accountingProviderLabel } from '@shared/workflow/persistence/accountingExceptionScope';
+import { buildAccountingSettingsHref, WorkflowTaskSyncExceptionService } from './syncExceptionService';
 import type { SyncExceptionService } from './syncExceptions.types';
 import {
   DefaultSyncNotificationService,
@@ -88,6 +89,7 @@ export interface RunCycleParams {
   tenantId: string;
   adapterType: string;
   targetRealm: string;
+  organisationName?: string | null;
   adapter: AccountingExportAdapter;
   /** From the stored connection; drives the expiry countdown notifications. */
   refreshTokenExpiresAt?: string | null;
@@ -112,7 +114,9 @@ function isAuthError(error: unknown): boolean {
 
 export async function runAccountingSyncCycle(params: RunCycleParams): Promise<RunCycleResult> {
   const now = params.now ?? (() => new Date());
-  const { knex, tenantId, adapterType, targetRealm } = params;
+  const { knex, tenantId, adapterType, targetRealm, organisationName } = params;
+  const providerLabel = accountingProviderLabel(adapterType);
+  const notificationContext = { adapterType, organisationName: organisationName ?? null };
 
   // A missing change-polling capability only disables the inbound half of the
   // cycle. Queued outbound work (exports, payments, credits, voids) still
@@ -164,7 +168,7 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
         1,
         Math.ceil((new Date(params.refreshTokenExpiresAt).getTime() - now().getTime()) / (24 * 60 * 60 * 1000))
       );
-      await notifications.notifyTokenExpiring(targetRealm, daysLeft, threshold);
+      await notifications.notifyTokenExpiring(targetRealm, daysLeft, threshold, notificationContext);
     }
   } catch (error) {
     logger.warn('[accountingSync] Token expiry check failed', {
@@ -192,12 +196,28 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
           type: 'accounting_connection_expired',
           entityType: 'connection',
           entityId: `${adapterType}:${targetRealm}`,
-          title: 'Accounting connection failed authentication',
-          context: { adapter_type: adapterType, realm: targetRealm, message, details: message }
+          title: `${providerLabel} connection failed authentication`,
+          context: {
+            adapter_type: adapterType,
+            provider_label: providerLabel,
+            realm: targetRealm,
+            organisation_name: organisationName ?? null,
+            direction: 'inbound',
+            occurred_at: now().toISOString(),
+            summary_code: 'connection_auth_failed',
+            what_happened: `The ${providerLabel} connection for ${organisationName || targetRealm} failed authentication: ${message}`,
+            impact: `Automatic sync is paused for this ${providerLabel} connection until it is reconnected.`,
+            next_step: `Open Accounting settings and reconnect ${providerLabel}.`,
+            message,
+            details: message,
+            record_links: {
+              settings_href: buildAccountingSettingsHref(adapterType),
+            }
+          }
         });
         if (result.created) {
           stats.exceptionsCreated += 1;
-          await notifications.notifyConnectionExpired(targetRealm, message);
+          await notifications.notifyConnectionExpired(targetRealm, message, notificationContext);
         }
         await cycles.finishCycle(tenantId, cycleId, { status: 'aborted', stats, error: message });
         return { ran: true, status: 'aborted', cycleId, stats, error: message };
@@ -215,7 +235,7 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
         changes.filter((change) => change.entityType === entityType);
 
       for (const change of byType('Customer')) {
-        await applyExternalCustomerChange({ tenantId, targetRealm, ledger, exceptions, stats }, change);
+        await applyExternalCustomerChange({ tenantId, targetRealm, adapterType, organisationName, ledger, exceptions, stats }, change);
       }
 
       // Reversals must run before applications. A credit/ payment replacement
@@ -232,7 +252,7 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
 
       for (const change of orderedPaymentChanges) {
         await applyExternalPaymentChange(
-          { knex, tenantId, adapterType, targetRealm, ledger, exceptions, stats, adapter: params.adapter },
+          { knex, tenantId, adapterType, targetRealm, organisationName, ledger, exceptions, stats, adapter: params.adapter },
           change
         );
       }
@@ -242,6 +262,7 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
           {
             tenantId,
             targetRealm,
+            organisationName,
             ledger,
             exceptions,
             stats,
@@ -306,11 +327,11 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
   // ── Outbound ───────────────────────────────────────────────────────────
   try {
     if (originalHolds !== null) {
-      await drainExportInvoiceOps({ ...scope, ops, ledger, exceptions, stats, adapter: params.adapter,
+      await drainExportInvoiceOps({ ...scope, organisationName, ops, ledger, exceptions, stats, adapter: params.adapter,
         heldInvoices: originalHolds?.heldInvoices, allowedOriginals: plan?.allowedOriginals });
     }
     if (adapterSupportsExportType(adapterType, 'vendor_bill')) {
-      await drainExportVendorBillOps({ knex, tenantId, adapterType, targetRealm, ops, ledger, exceptions, stats, adapter: params.adapter });
+      await drainExportVendorBillOps({ knex, tenantId, adapterType, targetRealm, organisationName, ops, ledger, exceptions, stats, adapter: params.adapter });
     }
   } catch (error) {
     // Outbound problems never block the cursor; per-op state handles retries.
@@ -324,7 +345,7 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
   // ── Credit application (runs after exports so both CreditMemo and Invoice ──
   // ── mappings are available for the Payment-linking step)               ──
   try {
-    await drainApplyCreditOps({ knex, tenantId, adapterType, targetRealm, ops, ledger, exceptions, stats, adapter: params.adapter });
+    await drainApplyCreditOps({ knex, tenantId, adapterType, targetRealm, organisationName, ops, ledger, exceptions, stats, adapter: params.adapter });
   } catch (error) {
     logger.error('[accountingSync] Credit-application drain error', {
       tenantId,
@@ -335,7 +356,7 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
 
   // ── Void invoice ops ────────────────────────────────────────────────────
   try {
-    await drainVoidInvoiceOps({ knex, tenantId, adapterType, targetRealm, ops, ledger, exceptions, stats, adapter: params.adapter });
+    await drainVoidInvoiceOps({ knex, tenantId, adapterType, targetRealm, organisationName, ops, ledger, exceptions, stats, adapter: params.adapter });
   } catch (error) {
     logger.error('[accountingSync] Void-invoice drain error', {
       tenantId,
@@ -347,7 +368,7 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
   // ── Outbound payment push (Stripe → QBO) ────────────────────────────────
   try {
     if (originalHolds !== null) {
-      await drainRecordPaymentOps({ ...scope, ops, ledger, exceptions, stats, adapter: params.adapter,
+      await drainRecordPaymentOps({ ...scope, organisationName, ops, ledger, exceptions, stats, adapter: params.adapter,
         heldPayments: originalHolds?.heldPayments, allowedOriginals: plan?.allowedOriginals });
     }
   } catch (error) {
@@ -374,7 +395,7 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
 
   if (stats.exceptionsCreated > 0) {
     try {
-      await notifications.notifyNewExceptions(targetRealm, stats.exceptionsCreated);
+      await notifications.notifyNewExceptions(targetRealm, stats.exceptionsCreated, notificationContext);
     } catch (error) {
       logger.warn('[accountingSync] Exception summary notification failed', {
         tenantId,
@@ -398,6 +419,7 @@ interface DrainDeps {
   tenantId: string;
   adapterType: string;
   targetRealm: string;
+  organisationName?: string | null;
   ops: SyncOperationsRepository;
   ledger: SyncMappingLedger;
   exceptions: SyncExceptionService;
@@ -455,7 +477,10 @@ async function drainExportInvoiceOps(deps: DrainDeps): Promise<void> {
       deps.stats.opsProcessed += 1;
 
       // The export landed, so any earlier export-failure exception is moot.
-      await deps.exceptions.resolve('accounting_sync_export_error', 'invoice', op.alga_entity_id);
+      await deps.exceptions.resolve('accounting_sync_export_error', 'invoice', op.alga_entity_id, {
+        adapterType: deps.adapterType,
+        targetRealm: deps.targetRealm,
+      });
 
       // Re-exported drifted invoices are back in agreement. The deliver step may
       // already have reset the mapping to synced, so resolve unconditionally —
@@ -468,7 +493,10 @@ async function drainExportInvoiceOps(deps: DrainDeps): Promise<void> {
       ) {
         await deps.ledger.update(mapping.id, { syncStatus: MAPPING_SYNC_STATUS.synced, touchSyncedAt: true });
       }
-      await deps.exceptions.resolve('accounting_sync_drift', 'invoice', op.alga_entity_id);
+      await deps.exceptions.resolve('accounting_sync_drift', 'invoice', op.alga_entity_id, {
+        adapterType: deps.adapterType,
+        targetRealm: deps.targetRealm,
+      });
     }
 
     if (failures.length > 0) {
@@ -516,22 +544,38 @@ async function drainExportInvoiceOps(deps: DrainDeps): Promise<void> {
       deps.stats.opsFailed += 1;
 
       if (isValidationFailure || nextStatus === 'skipped') {
+        const providerLabel = accountingProviderLabel(deps.adapterType);
+        const detailText = validationErrors?.length
+          ? validationErrors.map((item) => `${item.code}: ${item.message}`).join('\n')
+          : message;
         const result = await deps.exceptions.createOrUpdate({
           type: 'accounting_sync_export_error',
           entityType: 'invoice',
           entityId: op.alga_entity_id,
           title: isValidationFailure
-            ? 'Scheduled accounting export failed validation'
-            : 'Scheduled accounting export keeps failing',
+            ? `Scheduled ${providerLabel} export failed validation`
+            : `Scheduled ${providerLabel} export keeps failing`,
           context: {
+            adapter_type: deps.adapterType,
+            provider_label: providerLabel,
+            organisation_name: deps.organisationName ?? null,
+            direction: 'outbound',
+            occurred_at: new Date().toISOString(),
+            summary_code: isValidationFailure ? 'export_validation_failed' : 'export_failed',
+            what_happened: detailText,
+            impact: `The invoice was not exported to ${providerLabel}.`,
+            next_step: `Fix the validation or mapping issue in Accounting settings or on the invoice, then run Sync now.`,
             alga_invoice_id: op.alga_entity_id,
             batch_id: batchId,
             attempts: op.attempts + 1,
             message,
-            details: validationErrors?.length
-              ? validationErrors.map((item) => `${item.code}: ${item.message}`).join('\n')
-              : message,
-            realm: deps.targetRealm
+            details: detailText,
+            realm: deps.targetRealm,
+            record_links: {
+              invoice_href: `/msp/invoices/${encodeURIComponent(op.alga_entity_id)}`,
+              batch_href: batchId ? `/msp/billing?tab=accounting-exports&batchId=${encodeURIComponent(batchId)}` : null,
+              settings_href: buildAccountingSettingsHref(deps.adapterType),
+            }
           }
         });
         if (result.created) {
@@ -598,6 +642,7 @@ async function failUndeliveredOps(
     failures: Array<{ op: AccountingSyncOperation; message: string }>;
   }
 ): Promise<void> {
+  const providerLabel = accountingProviderLabel(deps.adapterType);
   for (const { op, message } of params.failures) {
     await deps.ops.markFailed(deps.tenantId, op.op_id, message);
     deps.stats.opsFailed += 1;
@@ -607,12 +652,26 @@ async function failUndeliveredOps(
       entityId: op.alga_entity_id,
       title: params.title,
       context: {
+        adapter_type: deps.adapterType,
+        provider_label: providerLabel,
+        organisation_name: deps.organisationName ?? null,
+        direction: 'outbound',
+        occurred_at: new Date().toISOString(),
+        summary_code: 'export_rejected_by_provider',
+        what_happened: message,
+        impact: `The ${params.entityType === 'vendor_bill' ? 'vendor bill' : 'invoice'} was not delivered to ${providerLabel}.`,
+        next_step: `Review the export batch error and ${providerLabel} settings, then retry sync.`,
         [params.contextIdKey]: op.alga_entity_id,
         batch_id: params.batchId,
         attempts: op.attempts + 1,
         message,
         details: message,
-        realm: deps.targetRealm
+        realm: deps.targetRealm,
+        record_links: {
+          ...(params.entityType === 'invoice' ? { invoice_href: `/msp/invoices/${encodeURIComponent(op.alga_entity_id)}` } : {}),
+          batch_href: `/msp/billing?tab=accounting-exports&batchId=${encodeURIComponent(params.batchId)}`,
+          settings_href: buildAccountingSettingsHref(deps.adapterType),
+        }
       }
     });
     if (result.created) {
@@ -665,7 +724,10 @@ async function drainExportVendorBillOps(deps: DrainDeps): Promise<void> {
     if (mapping) {
       await deps.ops.markDone(deps.tenantId, op.op_id);
       deps.stats.opsProcessed += 1;
-      await deps.exceptions.resolve('accounting_sync_export_error', 'vendor_bill', op.alga_entity_id);
+      await deps.exceptions.resolve('accounting_sync_export_error', 'vendor_bill', op.alga_entity_id, {
+        adapterType: deps.adapterType,
+        targetRealm: deps.targetRealm,
+      });
       continue;
     }
     remaining.push(op);
@@ -690,7 +752,10 @@ async function drainExportVendorBillOps(deps: DrainDeps): Promise<void> {
     for (const op of partition.delivered) {
       await deps.ops.markDone(deps.tenantId, op.op_id);
       deps.stats.opsProcessed += 1;
-      await deps.exceptions.resolve('accounting_sync_export_error', 'vendor_bill', op.alga_entity_id);
+      await deps.exceptions.resolve('accounting_sync_export_error', 'vendor_bill', op.alga_entity_id, {
+        adapterType: deps.adapterType,
+        targetRealm: deps.targetRealm,
+      });
     }
 
     if (failures.length > 0) {
@@ -731,22 +796,37 @@ async function drainExportVendorBillOps(deps: DrainDeps): Promise<void> {
       deps.stats.opsFailed += 1;
 
       if (isValidationFailure || nextStatus === 'skipped') {
+        const providerLabel = accountingProviderLabel(deps.adapterType);
+        const detailText = validationErrors?.length
+          ? validationErrors.map((item) => `${item.code}: ${item.message}`).join('\n')
+          : message;
         const result = await deps.exceptions.createOrUpdate({
           type: 'accounting_sync_export_error',
           entityType: 'vendor_bill',
           entityId: op.alga_entity_id,
           title: isValidationFailure
-            ? 'Scheduled vendor bill export failed validation'
-            : 'Scheduled vendor bill export keeps failing',
+            ? `Scheduled ${providerLabel} vendor bill export failed validation`
+            : `Scheduled ${providerLabel} vendor bill export keeps failing`,
           context: {
+            adapter_type: deps.adapterType,
+            provider_label: providerLabel,
+            organisation_name: deps.organisationName ?? null,
+            direction: 'outbound',
+            occurred_at: new Date().toISOString(),
+            summary_code: isValidationFailure ? 'vendor_bill_export_validation_failed' : 'vendor_bill_export_failed',
+            what_happened: detailText,
+            impact: `The vendor bill was not exported to ${providerLabel}.`,
+            next_step: `Fix the validation or mapping issue in Accounting settings, then retry sync.`,
             alga_vendor_bill_id: op.alga_entity_id,
             batch_id: batchId,
             attempts: op.attempts + 1,
             message,
-            details: validationErrors?.length
-              ? validationErrors.map((item) => `${item.code}: ${item.message}`).join('\n')
-              : message,
-            realm: deps.targetRealm
+            details: detailText,
+            realm: deps.targetRealm,
+            record_links: {
+              batch_href: batchId ? `/msp/billing?tab=accounting-exports&batchId=${encodeURIComponent(batchId)}` : null,
+              settings_href: buildAccountingSettingsHref(deps.adapterType),
+            }
           }
         });
         if (result.created) {

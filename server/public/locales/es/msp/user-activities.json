@@ -436,5 +436,68 @@
       "move": "No se pudo cambiar su grupo. Inténtelo de nuevo.",
       "create": "No se pudo crear el grupo. Inténtelo de nuevo."
     }
+  },
+  "accountingExceptions": {
+    "title": "Excepciones de sincronización contable",
+    "drawerTitle": "Excepción de sincronización contable",
+    "banner": "Mostrando excepciones abiertas de sincronización de {{provider}} para {{organisation}}. Sus filtros y vistas guardados se omiten temporalmente.",
+    "showAllActivities": "Mostrar todas las actividades",
+    "status": {
+      "pending": "Abierta",
+      "claimed": "Reclamada",
+      "in_progress": "En progreso",
+      "completed": "Completada",
+      "cancelled": "Cancelada",
+      "canceled": "Cancelada",
+      "expired": "Vencida"
+    },
+    "direction": {
+      "inbound": "Entrante ({{provider}} → Alga)",
+      "outbound": "Saliente (Alga → {{provider}})"
+    },
+    "actions": {
+      "claim": "Reclamar tarea",
+      "unclaim": "Liberar tarea",
+      "dismiss": "Descartar",
+      "complete": "Completar tarea"
+    },
+    "toast": {
+      "claimed": "Tarea reclamada",
+      "claimFailed": "No se pudo reclamar la tarea",
+      "unclaimed": "Tarea liberada",
+      "unclaimFailed": "No se pudo liberar la tarea",
+      "dismissed": "Excepción descartada",
+      "dismissFailed": "No se pudo descartar la tarea",
+      "completed": "Excepción completada",
+      "completeFailed": "No se pudo completar la tarea"
+    },
+    "sections": {
+      "affectedRecords": "Registros afectados",
+      "impact": "Impacto",
+      "nextStep": "Próximos pasos"
+    },
+    "fields": {
+      "claimedBy": "Reclamada por {{name}}",
+      "createdAt": "Creada el {{date}}",
+      "lastSeenAt": "Última detección {{date}}",
+      "direction": "Dirección",
+      "occurredAt": "Ocurrido",
+      "amount": "Importe",
+      "client": "Cliente",
+      "providerCustomer": "Cliente de {{provider}} (sin vincular)",
+      "providerPaymentId": "ID de pago de {{provider}}",
+      "paymentReference": "Referencia de pago",
+      "algaInvoiceNumber": "Número de factura de Alga",
+      "providerInvoiceId": "ID de factura de {{provider}}",
+      "invoiceNumber": "Número de factura",
+      "unmappedInvoices": "Facturas de {{provider}} sin mapear referenciadas por este pago"
+    },
+    "links": {
+      "openInvoice": "Abrir factura",
+      "openClient": "Abrir cliente",
+      "openBatch": "Abrir lote de exportación",
+      "openSettings": "Abrir configuración de {{provider}}"
+    },
+    "bannerNoOrg": "Mostrando excepciones abiertas de sincronización de {{provider}}. Sus filtros y vistas de actividad guardados se omiten temporalmente."
   }
 }

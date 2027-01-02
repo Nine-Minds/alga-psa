@@ -2990,7 +2990,7 @@
         "defaultOrganisationDescription": "Die Standardorganisation wird für Synchronisierung, Exporte und Zuordnungen verwendet.",
         "outstandingItems": "Offene Elemente",
         "outstandingItemsDescription": "Elemente, die noch geprüft oder erneut synchronisiert werden müssen.",
-        "outstandingItemsReconnect": "Über alle verknüpften Organisationen hinweg. Diese Elemente bleiben erhalten, bis Sie Xero erneut verbinden.",
+        "outstandingItemsReconnect": "Über alle verknüpften Organisationen hinweg. Diese Elemente bleiben erhalten, bis Sie {{provider}} erneut verbinden.",
         "refreshTokenValidUntilProvider": "{{provider}}-Autorisierung gültig bis {{date}}. Tokens werden automatisch erneuert.",
         "syncSucceeded": "Synchronisierung abgeschlossen",
         "syncStopped": "Synchronisierung gestoppt",

@@ -119,6 +119,9 @@ export interface ActivityCrossFeatureCallbacks {
   // Base user-activities components must treat them as optional and degrade to an
   // Enterprise placeholder / no-op when missing.
   getTaskDetails?: (taskId: string) => Promise<any>;
+  claimTask?: (taskId: string) => Promise<any>;
+  unclaimTask?: (taskId: string) => Promise<any>;
+  completeTask?: (taskId: string, formData?: Record<string, any>) => Promise<any>;
   dismissTask?: (taskId: string) => Promise<any>;
   hideTask?: (taskId: string) => Promise<any>;
   unhideTask?: (taskId: string) => Promise<any>;

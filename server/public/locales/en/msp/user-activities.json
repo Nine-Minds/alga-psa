@@ -436,5 +436,68 @@
       "move": "Couldn't change your group. Try again.",
       "create": "Couldn't create the group. Try again."
     }
+  },
+  "accountingExceptions": {
+    "title": "Accounting sync exceptions",
+    "drawerTitle": "Accounting sync exception",
+    "banner": "Showing open {{provider}} sync exceptions for {{organisation}}. Your saved activity filters and views are temporarily bypassed.",
+    "showAllActivities": "Show all activities",
+    "status": {
+      "pending": "Open",
+      "claimed": "Claimed",
+      "in_progress": "In progress",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "canceled": "Cancelled",
+      "expired": "Expired"
+    },
+    "direction": {
+      "inbound": "Inbound ({{provider}} → Alga)",
+      "outbound": "Outbound (Alga → {{provider}})"
+    },
+    "actions": {
+      "claim": "Claim task",
+      "unclaim": "Unclaim task",
+      "dismiss": "Dismiss",
+      "complete": "Complete task"
+    },
+    "toast": {
+      "claimed": "Task claimed",
+      "claimFailed": "Failed to claim task",
+      "unclaimed": "Task unclaimed",
+      "unclaimFailed": "Failed to unclaim task",
+      "dismissed": "Exception dismissed",
+      "dismissFailed": "Failed to dismiss task",
+      "completed": "Exception marked complete",
+      "completeFailed": "Failed to complete task"
+    },
+    "sections": {
+      "affectedRecords": "Affected records",
+      "impact": "Impact",
+      "nextStep": "What to do next"
+    },
+    "fields": {
+      "claimedBy": "Claimed by {{name}}",
+      "createdAt": "Created {{date}}",
+      "lastSeenAt": "Last seen {{date}}",
+      "direction": "Direction",
+      "occurredAt": "Occurred",
+      "amount": "Amount",
+      "client": "Client",
+      "providerCustomer": "{{provider}} customer (unlinked)",
+      "providerPaymentId": "{{provider}} payment ID",
+      "paymentReference": "Payment reference",
+      "algaInvoiceNumber": "Alga invoice number",
+      "providerInvoiceId": "{{provider}} invoice ID",
+      "invoiceNumber": "Invoice number",
+      "unmappedInvoices": "Unmapped {{provider}} invoices referenced by this payment"
+    },
+    "links": {
+      "openInvoice": "Open invoice",
+      "openClient": "Open client",
+      "openBatch": "Open export batch",
+      "openSettings": "Open {{provider}} settings"
+    },
+    "bannerNoOrg": "Showing open {{provider}} sync exceptions. Your saved activity filters and views are temporarily bypassed."
   }
 }

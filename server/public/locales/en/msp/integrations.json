@@ -3010,7 +3010,7 @@
         "defaultOrganisationDescription": "The default organisation is used for sync, exports, and mappings.",
         "outstandingItems": "Outstanding items",
         "outstandingItemsDescription": "Items that still need review or another sync attempt.",
-        "outstandingItemsReconnect": "Across all linked organisations. These items are preserved until you reconnect Xero.",
+        "outstandingItemsReconnect": "Across all linked organisations. These items are preserved until you reconnect {{provider}}.",
         "refreshTokenExpiredProvider": "{{provider}} token expired — reconnect to resume syncing.",
         "refreshTokenExpiryProvider": "{{provider}} token expires {{date}}",
         "refreshTokenValidUntilProvider": "{{provider}} authorization valid until {{date}}. Tokens refresh automatically.",

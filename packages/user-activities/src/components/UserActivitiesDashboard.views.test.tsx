@@ -582,3 +582,46 @@ describe('a view that names a deleted tag', () => {
     errorLog.mockRestore();
   });
 });
+
+describe('accounting-exceptions deep link bypasses saved filters and default views', () => {
+  it('loads the exact scoped workflow tasks immediately without touching saved preferences, and clearing restores the saved view', async () => {
+    mocks.prefs = {
+      activitiesDashboardViewMode: 'cards',
+      activitiesListViewMode: 'grouped',
+      activitiesTableFilters: {
+        types: [ActivityType.TICKET],
+        clientIds: ['c1'],
+        isClosed: true,
+        search: 'unrelated',
+      },
+      activitiesAppliedListView: { viewId: 'two', changed: false },
+    };
+
+    await open('?scope=accounting-exceptions&provider=quickbooks_online&realm=r1', { start: 'two' });
+
+    expect($('#flat-table')).toBeTruthy();
+    expect($('#all-activities-table-section-accounting-exceptions-banner')).toBeTruthy();
+    expect(loadedFilters()).toEqual([
+      {
+        types: [ActivityType.WORKFLOW_TASK],
+        isClosed: false,
+        taskScope: 'accounting_exceptions',
+        accountingProvider: 'quickbooks_online',
+        accountingRealm: 'r1',
+      },
+    ]);
+    // Saved preferences must remain completely untouched.
+    expect(savedOf('activitiesTableFilters')).toEqual([]);
+    expect(savedOf('activitiesAppliedListView')).toEqual([]);
+    expect(savedOf('activitiesDashboardViewMode')).toEqual([]);
+    expect(savedOf('activitiesListViewMode')).toEqual([]);
+
+    // Clearing the accounting-exception scope restores the user's saved view/filters.
+    fireEvent.click($('#all-activities-table-section-clear-accounting-exception-scope')!);
+    await settle();
+
+    expect(savedOf('activitiesTableFilters')).toEqual([]);
+    expect(savedOf('activitiesAppliedListView')).toEqual([]);
+    expect(savedOf('activitiesDashboardViewMode')).toEqual([]);
+  });
+});

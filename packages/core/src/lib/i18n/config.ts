@@ -276,7 +276,7 @@ export const ROUTE_NAMESPACES = {
   '/msp/co-management': ['common', 'msp/core', 'msp/licensing', 'msp/co-managed-lifecycle'],
   '/msp/account': ['common', 'msp/core', 'msp/account', 'msp/licensing', 'msp/settings'],
   '/msp/add-ons': ['common', 'msp/core', 'msp/account', 'msp/licensing'],
-  '/msp/user-activities': ['common', 'msp/core', 'msp/user-activities', 'msp/workflows', 'features/tickets', 'features/projects', 'msp/schedule', 'msp/opportunities', 'msp/time-entry', 'features/documents'],
+  '/msp/user-activities': ['common', 'msp/core', 'msp/user-activities', 'msp/workflows', 'msp/integrations', 'features/tickets', 'features/projects', 'msp/schedule', 'msp/opportunities', 'msp/time-entry', 'features/documents'],
   '/msp/credentials': ['common', 'msp/core', 'msp/credentials'],
 } as const;
 

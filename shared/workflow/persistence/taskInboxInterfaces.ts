@@ -80,8 +80,10 @@ export interface TaskDetails {
   createdBy?: string;
   claimedAt?: string;
   claimedBy?: string;
+  claimedByName?: string;
   completedAt?: string;
   completedBy?: string;
+  systemTaskType?: string;
   responseData?: Record<string, any>;
 }
 
