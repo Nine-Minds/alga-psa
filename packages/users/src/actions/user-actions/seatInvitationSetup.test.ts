@@ -32,6 +32,7 @@ const tenantDbMock = vi.hoisted(() => (_c: unknown, _t: string) => ({
   table: (name: string) => {
     const query: any = {
       where: () => query,
+      whereRaw: () => query,
       whereNull: () => query,
       forUpdate: () => query,
       forShare: () => query,

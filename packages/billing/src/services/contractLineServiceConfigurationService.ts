@@ -1008,6 +1008,14 @@ export class ContractLineServiceConfigurationService {
         case 'Bucket':
           await bucketConfigModel.delete(configId);
           break;
+        default:
+          // An unsupported type does not say which detail rows exist, and any
+          // left behind would block the delete, so clear every kind.
+          await fixedConfigModel.delete(configId);
+          await hourlyConfigModel.delete(configId);
+          await usageConfigModel.deleteRateTiersByConfigId(configId);
+          await usageConfigModel.delete(configId);
+          await bucketConfigModel.delete(configId);
       }
       
       // Delete base configuration

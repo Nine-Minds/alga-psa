@@ -96,6 +96,7 @@
     }
   },
   "stepHistory": {
+    "bankPaymentPending": "Die e-pos is oorgeslaan omdat ’n bankbetaling hangende is.",
     "title": "Stappe van die agtergrondtaak",
     "labels": {
       "processed": "Verwerk:",

@@ -328,7 +328,9 @@ export class ClientContractServiceConfigurationService {
           enable_overtime: Boolean(hourlyMeta?.enable_overtime),
           overtime_rate: hourlyMeta?.overtime_rate != null ? Number(hourlyMeta.overtime_rate) : null,
           overtime_threshold: hourlyMeta?.overtime_threshold ?? null,
-          enable_after_hours_rate: Boolean(hourlyMeta?.enable_after_hours_rate),
+          enable_after_hours_rate: hourlyMeta?.enable_after_hours_rate == null
+            ? undefined
+            : Boolean(hourlyMeta.enable_after_hours_rate),
           after_hours_multiplier:
             hourlyMeta?.after_hours_multiplier != null ? Number(hourlyMeta.after_hours_multiplier) : null,
           tenant: this.tenant,

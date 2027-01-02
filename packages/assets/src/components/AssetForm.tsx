@@ -35,7 +35,7 @@ import { getAssetCheckouts } from '../actions/assetCheckoutActions';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { AssetHolderField } from './checkouts/AssetHolderField';
 import { applyAssetHolder, type AssetHolderSelection, type AssetOpenHolder } from './checkouts/applyAssetHolder';
-import { previewAssetNumber } from '../actions/assetNumberingActions';
+import { assetTagPreviewMessage, useAssetTagPreview } from './shared/useAssetTagPreview';
 import {
   assetActionErrorFrom,
   assetActionErrorMessage,
@@ -198,7 +198,6 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   // Purchase cost is stored in minor units but typed as a decimal amount.
   const [purchaseCostInput, setPurchaseCostInput] = useState<number | undefined>();
   const [automaticTag, setAutomaticTag] = useState(createMode);
-  const [tagPreview, setTagPreview] = useState<string | null>(null);
   const [addAnother, setAddAnother] = useState(false);
   const [previewRevision, setPreviewRevision] = useState(0);
   const [tenantOwnClient, setTenantOwnClient] = useState<{ client_id: string; client_name: string } | null>(null);
@@ -500,14 +499,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
     };
   }, [isMspOwned, t, correctFormData]);
 
-  useEffect(() => {
-    if (!createMode || !automaticTag || !formData.client_id) { setTagPreview(null); return; }
-    let active = true;
-    void previewAssetNumber(formData.client_id).then((preview) => {
-      if (active) setTagPreview(preview.tag);
-    }).catch(() => { if (active) setTagPreview(null); });
-    return () => { active = false; };
-  }, [createMode, automaticTag, formData.client_id, previewRevision]);
+  const tagPreview = useAssetTagPreview(formData.client_id, createMode && automaticTag, previewRevision);
 
   useEffect(() => {
     let isMounted = true;
@@ -1905,7 +1897,9 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                   </label>
                   {createMode && <div className="mb-field"><Checkbox id="asset-auto-number" label={t('assetForm.create.autoTag', { defaultValue: 'Assign next automatic tag' })} checked={automaticTag} onChange={(event) => setAutomaticTag(event.target.checked)} /></div>}
                   {createMode && automaticTag
-                    ? <p id="asset-number-preview" className="mb-head text-sm text-[rgb(var(--color-text-600))]">{t('assetForm.create.preview', { defaultValue: 'Next tag preview: {{tag}} (preview does not reserve a number)', tag: tagPreview ?? t('assetForm.create.selectClient', { defaultValue: 'Select a client to preview' }) })}</p>
+                    ? <p id="asset-number-preview" className="mb-head text-sm text-[rgb(var(--color-text-600))]">{tagPreview.status === 'ready' || tagPreview.status === 'no-client'
+                        ? t('assetForm.create.preview', { defaultValue: 'Next tag preview: {{tag}} (preview does not reserve a number)', tag: tagPreview.status === 'ready' ? tagPreview.tag : t('assetForm.create.selectClient', { defaultValue: 'Select a client to preview' }) })
+                        : assetTagPreviewMessage(tagPreview.status, t)}</p>
                     : <Input
                       id="asset_tag"
                       name="asset_tag"

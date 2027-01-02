@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { IService, IContractLineServiceConfiguration } from '@alga-psa/types';
 import { joinEffectiveServicePrice } from './pricing/joinEffectiveServicePrice';
+import { isSupportedServiceConfigurationType } from './chargeResolution/registry';
 import { readStoredHourlyRate, resolveHourlyServiceRate, selectPreferredUsageRow } from '../contractLineServiceConfigPolicy';
 
 /** Membership drives the read; overlays and legacy duplicate configs decorate it. */
@@ -64,7 +65,9 @@ export async function loadContractLineServiceRoster(
       group.filter((row) => row.usage != null),
       (row) => row.configuration!,
     );
-    const primary = group.find((row) => row.configuration?.configuration_type === lineType)
+    // An unsupported type wins so the editor can offer its repair.
+    const primary = group.find((row) => row.configuration && !isSupportedServiceConfigurationType(row.configuration.configuration_type))
+      ?? group.find((row) => row.configuration?.configuration_type === lineType)
       ?? group.find((row) => row.configuration && row.configuration.configuration_type !== 'Bucket')
       ?? group[0];
     const chosen = primary.configuration?.configuration_type === 'Usage' && preferredUsage ? preferredUsage : primary;

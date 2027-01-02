@@ -1,4 +1,3 @@
-
 import { repairPeriodStart, selectRepairView } from "@alga-psa/shared/billingClients/repairCutover";
 import {
   resolveUnitOfMeasure,
@@ -19,6 +18,7 @@ import {
  * simulated and threaded in memory across the horizon.
  */
 
+import { loadClientBillingBusinessHoursSchedule } from "@alga-psa/shared/billingClients/bucketUsageService";
 import type { Knex } from "knex";
 import { Temporal } from "@js-temporal/polyfill";
 import type {
@@ -69,6 +69,7 @@ import {
   hasRecurringQuantityPrice,
   uniqueProductServices,
 } from "./scenarioChargeSource";
+import { loadScenarioCatalogPrices } from "./effectiveScenarioCatalogPrices";
 import { createReadOnlyTaxPorts } from "./readOnlyTaxPorts";
 import { buildCadencePrepaidBlockLedger, buildPrepaidBlockLedger } from "./prepaidBlockLedger";
 import { validateScenarioTenantScope } from "./validateScenarioTenantScope";
@@ -159,6 +160,7 @@ export async function loadSimulationCalculationInput(
 
   // --- Client context (read-only) ---
   let client: SimulationBillingClient;
+  let clientScheduleContext: { sla_policy_id?: string | null; timezone?: string | null } | undefined;
   let profileBinding: {
     tax_region: string | null;
     currency_code: string;
@@ -167,13 +169,14 @@ export async function loadSimulationCalculationInput(
     const clientRow = await db
       .table("clients")
       .where({ client_id: scenario.client_binding.client_id })
-      .first("client_id", "is_tax_exempt");
+      .first("client_id", "is_tax_exempt", "timezone", "sla_policy_id");
     if (!clientRow) {
       throw simulationRefusal(
         "CONTRACT_SIMULATION_CLIENT_NOT_AVAILABLE",
         "The client this simulation uses is not available. It may have been deleted; choose another client.",
       );
     }
+    clientScheduleContext = clientRow;
     client = {
       client_id: clientRow.client_id,
       is_tax_exempt: Boolean(clientRow.is_tax_exempt),
@@ -193,6 +196,20 @@ export async function loadSimulationCalculationInput(
   // omit the status and are billed.
   const billedLines = scenario.lines.filter((line) => line.is_active !== false);
 
+  const hasAfterHoursPricing = !scenario.is_system_managed_default && billedLines.some((line) =>
+    line.services.some(({ configuration }) =>
+      configuration.configuration_type === "Hourly" && configuration.enable_after_hours_rate,
+    ),
+  );
+  const afterHoursSchedule = hasAfterHoursPricing
+    ? await loadClientBillingBusinessHoursSchedule(knex, tenant, clientScheduleContext)
+    : null;
+  if (hasAfterHoursPricing) {
+    diagnostics.push({
+      severity: "warning",
+      message: "After-hours pricing uses one continuous block of assumed work starting at midnight UTC on the service period's first day. Actual charges depend on when each entry was worked.",
+    });
+  }
   const locationsById = await loadInvoiceLocations(
     knex,
     tenant,
@@ -236,8 +253,45 @@ export async function loadSimulationCalculationInput(
   const contractEndDate = scenario.contract_end_date
     ? toISODate(toPlainDate(scenario.contract_end_date))
     : null;
+
+  const serviceIds = [...new Set(scenario.lines.flatMap((line) => line.services.map((service) => service.service_id)))];
+  const catalogPricesByDate = new Map<string, ReturnType<typeof loadScenarioCatalogPrices>>();
+  const catalogPricesAt = (date: string) => {
+    let prices = catalogPricesByDate.get(date);
+    if (!prices) {
+      prices = loadScenarioCatalogPrices(db, currencyCode, date, serviceIds);
+      catalogPricesByDate.set(date, prices);
+    }
+    return prices;
+  };
+
+  const priceLineAt = async (line: ScenarioLine, date: string): Promise<ScenarioLine> => {
+    const prices = await catalogPricesAt(date);
+    const priceServices = (services: ScenarioLine["services"]) => services.map((service) => {
+      const price = prices.get(service.service_id);
+      return {
+        ...service,
+        default_rate: price?.rate ?? null,
+        legacy_default_rate: price?.retired ? null : service.legacy_default_rate,
+      };
+    });
+    return {
+      ...line,
+      services: priceServices(line.services),
+      // A period before a repair bills from its pre-repair view, priced on the same date.
+      ...(line.repair_views
+        ? {
+            repair_views: line.repair_views.map((repair) => ({
+              ...repair,
+              view: { ...repair.view, services: priceServices(repair.view.services) },
+            })),
+          }
+        : {}),
+    };
+  };
+
   for (const line of billedLines) {
-    simulateLineDiagnostics(line, diagnostics, currencyCode);
+    simulateLineDiagnostics(line, diagnostics);
 
     const lineCycle = line.cadence_owner === "contract"
       ? normalizeBillingCycle(line.billing_frequency)
@@ -326,6 +380,10 @@ export async function loadSimulationCalculationInput(
     }
 
     if (assignedPeriods === 0) {
+      if (uniqueProductServices(line.services).length > 0) {
+        const pricedLine = await priceLineAt(line, toISODate(toPlainDate(scenario.horizon.start_date)));
+        reportMissingRecurringPrices(pricedLine, diagnostics, currencyCode);
+      }
       diagnostics.push({
         severity: "warning",
         line_key: line.key,
@@ -347,13 +405,13 @@ export async function loadSimulationCalculationInput(
         startDate: accumulator.window.startDate,
         endDate: accumulator.window.endDateExclusive,
       };
-      const sourceFor = (timings: StreamTimings) =>
+      const sourceFor = (timings: StreamTimings, pricedLine = line) =>
         new ScenarioChargeSource({
           scenario,
           // The line as billing saw it for this period, before any repair that
           // has not started yet.
           ...lineForPeriod(
-            line,
+            pricedLine,
             repairPeriodStart(timings.line?.servicePeriodStart, billingPeriod.startDate),
           ),
           lineFacts,
@@ -362,6 +420,7 @@ export async function loadSimulationCalculationInput(
           timings,
           periodIndex: index,
           taxPorts,
+          afterHoursSchedule,
           currencyCode,
           lineCycle,
           diagnostics,
@@ -380,9 +439,11 @@ export async function loadSimulationCalculationInput(
       // Which charges the line produces is decided by the shared resolver, the
       // same one the billing engine calls; this loop only supplies scenario data.
       for (const timings of rounds) {
+        const pricedLine = timings.line ? await priceLineAt(line, timings.line.servicePeriodStart) : line;
+        if (timings.line) reportMissingRecurringPrices(pricedLine, diagnostics, currencyCode);
         collect(
           index,
-          await resolveContractLineCharges(sourceFor(timings), {
+          await resolveContractLineCharges(sourceFor(timings, pricedLine), {
             families: TIMED_CHARGE_FAMILIES,
           }),
         );
@@ -419,7 +480,6 @@ export async function loadSimulationCalculationInput(
 export function simulateLineDiagnostics(
   line: ScenarioLine,
   diagnostics: SimulationDiagnostic[],
-  currencyCode: string,
 ): void {
   if (line.cadence_owner === "contract" && !isSupportedBillingFrequency(line.billing_frequency)) {
     diagnostics.push({
@@ -436,18 +496,27 @@ export function simulateLineDiagnostics(
       message: "Has no services, so it adds no charges.",
     });
   }
+}
 
+/** Runs on a line whose catalog prices are already resolved for the period. */
+export function reportMissingRecurringPrices(
+  line: ScenarioLine,
+  diagnostics: SimulationDiagnostic[],
+  currencyCode: string,
+): void {
   for (const service of uniqueProductServices(line.services)) {
     // Saved revisions can price a product per period; the charge source reports
     // the periods they leave unpriced.
     if (hasRecurringQuantityPrice(service) || service.unit_pricing) continue;
     const chargeType = service.is_license ? "license" : "product";
+    const message = `${service.service_name} has no ${currencyCode} ${chargeType} price. Add a catalog or service rate to include it.`;
+    if (diagnostics.some((diagnostic) => diagnostic.line_key === line.key && diagnostic.message === message)) continue;
     diagnostics.push({
       severity: "warning",
       line_key: line.key,
       service_id: service.service_id,
       service_name: service.service_name,
-      message: `${service.service_name} has no ${currencyCode} ${chargeType} price. Add a catalog or service rate to include it.`,
+      message,
       message_key: service.is_license
         ? "contractSimulator.diagnostics.missingLicensePrice"
         : "contractSimulator.diagnostics.missingProductPrice",

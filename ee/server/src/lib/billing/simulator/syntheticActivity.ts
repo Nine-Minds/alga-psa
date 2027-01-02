@@ -14,6 +14,7 @@ import type {
   ScenarioUsageConfig,
 } from '@alga-psa/types';
 import { toISODate, toPlainDate } from '@alga-psa/core';
+import { resolveConfiguredHourlyRate } from '@alga-psa/billing/lib/billing/compute/hourlyTerms';
 import type {
   HourlyServiceConfigEntry,
   TimeEntryComputeRow,
@@ -78,6 +79,12 @@ export interface SyntheticTimeEntryInput {
   billableMinutes?: number;
   /** Covered service-period start ('YYYY-MM-DD' or midnight timestamp). */
   servicePeriodStart: ISO8601String;
+  /**
+   * Minutes of earlier entries in the same period. Entries run end to end, so
+   * splitting activity into more entries does not move it all to midnight and
+   * into the after-hours rate.
+   */
+  startOffsetMinutes?: number;
 }
 
 /**
@@ -99,7 +106,8 @@ export function buildSyntheticTimeEntry(
     );
   }
   const start = new Date(
-    `${toISODate(toPlainDate(servicePeriodStart))}T00:00:00Z`,
+    Date.parse(`${toISODate(toPlainDate(servicePeriodStart))}T00:00:00Z`) +
+      (input.startOffsetMinutes ?? 0) * 60_000,
   );
   const end = new Date(start.getTime() + assumedHours * 3_600_000);
 
@@ -119,6 +127,15 @@ export function buildSyntheticTimeEntry(
   };
 }
 
+function hourlyServiceRates(service: ScenarioLineService) {
+  return {
+    hourly_rate: expectHourlyConfig(service).hourly_rate,
+    custom_rate: service.configuration_custom_rate === undefined
+      ? service.custom_rate
+      : service.configuration_custom_rate,
+  };
+}
+
 /**
  * Hourly service config map for computeTimeBasedCharges, built from scenario
  * configuration instead of contract_line_service_hourly_config rows.
@@ -135,17 +152,16 @@ export function buildHourlyServiceConfigMap(
       continue;
     }
     const hourly = service.configuration;
-
     configMap.set(service.service_id, {
       config: {
         config_id: syntheticConfigId(line.key, service.service_id),
-        hourly_rate: hourly.hourly_rate,
+        ...hourlyServiceRates(service),
+        enable_after_hours_rate: hourly.enable_after_hours_rate,
+        after_hours_multiplier: hourly.hourly_after_hours_multiplier,
         minimum_billable_time: hourly.minimum_billable_time ?? 0,
         round_up_to_nearest: hourly.round_up_to_nearest ?? 0,
       },
-      userTypeRates: new Map(
-        hourly.user_type_rates.map((rate) => [rate.user_type, rate.rate]),
-      ),
+      userTypeRates: new Map(hourly.user_type_rates.map((rate) => [rate.user_type, rate.rate])),
     });
   }
 
@@ -220,8 +236,9 @@ export function setUsageCustomRate(service: ScenarioLineService, rate: number | 
   }
 }
 
+/** The contract rate synthetic hourly time bills at, by the engine's rule; null falls to the catalog. */
 export function hourlyCustomRate(service: ScenarioLineService): number | null {
-  return expectHourlyConfig(service).hourly_rate ?? service.custom_rate ?? null;
+  return resolveConfiguredHourlyRate(hourlyServiceRates(service)) ?? null;
 }
 
 export function setHourlyCustomRate(service: ScenarioLineService, rate: number | null): void {

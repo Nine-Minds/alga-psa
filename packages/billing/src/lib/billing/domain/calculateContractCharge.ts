@@ -209,12 +209,17 @@ export function normalizeResolvedContractCharge(input: {
           minimumBillableTime: charge.inputs.plan.minimum_billable_time,
           roundUpToNearest: charge.inputs.plan.round_up_to_nearest,
         },
+        afterHoursSchedule: charge.inputs.afterHoursSchedule,
         serviceConfigurations: Array.from(
           charge.inputs.serviceConfigMap,
           ([serviceId, value]) => ({
             serviceId,
             configurationId: value.config.config_id,
             hourlyRate: value.config.hourly_rate,
+            enableAfterHoursRate: value.config.enable_after_hours_rate,
+            afterHoursMultiplier: value.config.after_hours_multiplier == null
+              ? null
+              : Number(value.config.after_hours_multiplier),
             customRate: value.config.custom_rate,
             minimumBillableTime: value.config.minimum_billable_time,
             roundUpToNearest: value.config.round_up_to_nearest,
@@ -481,6 +486,7 @@ export function calculateNormalizedContractCharge(
             minimum_billable_time: facts.lineTerms?.minimumBillableTime,
             round_up_to_nearest: facts.lineTerms?.roundUpToNearest,
           },
+          afterHoursSchedule: facts.afterHoursSchedule,
           serviceConfigMap: new Map(
             facts.serviceConfigurations.map((service) => [
               service.serviceId,
@@ -488,6 +494,8 @@ export function calculateNormalizedContractCharge(
                 config: {
                   config_id: service.configurationId,
                   hourly_rate: service.hourlyRate,
+                  enable_after_hours_rate: service.enableAfterHoursRate,
+                  after_hours_multiplier: service.afterHoursMultiplier,
                   custom_rate: service.customRate,
                   minimum_billable_time: service.minimumBillableTime,
                   round_up_to_nearest: service.roundUpToNearest,

@@ -46,6 +46,7 @@ export interface ScenarioPoolRef {
    * member. */
   is_pool_member?: boolean;
   burn_multiplier?: number;
+  /** After-hours multiplier for pool burn. */
   after_hours_multiplier?: number | null;
   business_hours_schedule_id?: string | null;
 }
@@ -78,6 +79,9 @@ export interface ScenarioHourlyConfig extends ScenarioPoolRef {
   minimum_billable_time: number;
   round_up_to_nearest: number;
   user_type_rates: Array<{ user_type: string; rate: number }>;
+  enable_after_hours_rate?: boolean;
+  /** Monetary multiplier for ordinary hourly charges. */
+  hourly_after_hours_multiplier?: number | null;
 }
 
 export interface ScenarioUsageConfig extends ScenarioPoolRef {
@@ -817,6 +821,7 @@ export interface SimulationComparison {
 export const CONTRACT_SIMULATION_ERROR_CODES = [
   "CONTRACT_SIMULATION_UNSUPPORTED_LINE_TYPE",
   "CONTRACT_SIMULATION_UNSUPPORTED_SERVICE_CONFIGURATION",
+  "CONTRACT_SIMULATION_HOURLY_PRICING_BLOCKED",
   "CONTRACT_SIMULATION_SERVICE_NOT_IN_CATALOG",
   "CONTRACT_SIMULATION_POOL_MISSING",
   "CONTRACT_SIMULATION_CONTRACT_NOT_FOUND",

@@ -2998,6 +2998,9 @@ describe("Contract simulator – migrated-schema integration", () => {
     clientCadenceLine.billing_frequency = "quarterly";
     for (const service of productLine.services) {
       service.custom_rate = null;
+      await context.db("service_prices")
+        .where({ tenant: context.tenantId, service_id: service.service_id, currency_code: "USD" })
+        .update({ is_retired: true });
       service.default_rate = null;
       service.service_custom_rate = null;
       service.configuration_custom_rate = null;

@@ -1,3 +1,4 @@
+import type { BusinessHoursScheduleInput } from "@alga-psa/shared/lib/businessHours/businessHoursSegmentation";
 import type { ProjectCapContext, ProjectCapThresholdCrossing } from './projectCapAdjustments';
 import type { TimeBasedPhaseRateOverride, TimeBasedProjectChargeConfig } from '../compute/computeTimeBasedCharges';
 import type {
@@ -145,11 +146,14 @@ export type ResolvedContractBillingChargeFacts =
       };
       /** The contract line's own minimum/rounding (contract_lines), which win over the per-service copy. */
       lineTerms?: { minimumBillableTime?: number | null; roundUpToNearest?: number | null };
+      afterHoursSchedule?: BusinessHoursScheduleInput | null;
       serviceConfigurations: Array<{
         serviceId: string;
         configurationId: string;
         hourlyRate: number | null;
         customRate?: number | null;
+        enableAfterHoursRate?: boolean | null;
+        afterHoursMultiplier?: number | null;
         minimumBillableTime: number;
         roundUpToNearest: number;
         userTypeRates: Array<{ userType: string; rate: number }>;

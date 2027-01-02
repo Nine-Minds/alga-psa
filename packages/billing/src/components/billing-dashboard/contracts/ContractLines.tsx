@@ -67,6 +67,7 @@ import type { IgnoredBundledServiceRate } from '@alga-psa/shared/billingClients/
 import { IgnoredMemberRateList } from './IgnoredMemberRateList';
 import {
   getContractLineServicesWithConfigurations,
+  repairContractLineServiceConfiguration,
   getTemplateLineServicesWithConfigurations,
 } from '@alga-psa/billing/actions/contractLineServiceActions';
 import {
@@ -373,6 +374,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
   // Set when a save was refused because the line changed underneath the editor.
   const [conflictLineId, setConflictLineId] = useState<string | null>(null);
   const [expandedLines, setExpandedLines] = useState<Record<string, boolean>>({});
+  const [repairingConfigId, setRepairingConfigId] = useState<string | null>(null);
   const [lineServices, setLineServices] = useState<Record<string, ServiceConfiguration[]>>({});
   const [loadingServices, setLoadingServices] = useState<Record<string, boolean>>({});
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -682,6 +684,23 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     void loadServicesForLineRef.current(focusContractLineId);
     requestAnimationFrame(() => document.getElementById(`contract-line-card-${focusContractLineId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   }, [contractLines, focusContractLineId]);
+
+  const repairServiceConfiguration = async (contractLineId: string, configId: string) => {
+    setRepairingConfigId(configId);
+    try {
+      const result = await repairContractLineServiceConfiguration(contractLineId, configId);
+      if (isReturnedActionError(result)) {
+        toast.error(getErrorMessage(result));
+      } else {
+        await loadServicesForLine(contractLineId, true);
+        toast.success(t('contractLines.services.configurationRepaired', { defaultValue: 'Service configuration repaired' }));
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setRepairingConfigId(null);
+    }
+  };
 
   const toggleExpand = async (contractLineId: string) => {
     const isExpanded = expandedLines[contractLineId];
@@ -2494,6 +2513,42 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   const isLegacyBucketMember = line.contract_line_type === 'Bucket' && serviceConfig.configuration.configuration_type === 'Bucket';
                                   const isEditing = !isLegacyBucketMember && !serviceConfig.configuration_missing && editingLineId === line.contract_line_id && (!pricingOnly || isUnitPriced || isRecurringProduct || serviceConfig.configuration.configuration_type === 'Usage');
                                   const configId = serviceConfig.configuration.config_id;
+                                  const type = serviceConfig.configuration.configuration_type;
+                                  if (type !== 'Bucket' && !['Fixed', 'Hourly', 'Usage'].includes(type)) {
+                                    return (
+                                      <div key={configId} className="rounded-lg border border-warning p-card space-y-field">
+                                        <p className="font-semibold">{serviceConfig.service.service_name}</p>
+                                        <p className="text-sm">
+                                          {t('contractLines.services.unsupportedConfiguration', {
+                                            defaultValue: 'Unsupported billing configuration ({{type}})',
+                                            type: type || t('contractLines.services.missingConfigurationType', { defaultValue: 'missing type' }),
+                                          })}
+                                        </p>
+                                        {!contract.is_template && !isReadOnly && !editingLineId && (
+                                          <Button
+                                            id={`repair-service-configuration-${line.contract_line_id}-${configId}`}
+                                            type="button"
+                                            variant="outline"
+                                            disabled={repairingConfigId !== null}
+                                            onClick={() => void repairServiceConfiguration(line.contract_line_id, configId)}
+                                          >
+                                            {t('contractLines.services.repairConfiguration', { defaultValue: 'Repair service configuration' })}
+                                          </Button>
+                                        )}
+                                        {isEditing && !pricingOnly && (
+                                          <Button
+                                            id={`remove-service-${configId}`}
+                                            type="button"
+                                            variant="ghost"
+                                            disabled={isSavingLine}
+                                            onClick={() => handleRemoveService(line.contract_line_id, serviceConfig.service.service_id, configId)}
+                                          >
+                                            {t('common.actions.remove', { defaultValue: 'Remove' })}
+                                          </Button>
+                                        )}
+                                      </div>
+                                    );
+                                  }
                                   const editData = editServiceConfigs[configId] || {};
                                   // Untouched, the editor opens at the rate the display shows and billing
                                   // uses: the stored override, else the inherited effective rate. Only the

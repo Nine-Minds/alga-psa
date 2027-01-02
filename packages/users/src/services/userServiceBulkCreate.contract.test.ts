@@ -38,7 +38,6 @@ const store = vi.hoisted(() => ({
   // Emails whose post-insert seat tripwire fails, i.e. a user that is rejected
   // only after its row is already written (the race).
   seatTripwire: new Set<string>(),
-  roleIds: new Set<string>(),
   // Users of other tenants, seen only through the admin connection's
   // cross-tenant email check.
   otherTenantUsers: [] as Array<Record<string, any>>,
@@ -86,7 +85,7 @@ vi.mock('@alga-psa/user-composition/lib/permissions', async (importOriginal) => 
 
 vi.mock('@alga-psa/db/models/user', async (importOriginal) => {
   const original = await importOriginal<any>();
-  return { ...original, default: { ...original.default, getUserRoles: async () => [] } };
+  return { ...original, default: { ...original.default, getUserRoles: async () => [], getUserRolesWithPermissions: async () => [] } };
 });
 
 vi.mock('@alga-psa/formatting/avatarUtils', async (importOriginal) => ({
@@ -256,7 +255,8 @@ const { UserService } = await import('./UserService');
 const TENANT = 'tenant-1';
 const ROLE_ID = '33333333-3333-4333-8333-333333333333';
 const CLIENT_ROLE_ID = '44444444-4444-4444-8444-444444444444';
-const context: any = { tenant: TENANT, userId: 'actor-1', user: { user_id: 'actor-1' } };
+const actor = { tenant: TENANT, user_id: randomUUID(), user_type: 'internal', is_inactive: false };
+const context: any = { tenant: TENANT, userId: actor.user_id, user: actor };
 
 function makeService() {
   const service: any = new UserService();
@@ -280,11 +280,11 @@ function committedTable(table: string): Record<string, any>[] {
 }
 
 function committedEmails(): string[] {
-  return committedTable('users').map((row) => row.email);
+  return committedTable('users').filter((row) => row.user_id !== actor.user_id).map((row) => row.email);
 }
 
 beforeEach(() => {
-  store.committed = [];
+  store.committed = [{ table: 'users', row: actor }];
   store.rootTransactions = 0;
   store.savepoints = 0;
   store.savepointRollbacks = 0;

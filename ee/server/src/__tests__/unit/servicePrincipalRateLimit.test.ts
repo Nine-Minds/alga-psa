@@ -58,10 +58,10 @@ describe('service principal rate limits (T025)', () => {
 
   it('rejects an override above the ceiling', async () => {
     await expect(
-      updateServicePrincipal({ fn: { now: () => 'now' } } as never, 't', 'u', { rateLimitMaxTokens: 121, rateLimitRefillPerMin: 60 } as never),
+      updateServicePrincipal({ fn: { now: () => 'now' } } as never, 't', 'u', { rateLimitMaxTokens: 121, rateLimitRefillPerMin: 60 } as never, 'actor'),
     ).rejects.toMatchObject({ code: 'RATE_LIMIT_ABOVE_CEILING' });
     await expect(
-      updateServicePrincipal({ fn: { now: () => 'now' } } as never, 't', 'u', { rateLimitMaxTokens: 120, rateLimitRefillPerMin: 61 } as never),
+      updateServicePrincipal({ fn: { now: () => 'now' } } as never, 't', 'u', { rateLimitMaxTokens: 120, rateLimitRefillPerMin: 61 } as never, 'actor'),
     ).rejects.toMatchObject({ code: 'RATE_LIMIT_ABOVE_CEILING' });
   });
 

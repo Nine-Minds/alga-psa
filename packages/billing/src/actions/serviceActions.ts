@@ -1,8 +1,9 @@
 'use server'
 
+import { canReadCatalogCost, queryAuthorizedCatalog, type CatalogPicker } from '@alga-psa/authorization/catalogQuery';
 import { catalogCostPolicyForUser, resolveCatalogCostPolicy } from '@alga-psa/auth/lib/catalogCostPolicy';
 import { revalidatePath } from 'next/cache'
-import Service, { parseServiceReadRows } from '../models/service';
+import Service, { parseServiceReadRows, serviceSchema, splitServicePricesByEffectiveDate } from '../models/service';
 import type { IService, IServiceType, IServicePrice, DeletionValidationResult } from '@alga-psa/types';
 import { withTransaction } from '@alga-psa/db';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
@@ -21,6 +22,7 @@ import {
   permissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { isMspPrincipalUserType } from '@alga-psa/types';
 import { normalizeGtin } from '@alga-psa/core';
 import { getDeletionConfig, validateDeletion } from '@alga-psa/core/server';
 import { canAccessCatalogDeletionDependencies, deleteServiceWithValidation } from '@alga-psa/shared/billingClients';
@@ -46,6 +48,7 @@ import {
   loadPublishedCatalogRates,
   priceBookCreatedCatalogItemIds,
   primaryCurrencyFromEffectiveRows,
+  publishedServicePriceRows,
 } from '../lib/catalog/publishedPriceBookRows';
 import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
 
@@ -202,20 +205,9 @@ export interface CatalogPickerSearchOptions {
   include_images?: boolean;
 }
 
-export type CatalogPickerItem = Pick<
-  IService,
-  'service_id' | 'service_name' | 'billing_method' | 'unit_of_measure' | 'unit_code' | 'item_kind' | 'sku' | 'description' | 'product_category' | 'tax_rate_id'
-> & {
-  default_rate: number;
-  /** Rate from service_prices for the requested currency (null when no currency-specific price exists). */
+export type CatalogPickerItem = CatalogPicker & {
   currency_rate?: number | null;
-  /** True when the service has at least one row in service_prices (i.e. uses multi-currency pricing). */
   has_currency_prices?: boolean;
-  /** Product cost in minor currency units (from service_catalog.cost). */
-  cost?: number | null;
-  /** ISO 4217 currency code for the cost field. */
-  cost_currency?: string | null;
-  /** Document whose thumbnail shows the product; only with `include_images`. */
   image_document_id?: string | null;
 };
 
@@ -227,76 +219,16 @@ export const searchServiceCatalogForPicker = withAuth(async (
   if (!await hasCommercialReadPermission(user)) {
     return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
   }
-  const costPolicy = await catalogCostPolicyForUser(user);
   const canReadImages = options.include_images === true && await hasPermission(user, 'document', 'read');
-
   const { knex: db } = await createTenantKnex();
-
-  const page = options.page ?? 1;
-  const limit = options.limit ?? 10;
-  const offset = (page - 1) * limit;
-
-  const searchTerm = options.search?.trim() ? `%${options.search.trim()}%` : null;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     await activateDuePriceBookItems(trx, tenant);
+    const result = await queryAuthorizedCatalog(trx, tenant, user, 'picker', options);
+    if (!result) return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+    const rows: CatalogPickerItem[] = result.items;
+    const { totalCount } = result;
     const facade = tenantDb(trx, tenant);
-    const base = facade.table('service_catalog as sc');
-
-    if (options.is_active !== undefined) {
-      base.andWhere('sc.is_active', options.is_active);
-    }
-
-    if (options.item_kinds?.length) {
-      base.andWhere((qb) => qb.whereIn('sc.item_kind', options.item_kinds!));
-    }
-
-    if (options.billing_methods?.length) {
-      base.andWhere((qb) => qb.whereIn('sc.billing_method', options.billing_methods!));
-    }
-
-    if (searchTerm) {
-      // LEVERAGE: pattern catalog-search-predicate — this service_name/description/sku/product_category
-      // ILIKE shape is duplicated in getServices (below), ServiceCatalogService.list,
-      // ProductCatalogService.list (plus barcode), and inventory's queryCatalogPickerItems.
-      // Consider a shared predicate helper once a sixth caller appears.
-      base.andWhere((qb) => {
-        qb.whereILike('sc.service_name', searchTerm)
-          .orWhereILike('sc.description', searchTerm)
-          .orWhereILike('sc.sku', searchTerm)
-          .orWhereILike('sc.product_category', searchTerm);
-      });
-    }
-
-    const countResult = await base
-      .clone()
-      .count('sc.service_id as count')
-      .first();
-
-    const totalCount = parseInt(countResult?.count as string) || 0;
-
-    const query = base
-      .clone()
-      .select<CatalogPickerItem[]>(
-        'sc.service_id as service_id',
-        'sc.service_name as service_name',
-        'sc.billing_method as billing_method',
-        'sc.unit_of_measure as unit_of_measure',
-        'sc.item_kind as item_kind',
-        'sc.sku as sku',
-        'sc.description as description',
-        'sc.product_category as product_category',
-        'sc.tax_rate_id as tax_rate_id',
-        trx.raw('CAST(sc.default_rate AS FLOAT) as default_rate'),
-        trx.raw('CAST(sc.cost AS FLOAT) as cost'),
-        'sc.cost_currency as cost_currency'
-      );
-
-    const rows = await query
-      .orderBy('sc.service_name', 'asc')
-      .limit(limit)
-      .offset(offset);
-
     const productIds = canReadImages
       ? rows.filter((row) => row.item_kind === 'product').map((row) => row.service_id)
       : [];
@@ -307,7 +239,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
     }
 
     if (!options.currency_code || rows.length === 0) {
-      return { items: rows.map(costPolicy.project), totalCount };
+      return { items: rows, totalCount };
     }
 
     // Pricebook rows are effective-dated, while the catalog contains all
@@ -356,11 +288,22 @@ export const searchServiceCatalogForPicker = withAuth(async (
     });
 
     return {
-      items: items.map(costPolicy.project),
+      items,
       totalCount,
     };
   });
 });
+
+/**
+ * Omit cost fields after schema parsing, which can supply a legacy currency default.
+ */
+function maskCatalogCost<T extends { cost?: number | null; cost_currency?: string | null }>(
+  rows: T[],
+  canViewCost: boolean,
+): T[] {
+  if (canViewCost) return rows;
+  return rows.map(({ cost, cost_currency, ...row }) => row as T);
+}
 
 /**
  * Catalog price per service in one currency, keyed by service id (null when the
@@ -419,10 +362,10 @@ export const getPublishedHourlyCatalogRates = withAuth(async (
 export interface ProductCatalogCostInfo {
   /** Legacy currency-untagged catalog default rate (minor units). */
   default_rate: number | null;
-  /** Catalog cost (minor units). Always null unless the caller may see cost. */
-  cost: number | null;
-  /** ISO 4217 currency of `cost`. Always null unless the caller may see cost. */
-  cost_currency: string | null;
+  /** Catalog cost (minor units), when visible to the caller. */
+  cost?: number | null;
+  /** ISO 4217 currency of `cost`, when visible to the caller. */
+  cost_currency?: string | null;
 }
 
 export interface ProductCatalogCostInfoResult {
@@ -445,32 +388,23 @@ export const getServiceCatalogCostInfo = withAuth(async (
     return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
   }
   const uniqueServiceIds = Array.from(new Set(serviceIds.filter(Boolean)));
-  const costPolicy = await catalogCostPolicyForUser(user);
-  if (uniqueServiceIds.length === 0) {
-    return { canViewCost: costPolicy.canViewCost, items: {} };
-  }
-
   const { knex: db } = await createTenantKnex();
-  return withTransaction(db, async (trx: Knex.Transaction) => {
-    const rows = await tenantDb(trx, tenant)
-      .table('service_catalog')
-      .whereIn('service_id', uniqueServiceIds)
-      .select(
-        'service_id',
-        trx.raw('CAST(default_rate AS FLOAT) as default_rate'),
-        trx.raw('CAST(cost AS FLOAT) as cost'),
-        'cost_currency'
-      ) as Array<{ service_id: string; default_rate: number | null; cost: number | null; cost_currency: string | null }>;
-
+  return withTransaction(db, async (trx) => {
+    const result = await queryAuthorizedCatalog(trx, tenant, user, 'picker', {
+      service_ids: uniqueServiceIds,
+      limit: uniqueServiceIds.length,
+    });
     const items: Record<string, ProductCatalogCostInfo> = {};
-    for (const row of rows) {
-      items[row.service_id] = costPolicy.project({
+    for (const row of result?.items ?? []) {
+      items[row.service_id] = {
         default_rate: row.default_rate != null ? Math.round(row.default_rate) : null,
-        cost: row.cost != null ? Math.round(row.cost) : null,
-        cost_currency: row.cost_currency ?? null,
-      });
+        ...('cost' in row ? {
+          cost: row.cost != null ? Math.round(row.cost) : null,
+          cost_currency: row.cost_currency ?? null,
+        } : {}),
+      };
     }
-    return { canViewCost: costPolicy.canViewCost, items };
+    return { canViewCost: result !== null && await canReadCatalogCost(trx, tenant, user), items };
   });
 });
 
@@ -518,156 +452,31 @@ export const getServices = withAuth(async (
   pageSize: number = 999,
   options: ServiceListOptions = {}
 ): Promise<PaginatedServicesResponse | ServiceActionError> => {
-    if (!await hasCommercialReadPermission(user)) {
-        return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
-    }
-    const costPolicy = await catalogCostPolicyForUser(user);
     try {
         const { knex: db } = await createTenantKnex();
         return await withTransaction(db, async (trx: Knex.Transaction) => {
+        if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'service', 'read', trx)) {
+          return permissionError('Permission denied: service read required');
+        }
         await activateDuePriceBookItems(trx, tenant);
-
-        // Calculate pagination offset
-        const offset = (page - 1) * pageSize;
 
         type SortField = NonNullable<ServiceListOptions['sort']>;
         const sortFields: SortField[] = ['service_name', 'billing_method', 'default_rate', 'sku'];
-        const sortField: SortField = sortFields.includes(options.sort as SortField)
-          ? (options.sort as SortField)
-          : 'service_name';
-
-        const defaultOrderForSort: Record<SortField, 'asc' | 'desc'> = {
-          service_name: 'asc',
-          billing_method: 'asc',
-          default_rate: 'asc',
-          sku: 'asc'
-        };
-
-        const sortOrder: 'asc' | 'desc' =
-          options.order === 'asc' || options.order === 'desc'
-            ? options.order
-            : defaultOrderForSort[sortField];
-
-        const sanitizedOptions: ServiceListOptions & { sort: SortField; order: 'asc' | 'desc' } = {
-          search: options.search?.trim() ? options.search.trim() : undefined,
-          // Preserve legacy behavior: callers historically expect services only.
-          item_kind: options.item_kind ?? 'service',
-          is_active: options.is_active,
-          billing_method: options.billing_method,
-          category_id: options.category_id,
-          custom_service_type_id: options.custom_service_type_id,
-          sort: sortField,
-          order: sortOrder
-        };
-
-        const applyFilters = (query: Knex.QueryBuilder) => {
-          if (sanitizedOptions.item_kind && sanitizedOptions.item_kind !== 'any') {
-            query.where('sc.item_kind', sanitizedOptions.item_kind);
-          }
-
-          if (sanitizedOptions.is_active !== undefined) {
-            query.where('sc.is_active', sanitizedOptions.is_active);
-          }
-
-          if (sanitizedOptions.billing_method) {
-            query.where('sc.billing_method', sanitizedOptions.billing_method);
-          }
-
-          if (sanitizedOptions.custom_service_type_id) {
-            query.where('sc.custom_service_type_id', sanitizedOptions.custom_service_type_id);
-          }
-
-          if (sanitizedOptions.category_id !== undefined) {
-            if (sanitizedOptions.category_id === null) {
-              query.whereNull('sc.category_id');
-            } else {
-              query.where('sc.category_id', sanitizedOptions.category_id);
-            }
-          }
-
-          if (sanitizedOptions.search) {
-            const term = `%${sanitizedOptions.search}%`;
-            query.andWhere((builder) => {
-              builder
-                .whereILike('sc.service_name', term)
-                .orWhereILike('sc.description', term)
-                .orWhereILike('sc.sku', term)
-                .orWhereILike('sc.product_category', term);
-            });
-          }
-
-          return query;
-        };
-
-        const sortColumnMap: Record<SortField, string> = {
-          service_name: 'sc.service_name',
-          billing_method: 'sc.billing_method',
-          default_rate: 'sc.default_rate',
-          sku: 'sc.sku'
-        };
-
+        const sort = sortFields.includes(options.sort as SortField) ? options.sort : 'service_name';
+        const order = options.order === 'desc' ? 'desc' : 'asc';
+        const kind = options.item_kind ?? 'service';
+        const result = await queryAuthorizedCatalog(trx, tenant, user, 'detail', {
+          ...options,
+          page,
+          limit: pageSize,
+          sort,
+          order,
+          item_kinds: kind === 'any' ? undefined : [kind],
+          billing_methods: options.billing_method ? [options.billing_method] : undefined,
+        });
+        if (!result) return permissionError('Permission denied: service read required');
+        const { items: servicesData, totalCount } = result;
         const facade = tenantDb(trx, tenant);
-        const baseQuery = facade.table('service_catalog as sc');
-
-        // Get total count for pagination
-        const countQuery = applyFilters(baseQuery.clone());
-        const countResult = await countQuery
-          .count('sc.service_id as count')
-          .first();
-
-        const totalCount = parseInt(countResult?.count as string) || 0;
-
-        // Fetch services with service type names by joining with custom service type table
-        const servicesQuery = applyFilters(
-          baseQuery
-            .clone()
-            .modify((queryBuilder) => {
-              facade.tenantJoin(queryBuilder, 'service_types as st', 'sc.custom_service_type_id', 'st.id', { type: 'left' });
-            })
-            .select(
-              'sc.service_id',
-              'sc.service_name',
-              'sc.custom_service_type_id',
-              'sc.billing_method',
-              trx.raw('CAST(sc.default_rate AS FLOAT) as default_rate'),
-              'sc.unit_of_measure',
-              'sc.category_id',
-              'sc.tenant',
-              'sc.description',
-              'sc.item_kind',
-              'sc.is_active',
-              'sc.sku',
-              'sc.barcode',
-              trx.raw('CAST(sc.cost AS FLOAT) as cost'),
-              'sc.cost_currency',
-              'sc.vendor',
-              'sc.manufacturer',
-              'sc.product_category',
-              'sc.is_license',
-              'sc.license_term',
-              'sc.license_billing_cadence',
-              'sc.tax_rate_id', // Corrected: Use tax_rate_id based on schema
-              'st.name as service_type_name' // Add service type name
-            )
-        )
-          .modify((queryBuilder) => {
-            if (sanitizedOptions.sort === 'sku') {
-              // SKU is optional, so products without one trail in both directions
-              // instead of heading the list on a descending sort.
-              queryBuilder.orderBy(sortColumnMap.sku, sanitizedOptions.order, 'last');
-            } else {
-              queryBuilder.orderBy(sortColumnMap[sanitizedOptions.sort], sanitizedOptions.order);
-            }
-            if (sanitizedOptions.sort !== 'service_name') {
-              queryBuilder.orderBy('sc.service_name', 'asc');
-            }
-            // Ensure stable pagination ordering for deterministic page boundaries.
-            queryBuilder.orderBy('sc.service_id', 'asc');
-          })
-          .limit(pageSize)
-          .offset(offset);
-
-        const servicesData = await servicesQuery;
 
         // Fetch all prices for these services
         const serviceIds = servicesData.map((s: { service_id: string }) => s.service_id);
@@ -691,7 +500,7 @@ export const getServices = withAuth(async (
 
             // Return paginated response
             return {
-                services: validatedServices.map(costPolicy.project),
+                services: maskCatalogCost(validatedServices, servicesData.some((row) => 'cost' in row)),
                 totalCount,
                 page,
                 pageSize
@@ -712,14 +521,21 @@ export const getServiceById = withAuth(async (user, { tenant }, serviceId: strin
     if (!await hasCommercialReadPermission(user)) {
         return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
     }
-    const costPolicy = await catalogCostPolicyForUser(user);
     const { knex: db } = await createTenantKnex();
     try {
-        const service = await withTransaction(db, async (trx: Knex.Transaction) => {
+        return await withTransaction(db, async (trx: Knex.Transaction) => {
             await activateDuePriceBookItems(trx, tenant);
-            return Service.getById(trx, serviceId);
+            const result = await queryAuthorizedCatalog(trx, tenant, user, 'detail', { service_ids: [serviceId], limit: 1 });
+            if (!result) return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+            const [row] = result.items;
+            if (!row) return null;
+            const prices = await publishedServicePriceRows(trx, tenant)
+              .where({ service_id: serviceId })
+              .select('*')
+              .orderBy([{ column: 'display_order' }, { column: 'currency_code' }]);
+            const { current, scheduled } = splitServicePricesByEffectiveDate(prices);
+            return maskCatalogCost([serviceSchema.parse({ ...row, prices: current, scheduled_prices: scheduled })], 'cost' in row)[0];
         });
-        return service ? costPolicy.project(service) : service;
     } catch (error) {
         const expected = serviceActionErrorFrom(error);
         if (expected) return expected;
@@ -1109,13 +925,21 @@ export const getServicesByCategory = withAuth(async (user, { tenant }, categoryI
     if (!await hasCommercialReadPermission(user)) {
         return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
     }
-    const costPolicy = await catalogCostPolicyForUser(user);
     const { knex: db } = await createTenantKnex();
     try {
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             await activateDuePriceBookItems(trx, tenant);
-            const services = await Service.getByCategoryId(trx, categoryId)
-            return services.map(costPolicy.project);
+            const result = await queryAuthorizedCatalog(trx, tenant, user, 'detail', { category_id: categoryId, limit: null });
+            if (!result) return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+            const serviceIds = result.items.map((item) => item.service_id);
+            if (!serviceIds.length) return [];
+            const prices = await publishedServicePriceRows(trx, tenant)
+              .whereIn('service_id', serviceIds)
+              .select('*')
+              .orderBy([{ column: 'display_order' }, { column: 'currency_code' }]);
+            const pricesByService: Record<string, IServicePrice[]> = {};
+            for (const price of prices) (pricesByService[price.service_id] ??= []).push(price);
+            return maskCatalogCost(parseServiceReadRows(result.items, pricesByService), 'cost' in result.items[0]);
         });
     } catch (error) {
         const expected = serviceActionErrorFrom(error);

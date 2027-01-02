@@ -614,9 +614,10 @@ const User = {
 
   getUserRolesWithPermissions: async (
     knexOrTrx: Knex | Knex.Transaction,
-    user_id: string
+    user_id: string,
+    explicitTenant?: string,
   ): Promise<IRoleWithPermissions[]> => {
-    const tenant = await requireTenantId(knexOrTrx);
+    const tenant = explicitTenant ?? await requireTenantId(knexOrTrx);
     try {
       const db = tenantDb(knexOrTrx, tenant);
       // One round trip on one connection. The previous per-role fan-out held

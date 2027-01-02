@@ -1,4 +1,5 @@
 import { createTenantKnex, tenantDb, requireTenantId, withTransaction } from '@alga-psa/db';
+import type { IUser } from '@alga-psa/types';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { checkPortalInvitationLimit, formatRateLimitError } from '@alga-psa/auth';
 import crypto from 'crypto';
@@ -21,6 +22,21 @@ export interface UserInvitation {
 interface UserInvitationVerificationRow extends UserInvitation {
   tenant: string;
   role_name?: string | null;
+}
+
+export interface PreviousUserInvitationReservation {
+  invitation: {
+    email: string;
+    email_normalized: string;
+    first_name: string;
+    last_name: string;
+    role_id: string | null;
+    token: string;
+    metadata: string;
+    expires_at: string;
+  };
+  retiredInvitationIds: string[];
+  retiredAt: string;
 }
 
 export interface UserTokenVerificationResult {
@@ -56,27 +72,22 @@ export class UserInvitationService {
    * `validityDays` is the tenant's resolved setting (see
    * `../lib/userInvitationValidity`), and the expiry is computed in the
    * database (`now() + make_interval`) to avoid timezone/DST drift. A resend
-   * reuses the pending invitation's token but resets its expiry to the full
+   * rotates the pending invitation's token and resets its expiry to the full
    * period, so the window the new email states is the window the row holds.
    */
   static async createInvitationWithTransaction(
-    params: { email: string; firstName: string; lastName: string; roleId: string | null },
+    params: { email: string; firstName: string; lastName: string; roleId: string; pendingInvitationId?: string },
     trx: Knex.Transaction,
-    validityDays: number
+    validityDays: number,
+    user: IUser
   ): Promise<{
     success: boolean;
     invitationId?: string;
     token?: string;
-    /** True when this call inserted the row, false when it refreshed a pending one. */
-    created?: boolean;
+    previousReservation?: PreviousUserInvitationReservation;
     error?: string;
   }> {
     try {
-      const user = await getCurrentUser();
-      if (!user) {
-        return { success: false, error: 'Unauthorized' };
-      }
-
       const tenant = await requireTenantId(trx);
 
       const rateLimitResult = await checkPortalInvitationLimit(`internal:${user.user_id}`);
@@ -86,19 +97,24 @@ export class UserInvitationService {
       }
 
       const token = this.generateSecureToken();
-      const normalizedEmail = params.email.toLowerCase();
+      const normalizedEmail = params.email.trim().toLowerCase();
       const expiresAt = trx.raw('now() + make_interval(days => ?)', [validityDays]);
 
       // Reuse an existing active invitation for the same email to allow
-      // resending without erroring. Locked: revocation does not take the seat
-      // lock, and a row revoked while this waits must not be refreshed.
-      const existingInvitation = await tenantDb(trx, tenant).table('user_invitations')
-        .where({ email: normalizedEmail, used_at: null })
+      // resending without erroring. Lock the row because revocation does not take the seat lock.
+      const grant = { granted_by: user.user_id, role_id: params.roleId };
+      const existingInvitation = params.pendingInvitationId ? await tenantDb(trx, tenant).table('user_invitations')
+        .where({ invitation_id: params.pendingInvitationId, email_normalized: normalizedEmail, used_at: null })
         .where('expires_at', '>', trx.fn.now())
-        .forUpdate()
-        .first();
+        // Preserve database precision for the rollback, including fractional timestamps.
+        .select('*', trx.raw('expires_at::text as previous_expiry, metadata::text as previous_metadata, now()::text as retired_at'))
+        .forUpdate().first() : undefined;
 
+      // If revocation won the row lock, issue a new reservation and leave the revoked row intact.
       if (existingInvitation) {
+        if (existingInvitation.metadata?.co_managed_initial_admin || seatAssignmentOfInvitation(existingInvitation.metadata)) {
+          return { success: false, error: 'This invitation must be managed through co-management.' };
+        }
         // Refresh the pending invitation on resend: the email is rendered
         // from the latest params, so persist the same name/role for the
         // account created at acceptance, and restart the full validity window
@@ -106,17 +122,44 @@ export class UserInvitationService {
         await tenantDb(trx, tenant).table('user_invitations')
           .where({ invitation_id: existingInvitation.invitation_id, used_at: null })
           .update({
+            email: normalizedEmail,
+            email_normalized: normalizedEmail,
             first_name: params.firstName,
             last_name: params.lastName,
             role_id: params.roleId,
+            token,
+            metadata: { ...existingInvitation.metadata, role_grant: grant },
             expires_at: expiresAt
           });
+
+        // A legacy address can have several pending rows. Keep the refreshed
+        // reservation and invalidate older ordinary invitations for that identity.
+        const retiredInvitations = await tenantDb(trx, tenant).table('user_invitations')
+          .where({ email_normalized: normalizedEmail, used_at: null })
+          .whereNot('invitation_id', existingInvitation.invitation_id)
+          .where('expires_at', '>', trx.fn.now())
+          .whereRaw("metadata->>'co_managed_seat_assignment_id' IS NULL AND metadata->>'co_managed_initial_admin' IS NULL")
+          .update({ used_at: existingInvitation.retired_at })
+          .returning('invitation_id');
 
         return {
           success: true,
           invitationId: existingInvitation.invitation_id,
-          token: existingInvitation.token,
-          created: false
+          token,
+          previousReservation: {
+            invitation: {
+              email: existingInvitation.email,
+              email_normalized: existingInvitation.email_normalized,
+              first_name: existingInvitation.first_name,
+              last_name: existingInvitation.last_name,
+              role_id: existingInvitation.role_id,
+              token: existingInvitation.token,
+              metadata: existingInvitation.previous_metadata,
+              expires_at: existingInvitation.previous_expiry,
+            },
+            retiredInvitationIds: retiredInvitations.map(row => row.invitation_id),
+            retiredAt: existingInvitation.retired_at,
+          },
         };
       }
 
@@ -138,6 +181,7 @@ export class UserInvitationService {
           expires_at: expiresAt,
           metadata: {
             created_by: user.user_id,
+            role_grant: grant,
             invited_by_name: `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username
           }
         })
@@ -146,8 +190,7 @@ export class UserInvitationService {
       return {
         success: true,
         invitationId: invitation.invitation_id,
-        token: invitation.token,
-        created: true
+        token: invitation.token
       };
     } catch (error) {
       console.error('Error creating team invitation:', error);
