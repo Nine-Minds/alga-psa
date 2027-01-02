@@ -213,7 +213,37 @@ export function createMemoryStore(now: () => Date) {
     async updateDelegationReconciliation(tenant, connectionId, delegationId, patch) {
       const d = delegations.get(delegationId);
       if (!d || d.tenant !== tenant || d.connection_id !== connectionId) throw new Error('delegation not found');
-      const next: AlgapayInvoiceDelegationRow = { ...d, ...patch, updated_at: now() };
+      const previous = d.coordination_state;
+      const { repaymentReplacement, externalRefundReplacement, ...rowPatch } = patch;
+      if (repaymentReplacement && externalRefundReplacement) return d;
+      const validReplacementTarget = Boolean(
+        rowPatch.remote_request_id &&
+        rowPatch.remote_request_id !== d.remote_request_id &&
+        !previous?.repayment_retired_request_ids?.includes(rowPatch.remote_request_id) &&
+        rowPatch.revision !== undefined &&
+        rowPatch.revision > d.revision,
+      );
+      const repaymentRotating = Boolean(
+        repaymentReplacement &&
+        previous?.repayment_hold_adjustment_id === repaymentReplacement.adjustmentId &&
+        d.remote_request_id === repaymentReplacement.previousRequestId &&
+        validReplacementTarget,
+      );
+      const externalRefundRotating = Boolean(
+        externalRefundReplacement &&
+        !previous?.repayment_hold_adjustment_id &&
+        d.remote_request_id === externalRefundReplacement.previousRequestId &&
+        validReplacementTarget,
+      );
+      if ((repaymentReplacement && !repaymentRotating) || (externalRefundReplacement && !externalRefundRotating)) {
+        return d;
+      }
+      const rotating = repaymentRotating || externalRefundRotating;
+      if (!rotating && rowPatch.remote_request_id && previous?.repayment_retired_request_ids?.includes(rowPatch.remote_request_id)) {
+        return d;
+      }
+      if (rowPatch.revision != null && rowPatch.revision < d.revision) return d;
+      const next: AlgapayInvoiceDelegationRow = { ...d, ...rowPatch, updated_at: now() };
       writes.push(JSON.parse(JSON.stringify(patch)));
       delegations.set(delegationId, next);
       return next;

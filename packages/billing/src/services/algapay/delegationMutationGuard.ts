@@ -16,6 +16,7 @@ import {
   listOutstandingInvoicePaymentLinks,
 } from '../accountingSync/invoiceTerminalStatusHandlers';
 import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
+import { hasAlgaPayExternalRefundHold } from './externalRefundHold';
 import { isValidAlgaPayHostedUrl } from './publishPolicy';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import { createKnexAlgaPaySyncTx } from './syncStore';
@@ -1501,6 +1502,28 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
     return {
       delegated: true, allowed: true, delegationId, connectionId, action: 'noop',
       pendingAmountMinor: newBalanceDue, effectiveAmountMinor,
+      reconciliationRequired: Boolean(prevCoord.reconciliation_required),
+    };
+  }
+
+  // Allow finance to apply partial or full credit while an outside-refund hold is
+  // open (provided no active attempt reservation or pending payment blocks it) without
+  // queueing remote mutations during the hold; releasing the hold resumes collection
+  // for the net balance, withdraws a still-live remote request at zero, or queues
+  // nothing when the remote request is already terminal.
+  if (mutationKind === 'credit_apply' && await hasAlgaPayExternalRefundHold(trx, tenant, invoiceId)) {
+    await updateDelegationInTx(trx, tenant, connectionId, delegationId, {
+      hosted_url: null,
+      pending_amount_minor: newBalanceDue,
+    }, now);
+    return {
+      delegated: true,
+      allowed: true,
+      delegationId,
+      connectionId,
+      action: 'noop',
+      pendingAmountMinor: newBalanceDue,
+      effectiveAmountMinor,
       reconciliationRequired: Boolean(prevCoord.reconciliation_required),
     };
   }

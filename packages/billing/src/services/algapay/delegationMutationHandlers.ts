@@ -1,3 +1,4 @@
+import { createAlgaPayExternalRefundResumeHandler } from './externalRefundResume';
 import { createAlgaPayRepaymentReleaseHandler, createAlgaPayRetiredRepaymentWithdrawalHandler } from './repaymentReleaseHandler';
 import { z } from 'zod';
 import {
@@ -1052,5 +1053,6 @@ export function registerAlgaPayDelegationMutationHandlers(
   registry.registerCommandHandler(createAlgaPayPaymentRequestReadStatusHandler(), options);
   registry.registerCommandHandler(createAlgaPayRepaymentReleaseHandler(), options);
   registry.registerCommandHandler(createAlgaPayRetiredRepaymentWithdrawalHandler(), options);
+  registry.registerCommandHandler(createAlgaPayExternalRefundResumeHandler(), options);
   return registry;
 }

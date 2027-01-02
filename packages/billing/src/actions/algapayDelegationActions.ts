@@ -27,8 +27,12 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { computeBalanceDue } from '../lib/balanceDue';
 import { hasAlgaPayExternalRefundHold } from '../services/algapay/externalRefundHold';
+import {
+  queueExternalRefundResumeInTx,
+  readExternalRefundResumeEligibility,
+} from '../services/algapay/externalRefundResume';
 import { ALGAPAY_FEATURE_FLAG, isAlgaPayConfigured } from '../services/algapay/connectionConfig';
-import { ALGAPAY_DEFAULT_AUTHORITY_HOURS } from '../services/algapay/publishPolicy';
+import { ALGAPAY_DEFAULT_AUTHORITY_HOURS, isAlgaPayCollectibleInvoice } from '../services/algapay/publishPolicy';
 import {
   ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND,
   ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS,
@@ -942,7 +946,21 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
           invoice_number: string | null;
           total_amount: number | string | null;
           credit_applied: number | string | null;
-        }>('invoice_id', 'client_id', 'invoice_number', 'total_amount', 'credit_applied');
+          status: string | null;
+          finalized_at: Date | string | null;
+          invoice_type: string | null;
+          payment_method: string | null;
+        }>(
+          'invoice_id',
+          'client_id',
+          'invoice_number',
+          'total_amount',
+          'credit_applied',
+          'status',
+          'finalized_at',
+          'invoice_type',
+          'payment_method',
+        );
       if (!invoice) {
         errorResult = actionError('Invoice not found.', `${KEY_PREFIX}.notFound`);
         return;
@@ -1064,7 +1082,16 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
         {};
       let followUpAction: string = 'none';
 
-      if (normalizedState === 'withdrawn' && localBalanceDue > 0) {
+      const resumeEligibility = await readExternalRefundResumeEligibility(trx, tenant, delegation);
+      const shouldResumeExternalRefund =
+        resumeEligibility.needsResume &&
+        !resumeEligibility.staffWithdrawn &&
+        !prevCoord.repayment_hold_adjustment_id &&
+        !hasActiveReservation &&
+        localBalanceDue > 0 &&
+        isAlgaPayCollectibleInvoice(invoice);
+
+      if (normalizedState === 'withdrawn' && localBalanceDue > 0 && !resumeEligibility.ownClosing) {
         errorResult = actionError(
           'Verify the withdrawal and payment history in AlgaPay. Collect the remaining balance offline, record the payment on this invoice, then mark the discrepancy reconciled.',
           `${KEY_PREFIX}.withdrawnBalanceRequiresOfflinePayment`,
@@ -1072,7 +1099,12 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
         return;
       }
 
-      if (isTerminal) {
+      if (shouldResumeExternalRefund) {
+        nextPendingAction = 'amend_pending';
+        nextPendingAmount = localBalanceDue;
+        nextBlockedReason = null;
+        followUpAction = 'enqueued_external_refund_resume';
+      } else if (isTerminal) {
         nextPendingAction = null;
         nextPendingAmount = null;
       } else if (hasActiveReservation) {
@@ -1232,6 +1264,20 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
           coordination_state: nextCoord,
         },
       );
+
+      if (shouldResumeExternalRefund) {
+        const resume = await queueExternalRefundResumeInTx(
+          trx,
+          tenant,
+          invoiceId,
+          user.user_id,
+          now,
+          { fromAcknowledgement: true },
+        );
+        if (resume.queued && resume.connectionId) {
+          connectionIdToDispatch = resume.connectionId;
+        }
+      }
 
       await auditLog(trx, {
         tenant,
