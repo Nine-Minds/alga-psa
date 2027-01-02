@@ -3078,6 +3078,7 @@
       "priorityTypeMismatchCustom": "Die Priorität ‘{{priority}}’ ist eine benutzerdefinierte Priorität, aber das Board ‘{{board}}’ verwendet ITIL-Prioritäten. Speichern wird abgelehnt, bis Sie die Priorität oder das Board ändern."
     },
     "errors": {
+      "tagLimit": "Wählen Sie höchstens {{max}} unterschiedliche Tags für diese Vorlage aus.",
       "notFound": "Ticket-Vorlage nicht gefunden",
       "duplicateName": "Eine Vorlage mit dem Namen {{name}} existiert bereits",
       "invalidReferences": "{{problems}}",

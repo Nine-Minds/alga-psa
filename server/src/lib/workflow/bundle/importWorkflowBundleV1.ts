@@ -5,6 +5,8 @@ import type { WorkflowBundleV1 } from '@alga-psa/workflows/bundle';
 import {
   WorkflowDefinitionModelV2,
   WorkflowDefinitionVersionModelV2,
+  WORKFLOW_VERSION_TAG_REFERRER,
+  writeWorkflowTagReferences,
   buildAutoPauseStatePatch,
 } from '@alga-psa/workflows/persistence';
 import { validateWorkflowBundleHeaderV1 } from './validateWorkflowBundleHeaderV1';
@@ -137,11 +139,9 @@ export const importWorkflowBundleV1 = async (
 
       summary.createdWorkflows.push({ key: wf.key, workflowId });
 
-      if (existing) {
-        await db.table('workflow_definition_versions')
-          .where({ workflow_id: workflowId })
-          .del();
-      }
+      const displacedVersions = existing
+        ? await db.table('workflow_definition_versions').where({ workflow_id: workflowId }).del().returning('version_id')
+        : [];
 
       const versionsCreated: number[] = [];
       for (const v of publishedVersions) {
@@ -155,6 +155,9 @@ export const importWorkflowBundleV1 = async (
           published_at: new Date().toISOString()
         });
         versionsCreated.push(v.version);
+      }
+      for (const { version_id } of displacedVersions) {
+        await writeWorkflowTagReferences(trx, tenantId, WORKFLOW_VERSION_TAG_REFERRER, version_id, null);
       }
       if (versionsCreated.length) {
         summary.createdPublishedVersions.push({ key: wf.key, workflowId, versions: versionsCreated });

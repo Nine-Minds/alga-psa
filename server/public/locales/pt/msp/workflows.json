@@ -1728,6 +1728,8 @@
     "schedulePayloadInvalid": "A carga útil do agendamento falhou na validação em relação ao esquema de carga útil do fluxo de trabalho.",
     "processEventFailed": "Falha ao processar o evento de fluxo de trabalho.",
     "workflowEngineUnavailable": "Não foi possível acessar o mecanismo de fluxo de trabalho. Tente novamente em alguns minutos. Se o problema persistir, peça a um administrador que verifique o serviço de fluxo de trabalho.",
+    "tagInvalidName": "O nome de uma etiqueta não é válido. Use no máximo 50 caracteres: letras sem acentos, números, espaços e pontuação comum.",
+    "tagDefinitionDeleted": "Uma etiqueta selecionada não existe mais. Remova cada etiqueta marcada como “Etiqueta indisponível”, adicione uma etiqueta atual e tente novamente.",
     "invalidFields": "Alguns valores não são válidos: {{details}}",
     "sessionExpired": "Sua sessão foi encerrada. Entre novamente e tente de novo.",
     "fieldValue": "Um valor",
@@ -2717,6 +2719,9 @@
     "moreWarnings": "+{{count}} mais avisos"
   },
   "inputMappingEditor": {
+    "tagLoadFailed": "Não foi possível carregar as etiquetas.",
+    "unavailableTag": "Etiqueta indisponível",
+    "tagTargetMismatch": "Remova e adicione novamente as etiquetas afetadas para selecionar as definições para os tipos de destino atuais.",
     "empty": "Esta ação não possui campos de entrada.",
     "browseSources": "Navegue pelas fontes",
     "objectFields": "Campos de objeto",
