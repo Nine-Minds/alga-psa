@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canChangeClientLogo,
   isClientLocationFieldHidden,
   isClientLocationResourceHidden,
+  isClientLogoHidden,
+  isClientLogoWriteRestricted,
   isClientQuickViewFieldHidden,
 } from './clientFieldRedaction';
 import { isFieldHiddenByRedaction } from './redaction';
@@ -32,5 +35,50 @@ describe('client quick-view field redaction', () => {
     expect(isFieldHiddenByRedaction(['fields.properties.website'], ['url', 'properties.website'])).toBe(true);
     expect(isFieldHiddenByRedaction(['properties'], ['properties.website'])).toBe(true);
     expect(isFieldHiddenByRedaction(['properties.website.extra'], ['properties.website'])).toBe(true);
+  });
+
+  it('matches square, wide, prefixed, wildcard, and whole-resource logo keys for read and update', () => {
+    const logoKeys = [
+      'logoUrl',
+      'logo',
+      'client_logo_url',
+      'logoWideUrl',
+      'logo_wide_url',
+      'properties.logo',
+    ];
+    const prefixes = ['', 'fields.', 'client.', 'clients.', 'values.', 'fields.clients.', 'fields.client.', 'fields.values.'];
+
+    for (const key of logoKeys) {
+      for (const prefix of prefixes) {
+        const entry = `${prefix}${key}`;
+        expect(isClientLogoHidden([entry]), `read hidden: ${entry}`).toBe(true);
+        expect(isClientLogoWriteRestricted([entry]), `write restricted: ${entry}`).toBe(true);
+        expect(canChangeClientLogo([entry], []), `read denies logo change: ${entry}`).toBe(false);
+        expect(canChangeClientLogo([], [entry]), `update denies logo change: ${entry}`).toBe(false);
+      }
+    }
+
+    for (const broadRule of ['*', 'fields', 'client', 'clients', 'fields.client', 'fields.clients', 'values.client', 'clients.*', 'properties', 'properties.*']) {
+      expect(isClientLogoHidden([broadRule]), `read broad rule: ${broadRule}`).toBe(true);
+      expect(isClientLogoWriteRestricted([broadRule]), `write broad rule: ${broadRule}`).toBe(true);
+      expect(canChangeClientLogo([broadRule], []), `read broad denies: ${broadRule}`).toBe(false);
+      expect(canChangeClientLogo([], [broadRule]), `update broad denies: ${broadRule}`).toBe(false);
+    }
+
+    for (const unrelated of ['tax_id_number', 'properties.website', 'location_address', 'billing_email']) {
+      expect(isClientLogoHidden([unrelated]), `read unrelated: ${unrelated}`).toBe(false);
+      expect(isClientLogoWriteRestricted([unrelated]), `write unrelated: ${unrelated}`).toBe(false);
+      expect(canChangeClientLogo([unrelated], [unrelated]), `unrelated allows: ${unrelated}`).toBe(true);
+    }
+    expect(canChangeClientLogo([], [])).toBe(true);
+  });
+
+  it('hides the logo when client name is read-hidden but keeps logo editing when only client name is write-restricted', () => {
+    for (const nameKey of ['client_name', 'clientName', 'name', 'clients.client_name', 'client.name', 'fields.client_name', 'values.clientName']) {
+      expect(isClientLogoHidden([nameKey]), `read name alias hides logo: ${nameKey}`).toBe(true);
+      expect(isClientLogoWriteRestricted([nameKey]), `update name alias allows logo: ${nameKey}`).toBe(false);
+      expect(canChangeClientLogo([nameKey], []), `read name denies logo change: ${nameKey}`).toBe(false);
+      expect(canChangeClientLogo([], [nameKey]), `update name allows logo change: ${nameKey}`).toBe(true);
+    }
   });
 });

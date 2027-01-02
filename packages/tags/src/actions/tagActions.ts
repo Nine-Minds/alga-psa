@@ -124,6 +124,7 @@ function tagActionErrorFrom(error: unknown): TagActionError | null {
 
 type CreateTagOptions = {
   suppressEntityUpdateEvent?: boolean;
+  definitionId?: string;
 };
 
 type TagMappingDefinitionRow = {
@@ -379,11 +380,9 @@ export const createTag = withAuth(async (
   options: CreateTagOptions = {}
 ): Promise<ITag | TagActionError> => {
   const validation = validateTagText(tag.tag_text);
-  if (isTagTextValidationFailure(validation)) {
+  if (!options.definitionId && isTagTextValidationFailure(validation)) {
     return actionError(validation.message, validation.i18nKey);
   }
-  const tagText = validation.text;
-
   const userId = currentUser.user_id;
 
   const { knex: db } = await createTenantKnex();
@@ -399,8 +398,13 @@ export const createTag = withAuth(async (
       // A caller a resolver governs (a seat technician) writes only records in its scope.
       await assertTagTargetWritable(trx, tenant, currentUser, tag.tagged_type, tag.tagged_id);
 
-      const existingTags = await TagDefinition.getAllByType(trx, tenant, tag.tagged_type);
-      const existingTag = existingTags.find((t: ITagDefinition) => t.tag_text === tagText);
+      const selected = options.definitionId
+        ? await tenantDb(trx, tenant).table<ITagDefinition>('tag_definitions')
+          .where({ tag_id: options.definitionId, tagged_type: tag.tagged_type }).forUpdate().first()
+        : undefined;
+      if (options.definitionId && !selected) return actionError('Invalid tag definition ID');
+      const tagText = selected?.tag_text ?? (validation.valid ? validation.text : tag.tag_text);
+      const existingTag = selected ?? await TagDefinition.findByTextAndType(trx, tenant, tagText, tag.tagged_type);
       // ...and applies only a tag it can see (the list it is offered is narrowed by the same read scope). Every
       // definition sharing the text must be visible: one it cannot see could be the one reused, or collide with a create.
       if (existingTag && !await isTagTextUsable(trx, tenant, currentUser, tagText, tag.tagged_type)) {
@@ -433,17 +437,14 @@ export const createTag = withAuth(async (
       }
 
       // Get or create tag definition
-      const { definition, created: createdDefinition } = await TagDefinition.getOrCreateWithStatus(
-        trx,
-        tenant,
-        tagText,
-        tagWithTenant.tagged_type,
-        {
+      const { definition, created: createdDefinition } = selected
+        ? { definition: selected, created: false }
+        : await TagDefinition.getOrCreateWithStatus(trx, tenant, tagText, tagWithTenant.tagged_type, {
           board_id: tagWithTenant.board_id,
+          created_by: userId,
           background_color: tagWithTenant.background_color,
-          text_color: tagWithTenant.text_color
-        }
-      );
+          text_color: tagWithTenant.text_color,
+        });
 
       const previousTags = await getTagTextSnapshot(
         trx,
@@ -942,7 +943,7 @@ export async function createTagsForEntity(
         tagged_type: entityType,
         background_color: tag.background_color,
         text_color: tag.text_color,
-      }, { suppressEntityUpdateEvent: true });
+      }, { suppressEntityUpdateEvent: true, definitionId: tag.definition_id });
       if (isTagActionError(newTag)) {
         console.error(`Failed to create tag "${tag.tag_text}" for ${entityType}:`, newTag);
         continue;
@@ -1076,7 +1077,7 @@ export const bulkApplyTagsToEntities = withAuth(async (
       tenant,
       text,
       taggedType,
-      { background_color: colors.backgroundColor, text_color: colors.textColor },
+      { background_color: colors.backgroundColor, text_color: colors.textColor, created_by: currentUser.user_id },
     );
     definitionByLowerText.set(lower, definition);
     if (created) createdDefinitions.push(definition);

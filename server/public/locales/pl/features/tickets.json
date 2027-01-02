@@ -3228,6 +3228,7 @@
       "priorityTypeMismatchCustom": "Priorytet ‘{{priority}}’ jest priorytetem niestandardowym, ale tablica ‘{{board}}’ używa priorytetów ITIL. Zapis zostanie odrzucony, dopóki nie zmienisz priorytetu lub tablicy."
     },
     "errors": {
+      "tagLimit": "Wybierz maksymalnie {{max}} różnych tagów dla tego szablonu.",
       "notFound": "Nie znaleziono szablonu zgłoszenia",
       "duplicateName": "Szablon o nazwie {{name}} już istnieje",
       "invalidReferences": "{{problems}}",

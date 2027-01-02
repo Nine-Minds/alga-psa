@@ -1,3 +1,4 @@
+import { resolveWorkflowTags, workflowTagSchema } from '../workflowTagValues';
 import { mainStreamCommentSql } from '../../../../lib/commentAudience';
 import { z } from 'zod';
 import type { Knex } from 'knex';
@@ -572,7 +573,7 @@ export function registerTicketActions(): void {
         'ticket-subcategory',
         ['board_id', 'category_id']
       ),
-      tags: z.array(z.string()).optional().describe('Optional tags (applied to ticket tags and mirrored into ticket attributes)'),
+      tags: z.array(workflowTagSchema).optional().describe('Optional tags (applied to ticket tags and mirrored into ticket attributes)'),
       custom_fields: z.record(z.string(), z.unknown()).optional().describe('Optional custom fields (stored in ticket attributes)'),
       attributes: z.record(z.string(), z.unknown()).optional().describe('Additional attributes (merged into ticket.attributes)'),
       initial_comment: z.object({
@@ -624,8 +625,10 @@ export function registerTicketActions(): void {
       const mergedAttributes: Record<string, any> = {
         ...(input.attributes ?? {})
       };
-      const normalizedTags = normalizeTicketTags(input.tags);
-      if (normalizedTags.length) mergedAttributes.tags = normalizedTags;
+      const selection = await resolveWorkflowTags(tx.trx, tx.tenantId, 'ticket', input.tags ?? [], true);
+      const normalizedTags = normalizeTicketTags(selection.texts);
+      const tagLabels = [...new Set([...normalizedTags, ...selection.definitions.map((tag) => tag.tag_text)])];
+      if (tagLabels.length) mergedAttributes.tags = tagLabels;
       if (input.custom_fields) mergedAttributes.custom_fields = input.custom_fields;
 
       if (input.status_id) {
@@ -693,6 +696,7 @@ export function registerTicketActions(): void {
             .filter((user) => user.role === 'support')
             .map((user) => user.userId),
           tags: normalizedTags,
+          tagDefinitionIds: selection.definitions.map((tag) => tag.tag_id),
           // Absent `notify` keeps today's behaviour: no customer email. Internal
           // notifications are on unless the author turns them off.
           notificationSuppression: {
@@ -926,7 +930,7 @@ export function registerTicketActions(): void {
           ['ticket_id']
         ),
         due_date: isoDateTimeSchema.nullable().optional().describe('Due date'),
-        tags: z.array(z.string()).optional().describe('Replaces the ticket\'s real tags (tag_definitions/tag_mappings). Tags not listed are removed; [] clears all tags.'),
+        tags: z.array(workflowTagSchema).optional().describe('Replaces the ticket\'s real tags (tag_definitions/tag_mappings). Tags not listed are removed; [] clears all tags.'),
         custom_fields: z.record(z.string(), z.unknown()).optional().describe('Custom fields (stored in ticket attributes)'),
         attributes: z.record(z.string(), z.unknown()).optional().describe('Attributes merge')
       }).describe('Patch object').refine((patch) => Object.keys(patch).length > 0, {
@@ -1084,10 +1088,12 @@ export function registerTicketActions(): void {
         );
 
         if (input.patch.tags !== undefined) {
+          const selection = await resolveWorkflowTags(tx.trx, tx.tenantId, 'ticket', input.patch.tags, true);
           await replaceTagsOnEntity(tx.trx, tx.tenantId, {
             entityType: 'ticket',
             entityId: input.ticket_id,
-            tags: input.patch.tags,
+            tags: selection.texts,
+            tagDefinitionIds: selection.definitions.map((tag) => tag.tag_id),
             actorUserId: tx.actorUserId,
           });
         }

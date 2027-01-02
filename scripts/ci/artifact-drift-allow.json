@@ -1798,5 +1798,25 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}~1sync/post/responses/200/content/application~1json/schema/$ref",
     "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketTemplateCreateBody/properties/tags/maxItems",
+    "reason": "Ticket template requests count up to 50 distinct definitions across both tag fields. Removing the raw array cap accepts repeated names and preserves name-only requests within the original limit."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketTemplateUpdateBody/properties/tags/maxItems",
+    "reason": "Ticket template requests count up to 50 distinct definitions across both tag fields. Removing the raw array cap accepts repeated names and preserves name-only requests within the original limit."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketTemplateCreateBody/properties/tags/maxItems",
+    "reason": "Ticket template requests count up to 50 distinct definitions across both tag fields. Removing the raw array cap accepts repeated names and preserves name-only requests within the original limit."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketTemplateUpdateBody/properties/tags/maxItems",
+    "reason": "Ticket template requests count up to 50 distinct definitions across both tag fields. Removing the raw array cap accepts repeated names and preserves name-only requests within the original limit."
   }
 ]

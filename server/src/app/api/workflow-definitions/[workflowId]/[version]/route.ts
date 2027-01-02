@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { handleWorkflowV2ApiError, runWorkflowV2RouteWithAuth } from 'server/src/lib/api/workflowRuntimeV2Api';
+import { handleWorkflowV2ApiError, runWorkflowV2RouteWithAuth, workflowV2ActionResponse } from 'server/src/lib/api/workflowRuntimeV2Api';
 import {
   getWorkflowDefinitionVersionAction,
   updateWorkflowDefinitionDraftAction
@@ -27,7 +27,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ work
       definition: body?.definition ?? body,
       expectedDraftVersion: body?.expectedDraftVersion
     }));
-    return NextResponse.json(updated);
+    return workflowV2ActionResponse(updated);
   } catch (error) {
     return handleWorkflowV2ApiError(error);
   }

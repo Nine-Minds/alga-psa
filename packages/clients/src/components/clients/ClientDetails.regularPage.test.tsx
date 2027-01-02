@@ -27,7 +27,7 @@ const actions = vi.hoisted(() => ({
   getSlaPolicies: vi.fn(async () => []),
 }));
 vi.mock('@alga-psa/clients/actions', () => ({
-  updateClient: actions.updateClient, uploadClientLogo: vi.fn(), deleteClientLogo: vi.fn(), recropClientLogo: vi.fn(),
+  updateClient: actions.updateClient, uploadClientLogo: vi.fn(), deleteClientLogo: vi.fn(), recropClientLogo: vi.fn(), getClientLogoChangeAccess: vi.fn(async () => true),
   addClientInboundEmailDomain: vi.fn(), removeClientInboundEmailDomain: vi.fn(),
   setClientInboundEmailDomainAutoCreateContacts: vi.fn(), addClientNameAlias: vi.fn(), removeClientNameAlias: vi.fn(),
   listClientInboundEmailDomains: vi.fn(async () => []),

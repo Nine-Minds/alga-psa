@@ -1529,7 +1529,13 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     ).body;
     const paymentRequest = this.createPaymentRequest(
       auth,
-      ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
+      {
+        ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
+        collection: {
+          ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest.collection,
+          authority_until: new Date(this.now().getTime() + ALGAPAY_DEFAULT_AUTHORITY_MS).toISOString(),
+        },
+      },
       'seed_fixture_pr_001',
     ).body;
 

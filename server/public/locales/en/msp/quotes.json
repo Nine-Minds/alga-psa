@@ -223,6 +223,21 @@
         "description": "Record that the client accepted this quote outside the client portal (for example by phone or email). The quote moves to Accepted and can be converted like any accepted quote. Your name and the time are recorded.",
         "note": "Note (optional)",
         "notePlaceholder": "For example: Accepted by email on the 3rd"
+      },
+      "unsaved": {
+        "title": "Save changes first?",
+        "submitDescription": "This quote has unsaved changes. Save them before submitting it for approval.",
+        "sendDescription": "This quote has unsaved changes. Save them before sending it to the client.",
+        "newTotal": "New total: {{amount}}",
+        "savedTotal": "Saved total: {{amount}}",
+        "calculationFailed": "The new total could not be calculated. You will see it after saving, before anything is submitted or sent.",
+        "afterSaving": "Changes saved. The total is now {{amount}}.",
+        "goBack": "Go back",
+        "saveAndSubmit": "Save and submit",
+        "saveAndContinue": "Save and continue",
+        "submitForApproval": "Submit for approval",
+        "continueToSend": "Continue to send",
+        "close": "Close"
       }
     },
     "errorActions": {

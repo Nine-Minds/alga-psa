@@ -760,7 +760,7 @@ describe('QuickAddTicket template mode', () => {
       expect((screen.getByTestId('select-ticket-quick-add-priority') as HTMLSelectElement).value).toBe('priority-1')
     );
     expect(JSON.parse(screen.getByTestId('tag-picker').textContent || '[]')).toEqual([
-      { tag_id: 'tag-1', tag_text: 'onboarding', background_color: '#111111', text_color: '#ffffff', isNew: false },
+      { tag_id: 'tag-1', definition_id: 'tag-1', tag_text: 'onboarding', background_color: '#111111', text_color: '#ffffff', isNew: false },
     ]);
 
     // R1: applied by setting state, not through handleBoardChange / handleClientChange.
