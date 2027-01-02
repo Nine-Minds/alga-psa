@@ -8,6 +8,7 @@
  */
 
 import { z } from 'zod';
+import { templateTagIdsSchema, templateTagNamesSchema } from '@alga-psa/tickets/lib/ticketTemplateSchema';
 import { uuidSchema, booleanTransform } from './common';
 
 const checklistItemSchema = z.object({
@@ -46,7 +47,8 @@ export const createTicketTemplateSchema = z.object({
   priority_id: uuidSchema.nullable().optional(),
   itil_impact: z.number().int().min(1).max(5).nullable().optional(),
   itil_urgency: z.number().int().min(1).max(5).nullable().optional(),
-  tags: z.array(z.string().trim().min(1).max(100)).max(50).optional(),
+  tag_definition_ids: templateTagIdsSchema.optional(),
+  tags: templateTagNamesSchema.optional(),
   custom_fields: z.record(z.string(), z.unknown()).optional(),
   /** Whether the template is offered in the new-ticket picker. Defaults to true on create. */
   offer_for_manual_use: z.boolean().optional(),
