@@ -25,7 +25,6 @@ import { loadHolderEquipment } from '@alga-psa/shared/models/holderEquipmentMode
 import type {
   CheckoutAcceptanceState,
   EquipmentHolderKind,
-  HolderEquipmentResult,
 } from '@alga-psa/types';
 
 export type PortalEquipmentItemKind = 'asset' | 'license_seat' | 'accessory';
@@ -186,7 +185,7 @@ function portalAssetFilter(
   };
 }
 
-function toPortalItems(result: HolderEquipmentResult, visibility: ContactVisibilityContext) {
+function toPortalItems(result: Awaited<ReturnType<typeof loadHolderEquipment>>, visibility: ContactVisibilityContext) {
   const assets: PortalEquipmentItem[] = result.assets.map((asset) => ({
     checkout_id: asset.checkout_id,
     item_kind: 'asset',

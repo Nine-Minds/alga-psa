@@ -17,7 +17,7 @@ vi.mock('../services/enterprisePaymentsBridge', () => ({
   isEnterpriseBuild: () => true,
   loadEnterprisePaymentsModule: async () => ({ PaymentService: { create: state.createService } }),
 }));
-vi.mock('../services/invoiceCollectionOwner', () => ({ resolveInvoiceCollectionOwner: async () => ({ owner: 'stripe' }) }));
+vi.mock('../services/invoiceCollectionOwner', () => ({ resolveInvoiceCollectionOwner: async () => ({ owner: 'direct' }) }));
 vi.mock('../services/algapay/hostedLinkResolver', () => ({
   isAlgaPayFlagEnabled: vi.fn(),
   lookupAlgaPayInvoiceHostedLink: vi.fn(),

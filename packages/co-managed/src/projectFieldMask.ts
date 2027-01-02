@@ -40,6 +40,7 @@ export function coManagedProjectFamilyMask(redactedFields: readonly string[], ki
       || (isTask && hidden(coManagedFieldAliases(CO_MANAGED_PROJECT_COLUMNS.project_id)))
       || Boolean(indexPlumbing && hidden([...indexPlumbing, `${source}.updated_at`, `${source}.created_at`])),
     title: hidden(['title', ...coManagedFieldAliases(title)]),
+    // Project results show their number below the title. Phase and task results show the project name.
     subtitle: kind === 'project'
       ? hidden(['subtitle', ...coManagedFieldAliases(CO_MANAGED_PROJECT_COLUMNS.project_number)])
       : hidden(['subtitle', ...CO_MANAGED_PROJECT_NAME_ALIASES]),

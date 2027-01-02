@@ -22,7 +22,11 @@ import {
   type ProjectReadDecision,
 } from '@alga-psa/authorization/projectReadAuthorization';
 import ProjectModel from '../models/project';
-import { projectAuthorizedRecord } from './projectReadProjection';
+import { projectReadProjection } from './projectListProjection';
+
+// Keep the project package's existing name while delegating client decisions
+// to main's shared client authorization API.
+export { createClientAccessDecider as createClientReadDecider } from '@alga-psa/authorization/clientReadAuthorization';
 
 export {
   authorizeProjectRecordAccess,
@@ -102,7 +106,7 @@ export async function readProjectRecord(
   if (!record) throw new Error('Project not found');
   const authorize = await createProjectReadAuthorizer(conn, tenant, user);
   const decision = await authorize(record);
-  const project = projectAuthorizedRecord(record, decision);
+  const project = decision.allowed ? projectReadProjection(record, decision.redactedFields) : null;
   if (!project) throw new Error('Permission denied: Cannot read project');
   return { project, decision };
 }
@@ -135,8 +139,9 @@ export async function assertProjectMutationAllowed(
   user: IUserWithRoles,
   projectId: string,
   action: 'update' | 'delete',
+  lockForUpdate = false,
 ): Promise<IProject> {
-  const project = await ProjectModel.getById(conn, tenant, projectId);
+  const project = await ProjectModel.getById(conn, tenant, projectId, lockForUpdate);
   if (!project) {
     throw new Error('Project not found');
   }

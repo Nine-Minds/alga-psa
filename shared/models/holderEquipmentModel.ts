@@ -314,6 +314,8 @@ type AssetCheckoutJoinRow = {
   client_name: string | null;
 };
 
+type LoadedHolderAsset = HolderHeldAsset & { checked_out_at: string; acceptance_state: CheckoutAcceptanceState };
+
 /**
  * Loads all open equipment currently held by a contact, MSP user, or client location
  * directly from the `checkouts` ledger (F060 / F061):
@@ -331,7 +333,7 @@ export async function loadHolderEquipment(
   holderKind: EquipmentHolderKind,
   holderId: string,
   options?: LoadHolderEquipmentOptions,
-): Promise<HolderEquipmentResult> {
+): Promise<Omit<HolderEquipmentResult, 'assets'> & { assets: LoadedHolderAsset[] }> {
   if (!isLoadableHolderKind(holderKind)) {
     throw new AssetCheckoutError('invalid_holder_kind', `Unsupported equipment holder kind "${String(holderKind)}"`);
   }
@@ -392,7 +394,7 @@ export async function loadHolderEquipment(
 
   const visitedAssetIds = new Set<string>();
   const assetDisplayMap = new Map<string, { name: string; tag: string | null }>();
-  const heldAssets: HolderHeldAsset[] = [];
+  const heldAssets: LoadedHolderAsset[] = [];
 
   const appendAuthorizedAssetRows = async (
     rows: AssetCheckoutJoinRow[],

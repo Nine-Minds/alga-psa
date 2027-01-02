@@ -4,14 +4,12 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IClient, IContact } from '@alga-psa/types';
 
-const { getContactsByClientMock, toastErrorMock, checkPermissionsMock } = vi.hoisted(() => ({
+const { getContactsByClientMock, toastErrorMock, loadClientMock, updateClientMock, loadContactOptionsMock } = vi.hoisted(() => ({
   getContactsByClientMock: vi.fn(),
   toastErrorMock: vi.fn(),
-  checkPermissionsMock: vi.fn(),
-}));
-
-vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
-  checkCurrentUserPermissions: checkPermissionsMock,
+  loadClientMock: vi.fn(),
+  updateClientMock: vi.fn(),
+  loadContactOptionsMock: vi.fn(),
 }));
 
 vi.mock('@alga-psa/clients/actions/queryActions', () => ({
@@ -59,6 +57,9 @@ vi.mock('../../context/ClientCrossFeatureContext', () => ({
     renderQuickAddTicket: () => null,
     renderSurveySummaryCard: () => null,
     getSlaPolicies: vi.fn().mockResolvedValue([]),
+    loadClientQuickView: loadClientMock,
+    loadClientQuickViewContacts: loadContactOptionsMock,
+    updateClientQuickView: updateClientMock,
   }),
 }));
 vi.mock('./useEntraSyncPermission', () => ({
@@ -128,8 +129,9 @@ describe('ClientQuickView default contact options', () => {
   beforeEach(() => {
     getContactsByClientMock.mockReset();
     toastErrorMock.mockReset();
-    checkPermissionsMock.mockReset();
-    checkPermissionsMock.mockResolvedValue([{ resource: 'contact', action: 'read', granted: true }]);
+    loadClientMock.mockReset().mockImplementation(async () => client);
+    updateClientMock.mockReset().mockImplementation(async () => client);
+    loadContactOptionsMock.mockReset().mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -137,7 +139,7 @@ describe('ClientQuickView default contact options', () => {
   });
 
   it('loads the client active contacts so the saved default contact can be shown', async () => {
-    getContactsByClientMock.mockResolvedValue([
+    loadContactOptionsMock.mockResolvedValue([
       { contact_name_id: 'contact-1', full_name: 'Dana Default', is_inactive: false },
       { contact_name_id: 'contact-2', full_name: 'Sam Second', is_inactive: false },
     ]);
@@ -146,11 +148,11 @@ describe('ClientQuickView default contact options', () => {
 
     await waitFor(() => expect(screen.getByText('Dana Default')).toBeTruthy());
     expect(screen.getByText('Sam Second')).toBeTruthy();
-    expect(getContactsByClientMock).toHaveBeenCalledWith('client-1', 'active');
+    expect(loadContactOptionsMock).toHaveBeenCalledWith('client-1', undefined);
   });
 
   it('surfaces a toast when the contacts cannot be loaded', async () => {
-    getContactsByClientMock.mockRejectedValue(new Error('boom'));
+    loadContactOptionsMock.mockRejectedValue(new Error('boom'));
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     render(<ClientQuickView client={client} />);
@@ -160,13 +162,11 @@ describe('ClientQuickView default contact options', () => {
     consoleError.mockRestore();
   });
 
-  it('skips the contacts load without a toast when the viewer cannot read contacts', async () => {
-    checkPermissionsMock.mockResolvedValue([{ resource: 'contact', action: 'read', granted: false }]);
-
+  it('shows no options when the secure roster returns no accessible contacts', async () => {
     render(<ClientQuickView client={client} />);
 
-    await waitFor(() => expect(checkPermissionsMock).toHaveBeenCalled());
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitFor(() => expect(loadContactOptionsMock).toHaveBeenCalledWith('client-1', undefined));
+    expect(screen.getByTestId('default-contact-options').children).toHaveLength(0);
     expect(getContactsByClientMock).not.toHaveBeenCalled();
     expect(toastErrorMock).not.toHaveBeenCalled();
   });

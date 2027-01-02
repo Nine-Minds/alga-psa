@@ -17,7 +17,8 @@ import {
   loadSimulationCalculationInput,
 } from "./loadSimulationCalculationInput";
 import { inertPricingScheduleNotes } from "./inertPricingScheduleNotes";
-import { asSimulationRefusal } from "./simulationRefusal";
+import { ContractConfigurationError } from "@alga-psa/billing/lib/billing/chargeResolution";
+import { asSimulationRefusal, simulationRefusal } from "./simulationRefusal";
 
 /**
  * Prices a scenario. When the simulator refuses (a coded refusal raised while
@@ -33,7 +34,9 @@ export async function simulateContractScenario(
   try {
     return await priceContractScenario(knex, tenant, scenario);
   } catch (error) {
-    const refusal = asSimulationRefusal(error);
+    const refusal = error instanceof ContractConfigurationError
+      ? simulationRefusal("CONTRACT_SIMULATION_HOURLY_PRICING_BLOCKED", error.message, { detail: error.message })
+      : asSimulationRefusal(error);
     if (!refusal) throw error;
     return blockedSimulationResult(scenario, [
       simulationRefusalToDiagnostic(refusal),
