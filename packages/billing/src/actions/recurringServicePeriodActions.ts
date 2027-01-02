@@ -153,6 +153,8 @@ export interface RecurringServicePeriodManagementView {
   status: 'ready' | 'repair_required';
   /** Whether the caller has `billing.recurring_service_periods:manage_future` (present on ready views). */
   canManageFuture?: boolean;
+  /** Whether the caller has `billing.recurring_service_periods:correct_history` (present on ready views). */
+  canCorrectHistory?: boolean;
   /** Tenant's current local calendar date (`YYYY-MM-DD`, present on ready views) for ended-period checks. */
   tenantToday?: ISO8601String;
   summary: RecurringServicePeriodManagementSummary;
@@ -867,6 +869,12 @@ export const getRecurringServicePeriodManagementView = withAuth(async (
       'manage_future',
       trx,
     );
+    const canCorrectHistory = await hasPermission(
+      user as any,
+      RECURRING_SERVICE_PERIOD_PERMISSION_RESOURCE,
+      'correct_history',
+      trx,
+    );
     const tenantToday = await getTenantLocalToday(trx, tenant);
 
     return {
@@ -883,6 +891,7 @@ export const getRecurringServicePeriodManagementView = withAuth(async (
       contractLineName: context.contract_line_name,
       status: 'ready',
       canManageFuture,
+      canCorrectHistory,
       tenantToday,
       summary: buildManagementSummary(rows),
       rows,

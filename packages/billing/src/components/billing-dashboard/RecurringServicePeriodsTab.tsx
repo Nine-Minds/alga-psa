@@ -28,6 +28,10 @@ import {
 } from './SkipServicePeriodDialog';
 import { ListPage } from '@alga-psa/ui/components/ListToolbar';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import {
+  ENDED_CONTRACT_PERIOD_HELD,
+  ENDED_CONTRACT_PERIOD_LEFT_UNBILLED,
+} from '@alga-psa/shared/billingClients/endedContractHoldReasons';
 
 type ManagementViewResult = RecurringServicePeriodManagementView | ActionPermissionErrorShape;
 type RegenerationPreviewResult =
@@ -162,6 +166,22 @@ function isRowEligibleForSkipAction(
     row.record.activityWindow?.end ?? row.record.servicePeriod.end
   ).slice(0, 10);
   return periodEndExclusive <= tenantToday.slice(0, 10);
+}
+
+function canRestoreSkippedRow(
+  row: ManagementRow,
+  view: RecurringServicePeriodManagementView,
+): boolean {
+  if (row.record.lifecycleState !== 'skipped') {
+    return false;
+  }
+  const reasonCode = row.record.provenance.reasonCode;
+  const isEndedContractHold =
+    reasonCode === ENDED_CONTRACT_PERIOD_HELD
+    || reasonCode === ENDED_CONTRACT_PERIOD_LEFT_UNBILLED;
+  return isEndedContractHold
+    ? view.canCorrectHistory === true
+    : view.canManageFuture === true;
 }
 
 interface PendingSkipTarget extends SkipServicePeriodDialogTarget {
@@ -751,11 +771,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                                   </Button>
                                 );
                               }
-                              if (
-                                action === 'skip'
-                                && canManageFuture
-                                && row.record.lifecycleState === 'skipped'
-                              ) {
+                              if (action === 'skip' && canRestoreSkippedRow(row, view)) {
                                 const isBusy = mutatingRecordId === row.record.recordId;
                                 return (
                                   <Button

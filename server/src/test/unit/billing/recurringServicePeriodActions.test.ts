@@ -450,7 +450,7 @@ describe('recurring service period actions', () => {
     });
   });
 
-  it('passes the active transaction to manage_future permission check and sets canManageFuture=true when granted', async () => {
+  it('passes the active transaction to manage_future and correct_history checks for a manage_future-only user', async () => {
     mocks.hasPermission.mockImplementation(async (_user, _resource, action) =>
       action === 'view' || action === 'manage_future',
     );
@@ -462,6 +462,7 @@ describe('recurring service period actions', () => {
     expect(result).toMatchObject({
       status: 'ready',
       canManageFuture: true,
+      canCorrectHistory: false,
       tenantToday: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
     expect(mocks.hasPermission).toHaveBeenCalledWith(
@@ -470,9 +471,44 @@ describe('recurring service period actions', () => {
       'manage_future',
       mocks.trx,
     );
+    expect(mocks.hasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 'user-1' }),
+      'billing.recurring_service_periods',
+      'correct_history',
+      mocks.trx,
+    );
   });
 
-  it('passes the active transaction to manage_future permission check and sets canManageFuture=false when manage_future is denied', async () => {
+  it('passes the active transaction to manage_future and correct_history checks for a correct_history-only user', async () => {
+    mocks.hasPermission.mockImplementation(async (_user, _resource, action) =>
+      action === 'view' || action === 'correct_history',
+    );
+
+    const result = await getRecurringServicePeriodManagementView(
+      'schedule:tenant-1:line-1:client:arrears',
+    );
+
+    expect(result).toMatchObject({
+      status: 'ready',
+      canManageFuture: false,
+      canCorrectHistory: true,
+      tenantToday: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
+    expect(mocks.hasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 'user-1' }),
+      'billing.recurring_service_periods',
+      'manage_future',
+      mocks.trx,
+    );
+    expect(mocks.hasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 'user-1' }),
+      'billing.recurring_service_periods',
+      'correct_history',
+      mocks.trx,
+    );
+  });
+
+  it('passes the active transaction to manage_future and correct_history checks for a view-only user', async () => {
     mocks.hasPermission.mockImplementation(async (_user, _resource, action) => action === 'view');
 
     const result = await getRecurringServicePeriodManagementView(
@@ -482,11 +518,18 @@ describe('recurring service period actions', () => {
     expect(result).toMatchObject({
       status: 'ready',
       canManageFuture: false,
+      canCorrectHistory: false,
     });
     expect(mocks.hasPermission).toHaveBeenCalledWith(
       expect.objectContaining({ user_id: 'user-1' }),
       'billing.recurring_service_periods',
       'manage_future',
+      mocks.trx,
+    );
+    expect(mocks.hasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 'user-1' }),
+      'billing.recurring_service_periods',
+      'correct_history',
       mocks.trx,
     );
   });
