@@ -139,7 +139,7 @@ export const ValidationBadge: React.FC<ValidationBadgeProps> = ({
       <button
         onClick={handleBadgeClick}
         className={`
-          inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-xs font-medium
+          inline-flex items-center gap-toolbar px-inset-x py-title rounded-full border text-xs font-medium
           transition-colors cursor-pointer hover:opacity-80
           ${getStatusStyle(status)}
         `}
@@ -159,12 +159,12 @@ export const ValidationBadge: React.FC<ValidationBadgeProps> = ({
 
       {/* Hover Tooltip */}
       {showTooltip && !expanded && errors.length === 0 && (
-        <div className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-2 w-48 p-2 bg-gray-900 text-white text-xs rounded-lg shadow-lg">
+        <div className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-head w-48 p-inset bg-gray-900 text-white text-xs rounded-lg shadow-lg">
           <div className="text-center">
             {status === 'valid' && t('validationBadge.tooltip.valid', { defaultValue: 'All required inputs are mapped' })}
             {status === 'incomplete' && t('validationBadge.tooltip.incomplete', { defaultValue: 'Configure input mappings' })}
             {mappedCount !== undefined && requiredCount !== undefined && (
-              <div className="mt-1 text-gray-300">
+              <div className="mt-fact text-gray-300">
                 {t('validationBadge.tooltip.mappingCount', {
                   defaultValue: '{{mapped}} of {{required}} required fields mapped',
                   mapped: mappedCount,
@@ -176,7 +176,7 @@ export const ValidationBadge: React.FC<ValidationBadgeProps> = ({
           {onOpenEditor && (
             <button
               onClick={(e) => { e.stopPropagation(); onOpenEditor(); }}
-              className="mt-2 w-full flex items-center justify-center gap-1 py-1 bg-gray-800 hover:bg-gray-700 rounded text-gray-200"
+              className="mt-head w-full flex items-center justify-center gap-toolbar py-fact bg-gray-800 hover:bg-gray-700 rounded text-gray-200"
             >
               <ExternalLink className="w-3 h-3" />
               {t('validationBadge.openEditor', { defaultValue: 'Open mapping editor' })}
@@ -188,22 +188,22 @@ export const ValidationBadge: React.FC<ValidationBadgeProps> = ({
 
       {/* Expanded Error Details */}
       {expanded && errors.length > 0 && (
-        <div className="absolute z-50 top-full left-0 mt-1 w-72 bg-white dark:bg-[rgb(var(--color-card))] border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg shadow-lg overflow-hidden">
+        <div className="absolute z-50 top-full left-0 mt-fact w-72 bg-white dark:bg-[rgb(var(--color-card))] border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg shadow-lg overflow-hidden">
           {/* Error list */}
           {errorList.length > 0 && (
-            <div className="p-2 border-b border-gray-100">
-              <div className="flex items-center gap-1 text-xs font-semibold text-destructive mb-label">
+            <div className="p-inset border-b border-gray-100">
+              <div className="flex items-center gap-toolbar text-xs font-semibold text-destructive mb-label">
                 <XCircle className="w-3 h-3" />
                 {t('validationBadge.errorsHeading', {
                   defaultValue: 'Errors ({{count}})',
                   count: errorList.length,
                 })}
               </div>
-              <ul className="space-y-1">
+              <ul className="space-y-fact">
                 {errorList.slice(0, 5).map((err, i) => (
-                  <li key={i} className="text-xs text-gray-700 pl-4">
+                  <li key={i} className="text-xs text-gray-700 pl-indent">
                     <span className="font-identifier text-destructive">{err.code}</span>
-                    <span className="mx-1">-</span>
+                    <span className="mx-fact">-</span>
                     <span>{err.message}</span>
                     {err.stepPath && (
                       <div className="text-gray-400 font-identifier text-[10px] truncate">
@@ -213,7 +213,7 @@ export const ValidationBadge: React.FC<ValidationBadgeProps> = ({
                   </li>
                 ))}
                 {errorList.length > 5 && (
-                  <li className="text-xs text-gray-500 pl-4">
+                  <li className="text-xs text-gray-500 pl-indent">
                     {t('validationBadge.moreErrors', {
                       defaultValue: '+{{count}} more errors',
                       count: errorList.length - 5,
@@ -226,8 +226,8 @@ export const ValidationBadge: React.FC<ValidationBadgeProps> = ({
 
           {/* Warning list */}
           {warningList.length > 0 && (
-            <div className="p-2 border-b border-gray-100">
-              <div className="flex items-center gap-1 text-xs font-semibold text-warning mb-label">
+            <div className="p-inset border-b border-gray-100">
+              <div className="flex items-center gap-toolbar text-xs font-semibold text-warning mb-label">
                 <AlertTriangle className="w-3 h-3" />
                 {t('validationBadge.warningsHeading', {
                   defaultValue: 'Warnings ({{count}})',
@@ -236,14 +236,14 @@ export const ValidationBadge: React.FC<ValidationBadgeProps> = ({
               </div>
               <ul className="space-y-fact">
                 {warningList.slice(0, 3).map((warn, i) => (
-                  <li key={i} className="text-xs text-gray-700 pl-4">
+                  <li key={i} className="text-xs text-gray-700 pl-indent">
                     <span className="font-identifier text-warning">{warn.code}</span>
-                    <span className="mx-1">-</span>
+                    <span className="mx-fact">-</span>
                     <span>{warn.message}</span>
                   </li>
                 ))}
                 {warningList.length > 3 && (
-                  <li className="text-xs text-gray-500 pl-4">
+                  <li className="text-xs text-gray-500 pl-indent">
                     {t('validationBadge.moreWarnings', {
                       defaultValue: '+{{count}} more warnings',
                       count: warningList.length - 3,
@@ -256,10 +256,10 @@ export const ValidationBadge: React.FC<ValidationBadgeProps> = ({
 
           {/* Quick action */}
           {onOpenEditor && (
-            <div className="p-2 bg-gray-50">
+            <div className="p-inset bg-gray-50">
               <button
                 onClick={(e) => { e.stopPropagation(); onOpenEditor(); }}
-                className="w-full flex items-center justify-center gap-1 py-1.5 bg-primary-600 hover:bg-primary-700 text-white text-xs rounded"
+                className="w-full flex items-center justify-center gap-toolbar py-list-row bg-primary-600 hover:bg-primary-700 text-white text-xs rounded"
               >
                 <ExternalLink className="w-3 h-3" />
                 {t('validationBadge.openEditor', { defaultValue: 'Open mapping editor' })}

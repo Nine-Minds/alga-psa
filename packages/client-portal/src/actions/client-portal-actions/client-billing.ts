@@ -21,7 +21,6 @@ import {
   getInvoiceForRendering,
   getResolvedInvoiceTemplateId
 } from '@alga-psa/billing/actions/invoiceQueries';
-import { getInvoiceTemplates } from '@alga-psa/billing/actions/invoiceTemplates';
 import { finalizeInvoice, unfinalizeInvoice } from '@alga-psa/billing/actions/invoiceModification';
 import { InvoiceViewModel, IInvoiceTemplate } from '@alga-psa/types';
 import Invoice from '@alga-psa/billing/models/invoice';
@@ -940,48 +939,6 @@ export const getClientInvoiceLineItems = withAuth(async (user, { tenant }, invoi
   }
 });
 
-/**
- * Get invoice templates
- */
-export const getClientInvoiceTemplates = withAuth(async (user, { tenant }): Promise<ClientBillingActionResult<IInvoiceTemplate[]>> => {
-  const knex = await getConnection(tenant);
-
-  try {
-    // Same client-context + billing read gate as the other client billing actions
-    const accessError = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const clientId = await getClientIdFromUser(trx, user, tenant);
-      if (!clientId) {
-        return permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
-      }
-
-      const hasAccess = await hasBillingPermission(trx, user, tenant);
-      if (!hasAccess) {
-        return permissionError('Unauthorized to access invoice data', 'client-portal:errors.access.invoiceData');
-      }
-
-      return null;
-    });
-
-    if (accessError) {
-      return accessError;
-    }
-
-    // Get all templates (both standard and tenant-specific)
-    const templates = await getInvoiceTemplates();
-    if (isClientBillingActionError(templates)) {
-      return templates;
-    }
-    return templates;
-  } catch (error) {
-    const expected = billingActionErrorFrom(error);
-    if (expected) {
-      return expected;
-    }
-    console.error('Error fetching invoice templates:', error);
-    throw error;
-  }
-});
-
 export interface ClientInvoicePreviewData {
   invoice: InvoiceViewModel;
   template: IInvoiceTemplate | null;
@@ -1017,12 +974,9 @@ export const getClientInvoicePreview = withAuth(async (user, { tenant }, invoice
     }
 
     const [templates, resolvedTemplateId] = await Promise.all([
-      getInvoiceTemplates(),
+      Invoice.getAllTemplates(knex, tenant),
       getResolvedInvoiceTemplateId(invoiceId),
     ]);
-    if (isClientBillingActionError(templates)) {
-      return templates;
-    }
     if (isClientBillingActionError(resolvedTemplateId)) {
       return resolvedTemplateId;
     }

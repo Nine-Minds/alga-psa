@@ -745,7 +745,7 @@ function ProjectsList({ initialProjects, initialListViews, initialProjectTags, i
       keep: 2,
       kind: 'status',
       render: (_: string | null, record: IProject) => (
-        <div className="truncate px-2.5 py-0.5 text-sm text-gray-800">
+        <div className="truncate px-inset-x py-title text-sm text-gray-800">
           {record.status_name || projectListT('statusUnknown', 'Unknown')}
         </div>
       ),
@@ -804,8 +804,7 @@ function ProjectsList({ initialProjects, initialListViews, initialProjectTags, i
             <Button
               id={`project-actions-${record.project_id}`}
               variant="ghost"
-              size="sm"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{projectListT('openMenu', 'Open menu')}</span>
@@ -820,7 +819,7 @@ function ProjectsList({ initialProjects, initialListViews, initialProjectTags, i
                 handleEditProject(record);
               }}
             >
-              <Pen size={14} className="mr-2" />
+              <Pen size={14} className="mr-toolbar" />
               {t('common:actions.edit', 'Edit')}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -830,7 +829,7 @@ function ProjectsList({ initialProjects, initialListViews, initialProjectTags, i
                 handleDelete(record);
               }}
             >
-              <Trash2 size={14} className="mr-2" />
+              <Trash2 size={14} className="mr-toolbar" />
               {t('common:actions.delete', 'Delete')}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -927,7 +926,7 @@ function ProjectsList({ initialProjects, initialListViews, initialProjectTags, i
               onClick={() => runSmartSearch(list.search?.draft ?? '')}
               disabled={(list.search?.draft ?? '').trim().length === 0}
               title={t('smartSearch.runTitle', 'Score the filtered projects against this query')}
-              className="shrink-0 flex items-center gap-1"
+              className="shrink-0 flex items-center"
             >
               <Sparkles className="h-4 w-4" />
               {t('smartSearch.run', 'Smart search')}

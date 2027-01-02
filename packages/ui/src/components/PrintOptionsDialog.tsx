@@ -281,7 +281,6 @@ export function PrintOptionsDialog<T>({
               size="sm"
               onClick={() => { void handlePrint(); }}
               disabled={isPrinting}
-              className="gap-2"
             >
               <Printer className="h-4 w-4" />
               {printLabel ?? t('actions.print', { defaultValue: 'Print' })}

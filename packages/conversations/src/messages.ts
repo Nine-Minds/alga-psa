@@ -15,7 +15,7 @@ import { getBoundConversationKind, type ConversationKindRegistration } from './k
 import type { ConversationFileRow } from './files/types';
 import {
   abandonInboundMessageFiles, attachInboundMessageFile, inboundMissingFilesMetadata, pendingInboundMessageFiles,
-  settleInboundMessageFiles,
+  refuseInboundMessageFiles, settleInboundMessageFiles,
 } from './files/inboundMessageFile';
 import { CONVERSATION_FILE_OWNER_TYPE } from './files/owners';
 import { publishConversationFilePublication } from './files/publication';
@@ -132,8 +132,9 @@ export function bindReviewedConversationPublisher(definition: ConversationKindRe
   return (
     trx: Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
     input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number, review: ReviewedPublication,
+    sharedFiles?: SharedMessageFiles,
   ) => writeConversationMessage(trx, actor, owner, conversationId, input, parentCommentId, draftRevision,
-    { purpose: 'post', review: { ...review, registration } });
+    { purpose: 'post', review: { ...review, registration }, sharedFiles });
 }
 
 function assertInboundKind(definition: ConversationKindRegistration): void {
@@ -160,7 +161,7 @@ export function bindInboundConversationFileWriter(definition: ConversationKindRe
   assertInboundKind(definition);
   return {
     attach: attachInboundMessageFile, settle: settleInboundMessageFiles,
-    abandon: abandonInboundMessageFiles, pending: pendingInboundMessageFiles,
+    refuse: refuseInboundMessageFiles, abandon: abandonInboundMessageFiles, pending: pendingInboundMessageFiles,
   };
 }
 

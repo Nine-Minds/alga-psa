@@ -12,6 +12,7 @@ import {
   booleanTransform,
   dateSchema
 } from './common';
+import { externalLinkFieldsSchema } from './externalLink';
 
 // Project status schema - can be UUID or status name
 export const projectStatusSchema = z.union([
@@ -40,8 +41,17 @@ export const createProjectSchema = z.object({
 // Update project schema (all fields optional)
 export const updateProjectSchema = createUpdateSchema(createProjectSchema);
 
+/** Narrows a list to records with an external link; all that are given must match the same link. */
+const externalLinkFilterFields = {
+  external_system: z.string().optional()
+    .describe('Only records linked to this external system (registry key). With external_id or external_realm, one link has to match them all.'),
+  external_id: z.string().optional().describe('Only records linked to this external id.'),
+  external_realm: z.string().optional().describe('Only records with a link stored with this site. An empty value is ignored.')
+};
+
 // Project filter schema
 export const projectFilterSchema = baseFilterSchema.extend({
+  ...externalLinkFilterFields,
   project_name: z.string().optional(),
   project_number: z.string().optional(),
   client_id: uuidSchema.optional(),
@@ -178,6 +188,17 @@ export const projectPhaseResponseSchema = z.object({
   })).optional()
 });
 
+// External links. A link on a project is always on the project itself.
+export const createProjectExternalLinkSchema = externalLinkFieldsSchema;
+
+/** Supply `entity_type: 'project_task_comment'` and `comment_id` to link one of the task's comments. */
+export const createProjectTaskExternalLinkSchema = externalLinkFieldsSchema.extend({
+  entity_type: z.enum(['project_task', 'project_task_comment']).optional(),
+  comment_id: uuidSchema.optional()
+}).strict();
+
+export const projectTaskListQuerySchema = z.object(externalLinkFilterFields);
+
 // Project task schemas
 export const createProjectTaskSchema = z.object({
   task_name: z.string().min(1, 'Task name is required').max(255),
@@ -190,12 +211,13 @@ export const createProjectTaskSchema = z.object({
   task_type_key: z.string().optional().default('general'),
   project_status_mapping_id: uuidSchema,
   wbs_code: z.string().optional(),
-  tags: z.array(z.string()).optional()
+  tags: z.array(z.string()).optional(),
+  external_links: z.array(externalLinkFieldsSchema).optional()
 });
 
 // Assignment, due date and priority are clearable on update (mobile's task
 // detail offers Unassign and Clear), so these three accept an explicit null.
-export const updateProjectTaskSchema = createUpdateSchema(createProjectTaskSchema).extend({
+export const updateProjectTaskSchema = createUpdateSchema(createProjectTaskSchema.omit({ external_links: true })).extend({
   assigned_to: uuidSchema.nullable().optional(),
   due_date: dateSchema.nullable().optional(),
   priority_id: uuidSchema.nullable().optional()

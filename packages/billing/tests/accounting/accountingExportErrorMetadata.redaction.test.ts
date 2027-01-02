@@ -211,4 +211,99 @@ describe('accounting export error metadata redaction', () => {
     expect(persisted.metadata.intuitTid).toBe('tid-55');
     expect(persisted.metadata.documentId).toBe('doc-9');
   });
+
+  it('persists a sanitized batch-level error row when AppError.details.errors is empty', async () => {
+    const repository = makeFakeRepository();
+    const service = new AccountingExportService(repository as any, {} as any);
+
+    const adapterError = new AppError(
+      'XERO_VALIDATION_ERROR',
+      'Xero rejected one or more invoices: Auto sales tax invoice is locked',
+      {
+        status: 400,
+        correlationId: 'xero-corr-empty',
+        providerErrorCode: '10',
+        providerMessage: `Auto sales tax invoice is locked (${SENTINELS.authHeader})`,
+        errors: []
+      }
+    );
+
+    await (service as any).persistAdapterFailure({
+      batchId: 'batch-empty',
+      adapterType: 'xero',
+      context: {
+        batch: { batch_id: 'batch-empty' },
+        lines: [{ line_id: 'line-empty-1', status: 'pending' }]
+      },
+      transformResult: null,
+      error: adapterError
+    });
+
+    expect(repository.errors).toHaveLength(1);
+    const persisted = repository.errors[0];
+    expectNoSentinels(JSON.stringify(persisted));
+    expectNoSentinels(JSON.stringify(repository.lineUpdates));
+    expect(persisted.line_id).toBeNull();
+    expect(persisted.code).toBe('XERO_VALIDATION_ERROR');
+    expect(persisted.message).toContain('Auto sales tax invoice is locked');
+    expect(persisted.message).toContain('[REDACTED]');
+    expect(persisted.metadata).toMatchObject({
+      adapterType: 'xero',
+      adapterCode: 'XERO_VALIDATION_ERROR',
+      correlationId: 'xero-corr-empty',
+      providerErrorCode: '10',
+      status: 400
+    });
+    expect(repository.lineUpdates).toEqual([
+      expect.objectContaining({
+        lineId: 'line-empty-1',
+        status: 'failed',
+        external_document_ref: null
+      })
+    ]);
+  });
+
+  it('resolves flat InvoiceNumber details to export lines via document payload metadata', async () => {
+    const repository = makeFakeRepository();
+    const service = new AccountingExportService(repository as any, {} as any);
+
+    const adapterError = new AppError('XERO_VALIDATION_ERROR', 'Xero rejected one or more invoices: Account is archived', {
+      status: 400,
+      correlationId: 'xero-corr-flat',
+      providerErrorCode: '10',
+      errors: [
+        {
+          documentId: 'INV-FLAT-77',
+          message: 'Account is archived',
+          validationErrors: [{ message: 'Account is archived', field: 'AccountCode' }]
+        }
+      ]
+    });
+
+    await (service as any).persistAdapterFailure({
+      batchId: 'batch-flat',
+      adapterType: 'xero',
+      context: { batch: { batch_id: 'batch-flat' }, lines: [] },
+      transformResult: {
+        documents: [
+          {
+            documentId: 'alga-invoice-uuid-77',
+            lineIds: ['line-a', 'line-b'],
+            payload: {
+              invoice: {
+                invoiceId: 'alga-invoice-uuid-77',
+                invoiceNumber: 'INV-FLAT-77'
+              }
+            }
+          }
+        ]
+      },
+      error: adapterError
+    });
+
+    expect(repository.errors).toHaveLength(2);
+    expect(repository.errors.map((row) => row.line_id)).toEqual(['line-a', 'line-b']);
+    expect(repository.lineUpdates.map((row) => row.lineId)).toEqual(['line-a', 'line-b']);
+    expect(repository.lineUpdates.every((row) => row.status === 'failed')).toBe(true);
+  });
 });

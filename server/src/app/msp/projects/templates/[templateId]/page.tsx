@@ -8,6 +8,7 @@ import { getTemplateWithDetails } from '@alga-psa/projects/actions/projectTempla
 import TemplateEditor from '@alga-psa/projects/components/project-templates/TemplateEditor';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Card } from '@alga-psa/ui/components/Card';
+import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import KanbanBoardSkeleton from '@alga-psa/ui/components/skeletons/KanbanBoardSkeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -20,8 +21,8 @@ function TemplateEditorSkeleton() {
           <div className="flex items-center gap-toolbar">
             <div className="h-control w-control skeleton-fill rounded animate-pulse" />
             <div className="flex items-center gap-block">
-              <div className="h-7 w-24 bg-[rgb(var(--color-primary-100))] rounded-full animate-pulse" />
-              <div className="h-8 w-48 skeleton-fill rounded animate-pulse" />
+              <div className="h-control w-24 bg-[rgb(var(--color-primary-100))] rounded-full animate-pulse" />
+              <div className="h-control w-48 skeleton-fill rounded animate-pulse" />
             </div>
           </div>
           <div className="flex gap-toolbar">
@@ -43,7 +44,7 @@ function TemplateEditorSkeleton() {
           <Card className="p-card">
             <div className="flex items-center justify-between mb-head">
               <div className="h-5 w-28 skeleton-fill rounded animate-pulse" />
-              <div className="h-8 w-8 skeleton-fill rounded animate-pulse" />
+              <div className="h-control w-control skeleton-fill rounded animate-pulse" />
             </div>
             <div className="space-y-fact">
               {[1, 2, 3].map((i) => (
@@ -101,13 +102,12 @@ export default function TemplateDetailPage() {
 
   if (!template) {
     return (
-      <div className="flex flex-col items-center justify-center h-full p-empty">
-        <div className="text-gray-400 mb-head">
-          <FileX className="h-16 w-16" strokeWidth={1.5} />
-        </div>
-        <h2 className="text-xl font-semibold text-gray-700 mb-title">{t('pages.errors.templateNotFound')}</h2>
-        <p className="text-gray-500">{t('pages.errors.templateNotFoundDetail', { defaultValue: "The template you're looking for doesn't exist or has been deleted." })}</p>
-      </div>
+      <EmptyState
+        className="h-full"
+        icon={<FileX className="h-6 w-6" />}
+        title={t('pages.errors.templateNotFound')}
+        description={t('pages.errors.templateNotFoundDetail', { defaultValue: "The template you're looking for doesn't exist or has been deleted." })}
+      />
     );
   }
 

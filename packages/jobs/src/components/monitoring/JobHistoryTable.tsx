@@ -50,7 +50,7 @@ export default function JobHistoryTable({ initialData = [] }: JobHistoryTablePro
       kind: 'status',
       keep: 1,
       render: (status: string) => (
-        <span className={`font-medium px-2 py-1 rounded ${
+        <span className={`font-medium px-inset-x py-fact rounded ${
           status === 'completed' ? 'chip-primary' :
           status === 'failed' ? 'chip-accent' :
           'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]'

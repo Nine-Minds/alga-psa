@@ -107,7 +107,7 @@ const SidebarCollapsedFlyout: React.FC<SidebarCollapsedFlyoutProps> = ({
           sideOffset={6}
           aria-label={label}
           data-automation-id={`sidebar-flyout-${parentId}`}
-          className="z-50 min-w-[13rem] rounded-md border border-sidebar-text/10 bg-subMenu-bg py-2 text-subMenu-text shadow-xl"
+          className="z-50 min-w-[13rem] rounded-md border border-sidebar-text/10 bg-subMenu-bg py-list-row text-subMenu-text shadow-xl"
           onOpenAutoFocus={(event) => {
             // Hover must not steal focus; a click or Enter should land in the list.
             if (openedByHoverRef.current) {
@@ -142,7 +142,7 @@ const SidebarCollapsedFlyout: React.FC<SidebarCollapsedFlyoutProps> = ({
           onPointerEnter={clearHoverTimer}
           onPointerLeave={closeAfterHoverDelay}
         >
-          <p className="px-4 pb-1 text-xs uppercase tracking-wide text-subMenu-text/60">{label}</p>
+          <p className="px-tile-x pb-fact text-xs uppercase tracking-wide text-subMenu-text/60">{label}</p>
           <ul className={sideMenu.list}>
             {subItems.map((subItem) => (
               <li key={subItem.name}>

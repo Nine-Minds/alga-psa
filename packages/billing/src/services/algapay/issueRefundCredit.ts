@@ -11,6 +11,7 @@ import {
 import { lockTenantBilling } from '../../lib/billing/billingMutationLock';
 import { prepareAdjustmentAccounting, queueAdjustmentAccounting } from '../accountingSync/algapayAccounting';
 import { numberCreditNote, postNegativeInvoiceCredit } from '../../lib/negativeInvoiceCredit';
+import { recordAdjustmentNotices } from './adjustmentNoticeIntents';
 
 interface RefundCreditRequest {
   tenant: string;
@@ -278,6 +279,9 @@ export async function issueRefundCredit(
     await ledger.attempts().update({ adjustment_id: adjustmentId, leg_id: legId, attempt_id: attemptId }, {
       ...resolved, lease_token: null, lease_expires_at: null,
     });
+    await recordAdjustmentNotices(trx, tenant, [{
+      adjustmentId, kind: 'credit_available', subjectId: legId, legId, attemptId, amountMinor: amount,
+    }]);
     return issuanceResult(effect);
   });
 }

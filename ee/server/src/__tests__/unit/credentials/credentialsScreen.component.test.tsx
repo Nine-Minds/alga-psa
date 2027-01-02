@@ -138,8 +138,8 @@ vi.mock('@alga-psa/ui/components/Card', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Badge', () => ({
-  Badge: ({ children, id, variant }: { children: React.ReactNode; id?: string; variant?: string }) => (
-    <span id={id} data-variant={variant}>
+  Badge: ({ children, variant, size: _size, ...props }: React.HTMLAttributes<HTMLElement> & { variant?: string; size?: string }) => (
+    <span data-variant={variant} {...props}>
       {children}
     </span>
   ),

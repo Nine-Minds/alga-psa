@@ -585,7 +585,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
               <Button
                 id={`draft-row-actions-${record.invoice_id}`}
                 variant="ghost"
-                className="h-control w-control p-0"
+                size="icon-xs"
                 aria-label={t('common.actions.openMenu', { defaultValue: 'Open menu' })}
               >
                 <MoreVertical className="h-4 w-4" />
@@ -720,7 +720,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
             <Button
               id="drafts-view-generate"
               onClick={() => router.push('/msp/billing?tab=invoicing&subtab=generate')}
-              className="flex items-center gap-toolbar"
+              className="flex items-center"
             >
               {t('draftsTab.actions.generateInvoices', { defaultValue: 'Generate invoices' })}
               <ArrowRight className="h-4 w-4" />
@@ -728,9 +728,9 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
           </div>
         </Card>
       ) : (
-        <PanelGroup direction="horizontal" className="min-h-[600px]">
+        <PanelGroup direction="horizontal" className="min-h-[37.5rem]">
           <Panel defaultSize={60} minSize={30} onResize={() => setTableKey(prev => prev + 1)}>
-            <div className="pr-2">
+            <div className="pr-toolbar">
               <DataTable
                 id="invoice-drafts-table"
                 key={`${tableKey}-${currentPage}-${pageSize}`}
@@ -757,7 +757,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
           </PanelResizeHandle>
 
           <Panel defaultSize={40} minSize={30}>
-            <div className="pl-2">
+            <div className="pl-inset-x">
               <InvoicePreviewPanel
                 key={`draft-${selectedInvoiceId}`}
                 invoiceId={selectedInvoiceId}

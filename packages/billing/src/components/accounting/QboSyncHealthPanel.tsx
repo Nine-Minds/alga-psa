@@ -178,8 +178,8 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
       <SettingsPart title={t('integrations.qbo.sync.lastCycleTitle', { defaultValue: 'Most recent sync' })}>
         <div className="space-y-fact text-sm">
           {health.lastCycle ? (
-            <div className="space-y-1">
-              <div className="flex flex-wrap gap-2 items-center">
+            <div className="space-y-fact">
+              <div className="flex flex-wrap gap-toolbar items-center">
                 <Badge variant={health.lastCycle.status === 'succeeded' ? 'success' : health.lastCycle.status === 'failed' ? 'error' : 'secondary'}>
                   {health.lastCycle.status === 'succeeded'
                     ? t('integrations.qbo.sync.syncSucceeded', { defaultValue: 'Sync completed' })
@@ -200,7 +200,7 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
                 })}</AlertDescription></Alert>
               )}
               {health.lastCycle.stats && (
-                <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+                <div className="flex flex-wrap gap-toolbar text-xs text-muted-foreground">
                   {(health.lastCycle.stats.opsProcessed ?? 0) > 0 && (
                     <span>
                       {t('integrations.qbo.sync.statOpsProcessed', {
@@ -251,9 +251,9 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
               })
             : t('integrations.qbo.sync.outstandingItemsDescription', { defaultValue: 'Items that still need review or another sync attempt.' })}
         >
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 text-sm">
+          <div className="grid grid-cols-2 gap-block sm:grid-cols-3 text-sm">
             {nonzeroCounts.map((item) => (
-              <div key={item.label} className="rounded border bg-muted/10 p-3 text-center">
+              <div key={item.label} className="rounded border bg-muted/10 p-inset text-center">
                 <div className="text-2xl font-semibold">
                   {item.href ? <Link id={item.linkId} href={item.href} className="underline">{item.value}</Link> : item.onClick ? (
                     <button
@@ -326,9 +326,9 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
             ? t('integrations.qbo.sync.defaultOrganisationDescription', { defaultValue: 'The default organisation is used for sync, exports, and mappings.' })
             : undefined}
         >
-          <div id="qbo-realm-list" className="space-y-2">
+          <div id="qbo-realm-list" className="space-y-board-card">
             {health.realms.map((realm) => (
-              <div key={realm.realmId} className="flex items-center justify-between gap-2">
+              <div key={realm.realmId} className="flex items-center justify-between gap-toolbar">
                 <span className="text-sm text-foreground">{realm.displayName || realm.realmId}</span>
                 {realm.isDefault ? (
                   <Badge variant="secondary">

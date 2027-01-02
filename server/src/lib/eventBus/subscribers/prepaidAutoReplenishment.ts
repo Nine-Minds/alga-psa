@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { tenantDb } from '@alga-psa/db';
 import { inCommitHookTransaction } from '@alga-psa/billing/lib/tax-provider/calculateAfterCommit';
+import { recordAutoFinalizeRefusal } from '@alga-psa/billing/lib/tax-provider/recordAutoFinalizeRefusal';
 import { normalizeClientContract } from '@alga-psa/shared/billingClients/clientContracts';
 import { resolvePrepaidBlockBusinessDate, toDateOnly } from '@alga-psa/billing/lib/prepaidBlockDates';
 import {
@@ -361,6 +362,8 @@ async function processAlert(
           replenishment_error: String(error instanceof Error ? error.message : error).slice(0, 1000),
           updated_at: knex.fn.now(),
         });
+      // The alert's email says only that issuing failed; the history says why.
+      await recordAutoFinalizeRefusal(knex, tenant, invoiceId, null, error);
       return { result: 'failed', autoIssue };
     }
   }

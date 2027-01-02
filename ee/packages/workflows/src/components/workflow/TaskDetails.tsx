@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { getTaskDetails, claimTask, unclaimTask } from '@alga-psa/workflows/actions/workflow-actions/taskInboxActions';
 import { WorkflowTaskStatus } from '@alga-psa/shared/workflow/persistence/workflowTaskStatus';
 import type { TaskDetails as TaskDetailsType } from '@alga-psa/workflows/persistence';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -11,14 +12,6 @@ import { TaskHistory } from './TaskHistory';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { CodeBlock } from '@alga-psa/ui/components/Code';
-
-// Simple Spinner component
-function Spinner({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const sizeClass = size === "sm" ? "h-4 w-4" : size === "lg" ? "h-8 w-8" : "h-6 w-6";
-  return (
-    <div className={`animate-spin rounded-full border-2 border-gray-300 border-t-primary-500 ${sizeClass}`}></div>
-  );
-}
 
 interface TaskDetailsProps {
   taskId: string;
@@ -209,7 +202,7 @@ export function TaskDetailsComponent({
           onClick={handleClaimTask}
           disabled={isActionDisabled}
         >
-          {actionInProgress === 'claim' ? <Spinner size="sm" /> : t('taskDetails.actions.claim', { defaultValue: 'Claim task' })}
+          {actionInProgress === 'claim' ? <Spinner size="button" /> : t('taskDetails.actions.claim', { defaultValue: 'Claim task' })}
         </Button>
       );
     }
@@ -222,7 +215,7 @@ export function TaskDetailsComponent({
           onClick={handleUnclaimTask}
           disabled={isActionDisabled}
         >
-          {actionInProgress === 'unclaim' ? <Spinner size="sm" /> : t('taskDetails.actions.unclaim', { defaultValue: 'Unclaim task' })}
+          {actionInProgress === 'unclaim' ? <Spinner size="button" /> : t('taskDetails.actions.unclaim', { defaultValue: 'Unclaim task' })}
         </Button>
       );
     }
@@ -234,7 +227,7 @@ export function TaskDetailsComponent({
   if (loading) {
     return (
       <div className={`flex justify-center items-center p-empty ${className}`}>
-        <Spinner size="lg" />
+        <Spinner size="sm" />
       </div>
     );
   }

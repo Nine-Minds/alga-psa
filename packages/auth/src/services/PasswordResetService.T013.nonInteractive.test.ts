@@ -41,7 +41,6 @@ vi.mock('@alga-psa/auth', () => ({ PasswordResetService: { verifyToken: (...a: u
 vi.mock('../actions/useRegister', () => ({ recoverPassword: vi.fn() }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => trx }));
 vi.mock('../lib/passwordLoginGate', () => ({ isPasswordResetPermitted: async () => true }));
-vi.mock('../lib/tokenizer', () => ({ getInfoFromToken: async () => ({ errorType: 'invalid', userInfo: null }) }));
 
 import { PasswordResetService } from './PasswordResetService';
 

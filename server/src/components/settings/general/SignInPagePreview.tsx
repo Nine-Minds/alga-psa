@@ -50,9 +50,9 @@ export default function SignInPagePreview({ branding }: SignInPagePreviewProps) 
   return (
     <div className="relative rounded-lg overflow-hidden border border-gray-200 shadow-lg">
       {/* Preview container with custom gradient */}
-      <div className="min-h-[500px]" style={getGradientStyle()}>
+      <div className="min-h-[31.25rem]" style={getGradientStyle()}>
         {/* Header */}
-        <div className="p-6 flex items-center">
+        <div className="p-card flex items-center">
           <div className="flex items-center">
             {logoUrl && logoDarkUrl ? (
               <>
@@ -61,14 +61,14 @@ export default function SignInPagePreview({ branding }: SignInPagePreviewProps) 
                   alt={clientName || t('clientPortal.signInPreview.clientLogoAlt', 'Client logo')}
                   width={40}
                   height={40}
-                  className="rounded-full mr-3 object-contain dark:hidden"
+                  className="rounded-full mr-toolbar object-contain dark:hidden"
                 />
                 <img
                   src={logoDarkUrl}
                   alt={clientName || t('clientPortal.signInPreview.clientLogoAlt', 'Client logo')}
                   width={40}
                   height={40}
-                  className="rounded-full mr-3 object-contain hidden dark:block"
+                  className="rounded-full mr-toolbar object-contain hidden dark:block"
                 />
               </>
             ) : logoUrl ? (
@@ -77,7 +77,7 @@ export default function SignInPagePreview({ branding }: SignInPagePreviewProps) 
                 alt={clientName || t('clientPortal.signInPreview.clientLogoAlt', 'Client logo')}
                 width={40}
                 height={40}
-                className="rounded-full mr-3 object-contain"
+                className="rounded-full mr-toolbar object-contain"
               />
             ) : (
               <Image
@@ -85,7 +85,7 @@ export default function SignInPagePreview({ branding }: SignInPagePreviewProps) 
                 alt={t('clientPortal.signInPreview.logoAlt', 'Logo')}
                 width={40}
                 height={40}
-                className="rounded-full mr-3"
+                className="rounded-full mr-toolbar"
               />
             )}
             <span className="text-xl font-bold text-gray-800">
@@ -94,10 +94,10 @@ export default function SignInPagePreview({ branding }: SignInPagePreviewProps) 
           </div>
         </div>
 
-        <div className="flex px-6 pb-6">
+        <div className="flex px-tile-x pb-block">
           {/* Left side - features */}
-          <div className="w-1/2 pr-6">
-            <div className="bg-white rounded-full p-6 mb-4 mx-auto w-32 h-32 flex items-center justify-center shadow-lg">
+          <div className="w-1/2 pr-block">
+            <div className="bg-white rounded-full p-empty mb-block mx-auto w-32 h-32 flex items-center justify-center shadow-lg">
               {logoUrl && logoDarkUrl ? (
                 <>
                   <img
@@ -121,32 +121,32 @@ export default function SignInPagePreview({ branding }: SignInPagePreviewProps) 
                 <Ticket className="w-20 h-20" style={{ color: primaryColor }} />
               )}
             </div>
-            <p className="text-lg font-bold text-center text-gray-800 mb-1">{t('clientPortal.signInPreview.welcome')}</p>
-            <p className="text-xs text-center text-gray-600 mb-4">{t('clientPortal.signInPreview.subtitle')}</p>
-            <div className="space-y-2">
-              <div className="flex items-start space-x-2">
-                <Ticket className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: primaryColor }} />
+            <p className="text-lg font-bold text-center text-gray-800 mb-title">{t('clientPortal.signInPreview.welcome')}</p>
+            <p className="text-xs text-center text-gray-600 mb-block">{t('clientPortal.signInPreview.subtitle')}</p>
+            <div className="space-y-head">
+              <div className="flex items-start space-x-toolbar">
+                <Ticket className="w-4 h-4 mt-title flex-shrink-0" style={{ color: primaryColor }} />
                 <div>
                   <p className="text-xs font-semibold text-gray-700">{t('clientPortal.signInPreview.features.submitTickets.title')}</p>
                   <p className="text-xs text-gray-500">{t('clientPortal.signInPreview.features.submitTickets.description')}</p>
                 </div>
               </div>
-              <div className="flex items-start space-x-2">
-                <Eye className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: primaryColor }} />
+              <div className="flex items-start space-x-toolbar">
+                <Eye className="w-4 h-4 mt-title flex-shrink-0" style={{ color: primaryColor }} />
                 <div>
                   <p className="text-xs font-semibold text-gray-700">{t('clientPortal.signInPreview.features.trackStatus.title')}</p>
                   <p className="text-xs text-gray-500">{t('clientPortal.signInPreview.features.trackStatus.description')}</p>
                 </div>
               </div>
-              <div className="flex items-start space-x-2">
-                <History className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: primaryColor }} />
+              <div className="flex items-start space-x-toolbar">
+                <History className="w-4 h-4 mt-title flex-shrink-0" style={{ color: primaryColor }} />
                 <div>
                   <p className="text-xs font-semibold text-gray-700">{t('clientPortal.signInPreview.features.ticketHistory.title')}</p>
                   <p className="text-xs text-gray-500">{t('clientPortal.signInPreview.features.ticketHistory.description')}</p>
                 </div>
               </div>
-              <div className="flex items-start space-x-2">
-                <FileText className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: primaryColor }} />
+              <div className="flex items-start space-x-toolbar">
+                <FileText className="w-4 h-4 mt-title flex-shrink-0" style={{ color: primaryColor }} />
                 <div>
                   <p className="text-xs font-semibold text-gray-700">{t('clientPortal.signInPreview.features.documentation.title')}</p>
                   <p className="text-xs text-gray-500">{t('clientPortal.signInPreview.features.documentation.description')}</p>
@@ -157,29 +157,25 @@ export default function SignInPagePreview({ branding }: SignInPagePreviewProps) 
 
           {/* Right side - sign in form */}
           <div className="w-1/2 flex items-center justify-center">
-            <div className="bg-white rounded-lg shadow-xl p-6 w-full max-w-sm">
-              <h3 className="text-lg font-bold mb-1 text-center">{t('clientPortal.signInPreview.signIn.title')}</h3>
-              <p className="text-xs text-gray-600 text-center mb-4">{t('clientPortal.signInPreview.signIn.description')}</p>
+            <div className="bg-white rounded-lg shadow-xl p-card w-full max-w-sm">
+              <h3 className="text-lg font-bold mb-title text-center">{t('clientPortal.signInPreview.signIn.title')}</h3>
+              <p className="text-xs text-gray-600 text-center mb-block">{t('clientPortal.signInPreview.signIn.description')}</p>
 
-              <div className="space-y-3">
+              <div className="space-y-field">
                 {/* Email field */}
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">{t('clientPortal.signInPreview.signIn.email')}</label>
-                  <div className="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-md bg-gray-50 text-gray-400">
+                  <label className="block text-xs font-medium text-gray-700 mb-label">{t('clientPortal.signInPreview.signIn.email')}</label>
+                  <div className="w-full p-inset text-xs border border-gray-300 rounded-md bg-gray-50 text-gray-400">
                     {t('clientPortal.signInPreview.signIn.emailPlaceholder')}
                   </div>
                 </div>
 
                 {/* Password field */}
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">{t('clientPortal.signInPreview.signIn.password')}</label>
-                  <div className="relative">
-                    <div className="w-full px-3 py-1.5 pr-8 text-xs border border-gray-300 rounded-md bg-gray-50 text-gray-400">
-                      {t('clientPortal.signInPreview.signIn.passwordPlaceholder')}
-                    </div>
-                    <div className="absolute right-2 top-1/2 transform -translate-y-1/2">
-                      <EyeOff className="h-3 w-3 text-gray-400" />
-                    </div>
+                  <label className="block text-xs font-medium text-gray-700 mb-label">{t('clientPortal.signInPreview.signIn.password')}</label>
+                  <div className="flex w-full items-center justify-between p-inset text-xs border border-gray-300 rounded-md bg-gray-50 text-gray-400">
+                    {t('clientPortal.signInPreview.signIn.passwordPlaceholder')}
+                    <EyeOff className="h-3 w-3" />
                   </div>
                 </div>
 
@@ -195,14 +191,14 @@ export default function SignInPagePreview({ branding }: SignInPagePreviewProps) 
 
                 {/* Sign in button */}
                 <div
-                  className="w-full py-2 px-3 text-xs font-medium text-white rounded-md text-center"
+                  className="w-full py-list-row px-inset-x text-xs font-medium text-white rounded-md text-center"
                   style={{ backgroundColor: secondaryColor }}
                 >
                   {t('clientPortal.signInPreview.signIn.title')}
                 </div>
 
                 {/* MSP Staff link */}
-                <div className="mt-4 pt-3 border-t text-center">
+                <div className="mt-block pt-block border-t text-center">
                   <span className="text-xs text-gray-600">
                     {t('clientPortal.signInPreview.signIn.mspStaffLogin')}
                   </span>

@@ -6,21 +6,17 @@ import { CardContent } from './Card';
 
 afterEach(cleanup);
 
-const paddingOf = (className?: string) => {
-  render(<CardContent className={className}>Content</CardContent>);
-  return screen.getByText('Content').className.split(/\s+/).filter((name) => /^p[xytrbl]?-/.test(name));
+const paddingOf = (className?: string, flush?: boolean) => {
+  render(<CardContent className={className} flush={flush}>Content</CardContent>);
+  return screen.getByText('Content').className.split(/\s+/).filter((name) => /^(first:)?p[xytrbl]?-/.test(name));
 };
 
 describe('CardContent', () => {
-  it('has no top padding of its own: a card header stands above it', () => {
-    expect(paddingOf()).toEqual(['p-card', 'pt-0']);
+  it('has a top padding only as the first part of a card: else the header stands above it', () => {
+    expect(paddingOf()).toEqual(['p-card', 'pt-0', 'first:pt-card-y']);
   });
 
-  it('gives way to the padding of the whole box a screen sets', () => {
-    expect(paddingOf('p-empty text-center')).toEqual(['p-empty']);
-  });
-
-  it('gives way to the top padding a screen sets', () => {
-    expect(paddingOf('pt-card-y')).toEqual(['p-card', 'pt-card-y']);
+  it('has no padding for a table that goes from edge to edge', () => {
+    expect(paddingOf(undefined, true)).toEqual([]);
   });
 });

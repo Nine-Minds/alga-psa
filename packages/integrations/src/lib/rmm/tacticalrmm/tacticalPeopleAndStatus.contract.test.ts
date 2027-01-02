@@ -19,8 +19,8 @@ describe('Tactical honours the people mode', () => {
     expect(deviceSync).toContain("from '@alga-psa/shared/rmm/autoAssignFromSignedInUser'");
     expect(deviceSync).toContain("'contact_assignment_mode'");
     expect(deviceSync).toContain('mode: assignmentMode');
-    // Both the create and the update path.
-    expect(deviceSync.match(/await applyRmmSignedInUserAssignment\(knex, \{/g)).toHaveLength(2);
+    // All three per-agent transaction paths (strong-key attach, create, update).
+    expect(deviceSync.match(/await applyRmmSignedInUserAssignment\(trx, \{/g)).toHaveLength(3);
     // The asset's own client wins, because FR-G5 keeps a manual move.
     expect(deviceSync).toContain('const assignmentClientId = assetRow?.client_id');
   });
@@ -44,7 +44,10 @@ describe('Tactical lifecycle status', () => {
     expect(deviceSync).toContain("status: 'retired',");
     expect(deviceSync).toContain('items_deleted: deleted,');
     // The update path never re-stamps the lifecycle status (FR-B6).
-    const updateBlock = deviceSync.slice(deviceSync.indexOf('const assetIdText = String(mapping.alga_entity_id);'));
+    const updateAnchor = "const assetRow = await tenantScopedTable(trx, 'assets', tenant)";
+    const updateIdx = deviceSync.indexOf(updateAnchor);
+    expect(updateIdx).toBeGreaterThan(-1);
+    const updateBlock = deviceSync.slice(updateIdx);
     expect(updateBlock.slice(0, 1200)).not.toMatch(/\n\s+status: /);
   });
 });

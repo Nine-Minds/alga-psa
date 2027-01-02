@@ -123,7 +123,7 @@ export default function TicketAgingView({ range, onWindowLoaded }: { range: Repo
               </p>
             ) : (
               report.oldestOpenTickets.map((ticket) => (
-                <div key={ticket.ticketId} className="grid gap-2 p-card text-sm md:grid-cols-[1fr_160px_90px]">
+                <div key={ticket.ticketId} className="grid gap-toolbar p-card text-sm md:grid-cols-[1fr_160px_90px]">
                   <div>
                     <Link className="font-medium text-[rgb(var(--color-primary-600))] hover:underline" href={`/msp/tickets/${ticket.ticketId}`}>
                       {ticket.ticketNumber}: {ticket.title}

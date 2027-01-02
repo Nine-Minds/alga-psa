@@ -534,7 +534,7 @@ export function TemplateTasksStep({
                                 }
                               }}
                             >
-                              <Check className="w-4 h-4 mr-1" />
+                              <Check className="w-4 h-4" />
                               {t('templates.wizard.tasks.done', 'Done')}
                             </Button>
                             <Button
@@ -555,7 +555,7 @@ export function TemplateTasksStep({
                                 }
                               }}
                             >
-                              <X className="w-4 h-4 mr-1" />
+                              <X className="w-4 h-4" />
                               {t('common:actions.cancel', 'Cancel')}
                             </Button>
                           </div>
@@ -585,11 +585,11 @@ export function TemplateTasksStep({
                             </div>
                           </div>
 
-                          <div className="flex gap-1">
+                          <div className="flex gap-toolbar">
                             <Button
                               id={`edit-task-${task.temp_id}`}
                               variant="ghost"
-                              size="sm"
+                              size="icon"
                               onClick={() => setEditingTaskId(task.temp_id)}
                             >
                               <Edit2 className="w-4 h-4" />
@@ -597,7 +597,7 @@ export function TemplateTasksStep({
                             <Button
                               id={`remove-task-${task.temp_id}`}
                               variant="ghost"
-                              size="sm"
+                              size="icon"
                               onClick={() => removeTask(task.temp_id)}
                             >
                               <Trash2 className="w-4 h-4 text-destructive" />

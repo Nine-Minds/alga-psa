@@ -22,12 +22,26 @@ get_secret() {
     fi
 }
 
+# Run a readiness probe so that a stop signal can interrupt it. Bash holds a trap
+# back until a foreground command returns, and a probe of an unreachable host can
+# take minutes.
+interruptible() {
+    "$@" &
+    wait $!
+}
+
+# Succeeds if a TCP connection to host $1, port $2 opens. bash /dev/tcp avoids
+# needing a temporal CLI or nc in the image.
+tcp_port_open() (
+    exec 3<>"/dev/tcp/$1/$2"
+)
+
 # Function to check if postgres is ready
 wait_for_postgres() {
     log "Waiting for PostgreSQL to be ready..."
     local db_password_server=$(get_secret "db_password_server" "DB_PASSWORD_SERVER")
     local readiness_user=${DB_USER_ADMIN:-${DB_USER_SERVER:-postgres}}
-    until pg_isready -h ${DB_HOST:-postgres} -p ${DB_PORT:-5432} -U "$readiness_user" 2>/dev/null; do
+    until interruptible pg_isready -h ${DB_HOST:-postgres} -p ${DB_PORT:-5432} -U "$readiness_user" 2>/dev/null; do
         log "PostgreSQL is unavailable - sleeping"
         sleep 1
     done
@@ -39,12 +53,12 @@ wait_for_redis() {
     log "Waiting for Redis to be ready..."
     local redis_password=$(get_secret "redis_password" "REDIS_PASSWORD")
     if [ -n "$redis_password" ]; then
-        until redis-cli -h ${REDIS_HOST:-redis} -p ${REDIS_PORT:-6379} -a "$redis_password" ping 2>/dev/null; do
+        until interruptible redis-cli -h ${REDIS_HOST:-redis} -p ${REDIS_PORT:-6379} -a "$redis_password" ping 2>/dev/null; do
             log "Redis is unavailable - sleeping"
             sleep 1
         done
     else
-        until redis-cli -h ${REDIS_HOST:-redis} -p ${REDIS_PORT:-6379} ping 2>/dev/null; do
+        until interruptible redis-cli -h ${REDIS_HOST:-redis} -p ${REDIS_PORT:-6379} ping 2>/dev/null; do
             log "Redis is unavailable - sleeping"
             sleep 1
         done
@@ -68,12 +82,49 @@ wait_for_temporal() {
     # Fall back to the default port if TEMPORAL_ADDRESS carried no ":port".
     [ "$port" = "$host" ] && port=7233
     log "Waiting for Temporal frontend at ${host}:${port} to be ready..."
-    # bash /dev/tcp avoids needing a temporal CLI or nc in the image.
-    until (exec 3<>"/dev/tcp/${host}/${port}") 2>/dev/null; do
+    until interruptible tcp_port_open "$host" "$port" 2>/dev/null; do
         log "Temporal is unavailable - sleeping"
         sleep 1
     done
     log "Temporal is up and running!"
+}
+
+# Production only. Bash is PID 1 in the container, so a stop signal reaches the
+# worker only if this script passes it on.
+worker_pid=""
+signal_received=false
+stop_requested=false
+
+forward_signal() {
+    local signal=$1
+    signal_received=true
+    stop_requested=true
+
+    if [ -z "$worker_pid" ]; then
+        log "Received SIG$signal before the worker started, exiting"
+        exit $((128 + $(kill -l "$signal")))
+    fi
+
+    log "Received SIG$signal, forwarding it to the worker"
+    kill -s "$signal" "$worker_pid" 2>/dev/null || true
+}
+
+# Run the worker and return its exit status once it has really exited. Bash stays
+# PID 1 rather than exec'ing node: the worker installs its signal handlers only
+# after it has started, and as PID 1 it would ignore a signal until then.
+run_worker() {
+    local status
+
+    node . &
+    worker_pid=$!
+
+    while true; do
+        signal_received=false
+        status=0
+        wait "$worker_pid" || status=$?
+        # A trapped signal interrupts wait, so wait again for the worker's own status
+        [ "$signal_received" = true ] || return "$status"
+    done
 }
 
 # Function to start the workflow worker
@@ -92,10 +143,10 @@ start_workflow_worker() {
     log "DEV_MODE is set to: '$DEV_MODE'"
     if [ "$DEV_MODE" = "true" ]; then
         log "Starting workflow worker in DEVELOPMENT mode with hot reload..."
-        cd /app/services/workflow-worker && npm run dev
+        cd /app/services/workflow-worker && npm run dev || return 1
     else
         log "Starting workflow worker in PRODUCTION mode..."
-        cd /app/services/workflow-worker && npm run start
+        cd /app/services/workflow-worker && run_worker
     fi
 }
 
@@ -112,19 +163,32 @@ main() {
     start_workflow_worker
 }
 
+# Development mode keeps the default signal handling
+if [ "$DEV_MODE" != "true" ]; then
+    trap 'forward_signal TERM' TERM
+    trap 'forward_signal INT' INT
+fi
+
 # Execute main function with error handling
-if ! main; then
-    log "Error: Workflow worker failed to start properly"
+status=0
+main || status=$?
+
+if [ "$status" -ne 0 ]; then
+    log "Error: Workflow worker exited with status $status"
     # Exit non-zero so Kubernetes restarts the container (and the liveness probe
     # catches a worker that wedged after start). Hanging here instead would mask
     # the failure: with no process to fail a probe, k8s reports the pod healthy
     # forever. Set DEBUG_HANG_ON_FAILURE=true to keep the container up for
-    # interactive debugging instead.
-    if [ "${DEBUG_HANG_ON_FAILURE:-false}" = "true" ]; then
+    # interactive debugging instead. A requested stop never hangs.
+    if [ "${DEBUG_HANG_ON_FAILURE:-false}" = "true" ] && [ "$stop_requested" = false ]; then
         log "DEBUG_HANG_ON_FAILURE=true - sleeping to keep the container running for debugging"
+        if [ "$DEV_MODE" != "true" ]; then
+            trap "exit $status" TERM INT
+        fi
         while true; do
-            sleep 3600  # Sleep for 1 hour
+            sleep 3600 &  # Sleep for 1 hour
+            wait $!
         done
     fi
-    exit 1
 fi
+exit "$status"

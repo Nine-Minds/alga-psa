@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@alga-psa/ui/components/Card';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
@@ -168,7 +169,7 @@ export default function PhaseRateOverridesEditor({
           <p className="py-list-row text-sm text-[rgb(var(--color-text-500))]">{t('billing.overrides.empty', 'No rate overrides.')}</p>
         )}
         {overrides.map((override) => (
-          <div key={override.rate_override_id} className="flex items-center justify-between gap-toolbar py-2.5 text-[13px]">
+          <div key={override.rate_override_id} className="flex items-center justify-between gap-toolbar py-list-row text-[13px]">
             <div className="min-w-0">
               <div className="font-medium text-[rgb(var(--color-text-900))]">{override.phase_name}</div>
               <div className="text-[11.5px] text-[rgb(var(--color-text-500))]">
@@ -178,15 +179,16 @@ export default function PhaseRateOverridesEditor({
               </div>
             </div>
             {canManage && (
-              <button
+              <Button
                 id={`billing-override-delete-${override.rate_override_id}`}
-                type="button"
                 onClick={() => handleDelete(override.rate_override_id)}
-                className="rounded p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10"
+                variant="ghost"
+                size="icon-xs"
+                className="text-red-500"
                 title={t('common:actions.delete', 'Delete')}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-              </button>
+              </Button>
             )}
           </div>
         ))}

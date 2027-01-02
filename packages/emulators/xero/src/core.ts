@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { EmulatorCore, HostEnv } from '@alga-psa/emulator-host';
-import { IDEMPOTENCY_TTL_MS, type XeroAccountingHost, type XeroAccountingStore, type XeroRecord } from './adjustments';
+import { presentInvoice, validationError, type XeroAccountingHost, type XeroAccountingStore, type XeroRecord } from './adjustments';
+import { XeroIdempotencyCache } from './idempotency';
+import { createErrors, updateErrors } from './invoiceRules';
+import { DEFAULT_RATE_LIMITS, XeroRateLimiter, type XeroRateLimits } from './rateLimit';
 import { parseWhere } from './whereClause';
 
 /** Xero-shaped error the wire shell serializes. */
@@ -38,6 +41,9 @@ interface XeroSnapshot {
   accessTokens: Array<[string, { expiresAt: number; scope: string; clientId: string }]>;
   refreshTokens: Array<[string, { clientId: string; scope: string; expiresAt: number }]>;
   organisations: XeroOrganisation[];
+  /** Absent from state files written before connection records were modelled. */
+  connectionRecords?: Array<[string, ConnectionRecord]>;
+  accountTaxTypes?: Array<[string, string]>;
   orgData: Array<[string, {
     invoices: Array<[string, Record<string, unknown>]>;
     contacts: Array<[string, Record<string, unknown>]>;
@@ -56,11 +62,27 @@ interface OrgData extends XeroAccountingStore {
   contacts: Map<string, Record<string, unknown>>;
 }
 
+interface ConnectionRecord {
+  authEventId: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface XeroInvoiceWrite {
+  /** PUT creates only; POST creates or updates. */
+  createOnly?: boolean;
+  /** POST /Invoices/{InvoiceID or InvoiceNumber}. */
+  target?: string;
+  unitdp?: number;
+}
+
+const CODE_TTL_MS = 5 * 60 * 1000;
+const BASE_CURRENCY = 'USD';
+
 /**
  * Deterministic tax-type catalog. Xero's real tax types are org-configured;
  * the emulator models the common GST/VAT codes so delegated-tax exports can be
- * asserted end to end. `AUTOMATIC_TAX_TYPE` is the code Alga maps a
- * "tax authority calculates it" region onto when no internal rate exists.
+ * asserted end to end.
  */
 export interface XeroTaxTypeModel {
   name: string;
@@ -73,13 +95,15 @@ export const XERO_TAX_TYPE_CATALOG: Record<string, XeroTaxTypeModel> = {
   OUTPUT2: { name: 'Reduced Rate on Sales', rate: 0.05 },
   ZERORATEDOUTPUT: { name: 'Zero Rated', rate: 0 },
   EXEMPTOUTPUT: { name: 'Exempt', rate: 0 },
-  /** Automatic (tax-engine) type: Xero calculates the amount, Alga supplies none. */
-  AVALARA: { name: 'Avalara Automated Tax', rate: 0.07 },
+  /**
+   * Listed by GET /TaxRates but not usable on a write: "The Avalara tax rate look
+   * up feature does not work for transactions imported through the API"
+   * (https://developer.xero.com/documentation/api/accounting/taxrates). What Xero
+   * answers is unknown, so the emulator refuses with its own message.
+   */
+  AVALARA: { name: 'Avalara Automated Tax', rate: 0 },
   NONE: { name: 'No Tax', rate: 0 },
 };
-
-/** The catalog entry used when Alga delegates tax without an explicit rate. */
-export const AUTOMATIC_TAX_TYPE = 'AVALARA';
 
 export type XeroLineAmountType = 'Exclusive' | 'Inclusive' | 'NoTax';
 
@@ -98,6 +122,10 @@ function roundMoney(value: number): number {
 function toFiniteNumber(value: unknown): number | null {
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
+}
+
+function roundTo(value: number, places: number): number {
+  return Math.round((value + Number.EPSILON) * 10 ** places) / 10 ** places;
 }
 
 function normalizeLineAmountType(value: unknown): XeroLineAmountType | null {
@@ -126,7 +154,9 @@ export class XeroEmulatorCore implements EmulatorCore {
   private clientConnections = new Map<string, Set<string>>();
   accessTokenTtlSeconds = 1800;
   authorizeRequests: XeroAuthorizeRequest[] = [];
-  private codes = new Map<string, { clientId: string; redirectUri: string; scope: string; codeChallenge?: string }>();
+  private codes = new Map<string, { clientId: string; redirectUri: string; scope: string; codeChallenge?: string; expiresAt: number }>();
+  /** Keyed by app and tenant; outlives a disconnect so a reconnect keeps its created date. */
+  private connectionRecords = new Map<string, ConnectionRecord>();
   private accessTokens = new Map<string, { expiresAt: number; scope: string; clientId: string }>();
   private refreshTokens = new Map<string, { clientId: string; scope: string; expiresAt: number }>();
   private organisations: XeroOrganisation[] = [];
@@ -142,7 +172,12 @@ export class XeroEmulatorCore implements EmulatorCore {
   private taxRateOverrides = new Map<string, number>();
   private keepDeletedAllocations = false;
   private addedBankAccounts: Array<Record<string, unknown>> = [];
-  private idempotent = new Map<string, { fingerprint: string; at: number; status: number; body: unknown }>();
+  readonly idempotency = new XeroIdempotencyCache(() => this.nowMs());
+  readonly rateLimiter = new XeroRateLimiter(() => this.nowMs());
+  /** What an unchanged If-Modified-Since poll answers. */
+  notModifiedStatus: 304 | 200 = 304;
+  /** Default TaxType by account code, as set on an organisation's chart of accounts. */
+  private accountTaxTypes = new Map<string, string>();
   private lostResponses: Array<{ method: string; pathPrefix: string }> = [];
 
   constructor(readonly env: HostEnv) {
@@ -167,7 +202,11 @@ export class XeroEmulatorCore implements EmulatorCore {
     this.taxRateOverrides.clear();
     this.keepDeletedAllocations = false;
     this.addedBankAccounts = [];
-    this.idempotent.clear();
+    this.idempotency.reset();
+    this.rateLimiter.reset();
+    this.notModifiedStatus = 304;
+    this.accountTaxTypes.clear();
+    this.connectionRecords.clear();
     this.lostResponses = [];
     // Seed an organisation; fixtures must explicitly grant application consent.
     this.seedOrganisation({ tenantName: 'Alga Emulated Org' });
@@ -177,6 +216,28 @@ export class XeroEmulatorCore implements EmulatorCore {
     this.idCounter += 1;
     const entropy = Math.floor(this.env.rng() * 0xffffffff).toString(16).padStart(8, '0');
     return `${prefix}-${this.idCounter.toString(36)}-${entropy}`;
+  }
+
+  /** Xero identifies records by GUID. The counter keeps seeded runs collision free. */
+  private newGuid(): string {
+    this.idCounter += 1;
+    const hex = (length: number) => Math.floor(this.env.rng() * 16 ** length).toString(16).padStart(length, '0').slice(-length);
+    return `${hex(8)}-${hex(4)}-4${hex(3)}-8${hex(3)}-${this.idCounter.toString(16).padStart(12, '0')}`;
+  }
+
+  setRateLimits(limits: Partial<XeroRateLimits>): XeroRateLimits {
+    this.rateLimiter.limits = { ...this.rateLimiter.limits, ...limits };
+    return this.rateLimiter.limits;
+  }
+
+  restoreRateLimits(): XeroRateLimits {
+    this.rateLimiter.reset();
+    return { ...DEFAULT_RATE_LIMITS };
+  }
+
+  setNotModifiedStatus(status: 304 | 200): { status: number } {
+    this.notModifiedStatus = status;
+    return { status };
   }
 
   private nowMs(): number {
@@ -258,14 +319,15 @@ export class XeroEmulatorCore implements EmulatorCore {
       code,
       query,
     });
-    this.codes.set(code, { clientId: query.client_id, redirectUri, scope, codeChallenge });
+    this.codes.set(code, { clientId: query.client_id, redirectUri, scope, codeChallenge, expiresAt: this.nowMs() + CODE_TTL_MS });
     return { redirectUri, code, state: query.state ?? '' };
   }
 
   grantToken(params: Record<string, string>): XeroTokenResponse {
     if (params.grant_type === 'authorization_code') {
       const record = this.codes.get(String(params.code));
-      if (!record || record.clientId !== params.client_id || record.redirectUri !== params.redirect_uri) {
+      if (!record || record.expiresAt <= this.nowMs()
+        || record.clientId !== params.client_id || record.redirectUri !== params.redirect_uri) {
         throw new XeroWireError(400, { error: 'invalid_grant' });
       }
       this.authenticateClient(record.clientId, params.client_secret);
@@ -337,8 +399,8 @@ export class XeroEmulatorCore implements EmulatorCore {
 
   seedOrganisation(params: { tenantId?: string; tenantName: string }): XeroOrganisation {
     const organisation: XeroOrganisation = {
-      id: this.newId('conn'),
-      tenantId: params.tenantId ?? this.newId('tenant'),
+      id: this.newGuid(),
+      tenantId: params.tenantId ?? this.newGuid(),
       tenantName: params.tenantName,
       tenantType: 'ORGANISATION',
     };
@@ -353,11 +415,60 @@ export class XeroEmulatorCore implements EmulatorCore {
     return this.organisations.filter(org => clientId === undefined || this.clientConnections.get(clientId)?.has(org.tenantId));
   }
 
-  setConnections(clientId: string, xeroTenantIds: string[]): { clientId: string; xeroTenantIds: string[] } {
+  /**
+   * GET /connections.
+   * https://developer.xero.com/documentation/guides/oauth2/auth-flow
+   */
+  connectionSummaries(clientId: string, authEventId?: string): XeroRecord[] {
+    // Xero writes these UTC timestamps without a zone designator.
+    const stamp = (ms: number) => new Date(ms).toISOString().replace(/Z$/, '');
+    return this.connections(clientId)
+      .map(org => {
+        const record = this.connectionRecord(clientId, org.tenantId);
+        return {
+          ...org,
+          authEventId: record.authEventId,
+          createdDateUtc: stamp(record.createdAt),
+          updatedDateUtc: stamp(record.updatedAt),
+        };
+      })
+      .filter(connection => authEventId === undefined || connection.authEventId === authEventId);
+  }
+
+  /** Connections restored from an older state file get a record on first read. */
+  private connectionRecord(clientId: string, tenantId: string): ConnectionRecord {
+    const key = JSON.stringify([clientId, tenantId]);
+    let record = this.connectionRecords.get(key);
+    if (!record) {
+      record = { authEventId: this.newGuid(), createdAt: this.nowMs(), updatedAt: this.nowMs() };
+      this.connectionRecords.set(key, record);
+    }
+    return record;
+  }
+
+  setConnections(clientId: string, xeroTenantIds: string[]): { clientId: string; xeroTenantIds: string[]; authEventId: string } {
     if (!this.applications.has(clientId)) throw new XeroWireError(400, { error: 'invalid_client' });
     for (const tenantId of xeroTenantIds) this.org(tenantId);
+    const previous = this.clientConnections.get(clientId);
+    // One consent is one authentication event; it stamps what it newly connects.
+    const authEventId = this.newGuid();
+    for (const tenantId of xeroTenantIds) {
+      if (previous?.has(tenantId)) continue;
+      const key = JSON.stringify([clientId, tenantId]);
+      const createdAt = this.connectionRecords.get(key)?.createdAt ?? this.nowMs();
+      this.connectionRecords.set(key, { authEventId, createdAt, updatedAt: this.nowMs() });
+    }
     this.clientConnections.set(clientId, new Set(xeroTenantIds));
-    return { clientId, xeroTenantIds: [...this.clientConnections.get(clientId)!] };
+    return { clientId, xeroTenantIds: [...this.clientConnections.get(clientId)!], authEventId };
+  }
+
+  /** DELETE /connections/{connectionId}. */
+  disconnect(clientId: string, connectionId: string): void {
+    const org = this.connections(clientId).find(connection => connection.id === connectionId);
+    if (!org) {
+      throw new XeroWireError(404, { Type: null, Title: 'Not Found', Status: 404, Detail: 'Connection not found' });
+    }
+    this.clientConnections.get(clientId)!.delete(org.tenantId);
   }
 
   assertConnection(clientId: string, xeroTenantId: string): void {
@@ -401,7 +512,13 @@ export class XeroEmulatorCore implements EmulatorCore {
       { AccountID: 'acct-old-sales', Code: '299', Name: 'Legacy Sales', Type: 'REVENUE', Status: 'ARCHIVED' },
       { AccountID: 'acct-bank', Code: '090', Name: 'Operating Bank', Type: 'BANK', Status: 'ACTIVE', CurrencyCode: 'USD' },
       ...this.addedBankAccounts,
-    ];
+    ].map(account => ({ ...account, TaxType: this.accountTaxTypes.get(String(account.Code)) ?? 'NONE' }));
+  }
+
+  setAccountTaxType(code: string, taxType: string): { code: string; taxType: string } {
+    if (!(taxType in XERO_TAX_TYPE_CATALOG)) throw validationError(`TaxType '${taxType}' is not modelled`);
+    this.accountTaxTypes.set(code, taxType);
+    return { code, taxType };
   }
 
   taxRates(): Array<Record<string, unknown>> {
@@ -410,7 +527,7 @@ export class XeroEmulatorCore implements EmulatorCore {
       Name: model.name,
       TaxType: taxType,
       Status: 'ACTIVE',
-      EffectiveRate: this.taxRateOverrides.get(taxType) ?? roundMoney(model.rate * 100),
+      EffectiveRate: this.effectiveRate(taxType),
       TaxComponents:
         taxType === 'OUTPUT'
           ? [
@@ -419,6 +536,10 @@ export class XeroEmulatorCore implements EmulatorCore {
             ]
           : [],
     }));
+  }
+
+  private effectiveRate(taxType: string): number {
+    return this.taxRateOverrides.get(taxType) ?? roundMoney(XERO_TAX_TYPE_CATALOG[taxType].rate * 100);
   }
 
   items(): Array<Record<string, unknown>> {
@@ -444,67 +565,224 @@ export class XeroEmulatorCore implements EmulatorCore {
 
   // --- Invoices ---
 
+  /**
+   * Store an invoice as Xero itself would hold it. Controls and seeders use this
+   * directly, so they can place an invoice in any state; API writes go through
+   * `submitInvoices`, which applies the documented rules first.
+   */
   upsertInvoice(xeroTenantId: string, payload: Record<string, unknown>): Record<string, unknown> {
     const data = this.org(xeroTenantId);
     const existingId = typeof payload.InvoiceID === 'string' ? payload.InvoiceID : undefined;
     if (existingId && !data.invoices.has(existingId)) {
       throw new XeroWireError(404, { Type: null, Title: 'Not Found', Status: 404, Detail: `Invoice ${existingId} not found` });
     }
-    this.validateInvoiceLineCatalogRefs(payload);
-    this.validateInvoiceLineTotals(payload);
-    const sentNumber =
-      typeof payload.InvoiceNumber === 'string' && payload.InvoiceNumber !== '' ? payload.InvoiceNumber : undefined;
-    // Live Xero upserts: a POST with no InvoiceID whose InvoiceNumber matches an existing
-    // invoice updates that invoice rather than creating a second one (or failing).
-    let matchedId = existingId;
-    if (!matchedId && sentNumber !== undefined) {
-      for (const other of data.invoices.values()) {
-        if (other.InvoiceNumber === sentNumber) {
-          matchedId = String(other.InvoiceID);
-          break;
-        }
-      }
-    }
-    const invoiceId = matchedId ?? this.newId('inv');
-    const existing = matchedId ? data.invoices.get(matchedId) : undefined;
+    this.validateLines(payload);
+    const existing = this.findExistingInvoice(data, payload);
+    const draft = this.composeInvoice(existing, payload);
+    const invoiceId = existing ? String(existing.InvoiceID) : this.newGuid();
     // InvoiceNumber is returned exactly as sent; the sequence is only consumed when it is absent
     // and the invoice has no number yet (an update by InvoiceID that omits it keeps the stored one).
-    let invoiceNumber: unknown = sentNumber ?? existing?.InvoiceNumber;
+    let invoiceNumber = draft.InvoiceNumber;
     if (invoiceNumber === undefined) {
       this.invoiceNumberCounter += 1;
       invoiceNumber = `${this.invoiceNumberPrefix}${String(this.invoiceNumberCounter).padStart(this.invoiceNumberPadding, '0')}`;
     }
-    const lineAmountType = normalizeLineAmountType(payload.LineAmountTypes) ?? 'Exclusive';
-    const tax = this.calculateTax(
-      lineAmountType,
-      Array.isArray(payload.LineItems) ? (payload.LineItems as Array<Record<string, unknown>>) : [],
-    );
     const invoice: Record<string, unknown> = {
-      ...existing,
-      ...payload,
+      ...draft,
       InvoiceID: invoiceId,
       InvoiceNumber: invoiceNumber,
-      Status: payload.Status ?? existing?.Status ?? 'DRAFT',
-      LineAmountTypes: lineAmountType,
-      LineItems: tax.lines.map((line) => ({
+      LineItems: (draft.LineItems as XeroRecord[]).map((line) => ({
         ...line,
-        LineItemID: typeof line.LineItemID === 'string' ? line.LineItemID : this.newId('line'),
+        LineItemID: typeof line.LineItemID === 'string' ? line.LineItemID : this.newGuid(),
       })),
-      SubTotal: tax.subTotal,
-      TotalTax: tax.totalTax,
-      Total: tax.total,
       UpdatedDateUTC: this.nextUpdatedAt(),
     };
     data.invoices.set(invoiceId, invoice);
     return invoice;
   }
 
+  private findExistingInvoice(data: OrgData, payload: XeroRecord): XeroRecord | undefined {
+    if (typeof payload.InvoiceID === 'string') return data.invoices.get(payload.InvoiceID);
+    // Live Xero upserts: a POST with no InvoiceID whose InvoiceNumber matches an existing
+    // invoice updates that invoice rather than creating a second one (unverified).
+    if (typeof payload.InvoiceNumber !== 'string' || payload.InvoiceNumber === '') return undefined;
+    return [...data.invoices.values()].find(invoice => invoice.InvoiceNumber === payload.InvoiceNumber);
+  }
+
+  /** The stored invoice a write would produce, before IDs and numbering. */
+  private composeInvoice(existing: XeroRecord | undefined, payload: XeroRecord, unitdp?: number): XeroRecord {
+    const sentLines = Array.isArray(payload.LineItems) ? payload.LineItems as XeroRecord[] : undefined;
+    const sentType = normalizeLineAmountType(payload.LineAmountTypes);
+    // Omitted LineItems are kept, and with them the totals unless LineAmountTypes changes.
+    const keepLines = existing !== undefined && sentLines === undefined;
+    const lineAmountType = sentType
+      ?? (keepLines ? normalizeLineAmountType(existing.LineAmountTypes) : null)
+      ?? 'Exclusive';
+    let amounts: XeroRecord = {};
+    if (!keepLines || lineAmountType !== existing.LineAmountTypes) {
+      const lines = keepLines
+        ? (existing.LineItems as XeroRecord[]).map(({ TaxAmount: _recalculated, ...line }) => line)
+        : this.roundUnitAmounts(sentLines ?? [], unitdp);
+      const tax = this.calculateTax(lineAmountType, lines);
+      amounts = { LineItems: tax.lines, SubTotal: tax.subTotal, TotalTax: tax.totalTax, Total: tax.total };
+    }
+    const sentNumber =
+      typeof payload.InvoiceNumber === 'string' && payload.InvoiceNumber !== '' ? payload.InvoiceNumber : undefined;
+    return {
+      ...existing,
+      ...payload,
+      ...amounts,
+      InvoiceNumber: sentNumber ?? existing?.InvoiceNumber,
+      Status: payload.Status ?? existing?.Status ?? 'DRAFT',
+      LineAmountTypes: lineAmountType,
+      CurrencyCode: payload.CurrencyCode ?? existing?.CurrencyCode ?? BASE_CURRENCY,
+      // "If the Date element is not specified it will default to the current date."
+      Date: payload.Date ?? existing?.Date ?? this.env.clock.now().toISOString().slice(0, 10),
+    };
+  }
+
+  /** https://developer.xero.com/documentation/guides/how-to-guides/rounding-in-xero#unit-prices */
+  private roundUnitAmounts(lines: XeroRecord[], unitdp: number | undefined): XeroRecord[] {
+    // Internal callers pass no unitdp and keep what they were given.
+    if (unitdp === undefined) return lines;
+    return lines.map(line => (toFiniteNumber(line.UnitAmount) === null
+      ? line
+      : { ...line, UnitAmount: roundTo(Number(line.UnitAmount), unitdp) }));
+  }
+
+  private validateLines(payload: XeroRecord): void {
+    this.validateInvoiceLineCatalogRefs(payload);
+    this.validateInvoiceLineTotals(payload);
+  }
+
+  /** One invoice of an API write. Throws before anything is stored or numbered. */
+  private submitInvoice(xeroTenantId: string, payload: XeroRecord, write: XeroInvoiceWrite): XeroRecord {
+    const data = this.org(xeroTenantId);
+    let sent = payload;
+    if (write.target) {
+      const target = this.invoiceByIdOrNumber(xeroTenantId, write.target);
+      sent = { ...payload, InvoiceID: target.InvoiceID };
+    }
+    const existing = this.findExistingInvoice(data, sent);
+    const refuse = (errors: string[]) => {
+      if (errors.length) {
+        throw new XeroWireError(400, {
+          Type: 'ValidationException',
+          Title: 'A validation exception occurred',
+          Status: 400,
+          Detail: errors[0],
+          Elements: [{ ValidationErrors: errors.map(Message => ({ Message })) }],
+        });
+      }
+    };
+    if (write.createOnly && existing) {
+      refuse([sent.InvoiceID
+        ? 'PUT only creates invoices; use POST to update one'
+        : `Invoice number ${sent.InvoiceNumber} is already in use`]);
+    }
+    if (!existing && sent.InvoiceID) {
+      throw new XeroWireError(404, { Type: null, Title: 'Not Found', Status: 404, Detail: `Invoice ${sent.InvoiceID} not found` });
+    }
+    const unitdp = write.unitdp ?? 2;
+    const normalized = Array.isArray(sent.LineItems)
+      ? { ...sent, LineItems: this.roundUnitAmounts(sent.LineItems, unitdp) }
+      : sent;
+    if (!existing) refuse(createErrors(normalized));
+    this.validateLines(normalized);
+    if (existing) {
+      const view = presentInvoice(data, existing);
+      refuse(updateErrors(normalized, view, this.composeInvoice(existing, this.mergeDescriptiveLines(view, normalized), unitdp)));
+      if (Number(view.AmountPaid) > 0 || Number(view.AmountCredited) > 0 || view.Status === 'PAID') {
+        return this.upsertInvoice(xeroTenantId, this.mergeDescriptiveLines(view, normalized));
+      }
+    }
+    return this.upsertInvoice(xeroTenantId, normalized);
+  }
+
+  /** On a paid invoice a line may be sent with only what is allowed to change. */
+  private mergeDescriptiveLines(view: XeroRecord, payload: XeroRecord): XeroRecord {
+    const paid = Number(view.AmountPaid) > 0 || Number(view.AmountCredited) > 0 || view.Status === 'PAID';
+    if (!paid || !Array.isArray(payload.LineItems)) return payload;
+    const stored = new Map((view.LineItems as XeroRecord[]).map(line => [line.LineItemID, line]));
+    return { ...payload, LineItems: payload.LineItems.map((line: XeroRecord) => ({ ...stored.get(line.LineItemID), ...line })) };
+  }
+
   /**
-   * Model Xero's tax arithmetic on upsert. `NoTax` forces every line to NONE and
-   * zero tax; a configured (non-NONE) TaxType is treated as Xero-authoritative
-   * and an omitted TaxAmount is calculated from the catalog rate, matching
-   * delegated-tax exports where Alga omits tax amounts. An explicit TaxAmount
-   * is kept as an override, as Xero does.
+   * A batch of invoices. Without `summarizeErrors=false` one invalid invoice
+   * refuses the request and nothing changes; with it, each invoice is answered
+   * with its own status.
+   * https://developer.xero.com/documentation/api/accounting/requests-and-responses#creating-many-resources
+   */
+  submitInvoices(
+    xeroTenantId: string,
+    payloads: XeroRecord[],
+    write: XeroInvoiceWrite & { summarizeErrors?: boolean } = {},
+  ): Array<{ invoice: XeroRecord; errors?: Array<{ Message: string }> }> {
+    if (new Set(payloads.map(payload => payload.Type).filter(Boolean)).size > 1) {
+      throw validationError('All invoices included in a request must be of the same type');
+    }
+    const data = this.org(xeroTenantId);
+    const before = { invoices: new Map(data.invoices), counter: this.invoiceNumberCounter };
+    // Whatever ends the request, a 400, a 404 or an unexpected error, nothing of the batch is kept.
+    try {
+      const elements: XeroRecord[] = [];
+      const results = payloads.map((payload) => {
+        try {
+          return { invoice: this.submitInvoice(xeroTenantId, payload, write) };
+        } catch (error) {
+          if (!(error instanceof XeroWireError) || error.status !== 400) throw error;
+          const errors = (error.body.Elements as XeroRecord[] | undefined)?.[0]?.ValidationErrors
+            ?? [{ Message: String(error.body.Detail) }];
+          elements.push({
+            ...(payload.InvoiceID ? { InvoiceID: payload.InvoiceID } : {}),
+            ...(payload.InvoiceNumber ? { InvoiceNumber: payload.InvoiceNumber } : {}),
+            ValidationErrors: errors,
+          });
+          return { invoice: payload, errors };
+        }
+      });
+      if (elements.length && write.summarizeErrors !== false) {
+        throw new XeroWireError(400, {
+          Type: 'ValidationException',
+          Title: 'A validation exception occurred',
+          Status: 400,
+          Detail: elements[0].ValidationErrors[0].Message,
+          Elements: elements,
+        });
+      }
+      return results;
+    } catch (error) {
+      data.invoices = before.invoices;
+      this.invoiceNumberCounter = before.counter;
+      throw error;
+    }
+  }
+
+  invoiceByIdOrNumber(xeroTenantId: string, identifier: string): XeroRecord {
+    const data = this.org(xeroTenantId);
+    return data.invoices.get(identifier)
+      ?? [...data.invoices.values()].find(invoice => invoice.InvoiceNumber === identifier)
+      ?? this.getInvoice(xeroTenantId, identifier);
+  }
+
+  /** An invoice with computed amounts and its contact summary, which filters apply to. */
+  invoiceView(xeroTenantId: string, invoice: XeroRecord): XeroRecord {
+    const data = this.org(xeroTenantId);
+    const contactId = (invoice.Contact as XeroRecord | undefined)?.ContactID;
+    const name = data.contacts.get(String(contactId))?.Name;
+    return {
+      ...presentInvoice(data, invoice),
+      Contact: { ...(invoice.Contact as XeroRecord | undefined), ...(name === undefined ? {} : { Name: name }) },
+    };
+  }
+
+  /**
+   * Model Xero's tax arithmetic on a write, per line and rounded per line.
+   * https://developer.xero.com/documentation/guides/how-to-guides/tax-in-xero
+   *
+   * An omitted TaxType is the default of the account the line is coded to; an
+   * omitted TaxAmount is calculated; an explicit one overrides. `NoTax` forces
+   * NONE and zero.
    */
   private calculateTax(
     lineAmountType: XeroLineAmountType,
@@ -512,53 +790,38 @@ export class XeroEmulatorCore implements EmulatorCore {
   ): { lines: Array<Record<string, unknown>>; subTotal: number; totalTax: number; total: number } {
     let subTotal = 0;
     let totalTax = 0;
+    const accounts = new Map(this.accounts().map(account => [String(account.Code), String(account.TaxType)]));
     const lines = rawLines.map((line) => {
       const quantity = toFiniteNumber(line.Quantity) ?? 1;
       const unitAmount = toFiniteNumber(line.UnitAmount) ?? 0;
-      const suppliedLineAmount = toFiniteNumber(line.LineAmount);
-      const lineAmount = suppliedLineAmount ?? roundMoney(quantity * unitAmount);
+      const lineAmount = toFiniteNumber(line.LineAmount) ?? this.lineTotal(quantity, unitAmount, line);
 
       const suppliedTaxType = typeof line.TaxType === 'string' && line.TaxType !== '' ? line.TaxType : undefined;
-      if (suppliedTaxType && !(suppliedTaxType in XERO_TAX_TYPE_CATALOG)) {
-        const message = `TaxType '${suppliedTaxType}' is not a valid tax type for this organisation`;
-        throw new XeroWireError(400, {
-          Type: 'ValidationException',
-          Title: 'A validation exception occurred',
-          Status: 400,
-          Detail: message,
-          Elements: [{ ValidationErrors: [{ Message: message }] }],
-        });
+      const resolved = suppliedTaxType ?? accounts.get(String(line.AccountCode)) ?? 'NONE';
+      if (!(resolved in XERO_TAX_TYPE_CATALOG)) {
+        throw validationError(`TaxType '${resolved}' is not a valid tax type for this organisation`);
+      }
+      if (resolved === 'AVALARA') {
+        throw validationError('Xero emulator does not model AVALARA: Xero documents it as not working through the API, '
+          + 'and its response is unknown (emulator message)');
       }
 
-      let taxType: string;
-      let taxAmount: number;
-      let netAmount: number;
-      if (lineAmountType === 'NoTax') {
-        taxType = 'NONE';
-        taxAmount = 0;
-        netAmount = roundMoney(lineAmount);
-      } else if (suppliedTaxType && suppliedTaxType !== 'NONE') {
-        taxType = suppliedTaxType;
-        const rate = XERO_TAX_TYPE_CATALOG[taxType].rate;
-        const suppliedTaxAmount = toFiniteNumber(line.TaxAmount);
-        if (suppliedTaxAmount !== null) {
-          // Xero honours an explicit line TaxAmount as an override of its own
-          // calculation; only an omitted amount is calculated from the rate.
-          taxAmount = roundMoney(suppliedTaxAmount);
-          netAmount = lineAmountType === 'Inclusive'
-            ? roundMoney(lineAmount - taxAmount)
-            : roundMoney(lineAmount);
-        } else if (lineAmountType === 'Inclusive') {
-          taxAmount = roundMoney((lineAmount * rate) / (1 + rate));
-          netAmount = roundMoney(lineAmount - taxAmount);
+      const taxType = lineAmountType === 'NoTax' ? 'NONE' : resolved;
+      const suppliedTaxAmount = toFiniteNumber(line.TaxAmount);
+      let taxAmount = 0;
+      let netAmount = roundMoney(lineAmount);
+      if (lineAmountType !== 'NoTax' && taxType === 'NONE') {
+        taxAmount = suppliedTaxAmount ?? 0;
+      } else if (lineAmountType !== 'NoTax') {
+        const rate = this.effectiveRate(taxType) / 100;
+        if (lineAmountType === 'Inclusive') {
+          netAmount = suppliedTaxAmount === null
+            ? roundMoney(lineAmount / (1 + rate))
+            : roundMoney(lineAmount - suppliedTaxAmount);
+          taxAmount = roundMoney(suppliedTaxAmount ?? lineAmount - netAmount);
         } else {
-          netAmount = roundMoney(lineAmount);
-          taxAmount = roundMoney(netAmount * rate);
+          taxAmount = roundMoney(suppliedTaxAmount ?? netAmount * rate);
         }
-      } else {
-        taxType = 'NONE';
-        taxAmount = toFiniteNumber(line.TaxAmount) ?? 0;
-        netAmount = roundMoney(lineAmount);
       }
 
       subTotal = roundMoney(subTotal + netAmount);
@@ -568,13 +831,19 @@ export class XeroEmulatorCore implements EmulatorCore {
         Quantity: quantity,
         UnitAmount: unitAmount,
         LineAmount: lineAmount,
-        NetAmount: netAmount,
         TaxType: taxType,
         TaxAmount: taxAmount,
       };
     });
 
     return { lines, subTotal, totalTax, total: roundMoney(subTotal + totalTax) };
+  }
+
+  /** `LineAmount = Quantity * UnitAmount * ((100 - DiscountRate) / 100)`, or less DiscountAmount. */
+  private lineTotal(quantity: number, unitAmount: number, line: XeroRecord): number {
+    const rate = toFiniteNumber(line.DiscountRate ?? 0) ?? 0;
+    const discount = toFiniteNumber(line.DiscountAmount ?? 0) ?? 0;
+    return roundMoney((quantity * unitAmount * (100 - rate)) / 100 - discount);
   }
 
   /**
@@ -700,36 +969,6 @@ export class XeroEmulatorCore implements EmulatorCore {
   }
 
   /**
-   * `If-Modified-Since` + page invoice polling, the surface the real Xero
-   * client pages through. Xero caps a page at 100 records; `hasMore` mirrors
-   * the client's "a full page means there may be another" contract.
-   */
-  listChangedInvoices(
-    xeroTenantId: string,
-    modifiedAfter: string | null,
-    page: number,
-  ): { invoices: Array<Record<string, unknown>>; hasMore: boolean } {
-    const data = this.org(xeroTenantId);
-    const sinceMs = modifiedAfter ? Date.parse(modifiedAfter) : Number.NEGATIVE_INFINITY;
-    const threshold = Number.isNaN(sinceMs) ? Number.NEGATIVE_INFINITY : sinceMs;
-    const matching = [...data.invoices.values()]
-      .filter((invoice) => {
-        const updated = Date.parse(String(invoice.UpdatedDateUTC));
-        return Number.isNaN(updated) ? false : updated > threshold;
-      })
-      .sort((a, b) => {
-        const diff = Date.parse(String(a.UpdatedDateUTC)) - Date.parse(String(b.UpdatedDateUTC));
-        return diff !== 0 ? diff : String(a.InvoiceID).localeCompare(String(b.InvoiceID));
-      });
-
-    const pageSize = 100;
-    const safePage = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
-    const start = (safePage - 1) * pageSize;
-    const invoices = matching.slice(start, start + pageSize);
-    return { invoices, hasMore: start + invoices.length < matching.length };
-  }
-
-  /**
    * Mirror live Xero's line-level catalog validation: an ItemCode must name an
    * item in Products & Services, and an AccountCode must name a usable (not
    * archived) account. This is precisely the failure mode of support case
@@ -777,7 +1016,7 @@ export class XeroEmulatorCore implements EmulatorCore {
       const unitAmount = Number(line.UnitAmount);
       const lineAmount = Number(line.LineAmount);
       if (![quantity, unitAmount, lineAmount].every(Number.isFinite)) continue;
-      const expected = Math.round(quantity * unitAmount * 100) / 100;
+      const expected = this.lineTotal(quantity, unitAmount, line);
       if (Math.round(lineAmount * 100) !== Math.round(expected * 100)) {
         const message = `The line total ${lineAmount.toFixed(2)} does not match the expected line total ${expected.toFixed(2)}`;
         throw new XeroWireError(400, {
@@ -802,7 +1041,7 @@ export class XeroEmulatorCore implements EmulatorCore {
   /** GET /Invoices: every invoice of the organisation, optionally filtered by `where` (e.g. Reference=="..."). */
   queryInvoices(xeroTenantId: string, where?: string): Array<Record<string, unknown>> {
     const all = [...this.org(xeroTenantId).invoices.values()];
-    return where ? all.filter(parseWhere(where)) : all;
+    return where ? all.map(invoice => this.invoiceView(xeroTenantId, invoice)).filter(parseWhere(where)) : all;
   }
 
   /**
@@ -862,13 +1101,15 @@ export class XeroEmulatorCore implements EmulatorCore {
   /** Bookkeeping the adjustments module needs from the core. */
   accountingHost(): XeroAccountingHost {
     return {
-      newId: prefix => this.newId(prefix),
+      newId: () => this.newGuid(),
       nextUpdatedAt: () => this.nextUpdatedAt(),
       accounts: () => this.accounts(),
       keepsDeletedAllocations: () => this.keepDeletedAllocations,
       calculateNote: payload => {
-        this.validateInvoiceLineCatalogRefs(payload);
-        this.validateInvoiceLineTotals(payload);
+        if ((payload.LineItems as XeroRecord[] | undefined)?.some(line => line.DiscountRate != null || line.DiscountAmount != null)) {
+          throw validationError('Credit notes do not support discounts');
+        }
+        this.validateLines(payload);
         const lineAmountType = normalizeLineAmountType(payload.LineAmountTypes) ?? 'Exclusive';
         const tax = this.calculateTax(lineAmountType, Array.isArray(payload.LineItems) ? payload.LineItems as XeroRecord[] : []);
         return {
@@ -894,32 +1135,6 @@ export class XeroEmulatorCore implements EmulatorCore {
   setTaxRate(taxType: string, effectiveRate: number): { taxType: string; effectiveRate: number } {
     this.taxRateOverrides.set(taxType, effectiveRate);
     return { taxType, effectiveRate };
-  }
-
-  /**
-   * Replay the first response for a repeated Idempotency-Key. Errors replay
-   * too, and reusing a key for a different request is refused.
-   */
-  withIdempotency(key: string | undefined, fingerprint: string, run: () => unknown): { status: number; body: unknown } {
-    if (key && key.length > 128) throw new XeroWireError(400, { error: 'Idempotency-Key is too long' });
-    const saved = key ? this.idempotent.get(key) : undefined;
-    if (saved && this.nowMs() - saved.at < IDEMPOTENCY_TTL_MS) {
-      if (saved.fingerprint !== fingerprint) {
-        throw new XeroWireError(400, { Detail: 'Idempotency key was already used for a different request' });
-      }
-      return saved;
-    }
-    let status = 200;
-    let body: unknown;
-    try {
-      body = run();
-    } catch (error) {
-      if (!(error instanceof XeroWireError)) throw error;
-      status = error.status;
-      body = error.body;
-    }
-    if (key) this.idempotent.set(key, { fingerprint, at: this.nowMs(), status, body: structuredClone(body) });
-    return { status, body };
   }
 
   /** Apply the next matching write, then drop the connection before responding. */
@@ -949,27 +1164,99 @@ export class XeroEmulatorCore implements EmulatorCore {
 
   upsertContact(xeroTenantId: string, payload: Record<string, unknown>): Record<string, unknown> {
     const data = this.org(xeroTenantId);
-    const name = typeof payload.Name === 'string' ? payload.Name : '';
-    if (!name) {
-      throw new XeroWireError(400, { Type: 'ValidationException', Title: 'A validation exception occurred', Status: 400, Detail: 'Contact Name is required' });
-    }
-    const existing = [...data.contacts.values()].find((contact) => contact.Name === name);
-    const contactId = typeof payload.ContactID === 'string' ? payload.ContactID : (existing?.ContactID as string | undefined) ?? this.newId('contact');
+    const sentId = typeof payload.ContactID === 'string' ? payload.ContactID : undefined;
+    const name = typeof payload.Name === 'string' ? payload.Name : undefined;
+    const existing = sentId
+      ? data.contacts.get(sentId)
+      : [...data.contacts.values()].find((contact) => contact.Name === name);
+    if (!name && !existing) throw validationError('Contact Name is required');
+    const contactId = sentId ?? (existing?.ContactID as string | undefined) ?? this.newGuid();
+    // "If you exclude an element then the existing value will be preserved."
     const contact: Record<string, unknown> = {
       ...existing,
       ...payload,
       ContactID: contactId,
       ContactStatus: payload.ContactStatus ?? existing?.ContactStatus ?? 'ACTIVE',
-      UpdatedDateUTC: this.env.clock.now().toISOString(),
+      UpdatedDateUTC: this.nextUpdatedAt(),
     };
     data.contacts.set(contactId, contact);
     return contact;
   }
 
-  /** `where` uses the modelled filter subset (see whereClause.ts), e.g. Name=="...". */
+  /**
+   * One contact of an API write.
+   * https://developer.xero.com/documentation/api/accounting/contacts
+   */
+  submitContact(xeroTenantId: string, payload: XeroRecord, write: { createOnly?: boolean; target?: string } = {}): XeroRecord {
+    const data = this.org(xeroTenantId);
+    const sent = write.target
+      ? { ...payload, ContactID: this.contactByIdOrNumber(xeroTenantId, write.target).ContactID }
+      : payload;
+    const name = sent.Name;
+    if (name !== undefined) {
+      if (typeof name !== 'string' || name === '') throw validationError('Contact Name is required');
+      if (name.length > 255) throw validationError('Contact Name must not be longer than 255 characters');
+    }
+    const matches = (contact: XeroRecord) => (name !== undefined && contact.Name === name)
+      || (sent.ContactNumber !== undefined && contact.ContactNumber === sent.ContactNumber);
+    if (write.createOnly && [...data.contacts.values()].some(matches)) {
+      throw validationError('A contact with this Name or ContactNumber already exists');
+    }
+    return this.upsertContact(xeroTenantId, sent);
+  }
+
+  /** A batch of contacts, refused whole unless `summarizeErrors=false`. */
+  submitContacts(
+    xeroTenantId: string,
+    payloads: XeroRecord[],
+    write: { createOnly?: boolean; target?: string; summarizeErrors?: boolean } = {},
+  ): Array<{ contact: XeroRecord; errors?: Array<{ Message: string }> }> {
+    const data = this.org(xeroTenantId);
+    const before = new Map(data.contacts);
+    try {
+      const elements: XeroRecord[] = [];
+      const results = payloads.map((payload) => {
+        try {
+          return { contact: this.submitContact(xeroTenantId, payload, write) };
+        } catch (error) {
+          if (!(error instanceof XeroWireError) || error.status !== 400) throw error;
+          const errors = [{ Message: String(error.body.Detail) }];
+          elements.push({ ...(payload.Name ? { Name: payload.Name } : {}), ValidationErrors: errors });
+          return { contact: payload, errors };
+        }
+      });
+      if (elements.length && write.summarizeErrors !== false) {
+        throw new XeroWireError(400, {
+          Type: 'ValidationException',
+          Title: 'A validation exception occurred',
+          Status: 400,
+          Detail: elements[0].ValidationErrors[0].Message,
+          Elements: elements,
+        });
+      }
+      return results;
+    } catch (error) {
+      data.contacts = before;
+      throw error;
+    }
+  }
+
+  contactByIdOrNumber(xeroTenantId: string, identifier: string): XeroRecord {
+    const data = this.org(xeroTenantId);
+    const contact = data.contacts.get(identifier)
+      ?? [...data.contacts.values()].find(entry => entry.ContactNumber === identifier);
+    if (!contact) {
+      throw new XeroWireError(404, { Type: null, Title: 'Not Found', Status: 404, Detail: `Contact ${identifier} not found` });
+    }
+    return contact;
+  }
+
+  /** Name, EmailAddress and AccountNumber filters ignore case and accents. */
   queryContacts(xeroTenantId: string, where?: string): Array<Record<string, unknown>> {
     const all = [...this.org(xeroTenantId).contacts.values()];
-    return where ? all.filter(parseWhere(where)) : all;
+    return where
+      ? all.filter(parseWhere(where, { insensitiveFields: ['name', 'emailaddress', 'accountnumber'] }))
+      : all;
   }
 
   contacts(): Array<Record<string, unknown>> {
@@ -989,6 +1276,8 @@ export class XeroEmulatorCore implements EmulatorCore {
       accessTokens: [...this.accessTokens.entries()],
       refreshTokens: [...this.refreshTokens.entries()],
       organisations: this.organisations,
+      connectionRecords: [...this.connectionRecords.entries()],
+      accountTaxTypes: [...this.accountTaxTypes.entries()],
       orgData: [...this.orgData.entries()].map(([tenantId, data]): XeroSnapshot['orgData'][number] => [
         tenantId,
         {
@@ -1012,6 +1301,8 @@ export class XeroEmulatorCore implements EmulatorCore {
     this.accessTokens = new Map(s.accessTokens);
     this.refreshTokens = new Map(s.refreshTokens);
     this.organisations = s.organisations;
+    this.connectionRecords = new Map(s.connectionRecords ?? []);
+    this.accountTaxTypes = new Map(s.accountTaxTypes ?? []);
     this.orgData = new Map(
       s.orgData.map(([tenantId, data]) => [tenantId, {
         invoices: new Map(data.invoices), contacts: new Map(data.contacts),

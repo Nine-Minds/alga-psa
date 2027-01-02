@@ -28,6 +28,8 @@ import ProjectBillingScheduleEntry from '../models/projectBillingScheduleEntry';
 import { persistInvoiceCharges, persistManualInvoiceCharges, recalculatePercentageDiscountInvoiceCharges, resolveTaxRegionCodeForRate, validateManualChargeAttribution } from '../services/invoiceService'; // Import persistManualInvoiceCharges
 import QuoteActivity from '../models/quoteActivity';
 import { remarkProviderInvoiceTax } from '../lib/tax-provider/remarkInvoiceTax';
+import { queueTaxProviderCommit } from '../lib/tax-provider/queueCommit';
+import { handleDeletedTaxProviderInvoice } from '../lib/tax-provider/queueVoid';
 import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { QUOTE_ACTIVITY_TYPES } from '../lib/quoteActivityTypes';
 import { reconcileAutomaticInvoiceAdjustments } from '../services/invoiceAutomaticAdjustments';
@@ -1367,6 +1369,20 @@ export async function finalizeInvoiceWithKnex(
       throw expectedInvoiceActionError('Invoice is already finalized');
     }
 
+    // The draft may have changed since the preflight, so a provider invoice is
+    // checked again under lock. Lock order matches the tax write-back: tenant
+    // billing lock, invoice row, then document row.
+    if (invoice.tax_provider) {
+      await tenantScopedTable(trx, tenant, 'tax_provider_documents')
+        .where({ invoice_id: invoiceId })
+        .forUpdate()
+        .first('invoice_id');
+      const current = await validateInvoiceFinalizationInternal(trx as unknown as Knex, tenant, invoiceId);
+      if (!current.canFinalize) {
+        throw expectedInvoiceActionError(current.error || 'Invoice cannot be finalized');
+      }
+    }
+
     // A refund note that reached draft must not post credit again.
     const linkedRefusal = await findLinkedRefundNoteRefusal(trx, tenant, invoiceId);
     if (linkedRefusal) {
@@ -1605,6 +1621,13 @@ export async function finalizeInvoiceWithKnex(
           connectionId: publication.command.connection_id,
         };
       }
+    }
+
+    // The provider hears of the finalize from the queue, never from here. A
+    // negative invoice is committed like any other until credit notes are
+    // refunded instead (PRD §3.6).
+    if (isTaxProviderInvoice(invoice)) {
+      await queueTaxProviderCommit(trx, tenant, invoiceId);
     }
 
     // Audit row in the same transaction: a failed audit rolls the finalize back.
@@ -3251,6 +3274,13 @@ export async function deleteInvoiceWithKnex(
     // deleting the invoice row so restrictive composite FKs do not block
     // editable draft deletion (inert on CE builds and unbound invoices).
     await deleteDraftInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, invoiceId);
+
+    // 10d. For a provider invoice, queue a self-contained void (finalized) or
+    // cancel queued work (draft) before deleting the invoice row, which
+    // cascades tax_provider_documents.
+    if (isTaxProviderInvoice(invoice)) {
+      await handleDeletedTaxProviderInvoice(trx, tenant, invoice);
+    }
 
     // 11. Delete invoice record
     await tenantScopedTable(trx, tenant, 'invoices')

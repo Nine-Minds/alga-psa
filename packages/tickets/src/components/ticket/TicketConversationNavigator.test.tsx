@@ -458,6 +458,21 @@ describe('S17 ticket conversation destinations', () => {
     expect(link).toHaveAttribute('id', 'ticket-navigator-activity-message-a-file-file-a');
   });
 
+  it.each([
+    ['a named conversation', '?conversation=conversation-b'],
+    ['All activity', '?conversation=all'],
+  ])('names a refused reply file in %s', async (_where, search) => {
+    history.replaceState(null, '', `/msp/tickets/ticket-a${search}`);
+    const refusedFiles = [{ name: 'setup.exe', reason: 'type' as const }];
+    const named = detail(sharedRow, 'See the attached files.');
+    list.mockResolvedValue([sharedRow]);
+    read.mockResolvedValue({ ...named, messages: named.messages.map((message) => ({ ...message, refusedFiles })) });
+    activity.mockResolvedValue([{ ...namedActivity, refusedFiles }]);
+    render(view(serving));
+    expect(await screen.findByText('setup.exe: this file type is not allowed.')).toBeVisible();
+    expect(screen.getByText('Files not accepted:')).toBeVisible();
+  });
+
   it('links a main message’s ticket documents to the documents route and shows no empty body', async () => {
     history.replaceState(null, '', '/msp/tickets/ticket-a?conversation=all');
     list.mockResolvedValue([sharedRow]);

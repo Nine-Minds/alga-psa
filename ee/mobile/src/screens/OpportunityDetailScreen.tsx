@@ -802,7 +802,7 @@ function TimelineRow({
   theme: Theme;
   entry: TimelineItem;
   isLast: boolean;
-  t: (key: string, def: string, opts?: Record<string, unknown>) => string;
+  t: (key: string, ...args: [def: string] | [def: string, opts: Record<string, unknown>]) => string;
 }) {
   const date = formatDate(entry.interaction_date);
   const meta = [entry.user_name, date].filter(Boolean).join(" · ");

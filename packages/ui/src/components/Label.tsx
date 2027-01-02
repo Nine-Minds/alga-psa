@@ -30,7 +30,7 @@ function Label({
   return (
     <LabelPrimitive.Root
       ref={ref}
-      className={`${labelSizeClasses[size]} font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 ${className ?? ''}`}
+      className={`${labelSizeClasses[size]} font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 ${className ?? ''}`}
       {...props}
     >
       {required && <RequiredMark />}

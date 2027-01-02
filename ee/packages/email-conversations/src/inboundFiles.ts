@@ -4,6 +4,7 @@ import type { bindInboundConversationFileWriter } from '@alga-psa/conversations/
 import {
   isRfc822RoutingId, TICKET_CONVERSATION_MESSAGE_ID_PREFIX, type TicketConversationInboundMatcher,
 } from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
+import { fileNameCarriesReplyRouting } from './replyRouting';
 
 /** A file can carry our reply token, as the returned original in a bounce does. */
 function carriesReplyRouting(mimeType: string, content: Buffer): boolean {
@@ -31,7 +32,9 @@ export function createInboundArtifactDestination(
     return {
       maxBytes: CONVERSATION_FILE_MAX_BYTES,
       async write(file) {
-        if (carriesReplyRouting(file.mimeType, file.content)) return { skipped: 'attachment_contains_reply_routing' };
+        if (fileNameCarriesReplyRouting(file.fileName) || carriesReplyRouting(file.mimeType, file.content)) {
+          return { skipped: 'attachment_contains_reply_routing' };
+        }
         try {
           const result = await writer.attach(db, message, file);
           return result.status === 'stored' ? { fileId: result.fileId } : { skipped: 'conversation_unavailable' };
@@ -43,6 +46,7 @@ export function createInboundArtifactDestination(
         }
       },
       settle: (ids) => writer.settle(db, message, ids),
+      refuse: (files) => writer.refuse(db, message, files),
       abandon: (ids) => writer.abandon(db, message, ids),
       pending: () => writer.pending(db, message),
     };

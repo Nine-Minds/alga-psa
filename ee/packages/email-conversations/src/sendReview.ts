@@ -5,15 +5,17 @@ import { tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import {
   assertConversationPostable, bindReviewedConversationPublisher, ConversationError, isConversationUuid,
   lockConversationDraftRevision, requireTicketConversations,
-  type ConversationActor, type ConversationDraftPayload, type ConversationKindRegistration,
+  type ConversationActor, type ConversationDraftPayload,
   type ConversationMessagePublication, type ConversationOwnerRef,
 } from '@alga-psa/conversations/server';
+import { EMPTY_CONVERSATION_EDITOR_CONTENT } from '@alga-psa/conversations';
 import {
   assertPublishableSource, assertConversationFilePath, CONVERSATION_FILE_MAX_COUNT, CONVERSATION_FILE_OWNER_TYPE,
-  ConversationFileError, prepareConversationFilePublication, resolveReadableFile, sha256Hex,
+  ConversationFileError, lockPreparedSharedCopies, prepareConversationFilePublication, resolveReadableFile, sha256Hex,
   type ConversationFileRow, type ConversationFileStorage, type ConversationFileSummary,
 } from '@alga-psa/conversations/files';
 import { EmailConversationError } from './errors';
+import { sharedEmailKindDefinition } from './kindSlot';
 import { CHANNELS } from './storage';
 
 export const OPERATIONS = 'email_conversation_send_operations';
@@ -21,13 +23,15 @@ export const EMAIL_RECIPIENTS_DRAFT_FIELD = 'emailRecipients';
 
 const address = z.email().max(254);
 const recipients = z.strictObject({ to: address.array().min(1), cc: address.array() });
+// A draft autosaves while its recipients are still being chosen. Review requires a To.
+const draftRecipients = z.strictObject({ to: address.array(), cc: address.array() });
 const uuid = z.string().refine(isConversationUuid).transform((id) => id.toLowerCase());
 const revision = z.number().int().min(1).max(2147483646);
 const prepareInput = z.strictObject({ conversationId: uuid, revision });
 const confirmInput = z.strictObject({ operationId: uuid, envelopeHash: z.string().regex(/^[0-9a-f]{64}$/), revision: revision.optional() });
 
 export function validateEmailRecipients(value: unknown): boolean {
-  return recipients.safeParse(value).success;
+  return draftRecipients.safeParse(value).success;
 }
 
 export interface EmailConversationEnvelope {
@@ -81,15 +85,22 @@ export interface Operation {
   resend_wire_check_at: Date | null;
   comment_id: string | null;
   thread_id: string | null;
+  /** The operation that published the message and its files. Null: this one. */
+  published_operation_id: string | null;
+  attempt: number;
+  decided_by: string | null;
+  decided_at: Date | null;
 }
 
-let reviewedPublisher: ReturnType<typeof bindReviewedConversationPublisher> | undefined;
-export function registerEmailConversationSendWriter(registration: ConversationKindRegistration): void {
-  reviewedPublisher = bindReviewedConversationPublisher(registration);
+/** Bound when used, from the definition any copy of this package registered. */
+function reviewedPublisher() {
+  const definition = sharedEmailKindDefinition();
+  if (!definition) throw new ConversationError('CONVERSATION_KIND_UNAVAILABLE');
+  return bindReviewedConversationPublisher(definition);
 }
 
-async function sendActor(input: ConversationActor): Promise<ConversationActor> {
-  if (!reviewedPublisher) throw new ConversationError('CONVERSATION_KIND_UNAVAILABLE');
+export async function sendActor(input: ConversationActor): Promise<ConversationActor> {
+  if (!sharedEmailKindDefinition()) throw new ConversationError('CONVERSATION_KIND_UNAVAILABLE');
   if (![input?.tenant, input?.userId].every(isConversationUuid)) throw new ConversationError('CONVERSATION_NOT_FOUND');
   const actor = { ...input, tenant: input.tenant.toLowerCase(), userId: input.userId.toLowerCase() };
   await requireTicketConversations(actor.tenant, 'serve');
@@ -98,7 +109,7 @@ async function sendActor(input: ConversationActor): Promise<ConversationActor> {
 
 /** Take the ticket lock before the conversation (the ticket deletion path takes them in this order).
  * The conversation lock also serializes confirmation with the writer's attention version update. */
-async function lockDestination(trx: Knex.Transaction, actor: ConversationActor, conversationId: string) {
+export async function lockDestination(trx: Knex.Transaction, actor: ConversationActor, conversationId: string) {
   const scoped = tenantDb(trx, actor.tenant);
   const destination = () => scoped.table('conversations').where({
     conversation_id: conversationId, owner_type: 'ticket', kind: 'email',
@@ -160,11 +171,14 @@ const fileOwner = (conversationId: string) => ({
   ownerType: CONVERSATION_FILE_OWNER_TYPE, ownerId: conversationId, conversationId,
 });
 
+type LockedDraft = Awaited<ReturnType<typeof lockConversationDraftRevision>>;
+
 async function resolveEnvelope(
   trx: Knex.Transaction, actor: ConversationActor, conversationId: string,
   channel: Pick<EmailConversationEnvelope, 'mailboxId' | 'transport' | 'microsoftProviderId' | 'from' | 'subject'>,
-  draft: ConversationDraftPayload, storage: ConversationFileStorage,
+  locked: LockedDraft, storage: ConversationFileStorage,
 ): Promise<EmailConversationEnvelope> {
+  const draft = locked.payload;
   const parsed = recipients.safeParse(draft.extensionFields[EMAIL_RECIPIENTS_DRAFT_FIELD]);
   if (!parsed.success || Object.keys(draft.extensionFields).some((name) => name !== EMAIL_RECIPIENTS_DRAFT_FIELD)) {
     throw new EmailConversationError('EMAIL_RECIPIENTS_INVALID');
@@ -172,13 +186,20 @@ async function resolveEnvelope(
   if (!channel.subject.trim() || /[\r\n\0\p{Surrogate}]/u.test(channel.subject)) {
     throw new EmailConversationError('EMAIL_SUBJECT_INVALID');
   }
-  if (!draft.content.trim() || /[\0\p{Surrogate}]/u.test(draft.content)) {
+  // The empty rich-text document is the editor's "nothing", never an email body.
+  if (!draft.content.trim() || draft.content === EMPTY_CONVERSATION_EDITOR_CONTENT ||
+      /[\0\p{Surrogate}]/u.test(draft.content)) {
     throw new EmailConversationError('EMAIL_BODY_INVALID');
   }
 
+  // A share's copies stay unreadable until they are published, so they are read under the
+  // authority that publishes them. Uploads are read as their author reads them.
+  const shared = new Map((locked.shared
+    ? await lockPreparedSharedCopies(trx, actor, locked.shared.operationId, locked.shared.fileIds)
+    : []).map((row) => [row.file_id, row]));
   const files: ConversationFileSummary[] = [];
   for (const id of fileIdsOf(draft)) {
-    const row = await resolveReadableFile(trx, actor, id, { lock: true });
+    const row = shared.get(id) ?? await resolveReadableFile(trx, actor, id, { lock: true });
     assertPublishableSource(fileOwner(conversationId), row);
     files.push(await readFileSummary(row, storage));
   }
@@ -207,8 +228,9 @@ export async function prepareEmailConversationSend(
     const channel = await resolveChannel(trx, actor.tenant, conversationId);
     const sender = await resolveMailboxSender(trx, actor.tenant, channel.mailboxId);
     await validateMailboxReadiness(trx, actor.tenant, sender, 'configuration');
-    const { payload } = await lockConversationDraftRevision(trx, actor, owner, conversationId, revision);
-    return fileIdsOf(payload);
+    const { payload, attachmentIds } = await lockConversationDraftRevision(trx, actor, owner, conversationId, revision);
+    fileIdsOf(payload);
+    return attachmentIds;
   });
   const staged = fileIds.length
     ? await prepareConversationFilePublication(db, actor, fileOwner(conversationId), operationId, fileIds, storage)
@@ -219,10 +241,11 @@ export async function prepareEmailConversationSend(
     const channel = await resolveChannel(trx, actor.tenant, conversationId);
     const sender = await resolveMailboxSender(trx, actor.tenant, channel.mailboxId);
     const mailbox = await validateMailboxReadiness(trx, actor.tenant, sender, 'configuration');
-    const { payload } = await lockConversationDraftRevision(trx, actor, owner, conversationId, revision);
-    const envelope = await resolveEnvelope(trx, actor, conversationId, { ...channel, ...mailbox }, payload, storage);
+    const draft = await lockConversationDraftRevision(trx, actor, owner, conversationId, revision);
+    const envelope = await resolveEnvelope(trx, actor, conversationId, { ...channel, ...mailbox }, draft, storage);
     const stagedFiles = staged?.manifest ?? [];
-    if (envelope.files.length !== stagedFiles.length || envelope.files.some((file, index) => {
+    const attachments = envelope.files.filter(({ fileId }) => draft.attachmentIds.includes(fileId));
+    if (attachments.length !== stagedFiles.length || attachments.some((file, index) => {
       const stagedFile = stagedFiles[index];
       return file.fileId !== stagedFile.sourceFileId || file.contentHash !== stagedFile.contentHash ||
         file.fileName !== stagedFile.fileName || file.size !== stagedFile.size;
@@ -254,7 +277,7 @@ export async function confirmEmailConversationSend(
 ): Promise<ConfirmEmailConversationSendResult> {
   const { operationId, envelopeHash, revision } = confirmInput.parse(input);
   const actor = await sendActor(actorInput);
-  const publish = reviewedPublisher!;
+  const publish = reviewedPublisher();
   const confirm = async (trx: Knex.Transaction): Promise<ConfirmEmailConversationSendResult> => {
     const authorOperations = () => tenantDb(trx, actor.tenant).table<Operation>(OPERATIONS)
       .where({ author_id: actor.userId });
@@ -298,12 +321,12 @@ export async function confirmEmailConversationSend(
     if (sender.from.email !== reviewed.from.email || sender.from.name !== reviewed.from.name ||
         transport !== reviewed.transport || microsoftProviderId !== reviewed.microsoftProviderId) return supersede();
 
-    let draft: Awaited<ReturnType<typeof lockConversationDraftRevision>>;
+    let draft: LockedDraft;
     let publication: ConversationMessagePublication;
     try {
       draft = await lockConversationDraftRevision(trx, actor, owner, conversationId, current.draft_revision);
       const identity = { ...channel, from: sender.from, transport, microsoftProviderId };
-      const envelope = await resolveEnvelope(trx, actor, conversationId, identity, draft.payload, storage);
+      const envelope = await resolveEnvelope(trx, actor, conversationId, identity, draft, storage);
       if (hashEmailConversationEnvelope(envelope) !== envelopeHash ||
           hashEmailConversationEnvelope(current.reviewed_envelope) !== envelopeHash) return supersede();
 
@@ -325,14 +348,14 @@ export async function confirmEmailConversationSend(
           // file publication. Content failures reach supersede before this check.
           await validateMailboxReadiness(writeTrx, actor.tenant, sender, 'configuration');
         },
-      });
+      }, draft.shared);
     } catch (error) {
       if (requiresNewReview(error)) return supersede();
       throw error;
     }
     // Copy verification can wait on storage. Check authority again before committing any writes.
     await requireStaff(trx, actor, owner, conversationId);
-    await draft.consume();
+    await draft.consume(publication.commentId);
     await operation().update({
       state: 'pending', comment_id: publication.commentId, thread_id: publication.threadId, updated_at: new Date(),
     });

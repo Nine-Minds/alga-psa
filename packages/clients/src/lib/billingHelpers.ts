@@ -8,6 +8,7 @@ import { withAuth, withAuthCheck } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
 import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import {
   getPrepaidBalanceAlertSettingsDb,
   updatePrepaidBalanceAlertSettingsDb,
@@ -39,6 +40,7 @@ import type {
 } from '@alga-psa/types';
 import {
   addTaxRate,
+  assertAssignableInvoiceTemplate,
   canClientOverrideTaxSource,
   cloneTemplateContractLine,
   createDefaultTaxSettings,
@@ -410,9 +412,13 @@ export const deleteServiceAsync = withAuth(async (
 });
 
 export const getInvoiceTemplatesAsync = withAuth(async (
-  _user,
+  user,
   { tenant }
 ): Promise<IInvoiceTemplate[]> => {
+  // Throws: callers read the result as a list.
+  if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'billing', 'read')) {
+    throw new Error('Permission denied: billing read required');
+  }
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -421,9 +427,12 @@ export const getInvoiceTemplatesAsync = withAuth(async (
 });
 
 export const getDefaultTemplateAsync = withAuth(async (
-  _user,
+  user,
   { tenant }
 ): Promise<IInvoiceTemplate | null> => {
+  if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'billing', 'read')) {
+    throw new Error('Permission denied: billing read required');
+  }
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -443,6 +452,11 @@ export const setClientTemplateAsync = withAuth(async (
   const { knex } = await createTenantKnex();
 
   await withTransaction(knex, async (trx: Knex.Transaction) => {
+    const scope = await createClientScopeContext(trx, tenant, user);
+    if (!(await scope.permits('client', clientId))) {
+      throw new Error('Client not found');
+    }
+    if (templateId?.trim()) await assertAssignableInvoiceTemplate(trx, tenant, templateId);
     await setClientTemplate(trx, tenant, clientId, templateId);
   });
 });

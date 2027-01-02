@@ -76,6 +76,6 @@ describe('feature flag', () => {
     const { FeatureFlags } = await import('../../../core/src/lib/featureFlagRuntime');
     const flags = new FeatureFlags({ clientResolver: () => null });
     await expect(flags.evaluate(TAX_PROVIDER_FEATURE_FLAG, { tenantId: 't' }))
-      .resolves.toEqual({ status: 'unavailable', enabled: false });
+      .resolves.toEqual({ status: 'unavailable', enabled: false, reason: 'not_configured' });
   });
 });

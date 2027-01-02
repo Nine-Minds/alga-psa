@@ -28,9 +28,9 @@ export function ListViewMenuLook({ id, columns, density, scale, display = [] }: 
   const displayTitle = t('listViews.display.title', 'Display');
 
   const headingControl = (density || scale) && (
-    <div className="flex flex-wrap items-center gap-x-3">
+    <div className="flex flex-wrap items-center gap-x-toolbar">
       {density && (
-        <div role="group" aria-labelledby={densityLabelId} className="flex flex-wrap items-center gap-1.5">
+        <div role="group" aria-labelledby={densityLabelId} className="flex flex-wrap items-center gap-toolbar">
           <span id={densityLabelId} className={`text-xs ${MENU_MUTED}`}>{density.label ?? t('listViews.density', 'Density')}</span>
           <ViewDensityControl
             idPrefix={`${id}-density`}
@@ -43,7 +43,7 @@ export function ListViewMenuLook({ id, columns, density, scale, display = [] }: 
         </div>
       )}
       {scale && (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-toolbar">
           <span aria-hidden className={`text-xs ${MENU_MUTED}`}>{scale.label}</span>
           <ViewSwitcher size="sm" aria-label={scale.label} currentView={scale.value} onChange={scale.onChange} options={scale.options} />
         </div>
@@ -61,22 +61,20 @@ export function ListViewMenuLook({ id, columns, density, scale, display = [] }: 
       {columns && <ListViewColumns id={id} columns={columns} />}
       {columns && display.length > 0 && <ListViewMenuHeading>{displayTitle}</ListViewMenuHeading>}
       {display.length > 0 && (
-        <ul className="px-1 pb-1" data-automation-id={`${id}-display`}>
+        <ul className="px-fact pb-fact" data-automation-id={`${id}-display`}>
           {display.map((option) => {
             const optionId = `${id}-${option.id}`;
-            const hintId = `${optionId}-hint`;
             return (
               <li key={option.id} className={MENU_ROW}>
-                <div className="min-w-0 flex-1 px-1 py-1">
+                <div className="min-w-0 flex-1 px-fact py-fact">
                   <Checkbox
                     id={optionId}
                     label={option.label}
                     checked={option.checked}
-                    aria-describedby={option.hint ? hintId : undefined}
+                    help={option.hint}
                     onChange={(event) => option.onChange(event.target.checked)}
                     skipRegistration
                   />
-                  {option.hint && <p id={hintId} className={`pl-6 text-xs ${MENU_MUTED}`}>{option.hint}</p>}
                 </div>
               </li>
             );
