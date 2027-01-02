@@ -5,6 +5,7 @@ import { AlertCircle, Building, CheckCircle, Loader2, Mail, User } from 'lucide-
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import {
   getErrorMessage,
   handleError,
@@ -147,12 +148,12 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
           >
             {sending ? (
               <>
-                <Loader2 className="h-4 w-4 mr-toolbar animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
                 {t('statusUpdate.sending', 'Sending status update...')}
               </>
             ) : (
               <>
-                <Mail className="h-4 w-4 mr-toolbar" />
+                <Mail className="h-4 w-4" />
                 {t('statusUpdate.send', 'Send update')}
               </>
             )}
@@ -196,9 +197,9 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
                     <User className="h-4 w-4 text-muted-foreground" />
                     <span className="font-medium">{recipient.recipientName}</span>
                     <span className="text-muted-foreground">&lt;{recipient.recipientEmail}&gt;</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                    <Badge variant="default-muted">
                       {recipientSourceLabel(recipient.recipientSource)}
-                    </span>
+                    </Badge>
                   </div>
                 ) : (
                   <div className="flex items-center gap-toolbar text-sm text-warning">
@@ -216,8 +217,8 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
                 </h3>
                 <ul className="space-y-fact text-sm text-muted-foreground">
                   {visibilitySummary(recipient).map((item, index) => (
-                    <li key={index} className="flex items-start gap-1.5">
-                      <CheckCircle className="mt-0.5 h-4 w-4 text-primary-500" />
+                    <li key={index} className="flex items-start gap-toolbar">
+                      <CheckCircle className="mt-title h-4 w-4 text-primary-500" />
                       <span>{item}</span>
                     </li>
                   ))}
@@ -237,7 +238,7 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
 
               <div className="text-sm text-muted-foreground bg-muted rounded-lg p-tile">
                 <p className="flex items-start gap-toolbar">
-                  <Mail className="h-4 w-4 mt-0.5 text-primary-500" />
+                  <Mail className="h-4 w-4 mt-title text-primary-500" />
                   <span>
                     {t('statusUpdate.preview', 'The update will be sent from {{fromEmail}} on behalf of {{companyName}}.', {
                       fromEmail: recipient.fromEmail,

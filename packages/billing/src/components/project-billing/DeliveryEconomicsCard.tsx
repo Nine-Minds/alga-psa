@@ -36,19 +36,19 @@ export default function DeliveryEconomicsCard({ economics, currency, billingMode
       </p>
 
       <dl className="mt-block">
-        <div className="flex items-center justify-between border-b border-dashed border-[rgb(var(--color-border-100))] py-1.5 text-[13px]">
+        <div className="flex items-center justify-between border-b border-dashed border-[rgb(var(--color-border-100))] py-list-row text-[13px]">
           <dt className="text-[rgb(var(--color-text-500))]">{t('billing.economics.hours', 'Hours logged')}</dt>
           <dd className="font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
             {t('billing.economics.hoursValue', '{{hours}} h', { hours: economics.hours_logged.toFixed(1) })}
           </dd>
         </div>
-        <div className="flex items-center justify-between border-b border-dashed border-[rgb(var(--color-border-100))] py-1.5 text-[13px]">
+        <div className="flex items-center justify-between border-b border-dashed border-[rgb(var(--color-border-100))] py-list-row text-[13px]">
           <dt className="text-[rgb(var(--color-text-500))]">{t('billing.economics.cost', 'Labor + materials cost')}</dt>
           <dd className="font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
             {money(totalCost, economics.cost_currency)}
           </dd>
         </div>
-        <div className="flex items-center justify-between py-1.5 text-[13px]">
+        <div className="flex items-center justify-between py-list-row text-[13px]">
           <dt className="text-[rgb(var(--color-text-500))]">{t('billing.economics.margin', 'Projected margin')}</dt>
           <dd className="font-semibold tabular-nums">
             {marginPct == null ? (
@@ -62,7 +62,7 @@ export default function DeliveryEconomicsCard({ economics, currency, billingMode
         </div>
       </dl>
       {economics.currency_mismatch && (
-        <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+        <p className="mt-head text-xs text-amber-700 dark:text-amber-300">
           {t(
             'billing.economics.currencyMismatch',
             'Costs are recorded in {{costCurrency}}, while project revenue is in {{revenueCurrency}}. Projected margin is unavailable without an exchange rate.',

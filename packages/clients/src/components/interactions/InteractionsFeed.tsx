@@ -221,7 +221,7 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
             </div>
           ) : null}
           <ShortcutActiveRegion id={`${id}-shortcut-region`} className="outline-none">
-          <ul className="space-y-2">
+          <ul className="space-y-board-card">
             {list.rows.map((interaction): React.JSX.Element => (
               <li 
                 key={interaction.interaction_id} 

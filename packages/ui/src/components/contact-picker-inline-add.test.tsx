@@ -100,7 +100,7 @@ describe('ContactPicker', () => {
     expect(addButton.className).toContain('w-full');
     expect(addButton.className).toContain('flex');
     expect(addButton.className).toContain('items-center');
-    expect(addButton.className).toContain('gap-2');
+    expect(addButton.className).toContain('gap-toolbar');
     expect(addButton.className).toContain('px-control-x-sm');
     expect(addButton.querySelector('svg')?.getAttribute('class')).toContain('lucide-plus');
   });

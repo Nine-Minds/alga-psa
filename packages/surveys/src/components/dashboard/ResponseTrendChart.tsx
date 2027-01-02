@@ -45,14 +45,14 @@ export default function ResponseTrendChart({ trend }: ResponseTrendChartProps) {
         <CardTitle className="text-base font-semibold text-text-900">
           {t('dashboard.responseTrend.title', { defaultValue: 'Response trend' })}
         </CardTitle>
-        <div className="rounded-lg bg-primary-500/10 p-2 shadow-sm">
+        <div className="rounded-lg bg-primary-500/10 p-toolbar shadow-sm">
           <Sparkles className="h-4 w-4 text-primary-500" />
         </div>
       </CardHeader>
       <CardContent className="mt-head flex-1">
         {trend.length === 0 ? (
           <div className="flex h-48 flex-col items-center justify-center gap-block rounded-lg bg-gradient-to-br from-primary-500/5 to-transparent p-tile">
-            <div className="rounded-full bg-primary-500/15 p-3">
+            <div className="rounded-full bg-primary-500/15 p-field">
               <Sparkles className="h-6 w-6 text-primary-500" />
             </div>
             <p className="text-center text-sm font-medium text-text-600">

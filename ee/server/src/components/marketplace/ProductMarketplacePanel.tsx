@@ -559,7 +559,7 @@ export default function ProductMarketplacePanel({
               setManualNote('');
             }}
           >
-            <DollarSign className="mr-1 h-3.5 w-3.5" />
+            <DollarSign className="h-3.5 w-3.5" />
             {t('marketplace.product.offers.recordManualCost', { defaultValue: 'Manual cost' })}
           </Button>
         ),
@@ -613,7 +613,7 @@ export default function ProductMarketplacePanel({
             id="product-marketplace-refresh"
             type="button"
             variant="outline"
-            size="sm"
+            size="icon"
             onClick={() => void loadOverview()}
             disabled={busy}
           >
@@ -629,7 +629,7 @@ export default function ProductMarketplacePanel({
               setLinkDialogOpen(true);
             }}
           >
-            <Link2 className="mr-1.5 h-3.5 w-3.5" />
+            <Link2 className="h-3.5 w-3.5" />
             {t('marketplace.product.actions.linkOffer', { defaultValue: 'Link supplier offer' })}
           </Button>
         </div>
@@ -796,7 +796,7 @@ export default function ProductMarketplacePanel({
             disabled={busy || !overview.activeAssignment}
             onClick={() => void handlePreviewPublication()}
           >
-            <Eye className="mr-1.5 h-3.5 w-3.5" />
+            <Eye className="h-3.5 w-3.5" />
             {t('marketplace.product.policy.previewPublish', { defaultValue: 'Preview catalogue price' })}
           </Button>
         </div>
@@ -804,7 +804,7 @@ export default function ProductMarketplacePanel({
         {catalogPreview && (
           <div
             id="product-marketplace-publish-preview"
-            className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile text-sm"
+            className="space-y-head rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile text-sm"
           >
             <div className="flex items-center justify-between">
               <span className="font-medium text-[rgb(var(--color-text-900))]">
@@ -824,7 +824,7 @@ export default function ProductMarketplacePanel({
             </div>
 
             {catalogPreview.sellUnitRateMinorUnits !== null && catalogPreview.currencyCode && (
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-2 gap-toolbar text-xs">
                 <div>
                   <span className="text-[rgb(var(--color-text-600))]">
                     {t('marketplace.product.preview.proposedPrice', { defaultValue: 'Proposed sell price:' })}{' '}
@@ -860,7 +860,7 @@ export default function ProductMarketplacePanel({
             {catalogPreview.issues.length > 0 && (
               <Alert id="product-marketplace-preview-issues" variant="destructive">
                 <AlertDescription>
-                  <ul className="list-disc pl-4 text-xs">
+                  <ul className="list-disc pl-indent text-xs">
                     {catalogPreview.issues.map((issue, idx) => (
                       <li key={`${issue.issueCode}-${idx}`}>
                         <strong>{reviewIssueLabel(t, issue.issueCode)}:</strong> {issue.summary} — {issue.remediationGuidance}
@@ -913,7 +913,7 @@ export default function ProductMarketplacePanel({
                 (document.getElementById('product-link-offer-form') as HTMLFormElement | null)?.requestSubmit()
               }
             >
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5" />
               {t('marketplace.product.linkDialog.save', { defaultValue: 'Link offer' })}
             </Button>
           </div>

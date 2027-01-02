@@ -80,7 +80,7 @@ export function ServiceUsageConfigForm({
                         <Tooltip content={t('forms.usageConfig.tooltips.defaultRatePerUnit', {
                             defaultValue: 'Rate per unit (used if tiered pricing is off).',
                         })}>
-                            <Info className="h-4 w-4 text-muted-foreground ml-1 cursor-help" />
+                            <Info className="h-4 w-4 text-muted-foreground ml-toolbar cursor-help" />
                         </Tooltip>
                     </Label>
                     <CurrencyInput
@@ -100,7 +100,7 @@ export function ServiceUsageConfigForm({
                         <Tooltip content={t('forms.usageConfig.tooltips.unitOfMeasure', {
                             defaultValue: 'e.g., GB, User, Device.',
                         })}>
-                            <Info className="h-4 w-4 text-muted-foreground ml-1 cursor-help" />
+                            <Info className="h-4 w-4 text-muted-foreground ml-toolbar cursor-help" />
                         </Tooltip>
                     </Label>
                     <UnitOfMeasureInput
@@ -123,7 +123,7 @@ export function ServiceUsageConfigForm({
                         <Tooltip content={t('forms.usageConfig.tooltips.minimumUsage', {
                             defaultValue: 'Minimum billable units per period.',
                         })}>
-                            <Info className="h-4 w-4 text-muted-foreground ml-1 cursor-help" />
+                            <Info className="h-4 w-4 text-muted-foreground ml-toolbar cursor-help" />
                         </Tooltip>
                     </Label>
                     <NumericInput
@@ -138,7 +138,7 @@ export function ServiceUsageConfigForm({
                     {saveAttempted && validationErrors.minimum_usage && <p className="text-sm text-red-500 mt-help">{validationErrors.minimum_usage}</p>}
                 </div>
             </div>
-             <p className="text-xs text-muted-foreground pt-2">
+             <p className="text-xs text-muted-foreground pt-head">
                 <span className="text-destructive">*</span>{' '}
                 {t('forms.usageConfig.requiredFieldHint', { defaultValue: 'Indicates a required field.' })}
              </p>

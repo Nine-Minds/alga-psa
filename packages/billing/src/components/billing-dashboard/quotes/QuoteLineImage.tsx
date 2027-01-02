@@ -34,8 +34,8 @@ export function QuoteLineImage({ item, savedImage, disabled, onChoose }: QuoteLi
       id={`quote-line-image-${choice}-${item.local_id}`}
       type="button"
       variant="link"
-      size="sm"
-      className="h-auto justify-start whitespace-normal p-0 text-left text-xs"
+      size="inline"
+      className="justify-start whitespace-normal text-left text-xs"
       disabled={disabled}
       onClick={() => onChoose(choice)}
     >

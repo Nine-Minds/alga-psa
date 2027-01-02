@@ -326,7 +326,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                size="icon-xs"
                 id={`tax-component-actions-menu-${component.tax_component_id}`}
                 onClick={(e: React.MouseEvent) => e.stopPropagation()}
                 disabled={isSubmitting}

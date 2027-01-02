@@ -9,7 +9,7 @@ import { isCalendarEnterpriseEdition } from '../../../lib/calendarAvailability';
 function CalendarLoadingPlaceholder() {
   const { t } = useTranslation('msp/integrations');
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-toolbar">
       <Spinner size="sm" />
       <span className="text-sm text-muted-foreground">
         {t('integrations.calendar.enterprise.loading', { defaultValue: 'Loading calendar settings...' })}

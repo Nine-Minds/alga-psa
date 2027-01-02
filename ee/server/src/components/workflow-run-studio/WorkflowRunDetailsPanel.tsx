@@ -723,7 +723,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
         <div>
           <div className="text-sm text-gray-800 break-words">{log.message}</div>
           {log.context_json && (
-            <CodeBlock className="mt-1 max-h-24">
+            <CodeBlock className="mt-fact max-h-24">
               {truncateJsonPreview(log.context_json, 2000).preview}
             </CodeBlock>
           )}
@@ -1087,7 +1087,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
           <div className="mt-block flex flex-wrap items-center justify-end gap-toolbar border-t border-[rgb(var(--color-border-200))] pt-block">
             {canCancel && (
               <Button id="workflow-run-cancel" variant="outline" size="sm" onClick={() => setConfirmAction('cancel')}>
-                <StopCircle className="h-4 w-4 mr-toolbar" />
+                <StopCircle className="h-4 w-4" />
                 {t('runDetails.actions.cancel', { defaultValue: 'Cancel' })}
               </Button>
             )}
@@ -1098,7 +1098,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
             )}
             {canReplay && (
               <Button id="workflow-run-replay" variant="outline" size="sm" onClick={() => setConfirmAction('replay')}>
-                <Repeat className="h-4 w-4 mr-toolbar" />
+                <Repeat className="h-4 w-4" />
                 {t('runDetails.actions.replay', { defaultValue: 'Replay' })}
               </Button>
             )}
@@ -1221,7 +1221,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
         )}
         {runLaunchFailure && (
           <div id="run-launch-failure" className="flex items-start gap-toolbar text-sm text-destructive" role="alert">
-            <AlertTriangle className="h-4 w-4 mt-0.5" />
+            <AlertTriangle className="h-4 w-4 mt-title" />
             <div>
               <div className="font-medium">{runLaunchFailure.title}</div>
               <div className="text-xs">{runLaunchFailure.description}</div>
@@ -1236,13 +1236,13 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
         )}
         {runDisplayError && !runLaunchFailure && (
           <div className="flex items-start gap-toolbar text-sm text-destructive">
-            <AlertTriangle className="h-4 w-4 mt-0.5" />
+            <AlertTriangle className="h-4 w-4 mt-title" />
             <div>
               <div>
                 {runDisplayError.code && (
                   <Badge
                     id="run-error-code-badge"
-                    className="bg-destructive/10 text-destructive font-identifier mr-2"
+                    className="bg-destructive/10 text-destructive font-identifier mr-toolbar"
                   >
                     {runDisplayError.code}
                   </Badge>
@@ -1285,7 +1285,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
         </div>
         <ListFilterToolbar controller={stepList} className="mb-block" />
         {isLoading && filteredSteps.length === 0 && (
-          <div className="py-2 text-sm text-gray-500">
+          <div className="py-list-row text-sm text-gray-500">
             {t('runDetails.stepTimeline.loading', { defaultValue: 'Loading...' })}
           </div>
         )}
@@ -1392,7 +1392,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                 {selectedStepDisplayError.code && (
                   <Badge
                     id="step-error-code-badge"
-                    className="bg-destructive/10 text-destructive font-identifier mr-2"
+                    className="bg-destructive/10 text-destructive font-identifier mr-toolbar"
                   >
                     {selectedStepDisplayError.code}
                   </Badge>
@@ -1433,7 +1433,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                       <div className="text-xs text-gray-500">{formatDateTime(wait.created_at)}</div>
                     </div>
                     {!isTimeWait && (
-                      <div className="text-xs text-gray-500 mt-1">
+                      <div className="text-xs text-gray-500 mt-fact">
                         {t('runDetails.waitHistory.eventLine', {
                           defaultValue: 'Event: {{event}} · Key: {{key}} · Filters: {{count}}',
                           event: wait.event_name ?? emptyValueLabel,
@@ -1443,7 +1443,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                       </div>
                     )}
                     {isTimeWait && (
-                      <div className="text-xs text-gray-500 mt-1">
+                      <div className="text-xs text-gray-500 mt-fact">
                         {t('runDetails.waitHistory.timeLine', {
                           defaultValue: 'Mode: {{mode}} · Scheduled resume: {{scheduledResume}}',
                           mode: waitPayload?.mode ?? emptyValueLabel,
@@ -1553,7 +1553,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                     })}
                   </div>
                   {invocation.error_message && (
-                    <div className="mt-1">
+                    <div className="mt-fact">
                       {getWorkflowErrorCode(invocation.error_json) && (
                         <Badge
                           id={`invocation-error-code-${invocation.invocation_id}`}
@@ -1562,10 +1562,10 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                           {getWorkflowErrorCode(invocation.error_json)}
                         </Badge>
                       )}
-                      <div className="text-xs text-destructive mt-1">{localizeWorkflowActionError(invocation.error_json, invocation.error_message, t)}</div>
+                      <div className="text-xs text-destructive mt-fact">{localizeWorkflowActionError(invocation.error_json, invocation.error_message, t)}</div>
                     </div>
                   )}
-                  <div className="text-xs text-gray-500 mt-1">
+                  <div className="text-xs text-gray-500 mt-fact">
                     {t('runDetails.invocations.sizeLine', {
                       defaultValue: 'Input size: {{inputSize}}{{inputSuffix}} · Output size: {{outputSize}}{{outputSuffix}}',
                       inputSize: formatBytes(inputSize),
@@ -1583,13 +1583,13 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                       <div className="text-xs font-semibold text-gray-500">
                         {t('runDetails.invocations.inputLabel', { defaultValue: 'Input' })}
                       </div>
-                      {invocation.input_json ? <CodeBlock className="mt-1 max-h-48">{inputPreview.preview}</CodeBlock> : <p className="mt-1 text-xs text-gray-500">{emptyValueLabel}</p>}
+                      {invocation.input_json ? <CodeBlock className="mt-fact max-h-48">{inputPreview.preview}</CodeBlock> : <p className="mt-fact text-xs text-gray-500">{emptyValueLabel}</p>}
                     </div>
                     <div>
                       <div className="text-xs font-semibold text-gray-500">
                         {t('runDetails.invocations.outputLabel', { defaultValue: 'Output' })}
                       </div>
-                      {invocation.output_json ? <CodeBlock className="mt-1 max-h-48">{outputPreview.preview}</CodeBlock> : <p className="mt-1 text-xs text-gray-500">{emptyValueLabel}</p>}
+                      {invocation.output_json ? <CodeBlock className="mt-fact max-h-48">{outputPreview.preview}</CodeBlock> : <p className="mt-fact text-xs text-gray-500">{emptyValueLabel}</p>}
                     </div>
                   </div>
                 </Card>
@@ -1617,7 +1617,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
             />
             <div className="mt-block">
               {logLoading && logs.length === 0 && (
-                <div className="py-2 text-sm text-gray-500">
+                <div className="py-list-row text-sm text-gray-500">
                   {t('runDetails.logs.loading', { defaultValue: 'Loading logs...' })}
                 </div>
               )}
@@ -1670,7 +1670,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               </div>
               <div className="mt-block">
                 {auditLoading && auditLogs.length === 0 && (
-                  <div className="py-2 text-sm text-gray-500">
+                  <div className="py-list-row text-sm text-gray-500">
                     {t('runDetails.audit.loading', { defaultValue: 'Loading audit trail...' })}
                   </div>
                 )}
@@ -1727,7 +1727,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
             </div>
             <div className="mt-block">
               {auditLoading && auditLogs.length === 0 && (
-                <div className="py-2 text-sm text-gray-500">
+                <div className="py-list-row text-sm text-gray-500">
                   {t('runDetails.audit.loading', { defaultValue: 'Loading audit trail...' })}
                 </div>
               )}

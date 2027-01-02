@@ -388,7 +388,7 @@ export default function AssetCheckoutSettings() {
             value={form.agreementText}
             disabled={disabled}
             rows={5}
-            wrapperClassName="mb-0 px-0"
+            wrapperClassName="mb-0"
             maxLength={MAX_AGREEMENT_TEXT_LENGTH}
             placeholder={t('assets.checkout.agreementTextPlaceholder', {
               defaultValue: 'Enter the agreement wording shown to holders when acceptance is required...',

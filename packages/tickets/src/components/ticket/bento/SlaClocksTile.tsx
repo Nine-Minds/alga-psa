@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { BentoTile, BentoTileEmpty } from '@alga-psa/ui/components/bento/BentoTile';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import {
   isActionMessageError,
   isActionPermissionError,
@@ -56,7 +57,7 @@ function ClockRow({
 }) {
   const row = (
     <>
-      <div className="flex items-baseline justify-between text-xs font-medium mb-1">
+      <div className="flex items-baseline justify-between text-xs font-medium mb-fact">
         <span className="text-[rgb(var(--color-text-600))]">{name}</span>
         <span className={STATE_TEXT[clock.state]}>{label}</span>
       </div>
@@ -152,13 +153,13 @@ export function SlaClocksTile({ id, ticket, initialPolicyName }: SlaClocksTilePr
       icon={<Clock className="h-4 w-4" />}
       action={
         policyName ? (
-          <span
+          <Badge variant="default-muted" size="sm"
             id={`${id}-policy-chip`}
-            className="text-[10px] font-semibold rounded-full bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-500))] px-2 py-0.5 truncate max-w-[10rem]"
+            className="truncate max-w-[10rem]"
             title={policyName}
           >
             {policyName}
-          </span>
+          </Badge>
         ) : undefined
       }
     >
@@ -181,7 +182,7 @@ export function SlaClocksTile({ id, ticket, initialPolicyName }: SlaClocksTilePr
             onExplain={ticket.ticket_id ? () => setExplainedPhase('resolution') : undefined}
           />
           {clocks.response.state === 'paused' || clocks.resolution.state === 'paused' ? (
-            <p className="text-xs text-[rgb(var(--color-text-400))] mt-2">
+            <p className="text-xs text-[rgb(var(--color-text-400))] mt-head">
               {t('bento.sla.pausedHint', 'The clock is paused while the ticket waits in a paused status.')}
             </p>
           ) : null}

@@ -1,6 +1,7 @@
 'use client';
 
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { ListPage } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -16,7 +17,7 @@ export function DocumentSkeletonCard({ id }: { id: string }): React.JSX.Element 
         <div className="flex-1">
           {/* Document header with icon and title */}
           <div className="flex items-start justify-between mb-head">
-            <div className="flex-1 min-w-0 mr-2">
+            <div className="flex-1 min-w-0 mr-toolbar">
               <div className="flex items-center space-x-toolbar">
                 {/* Icon skeleton */}
                 <div className="w-6 h-6 skeleton-fill rounded-md animate-pulse"></div>
@@ -24,9 +25,9 @@ export function DocumentSkeletonCard({ id }: { id: string }): React.JSX.Element 
                 <div className="h-5 skeleton-fill rounded-md w-3/4 animate-pulse"></div>
               </div>
               {/* Author and date skeleton */}
-              <div className="mt-1 h-3 skeleton-fill rounded-md w-2/3 animate-pulse"></div>
+              <div className="mt-fact h-3 skeleton-fill rounded-md w-2/3 animate-pulse"></div>
               {/* Type skeleton */}
-              <div className="mt-1 h-3 skeleton-fill rounded-md w-1/2 animate-pulse"></div>
+              <div className="mt-fact h-3 skeleton-fill rounded-md w-1/2 animate-pulse"></div>
             </div>
           </div>
 
@@ -60,27 +61,22 @@ export function DocumentSkeletonCard({ id }: { id: string }): React.JSX.Element 
 }
 
 /**
- * DocumentsGridSkeleton - A skeleton loading component for the documents grid
+ * DocumentsGridSkeleton - The skeleton cards of the documents grid. Put them in the
+ * `CardColumns` of the grid they stand in for, so nothing moves when it loads.
  */
 export function DocumentsGridSkeleton({
-  count = 6,
-  gridColumns = 3
+  count = 6
 }: {
-  count?: number,
-  gridColumns?: 3 | 4
+  count?: number
 }): React.JSX.Element {
-  const gridColumnsClass = gridColumns === 4
-    ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-    : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
-
   return (
-    <div className={`grid ${gridColumnsClass} gap-block`}>
+    <>
       {Array.from({ length: count }).map((_, index) => (
-        <div key={`skeleton-${index}`} className="h-full">
+        <div key={`skeleton-${index}`}>
           <DocumentSkeletonCard id={`document-skeleton-${index}`} />
         </div>
       ))}
-    </div>
+    </>
   );
 }
 
@@ -152,10 +148,12 @@ export default function DocumentsPageSkeleton(): React.JSX.Element {
           </div>
         </div>
         
-        {/* Skeleton for documents content */}
-        <div className="flex-1">
+        {/* Skeleton for documents content: in a narrow window still as wide as the folder pane */}
+        <div className="flex-1 min-w-64">
           <div className="bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] card-elevated p-card">
-            <DocumentsGridSkeleton />
+            <CardColumns wide>
+              <DocumentsGridSkeleton />
+            </CardColumns>
           </div>
         </div>
       </div>

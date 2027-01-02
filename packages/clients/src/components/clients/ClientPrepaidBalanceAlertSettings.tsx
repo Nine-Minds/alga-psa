@@ -450,7 +450,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
           </div>
 
           {creditEnabled && (
-            <div className="ml-8 space-y-field">
+            <div className="ml-indent space-y-field">
               <div className="space-y-label">
                 <Label htmlFor="prepaid-credit-threshold">
                   {t('clientPrepaidBalanceAlertSettings.creditThreshold', { defaultValue: 'Credit threshold' })}
@@ -513,7 +513,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
           </div>
 
           {bucketEnabled && (
-            <div className="ml-8 space-y-label">
+            <div className="ml-indent space-y-label">
               <Label htmlFor="prepaid-bucket-percent">
                 {t('clientPrepaidBalanceAlertSettings.bucketPercent', { defaultValue: 'Consumption threshold (%)' })}
               </Label>
@@ -546,7 +546,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
 
           {/* Replenishment action controls share the alert episode and scan. */}
           {anyAlertEnabled && (
-            <div className="ml-8 space-y-field rounded-md border p-tile">
+            <div className="ml-indent space-y-field rounded-md border p-tile">
               <CustomSelect
                 id="prepaid-replenishment-tier"
                 label={t('clientPrepaidBalanceAlertSettings.replenishmentTier', { defaultValue: 'When an alert fires' })}
@@ -615,7 +615,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
           )}
 
           {bucketEnabled && contractOverrides.length > 0 && (
-            <div className="ml-8 space-y-field rounded-md border p-tile">
+            <div className="ml-indent space-y-field rounded-md border p-tile">
               <div className="text-sm font-medium">
                 {t('clientPrepaidBalanceAlertSettings.contractOverrideTitle', { defaultValue: 'Contract replenishment override' })}
               </div>
