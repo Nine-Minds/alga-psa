@@ -38,6 +38,12 @@
   min-width: 0;
 }
 
+.subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .actions {
   white-space: nowrap;
 }
@@ -61,6 +67,14 @@
     grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(4.25rem, 1fr);
     gap: 0.5rem;
     padding: 0.5rem 0;
+  }
+
+  .table tbody .customStatusRow {
+    grid-template-columns: minmax(1.5rem, 0.6fr) repeat(2, minmax(0, 1fr)) minmax(5.75rem, 1fr);
+  }
+
+  .subtitle {
+    white-space: normal;
   }
 
   .table td {

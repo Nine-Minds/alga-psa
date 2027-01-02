@@ -50,7 +50,7 @@ describe('native ticket data source contract', () => {
         methods += 1;
       }
     }
-    expect(methods).toBe(112);
+    expect(methods).toBe(113);
   });
 
   it('forwards arguments and results unchanged, resolving the action at call time', async () => {
@@ -98,6 +98,7 @@ describe('native ticket data source contract', () => {
     expect(composed.capabilities.fixedFeeServices).toBe(false);
     expect(composed.materials.updateTicketMaterial).toBeUndefined();
     expect(composed.materials.listClientActiveContractsForMaterial).toBeUndefined();
+    expect(composed.materials.getClientDefaultCurrencyForMaterial).toBeUndefined();
     expect(composed.materials.getTicketCatalogCategories).toBeUndefined();
     expect(composed.fixedFees.listTicketFixedFeeServices).not.toBe(nativeTicketDataSource.fixedFees.listTicketFixedFeeServices);
     expect(() => composed.fixedFees.listTicketFixedFeeServices('ticket-1')).toThrow(/does not support fixed-fee services/);

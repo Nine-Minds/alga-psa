@@ -4215,7 +4215,7 @@
     "ui-raw-button": 3
   },
   "packages/tickets/src/components/ticket/TicketMaterialsCard.tsx": {
-    "ui-page-spacing": 6
+    "ui-page-spacing": 4
   },
   "packages/tickets/src/components/ticket/TicketNavigation.tsx": {
     "ui-page-spacing": 6
