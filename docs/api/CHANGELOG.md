@@ -2,6 +2,12 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2027-01-02 — The aging report follows client limits on billing records
+
+**Affected endpoints:** `GET /api/v1/financial/reports/aging`
+
+A caller whose authorization bundle limits `billing` to certain clients now gets only those clients' balances. Before, only limits on `client` were applied.
+
 ## 2027-01-02 — License orders have payment states and return the payment link
 
 **Affected endpoints:** `POST /api/v1/service-requests` and its replays with the same `clientSubmissionKey`
