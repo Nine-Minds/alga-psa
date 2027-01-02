@@ -390,7 +390,9 @@
       "customLayout": "Pasgemaak",
       "tenantDefault": "Huurderverstek",
       "changeLayout": "Verander",
-      "totalsError": "Belasting en totale kon nie bereken word nie en is versteek tot die volgende suksesvolle opdatering: wysig die reëls weer of herlaai die bladsy."
+      "savedTotalReason": "Gestoorde totaal: {{amount}}. Wanneer jy stoor, word hierdie kwotasie herbereken met die huidige reëls en belastingkoerse.",
+      "totalsError": "Belasting en totale kon nie bereken word nie en is versteek tot die volgende suksesvolle opdatering: wysig die reëls weer of herlaai die bladsy.",
+      "hidden": "Versteek"
     },
     "sectionTitles": {
       "title": "Afdelingstitels vir gegroepeerde kwotasies",
@@ -557,6 +559,9 @@
         "viewed": "Bekyk",
         "contractDeleted": "Omgeskakelde kontrak uitgevee"
       }
+    },
+    "banners": {
+      "convertedTitle": "Kwotasie omgeskakel"
     }
   },
   "quoteLineItems": {
@@ -597,7 +602,8 @@
       "taxable": "Belasbaar",
       "ungroupedItems": "Ongegroepeerde items",
       "itemCount_one": "{{count}} item",
-      "itemCount_other": "{{count}} items"
+      "itemCount_other": "{{count}} items",
+      "hidden": "Versteek"
     },
     "placeholders": {
       "phaseSection": "bv. Verkenning, Uitrol, Deurlopend",
@@ -972,6 +978,7 @@
       "formInvalid": "Die kwotasievorm bevat ongeldige waardes. Gaan die vorm na en probeer weer.",
       "notFoundRefresh": "Die kwotasie is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",
       "itemNotFoundRefresh": "Die kwotasie-item is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",
+      "linesChangedRefresh": "Die kwotasie-items het verander sedert hierdie kwotasie gelaai is. Verfris die bladsy en probeer weer.",
       "templateNotFoundRefresh": "Die kwotasiesjabloon is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",
       "invalidValue": "Een van die gekose kwotasiewaardes is ongeldig. Verfris die bladsy en probeer weer.",
       "referenceMissing": "Die gekose kwotasie, kliënt, kontakpersoon of diens bestaan nie meer nie. Verfris die bladsy en probeer weer.",
@@ -981,7 +988,11 @@
       "missingFieldNamed": "Die volgende verpligte kwotasieveld ontbreek: {{field}}.",
       "templateCannotBeAccepted": "Kwotasiesjablone kan nie as aanvaar gemerk word nie.",
       "onlySentCanBeAccepted": "Slegs kwotasies wat reeds gestuur is, kan as aanvaar gemerk word.",
-      "priceRequired": "Voer die itemprys in voordat u stoor. Gebruik die kwotasie se geldeenheid. Voer 0 in as die prys nul moet wees."
+      "priceRequired": "Voer die itemprys in voordat u stoor. Gebruik die kwotasie se geldeenheid. Voer 0 in as die prys nul moet wees.",
+      "hiddenPriceNotEditable": "’n Prys of koste op hierdie kwotasie is vir u versteek en kan dus nie verander word nie. Verfris die bladsy en stoor weer.",
+      "hiddenPriceTemplateUnmatched": "Sommige pryse of kostes op hierdie sjabloon is vir u versteek, en hierdie items kan nie daarmee gepas word nie. Verfris die bladsy en kies die sjabloon weer. As dit steeds gebeur, vra iemand wat dit kan sien om die kwotasie te skep.",
+      "templateLinesMismatch": "Hierdie items stem nie meer met die sjabloon ooreen nie. Verfris die bladsy en kies die sjabloon weer.",
+      "hiddenPriceCurrency": "Pryse op hierdie sjabloon is vir u versteek en kan dus nie na hierdie geldeenheid gekopieer word nie. Gebruik die sjabloon se geldeenheid, of vra iemand wat die pryse kan sien om die kwotasie te skep."
     },
     "emailLinkReview": {
       "invalidLifetime": "Voer die skakel se geldigheidsduur in volle ure in. Die waarde moet tussen 24 en 2 160 wees."

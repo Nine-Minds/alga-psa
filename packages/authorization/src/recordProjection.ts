@@ -1,51 +1,7 @@
 import { EXTENSION_TABLE_BY_ASSET_TYPE } from '@alga-psa/types';
 
-/** A redaction entry that cannot be evaluated must fail closed. */
-export class InvalidRedactionError extends Error {
-  constructor() {
-    super('A field redaction could not be evaluated.');
-    this.name = 'InvalidRedactionError';
-  }
-}
-
-export function isResourceHidden(redactions: readonly string[], resources: readonly string[]): boolean {
-  return redactions.some(redaction => {
-    if (typeof redaction !== 'string') throw new InvalidRedactionError();
-    if (redaction === '*' || redaction === 'fields') return true;
-    const path = redaction.startsWith('fields.') ? redaction.slice('fields.'.length) : redaction;
-    return resources.includes(path.startsWith('values.') ? path.slice('values.'.length) : path);
-  });
-}
-
-export function isReadFieldHidden(
-  redactions: readonly string[],
-  names: readonly string[],
-  { includeAncestors = true }: { includeAncestors?: boolean } = {},
-): boolean {
-  const overlaps = (pattern: string, source: string): boolean => {
-    const segments = pattern.split('.');
-    const sourceSegments = source.split('.');
-    // A wildcard spans zero or more whole path segments, including omitted
-    // collection indexes such as tasks.*.due_date -> tasks.0.due_date.
-    let next = Array<boolean>(sourceSegments.length + 1).fill(true);
-    for (let i = segments.length - 1; i >= 0; i--) {
-      const current = Array<boolean>(sourceSegments.length + 1).fill(false);
-      for (let j = sourceSegments.length - 1; j >= 0; j--) {
-        current[j] = segments[i] === '*'
-          ? next[j] || current[j + 1]
-          : segments[i] === sourceSegments[j] && ((includeAncestors && j + 1 === sourceSegments.length) || next[j + 1]);
-      }
-      next = current;
-    }
-    return next[0];
-  };
-  return redactions.some(redaction => {
-    if (typeof redaction !== 'string') throw new InvalidRedactionError();
-    if (redaction === '*' || redaction === 'fields') return true;
-    const path = redaction.startsWith('fields.') ? redaction.slice(7) : redaction;
-    return names.some(name => overlaps(path, name));
-  });
-}
+import { isReadFieldHidden, isResourceHidden } from './redaction';
+export { InvalidRedactionError, isReadFieldHidden, isResourceHidden } from './redaction';
 
 /**
  * Declarative description of one record kind for policy redaction: resource and identifier aliases,
@@ -53,7 +9,8 @@ export function isReadFieldHidden(
  *
  * - `resource`   aliases naming the whole resource (also the `table.` prefixes of its columns). Hidden => row suppressed.
  * - `identifier` aliases naming the identifier(s) that locate the row. Hidden => row suppressed.
- * - `fields`     EXTRA aliases for a field beyond the implicit `[name, values.name, <table>.name]`. Hidden => field omitted.
+ * - `fields`     EXTRA aliases or source/field references beyond the implicit `[name, values.name, <table>.name]`.
+ *                Hidden source (or hidden field) => field omitted.
  * - `derived`    display values built from another source: field => source aliases or explicit source/field references.
  *                Dependencies follow other fields and child paths transitively; references retain the named source's scope.
  *                Hidden source (or hidden field) => field set to null, never dropped.
@@ -63,7 +20,7 @@ export function isReadFieldHidden(
 export interface RedactableRecordSource {
   readonly resource: readonly string[];
   readonly identifier: readonly string[];
-  readonly fields: Readonly<Record<string, readonly string[]>>;
+  readonly fields: Readonly<Record<string, readonly (string | RecordFieldReference)[]>>;
   readonly derived: Readonly<Record<string, readonly (string | RecordFieldReference)[]>>;
   readonly children?: Readonly<Record<string, RedactableRecordSource | RedactableRecordVariants>>;
   /** Schema fields that accept both snake_case and camelCase policy paths. */
@@ -1151,6 +1108,11 @@ const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
       submitted_at: ['created_at'],
       created_ticket_id: ['execution_status'],
       ticket_number: ['created_ticket_id'],
+      ticket_status_id: ['created_ticket_id'],
+      ticket_status_name: ['created_ticket_id', 'ticket_status_id'],
+      ticket_status_is_closed: ['created_ticket_id', 'ticket_status_id'],
+      ticket_updated_at: ['created_ticket_id'],
+      requester_name: ['contact_name', 'contact_id', 'requester_user_id', 'users.first_name', 'users.last_name'],
       source_updated_at: ['updated_at', 'created_at'],
     },
   },

@@ -28,6 +28,7 @@ import {
 } from '@alga-psa/billing/lib/invoiceBundleComponents/layoutCells';
 import { invoiceDisplayStatus, isVoidedInvoice } from '@alga-psa/shared/billingClients/invoiceDisplayStatus';
 import { triggerInvoicePdfDownload } from './invoicePdfDownload';
+import InvoiceCreditHistory from './InvoiceCreditHistory';
 import {
   LocationAddress,
   buildLocationGroups,
@@ -714,6 +715,12 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
               </li>
             </ul>
           </div>
+
+          <InvoiceCreditHistory
+            invoiceId={invoice.invoice_id}
+            formatCurrency={formatCurrency}
+            formatDate={formatDate}
+          />
         </div>
       </>
     );

@@ -915,6 +915,26 @@
     "reviewing": "Checking impact...",
     "confirmSave": "Confirm & save",
     "reviewChanges": "Review changes",
+    "financialImpact": {
+      "unavailable": "Unavailable",
+      "affected": "Affected client-cadence lines",
+      "contractCadence": "Unaffected contract-cadence lines",
+      "clientCadenceUnchanged": "Unaffected client-cadence lines",
+      "basis": "Each recurring charge applies once per service period. Estimates are before tax and invoice adjustments.",
+      "line": "Contract line",
+      "current": "Current",
+      "proposed": "Proposed",
+      "perPeriod": "{{amount}} per full period",
+      "perMonth": "{{amount}} effective per month",
+      "unnamedLine": "Unnamed line",
+      "block": "{{hours}} hours per service period",
+      "rollover_one": "Unused hours carry forward for {{count}} more service period. That period changes from {{from}} to {{to}}.",
+      "rollover_other": "Unused hours carry forward for {{count}} more service periods. Those periods change from {{from}} to {{to}}.",
+      "decrease": "{{amount}} less per month",
+      "increase": "{{amount}} more per month",
+      "transition": "Partial period ({{start}} to {{end}}, end excluded) · {{amount}}",
+      "acknowledge": "I understand that this schedule change can affect recurring charges."
+      },
     "profileCycles": {
       "default": "The default billing profile bills on its own cycle ({{cycle}}). This schedule applies to billing profiles without their own cycle.",
       "separate": "Charges on the invoice of billing profile \"{{name}}\" follow that profile's cycle ({{cycle}}).",
@@ -1217,6 +1237,7 @@
     "thisClient": "client"
   },
   "clientQuickView": {
+    "saveRetry": "Could not save client details. Try saving again.",
     "notFound": "Client not found",
     "loadError": "Failed to load client details",
     "contactsLoadError": "Failed to load client contacts",
@@ -1989,6 +2010,7 @@
   },
   "clientDrawer": {
     "loadFailed": "Failed to load client details.",
+    "permissionDenied": "You do not have permission to view this client.",
     "loading": "Loading...",
     "notFound": "Client not found."
   },

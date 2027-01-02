@@ -68,7 +68,7 @@ const permissionGrants = vi.hoisted(() => ({ allowed: new Set<string>(), asked: 
 const sessionUser = vi.hoisted(() => ({ value: null as null | { user_id: string; tenant: string } }));
 const withSessionUser = vi.hoisted(() => vi.fn((handler: any) => async (...args: any[]) => {
   if (!sessionUser.value) throw new Error('Test session user is not configured');
-  return handler(sessionUser.value, { tenant: sessionUser.value.tenant }, ...args);
+  return handler({ user_type: 'internal', ...sessionUser.value }, { tenant: sessionUser.value.tenant }, ...args);
 }));
 vi.mock('@alga-psa/user-composition/actions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/user-composition/actions')>()),
@@ -91,8 +91,7 @@ vi.mock('next/cache', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/cache')>()),
   revalidatePath: vi.fn(),
 }));
-// Session users in this suite carry no user_type, so evaluate the commercial-read rule against the
-// same grant set as hasPermission (service:read or billing:read) instead of the internal-user check.
+// Evaluate the commercial-read rule against the same grant set as hasPermission (service:read or billing:read).
 vi.mock('@alga-psa/auth/lib/commercialAccess', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/auth/lib/commercialAccess')>()),
   hasCommercialReadPermission: vi.fn(async () =>
@@ -105,6 +104,17 @@ vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
     return permissionGrants.allowed.has(`${resource}:${action}`);
   }),
 }));
+
+// The shared catalog query checks permissions here. Honour the per-test allow list on top of the real role grants
+// that the appliers rely on.
+vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/rbac')>();
+  return {
+    ...actual,
+    hasPermission: vi.fn(async (...args: Parameters<typeof actual.hasPermission>) =>
+      permissionGrants.allowed.has(`${args[1]}:${args[2]}`) || actual.hasPermission(...args)),
+  };
+});
 
 const ALL_ENTITY_TYPES = [
   'organizations',
@@ -355,7 +365,11 @@ async function createFixture(): Promise<Fixture> {
 
   // Contacts are created through the contact create command as the user who started the run, so the owner
   // holds `contact:create` like an operator who can create contacts by hand.
-  await grantUserPermissions(db, tenantId, ownerUserId, [{ resource: 'contact', action: 'create' }]);
+  await grantUserPermissions(db, tenantId, ownerUserId, [
+    { resource: 'contact', action: 'create' },
+    // Importing time on a ticket needs ticket:read, like logging it.
+    { resource: 'ticket', action: 'read' },
+  ]);
 
   // ClientModel.createClient links each new client to the tenant's first
   // active tax rate; without one it falls into a legacy default-rate insert

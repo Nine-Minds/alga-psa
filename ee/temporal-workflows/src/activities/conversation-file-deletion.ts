@@ -29,26 +29,35 @@ function assertFileStorageConfigured(objectCount: number): void {
  * The rows are the durable record: each is marked only once its object is gone, so a retry
  * continues where the last attempt stopped, and a failure leaves every remaining object recorded.
  * `file_upload_session_files` holds the objects a ticket deletion has not removed yet.
+ * Held conversation replies (`email_conversation_held_sources`) are removed the same way.
  *
- * Every path is this tenant's own `conversations/<tenant>/<fileId>`, the path the conversation
- * file engine derives. Removing an object that is already gone succeeds.
+ * Every path is this tenant's own: `conversations/<tenant>/<fileId>`, the path the conversation
+ * file engine derives, or `email-conversation-held/<tenant>/…` for a held reply. Removing an
+ * object that is already gone succeeds.
  */
 export async function removeConversationFileObjects(
   knex: Knex,
   tenant: string,
-  stores: { files: boolean; pending: boolean },
+  stores: { files: boolean; pending: boolean; heldReplies?: boolean },
 ): Promise<number> {
   const db = tenantDb(knex, tenant);
   const prefix = `conversations/${tenant}/`;
-  const objects: Array<{ path: string; fileId?: string; pendingFileId?: string }> = [];
+  const heldPrefix = `email-conversation-held/${tenant}/`;
+  const objects: Array<{ path: string; fileId?: string; pendingFileId?: string; heldId?: string }> = [];
   if (stores.files) {
     const rows: Array<{ file_id: string }> = await db.table('conversation_files').whereNull('purged_at').select('file_id');
     objects.push(...rows.map(({ file_id }) => ({ path: `${prefix}${file_id}`, fileId: file_id })));
   }
   if (stores.pending) {
     const rows: Array<{ file_id: string; storage_path: string }> = await db.table('file_upload_session_files')
-      .where('storage_path', 'like', `${prefix}%`).select('file_id', 'storage_path');
+      .where((query) => query.where('storage_path', 'like', `${prefix}%`).orWhere('storage_path', 'like', `${heldPrefix}%`))
+      .select('file_id', 'storage_path');
     objects.push(...rows.map(({ file_id, storage_path }) => ({ path: storage_path, pendingFileId: file_id })));
+  }
+  if (stores.heldReplies) {
+    const rows: Array<{ quarantine_id: string; object_key: string }> = await db.table('email_conversation_held_sources')
+      .whereNull('purged_at').where('object_key', 'like', `${heldPrefix}%`).select('quarantine_id', 'object_key');
+    objects.push(...rows.map(({ quarantine_id, object_key }) => ({ path: object_key, heldId: quarantine_id })));
   }
   if (objects.length === 0) return 0;
   assertFileStorageConfigured(objects.length);
@@ -80,6 +89,10 @@ export async function removeConversationFileObjects(
     }
     const pendingIds = gone.flatMap(({ pendingFileId }) => (pendingFileId ? [pendingFileId] : []));
     if (pendingIds.length) await db.table('file_upload_session_files').whereIn('file_id', pendingIds).delete();
+    const heldIds = gone.flatMap(({ heldId }) => (heldId ? [heldId] : []));
+    if (heldIds.length) {
+      await db.table('email_conversation_held_sources').whereIn('quarantine_id', heldIds).update({ purged_at: new Date() });
+    }
     removed += gone.length;
     // Stop at the first batch that fails: a store that is down would fail every one after it.
     if (gone.length < batch.length) throw new ConversationFileRemovalError(objects.length - removed, failure);

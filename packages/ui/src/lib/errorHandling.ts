@@ -201,7 +201,7 @@ export function permissionError(
   return { permissionError: message, ...(key ? { messageKey: key } : {}), ...(params ? { messageParams: params } : {}) } as ActionPermissionError;
 }
 
-// LEVERAGE: pattern action-error-mapper — 22 per-module *ActionErrorFrom mappers; withAuth now owns the co-managed lifecycle case. Not resolved here: the remaining cases are product-specific copy.
+// LEVERAGE: Let withAuth accept an action-specific error mapper so modules can share the catch and rethrow policy while keeping their own messages and translation keys.
 /**
  * Creates a user-safe error return value for server actions.
  *
@@ -360,6 +360,20 @@ export function userFacingErrorMessage(error: unknown, fallback: string): string
     return error.message;
   }
   return fallback;
+}
+
+/**
+ * Toast a *returned* actionError/permissionError payload and report whether one was shown.
+ * Callers use it as the early-out after awaiting a server action:
+ * `if (toastReturnedActionError(result)) return;`. The message is the payload's own (already
+ * localized by the `withAuth` boundary), so nothing client-side guesses at the cause.
+ */
+export function toastReturnedActionError(result: unknown): boolean {
+  if (isActionMessageError(result) || isActionPermissionError(result)) {
+    toast.error(getErrorMessage(result));
+    return true;
+  }
+  return false;
 }
 
 /**

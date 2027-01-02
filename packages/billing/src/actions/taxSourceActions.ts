@@ -7,6 +7,7 @@ import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { findLinkedRefundNoteRefusal } from '../lib/algapayLinkedRecords';
 import { assertInvoiceNotExported } from '../services/accountingSync/invoiceExportGuards';
 import {
   guardAlgaPayDelegatedInvoiceMutationInTx,
@@ -25,6 +26,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { isTaxConfigurationError, taxConfigurationMessageKey } from '../errors/manualInvoiceErrors';
 
 export type { ClientTaxSourceInfo };
 
@@ -130,6 +132,7 @@ export type InvoiceFinalizationBlockCode =
   | 'no_tenant'
   | 'not_found'
   | 'already_finalized'
+  | 'cancelled'
   | 'pending_external_tax'
   | 'tax_provider_not_current';
 
@@ -158,6 +161,10 @@ export async function validateInvoiceFinalizationInternal(
 
   if (!invoice) {
     return { canFinalize: false, code: 'not_found', error: 'Invoice not found' };
+  }
+
+  if (invoice.status === 'cancelled') {
+    return { canFinalize: false, code: 'cancelled', error: 'Cancelled invoices cannot be finalized' };
   }
 
   if (invoice.status === 'finalized' || invoice.status === 'paid') {
@@ -250,6 +257,11 @@ export async function changeInvoiceTaxSourceInternal(
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : String(error) };
     }
+    // External tax import rewrites charges, which a refund note must never allow.
+    const linkedRefusal = await findLinkedRefundNoteRefusal(trx, tenant, invoiceId);
+    if (linkedRefusal) {
+      return { success: false, error: linkedRefusal.message };
+    }
     const algapayGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
       trx,
       tenant,
@@ -298,6 +310,8 @@ export async function changeInvoiceTaxSourceInternal(
   ]);
   const client = await getClientDetails(trx, tenant, invoice.client_id);
   await calculateAndDistributeTax(trx, invoiceId, client, new TaxService(), tenant);
+  const { calculateTaxAfterCommit } = await import('../lib/tax-provider/calculateAfterCommit');
+  await calculateTaxAfterCommit(trx, tenant, invoiceId);
 
   const charges = await db.table('invoice_charges')
     .where({ invoice_id: invoiceId })
@@ -358,9 +372,16 @@ export const updateInvoiceTaxSource = withAuth(async (
     return { success: false, error: 'No tenant context' };
   }
 
-  const result = await withTransaction(knex, (trx: Knex.Transaction) =>
-    changeInvoiceTaxSourceInternal(trx, tenant, invoiceId, newTaxSource)
-  );
+  let result: InvoiceTaxSourceChangeResult;
+  try {
+    result = await withTransaction(knex, (trx: Knex.Transaction) =>
+      changeInvoiceTaxSourceInternal(trx, tenant, invoiceId, newTaxSource)
+    );
+  } catch (error) {
+    if (!isTaxConfigurationError(error)) throw error;
+    const key = taxConfigurationMessageKey(error);
+    return actionError(error.message, key, key ? error.params : undefined);
+  }
 
   // Switching to delegation is the event that makes the invoice ready for the
   // provider's tax calculation; queue it after commit so the next scheduled

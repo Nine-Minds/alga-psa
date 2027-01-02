@@ -58,6 +58,7 @@ vi.mock('@alga-psa/tickets/actions/ticketBundleUtils', () => ({
 vi.mock('../../../../packages/tickets/src/lib/liveUpdates', () => ({ publishTicketUpdate: vi.fn() }));
 
 const noopPublisher: any = new Proxy({}, { get: () => async () => undefined });
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };
 const blockNote = (text: string) => JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text, styles: {} }] }]);
 
 async function ticketFixture() {
@@ -160,7 +161,7 @@ describe.skipIf(!enabled)('hot path query budget', () => {
     const { withTransaction } = await import('@alga-psa/db');
     const recorder = startRecording();
     await withTransaction(f.admin, (trx) => TicketModel.updateTicket(
-      ticketId, { status_id: f.statusProgress, updated_by: f.userId }, f.tenant, trx, {}, noopPublisher, undefined, f.userId));
+      ticketId, { status_id: f.statusProgress, updated_by: f.userId }, f.tenant, trx, TEST_ACTIVITY, {}, noopPublisher, undefined, f.userId));
     recorder.stop();
     emitStep('ticket-status-update', recorder.statements);
     })();
@@ -197,3 +198,5 @@ describe.skipIf(!enabled)('hot path query budget', () => {
     })();
   }, 120_000);
 });
+
+

@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Ignoriert",
           "mapped": "Zugeordnet",
+          "connectionLost": "Die Verbindung wurde unterbrochen oder hat das Zeitlimit überschritten, bevor diese Zeile bestätigt wurde. Warten Sie eine Minute und speichern Sie dann erneut. Bereits gespeicherte Zeilen werden als zugeordnet angezeigt.",
           "noResult": "Für diese Zeile wurde kein Ergebnis zurückgegeben.",
           "pending": "Ausstehend",
           "saved": "Gespeichert",
@@ -752,6 +753,8 @@
           "reviewQueue": "{{count}} Identitäten warten auf eine Entscheidung.",
           "reviewQueueAtLeast": "Mindestens {{count}} Identitäten warten auf eine Entscheidung.",
           "reviewQueueDetail": "Zwei oder mehr Kontakte teilen sich eine Microsoft-E-Mail; bis Sie entscheiden, passiert mit ihnen nichts.",
+          "reviewQueueDetailConflict": "Ihre E-Mail gehört bereits einem Kontakt bei einem anderen Kunden, daher wurden sie übersprungen und nichts wurde verknüpft oder angelegt. Prüfen Sie jede Identität und verwerfen Sie sie dann.",
+          "reviewQueueDetailMixed": "Einige teilen sich eine Microsoft-E-Mail mit mehreren Kontakten. Bei anderen gehört die E-Mail bereits einem Kontakt bei einem anderen Kunden. Bis Sie entscheiden, passiert mit ihnen nichts.",
           "reviewQueueOne": "{{count}} Identität wartet auf eine Entscheidung.",
           "scheduleNotApplied": "Die automatische Synchronisierung ist aktiv, aber der Zeitplan wurde nie übernommen.",
           "scheduleNotAppliedDetail": "Bis dahin läuft nichts von selbst. Speichern Sie den Zeitplan erneut.",
@@ -988,6 +991,14 @@
       },
       "preflight": {
         "buckets": {
+          "conflict": {
+            "description": "Die E-Mail-Adresse gehört bereits einem Kontakt bei einem anderen Kunden (oder ohne Kunde), daher verknüpft die Synchronisierung sie nicht. Diese landen in der Prüfwarteschlange.",
+            "label": "E-Mail gehört einem anderen Kunden"
+          },
+          "dismissed": {
+            "description": "Die E-Mail gehört einem Kontakt bei einem anderen Kunden, und der Prüfeintrag wurde bereits verworfen. Die Synchronisierung überspringt sie und stellt nichts in die Warteschlange.",
+            "label": "Zuvor verworfen"
+          },
           "create": {
             "description": "Kein Kontakt dieses Clients passt zur E-Mail-Adresse, daher würde einer erstellt.",
             "label": "Neue Kontakte"
@@ -1062,6 +1073,7 @@
           "legacySeatReviewMany": "{{count}} unverknüpfte Legacy-Co-Managed-Plätze zur manuellen Prüfung markiert (unverändert belassen)"
         },
         "outcomes": {
+          "emailOwnedBadge": "E-Mail bei anderem Kunden",
           "joins": {
             "label": "Beitritte & Rückkehrer",
             "description": "Neue Kontakte werden erstellt, vorhandene verknüpft oder zurückkehrende inaktive Kontakte in diesem Kunden reaktiviert.",
@@ -1095,6 +1107,10 @@
           "unchanged": {
             "label": "Unverändert",
             "description": "Bereits mit diesem Kunden verknüpft, ohne synchronisierte Änderungen."
+          },
+          "dismissed": {
+            "label": "Zuvor verworfen",
+            "description": "Die E-Mail gehört einem Kontakt bei einem anderen Kunden, und ein Bearbeiter hat den Prüfeintrag bereits verworfen. Die Synchronisierung überspringt sie und stellt nichts in die Warteschlange."
           },
           "ambiguous": {
             "label": "Entscheidung erforderlich",
@@ -1169,7 +1185,18 @@
         },
         "loading": "Warteschlange wird geladen…",
         "noEmailIdentity": "Keine E-Mail-Identität",
+        "owner": {
+          "additionalNote": "Die Adresse ist eine zusätzliche E-Mail-Adresse dieses Kontakts.",
+          "at": "Gehört {{name}} bei {{client}}",
+          "hidden": "Gehört einem Kontakt bei einem anderen Kunden, den Sie nicht einsehen können.",
+          "inactiveNote": "Dieser Kontakt ist inaktiv.",
+          "noClient": "Gehört {{name}} (kein Kunde)"
+        },
         "queuedAt": "{{identity}} · eingereiht {{time}}",
+        "reason": {
+          "emailOwnedByOtherClient": "E-Mail gehört einem anderen Kunden",
+          "multipleEmailMatches": "Mehrere Kontakte passen"
+        },
         "scopedToMappedClient": "Bestehende Kontaktoptionen sind auf diesen zugeordneten Kunden beschränkt.",
         "success": {
           "dismissed": "{{identity}} verworfen. Es kommt bei der nächsten Synchronisierung nicht zurück.",
@@ -1187,10 +1214,15 @@
           "all": "Alle ({{count}})",
           "conflicts": "Zuordnungskonflikte ({{count}})",
           "access": "Ungeklärter Zugriff ({{count}})",
+          "emailOwned": "E-Mail bei anderem Kunden ({{count}})",
           "incomplete": "Unvollständige Abgleiche ({{count}})",
           "matches": "Kontaktzuordnungen ({{count}})"
         },
         "sections": {
+          "emailOwned": {
+            "description": "Die Synchronisierung hat diese Benutzer übersprungen, weil ihre E-Mail bereits einem Kontakt bei einem anderen Kunden oder ohne Kunde gehört. Es wurde nichts angelegt oder verknüpft. Verwerfen Sie einen Eintrag, sobald Sie ihn geklärt haben; ein verworfener Eintrag kommt nicht wieder.",
+            "title": "E-Mail gehört einem anderen Kunden ({{count}})"
+          },
           "ownershipConflicts": {
             "title": "Zuordnungskonflikte ({{count}})",
             "description": "Diese Verzeichnisbenutzer erfüllten Regeln mehrerer Kunden. Die bestehende Zuordnung bleibt unverändert, bis Regeln oder Gruppenmitgliedschaften aktualisiert werden."
@@ -1647,6 +1679,8 @@
             "match": "Zuordnung"
           },
           "stats": "erstellt {{created}}, verknüpft {{linked}}, aktualisiert {{updated}}, mehrdeutig {{ambiguous}}, deaktiviert {{inactivated}}, übersprungen {{skipped}}",
+          "summaryConflict": "Übersprungen, E-Mail gehört einem anderen Kunden: {{count}}",
+          "summaryDismissed": "Übersprungen, bereits in der Prüfwarteschlange verworfen: {{count}}",
           "summaryFailed": "Kontakte mit Fehlern: {{count}}",
           "summarySkipped": "Übersprungene Bereitstellungsergebnisse: {{count}}",
           "tenantHeader": "Mandant {{tenant}} · {{status}}",
@@ -3231,7 +3265,12 @@
           "sourceTypes": "Quelltypen",
           "titleTemplate": "Vorlage für den Tickettitel",
           "titleTemplatePlaceholder": "z. B. [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Nicht zugewiesen"
+          "unassigned": "Nicht zugewiesen",
+          "patternSkipped": {
+            "invalid": "Regel übersprungen: ungültiges Nachrichtenmuster",
+            "unsupported": "Regel übersprungen: nicht unterstütztes Nachrichtenmuster",
+            "too_complex": "Regel übersprungen: Nachrichtenmuster zu komplex"
+          }
         },
         "schedule": {
           "crossesMidnight": "Die Endzeit liegt vor der Startzeit — das Fenster reicht über Mitternacht.",
@@ -3354,7 +3393,8 @@
           "organizations": "{{count}} Organisationen",
           "devices": "{{count}} Geräte",
           "activeAlerts": "{{count}} aktive Warnungen",
-          "lastSynced": "Zuletzt synchronisiert: {{time}}"
+          "lastSynced": "Zuletzt synchronisiert: {{time}}",
+          "webhookSetupRequired": "Die Webhook-Einrichtung ist unvollständig, daher werden keine Echtzeit-Updates von NinjaOne empfangen. Verbinden Sie erneut, um das Problem zu beheben. Ihre gespeicherten API-Zugangsdaten und Organisationszuordnungen bleiben erhalten."
         },
         "setup": {
           "title": "Einrichtungsanweisungen",
@@ -3398,7 +3438,8 @@
           "syncDevices": "Geräte synchronisieren",
           "disconnecting": "Wird getrennt...",
           "disconnect": "Trennen",
-          "connect": "Mit NinjaOne verbinden"
+          "connect": "Mit NinjaOne verbinden",
+          "reconnect": "Erneut verbinden"
         },
         "disconnectModal": {
           "title": "NinjaOne trennen",
@@ -3422,7 +3463,10 @@
           "disconnect": "NinjaOne konnte nicht getrennt werden.",
           "disconnectUnexpected": "Beim Trennen ist ein unerwarteter Fehler aufgetreten.",
           "orgSyncFailed": "Organisationssynchronisation fehlgeschlagen.",
-          "deviceSyncFailed": "Gerätesynchronisation fehlgeschlagen."
+          "deviceSyncFailed": "Gerätesynchronisation fehlgeschlagen.",
+          "reconnectUnknownRegion": "Die gespeicherte NinjaOne-Instanz-URL gehört zu keiner bekannten Region, daher kann die Verbindung nicht erneut hergestellt werden. Trennen Sie die Verbindung und verbinden Sie dann neu.",
+          "webhookNotSystemAdministrator": "NinjaOne ist verbunden, aber die Webhook-Einrichtung ist fehlgeschlagen, weil nur ein NinjaOne-Systemadministrator Webhooks konfigurieren kann. Ein NinjaOne-Systemadministrator muss die Verbindung erneut herstellen.",
+          "webhookRegistration": "NinjaOne ist verbunden, aber die Webhook-Einrichtung ist fehlgeschlagen. Stellen Sie die Verbindung erneut her, um es noch einmal zu versuchen."
         },
         "compliance": {
           "actions": {
@@ -5458,6 +5502,14 @@
         },
         "connectNeedsAttention": "Die Xero-Autorisierung ist abgeschlossen, aber die Verbindung erfordert noch Aufmerksamkeit. Die Synchronisierung bleibt pausiert.",
         "credentialsStoredDescription": "Client-ID und Client-Geheimnis werden sicher gespeichert.",
+        "invoiceNumbering": {
+          "label": "Xero vergibt die Rechnungsnummern",
+          "hint": "Neue Rechnungen erhalten die nächste Nummer aus dieser Xero-Organisation. Bis eine Rechnung exportiert wurde, zeigt sie eine vorläufige Nummer und kann nicht an den Kunden gesendet werden. Rechnungen, die bereits in Xero sind, behalten ihre Nummern.",
+          "prefixHint": "Vorläufige Nummern stammen aus Abrechnungseinstellungen → Nummerierung. Verwenden Sie ein Präfix, das Xero nie nutzt, damit eine vorläufige Nummer nicht mit einer von Xero vergebenen Nummer kollidiert.",
+          "enabledMessage": "Rechnungen, die ab jetzt abgeschlossen werden, erhalten ihre Nummer von Xero.",
+          "disabledMessage": "Rechnungen, die ab jetzt abgeschlossen werden, behalten die von Alga vergebene Nummer.",
+          "error": "Die Nummerierungsart konnte nicht aktualisiert werden."
+        },
         "ownApp": {
           "description": "AlgaPSA verbindet sich über eine Xero-App, die Ihrem Unternehmen gehört. Richten Sie sie einmal ein und klicken Sie dann auf „Xero verbinden“.",
           "stepsTitle": "Ihre Xero-App einrichten",
@@ -6256,7 +6308,9 @@
         "startBeforeEnd": "Die Startzeit muss vor der Endzeit liegen.",
         "timesMustDiffer": "Start- und Endzeit müssen unterschiedlich sein. Verwenden Sie mehrere Tage für ein Zeitfenster, das einen ganzen Tag umfasst.",
         "unknownTimezone": "Unbekannte Zeitzone: {{timezone}}.",
-        "messagePatternInvalid": "Das Nachrichtenmuster ist kein gültiger regulärer Ausdruck."
+        "messagePatternInvalid": "Das Nachrichtenmuster ist kein gültiger regulärer Ausdruck.",
+        "messagePatternUnsupported": "Das Nachrichtenmuster verwendet nicht unterstützte Syntax, z. B. Lookarounds oder Rückverweise. Entfernen Sie es und verwenden Sie stattdessen „enthält“-Bedingungen.",
+        "messagePatternTooComplex": "Das Nachrichtenmuster ist zu lang oder zu komplex. Entfernen Sie es und verwenden Sie stattdessen „enthält“-Bedingungen."
       }
     },
     "mappings": {

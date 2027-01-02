@@ -1,3 +1,4 @@
+import { captureQuoteDecisionSnapshot } from './quoteDecisionSnapshots';
 /**
  * Quote decision service: the one place a sent quote is accepted or rejected.
  *
@@ -50,6 +51,7 @@ export interface QuoteDecisionContext {
   ip?: string | null;
   userAgent?: string | null;
   agreementTextHash?: string | null;
+  agreementText?: string | null;
   /** Version of the agreement wording the hash was computed from. */
   agreementVersion?: string | null;
   /** sha256 of the public quote content the signer was shown (email-link decisions only). */
@@ -73,6 +75,15 @@ export interface DecideQuoteInput {
   context?: QuoteDecisionContext;
   /** When the client accepted. Honoured only for an `external` actor; every other decision is made now. */
   decidedAt?: string;
+  /** Total the client was shown, in minor units. When set, an accept at any other total is refused. */
+  expectedTotalAmount?: number;
+}
+
+export interface QuoteDecisionTotals {
+  subtotal: number;
+  discount_total: number;
+  tax: number;
+  total_amount: number;
 }
 
 export type QuoteDecisionResult =
@@ -83,7 +94,9 @@ export type QuoteDecisionResult =
   | { status: 'not_pending'; currentStatus: string | null }
   /** Missing, other tenant/client, draft, or a template. */
   | { status: 'not_found' }
-  | { status: 'forbidden'; reason: QuoteDecisionForbiddenReason };
+  | { status: 'forbidden'; reason: QuoteDecisionForbiddenReason }
+  /** The total differs from `expectedTotalAmount`. The quote is still `sent`; `totals` are for the submitted selection. */
+  | { status: 'total_changed'; totals: QuoteDecisionTotals };
 
 export type QuoteDecisionForbiddenReason = 'no_client' | 'no_billing_permission' | 'unsupported_action';
 
@@ -128,7 +141,6 @@ export async function authorizePortalUserForQuote(
 async function persistOptionalQuoteSelections(
   trx: Knex.Transaction,
   tenant: string,
-  quoteId: string,
   quoteItems: IQuoteItem[],
   selectedOptionalQuoteItemIds: string[],
 ): Promise<{ selectedIds: string[]; deselectedIds: string[] }> {
@@ -145,8 +157,6 @@ async function persistOptionalQuoteSelections(
         updated_at: trx.fn.now(),
       });
   }
-
-  await recalculateQuoteFinancials(trx, tenant, quoteId);
 
   return {
     selectedIds,
@@ -341,6 +351,25 @@ function buildRejectedActivity(actor: QuoteDecisionActor, reason: string | null)
   };
 }
 
+async function readQuoteTotals(
+  trx: Knex.Transaction,
+  tenant: string,
+  quoteId: string,
+): Promise<QuoteDecisionTotals> {
+  const row = await tenantDb(trx, tenant).table('quotes')
+    .where({ quote_id: quoteId })
+    .first('subtotal', 'discount_total', 'tax', 'total_amount') as
+      Record<keyof QuoteDecisionTotals, number | string> | undefined;
+  if (!row) throw new Error('Quote not found after recalculation');
+  // bigint columns: a string unless the int8 type parser is installed.
+  return {
+    subtotal: Number(row.subtotal),
+    discount_total: Number(row.discount_total),
+    tax: Number(row.tax),
+    total_amount: Number(row.total_amount),
+  };
+}
+
 async function decideInTransaction(
   trx: Knex.Transaction,
   input: DecideQuoteInput,
@@ -375,11 +404,32 @@ async function decideInTransaction(
     ? await persistOptionalQuoteSelections(
         trx,
         tenantId,
-        quoteId,
         authorized.quote.quote_items || [],
         input.selections.selectedOptionalQuoteItemIds,
       )
     : null;
+  // Persist the final amounts before the decision freezes the quote.
+  await recalculateQuoteFinancials(trx, tenantId, quoteId);
+
+  // Compare the amounts that would be frozen, not an earlier read: tax inputs can change at any time.
+  if (action === 'accept' && input.expectedTotalAmount !== undefined) {
+    const totals = await readQuoteTotals(trx, tenantId, quoteId);
+    if (totals.total_amount !== input.expectedTotalAmount) {
+      // Only an accept keeps the client's choices. Put the stored selection back and return
+      // (not throw), so the corrected figures for it commit.
+      if (selection) {
+        const quoteItems = authorized.quote.quote_items || [];
+        await persistOptionalQuoteSelections(
+          trx,
+          tenantId,
+          quoteItems,
+          quoteItems.filter((item) => item.is_selected).map((item) => item.quote_item_id),
+        );
+        await recalculateQuoteFinancials(trx, tenantId, quoteId);
+      }
+      return { status: 'total_changed', totals };
+    }
+  }
 
   // 2. The transition (with its lifecycle event). Null means the quote left its pending status:
   // throw so the selection writes above roll back with it.
@@ -415,6 +465,21 @@ async function decideInTransaction(
     return { status: 'already_decided' };
   }
 
+  const decidedQuote = await Quote.getById(trx, tenantId, quoteId);
+  if (!decidedQuote) throw new Error('Quote not found after decision');
+  const snapshot = await captureQuoteDecisionSnapshot(trx, tenantId, decidedQuote, action === 'accept' ? {
+    acceptedAt: decidedAt,
+    method: methodFor(actor),
+    signerName: trimmedOrNull(input.signer?.name),
+    signerEmail: trimmedOrNull(input.signer?.email),
+    signerTitle: trimmedOrNull(input.signer?.title),
+    signerContactId: actor.kind === 'access_link' ? actor.contactId ?? null : null,
+    ipAddress: input.context?.ip ?? null,
+  } : null, {
+    version: input.context?.agreementVersion ?? null,
+    text: input.context?.agreementText ?? null,
+    hash: input.context?.agreementTextHash ?? null,
+  });
   // 3. Audit row.
   const [decision] = await tenantDb(trx, tenantId).table('quote_decisions')
     .insert({
@@ -441,6 +506,7 @@ async function decideInTransaction(
       ip: input.context?.ip ?? null,
       user_agent: input.context?.userAgent ?? null,
       decided_at: decidedAt,
+      ...snapshot,
     })
     .returning('decision_id') as Array<{ decision_id: string }>;
 
@@ -457,11 +523,7 @@ async function decideInTransaction(
     metadata: { ...activity.metadata, decision_id: decision.decision_id },
   });
 
-  // 5. Hook, last, on the committed-in-this-transaction state.
-  const decidedQuote = await Quote.getById(trx, tenantId, quoteId);
-  if (!decidedQuote) {
-    throw new Error(action === 'accept' ? 'Quote not found after acceptance' : 'Quote not found after rejection');
-  }
+  // 5. Hook on the decided state within the transaction.
   if (action === 'accept') {
     await onQuoteAccepted(trx, decidedQuote);
   }

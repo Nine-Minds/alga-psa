@@ -21,6 +21,16 @@ const mocks = vi.hoisted(() => ({
   tenantDbCalls: [] as string[],
 }));
 
+vi.mock('@alga-psa/authorization/subject', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/subject')>()),
+  resolveAuthorizationSubject: async (_trx: unknown, { tenant, user }: any) => ({
+    tenant, userId: user.user_id, userType: user.user_type,
+  }),
+}));
+vi.mock('@alga-psa/authorization/bundles/service', () => ({
+  resolveBundleNarrowingRulesForEvaluation: async () => [],
+}));
+
 vi.mock('@alga-psa/billing/models', () => ({
   Quote: { update: mocks.quoteUpdate, getById: mocks.quoteGetById },
   QuoteItem: {},
@@ -137,6 +147,10 @@ describe('quote update cannot change status (alga-2026-0003002)', () => {
     expect(updateQuoteApiSchema.safeParse({ status: 'approved' }).success).toBe(false);
     expect(updateQuoteApiSchema.safeParse({ status: 'cancelled', client_notes: 'x' }).success).toBe(false);
     expect(updateQuoteApiSchema.safeParse({ status: null }).success).toBe(false);
+    for (const field of ['created_by', 'updated_by', 'sent_at', 'accepted_at', 'rejected_at', 'archived_at',
+      'converted_at', 'converted_contract_id', 'converted_invoice_id', 'opportunity_id']) {
+      expect(updateQuoteApiSchema.safeParse({ [field]: null }).success, field).toBe(false);
+    }
     // Empty and content-only bodies still parse.
     expect(updateQuoteApiSchema.safeParse({}).success).toBe(true);
     expect(updateQuoteApiSchema.safeParse({ client_notes: 'x' }).success).toBe(true);
@@ -179,19 +193,19 @@ describe('quote update cannot change status (alga-2026-0003002)', () => {
     );
     const approveBody = source.slice(source.indexOf('  approve() {'), source.indexOf('  requestChanges() {'));
     expect(approveBody).toContain('await this.checkQuoteApprovePermission(apiRequest);');
-    expect(approveBody).toContain('await this.assertQuoteApproveAllowed(apiRequest, existingQuote as Record<string, any>);');
-    expect(approveBody).toContain("existingQuote.status !== 'pending_approval'");
-    expect(approveBody).toContain('this.quoteService.approve(id, apiRequest.context, { selfApproved })');
+    expect(approveBody).toContain('this.quoteService.approve(id, apiRequest.context)');
     // Self-approval enforcement itself is covered by quoteSelfApproval.integration.test.ts.
   });
 
   it('5: a content-only update still works and does not touch status', async () => {
     const { service } = makeService();
-    mocks.quoteUpdate.mockResolvedValue({ ...pendingQuote, client_notes: 'hello' });
+    mocks.hasPermission.mockResolvedValue(true);
+    mocks.lockedRow.current = { ...pendingQuote, status: 'draft' };
+    mocks.quoteUpdate.mockResolvedValue({ ...pendingQuote, status: 'draft', client_notes: 'hello' });
 
     const result = await service.update(QUOTE_ID, { client_notes: 'hello' }, ctx);
 
-    expect(result.status).toBe('pending_approval');
+    expect(result.status).toBe('draft');
     expect(mocks.quoteUpdate).toHaveBeenCalledTimes(1);
     const patch = mocks.quoteUpdate.mock.calls[0][3];
     expect(patch).toMatchObject({ client_notes: 'hello', updated_by: USER_ID });

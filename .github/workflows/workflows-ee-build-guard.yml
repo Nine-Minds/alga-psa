@@ -13,6 +13,10 @@ on:
       - nx.json
       - scripts/guard-ee-workflows-next-build.mjs
       - scripts/guard-no-legacy-workflows-shims.mjs
+      - scripts/guard-retired-server-actions.mjs
+      - scripts/tests/guard-retired-server-actions.test.mjs
+      - packages/auth/**
+      - packages/users/**
       - .github/workflows/workflows-ee-build-guard.yml
   push:
     branches:
@@ -28,6 +32,10 @@ on:
       - nx.json
       - scripts/guard-ee-workflows-next-build.mjs
       - scripts/guard-no-legacy-workflows-shims.mjs
+      - scripts/guard-retired-server-actions.mjs
+      - scripts/tests/guard-retired-server-actions.test.mjs
+      - packages/auth/**
+      - packages/users/**
       - .github/workflows/workflows-ee-build-guard.yml
 
 # Stop superseded PR runs from holding a runner for the full 20-minute job.
@@ -99,3 +107,8 @@ jobs:
 
       - name: "Guard: no OSS workflows stub in EE output"
         run: node scripts/guard-ee-workflows-next-build.mjs server/.next
+
+      - name: "Guard: removed registration actions stay out of the build"
+        run: |
+          node --test scripts/tests/guard-retired-server-actions.test.mjs
+          node scripts/guard-retired-server-actions.mjs server/.next

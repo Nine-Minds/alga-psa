@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Ignorato",
           "mapped": "Mappato",
+          "connectionLost": "La connessione si è interrotta o è scaduta prima della conferma di questa riga. Attendi un minuto, quindi salva di nuovo. Le righe già salvate risulteranno mappate.",
           "noResult": "Nessun risultato restituito per questa riga.",
           "pending": "In sospeso",
           "saved": "Salvato",
@@ -752,6 +753,8 @@
           "reviewQueue": "{{count}} identità attendono una decisione.",
           "reviewQueueAtLeast": "Almeno {{count}} identità attendono una decisione.",
           "reviewQueueDetail": "Due o più contatti condividono la stessa e-mail Microsoft: non succede nulla finché non scegli.",
+          "reviewQueueDetailConflict": "La loro email appartiene già a un contatto di un altro cliente, quindi sono stati saltati e non è stato collegato né creato nulla. Controlla ciascuno, poi ignoralo.",
+          "reviewQueueDetailMixed": "Alcune condividono un'email Microsoft con più contatti. Altre usano un'email che appartiene già a un contatto di un altro cliente. Non succede nulla finché non scegli.",
           "reviewQueueOne": "{{count}} identità è in attesa di una decisione.",
           "scheduleNotApplied": "La sincronizzazione automatica è attiva, ma la pianificazione non è mai stata applicata.",
           "scheduleNotAppliedDetail": "Fino ad allora non verrà eseguito nulla da solo. Salva di nuovo la pianificazione per riprovare.",
@@ -988,6 +991,14 @@
       },
       "preflight": {
         "buckets": {
+          "conflict": {
+            "description": "L’indirizzo e-mail appartiene già a un contatto di un altro cliente (o senza cliente), quindi la sincronizzazione non lo collegherà. Questi finiscono nella coda di revisione.",
+            "label": "E-mail appartenente a un altro cliente"
+          },
+          "dismissed": {
+            "description": "L’e-mail appartiene a un contatto di un altro cliente e l’elemento di revisione è già stato ignorato. La sincronizzazione li salta e non mette nulla in coda.",
+            "label": "Ignorati in precedenza"
+          },
           "create": {
             "description": "Nessun contatto di questo client corrisponde all'e-mail, quindi ne verrebbe creato uno.",
             "label": "Nuovi contatti"
@@ -1062,6 +1073,7 @@
           "legacySeatReviewMany": "{{count}} postazioni co-gestite legacy non collegate segnalate per revisione manuale (invariate)"
         },
         "outcomes": {
+          "emailOwnedBadge": "Email presso un altro cliente",
           "joins": {
             "label": "Ingressi e rientri",
             "description": "Nuovi contatti creati, contatti esistenti collegati o contatti inattivi riattivati in questo cliente.",
@@ -1095,6 +1107,10 @@
           "unchanged": {
             "label": "Invariati",
             "description": "Già collegati a questo cliente senza modifiche sincronizzate."
+          },
+          "dismissed": {
+            "label": "Ignorati in precedenza",
+            "description": "L’e-mail appartiene a un contatto di un altro cliente e un operatore ha già ignorato l’elemento di revisione. La sincronizzazione li salta e non mette nulla in coda."
           },
           "ambiguous": {
             "label": "Decisione richiesta",
@@ -1169,7 +1185,18 @@
         },
         "loading": "Caricamento coda…",
         "noEmailIdentity": "Nessuna identità email",
+        "owner": {
+          "additionalNote": "L’indirizzo è un’e-mail aggiuntiva di quel contatto.",
+          "at": "Appartiene a {{name}} presso {{client}}",
+          "hidden": "Appartiene a un contatto di un altro cliente che non puoi visualizzare.",
+          "inactiveNote": "Quel contatto è inattivo.",
+          "noClient": "Appartiene a {{name}} (senza cliente)"
+        },
         "queuedAt": "{{identity}} · accodato {{time}}",
+        "reason": {
+          "emailOwnedByOtherClient": "E-mail appartenente a un altro cliente",
+          "multipleEmailMatches": "Più contatti corrispondono"
+        },
         "scopedToMappedClient": "Le opzioni dei contatti esistenti sono limitate a questo cliente mappato.",
         "success": {
           "dismissed": "{{identity}} ignorato. Non tornerà alla prossima sincronizzazione.",
@@ -1187,10 +1214,15 @@
           "all": "Tutti ({{count}})",
           "conflicts": "Conflitti di proprietà ({{count}})",
           "access": "Accessi irrisolti ({{count}})",
+          "emailOwned": "Email presso un altro cliente ({{count}})",
           "incomplete": "Riconciliazioni incomplete ({{count}})",
           "matches": "Corrispondenze contatti ({{count}})"
         },
         "sections": {
+          "emailOwned": {
+            "description": "La sincronizzazione ha saltato questi utenti perché la loro email appartiene già a un contatto di un altro cliente o senza cliente. Non è stato creato né collegato nulla. Ignora ogni elemento dopo averlo gestito; un elemento ignorato non ricompare.",
+            "title": "Email di un altro cliente ({{count}})"
+          },
           "ownershipConflicts": {
             "title": "Conflitti di proprietà ({{count}})",
             "description": "Questi utenti corrispondono alle regole di più clienti. La proprietà esistente rimane invariata finché non vengono aggiornate regole o appartenenze."
@@ -1647,6 +1679,8 @@
             "match": "corrispondenza"
           },
           "stats": "creati {{created}}, collegati {{linked}}, aggiornati {{updated}}, ambigui {{ambiguous}}, disattivati {{inactivated}}, ignorati {{skipped}}",
+          "summaryConflict": "Saltati, l’email appartiene a un altro cliente: {{count}}",
+          "summaryDismissed": "Ignorati, già scartati nella coda di revisione: {{count}}",
           "summaryFailed": "Contatti non riusciti: {{count}}",
           "summarySkipped": "Esiti del provisioning ignorati: {{count}}",
           "tenantHeader": "Tenant: {{tenant}} · {{status}}",
@@ -3231,7 +3265,12 @@
           "sourceTypes": "Tipi di origine",
           "titleTemplate": "Modello del titolo del ticket",
           "titleTemplatePlaceholder": "ad es. [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Non assegnato"
+          "unassigned": "Non assegnato",
+          "patternSkipped": {
+            "invalid": "Regola ignorata: modello del messaggio non valido",
+            "unsupported": "Regola ignorata: modello del messaggio non supportato",
+            "too_complex": "Regola ignorata: modello del messaggio troppo complesso"
+          }
         },
         "schedule": {
           "crossesMidnight": "L’ora di fine precede quella di inizio: la finestra oltrepassa la mezzanotte.",
@@ -3354,7 +3393,8 @@
           "organizations": "{{count}} organizzazioni",
           "devices": "{{count}} dispositivi",
           "activeAlerts": "{{count}} avvisi attivi",
-          "lastSynced": "Ultima sincronizzazione: {{time}}"
+          "lastSynced": "Ultima sincronizzazione: {{time}}",
+          "webhookSetupRequired": "La configurazione del webhook è incompleta, quindi gli aggiornamenti in tempo reale da NinjaOne non vengono ricevuti. Ricollega per ripararla. Le credenziali API salvate e le associazioni delle organizzazioni vengono mantenute."
         },
         "setup": {
           "title": "Istruzioni per l'installazione",
@@ -3398,7 +3438,8 @@
           "syncDevices": "Sincronizza dispositivi",
           "disconnecting": "Disconnessione in corso...",
           "disconnect": "Disconnetti",
-          "connect": "Connetti a NinjaOne"
+          "connect": "Connetti a NinjaOne",
+          "reconnect": "Ricollega"
         },
         "disconnectModal": {
           "title": "Disconnetti NinjaOne",
@@ -3422,7 +3463,10 @@
           "disconnect": "Impossibile disconnettere NinjaOne.",
           "disconnectUnexpected": "Si è verificato un errore imprevisto durante la disconnessione.",
           "orgSyncFailed": "Sincronizzazione delle organizzazioni non riuscita.",
-          "deviceSyncFailed": "Sincronizzazione dei dispositivi non riuscita."
+          "deviceSyncFailed": "Sincronizzazione dei dispositivi non riuscita.",
+          "reconnectUnknownRegion": "L’URL dell’istanza NinjaOne salvato non corrisponde a nessuna regione nota, quindi il ricollegamento non può iniziare. Scollega e poi collega di nuovo.",
+          "webhookNotSystemAdministrator": "NinjaOne è connesso, ma la configurazione del webhook non è riuscita perché solo un amministratore di sistema NinjaOne può configurare i webhook. Un amministratore di sistema NinjaOne deve ripetere la connessione.",
+          "webhookRegistration": "NinjaOne è connesso, ma la configurazione del webhook non è riuscita. Riconnettersi per riprovare."
         },
         "compliance": {
           "actions": {
@@ -5458,6 +5502,14 @@
         },
         "connectNeedsAttention": "L’autorizzazione Xero è completata, ma la connessione richiede ancora attenzione. La sincronizzazione rimane sospesa.",
         "credentialsStoredDescription": "L’ID client e il segreto client sono archiviati in modo sicuro.",
+        "invoiceNumbering": {
+          "label": "Lascia che Xero assegni i numeri di fattura",
+          "hint": "Le nuove fatture ricevono il numero successivo di questa organizzazione Xero. Finché una fattura non è stata esportata, mostra un numero provvisorio e non può essere inviata al cliente. Le fatture già presenti in Xero mantengono il proprio numero.",
+          "prefixHint": "I numeri provvisori provengono da impostazioni di fatturazione → Numerazione. Usa un prefisso che Xero non utilizza mai, così un numero provvisorio non entra in conflitto con un numero assegnato da Xero.",
+          "enabledMessage": "Le fatture finalizzate da ora in poi riceveranno il numero da Xero.",
+          "disabledMessage": "Le fatture finalizzate da ora in poi manterranno il numero assegnato da Alga.",
+          "error": "Impossibile aggiornare la modalità di numerazione delle fatture."
+        },
         "ownApp": {
           "description": "AlgaPSA si connette tramite un'app Xero di proprietà della tua azienda. Configurala una volta, quindi clicca su “Connetti Xero”.",
           "stepsTitle": "Configura la tua app Xero",
@@ -6256,7 +6308,9 @@
         "startBeforeEnd": "L’ora di inizio deve precedere l’ora di fine.",
         "timesMustDiffer": "Le ore di inizio e fine devono essere diverse. Usa più giorni per una finestra che copre un’intera giornata.",
         "unknownTimezone": "Fuso orario sconosciuto: {{timezone}}.",
-        "messagePatternInvalid": "Il modello del messaggio non è un’espressione regolare valida."
+        "messagePatternInvalid": "Il modello del messaggio non è un’espressione regolare valida.",
+        "messagePatternUnsupported": "Il modello del messaggio usa una sintassi non supportata, come lookaround o riferimenti all'indietro. Rimuovilo e usa invece condizioni \"contiene\".",
+        "messagePatternTooComplex": "Il modello del messaggio è troppo lungo o complesso. Rimuovilo e usa invece condizioni \"contiene\"."
       }
     },
     "mappings": {

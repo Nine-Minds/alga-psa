@@ -1,18 +1,18 @@
 import Stripe from 'stripe';
 import type { ISecretProvider } from '@alga-psa/core/secrets';
+import type { TenantWebhookConnection } from './paymentsTenants';
 
 /**
  * Signature handling for the invoice-payments Stripe webhook.
  *
  * Two kinds of Stripe accounts deliver to /api/webhooks/stripe/payments:
  *
- * - A tenant's own connected Stripe account. When a tenant connects Stripe,
- *   Alga creates a webhook endpoint in *their* account and stores that
- *   endpoint's signing secret as the tenant secret `stripe_payment_webhook_secret`.
- *   Events from that account are signed with the tenant's endpoint secret.
- * - The platform (Nine Minds) Stripe account, whose endpoint secret lives in the
- *   app-level secret `stripe_payment_webhook_secret` (falling back to
- *   `stripe_webhook_secret`). License orders arrive this way.
+ * - A tenant's own Stripe account. The signing secret is the one the tenant's
+ *   enabled payment config publishes (a tenant secret whose name is unique per
+ *   publication). No other secret name is consulted.
+ * - The platform (Nine Minds) Stripe account, whose endpoint secret is the
+ *   app-level secret `stripe_payment_webhook_secret`. Only license orders are
+ *   acted on; platform-signed events never reach tenant payment processing.
  *
  * Tenant identity comes from the ROUTE (per-tenant endpoint) or, on the legacy
  * shared route, from whichever tenant's secret verifies the signature. The
@@ -35,8 +35,7 @@ export type StripeSignatureResult =
   | { kind: 'ignored'; event: Stripe.Event; tenantId: string; secretSource: WebhookSecretSource; reason: 'tenant_mismatch' }
   | { kind: 'invalid' };
 
-export const TENANT_WEBHOOK_SECRET_NAME = 'stripe_payment_webhook_secret';
-export const PLATFORM_WEBHOOK_SECRET_NAMES = ['stripe_payment_webhook_secret', 'stripe_webhook_secret'] as const;
+export const PLATFORM_WEBHOOK_SECRET_NAME = 'stripe_payment_webhook_secret';
 
 /**
  * Extracts tenant_id from Stripe event metadata. Works on both verified events
@@ -63,19 +62,19 @@ export function peekTenantId(rawBody: string): string | null {
 }
 
 export interface ResolveSignatureCandidatesInput {
-  /** Tenant fixed by the per-tenant route. When set, ONLY that tenant's secret is a candidate. */
-  tenantIdFromRoute?: string;
+  /** Connection fixed by the per-tenant route. When set, ONLY its secret is a candidate. */
+  routeConnection?: TenantWebhookConnection;
   /** Unverified metadata.tenant_id from the payload; used purely to order candidates. */
   payloadTenantHint?: string | null;
-  /** Tenants whose endpoint secret may sign legacy-route deliveries (enabled Stripe tenants). */
-  enabledTenantIds?: string[];
+  /** Enabled connections whose secret may sign legacy-route deliveries. */
+  connections?: TenantWebhookConnection[];
 }
 
 /**
  * Resolves the ordered, de-duplicated list of signing secrets to try.
  *
- * - Per-tenant route: exactly that tenant's secret (no platform, no hint).
- * - Legacy route: hint tenant, then every enabled tenant, then the platform secret.
+ * - Per-tenant route: exactly that connection's published secret (no platform, no hint).
+ * - Legacy route: hint tenant, then every enabled connection, then the platform secret.
  */
 export async function resolveSignatureCandidates(
   secretProvider: Pick<ISecretProvider, 'getAppSecret' | 'getTenantSecret'>,
@@ -88,34 +87,27 @@ export async function resolveSignatureCandidates(
     seen.add(secret);
     candidates.push({ source, tenantId, secret });
   };
-  const tenantSecret = async (tenantId: string) => {
+  const publishedSecret = async ({ tenantId, secretName }: TenantWebhookConnection) => {
+    if (!secretName) return undefined;
     try {
-      return await secretProvider.getTenantSecret(tenantId, TENANT_WEBHOOK_SECRET_NAME);
+      return await secretProvider.getTenantSecret(tenantId, secretName);
     } catch {
       return undefined;
     }
   };
 
-  if (input.tenantIdFromRoute) {
-    add('route-tenant', input.tenantIdFromRoute, await tenantSecret(input.tenantIdFromRoute));
+  if (input.routeConnection) {
+    add('route-tenant', input.routeConnection.tenantId, await publishedSecret(input.routeConnection));
     return candidates;
   }
 
-  if (input.payloadTenantHint) {
-    add('hint-tenant', input.payloadTenantHint, await tenantSecret(input.payloadTenantHint));
-  }
+  const connections = input.connections ?? [];
+  const hinted = connections.find((c) => c.tenantId === input.payloadTenantHint);
+  const ordered = hinted ? [hinted, ...connections.filter((c) => c !== hinted)] : connections;
+  const secrets = await Promise.all(ordered.map(publishedSecret));
+  ordered.forEach((c, i) => add(c === hinted ? 'hint-tenant' : 'tenant', c.tenantId, secrets[i]));
 
-  const others = (input.enabledTenantIds ?? []).filter((t) => t !== input.payloadTenantHint);
-  const secrets = await Promise.all(others.map(tenantSecret));
-  others.forEach((tenantId, i) => add('tenant', tenantId, secrets[i]));
-
-  for (const name of PLATFORM_WEBHOOK_SECRET_NAMES) {
-    const platformSecret = await secretProvider.getAppSecret(name);
-    if (platformSecret) {
-      add('platform', null, platformSecret);
-      break;
-    }
-  }
+  add('platform', null, await secretProvider.getAppSecret(PLATFORM_WEBHOOK_SECRET_NAME));
 
   return candidates;
 }

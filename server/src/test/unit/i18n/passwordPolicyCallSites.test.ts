@@ -24,7 +24,6 @@ const repoRoot = path.resolve(__dirname, '../../../../..');
  * this list — that is the point of the test.
  */
 const CONSUMERS = [
-  'packages/auth/src/components/RegisterForm.tsx',
   'packages/users/src/actions/user-actions/userInvitationActions.ts',
   'packages/users/src/components/settings/PasswordChangeForm.tsx',
   'packages/validation/src/lib/schemas/index.ts',
