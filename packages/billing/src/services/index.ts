@@ -158,7 +158,26 @@ export {
   type InvoiceTerminalStatusParams,
   type InvoiceTerminalStatusHandler,
 } from './accountingSync/invoiceTerminalStatusHandlers';
-export { WorkflowTaskSyncExceptionService } from './accountingSync/syncExceptionService';
+export { WorkflowTaskSyncExceptionService, SEALED_ROLE_ID, OPEN_EXCEPTION_STATUSES } from './accountingSync/syncExceptionService';
+export {
+  classifyTask,
+  repairTenant,
+  parseRepairCliArgs,
+  computeRepairExitCode,
+  type KeepReason,
+  type RepairReason,
+  type ReviewReason,
+  type TaskClassification,
+  type RoleMetadata,
+  type ClassifiableTask,
+  type ClassifyTaskInput,
+  type RepairReviewItem,
+  type TenantRepairReport,
+  type RepairTenantOptions,
+  type ParsedRepairCliArgs,
+  type RepairCliTenantOutcome,
+} from './accountingSync/repairExceptionAssignments';
+export { findAdminUserIds } from './accountingSync/syncNotificationService';
 export {
   enqueueInvoiceAutoExport,
   enqueueInvoiceVoid,
@@ -171,7 +190,12 @@ export {
   type ConnectedAccountingIntegration,
   type ConnectedAccountingAdapterType
 } from './accountingSync/connectedAccountingIntegration';
-export type { SyncExceptionService, SyncExceptionInput, SyncExceptionType } from './accountingSync/syncExceptions.types';
+export {
+  SYNC_EXCEPTION_TASK_TYPES,
+  type SyncExceptionService,
+  type SyncExceptionInput,
+  type SyncExceptionType
+} from './accountingSync/syncExceptions.types';
 export {
   emptyCycleStats,
   MAPPING_SYNC_STATUS,

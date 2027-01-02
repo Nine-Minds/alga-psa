@@ -171,6 +171,7 @@ export {
   isUserRoleFloorError,
   isUserRoleFloorRejected,
   lockUserRoleFloor,
+  resolveMspAdminRoleId,
 } from './lib/userRoleFloor';
 export type { UserRoleFloorChange, UserRoleFloorResult, UserRoleFloorViolation } from './lib/userRoleFloor';
 
