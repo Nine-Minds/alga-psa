@@ -86,10 +86,17 @@ vi.mock('@alga-psa/auth/lib/commercialAccess', async (original) => ({
 // quote decision service); clientBillingPermissions only re-exports it.
 vi.mock(
   '../../../../packages/billing/src/lib/clientPortalAccess',
-  async (original) => ({
-    ...(await original<any>()),
-    hasClientBillingReadPermission: async () => true,
-  })
+  async (original) => {
+    const actual = await original<any>();
+    return {
+      ...actual,
+      hasClientBillingReadPermission: async () => true,
+      resolvePortalBillingAccess: async (conn: any, user: any, tenantId: string) => {
+        const portalClientId = await actual.getClientIdFromPortalUser(conn, user, tenantId);
+        return portalClientId ? { clientId: portalClientId } : { reason: 'no_client' };
+      },
+    };
+  }
 );
 vi.mock('@alga-psa/db', async (original) => ({
   ...(await original<any>()),
@@ -161,6 +168,7 @@ async function seedQuote(status = 'draft', extra: object = {}) {
     quote_number: `Q-${quoteId}`,
     title: 'Lifecycle quote',
     status,
+    ...(status === 'sent' ? { sent_at: db.fn.now() } : {}),
     version: 1,
     is_template: false,
     currency_code: 'USD',
@@ -212,7 +220,7 @@ describe('quote lifecycle operational paths', () => {
       first_name: 'Ari',
       last_name: 'Admin',
       hashed_password: 'x',
-      user_type: 'internal',
+      user_type: 'client',
       // The portal paths authorise from users.contact_id (the decision service reads it
       // from the row, not the session), so the session user carries its contact link.
       contact_id: contactId,
@@ -427,9 +435,9 @@ describe('quote lifecycle operational paths', () => {
     const { getClientQuoteById, acceptClientQuote } =
       await import('../../../../packages/client-portal/src/actions/client-portal-actions/client-billing');
     const id = await seedQuote('sent', { contact_id: contactId });
-    await Promise.all([getClientQuoteById(id), getClientQuoteById(id)]);
+    const [shown] = await Promise.all([getClientQuoteById(id), getClientQuoteById(id)]);
     expect(state.events.map((e) => e.eventType)).toEqual(['QUOTE_VIEWED']);
-    await acceptClientQuote(id, [], 0);
+    await acceptClientQuote(id, [], 0, (shown as any).contentFingerprint);
     expect(state.events[1]).toMatchObject({
       eventType: 'QUOTE_ACCEPTED',
       payload: {
@@ -441,7 +449,7 @@ describe('quote lifecycle operational paths', () => {
   });
 
   it('a competing portal acceptance cannot overwrite the selections captured by the winning transition', async () => {
-    const { acceptClientQuote } =
+    const { getClientQuoteById, acceptClientQuote } =
       await import('../../../../packages/client-portal/src/actions/client-portal-actions/client-billing');
     const id = await seedQuote('sent', { contact_id: contactId });
     const options = [randomUUID(), randomUUID()];
@@ -458,8 +466,10 @@ describe('quote lifecycle operational paths', () => {
         is_taxable: false,
       }))
     );
+    const shown: any = await getClientQuoteById(id);
+    state.events = [];
     const results = await Promise.all(
-      options.map((option) => acceptClientQuote(id, [option], 500))
+      options.map((option) => acceptClientQuote(id, [option], 500, shown.contentFingerprint))
     );
     expect(
       results.filter((result: any) => result.status === 'accepted')
@@ -958,10 +968,11 @@ describe('quote lifecycle operational paths', () => {
     it('refuses the old total, saves the new one, and accepts it on the second try', async () => {
       const { getClientQuoteById, acceptClientQuote } = await portal();
       const id = await sentQuote([line(20000)]);
-      expect(Number(((await getClientQuoteById(id)) as any).total_amount)).toBe(22000);
+      const shown: any = await getClientQuoteById(id);
+      expect(Number(shown.total_amount)).toBe(22000);
       await setRate(12);
 
-      const refused: any = await acceptClientQuote(id, [], 22000);
+      const refused: any = await acceptClientQuote(id, [], 22000, shown.contentFingerprint);
       expect(refused).toMatchObject({ status: 'changed', totals: { total_amount: 22400 } });
       expect(refused.quote.status).toBe('sent');
       expect((await quoteRow(id)).status).toBe('sent');
@@ -970,15 +981,16 @@ describe('quote lifecycle operational paths', () => {
       expect(await acceptedActivities(id)).toHaveLength(0);
       expect(acceptedEvents()).toHaveLength(0);
 
-      expect(await acceptClientQuote(id, [], 22400)).toMatchObject({ status: 'accepted' });
+      expect(await acceptClientQuote(id, [], 22400, refused.quote.contentFingerprint)).toMatchObject({ status: 'accepted' });
       expect(await decisions(id)).toHaveLength(1);
       expect(await total(id)).toBe(22400);
     });
 
     it('accepts an unchanged total in one call', async () => {
-      const { acceptClientQuote } = await portal();
+      const { getClientQuoteById, acceptClientQuote } = await portal();
       const id = await sentQuote([line(20000)]);
-      expect(await acceptClientQuote(id, [], 22000)).toMatchObject({ status: 'accepted' });
+      const shown: any = await getClientQuoteById(id);
+      expect(await acceptClientQuote(id, [], 22000, shown.contentFingerprint)).toMatchObject({ status: 'accepted' });
       expect(await decisions(id)).toHaveLength(1);
       expect(await total(id)).toBe(22000);
     });
@@ -987,51 +999,55 @@ describe('quote lifecycle operational paths', () => {
       ['selected', true, 27500],
       ['unselected', false, 22000],
     ])('accepts the total for the %s optional line', async (_label, selected, expected) => {
-      const { acceptClientQuote } = await portal();
+      const { getClientQuoteById, acceptClientQuote } = await portal();
       const optional = line(5000, { is_optional: true, is_selected: !selected });
       const id = await sentQuote([line(20000), optional]);
+      const shown: any = await getClientQuoteById(id);
       const chosen = selected ? [optional.quote_item_id] : [];
-      expect(await acceptClientQuote(id, chosen, expected)).toMatchObject({ status: 'accepted' });
+      expect(await acceptClientQuote(id, chosen, expected, shown.contentFingerprint)).toMatchObject({ status: 'accepted' });
       expect(await total(id)).toBe(expected);
     });
 
     it('returns the total for the submitted selection and keeps the stored selection until accepted', async () => {
-      const { acceptClientQuote } = await portal();
+      const { getClientQuoteById, acceptClientQuote } = await portal();
       const optional = line(5000, { is_optional: true, is_selected: false });
       const id = await sentQuote([line(20000), optional]);
+      const shown: any = await getClientQuoteById(id);
       await setRate(12);
 
-      const refused: any = await acceptClientQuote(id, [optional.quote_item_id], 27500);
+      const refused: any = await acceptClientQuote(id, [optional.quote_item_id], 27500, shown.contentFingerprint);
       expect(refused).toMatchObject({ status: 'changed', totals: { subtotal: 25000, tax: 3000, total_amount: 28000 } });
       expect(await selection(id)).toEqual({ [optional.quote_item_id]: false });
       // The stored total is the corrected one for the MSP's selection.
       expect(await total(id)).toBe(22400);
 
-      expect(await acceptClientQuote(id, [optional.quote_item_id], 28000)).toMatchObject({ status: 'accepted' });
+      expect(await acceptClientQuote(id, [optional.quote_item_id], 28000, refused.quote.contentFingerprint)).toMatchObject({ status: 'accepted' });
       expect(await selection(id)).toEqual({ [optional.quote_item_id]: true });
       expect(await total(id)).toBe(28000);
     });
 
     it('refuses the old total when the stored total was already corrected elsewhere', async () => {
-      const { acceptClientQuote } = await portal();
+      const { getClientQuoteById, acceptClientQuote } = await portal();
       const id = await sentQuote([line(20000)]);
       await setRate(12);
       expect(await reconcileQuoteTotalsWithEngine(db, tenant, id)).toBe(true);
       expect(await total(id)).toBe(22400);
+      const shown: any = await getClientQuoteById(id);
 
-      expect(await acceptClientQuote(id, [], 22000)).toMatchObject({ status: 'changed' });
+      expect(await acceptClientQuote(id, [], 22000, shown.contentFingerprint)).toMatchObject({ status: 'changed' });
       expect((await quoteRow(id)).status).toBe('sent');
     });
 
     it('does not alter an accepted quote on a later accept', async () => {
-      const { acceptClientQuote } = await portal();
+      const { getClientQuoteById, acceptClientQuote } = await portal();
       const id = await sentQuote([line(20000)]);
-      await acceptClientQuote(id, [], 22000);
+      const initial: any = await getClientQuoteById(id);
+      await acceptClientQuote(id, [], 22000, initial.contentFingerprint);
       const before = { quote: await quoteRow(id), decisions: await decisions(id) };
       await setRate(12);
 
       for (const shown of [22000, 22400]) {
-        expect(await acceptClientQuote(id, [], shown)).toEqual({
+        expect(await acceptClientQuote(id, [], shown, initial.contentFingerprint)).toEqual({
           actionError: 'Quote is not in a valid state for this action',
           messageKey: 'client-portal:errors.billing.quoteInvalidState',
         });
@@ -1059,9 +1075,9 @@ describe('quote lifecycle operational paths', () => {
       ).totalAmount;
       expect(previewTotal).toBe(11500);
 
-      const refused: any = await acceptClientQuote(id, [], previewTotal);
+      const refused: any = await acceptClientQuote(id, [], previewTotal, shown.contentFingerprint);
       expect(refused).toMatchObject({ status: 'changed', totals: { total_amount: 11000 } });
-      expect(await acceptClientQuote(id, [], refused.totals.total_amount)).toMatchObject({ status: 'accepted' });
+      expect(await acceptClientQuote(id, [], refused.totals.total_amount, refused.quote.contentFingerprint)).toMatchObject({ status: 'accepted' });
       expect(await total(id)).toBe(11000);
     });
   });

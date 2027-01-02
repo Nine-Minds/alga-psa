@@ -1423,6 +1423,7 @@
       "quoteStaleReject": "Offerten är inte längre tillgänglig. Uppdatera offerten innan du avböjer den.",
       "invoiceNotFound": "Fakturan hittades inte eller åtkomst nekades",
       "jobNotFound": "Bakgrundsjobbet hittades inte",
+      "quoteChanged": "Offerten har ändrats. Granska den uppdaterade offerten innan du bestämmer dig.",
       "quoteInvalidState": "Offertens status är inte giltig för den här åtgärden",
       "rejectionCommentRequired": "En kommentar krävs när du avböjer",
       "emailSendFailed": "Det gick inte att starta e-postutskicket",

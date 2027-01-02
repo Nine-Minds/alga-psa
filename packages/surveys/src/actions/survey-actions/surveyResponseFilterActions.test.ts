@@ -31,6 +31,6 @@ it('derives technicians through the viewer’s scoped responses, passing through
   scoped.mockResolvedValueOnce({ table, tenantJoin: vi.fn() });
   expect((await getSurveyFilterOptions()).technicians).toEqual([{ value: 'allowed', label: 'Alex' }]);
   expect(scoped).toHaveBeenCalledWith(knex, 'tenant', user, {
-    reportId: 'csat-analytics', passthrough: ['survey_templates'],
+    reportId: 'csat-analytics', dataResources: expect.objectContaining({ survey_responses: ['ticket', 'project'], survey_templates: [] }),
   });
 });

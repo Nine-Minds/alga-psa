@@ -1926,7 +1926,7 @@ export async function readClientSafeInvoiceEvidenceSnapshot(
   if (isClientUserType(input.user.user_type)) {
     const portalClientId = await getClientIdFromPortalUser(
       conn,
-      { contact_id: input.user.contact_id ?? undefined },
+      { user_type: input.user.user_type, contact_id: input.user.contact_id ?? undefined },
       tenant
     );
     if (!portalClientId) {

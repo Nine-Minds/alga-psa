@@ -1,5 +1,7 @@
 'use server';
 
+import { findReport } from '@alga-psa/reporting/catalog/reportCatalog';
+
 import { createTenantKnex, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { hasPermission, withAuth } from '@alga-psa/auth';
 import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
@@ -30,7 +32,7 @@ export const getOpportunityDashboardSnapshot = withAuth(async (
   // same rows, so a client-restricted viewer must not get the whole tenant's pipeline on one and their own
   // slice on the other.
   const db = await clientScopedTenantDb(knex, tenant, user as IUserWithRoles, {
-    reportId: 'opportunity-pipeline',
+    reportId: 'opportunity-pipeline', dataResources: findReport('opportunity-pipeline')?.dataResources ?? {},
   });
   const pipelineRows = await db.table('opportunities')
     .where({ status: 'open' })
@@ -87,7 +89,7 @@ export const getOpportunityPipelineReport = withAuth(async (
   const refused = await reportAccessRefusal(user as IUserWithRoles, tenant, 'opportunity-pipeline', knex);
   if (refused) return refused;
   const db = await clientScopedTenantDb(knex, tenant, user as IUserWithRoles, {
-    reportId: 'opportunity-pipeline',
+    reportId: 'opportunity-pipeline', dataResources: findReport('opportunity-pipeline')?.dataResources ?? {},
   });
   const now = new Date();
   // Quarter and 30-day boundaries live on the tenant's calendar, same as the

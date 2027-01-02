@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import type { Knex } from 'knex';
+import { hasPermission } from '@alga-psa/auth/rbac';
+import { getClientIdFromPortalUser } from '@alga-psa/db';
+import { isClientUserType, isMspPrincipalUserType, type IUserWithRoles } from '@alga-psa/types';
 import { FEATURE_MINIMUM_TIER, TIER_LABELS, type TIER_FEATURES } from '@alga-psa/types';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
-import type { ReportScopeResource } from '../../catalog/reportCatalog';
-import { resolveReportClientScope } from '../../lib/reports/clientScope/reportClientScope';
+import { resolveReportClientScope, type ReportDataResources } from '../../lib/reports/clientScope/reportClientScope';
 import {
   ClientScopeRefusedError,
   describeClientScopeRefusal,
@@ -120,20 +122,35 @@ export function reportingActionErrorFrom(error: unknown): ReportingActionError |
   return null;
 }
 
-/**
- * For a report that takes a client id: a client-restricted internal user asking about a client outside their scope
- * is refused (the client portal has its own own-client check and is not narrowed here). Null when the client is in scope.
- * Unrestricted subjects cost the one cached tenant probe.
- */
+/** Resolve an explicit client argument against the caller's principal and client scope. */
 export async function clientOutOfScopeError(
   conn: Knex | Knex.Transaction,
   tenant: string,
-  user: SubjectUserInput,
+  user: SubjectUserInput & { contact_id?: string | null },
   clientId: string,
-  options: { resources?: readonly ReportScopeResource[] } = {}
+  dataResources?: ReportDataResources,
 ): Promise<ReportingActionError | null> {
-  if (user.user_type === 'client') return null;
-  const scope = await resolveReportClientScope(conn, { tenant, user, resources: options.resources });
-  if (await scope.permitsClient(conn, tenant, clientId)) return null;
+  if (isClientUserType(user.user_type) && user.contact_id) {
+    const ownClient = await getClientIdFromPortalUser(conn, { user_type: 'client', contact_id: user.contact_id }, tenant);
+    if (ownClient === clientId) return null;
+  } else if (isMspPrincipalUserType(user.user_type)) {
+    const scope = await resolveReportClientScope(conn, { tenant, user, dataResources });
+    if (await scope.permitsClient(conn, tenant, clientId)) return null;
+  }
   return permissionError('You do not have access to this client.', 'msp/reports:errors.report.clientOutOfScope');
+}
+
+export async function clientReportAccessError(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  clientId: string,
+  resource: 'billing' | 'time_entry',
+  dataResources: ReportDataResources | undefined = resource === 'billing' ? { clients: ['billing'] } : undefined,
+): Promise<ReportingActionError | null> {
+  if (!await hasPermission(user, resource, 'read', conn)) {
+    return permissionError('Permission denied: Cannot read report data', 'msp/reports:errors.report.access.notPermitted');
+  }
+
+  return clientOutOfScopeError(conn, tenant, user, clientId, dataResources);
 }

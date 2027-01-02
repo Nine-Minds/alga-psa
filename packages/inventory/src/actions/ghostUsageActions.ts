@@ -2,6 +2,8 @@
 
 import type { Knex } from 'knex';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
+import { projectReadableTicketRows } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { ghostTicketNarrowing } from '../lib/ghostUsageScope';
@@ -28,7 +30,7 @@ import type {
  * The EE classifier actions live in server/src (D12: passed to the UI as props)
  * so this package stays free of @ee imports.
  */
-/** §16.1/§16.8 — funnel + candidates + worklist. Requires inventory:read. */
+/** §16.1/§16.8 — funnel + candidates + worklist. Requires inventory:read and ticket:read. */
 export const getGhostUsageReport = withAuth(async (
   _user,
   { tenant: _tenant },
@@ -45,8 +47,11 @@ export const getGhostUsageReport = withAuth(async (
   if (refused) return refused;
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
-      const narrow = await ghostTicketNarrowing(trx, _tenant, _user as IUserWithRoles);
-      return queryGhostUsageReport(trx, _tenant, _filters, 500, narrow);
+      const requestCache = new RequestLocalAuthorizationCache();
+      const narrow = await ghostTicketNarrowing(trx, _tenant, _user as IUserWithRoles, requestCache);
+      return queryGhostUsageReport(trx, _tenant, _filters, 500, narrow, (rows) =>
+        projectReadableTicketRows(trx, _tenant, _user, rows, requestCache, ['ai_reason']),
+      );
     });
   } catch (error) {
     if (error instanceof TicketPopulationPermissionError) return permissionError(error.message);

@@ -1,3 +1,4 @@
+import { applyPortalQuotePublication, CLIENT_QUOTE_LIST_FIELDS } from '../lib/portalQuotePublication';
 import { assertQuoteItemLocation, prepareQuoteHeaderPatch } from '@alga-psa/shared/lib/quotes/quoteContentWrites';
 import { assertQuoteLifecycleTransition, expireQuoteIfNeeded, recordQuoteLifecycleTransition, transitionQuoteStatus, type QuoteLifecycleOptions } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
 import { isQuoteClientChange, releaseOldClientTaxAreas, reportTaxAreaChanges } from '@alga-psa/shared/lib/quotes/quoteClientChangeTax';
@@ -29,6 +30,20 @@ export interface QuoteListOptions {
   sortOrder?: 'asc' | 'desc';
   is_template?: boolean;
 }
+
+function getTodayStartUTC(): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+export function isExpiredOnAccess(quote: Pick<IQuote, 'status' | 'valid_until'>): boolean {
+  if (quote.status !== 'sent' || !quote.valid_until) {
+    return false;
+  }
+
+  return new Date(quote.valid_until) < getTodayStartUTC();
+}
+
 
 function quoteTable<Row extends object = Record<string, unknown>>(
   conn: Knex | Knex.Transaction,
@@ -71,6 +86,34 @@ const Quote = {
       .first();
 
     return mapQuoteRecord(knexOrTrx, tenant, quote ?? null);
+  },
+
+  async getPublishedByClient(
+    connection: Knex | Knex.Transaction,
+    tenant: string,
+    clientId: string,
+    quoteId: string,
+    options: { lock?: boolean; expireOnAccess?: boolean } = {},
+  ): Promise<IQuote | null> {
+    const query = quoteTable<IQuote>(connection, tenant, 'quotes')
+      .where({ quote_id: quoteId, client_id: clientId })
+      .modify(applyPortalQuotePublication);
+    if (options.lock) query.forUpdate();
+    const quote = await query.first();
+    if (!quote) return null;
+    if (options.lock) {
+      await tenantDb(connection, tenant).table('quote_items')
+        .where({ quote_id: quoteId })
+        .orderBy('quote_item_id')
+        .forUpdate()
+        .select('quote_item_id');
+    }
+    const resolved = options.expireOnAccess === false
+      ? quote
+      : await expireQuoteIfNeeded(connection, tenant, quote);
+    if (!resolved) return null;
+    resolved.quote_items = await QuoteItem.listByQuoteId(connection, tenant, quoteId);
+    return resolved;
   },
 
   async getByNumber(
@@ -204,6 +247,18 @@ const Quote = {
       .orderBy('q.quote_date', 'desc')) as QuoteWithClientRow[];
 
     return rows;
+  },
+
+  async listPublishedByClient(
+    connection: Knex | Knex.Transaction,
+    tenant: string,
+    clientId: string,
+  ): Promise<Pick<IQuote, (typeof CLIENT_QUOTE_LIST_FIELDS)[number]>[]> {
+    return tenantDb(connection, tenant).table<IQuote>('quotes')
+      .where({ client_id: clientId })
+      .modify(applyPortalQuotePublication)
+      .select(...CLIENT_QUOTE_LIST_FIELDS)
+      .orderBy('quote_date', 'desc');
   },
 
   async create(

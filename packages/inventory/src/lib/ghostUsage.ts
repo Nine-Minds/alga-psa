@@ -1,6 +1,7 @@
 import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { reportMidnight } from '@alga-psa/reporting/lib/reportExecutionClock';
 import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
+import { TICKET_AUTHORIZATION_COLUMNS, type TicketRecordRow } from '@alga-psa/authorization/ticketRecordAuthorization';
 import type { Knex } from 'knex';
 import type { PredicateClause } from '@alga-psa/predicates';
 import { ticketReportHref } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
@@ -22,7 +23,7 @@ type Db = Knex | Knex.Transaction;
  * funnel count and row list is built from. Omitted (or a no-op) for a viewer nothing narrows.
  */
 export type NarrowGhostTickets = (builder: Knex.QueryBuilder, alias: string) => void;
-type RawCandidateRow = Omit<GhostUsageCandidateRow, 'ai_confidence' | 'closed_at'> & {
+type RawCandidateRow = TicketRecordRow & Omit<GhostUsageCandidateRow, 'ai_confidence' | 'closed_at'> & {
   ai_confidence: string | number | null;
   closed_at: string | Date | null;
 };
@@ -135,6 +136,7 @@ function candidateRowsBase(
   tenant: string,
   filters: GhostUsageFilters,
   narrow?: NarrowGhostTickets,
+  projecting = false,
 ): Knex.QueryBuilder {
   const query = baseHardwareScopedQuery(db, tenant, filters, narrow)
     .leftJoin('boards as b', function () {
@@ -178,6 +180,10 @@ function candidateRowsBase(
       'gr.ai_reason',
       'gr.disposition',
     ]);
+  if (projecting) {
+    query.select(TICKET_AUTHORIZATION_COLUMNS.filter((column) => column !== 'ticket_id' && column !== 'board_id')
+      .map((column) => `t.${column}`));
+  }
 
   return applyMaterialPredicate(query, tenant, false);
 }
@@ -188,6 +194,7 @@ export async function queryGhostUsageReport(
   filters: GhostUsageFilters = {},
   candidateCap = 500,
   narrow?: NarrowGhostTickets,
+  project?: (rows: RawCandidateRow[]) => Promise<RawCandidateRow[]>,
 ): Promise<GhostUsageReportResult> {
   const cap = normalizeCap(candidateCap, 500);
 
@@ -201,14 +208,14 @@ export async function queryGhostUsageReport(
     ticketReportCount(trx, tenant, 'candidates', withoutConsumption),
   ).first();
 
-  const candidateRows = await candidateRowsBase(trx, tenant, filters, narrow)
+  const candidateRows = await candidateRowsBase(trx, tenant, filters, narrow, Boolean(project))
     .andWhere(function () {
       this.whereNull('gr.review_id').orWhere('gr.disposition', 'pending');
     })
     .orderBy('t.closed_at', 'desc')
     .limit(cap);
 
-  const worklistRows = await candidateRowsBase(trx, tenant, filters, narrow)
+  const worklistRows = await candidateRowsBase(trx, tenant, filters, narrow, Boolean(project))
     .andWhere('gr.disposition', 'confirmed')
     .orderBy('gr.reviewed_at', 'desc')
     .limit(200);
@@ -231,6 +238,8 @@ export async function queryGhostUsageReport(
     parent_category,
   }));
 
+  const readableCandidates = project ? await project(candidateRows) : candidateRows;
+  const readableWorklist = project ? await project(worklistRows) : worklistRows;
   const closed = ghostClosedPopulation(tenant, filters);
   return {
     funnelLinks: {
@@ -245,8 +254,8 @@ export async function queryGhostUsageReport(
       with_consumption: Number(counts?.with_consumption ?? 0),
       candidates: Number(counts?.candidates ?? 0),
     },
-    candidates: candidateRows.map(mapCandidateRow),
-    worklist: worklistRows.map(mapCandidateRow),
+    candidates: readableCandidates.map(mapCandidateRow),
+    worklist: readableWorklist.map(mapCandidateRow),
     candidate_cap: cap,
     boards,
     categories,

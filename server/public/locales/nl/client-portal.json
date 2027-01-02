@@ -1407,6 +1407,7 @@
       "quoteStaleReject": "De offerte is niet langer beschikbaar. Vernieuw de offerte voordat u deze afwijst.",
       "invoiceNotFound": "Factuur niet gevonden of toegang geweigerd",
       "jobNotFound": "Achtergrondtaak niet gevonden",
+      "quoteChanged": "Deze offerte is gewijzigd. Bekijk de bijgewerkte offerte voordat u beslist.",
       "quoteInvalidState": "De offerte heeft niet de juiste status voor deze actie",
       "rejectionCommentRequired": "Een toelichting bij de afwijzing is verplicht",
       "emailSendFailed": "Het verzenden van de e-mail kon niet worden gestart",

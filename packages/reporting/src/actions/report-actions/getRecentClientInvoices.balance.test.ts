@@ -24,6 +24,10 @@ vi.mock('@alga-psa/auth', () => ({
     ),
 }));
 
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: async () => true,
+}));
+
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: createTenantKnexMock,
   resolveEffectiveTimeZone: async () => 'America/New_York',

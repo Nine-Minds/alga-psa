@@ -1423,6 +1423,7 @@
       "quoteStaleReject": "Quote is no longer available. Refresh the quote before rejecting it.",
       "invoiceNotFound": "Invoice not found or access denied",
       "jobNotFound": "Job not found",
+      "quoteChanged": "This quote has changed. Review the updated quote before deciding.",
       "quoteInvalidState": "Quote is not in a valid state for this action",
       "rejectionCommentRequired": "A rejection comment is required",
       "emailSendFailed": "Failed to start email sending",

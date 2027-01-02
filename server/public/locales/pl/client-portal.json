@@ -1427,6 +1427,7 @@
       "quoteStaleReject": "Oferta nie jest już dostępna. Odśwież ofertę przed jej odrzuceniem.",
       "invoiceNotFound": "Nie znaleziono faktury lub odmowa dostępu",
       "jobNotFound": "Nie znaleziono zadania",
+      "quoteChanged": "Ta oferta się zmieniła. Przejrzyj zaktualizowaną ofertę przed podjęciem decyzji.",
       "quoteInvalidState": "Oferta nie jest w stanie umożliwiającym wykonanie tej operacji",
       "rejectionCommentRequired": "Komentarz do odrzucenia jest wymagany",
       "emailSendFailed": "Nie udało się rozpocząć wysyłania wiadomości e-mail",

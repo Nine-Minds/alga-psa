@@ -26,6 +26,9 @@ vi.mock('@alga-psa/shared/billingClients/clientCadenceLineFrequency', () => ({ g
 vi.mock('./client-portal-actions/clientBillingProfileAccess', () => ({
   getPermittedBillingProfileIds: mocks.permitted,
 }));
+vi.mock('@alga-psa/billing/lib/clientPortalAccess', () => ({
+  resolvePortalBillingAccess: async () => ({ clientId: 'client-1' }),
+}));
 vi.mock('@alga-psa/billing/services/autopayBridge', () => ({
   getAutopayProfileOverview: mocks.overview,
 }));
@@ -36,7 +39,10 @@ import { getClientPortalAutopayProfile, getPaymentMethods } from './account';
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.permitted.mockResolvedValue(null);
-  mocks.profileWhere.mockReturnValue({ first: mocks.readProfile });
+  mocks.profileWhere.mockReturnValue({
+    first: mocks.readProfile,
+    modify: () => ({ select: async () => [{ billing_profile_id: 'profile-1', name: 'Main' }] }),
+  });
   mocks.readProfile.mockResolvedValue({ billing_profile_id: 'profile-1' });
   mocks.readMethods.mockResolvedValue([]);
   mocks.tenantDb.mockReturnValue({
@@ -51,7 +57,7 @@ beforeEach(() => {
       }
       if (name === 'client_billing_profiles') return { where: mocks.profileWhere };
       if (name === 'payment_methods') {
-        const query = { where: () => query, orderBy: () => query, select: mocks.readMethods };
+        const query = { where: () => query, whereIn: () => query, orderBy: () => query, select: mocks.readMethods };
         return query;
       }
       throw new Error(`Unexpected table ${name}`);

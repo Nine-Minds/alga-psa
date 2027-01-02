@@ -1,7 +1,6 @@
 'use server';
 
-import { applyTicketVisibilityFilter } from '@alga-psa/authorization/portal/visibility';
-import { getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
+import { getClientContactVisibilityContext, portalVisibleTickets } from './portalVisibleTickets';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { createTenantKnex } from '@alga-psa/db';
 import { withTransaction, normalizeIanaTimeZone, resolveEffectiveTimeZone, tenantDb } from '@alga-psa/db';
@@ -328,6 +327,21 @@ async function enqueueTeamsMeetingCleanupJob(tenantId: string, meetingId: string
  * Create an authenticated appointment request from the client portal
  * Validates that user is a client and has proper access
  */
+async function findAppointmentTicket(
+  db: Knex,
+  tenant: string,
+  user: IUserWithRoles,
+  ticketId: string,
+) {
+  if (!user.contact_id || !await hasPermission(user, 'ticket', 'read', db)) return undefined;
+
+  const contactId = user.contact_id;
+  return withTransaction(db, async (trx) => {
+    const visibility = await getClientContactVisibilityContext(trx, tenant, contactId);
+    return portalVisibleTickets(trx, tenant, visibility).where('t.ticket_id', ticketId).first('t.ticket_id');
+  });
+}
+
 export const createAppointmentRequest = withAuth(async (
   currentUser: IUserWithRoles,
   { tenant }: AuthContext,
@@ -437,16 +451,9 @@ export const createAppointmentRequest = withAuth(async (
       }
     }
 
-    // If ticket_id provided, verify it exists and belongs to the client
+    // A linked ticket must be visible to this requester.
     if (validatedData.ticket_id) {
-      const ticket = await withTransaction(db, async (trx: Knex.Transaction) => {
-        return await tenantDb(trx, tenant).table('tickets')
-          .where({
-            ticket_id: validatedData.ticket_id,
-            client_id: clientId
-          })
-          .first();
-      });
+      const ticket = await findAppointmentTicket(db, tenant, currentUser, validatedData.ticket_id);
 
       if (!ticket) {
         return { success: false, error: 'Ticket not found or does not belong to your organization' };
@@ -879,18 +886,9 @@ export const updateAppointmentRequest = withAuth(async (
       return { success: false, error: 'Service not found' };
     }
 
-    // If ticket_id provided, verify it exists and belongs to the client
-    // (mirrors the create-path validation — the update path previously wrote
-    // the caller-supplied ticket_id without any ownership check).
+    // A linked ticket must be visible to this requester.
     if (validatedData.ticket_id) {
-      const ticket = await withTransaction(db, async (trx: Knex.Transaction) => {
-        return await tenantDb(trx, tenant).table('tickets')
-          .where({
-            ticket_id: validatedData.ticket_id,
-            client_id: clientId
-          })
-          .first();
-      });
+      const ticket = await findAppointmentTicket(db, tenant, currentUser, validatedData.ticket_id);
 
       if (!ticket) {
         return { success: false, error: 'Ticket not found or does not belong to your organization' };
@@ -1670,15 +1668,7 @@ export const getAvailableServicesAndTickets = withAuth(async (
       // The visibility filter hands back an untyped builder, so name the
       // selected shape here rather than letting the rows decay to `any`.
       const rows: Array<{ ticket_id: string; ticket_number: string; title: string }> =
-        await applyTicketVisibilityFilter(scopedDb.table('tickets'), visibility, {
-          boardColumn: 'tickets.board_id', contactColumn: 'tickets.contact_name_id',
-          billingProfileColumn: 'tickets.billing_profile_id', watchListColumn: 'tickets.attributes',
-          contactGroupColumn: 'tickets.contact_group_id',
-          sharedWorkspaceTickets: { ticketIdColumn: 'tickets.ticket_id', closedColumn: 'tickets.is_closed' },
-        })
-          .where({
-            client_id: clientId
-          })
+        await portalVisibleTickets(trx, tenant, visibility)
           .whereNull('closed_at')
           .select('ticket_id', 'ticket_number', 'title')
           .orderBy('entered_at', 'desc')
@@ -1810,15 +1800,8 @@ export const getAppointmentRequestsByTicketId = withAuth(async (
 
     const clientId = contact.client_id;
 
-    // Verify the ticket belongs to this client
-    const ticket = await withTransaction(db, async (trx: Knex.Transaction) => {
-      return await tenantDb(trx, tenant).table('tickets')
-        .where({
-          ticket_id: ticketId,
-          client_id: clientId
-        })
-        .first();
-    });
+    // Conceal tickets the requester cannot read.
+    const ticket = await findAppointmentTicket(db, tenant, currentUser, ticketId);
 
     if (!ticket) {
       return { success: false, error: 'Ticket not found or does not belong to your organization' };

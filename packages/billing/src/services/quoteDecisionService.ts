@@ -19,11 +19,12 @@ import type { IQuote, IQuoteDecisionSummary, IQuoteItem, IUserWithRoles } from '
 import type { QuoteActor, QuoteLifecycleOptions } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
 import { getConnection, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { onQuoteAccepted } from '@alga-psa/opportunities/lib/quoteLifecycleHooks';
-import Quote from '../models/quote';
+import Quote, { isExpiredOnAccess } from '../models/quote';
 import QuoteActivity from '../models/quoteActivity';
 import { recalculateQuoteFinancials } from './quoteCalculationService';
 import { enqueueQuoteDecisionMspNotification } from './quoteDecisionNotificationJob';
-import { getClientIdFromPortalUser, hasClientBillingReadPermission } from '../lib/clientPortalAccess';
+import { resolvePortalBillingAccess } from '../lib/clientPortalAccess';
+import { buildPortalQuoteDetail } from './clientQuoteProjection';
 
 export type QuoteDecisionAction = 'accept' | 'reject';
 export type QuoteDecisionMethod = 'portal' | 'email_link' | 'msp_marked' | 'external';
@@ -54,7 +55,7 @@ export interface QuoteDecisionContext {
   agreementText?: string | null;
   /** Version of the agreement wording the hash was computed from. */
   agreementVersion?: string | null;
-  /** sha256 of the public quote content the signer was shown (email-link decisions only). */
+  /** sha256 of the public quote content the signer was shown. */
   contentFingerprint?: string | null;
 }
 
@@ -94,6 +95,7 @@ export type QuoteDecisionResult =
   | { status: 'not_pending'; currentStatus: string | null }
   /** Missing, other tenant/client, draft, or a template. */
   | { status: 'not_found' }
+  | { status: 'changed' }
   | { status: 'forbidden'; reason: QuoteDecisionForbiddenReason }
   /** The total differs from `expectedTotalAmount`. The quote is still `sent`; `totals` are for the submitted selection. */
   | { status: 'total_changed'; totals: QuoteDecisionTotals };
@@ -102,7 +104,8 @@ export type QuoteDecisionForbiddenReason = 'no_client' | 'no_billing_permission'
 
 export type PortalQuoteAccessResult =
   | { ok: true; quote: IQuote }
-  | { ok: false; reason: 'no_client' | 'no_billing_permission' | 'not_found' | 'invalid_state' };
+  | { ok: false; reason: 'no_client' | 'no_billing_permission' | 'not_found' }
+  | { ok: false; reason: 'invalid_state'; currentStatus: string | null };
 
 /**
  * The client-portal quote access rule: the user belongs to a client, can read billing,
@@ -111,28 +114,27 @@ export type PortalQuoteAccessResult =
  */
 export async function authorizePortalUserForQuote(
   trx: Knex | Knex.Transaction,
-  user: Pick<IUserWithRoles, 'user_id' | 'contact_id'>,
+  user: Pick<IUserWithRoles, 'user_id' | 'contact_id' | 'user_type'>,
   tenant: string,
   quoteId: string,
   allowedStatuses?: string[],
+  lock = false,
 ): Promise<PortalQuoteAccessResult> {
-  const clientId = await getClientIdFromPortalUser(trx, user, tenant);
-  if (!clientId) {
-    return { ok: false, reason: 'no_client' };
-  }
+  const access = await resolvePortalBillingAccess(trx, user, tenant);
+  if ('reason' in access) return { ok: false, reason: access.reason };
 
-  const hasAccess = await hasClientBillingReadPermission(trx, user, tenant);
-  if (!hasAccess) {
-    return { ok: false, reason: 'no_billing_permission' };
-  }
-
-  const quote = await Quote.getById(trx, tenant, quoteId);
-  if (!quote || quote.client_id !== clientId || quote.is_template || quote.status === 'draft') {
+  const deciding = allowedStatuses?.includes('sent') === true;
+  const quote = await Quote.getPublishedByClient(trx, tenant, access.clientId, quoteId, {
+    lock,
+    expireOnAccess: !deciding,
+  });
+  if (!quote) {
     return { ok: false, reason: 'not_found' };
   }
 
-  if (allowedStatuses?.length && (!quote.status || !allowedStatuses.includes(quote.status))) {
-    return { ok: false, reason: 'invalid_state' };
+  const currentStatus = isExpiredOnAccess(quote) ? 'expired' : quote.status ?? null;
+  if (allowedStatuses?.length && (!currentStatus || !allowedStatuses.includes(currentStatus))) {
+    return { ok: false, reason: 'invalid_state', currentStatus };
   }
 
   return { ok: true, quote };
@@ -179,24 +181,23 @@ async function authorizeActor(
   if (actor.kind === 'portal_user') {
     const userRow = await tenantDb(trx, tenantId).table('users')
       .where({ user_id: actor.userId })
-      .select('user_id', 'contact_id')
-      .first<{ user_id: string; contact_id: string | null } | undefined>();
+      .first<Pick<IUserWithRoles, 'user_id' | 'contact_id' | 'user_type'> | undefined>('user_id', 'contact_id', 'user_type');
+    if (!userRow) return { ok: false, result: { status: 'forbidden', reason: 'no_client' } };
     const access = await authorizePortalUserForQuote(
       trx,
-      { user_id: actor.userId, contact_id: userRow?.contact_id ?? undefined },
+      userRow,
       tenantId,
       quoteId,
       ['sent'],
+      true,
     );
     if ('reason' in access) {
       switch (access.reason) {
         case 'no_client':
         case 'no_billing_permission':
           return { ok: false, result: { status: 'forbidden', reason: access.reason } };
-        case 'invalid_state': {
-          const current = await Quote.getById(trx, tenantId, quoteId);
-          return { ok: false, result: { status: 'not_pending', currentStatus: current?.status ?? null } };
-        }
+        case 'invalid_state':
+          return { ok: false, result: { status: 'not_pending', currentStatus: access.currentStatus } };
         default:
           return { ok: false, result: { status: 'not_found' } };
       }
@@ -381,14 +382,24 @@ async function decideInTransaction(
   }
 
   // Serialise every decider on the quote row before reading its state.
-  await tenantDb(trx, tenantId).table('quotes')
-    .where({ quote_id: quoteId })
-    .forUpdate()
-    .first('quote_id');
+  if (actor.kind !== 'portal_user') {
+    await tenantDb(trx, tenantId).table('quotes')
+      .where({ quote_id: quoteId })
+      .forUpdate()
+      .first('quote_id');
+  }
 
   const authorized = await authorizeActor(trx, input);
   if ('result' in authorized) {
     return authorized.result;
+  }
+
+  if (actor.kind === 'portal_user') {
+    const submitted = input.context?.contentFingerprint;
+    if (!submitted) return { status: 'changed' };
+    // Portal authorization locked the client-owned quote and its item rows before loading either.
+    const { detail: reviewed } = await buildPortalQuoteDetail(trx, tenantId, authorized.quote);
+    if (reviewed.contentFingerprint !== submitted) return { status: 'changed' };
   }
 
   const userId = actingUserId(actor);

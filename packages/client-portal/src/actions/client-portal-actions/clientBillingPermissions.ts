@@ -3,4 +3,5 @@
 export {
   getClientIdFromPortalUser,
   hasClientBillingReadPermission,
+  resolvePortalBillingAccess,
 } from '@alga-psa/billing/lib/clientPortalAccess';

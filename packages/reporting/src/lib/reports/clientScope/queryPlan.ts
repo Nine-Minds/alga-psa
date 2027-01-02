@@ -25,6 +25,7 @@ export interface NarrowingAnchor {
   table: string;
   /** How the query names the table (its alias, or the table name). */
   alias: string;
+  nullable?: boolean;
 }
 
 export interface QueryNarrowingPlan {

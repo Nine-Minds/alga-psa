@@ -13,17 +13,14 @@ import {
   acceptClientQuote,
   downloadClientQuotePdf,
   getClientQuoteById,
-  getClientQuoteImages,
-  getLocationsForClientQuote,
   rejectClientQuote,
-  type ClientPortalLocationSummary,
   type ClientQuoteDetail,
   type ClientQuoteTotalChanged,
 } from '@alga-psa/client-portal/actions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
-import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { getActionErrorMessageKey, getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { QuoteDocumentView, UNASSIGNED_KEY } from './QuoteDocumentView';
 import { RecordPage } from '@alga-psa/ui/components/RecordPage';
 
@@ -39,8 +36,8 @@ interface QuoteDetailPageProps {
 const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   const { t } = useTranslation('features/billing');
   const [quote, setQuote] = useState<ClientQuoteDetail | null>(null);
-  const [clientLocations, setClientLocations] = useState<ClientPortalLocationSummary[]>([]);
-  const [images, setImages] = useState<Record<string, string>>({});
+  const clientLocations = quote?.locations;
+  const images = quote?.images;
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
@@ -50,6 +47,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   const [selectedOptionalIds, setSelectedOptionalIds] = useState<Set<string>>(new Set());
   const [isSubmittingDecision, setIsSubmittingDecision] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [reloadVersion, setReloadVersion] = useState(0);
   const [confirmAction, setConfirmAction] = useState<'accept' | 'reject' | null>(null);
   // Set when an accept was refused because the total moved. The server's totals then
   // override the browser preview, which can differ from the tax engine for good.
@@ -62,25 +60,13 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
       setChangedTotal(null);
       try {
         const fetched = await getClientQuoteById(quoteId);
-
         if (isBillingActionError(fetched)) {
           setQuote(null);
-          setClientLocations([]);
           setError(getErrorMessage(fetched));
           return;
         }
 
-        const locations = fetched.snapshotLocations
-          ?? await getLocationsForClientQuote(quoteId).catch(() => [] as ClientPortalLocationSummary[]);
-        if (isBillingActionError(locations)) {
-          setQuote(null);
-          setClientLocations([]);
-          setError(getErrorMessage(locations));
-          return;
-        }
-
         setQuote(fetched);
-        setClientLocations(Array.isArray(locations) ? locations : []);
       } catch (err) {
         console.error('Error loading quote:', err);
         setError(t('quotes.detail.loadFailed', {
@@ -92,19 +78,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
     };
 
     fetchQuote();
-  }, [quoteId]);
-
-  const quoteStatus = quote?.status;
-  // Loaded on their own: the quote never waits for its pictures and stays readable without them.
-  useEffect(() => {
-    let cancelled = false;
-    setImages({});
-    if (quoteStatus === undefined) return;
-    getClientQuoteImages(quoteId)
-      .then((result) => { if (!cancelled && !isBillingActionError(result)) setImages(result); })
-      .catch((err) => console.error('Error loading quote images:', err));
-    return () => { cancelled = true; };
-  }, [quoteId, quoteStatus]);
+  }, [quoteId, reloadVersion]);
 
   // (Re)initialise the local selection from the persisted `is_selected` values
   // whenever a quote is loaded or replaced (e.g. after Accept/Reject).
@@ -195,9 +169,12 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
     try {
       // Stored amounts are bigint columns and can arrive as strings.
       const shownTotal = Number(displayTotals.totalAmount);
-      const result = await acceptClientQuote(quote.quote_id, [...selectedOptionalIds], shownTotal);
+      const result = await acceptClientQuote(quote.quote_id, [...selectedOptionalIds], shownTotal, quote.contentFingerprint);
       if (isBillingActionError(result)) {
         setDecisionError(getErrorMessage(result));
+        if (getActionErrorMessageKey(result) === 'client-portal:errors.billing.quoteChanged') {
+          setReloadVersion((version) => version + 1);
+        }
         setConfirmAction(null);
         return;
       }
@@ -206,6 +183,8 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
         // The selection is re-initialised from `is_selected`, so carry the client's choices.
         setQuote({
           ...result.quote,
+          locations: result.quote.locations ?? quote.locations,
+          images: result.quote.images ?? quote.images,
           quote_items: result.quote.quote_items.map((item) =>
             item.is_optional ? { ...item, is_selected: selectedOptionalIds.has(item.quote_item_id) } : item
           ),
@@ -214,7 +193,11 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
         return;
       }
       setChangedTotal(null);
-      setQuote(result);
+      setQuote({
+        ...result,
+        locations: result.locations ?? quote.locations,
+        images: result.images ?? quote.images,
+      });
       setRejectionReason('');
       setConfirmAction(null);
     } catch (err) {
@@ -242,14 +225,21 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
     setIsSubmittingDecision(true);
 
     try {
-      const rejectedQuote = await rejectClientQuote(quote.quote_id, rejectionReason);
+      const rejectedQuote = await rejectClientQuote(quote.quote_id, rejectionReason, quote.contentFingerprint);
       if (isBillingActionError(rejectedQuote)) {
         setDecisionError(getErrorMessage(rejectedQuote));
+        if (getActionErrorMessageKey(rejectedQuote) === 'client-portal:errors.billing.quoteChanged') {
+          setReloadVersion((version) => version + 1);
+        }
         setConfirmAction(null);
         return;
       }
       setChangedTotal(null);
-      setQuote(rejectedQuote);
+      setQuote({
+        ...rejectedQuote,
+        locations: rejectedQuote.locations ?? quote.locations,
+        images: rejectedQuote.images ?? quote.images,
+      });
       setRejectionReason('');
       setConfirmAction(null);
     } catch (err) {
@@ -333,7 +323,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
         }
         quote={quote}
         items={previewItems}
-        locations={quote.snapshotLocations ?? clientLocations}
+        locations={quote.snapshotLocations ?? clientLocations ?? []}
         images={images}
         totals={displayTotals}
         preview={preview}

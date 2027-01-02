@@ -1,4 +1,5 @@
 import { WARRANTY_AGING_MINIMUM_TIER, type ProductCode, type TenantTier } from '@alga-psa/types';
+import type { ReportDataResources } from '../lib/reports/clientScope/reportClientScope';
 import type { ClientScopeRefusalCode } from '../lib/reports/clientScope/refusal';
 
 /**
@@ -120,6 +121,7 @@ export interface ReportCatalogEntry {
   fixedWindowKey?: string;
   fixedWindowDefault?: string;
   clientScope: ReportClientScopeRule;
+  dataResources?: ReportDataResources;
   employeeScope: ReportEmployeeScope;
 }
 
@@ -157,6 +159,15 @@ const READ_BILLING: ReportPermission = { resource: 'billing', action: 'read' };
 const READ_INVENTORY: ReportPermission = { resource: 'inventory', action: 'read' };
 const READ_ASSETS: ReportPermission = { resource: 'asset', action: 'read' };
 
+const SURVEY_REPORT_RESOURCES: ReportDataResources = {
+  clients: ['client'],
+  tickets: ['ticket'],
+  survey_invitations: ['ticket', 'project'],
+  survey_responses: ['ticket', 'project'],
+  survey_form_versions: [],
+  survey_templates: [],
+};
+
 export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'ticket-workload',
@@ -172,6 +183,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     rangeMode: 'days',
     // Tickets are client-owned; already narrowed through clientScopedTenantDb.
     clientScope: 'narrowed',
+    dataResources: { tickets: ['ticket'] },
     employeeScope: 'none',
   },
   {
@@ -187,6 +199,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     requiredPermissions: [READ_REPORTS, READ_TICKETS],
     rangeMode: 'days',
     clientScope: 'narrowed',
+    dataResources: { tickets: ['ticket'] },
     employeeScope: 'none',
   },
   {
@@ -203,6 +216,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     rangeMode: 'days',
     // Tickets are narrowed; the mailbox roster itself is configuration and passes through.
     clientScope: 'narrowed',
+    dataResources: { email_processed_messages: ['ticket'], email_providers: [] },
     employeeScope: 'none',
   },
   {
@@ -215,9 +229,10 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'clock',
     products: ['psa'],
     minimumTier: 'solo',
-    requiredPermissions: [READ_REPORTS],
+    requiredPermissions: [READ_REPORTS, { resource: 'time_entry', action: 'read' }],
     rangeMode: 'days',
     clientScope: 'narrowed',
+    dataResources: { time_entries: ['time_entry'] },
     // Per-person hours are other people's timesheet data, so they follow the rule that governs seeing
     // someone else's time: `time_sheet:approve`, widened to the whole tenant by `time_sheet:read_all`
     // and otherwise limited to the people the caller manages. Anyone else sees only their own rows.
@@ -236,6 +251,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     requiredPermissions: [READ_REPORTS, READ_TICKETS],
     rangeMode: 'days',
     clientScope: 'narrowed',
+    dataResources: { tickets: ['ticket'] },
     employeeScope: 'roster-or-self',
   },
   {
@@ -248,9 +264,10 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'gauge',
     products: ['psa'],
     minimumTier: 'pro',
-    requiredPermissions: [READ_REPORTS],
+    requiredPermissions: [READ_REPORTS, { resource: 'time_entry', action: 'read' }],
     rangeMode: 'days',
     clientScope: 'narrowed',
+    dataResources: { time_entries: ['time_entry'], users: [], resources: [], user_work_schedules: [] },
     employeeScope: 'roster-or-self',
   },
   {
@@ -263,12 +280,18 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'target',
     products: ['psa'],
     minimumTier: 'pro',
-    requiredPermissions: [READ_REPORTS],
+    requiredPermissions: [READ_REPORTS, { resource: 'project', action: 'read' }, { resource: 'time_entry', action: 'read' }],
     // Life-to-date against the estimate: no window narrows it.
     rangeMode: 'none',
     fixedWindowKey: 'reportsPage.dateRange.allActiveProjects',
     fixedWindowDefault: 'All active projects, life-to-date',
     clientScope: 'narrowed',
+    dataResources: {
+      projects: ['project'],
+      project_phases: ['project'],
+      project_tasks: ['project'],
+      time_entries: ['project', 'time_entry'],
+    },
     employeeScope: 'none',
   },
   {
@@ -305,6 +328,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     rangeMode: 'days',
     // Every figure is rooted in tickets, which are client-owned; boards and policies are configuration.
     clientScope: 'narrowed',
+    dataResources: { tickets: ['ticket'] },
     employeeScope: 'none',
   },
   {
@@ -328,6 +352,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     // rule as the technician breakdown the `sla` entry already shows rather than the roster rule that
     // governs seeing someone else's hours. The action carries a `rowScope` so an "own rows only" mode
     // is one predicate away if that is ever decided differently for both entries at once.
+    dataResources: { tickets: ['ticket'] },
     employeeScope: 'none',
   },
   {
@@ -346,6 +371,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     href: '/msp/surveys/dashboard',
     rangeMode: 'days',
     clientScope: 'narrowed',
+    dataResources: SURVEY_REPORT_RESOURCES,
     employeeScope: 'none',
   },
   {
@@ -363,6 +389,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     href: '/msp/surveys/analytics',
     rangeMode: 'days',
     clientScope: 'narrowed',
+    dataResources: SURVEY_REPORT_RESOURCES,
     employeeScope: 'none',
   },
   {
@@ -384,6 +411,12 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     fixedWindowDefault: 'Live contract book, revenue year to date',
     // Contracts hang off clients, so every figure can be limited to the viewer's clients.
     clientScope: 'narrowed',
+    dataResources: {
+      client_contracts: ['billing', 'contracts'],
+      contracts: ['billing', 'contracts'],
+      invoice_charges: ['billing', 'contracts'],
+      hour_blocks: ['billing', 'contracts'],
+    },
     employeeScope: 'none',
   },
   {
@@ -396,10 +429,8 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'percent',
     products: ['psa'],
     minimumTier: 'pro',
-    // billing:read is the existing gate on cost rates (profitabilityReportActions, projectBillingConfigActions):
-    // there is no narrower cost-visibility permission to adopt, so this report keeps that gate rather than
-    // inventing one that no role is granted.
-    requiredPermissions: [READ_BILLING],
+    // Billing read covers cost rates. Ticket read covers ticket details in live and scheduled output.
+    requiredPermissions: [READ_BILLING, READ_TICKETS],
     href: '/msp/billing?tab=reports',
     rangeMode: 'days',
     // Audited during implementation: every profitability figure comes from hand-written CTE SQL
@@ -409,6 +440,13 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     // queries are rebuilt as structured ones. "Restricted" covers a `client` or a `billing` bundle rule
     // (see reportScopeResources).
     clientScope: { mode: 'unrestricted-only', reason: 'raw_sql' },
+    dataResources: {
+      invoices: ['billing'],
+      client_contracts: ['contracts'],
+      time_entries: ['time_entry'],
+      tickets: ['ticket'],
+      projects: ['project'],
+    },
     employeeScope: 'none',
   },
   {
@@ -432,6 +470,14 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     // Takes one client id, so narrowing is the per-client scope check rather than a scoped handle: a
     // viewer asking about a client outside their scope is refused.
     clientScope: 'narrowed',
+    dataResources: {
+      // The client anchor governs both the totals and the charge drill-down.
+      clients: ['billing', 'contracts'],
+      invoices: ['billing'],
+      invoice_charges: ['billing'],
+      client_billing_profiles: ['billing'],
+      client_contracts: ['contracts'],
+    },
     employeeScope: 'none',
   },
   {
@@ -444,11 +490,18 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'hand-coins',
     products: ['psa'],
     minimumTier: 'pro',
-    requiredPermissions: [READ_REPORTS, READ_BILLING],
+    requiredPermissions: [READ_REPORTS, READ_BILLING, { resource: 'time_entry', action: 'read' }],
     rangeMode: 'monthly',
-    // A roll-up of every client's ledger into one liability figure: there is no per-row client limit that
-    // leaves the number meaning anything, so a narrowed viewer is refused rather than shown a partial total.
-    clientScope: { mode: 'unrestricted-only', reason: 'unnarrowable_report' },
+    clientScope: 'narrowed',
+    dataResources: {
+      clients: ['billing'],
+      transactions: ['billing'],
+      credit_tracking: ['billing'],
+      bucket_usage: ['billing', 'contracts'],
+      hour_blocks: ['billing', 'contracts'],
+      invoices: ['billing'],
+      time_entries: ['time_entry'],
+    },
     employeeScope: 'none',
   },
   {
@@ -471,6 +524,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     fixedWindowDefault: 'Balances as of the date chosen below',
     // Invoices hang off clients, so a narrowed viewer sees their clients' receivables.
     clientScope: 'narrowed',
+    dataResources: { clients: ['billing'], invoices: ['billing'] },
     employeeScope: 'none',
   },
   {
@@ -495,6 +549,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     // Audited during implementation: the tenant manifest declares `opportunities` clientKeyed by `client_id`,
     // so every pipeline row is client-attributable and the report narrows cleanly rather than being refused.
     clientScope: 'narrowed',
+    dataResources: { opportunities: ['opportunities'] },
     employeeScope: 'none',
   },
   {
@@ -549,6 +604,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     rangeMode: 'days',
     // Every row is a closed ticket, so unlike the other two inventory reports this one does narrow.
     clientScope: 'narrowed',
+    dataResources: { tickets: ['ticket'] },
     employeeScope: 'none',
   },
   {
@@ -597,6 +653,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     fixedWindowDefault: 'Every managed device with a warranty date, measured from today',
     // Assets are client-owned (`assets.client_id`), so every row narrows to the viewer's clients.
     clientScope: 'narrowed',
+    dataResources: { assets: ['asset'] },
     employeeScope: 'none',
   },
 ];

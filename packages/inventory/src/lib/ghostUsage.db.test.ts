@@ -47,6 +47,10 @@ vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
 vi.mock('@alga-psa/shared/lib/ticketQuery/ticketPopulationScope', () => ({
   resolveTicketPopulationScope: async () => ({ apply: (query: Knex.QueryBuilder) => query }),
 }));
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/ticketRecordAuthorization')>()),
+  projectReadableTicketRows: async (_db: unknown, _tenant: string, _user: unknown, rows: unknown[]) => rows,
+}));
 import { getGhostUsageReport } from '../actions/ghostUsageActions';
 
 const databaseConnection = getInventoryTestDatabaseConnection();

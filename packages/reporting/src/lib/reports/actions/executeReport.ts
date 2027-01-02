@@ -30,6 +30,11 @@ const ExecuteReportSchema = z.object({
 
 export type ExecuteReportInput = z.infer<typeof ExecuteReportSchema>;
 
+const RBAC_PERMISSION_RESOURCE: Readonly<Record<string, string>> = {
+  // Authorization bundles support a dedicated `contracts` scope, while coarse RBAC grants contract reads under `billing:read`.
+  contracts: 'billing',
+};
+
 /**
  * Execute a report by ID with optional parameters
  */
@@ -48,7 +53,11 @@ async function validateReportAccess(
   }
 
   const hasAllRequiredPermissions = await Promise.all(
-    definition.permissions.resources.map(resourcePermission => {
+    [...new Set([
+      'reports.read',
+      ...definition.permissions.resources,
+      ...Object.values(definition.dataResources ?? {}).flat().map((resource) => `${RBAC_PERMISSION_RESOURCE[resource] ?? resource}.read`),
+    ])].map(resourcePermission => {
       const separatorIndex = resourcePermission.lastIndexOf('.');
       const resource = resourcePermission.slice(0, separatorIndex);
       const action = resourcePermission.slice(separatorIndex + 1);

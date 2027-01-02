@@ -360,3 +360,10 @@ export {
 
 // Generic acceptance engine (signed-link decisions); consumers arrive in S31/S33.
 export * from './services/acceptance/acceptanceEngine';
+
+export { getClientIdFromPortalUser } from './lib/portalClientIdentity';
+export {
+  getPermittedBillingProfileIdsForPortalUser,
+  portalInvoiceProfileFilter,
+  resolveEffectiveInvoiceBillingProfileId,
+} from './lib/portalBillingProfiles';

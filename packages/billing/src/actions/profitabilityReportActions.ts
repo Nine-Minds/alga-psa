@@ -1442,7 +1442,7 @@ async function getFactBundleForAction(
   tenant: string | null | undefined,
   input: ProfitabilityDateInput,
 ): Promise<FactBundle | ProfitabilityActionError> {
-  // billing:read is the long-standing cost-rate gate and stays the permission this report asks for.
+  // Keep the existing cost-rate refusal. The shared catalog also requires ticket read.
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }

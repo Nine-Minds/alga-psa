@@ -56,6 +56,7 @@ import {
   parseTicketStatusFilterValue,
 } from '@alga-psa/tickets/lib';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
+import { portalVisibleTickets } from './portalVisibleTickets';
 import {
   applyAssetVisibilityFilter,
   extractActiveWatcherContactIds,
@@ -320,7 +321,7 @@ export const getClientTickets = withAuth(async (user, { tenant }, status: string
         .whereRaw('origin.entity_id = t.ticket_id')
         .where({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin', 'origin.portal_visible': true })
         .as('source_ticket_number') : trx.raw('NULL as source_ticket_number');
-      let query = scopedDb.table('tickets as t');
+      let query = portalVisibleTickets(trx, tenant, visibility);
       scopedDb.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
       scopedDb.tenantJoin(query, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
       scopedDb.tenantJoin(query, 'boards as c', 't.board_id', 'c.board_id', { type: 'left' });
@@ -365,12 +366,9 @@ export const getClientTickets = withAuth(async (user, { tenant }, status: string
         sourceNumber,
         additionalAgentCountSubquery,
         additionalAgentsSubquery.as('additional_agents')
-      )
-      .where({
-        't.client_id': visibility.clientId
-      });
+      );
 
-      applyTicketVisibilityFilter(query, visibility, { boardColumn: 't.board_id', contactColumn: 't.contact_name_id', billingProfileColumn: 't.billing_profile_id', watchListColumn: 't.attributes', contactGroupColumn: 't.contact_group_id', sharedWorkspaceTickets: { ticketIdColumn: 't.ticket_id', closedColumn: 't.is_closed' } });
+
 
     // Filter by status
     if (parsedStatusFilter.kind === 'all') {
@@ -471,7 +469,7 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
         .whereRaw('tr2.ticket_id = t.ticket_id')
         .select(trx.raw("COALESCE(json_agg(json_build_object('user_id', uu.user_id, 'name', CONCAT(uu.first_name, ' ', uu.last_name), 'role', 'staff')), '[]'::json)"));
 
-      const ticketQuery = scopedDb.table('tickets as t');
+      const ticketQuery = portalVisibleTickets(trx, tenant, visibility);
       scopedDb.tenantJoin(ticketQuery, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
       scopedDb.tenantJoin(ticketQuery, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
       scopedDb.tenantJoin(ticketQuery, 'users as u_creator', 't.entered_by', 'u_creator.user_id', { type: 'left' });
@@ -497,13 +495,7 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
           'cg.name as contact_group_name',
           ticketAdditionalAgentsSubquery.as('additional_agents')
         )
-        .where({
-          't.ticket_id': ticketId,
-          't.client_id': visibility.clientId
-        })
-        .modify((ticketQuery: Knex.QueryBuilder) => {
-          applyTicketVisibilityFilter(ticketQuery, visibility, { boardColumn: 't.board_id', contactColumn: 't.contact_name_id', billingProfileColumn: 't.billing_profile_id', watchListColumn: 't.attributes', contactGroupColumn: 't.contact_group_id', sharedWorkspaceTickets: { ticketIdColumn: 't.ticket_id', closedColumn: 't.is_closed' } });
-        })
+        .where('t.ticket_id', ticketId)
         .first();
 
       const documentsQuery = scopedDb.table('documents as d').select(

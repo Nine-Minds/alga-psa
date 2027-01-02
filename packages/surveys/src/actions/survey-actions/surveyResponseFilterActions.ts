@@ -1,5 +1,7 @@
 'use server';
 
+import { findReport } from '@alga-psa/reporting/catalog/reportCatalog';
+
 import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
 import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
 import { createTenantKnex } from '@alga-psa/db';
@@ -33,7 +35,7 @@ export const getSurveyFilterOptions = withAuth(async (user, { tenant }): Promise
   // Enabled templates are configuration. Technician associations must come
   // only from responses the viewer can read in the CSAT report.
   const db = await clientScopedTenantDb(knex, tenant, user, {
-    reportId: 'csat-analytics', passthrough: [TEMPLATES_TABLE],
+    reportId: 'csat-analytics', dataResources: findReport('csat-analytics')?.dataResources ?? {},
   });
 
   const technicianQuery = db.table(`${RESPONSES_TABLE} as sr`);

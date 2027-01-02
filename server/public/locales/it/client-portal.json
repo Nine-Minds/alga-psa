@@ -1423,6 +1423,7 @@
       "quoteStaleReject": "Il preventivo non è più disponibile. Aggiornarlo prima di rifiutarlo.",
       "invoiceNotFound": "Fattura non trovata o accesso negato",
       "jobNotFound": "Processo non trovato",
+      "quoteChanged": "Questo preventivo è cambiato. Rivedi il preventivo aggiornato prima di decidere.",
       "quoteInvalidState": "Il preventivo non è in uno stato valido per questa azione",
       "rejectionCommentRequired": "È richiesto un commento di rifiuto",
       "emailSendFailed": "Impossibile avviare l’invio dell’email",

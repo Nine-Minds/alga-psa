@@ -10,6 +10,11 @@ export const contractBucketUsageReport: ReportDefinition = {
   category: 'billing',
   version: '1.0.0',
 
+  dataResources: {
+    contract_lines: ['billing', 'contracts'],
+    contract_line_buckets: ['billing', 'contracts'],
+    bucket_usage: ['billing', 'contracts'],
+  },
   permissions: {
     roles: ['admin', 'billing_manager', 'account_manager'],
     resources: ['billing.read', 'contracts.read']

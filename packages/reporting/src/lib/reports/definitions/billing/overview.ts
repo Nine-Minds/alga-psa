@@ -10,6 +10,16 @@ export const billingOverviewReport: ReportDefinition = {
   category: 'billing',
   version: '1.0.0',
   
+  dataResources: {
+    contract_lines: ['billing', 'contracts'],
+    clients: ['client'],
+    client_contracts: ['billing', 'contracts'],
+    contracts: ['billing', 'contracts'],
+    invoices: ['billing'],
+    service_catalog: [],
+    credit_tracking: ['billing'],
+    time_entries: ['time_entry'],
+  },
   permissions: {
     roles: ['admin', 'billing_manager', 'account_manager'],
     resources: ['billing.read']

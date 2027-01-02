@@ -1,9 +1,11 @@
 import { assembleAuthorizationSubject } from './subject/assemble';
+import { probeTenantAuthorizationScope } from './subject/tenantScope';
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import type { ITicket, IUserWithRoles } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from './rbac';
+import { projectReadableRecord } from './recordProjection';
 import {
   BuiltinAuthorizationKernelProvider,
   BundleAuthorizationKernelProvider,
@@ -193,6 +195,47 @@ export interface TicketRecordRow {
   contact_group_id?: string | null;
   billing_profile_id?: string | null;
   attributes?: Record<string, unknown> | null;
+}
+
+/** The ticket columns needed to evaluate the record behind a report detail row. */
+export const TICKET_AUTHORIZATION_COLUMNS = [
+  'ticket_id', 'client_id', 'board_id', 'assigned_to', 'assigned_team_id',
+  'entered_by', 'contact_name_id', 'billing_profile_id', 'attributes',
+] as const;
+
+/** Project the detail of an already permission-checked, row-scoped ticket query. */
+export async function projectReadableTicketRows<T extends TicketRecordRow>(
+  trx: Conn,
+  tenant: string,
+  user: IUserWithRoles,
+  rows: T[],
+  requestCache?: RequestLocalAuthorizationCache,
+  opaqueFields: ReadonlyArray<keyof T> = [],
+): Promise<T[]> {
+  if (!rows.length) return rows;
+  const tenantScope = await probeTenantAuthorizationScope(trx, tenant, requestCache);
+  if (!tenantScope.publishedAssignments && !tenantScope.resolverSubjects) return rows;
+
+  const context = await createTicketAuthorizationContext(trx, tenant, user);
+  const readable: (T | null)[] = await Promise.all(rows.map(async (row) => {
+    const decision = await context.authorizationKernel.authorizeResource({
+      subject: context.authorizationSubject,
+      resource: { type: 'ticket', action: 'read', id: row.ticket_id },
+      record: toTicketAuthorizationRecord(row),
+      requestCache: context.requestCache,
+      selectedBoardIds: context.selectedBoardIds,
+      contactVisibility: context.contactVisibility,
+      knex: trx,
+    });
+    if (!decision.allowed) return null;
+    const projected = projectReadableRecord('ticket', row, decision.redactedFields ?? []);
+    // Generated text may repeat any field from its inputs.
+    if (projected && decision.redactedFields?.length) {
+      for (const field of opaqueFields) delete projected[field];
+    }
+    return projected;
+  }));
+  return readable.filter((row): row is T => row !== null);
 }
 
 async function resolveTicketRecord(

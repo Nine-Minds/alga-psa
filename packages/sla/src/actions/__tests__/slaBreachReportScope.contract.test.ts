@@ -28,9 +28,13 @@ describe('SLA breach report access and visibility contract', () => {
   });
 
   it('narrows the aggregate AND the drill through client scope and ticket read scope', () => {
-    expect(report.match(/resolveTicketPopulationScope\(trx, tenant, user, 'client'\)/g)).toHaveLength(2);
-    expect(report.match(/filterReportTickets\(scope.apply\(scopedDb.table\('tickets as t'\)\), tenant,/g)).toHaveLength(2);
+    expect(report.match(/clientScopedTenantDb\(trx, tenant, user, \{/g)).toHaveLength(2);
+    expect(report.match(/reportId: 'sla\.breach_rate'/g)).toHaveLength(2);
+    expect(report.match(/resolveTicketPopulationScope\(trx, tenant, user, 'client'\)/g)).toHaveLength(1);
+    expect(report).toContain('await projectReadableTicketRows(trx, tenant, user, rows.slice(0, limit), requestCache)');
+    expect(report).toContain("filterReportTickets(scope.apply(scopedDb.table('tickets as t')), tenant, clauses)");
     expect(report).toContain("ticketReportHref('client', population)");
+    expect(report).not.toContain('rowScope: z.');
   });
 
   it('counts response and resolution against their own denominators and never truncates rows', () => {

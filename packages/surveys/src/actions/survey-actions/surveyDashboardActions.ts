@@ -1,5 +1,7 @@
 'use server';
 
+import { findReport } from '@alga-psa/reporting/catalog/reportCatalog';
+
 import {
   type SurveyDashboardData,
   type SurveyDashboardFilters,
@@ -29,7 +31,7 @@ export const getSurveyDashboardData = withAuth(async (
   const { knex } = await createTenantKnex();
   const refused = await reportAccessRefusal(user, tenant, 'csat-dashboard', knex);
   if (refused) return refused;
-  const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'csat-dashboard' });
+  const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'csat-dashboard', dataResources: findReport('csat-dashboard')?.dataResources ?? {} });
   return SurveyDashboardService.getDashboardData({ conn: knex, db }, tenant, filters);
 });
 

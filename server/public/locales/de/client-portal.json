@@ -1419,6 +1419,7 @@
       "quoteStaleReject": "Das Angebot ist nicht mehr verfügbar. Aktualisieren Sie das Angebot, bevor Sie es ablehnen.",
       "invoiceNotFound": "Rechnung nicht gefunden oder Zugriff verweigert",
       "jobNotFound": "Auftrag nicht gefunden",
+      "quoteChanged": "Das Angebot wurde geändert. Prüfen Sie das aktualisierte Angebot, bevor Sie entscheiden.",
       "quoteInvalidState": "Das Angebot befindet sich nicht in einem gültigen Status für diese Aktion",
       "rejectionCommentRequired": "Ein Ablehnungskommentar ist erforderlich",
       "emailSendFailed": "Der E-Mail-Versand konnte nicht gestartet werden",

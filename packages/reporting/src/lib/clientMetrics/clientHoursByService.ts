@@ -51,6 +51,7 @@ export interface ClientHoursByServiceOptions {
    * worked, not just the catalogued ones.
    */
   includeUnassigned?: boolean;
+  narrowTimeEntries?: (query: Knex.QueryBuilder) => void;
 }
 
 function toMinutes(value: unknown): number {
@@ -86,6 +87,8 @@ export async function queryClientHoursByService(
     .where('start_time', '>=', dateOnly.test(startDate) ? zonedDayStart(startDate, zone) : startDate)
     .where('start_time', options.endExclusive || calendarEnd ? '<' : '<=',
       calendarEnd ? zonedDayStart(endDate, zone, options.endExclusive ? 0 : 1) : endDate);
+
+  options.narrowTimeEntries?.(timeEntriesQuery);
 
   if (billableOnly) {
     timeEntriesQuery.where('time_entries.billable_duration', '>', 0);

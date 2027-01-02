@@ -14,6 +14,7 @@ vi.mock('@alga-psa/auth', () => ({
 }));
 
 vi.mock('@alga-psa/db', () => ({
+  portalInvoiceProfileFilter: async () => () => {},
   createTenantKnex: (...args: any[]) => createTenantKnexMock(...args),
   withTransaction: (...args: any[]) => withTransactionMock(...args),
   tenantDb: (conn: any, _tenant: string) => ({

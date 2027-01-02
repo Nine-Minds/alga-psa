@@ -555,7 +555,7 @@ describe('submitQuoteLinkDecision (alga-2026-0002820 4/6)', () => {
   });
 
   it('7. event parity: an email-link accept fires the same hook and writes the same activities as a portal accept', async () => {
-    const { decideQuote } = await import('@alga-psa/billing/services');
+    const { buildPortalQuoteDetail, decideQuote } = await import('@alga-psa/billing/services');
     const link = await setup();
     await submit(link.token, await acceptInput());
     expect(onQuoteAcceptedSpy).toHaveBeenCalledTimes(1);
@@ -575,9 +575,15 @@ describe('submitQuoteLinkDecision (alga-2026-0002820 4/6)', () => {
     await tt(portal.tenantId, 'user_roles').insert({ tenant: portal.tenantId, user_id: userId, role_id: roleId });
     await tt(portal.tenantId, 'permissions').insert({ tenant: portal.tenantId, permission_id: permId, resource: 'billing', action: 'read', msp: false, client: true });
     await tt(portal.tenantId, 'role_permissions').insert({ tenant: portal.tenantId, role_id: roleId, permission_id: permId });
+    await tt(portal.tenantId, 'quotes').where({ quote_id: portal.quoteId }).update({ sent_at: db.fn.now() });
+    const { default: Quote } = await import('@alga-psa/billing/models/quote');
+    const published = await Quote.getById(db, portal.tenantId, portal.quoteId);
+    if (!published) throw new Error('Expected a published portal quote');
+    const { detail } = await buildPortalQuoteDetail(db, portal.tenantId, published);
     const res: any = await db.transaction((trx) => decideQuote({
       tenantId: portal.tenantId, quoteId: portal.quoteId, action: 'accept',
       actor: { kind: 'portal_user', userId }, selections: { selectedOptionalQuoteItemIds: [] },
+      context: { contentFingerprint: detail.contentFingerprint },
     }, trx));
     expect(res.status).toBe('decided');
     expect(onQuoteAcceptedSpy).toHaveBeenCalledTimes(1);

@@ -1,16 +1,14 @@
 'use server';
 
-import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
+import { createTenantKnex, localDateForInstant, portalInvoiceProfileFilter, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
-import type { IInvoice } from '@alga-psa/types';
+import { isClientUserType, type IInvoice } from '@alga-psa/types';
 import { z } from 'zod';
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
-import { tenantDb } from '@alga-psa/db';
-import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { whereSettledPayment } from '@alga-psa/shared/billingClients/billingProfileAr';
 import { isArNonReceivableStatus, isArPaidStatus } from '@alga-psa/shared/billingClients/arAgingReport';
-import { clientOutOfScopeError, reportingActionErrorFrom, type ReportingActionError } from './reportingActionErrors';
+import { clientReportAccessError, reportingActionErrorFrom, type ReportingActionError } from './reportingActionErrors';
 // Removed safe-action import as it's not the standard pattern here
 // Define the schema for the input parameters
 const InputSchema = z.object({
@@ -49,33 +47,19 @@ export const getRecentClientInvoices = withAuth(async (
 
   const { knex } = await createTenantKnex();
 
-  // Client portal users may only see their own client's invoices: the
-  // caller-supplied clientId is never trusted — resolve the client from the
-  // session contact and require it to match.
-  if (user.user_type === 'client') {
-    let portalClientId = typeof user.clientId === 'string' && user.clientId.length > 0
-      ? user.clientId
-      : null;
-    if (!portalClientId && user.contact_id) {
-      const contact = await tenantDb(knex, tenant).table('contacts')
-        .where({ contact_name_id: user.contact_id })
-        .select('client_id')
-        .first<{ client_id: string | null }>();
-      portalClientId = contact?.client_id ?? null;
-    }
-    if (!portalClientId || portalClientId !== clientId) {
-      return permissionError('Permission denied: cannot access invoices for another client', 'msp/invoicing:errors.permissions.otherClientInvoices');
-    }
-  }
-
-  // A client-restricted internal user gets no invoices of a client outside their scope.
-  const outOfScope = await clientOutOfScopeError(knex, tenant, user, clientId, { resources: ['client', 'billing'] });
+  const outOfScope = await clientReportAccessError(knex, tenant, user, clientId, 'billing');
   if (outOfScope) return outOfScope;
 
   console.log(`Fetching recent invoices for client ${clientId} in tenant ${tenant}, limit ${limit}`);
 
   try {
     const invoices: RecentInvoice[] = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const invoiceQuery = trx('invoices as i').where({ 'i.client_id': clientId, 'i.tenant': tenant });
+      if (isClientUserType(user.user_type)) {
+        const filter = await portalInvoiceProfileFilter(trx, tenant, user, clientId, 'i.billing_profile_id');
+        invoiceQuery.whereNot('i.status', 'draft').modify(filter);
+      }
+
       const zone = await resolveEffectiveTimeZone(trx, tenant, user.user_id);
       const today = localDateForInstant(new Date(), zone).toString();
       // `tenant` rides along so the join can match on the distribution key —
@@ -83,12 +67,15 @@ export const getRecentClientInvoices = withAuth(async (
       const netPayments = trx('invoice_payments')
         .modify(whereSettledPayment, today, zone)
         .where({ tenant })
+        .modify((query) => {
+          if (isClientUserType(user.user_type)) query.whereIn('invoice_id', invoiceQuery.clone().select('i.invoice_id'));
+        })
         .groupBy('tenant', 'invoice_id')
         .select('tenant', 'invoice_id')
         .sum({ paid_amount: 'amount' })
         .as('ip');
 
-      const rows = await trx('invoices as i')
+      const rows = await invoiceQuery
         .leftJoin(netPayments, function joinNetPayments() {
           this.on('ip.invoice_id', '=', 'i.invoice_id').andOn('ip.tenant', '=', 'i.tenant');
         })
@@ -104,10 +91,6 @@ export const getRecentClientInvoices = withAuth(async (
           'i.finalized_at',
           'ip.paid_amount'
         )
-        .where({
-          'i.client_id': clientId,
-          'i.tenant': tenant,
-        })
         .orderBy('i.invoice_date', 'desc')
         .limit(limit);
 

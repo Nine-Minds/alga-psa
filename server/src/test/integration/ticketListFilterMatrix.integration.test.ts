@@ -1431,16 +1431,17 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
         const range = { from: '2026-01-02', to: '2026-01-04', timeZone: 'UTC' };
         const report = await getEmailChannelHealthReport(range);
         if (!('channels' in report)) throw new Error(JSON.stringify(report));
-        expect(report.summary).toMatchObject({ processedEmails: 7, failedEmails: 1, ticketsCreated: 3, avgTicketCreationMinutes: 85 / 3 });
-        expect(report.byStatus).toEqual([{ label: 'success', count: 6 }, { label: 'failed', count: 1 }]);
+        // Ticket-scoped viewers only count processed emails linked to readable tickets (T2 and T5 are out of scope).
+        expect(report.summary).toMatchObject({ processedEmails: 5, failedEmails: 0, ticketsCreated: 3, avgTicketCreationMinutes: 85 / 3 });
+        expect(report.byStatus).toEqual([{ label: 'success', count: 5 }]);
         const summary = await drill(report.ticketsHref!);
         expect(summary.totalCount).toBe(3);
         expect(summary.tickets.map(row => row.ticket_id).sort()).toEqual([fx.ticketIds.T1, fx.ticketIds.T3, fx.ticketIds.CH1].sort());
         expect((await drill(report.avgTicketCreationHref!)).tickets.map(row => row.ticket_id).sort())
           .toEqual([fx.ticketIds.T1, fx.ticketIds.T3].sort());
         for (const [provider, processedEmails, tickets, measured, average] of [
-          [first, 4, ['T1', 'CH1'], ['T1'], 15],
-          [second, 3, ['T1', 'T3'], ['T3'], 55],
+          [first, 3, ['T1', 'CH1'], ['T1'], 15],
+          [second, 2, ['T1', 'T3'], ['T3'], 55],
           [empty, 0, [], [], null],
         ] as const) {
           const channel = report.channels.find(row => row.providerId === provider)!;
@@ -1493,13 +1494,14 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
               config: JSON.stringify({ selectedClientIds: [fx.c1], redactedFields: ['entered_at'] }),
             });
           }
+          const baseline = profile === 'no ticket read' ? unrestricted : report;
           const limited = await getEmailChannelHealthReport(range);
           if (!('channels' in limited)) throw new Error(JSON.stringify(limited));
           expect(limited.summary).toEqual({
-            ...report.summary, ticketsCreated: null, avgTicketCreationMinutes: null,
+            ...baseline.summary, ticketsCreated: null, avgTicketCreationMinutes: null,
           });
-          expect(limited.byStatus).toEqual(report.byStatus);
-          expect(limited.channels).toEqual(report.channels.map(channel => ({
+          expect(limited.byStatus).toEqual(baseline.byStatus);
+          expect(limited.channels).toEqual(baseline.channels.map(channel => ({
             ...channel, ticketsCreated: null, avgTicketCreationMinutes: null,
             ticketsHref: undefined, avgTicketCreationHref: undefined,
           })));

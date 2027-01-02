@@ -11,6 +11,13 @@ export const contractExpirationReport: ReportDefinition = {
   category: 'billing',
   version: '1.0.0',
 
+  dataResources: {
+    client_contracts: ['billing', 'contracts'],
+    contract_lines: ['billing', 'contracts'],
+    contracts: ['billing', 'contracts'],
+    clients: ['client'],
+    client_billing_profiles: ['billing'],
+  },
   permissions: {
     roles: ['admin', 'billing_manager', 'account_manager'],
     resources: ['billing.read', 'contracts.read']

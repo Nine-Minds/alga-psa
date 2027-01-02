@@ -1,0 +1,218 @@
+[
+  {
+    "id": "T001",
+    "description": "DB-backed integration: two clients in one tenant, each with a billing profile and saved payment method; a portal user of client A calls disableClientPortalAutopay with client B's billing-profile id while having no per-profile restriction rows; expect a not-found/permission error and B's autopay enrollment unchanged. Fails without the ownership bind.",
+    "implemented": false,
+    "featureIds": [
+      "F002",
+      "F013",
+      "F015"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "Integration: portal user whose role lacks billing:read calls getPaymentMethods, removePaymentMethod and the sibling autopay/card-setup actions; each returns the permission error and no payment_methods row is changed; the same user with billing:read and a profile restriction still sees only permitted profiles.",
+    "implemented": false,
+    "featureIds": [
+      "F003",
+      "F014",
+      "F015",
+      "F013"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "Unit/contract: autopayBridge is never invoked (spy) when the profile is not owned by the caller client or the caller lacks billing-read, across all payment/autopay actions in account.ts",
+    "implemented": false,
+    "featureIds": [
+      "F002",
+      "F003",
+      "F015",
+      "F013"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Integration: getCurrentUsage denies a contact without billing:read; for an authorized contact the serialized response contains no cost, cost_currency, vendor, manufacturer, tenant or audit fields (deep key scan) and only the expected usage/service columns",
+    "implemented": false,
+    "featureIds": [
+      "F012"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Integration: quote publication boundary. Quotes in draft, pending_approval and approved (unsent) states are absent from getClientQuotes and return the same not-found result as a random id from getClientQuoteById, downloadClientQuotePdf and getLocationsForClientQuote; after sendQuote the same calls succeed; post-send states (accepted/rejected/expired) remain visible",
+    "implemented": false,
+    "featureIds": [
+      "F010",
+      "F017"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "Serialization test: getClientQuoteById and getClientQuotes responses for a quote with internal_notes, item cost/cost_currency, created_by/updated_by and internal approval activities contain none of those keys or values; optional-item selection ids and tax preview values are still present",
+    "implemented": false,
+    "featureIds": [
+      "F011",
+      "F016"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "DB-backed concurrency/integrity: portal user loads a sent quote (fingerprint F1), MSP edits an item price or terms, user submits accept with F1; result is the changed/reload outcome, quote stays sent, no quote_decisions row, selections not persisted, onQuoteAccepted not fired. Unchanged quote with matching fingerprint accepts. Missing fingerprint is refused. Reject is also server-bound: the same fingerprint mismatch on a portal reject returns the changed/reload outcome, no rejection row is persisted and the quote stays sent; a reject with a missing fingerprint is refused.",
+    "implemented": false,
+    "featureIds": [
+      "F008",
+      "F018"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "UI test: QuoteDetailPage sends the fingerprint received from getClientQuoteById with accept (and reject) and, on the changed result, shows the reload message and refetches instead of showing success",
+    "implemented": false,
+    "featureIds": [
+      "F018",
+      "F008"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Integration: dashboard for a contact without billing:read returns no invoice or quote entries from getRecentActivity (and no invoice queries issued) and omits pendingInvoices; with billing:read the entries and counts are present with the correct currency; non-financial activity (tickets, assets, projects) is unaffected. The component-level UI half is covered by T018.",
+    "implemented": false,
+    "featureIds": [
+      "F009",
+      "F019"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "DB-backed integration: portal contact restricted to own tickets and/or selected boards; getAvailableServicesAndTickets returns only visible tickets (not other contacts' or hidden-board tickets); createAppointmentRequest, updateAppointmentRequest and getAppointmentRequestsByTicketId reject a hidden ticket id of the same client; an unrestricted contact still sees the client's open tickets",
+    "implemented": false,
+    "featureIds": [
+      "F001",
+      "F023",
+      "F024"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Integration: fetchClientsForDropdown called as a portal contact is denied (no client ids or names returned); as an MSP user with client read it returns only clients in the user's authorization scope, with and without a published bundle assignment; billing CreditsTable use still works for an authorized MSP user",
+    "implemented": false,
+    "featureIds": [
+      "F004"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Integration: portal user of client A calls getHoursByServiceType, getRemainingBucketUnits, getUsageDataMetrics (and getRecentClientInvoices) with client B's id; each is denied and no data from B is returned; for A's own id they succeed only with the pinned permission (hours: time_entry:read; buckets, usage and recent invoices: billing:read, per PRD decision 2); a user with the own-client match but without that permission is denied; an unresolvable portal identity fails closed",
+    "implemented": false,
+    "featureIds": [
+      "F006",
+      "F025",
+      "F022"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Integration: MSP user restricted by a ticket-resource bundle rule with NO client rule runs getTicketAgingReport; summary counts, age buckets, response-state buckets and oldest-open-ticket rows (ids, numbers, titles, client names) include only tickets the ticket list allows; a user with reports:read but without ticket:read gets a permission error for detail output; redacted fields are not emitted",
+    "implemented": false,
+    "featureIds": [
+      "F007",
+      "F005",
+      "F021"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Unit + DB-backed: report planner resolves each declared resource scope and intersects them (ticket restricted + client open -> restricted; time_entry restricted + client open -> restricted; both open -> unnarrowed fast path with only the tenant probe); an undeclared resource or unmapped table refuses and never runs unnarrowed",
+    "implemented": false,
+    "featureIds": [
+      "F005",
+      "F021"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Integration (ticket-reading reports): ticket workload and team performance, run by an MSP user restricted by a ticket-resource bundle rule with no client rule, include only tickets the ticket list allows in every count, assignee row and bucket (the result differs from an unrestricted user on the same seed data); with both ticket and client open the unnarrowed fast path applies; an undeclared resource refuses with the catalogued refusal and never runs unnarrowed. Fails on current main because only client rules narrow these reports.",
+    "implemented": false,
+    "featureIds": [
+      "F020",
+      "F005",
+      "F021"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Existing suites stay green: portal billing tests (client-billing.*.test.ts), quote decision service integration, reports/exports client-scope integration, client-tickets tests, MSP ClientContractLineDashboard actions",
+    "implemented": false,
+    "featureIds": [
+      "F013",
+      "F017",
+      "F024"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "Integration: getRecentClientInvoices for a portal principal of client A with billing:read and a mix of draft and finalized invoices returns only non-draft invoices (draft rows absent, fails without the draft filter); the same principal without billing:read is denied; an MSP user with the permission is unaffected for the MSP screens that call it.",
+    "implemented": false,
+    "featureIds": [
+      "F022"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Component test: ClientDashboard rendered with a dashboard capability payload lacking billing read hides the financial tiles and invoice/quote feed entries without throwing or showing an error, keeps non-financial tiles (tickets, assets, projects), and renders the financial tiles when billing read is present.",
+    "implemented": false,
+    "featureIds": [
+      "F019",
+      "F009"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "Integration (time-entry reports): time utilization and employee utilization run by an MSP user restricted by a time_entry-resource bundle rule (no client rule) aggregate only in-scope time entries; hours totals and per-user utilization differ from an unrestricted user on the same seed data; a user restricted on time_entry only is not treated as unrestricted. Fails on current main.",
+    "implemented": false,
+    "featureIds": [
+      "F020",
+      "F005",
+      "F021"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "Integration: email channel health run by a user restricted on ticket (no client rule) counts only email_processed_messages whose joined ticket is in the user's ticket read scope; email_providers remains a declared passthrough and is still listed; out-of-scope ticket-linked messages do not appear in counts or failure lists. Fails on current main.",
+    "implemented": false,
+    "featureIds": [
+      "F020",
+      "F021"
+    ]
+  },
+  {
+    "id": "T021",
+    "description": "Integration: project reports (projects, project_phases, project_tasks, time_entries) run by a user restricted on project, and separately by a user restricted on time_entry, return only in-scope projects, phases and tasks, and only in-scope time-entry hours; a project restriction hides out-of-scope projects even when the client rule is open. Fails on current main.",
+    "implemented": false,
+    "featureIds": [
+      "F020",
+      "F005",
+      "F021"
+    ]
+  },
+  {
+    "id": "T022",
+    "description": "Integration: getDeferredRevenueReport run by a user restricted on the billing/invoice resource returns only in-scope rows (totals differ from an unrestricted user on the same seed data), and fails closed with the catalogued refusal when the report's data resource is not declared. Records, per the verifyFirst rule, evidence if the report is found not to read tickets, time entries or projects. Fails on current main for the restricted case.",
+    "implemented": false,
+    "featureIds": [
+      "F020",
+      "F021"
+    ]
+  },
+  {
+    "id": "T023",
+    "description": "DB-backed transaction-ordering test for portal accept: with the quote and its item rows locked, a concurrent item price edit committed between the client loading the page (fingerprint F1) and the decision transaction acquiring its locks is detected because the projection is recomputed inside the transaction after both locks (result: changed, nothing persisted); a spy/ordering assertion shows the quote row lock, then the item rows lock, then the recompute and compare, all before any quote_decisions or selection write. Fails if the compare uses a pre-transaction projection or the item rows are not locked.",
+    "implemented": false,
+    "featureIds": [
+      "F008",
+      "F018"
+    ]
+  }
+]

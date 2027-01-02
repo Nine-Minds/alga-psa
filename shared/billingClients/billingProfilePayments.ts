@@ -91,12 +91,16 @@ export async function listPaymentMethods(
   tenant: string,
   clientId: string,
   billingProfileId?: string | null,
+  permittedProfileIds?: readonly string[],
 ): Promise<Array<PaymentMethodRow & { status: string }>> {
   const query = tenantDb(knex, tenant)
     .table(PAYMENT_METHODS_TABLE)
     .where({ client_id: clientId, is_deleted: false });
   if (billingProfileId) {
     query.where({ billing_profile_id: billingProfileId });
+  }
+  if (permittedProfileIds) {
+    query.whereIn('billing_profile_id', [...permittedProfileIds]);
   }
   return query
     .orderBy('is_default', 'desc')

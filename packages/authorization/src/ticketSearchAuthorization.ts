@@ -12,6 +12,18 @@ export async function canSearchTicketOrigins(
   conn: Knex | Knex.Transaction,
   tenant: string,
   user: SubjectUserInput,
+  requestCache?: AuthorizationRequestCache,
+  resolvedSubject?: AuthorizationSubject,
+): Promise<boolean> {
+  return canUseTicketFields(conn, tenant, user, ['source_ticket_number'], requestCache, resolvedSubject);
+}
+
+/** Check the field policy before using ticket fields as query dimensions. */
+export async function canUseTicketFields(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  user: SubjectUserInput,
+  fields: readonly string[],
   requestCache: AuthorizationRequestCache = new RequestLocalAuthorizationCache(),
   resolvedSubject?: AuthorizationSubject,
 ): Promise<boolean> {
@@ -34,5 +46,6 @@ export async function canSearchTicketOrigins(
     ...builtinClosedFields({ subject, resource }),
     ...matchRulesForAction(rules, 'ticket', 'read').flatMap(rule => rule.redactedFields ?? []),
   ];
-  return createRecordProjectionPolicy(redactions, TICKET_RECORD_SOURCE).readable('source_ticket_number', TICKET_RECORD_SOURCE);
+  const policy = createRecordProjectionPolicy(redactions, TICKET_RECORD_SOURCE);
+  return fields.every((field) => policy.readable(field, TICKET_RECORD_SOURCE));
 }

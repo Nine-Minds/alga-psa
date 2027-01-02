@@ -1,15 +1,18 @@
 import type { Knex } from 'knex';
-import { isMspPrincipalUserType, type IUserWithRoles } from '@alga-psa/types';
+import { isMspPrincipalUserType } from '@alga-psa/types';
 import {
   RequestLocalAuthorizationCache,
   compileResourceReadAuthorizationSql,
+  builtinResolversRestrict,
+  closedBundlesNotNaming,
+  type AuthorizationRequestCache,
   matchRulesForAction,
   type AuthorizationSubject,
   type BundleNarrowingRule,
   type ContactVisibilityScope,
   type RelationshipRule,
 } from './kernel/index';
-import { probeTenantAuthorizationScope, resolveAuthorizationSubject } from './subject/index';
+import { probeTenantAuthorizationScope, resolveAuthorizationSubject, type SubjectUserInput } from './subject/index';
 import { resolveBundleNarrowingRulesForEvaluation } from './bundles/service';
 import { createTicketRelationshipSqlAdapter } from './clientScopeSqlAdapters';
 
@@ -60,7 +63,12 @@ export interface TicketReadScopeInput {
 export function createTicketReadScopeFromRules(input: TicketReadScopeInput): TicketReadScope {
   const rules = input.bundleRules.map(rowNarrowingRule);
   const builtinRules = input.builtinRules ?? [];
-  if (builtinRules.length === 0 && matchRulesForAction(rules, 'ticket', 'read').length === 0) return UNNARROWED;
+  if (builtinRules.length === 0 &&
+      matchRulesForAction(rules, 'ticket', 'read').length === 0 &&
+      closedBundlesNotNaming(rules, 'ticket', 'read').length === 0 &&
+      !builtinResolversRestrict({ subject: input.subject, resource: { type: 'ticket', action: 'read' } })) {
+    return UNNARROWED;
+  }
 
   return {
     narrowed: true,
@@ -95,8 +103,8 @@ export function createTicketReadScopeFromRules(input: TicketReadScopeInput): Tic
 export async function createTicketReadScope(
   conn: Knex | Knex.Transaction,
   tenant: string,
-  user: IUserWithRoles,
-  requestCache: RequestLocalAuthorizationCache = new RequestLocalAuthorizationCache()
+  user: SubjectUserInput,
+  requestCache: AuthorizationRequestCache = new RequestLocalAuthorizationCache()
 ): Promise<TicketReadScope> {
   // These surfaces are MSP screens. A caller that is not an MSP principal has no built-in ticket narrowing
   // modelled here, so it reads nothing rather than everything.
@@ -105,7 +113,7 @@ export async function createTicketReadScope(
   try {
     // A probe that cannot be trusted reports the slow path, so this never skips rules a tenant has.
     const scope = await probeTenantAuthorizationScope(conn, tenant, requestCache);
-    if (!scope.publishedAssignments) return UNNARROWED;
+    if (!scope.publishedAssignments && !scope.resolverSubjects) return UNNARROWED;
 
     const subject = await resolveAuthorizationSubject(conn, { tenant, user, requestCache });
     const bundleRules = await resolveBundleNarrowingRulesForEvaluation(conn, {

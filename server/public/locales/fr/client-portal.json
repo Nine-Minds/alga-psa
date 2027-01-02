@@ -1423,6 +1423,7 @@
       "quoteStaleReject": "Le devis n’est plus disponible. Actualisez-le avant de le refuser.",
       "invoiceNotFound": "Facture introuvable ou accès refusé",
       "jobNotFound": "Tâche introuvable",
+      "quoteChanged": "Ce devis a changé. Consultez le devis mis à jour avant de prendre votre décision.",
       "quoteInvalidState": "Le devis n’est pas dans un statut valide pour cette action",
       "rejectionCommentRequired": "Un commentaire de refus est obligatoire",
       "emailSendFailed": "Impossible de lancer l’envoi de l’e-mail",

@@ -26,6 +26,7 @@ import {
 import { listDeployableStatusSlugs } from '@alga-psa/assets/lib/assetStatusRegistry';
 import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
 import { hasClientProjectReadPermission } from './clientProjectPermissions';
+import { applyPortalQuotePublication } from '@alga-psa/billing/lib/portalQuotePublication';
 import { hasClientBillingReadPermission } from './clientBillingPermissions';
 import { restrictToInvoiceScope } from '@alga-psa/shared/billingClients/portalInvoiceScope';
 import { resolveFlaggedPortalInvoiceScope } from '@alga-psa/billing/lib/portalInvoiceScope';
@@ -35,7 +36,8 @@ import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
 export interface DashboardMetrics {
   openTickets: number;
   activeProjects: number;
-  pendingInvoices: number;
+  canReadBilling: boolean;
+  pendingInvoices?: number;
   activeAssets: number;
   /**
    * Total readable service request submissions for this client. The execution_status
@@ -272,13 +274,11 @@ export const getDashboardMetrics = withAuth(async (
         canReadBilling
           ? (async () => {
               const pendingQuery = scopedDb.table('invoices')
-                .where({
-                  'invoices.client_id': clientId
-                })
+                .where('invoices.client_id', clientId)
                 .whereNull('finalized_at');
               const profileScope = await resolveFlaggedPortalInvoiceScope(trx, tenant, user);
               if (profileScope) restrictToInvoiceScope(pendingQuery, profileScope, 'invoices.billing_profile_id');
-              return pendingQuery.count('* as count') as unknown as Promise<Array<{ count: string }>>;
+              return pendingQuery.count<{ count: string }[]>('* as count');
             })()
           : Promise.resolve([{ count: '0' }]),
 
@@ -313,7 +313,8 @@ export const getDashboardMetrics = withAuth(async (
       return {
         openTickets: Number(ticketCount.count || 0),
         activeProjects: Number(projectCount.count || 0),
-        pendingInvoices: Number(invoiceCount.count || 0),
+        canReadBilling,
+        ...(canReadBilling ? { pendingInvoices: Number(invoiceCount.count || 0) } : {}),
         activeAssets: Number(assetCount.count || 0),
         serviceRequests,
       };
@@ -474,6 +475,7 @@ export const getRecentActivity = withAuth(async (
       const quotes = canReadBilling
         ? await scopedDb.table('quotes')
             .where({ client_id: clientId })
+            .modify(applyPortalQuotePublication)
             .whereIn('status', ['sent', 'accepted', 'rejected', 'expired'])
             .select(['quote_number', 'title', 'status', 'updated_at as timestamp'])
             .orderBy('updated_at', 'desc')

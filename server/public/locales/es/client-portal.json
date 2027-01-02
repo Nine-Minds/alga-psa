@@ -1423,6 +1423,7 @@
       "quoteStaleReject": "La cotización ya no está disponible. Actualícela antes de rechazarla.",
       "invoiceNotFound": "Factura no encontrada o acceso denegado",
       "jobNotFound": "Trabajo no encontrado",
+      "quoteChanged": "Esta cotización ha cambiado. Revise la cotización actualizada antes de decidir.",
       "quoteInvalidState": "La cotización no está en un estado válido para esta acción",
       "rejectionCommentRequired": "Se requiere un comentario de rechazo",
       "emailSendFailed": "No se pudo iniciar el envío del correo electrónico",

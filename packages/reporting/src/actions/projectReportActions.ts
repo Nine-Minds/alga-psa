@@ -86,8 +86,9 @@ export const getProjectHoursReport = withAuth(
   async (user, { tenant }): Promise<ProjectHoursReport | ReportingActionError> => {
     try {
       const { knex } = await createTenantKnex();
-      await assertReportAccess(user, tenant, 'project-hours', knex);
-      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'project.hours', passthrough: [] });
+      const report = await assertReportAccess(user, tenant, 'project-hours', knex);
+      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'project.hours',
+        dataResources: report.dataResources ?? {} });
 
       // A task is closed when the status it maps to says so. Tenant mappings
       // point at `statuses`, seeded ones at the global `standard_statuses`, so

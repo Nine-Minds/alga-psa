@@ -42,8 +42,10 @@ vi.mock('@alga-psa/db', async () => {
 // stub the profitability suite next door uses. The report's own `billing_profile_report:read` check
 // runs before it and is untouched, which is what T023 asserts.
 vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
-  assertReportAccess: vi.fn(async () => undefined),
-  reportAccessRefusal: vi.fn(async () => null),
+  assertReportAccess: vi.fn(async (_user: unknown, _tenant: string, reportId: string) => {
+    const { findReport } = await import('@alga-psa/reporting/catalog/reportCatalog');
+    return findReport(reportId);
+  }),
 }));
 
 // T023 revokes the report permission through this ref. vi.mock factories are

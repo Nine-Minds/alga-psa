@@ -104,12 +104,12 @@ describe('QuoteDetailPage when the total changed', () => {
     await renderPage();
     expect(shownTotal()).toBe('$220.00');
     await accept(1);
-    expect(actions.acceptClientQuote).toHaveBeenLastCalledWith('q1', [], 22000);
+    expect(actions.acceptClientQuote).toHaveBeenLastCalledWith('q1', [], 22000, undefined);
 
     fireEvent.click(optionalSwitch());
     expect(shownTotal()).toBe('$275.00');
     await accept(2);
-    expect(actions.acceptClientQuote).toHaveBeenLastCalledWith('q1', ['extra'], 27500);
+    expect(actions.acceptClientQuote).toHaveBeenLastCalledWith('q1', ['extra'], 27500, undefined);
   });
 
   it('shows both totals, keeps the choices, and accepts the new total without reloading', async () => {
@@ -130,7 +130,7 @@ describe('QuoteDetailPage when the total changed', () => {
     expect(button('accept-quote-button').disabled).toBe(false);
 
     await accept(2);
-    expect(actions.acceptClientQuote).toHaveBeenLastCalledWith('q1', ['extra'], 28000);
+    expect(actions.acceptClientQuote).toHaveBeenLastCalledWith('q1', ['extra'], 28000, undefined);
     await waitFor(() => expect(notice()).toBeNull());
     expect(actions.getClientQuoteById).toHaveBeenCalledTimes(1);
   });
@@ -146,7 +146,7 @@ describe('QuoteDetailPage when the total changed', () => {
 
     await waitFor(() => expect(shownTotal()).toBe('$270.00'));
     await accept(2);
-    expect(actions.acceptClientQuote).toHaveBeenLastCalledWith('q1', ['extra'], 27000);
+    expect(actions.acceptClientQuote).toHaveBeenLastCalledWith('q1', ['extra'], 27000, undefined);
   });
 
   it('clears the notice and returns to the live preview when a line is toggled', async () => {

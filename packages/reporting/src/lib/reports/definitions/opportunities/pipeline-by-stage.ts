@@ -6,6 +6,10 @@ export const opportunityPipelineByStageReport: ReportDefinition = {
   description: 'Open opportunity count and value by evidence-derived stage, owner, type, and currency',
   category: 'analytics',
   version: '1.0.0',
+  dataResources: {
+    opportunities: ['opportunities'],
+    users: [],
+  },
   permissions: {
     roles: ['admin', 'account_manager'],
     resources: ['opportunities.read'],

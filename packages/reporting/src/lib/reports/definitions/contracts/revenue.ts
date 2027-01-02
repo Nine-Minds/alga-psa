@@ -11,6 +11,17 @@ export const contractRevenueReport: ReportDefinition = {
   category: 'billing',
   version: '1.0.0',
 
+  dataResources: {
+    client_contracts: ['billing', 'contracts'],
+    contracts: ['billing', 'contracts'],
+    clients: ['client'],
+    client_billing_profiles: ['billing'],
+    contract_lines: ['billing', 'contracts'],
+    invoice_charges: ['billing', 'contracts'],
+    invoices: ['billing', 'contracts'],
+    invoice_charge_details: ['billing', 'contracts'],
+    invoice_charge_fixed_details: ['billing', 'contracts'],
+  },
   permissions: {
     roles: ['admin', 'billing_manager', 'account_manager'],
     resources: ['billing.read', 'contracts.read']

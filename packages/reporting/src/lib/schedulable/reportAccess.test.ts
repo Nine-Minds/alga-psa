@@ -192,7 +192,7 @@ it('requires billing read for Deferred Revenue through the real hub assertion', 
 });
 
 it('refuses another employee’s owner-rendered hours even when both may read reports', async () => {
-  hasPermissionMock.mockImplementation(async (_user, resource) => resource === 'reports');
+  hasPermissionMock.mockImplementation(async (_user, resource) => resource === 'reports' || resource === 'time_entry');
   getUserWithRolesMock.mockResolvedValue(user({ user_id: 'owner' }));
   expect(await checkScheduledReportAccess(knex, {
     tenant: TENANT, user: user(), dataOwnerId: 'owner',
@@ -202,12 +202,22 @@ it('refuses another employee’s owner-rendered hours even when both may read re
 });
 
 it('allows an employee to receive their own roster report', async () => {
-  hasPermissionMock.mockImplementation(async (_user, resource) => resource === 'reports');
+  hasPermissionMock.mockImplementation(async (_user, resource) => resource === 'reports' || resource === 'time_entry');
   expect(await checkScheduledReportAccess(knex, {
     tenant: TENANT, user: user(), dataOwnerId: 'user-1',
     report: findSchedulableReport('employee-utilization')!,
     entitlement: { productCode: 'psa', tier: 'pro' },
   })).toEqual({ ok: true });
+});
+
+it('refuses delivery when the reader has a ticket restriction and unrestricted client scope', async () => {
+  resolveReportClientScopeMock.mockImplementation(async (_db, input) =>
+    input.dataResources?.tickets?.includes('ticket') ? narrowedTo(['client-a']) : unnarrowed(),
+  );
+  expect(await checkScheduledReportAccess(knex, {
+    tenant: TENANT, user: user(), report: WORKLOAD,
+    entitlement: { productCode: 'psa', tier: 'pro' },
+  })).toMatchObject({ ok: false, reason: 'client_narrowed_user' });
 });
 
 it('allows opening a per-client picker but still requires an authorized client to run', async () => {
@@ -324,5 +334,42 @@ describe('hidden billing fields on the profitability report', () => {
       tenant: TENANT, user: user(), dataOwnerId: 'gone', report: findSchedulableReport('profitability')!,
       entitlement: { productCode: 'psa', tier: 'pro' },
     })).toMatchObject(refusal);
+  });
+
+  it('only opts profitability into allowBillingFieldRedaction, refusing non-profitability billing schedules', async () => {
+    // Models a billing:read hide_sensitive_fields (templateKey: 'own') rule:
+    // unnarrowed only when allowBillingFieldRedaction is true.
+    resolveReportClientScopeMock.mockImplementation(
+      async (_knex, input: { resources?: string[]; allowBillingFieldRedaction?: boolean }) =>
+        input.resources?.includes('billing') && !input.allowBillingFieldRedaction
+          ? narrowedTo(['client-a'])
+          : unnarrowed(),
+    );
+    figuresMock.mockResolvedValue('cost-hidden');
+
+    for (const reportId of ['deferred-revenue', 'contract-reports'] as const) {
+      expect(await checkScheduledReportAccess(knex, {
+        tenant: TENANT,
+        user: user(),
+        report: findSchedulableReport(reportId)!,
+        entitlement: { productCode: 'psa', tier: 'pro' },
+      })).toMatchObject({ ok: false, reason: 'client_narrowed_user' });
+      expect(resolveReportClientScopeMock).toHaveBeenLastCalledWith(
+        knex,
+        expect.objectContaining({ allowBillingFieldRedaction: false }),
+      );
+    }
+
+    expect(await checkScheduledReportAccess(knex, {
+      tenant: TENANT,
+      user: user(),
+      dataOwnerId: 'user-1',
+      report: findSchedulableReport('profitability')!,
+      entitlement: { productCode: 'psa', tier: 'pro' },
+    })).toEqual({ ok: true });
+    expect(resolveReportClientScopeMock).toHaveBeenLastCalledWith(
+      knex,
+      expect.objectContaining({ allowBillingFieldRedaction: true }),
+    );
   });
 });

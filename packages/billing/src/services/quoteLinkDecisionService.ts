@@ -350,6 +350,8 @@ async function decideInTransaction(
       // Lost a race or repeated a submit, or the MSP moved the quote underneath the page.
       return settledOutcome(trx, tenant, quote.quote_id);
     }
+    case 'changed':
+      return { status: 'changed' };
     case 'not_found':
     case 'forbidden':
       return INVALID_LINK;

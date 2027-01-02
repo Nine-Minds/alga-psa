@@ -1407,6 +1407,7 @@
       "quoteStaleReject": "A cotação não está mais disponível. Atualize a cotação antes de recusá-la.",
       "invoiceNotFound": "Fatura não encontrada ou acesso negado",
       "jobNotFound": "Tarefa não encontrada",
+      "quoteChanged": "Esta cotação foi alterada. Reveja a cotação atualizada antes de decidir.",
       "quoteInvalidState": "A cotação não está em um estado válido para esta ação",
       "rejectionCommentRequired": "É necessário um comentário de recusa",
       "emailSendFailed": "Não foi possível iniciar o envio do e-mail",

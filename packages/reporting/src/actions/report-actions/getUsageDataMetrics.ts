@@ -1,11 +1,12 @@
 'use server';
 
 import { z } from 'zod';
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, getPermittedBillingProfileIdsForPortalUser, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import type { IUsageRecord } from '@alga-psa/types';
+import { isClientUserType, type IUsageRecord } from '@alga-psa/types';
 import { Knex } from 'knex'; // Import Knex type
-import { clientOutOfScopeError, reportingActionErrorFrom, type ReportingActionError } from './reportingActionErrors';
+import { clientReportAccessError, reportingActionErrorFrom, type ReportingActionError } from './reportingActionErrors';
+import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 
 // Define the schema for the input parameters
@@ -49,13 +50,18 @@ export const getUsageDataMetrics = withAuth(async (
   const { knex } = await createTenantKnex();
 
   // A client-restricted user gets no report about a client outside their scope.
-  const outOfScope = await clientOutOfScopeError(knex, tenant, user, clientId, { resources: ['client', 'billing'] });
+  const outOfScope = await clientReportAccessError(knex, tenant, user, clientId, 'billing');
   if (outOfScope) return outOfScope;
 
   console.log(`Fetching usage metrics for client ${clientId} in tenant ${tenant} from ${startDate} to ${endDate}`);
 
   try {
-    const results: UsageMetricResult[] = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      // Organization totals cannot be attributed to the caller's permitted profiles.
+      if (isClientUserType(user.user_type) &&
+          await getPermittedBillingProfileIdsForPortalUser(trx, tenant, user, clientId) !== null) {
+        return permissionError('Permission denied: Cannot read report data', 'msp/reports:errors.report.access.notPermitted');
+      }
       const db = tenantDb(trx, tenant);
       const query = db.table<IUsageRecord>('usage_tracking as ut');
       db.tenantJoin(query, 'service_catalog as sc', 'ut.service_id', 'sc.service_id');
@@ -85,9 +91,6 @@ export const getUsageDataMetrics = withAuth(async (
         total_quantity: typeof row.total_quantity === 'string' ? parseFloat(row.total_quantity) : row.total_quantity,
       }));
     });
-
-    console.log(`Found ${results.length} usage metric groupings for client ${clientId}`);
-    return results;
 
   } catch (error) {
     const expected = reportingActionErrorFrom(error);

@@ -26,7 +26,7 @@ import { InvoiceViewModel, IInvoiceTemplate } from '@alga-psa/types';
 import Invoice from '@alga-psa/billing/models/invoice';
 import Quote from '@alga-psa/billing/models/quote';
 import QuoteActivity from '@alga-psa/billing/models/quoteActivity';
-import { authorizePortalUserForQuote, decideQuote, loadQuoteDecisionSnapshot, loadQuoteLineThumbnails, resolveQuoteItemTaxesIfIncluded, type QuoteDecisionResult } from '@alga-psa/billing/services';
+import { authorizePortalUserForQuote, decideQuote, loadQuoteDecisionSnapshot, loadQuoteLineThumbnails, type QuoteDecisionResult } from '@alga-psa/billing/services';
 import {
   isEnterpriseMarketplaceBuild,
   isMarketplaceCoreFlagEnabled,
@@ -53,6 +53,7 @@ import {
 import {
   getClientIdFromPortalUser as getClientIdFromUser,
   hasClientBillingReadPermission as hasBillingPermission,
+  resolvePortalBillingAccess,
 } from './clientBillingPermissions';
 import { getPermittedBillingProfileIds } from './clientBillingProfileAccess';
 import { restrictToInvoiceScope } from '@alga-psa/shared/billingClients/portalInvoiceScope';
@@ -65,6 +66,10 @@ import {
 } from '@alga-psa/billing/lib/clientCreditView';
 import { selectJobArtifactFileId } from './jobArtifact';
 import {
+  buildPortalQuoteDetail,
+  loadPortalQuoteImages,
+  loadPortalQuoteLocations,
+  type ClientQuoteLocation,
   projectClientQuoteDetail,
   projectClientQuoteListItem,
   projectClientQuoteSnapshot,
@@ -165,13 +170,9 @@ async function getAuthorizedClientQuote(
   user: IUserWithRoles,
   tenant: string,
   quoteId: string,
-  allowedStatuses?: string[]
+  lock = false,
 ): Promise<ClientBillingActionResult<IQuote>> {
-  if (allowedStatuses?.length) {
-    // Serialize status-sensitive reads so concurrent acceptances cannot both change selections.
-    await tenantDb(trx, tenant).table('quotes').where({ quote_id: quoteId }).forUpdate().first('quote_id');
-  }
-  const access = await authorizePortalUserForQuote(trx, user, tenant, quoteId, allowedStatuses);
+  const access = await authorizePortalUserForQuote(trx, user, tenant, quoteId, undefined, lock);
   if (!('reason' in access)) {
     return access.quote;
   }
@@ -195,6 +196,8 @@ function quoteDecisionErrorFor(result: Exclude<QuoteDecisionResult, { status: 'd
       return result.reason === 'no_billing_permission'
         ? permissionError('Unauthorized to access quote data', 'client-portal:errors.access.quoteData')
         : permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
+    case 'changed':
+      return actionError('This quote has changed. Review the updated quote before deciding.', 'client-portal:errors.billing.quoteChanged');
     case 'not_pending':
     case 'already_decided':
       return actionError('Quote is not in a valid state for this action', 'client-portal:errors.billing.quoteInvalidState');
@@ -549,28 +552,15 @@ export const getClientQuotes = withAuth(async (user, { tenant }): Promise<Client
   const knex = await getConnection(tenant);
 
   try {
-    const clientId = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const id = await getClientIdFromUser(trx, user, tenant);
-      if (!id) {
-        return permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
-      }
-
-      const hasAccess = await hasBillingPermission(trx, user, tenant);
-      if (!hasAccess) {
-        return permissionError('Unauthorized to access quote data', 'client-portal:errors.access.quoteData');
-      }
-
-      return id;
-    });
-
-    if (isClientBillingActionError(clientId)) {
-      return clientId;
+    const access = await resolvePortalBillingAccess(knex, user, tenant);
+    if ('reason' in access) {
+      return access.reason === 'no_client'
+        ? permissionError('Unauthorized', 'client-portal:errors.access.unauthorized')
+        : permissionError('Unauthorized to access quote data', 'client-portal:errors.access.quoteData');
     }
 
-    const quotes = await Quote.listByClient(knex, tenant, clientId);
-    return quotes
-      .filter((quote) => quote.status && quote.status !== 'draft')
-      .map(projectClientQuoteListItem);
+    const quotes = await Quote.listPublishedByClient(knex, tenant, access.clientId);
+    return quotes.map(projectClientQuoteListItem);
   } catch (error) {
     const expected = billingActionErrorFrom(error);
     if (expected) {
@@ -587,12 +577,15 @@ function loadClientQuoteSnapshot(trx: Knex.Transaction, tenant: string, quote: I
   return quote.status === 'sent' ? null : loadQuoteDecisionSnapshot(trx, tenant, quote.quote_id);
 }
 
-async function projectClientDecidedQuote(trx: Knex.Transaction, tenant: string, quote: IQuote) {
+async function projectClientDecidedQuote(trx: Knex.Transaction, tenant: string, quote: IQuote): Promise<ClientQuoteDetail> {
   const snapshot = await loadClientQuoteSnapshot(trx, tenant, quote);
   return snapshot?.kind === 'snapshot'
-    ? projectClientQuoteSnapshot(
-        quote, snapshot.content.view, snapshot.content.pdf.viewModel.line_items, snapshot.rejectionReason,
-      )
+    ? {
+        ...projectClientQuoteSnapshot(
+          quote, snapshot.content.view, snapshot.content.pdf.viewModel.line_items, snapshot.rejectionReason,
+        ),
+        images: snapshot.content.images,
+      }
     : projectClientQuoteDetail(quote);
 }
 
@@ -601,37 +594,31 @@ async function loadClientQuoteDetail(
   trx: Knex.Transaction,
   tenant: string,
   quoteId: string,
-): Promise<ClientQuoteDetail | null> {
+): Promise<{ detail: ClientQuoteDetail; imageFiles: ReadonlyMap<string, string> | null } | null> {
   const quote = await Quote.getById(trx, tenant, quoteId);
   if (!quote) return null;
 
-  // Read-only: resolved per-row tax and the exact rate behind it, so the
-  // portal can preview optional-item toggles locally with the same math as
-  // the server (including discounts before tax). Only needed while the
-  // client can still change selections.
-  if (quote.status === 'sent' && quote.quote_items?.length) {
-    const taxByItemId = await resolveQuoteItemTaxesIfIncluded(trx, tenant, quoteId);
-    quote.quote_items = quote.quote_items.map((item) => {
-      const rowTax = taxByItemId.get(item.quote_item_id);
-      return rowTax
-        ? {
-            ...item,
-            tax_amount_if_included: rowTax.taxAmount,
-            tax_rate_if_included: rowTax.taxPercentage,
-          }
-        : item;
-    });
+  const snapshot = await loadClientQuoteSnapshot(trx, tenant, quote);
+  if (snapshot?.kind === 'snapshot') {
+    return {
+      detail: {
+        ...projectClientQuoteSnapshot(
+          quote, snapshot.content.view, snapshot.content.pdf.viewModel.line_items, snapshot.rejectionReason,
+        ),
+        images: snapshot.content.images,
+      },
+      imageFiles: null,
+    };
   }
-
-  return projectClientDecidedQuote(trx, tenant, quote);
+  return buildPortalQuoteDetail(trx, tenant, quote);
 }
 
 export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: string): Promise<ClientBillingActionResult<ClientQuoteDetail>> => {
   const knex = await getConnection(tenant);
 
   try {
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const quote = await getAuthorizedClientQuote(trx, user, tenant, quoteId);
+    const content = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const quote = await getAuthorizedClientQuote(trx, user, tenant, quoteId, true);
       if (isClientBillingActionError(quote)) {
         return quote;
       }
@@ -662,10 +649,27 @@ export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: str
         }
       }
 
-      const detail = await loadClientQuoteDetail(trx, tenant, quoteId);
-      return detail
-        ?? actionError('Quote not found or access denied', 'client-portal:errors.billing.quoteNotFound');
+      const snapshot = await loadClientQuoteSnapshot(trx, tenant, quote);
+      if (snapshot?.kind === 'snapshot') {
+        return {
+          detail: {
+            ...projectClientQuoteSnapshot(
+              quote, snapshot.content.view, snapshot.content.pdf.viewModel.line_items, snapshot.rejectionReason,
+            ),
+            images: snapshot.content.images,
+          },
+          imageFiles: null as ReadonlyMap<string, string> | null,
+        };
+      }
+      return buildPortalQuoteDetail(trx, tenant, quote);
     });
+    if (isClientBillingActionError(content)) return content;
+    return content.imageFiles
+      ? {
+          ...content.detail,
+          images: await loadPortalQuoteImages(knex, tenant, content.imageFiles),
+        }
+      : content.detail;
   } catch (error) {
     const expected = billingActionErrorFrom(error);
     if (expected) {
@@ -702,8 +706,9 @@ export const acceptClientQuote = withAuth(async (
   user,
   { tenant },
   quoteId: string,
-  selectedOptionalQuoteItemIds: string[],
-  shownTotalAmount: number
+  selectedOptionalQuoteItemIds: string[] = [],
+  shownTotalAmount?: number,
+  contentFingerprint?: string,
 ): Promise<ClientBillingActionResult<ClientQuoteDetail | ClientQuoteTotalChanged>> => {
   const knex = await getConnection(tenant);
 
@@ -713,26 +718,34 @@ export const acceptClientQuote = withAuth(async (
   }
 
   try {
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+    const outcome = await withTransaction(knex, async (trx: Knex.Transaction) => {
       const result = await decideQuote({
         tenantId: tenant,
         quoteId,
         action: 'accept',
         actor: { kind: 'portal_user', userId: user.user_id },
+        context: { contentFingerprint },
         selections: { selectedOptionalQuoteItemIds: selectedOptionalQuoteItemIds },
         expectedTotalAmount: shownTotalAmount,
       }, trx);
       if (result.status === 'total_changed') {
-        const quote = await loadClientQuoteDetail(trx, tenant, quoteId);
-        if (!quote) throw new Error('Quote not found after a refused accept');
-        return { status: 'changed' as const, quote, totals: result.totals };
+        const refreshed = await loadClientQuoteDetail(trx, tenant, quoteId);
+        if (!refreshed) throw new Error('Quote not found after a refused accept');
+        return { kind: 'total_changed' as const, refreshed, totals: result.totals };
       }
       if (result.status !== 'decided') {
-        return quoteDecisionErrorFor(result);
+        return { kind: 'error' as const, error: quoteDecisionErrorFor(result) };
       }
 
-      return projectClientDecidedQuote(trx, tenant, result.quote);
+      return { kind: 'decided' as const, detail: await projectClientDecidedQuote(trx, tenant, result.quote) };
     });
+
+    if (outcome.kind === 'error') return outcome.error;
+    if (outcome.kind === 'decided') return outcome.detail;
+    const quote = outcome.refreshed.imageFiles
+      ? { ...outcome.refreshed.detail, images: await loadPortalQuoteImages(knex, tenant, outcome.refreshed.imageFiles) }
+      : outcome.refreshed.detail;
+    return { status: 'changed' as const, quote, totals: outcome.totals };
   } catch (error) {
     const expected = billingActionErrorFrom(error);
     if (expected) {
@@ -747,7 +760,8 @@ export const rejectClientQuote = withAuth(async (
   user,
   { tenant },
   quoteId: string,
-  rejectionReason: string
+  rejectionReason: string,
+  contentFingerprint?: string,
 ): Promise<ClientBillingActionResult<ClientQuoteDetail>> => {
   const knex = await getConnection(tenant);
   const trimmedReason = rejectionReason.trim();
@@ -763,6 +777,7 @@ export const rejectClientQuote = withAuth(async (
         quoteId,
         action: 'reject',
         actor: { kind: 'portal_user', userId: user.user_id },
+        context: { contentFingerprint },
         comment: trimmedReason,
       }, trx);
       // Only an accept compares totals.
@@ -1331,33 +1346,35 @@ export const getClientJobStatus = withAuth(async (user, { tenant }, jobId: strin
   }
 });
 
-const currentUsageServiceFields = [
-  'tenant', 'service_id', 'service_name', 'description',
-  'default_rate', 'unit_of_measure', 'category_id', 'billing_method',
-  'custom_service_type_id', 'tax_rate_id', 'item_kind', 'is_active',
-  'sku', 'vendor', 'manufacturer', 'product_category',
-  'is_license', 'license_term', 'license_billing_cadence', 'barcode',
-  'unit_code', 'available_from_price_book_id', 'available_from', 'available_requested_active',
-  'created_at',
-] as const;
+const PORTAL_BUCKET_USAGE_FIELDS = [
+  'period_start', 'period_end', 'minutes_used', 'overage_minutes', 'rolled_over_minutes', 'service_catalog_id',
+] as const satisfies ReadonlyArray<keyof IBucketUsage>;
+const PORTAL_USAGE_SERVICE_FIELDS = [
+  'service_id', 'service_name', 'description', 'billing_method', 'default_rate', 'unit_of_measure',
+] as const satisfies ReadonlyArray<keyof IService>;
 
-export type CurrentUsageService = Pick<IService, Extract<(typeof currentUsageServiceFields)[number], keyof IService>>;
+export type CurrentUsageService = Pick<IService, (typeof PORTAL_USAGE_SERVICE_FIELDS)[number]>;
 
-export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<ClientBillingActionResult<{
-  bucketUsage: IBucketUsage | null;
+export interface ClientCurrentUsage {
+  bucketUsage: Pick<IBucketUsage, (typeof PORTAL_BUCKET_USAGE_FIELDS)[number]> | null;
   services: CurrentUsageService[];
-}>> => {
+}
+
+export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<ClientBillingActionResult<ClientCurrentUsage>> => {
   const knex = await getConnection(tenant);
 
   try {
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const clientId = await getClientIdFromUser(trx, user, tenant);
-      if (!clientId) {
+      const access = await resolvePortalBillingAccess(trx, user, tenant);
+      if ('reason' in access && access.reason === 'no_client') {
         return permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
       }
+      if ('reason' in access) {
+        return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
+      }
 
-      if (!(await hasBillingPermission(trx, user, tenant)) ||
-          (await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
+      const { clientId } = access;
+      if ((await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
         return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
       }
 
@@ -1365,8 +1382,8 @@ export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<Client
       const scopedDb = tenantDb(trx, tenant);
 
       // Get current bucket usage if any
-      const bucketUsage = await scopedDb.table('bucket_usage')
-        .select('*')
+      const bucketUsage = await scopedDb.table<IBucketUsage>('bucket_usage')
+        .select(...PORTAL_BUCKET_USAGE_FIELDS)
         .where({
           client_id: clientId,
         })
@@ -1376,21 +1393,24 @@ export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<Client
         .first();
 
       // Get all services associated with the client's plan
-      const servicesQuery = scopedDb.table('service_catalog')
-        .select(currentUsageServiceFields.map((field) => `service_catalog.${field}`))
-        .where({
-          'cc.client_id': clientId,
-          'cc.is_active': true,
-          'cl.is_active': true,
-        });
+      const servicesQuery = scopedDb.table<IService>('service_catalog')
+        .select(...PORTAL_USAGE_SERVICE_FIELDS.map((field) => `service_catalog.${field}`))
+        .where('cc.client_id', clientId)
+        .andWhere('cc.is_active', true)
+        .andWhere('cl.is_active', true);
       scopedDb.tenantJoin(servicesQuery, 'contract_line_services', 'service_catalog.service_id', 'contract_line_services.service_id');
       scopedDb.tenantJoin(servicesQuery, 'contract_lines as cl', 'contract_line_services.contract_line_id', 'cl.contract_line_id');
       scopedDb.tenantJoin(servicesQuery, 'client_contracts as cc', 'cl.contract_id', 'cc.contract_id');
       const services = await servicesQuery;
 
       return {
-        bucketUsage: (bucketUsage ?? null) as IBucketUsage | null,
-        services: services as unknown as CurrentUsageService[]
+        bucketUsage: bucketUsage ? {
+          ...bucketUsage,
+          minutes_used: Number(bucketUsage.minutes_used),
+          overage_minutes: Number(bucketUsage.overage_minutes),
+          rolled_over_minutes: Number(bucketUsage.rolled_over_minutes),
+        } : null,
+        services
       };
     });
 
@@ -1431,6 +1451,7 @@ export const downloadClientQuotePdf = withAuth(async (
       .where({
         'da.entity_id': quoteId,
         'da.entity_type': 'quote',
+        'd.is_client_visible': true,
       })
       .whereNotNull('d.file_id')
       .orderBy('da.created_at', 'desc')
@@ -1477,19 +1498,7 @@ export const downloadClientQuotePdf = withAuth(async (
  * quote/invoice detail pages. Returns only the locations referenced by the
  * given quote, scoped to the authenticated client user's own client_id.
  */
-export interface ClientPortalLocationSummary {
-  location_id: string;
-  location_name?: string | null;
-  address_line1?: string | null;
-  address_line2?: string | null;
-  address_line3?: string | null;
-  city?: string | null;
-  state_province?: string | null;
-  postal_code?: string | null;
-  country_code?: string | null;
-  country_name?: string | null;
-  region_code?: string | null;
-}
+export type ClientPortalLocationSummary = ClientQuoteLocation;
 
 export const getLocationsForClientQuote = withAuth(async (
   user,
@@ -1508,25 +1517,7 @@ export const getLocationsForClientQuote = withAuth(async (
     if (snapshot?.kind === 'snapshot') {
       return projectClientQuoteSnapshotLocations(snapshot.content.view.locations);
     }
-    if (!quote.client_id) return [];
-
-    return tenantDb(trx, tenant).table('client_locations')
-      .select<ClientPortalLocationSummary[]>(
-        'location_id',
-        'location_name',
-        'address_line1',
-        'address_line2',
-        'address_line3',
-        'city',
-        'state_province',
-        'postal_code',
-        'country_code',
-        'country_name',
-        'region_code',
-      )
-      .where({ client_id: quote.client_id, is_active: true })
-      .orderBy('is_default', 'desc')
-      .orderBy('location_name', 'asc');
+    return loadPortalQuoteLocations(trx, tenant, quote);
   });
 });
 

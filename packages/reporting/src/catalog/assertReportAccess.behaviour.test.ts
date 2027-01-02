@@ -244,9 +244,7 @@ describe('a billing-restricted viewer: the hub list and the server refusal', () 
     const error = await refusalOf(assertReportAccess(user(), TENANT, reportId, knex));
 
     expect(reportRefusalFor(entry, subject) === 'client_scope').toBe(error instanceof ClientScopeRefusedError);
-    expect(error instanceof ClientScopeRefusedError).toBe(
-      reportId === 'profitability' || reportId === 'deferred-revenue',
-    );
+    expect(error instanceof ClientScopeRefusedError).toBe(reportId === 'profitability');
   });
 });
 

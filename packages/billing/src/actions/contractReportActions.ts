@@ -1,6 +1,8 @@
 'use server'
 
-import { createTenantKnex } from '@alga-psa/db';
+import { findReport } from '@alga-psa/reporting/catalog/reportCatalog';
+
+import { createTenantKnex, type TenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { RenewalWorkItemStatus } from '@alga-psa/types';
@@ -277,7 +279,7 @@ export const getContractRevenueReport = withAuth(async (user, { tenant }): Promi
     const { knex } = await createTenantKnex();
     const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
+    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports', dataResources: findReport('contract-reports')?.dataResources ?? {} });
 
     const today = new Date();
     const yearStartDateOnly = new Date(Date.UTC(today.getUTCFullYear(), 0, 1, 0, 0, 0, 0)).toISOString().slice(0, 10);
@@ -391,7 +393,7 @@ export const getContractExpirationReport = withAuth(async (user, { tenant }): Pr
     const { knex } = await createTenantKnex();
     const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
+    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports', dataResources: findReport('contract-reports')?.dataResources ?? {} });
 
     const today = new Date();
 
@@ -518,7 +520,7 @@ export const getBucketUsageReport = withAuth(async (user, { tenant }): Promise<B
     const { knex } = await createTenantKnex();
     const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
+    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports', dataResources: findReport('contract-reports')?.dataResources ?? {} });
 
     // Weighted-burn pools: one row per (client contract assignment × bucket
     // pool). Used/remaining/overage come from the canonical period-scoped
@@ -682,7 +684,7 @@ export const getHourBlockUsageReport = withAuth(async (user, { tenant }): Promis
     const { knex } = await createTenantKnex();
     const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
+    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports', dataResources: findReport('contract-reports')?.dataResources ?? {} });
 
     const blockQuery = db.table('hour_blocks as hb')
       .select(
@@ -758,7 +760,7 @@ export const getContractReportSummary = withAuth(async (user, { tenant }): Promi
     const { knex } = await createTenantKnex();
     const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
+    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports', dataResources: findReport('contract-reports')?.dataResources ?? {} });
 
     const revenueData = await getContractRevenueReport();
     // Either refusal shape has to be passed through, or a refusal would be read as an empty report.
@@ -792,11 +794,11 @@ export const getContractReportSummary = withAuth(async (user, { tenant }): Promi
         .select('cc.client_contract_id', 'c.currency_code');
       db.tenantJoin(currencyQuery, 'contracts as c', 'cc.contract_id', 'c.contract_id');
       const currencyRows = (await currencyQuery) as Array<{ client_contract_id: string; currency_code: string }>;
-      const currencyByAssignment = new Map(currencyRows.map((row) => [row.client_contract_id, row.currency_code]));
+      // The scoped assignment query must admit the assignment before its charges enter the summary.
       ytdRevenueByCurrency = aggregateCentsByCurrency(
-        Array.from(ytdByAssignment.entries()).map(([clientContractId, amountCents]) => ({
-          currencyCode: currencyByAssignment.get(clientContractId) ?? 'USD',
-          amountCents,
+        currencyRows.map((row) => ({
+          currencyCode: row.currency_code ?? 'USD',
+          amountCents: ytdByAssignment.get(row.client_contract_id) ?? 0,
         })),
       );
     }

@@ -2,6 +2,7 @@
 
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import type { ClientScopeRefusal } from '../clientScope/refusal';
+import type { ReportDataResources } from '../clientScope/reportClientScope';
 
 export type ReportCategory = 'billing' | 'operations' | 'financial' | 'analytics' | 'compliance';
 export type MetricType = 'count' | 'sum' | 'average' | 'min' | 'max' | 'ratio' | 'trend';
@@ -16,6 +17,7 @@ export interface ReportDefinition {
   category: ReportCategory;       // Category for organization
   version: string;                // Version for compatibility
   
+  dataResources: ReportDataResources;
   metrics: MetricDefinition[];    // List of metrics to calculate
   parameters?: ParameterDefinition[]; // Optional input parameters
   

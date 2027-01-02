@@ -307,6 +307,85 @@ describe('Appointment Request Integration Tests', () => {
   });
 
   describe('Create Appointment Request (Client Portal)', () => {
+    it('T010 applies contact and board scope to appointment candidates and supplied ticket IDs', async () => {
+      const { clientId, contactId, serviceId, clientUserId } = await setupTestData(db, tenantId);
+      Object.assign(createdIds, { clientId, contactId, serviceId, clientUserId });
+      const user = createMockUser('client', { user_id: clientUserId, tenant: tenantId, contact_id: contactId });
+      setMockUser(user, []);
+      setupCommonMocks({ tenantId, userId: clientUserId, user, permissionCheck: () => true });
+
+      const table = (name: string) => tenantTableFor(db, tenantId, name);
+      const group = uuidv4();
+      const otherContact = uuidv4();
+      const visibleBoard = uuidv4();
+      const hiddenBoard = uuidv4();
+      const visibleTicket = uuidv4();
+      const siblingTicket = uuidv4();
+      const hiddenTicket = uuidv4();
+      const ticketIds = [visibleTicket, siblingTicket, hiddenTicket];
+      const boards = [visibleBoard, hiddenBoard];
+      await table('contacts').insert({
+        tenant: tenantId, contact_name_id: otherContact, client_id: clientId, full_name: 'Other requester',
+      });
+      await table('boards').insert(boards.map((board_id, i) => ({
+        tenant: tenantId, board_id, board_name: `Appointment scope ${i}`, is_inactive: false,
+      })));
+      await table('client_portal_visibility_groups').insert({ tenant: tenantId, group_id: group, client_id: clientId, name: 'Appointment scope', ticket_scope: 'contact' });
+      await table('client_portal_visibility_group_boards').insert({ tenant: tenantId, group_id: group, board_id: visibleBoard });
+      await table('client_portal_visibility_group_contacts').insert({ tenant: tenantId, group_id: group, contact_name_id: contactId });
+      await table('contacts').where({ contact_name_id: contactId }).update({ portal_visibility_group_id: group, is_client_admin: false });
+      await table('tickets').insert(ticketIds.map((ticket_id, i) => ({
+        tenant: tenantId, ticket_id, ticket_number: `APT-${ticket_id.slice(0, 8)}`, title: `Appointment ticket ${i}`,
+        client_id: clientId, entered_by: STAFF_USER_ID, entered_at: db.fn.now(),
+        board_id: i === 2 ? hiddenBoard : visibleBoard, contact_name_id: i === 1 ? otherContact : contactId,
+      })));
+
+      try {
+        const { getAvailableServicesAndTickets, getAppointmentRequestsByTicketId, updateAppointmentRequest } =
+          await import('@alga-psa/client-portal/actions');
+        const input = {
+          service_id: serviceId!,
+          requested_date: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
+          requested_time: '14:00', requested_duration: 60,
+        };
+        const result = await getAvailableServicesAndTickets();
+        expect(result).toMatchObject({ success: true, data: { tickets: [{ ticket_id: visibleTicket }] } });
+
+        const created = await createAppointmentRequest({ ...input, ticket_id: visibleTicket });
+        expect(created).toMatchObject({ success: true });
+        createdIds.appointmentRequestId = created.data?.appointment_request_id;
+        createdIds.scheduleEntryId = created.data?.schedule_entry_id;
+        expect(await getAppointmentRequestsByTicketId(visibleTicket)).toMatchObject({ success: true });
+
+        for (const ticket_id of [siblingTicket, hiddenTicket, uuidv4()]) {
+          const denial = { success: false, error: 'Ticket not found or does not belong to your organization' };
+          expect(await createAppointmentRequest({ ...input, ticket_id })).toMatchObject(denial);
+          expect(await updateAppointmentRequest({
+            ...input, appointment_request_id: createdIds.appointmentRequestId!, ticket_id,
+          })).toMatchObject(denial);
+          expect(await getAppointmentRequestsByTicketId(ticket_id)).toMatchObject(denial);
+        }
+        expect(await table('appointment_requests').where({ appointment_request_id: createdIds.appointmentRequestId }).first())
+          .toMatchObject({ ticket_id: visibleTicket });
+
+        await table('client_portal_visibility_group_contacts').where({ group_id: group }).del();
+        await table('contacts').where({ contact_name_id: contactId }).update({ portal_visibility_group_id: null });
+        const unrestricted = await getAvailableServicesAndTickets();
+        expect(unrestricted.data?.tickets.map((ticket) => ticket.ticket_id).sort()).toEqual(ticketIds.sort());
+      } finally {
+        if (createdIds.appointmentRequestId) {
+          await table('appointment_requests').where({ appointment_request_id: createdIds.appointmentRequestId }).update({ ticket_id: null });
+        }
+        await table('tickets').whereIn('ticket_id', ticketIds).del();
+        await table('client_portal_visibility_group_contacts').where({ group_id: group }).del();
+        await table('contacts').where({ contact_name_id: contactId }).update({ portal_visibility_group_id: null });
+        await table('client_portal_visibility_group_boards').where({ group_id: group }).del();
+        await table('client_portal_visibility_groups').where({ group_id: group }).del();
+        await table('boards').whereIn('board_id', boards).del();
+        await table('contacts').where({ contact_name_id: otherContact }).del();
+      }
+    });
+
     it('should successfully create appointment request with all required fields', async () => {
       // Setup test data
       const { clientId, contactId, serviceId, clientUserId } = await setupTestData(db, tenantId);

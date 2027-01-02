@@ -1423,6 +1423,7 @@
       "quoteStaleReject": "Die kwotasie is nie meer beskikbaar nie. Verfris die kwotasie voordat u dit verwerp.",
       "invoiceNotFound": "Die faktuur is nie gevind nie of toegang is geweier.",
       "jobNotFound": "Die agtergrondtaak is nie gevind nie.",
+      "quoteChanged": "Hierdie kwotasie het verander. Gaan die bygewerkte kwotasie na voordat jy besluit.",
       "quoteInvalidState": "Die kwotasie se huidige toestand laat nie hierdie aksie toe nie.",
       "rejectionCommentRequired": "’n Opmerking oor die verwerping word vereis.",
       "emailSendFailed": "Ons kon nie begin om e-pos te stuur nie.",

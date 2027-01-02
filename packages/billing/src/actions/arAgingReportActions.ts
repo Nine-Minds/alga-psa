@@ -1,5 +1,7 @@
 'use server';
 
+import { findReport } from '@alga-psa/reporting/catalog/reportCatalog';
+
 import { z } from 'zod';
 import type { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
@@ -84,8 +86,7 @@ async function loadAgeableInvoices(
   timeZone: string,
 ): Promise<ArAgingReportInvoice[]> {
   const scopedDb = await clientScopedTenantDb(knex, tenant, user, {
-    reportId: 'billing.ar_aging',
-    passthrough: [],
+    reportId: 'billing.ar_aging', dataResources: findReport('ar-aging')?.dataResources ?? {}
   });
 
   const query = scopedDb.table('invoices as i');

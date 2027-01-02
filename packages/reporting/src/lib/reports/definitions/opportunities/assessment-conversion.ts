@@ -6,6 +6,10 @@ export const opportunityAssessmentConversionReport: ReportDefinition = {
   description: 'Won rate for closed opportunities with an assessment checkpoint compared with those without one',
   category: 'analytics',
   version: '1.0.0',
+  dataResources: {
+    opportunities: ['opportunities'],
+    opportunity_evidence: ['opportunities'],
+  },
   permissions: {
     roles: ['admin', 'account_manager'],
     resources: ['opportunities.read'],

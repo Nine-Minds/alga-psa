@@ -37,6 +37,8 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   getConnection: (...args: any[]) => getConnectionMock(...args),
+  getClientIdFromPortalUser: async (_db: unknown, user: { user_type: string; contact_id?: string }) =>
+    user.user_type === 'client' && user.contact_id ? clientIdForCurrentUser : null,
   withTransaction: (...args: any[]) => withTransactionMock(...args),
   registerAfterCommit: vi.fn(),
   createTenantKnex: vi.fn(),
@@ -54,8 +56,14 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 vi.mock('@alga-psa/billing/models/quote', () => ({
+  isExpiredOnAccess: () => false,
   default: {
-    listByClient: (...args: any[]) => listByClientMock(...args),
+    listPublishedByClient: (...args: any[]) => listByClientMock(...args),
+    getPublishedByClient: async (db: unknown, tenant: string, clientId: string, quoteId: string) => {
+      const quote = await getByIdMock(db, tenant, quoteId);
+      return quote?.client_id === clientId && !quote.is_template && !['draft', 'approved', 'pending_approval'].includes(quote.status)
+        ? quote : null;
+    },
     getById: (...args: any[]) => getByIdMock(...args),
     update: (...args: any[]) => updateQuoteMock(...args),
     updateIfStatus: (...args: any[]) => updateIfStatusMock(...args),
@@ -75,6 +83,10 @@ vi.mock('@alga-psa/billing/models/quoteActivity', () => ({
 // The decision service imports the calculation service directly, not via the barrel.
 vi.mock('../../../../billing/src/services/quoteCalculationService', () => ({
   recalculateQuoteFinancials: (...args: any[]) => recalculateQuoteFinancialsMock(...args),
+  resolveQuoteItemTaxesIfIncluded: async () => new Map([
+    ['item-required', { taxAmount: 0, taxPercentage: 0 }],
+    ['item-optional', { taxAmount: 0, taxPercentage: 0 }],
+  ]),
 }));
 
 // PDF composition is exercised against the real template and storage in the DB suites.
@@ -91,6 +103,7 @@ vi.mock('@alga-psa/storage', () => ({ StorageProviderFactory: {}, toJpegCopy: vi
 vi.mock('@alga-psa/billing/services', async () => ({
   // Real decision service + portal access rule; only the collaborators below are doubles.
   ...(await import('../../../../billing/src/services/quoteDecisionService')),
+  ...(await import('../../../../billing/src/services/clientQuoteProjection')),
   loadQuoteDecisionSnapshot: (await import('../../../../billing/src/services/quoteDecisionSnapshots')).loadQuoteDecisionSnapshot,
   loadQuoteLineThumbnails: loadQuoteLineThumbnailsMock,
   recalculateQuoteFinancials: (...args: any[]) => recalculateQuoteFinancialsMock(...args),
@@ -125,6 +138,11 @@ vi.mock('@alga-psa/jobs', () => ({
   JobService: class {},
   JobStatus: {},
 }));
+
+async function reviewFingerprint() {
+  const { buildPortalQuoteDetail } = await import('../../../../billing/src/services/clientQuoteProjection');
+  return (await buildPortalQuoteDetail(buildTrx(), 'tenant-1', clone(quoteStore['quote-1']))).detail.contentFingerprint;
+}
 
 function clone<T>(value: T): T {
   return structuredClone(value);
@@ -225,7 +243,7 @@ function buildTrx() {
         const chain: any = {};
         chain.where = vi.fn(() => chain);
         chain.select = vi.fn(() => chain);
-        chain.first = vi.fn(async () => ({ user_id: currentUser.user_id, contact_id: currentUser.contact_id }));
+        chain.first = vi.fn(async () => ({ user_id: currentUser.user_id, contact_id: currentUser.contact_id, user_type: currentUser.user_type }));
         return chain;
       }
 
@@ -351,11 +369,11 @@ describe('client quote billing actions', () => {
     quoteDecisionInsertLog = [];
     tenantScopeLog = [];
 
-    getConnectionMock.mockResolvedValue({ tenant: 'tenant-1' });
+    getConnectionMock.mockResolvedValue(buildTrx());
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx()));
     listByClientMock.mockImplementation(async (_db: any, _tenant: string, clientId: string) =>
       Object.values(quoteStore)
-        .filter((quote: any) => quote.client_id === clientId)
+        .filter((quote: any) => quote.client_id === clientId && quote.status !== 'draft')
         .map((quote: any) => clone(quote))
     );
     getByIdMock.mockImplementation(async (_db: any, _tenant: string, quoteId: string) => {
@@ -403,12 +421,12 @@ describe('client quote billing actions', () => {
     await getClientQuotes();
 
     expect(listByClientMock).toHaveBeenCalledWith(
-      { tenant: 'tenant-1' },
+      expect.any(Function),
       'tenant-1',
       'client-1'
     );
     expect(listByClientMock).not.toHaveBeenCalledWith(
-      { tenant: 'tenant-1' },
+      expect.any(Function),
       'tenant-1',
       'client-2'
     );
@@ -456,7 +474,7 @@ describe('client quote billing actions', () => {
   it('T098: acceptClientQuote persists exactly the given selection, updates totals and records the activity', async () => {
     const { acceptClientQuote } = await import('./client-billing');
 
-    const acceptedQuote = await acceptClientQuote('quote-1', [], 15000);
+    const acceptedQuote = await acceptClientQuote('quote-1', [], 15000, await reviewFingerprint());
 
     expect(acceptedQuote.status).toBe('accepted');
     expect(quoteStore['quote-1'].accepted_by).toBe('portal-user-1');
@@ -489,7 +507,7 @@ describe('client quote billing actions', () => {
   it('T098a: accepting with the optional item selected keeps it and records it as selected', async () => {
     const { acceptClientQuote } = await import('./client-billing');
 
-    const acceptedQuote = await acceptClientQuote('quote-1', ['item-optional'], 20000);
+    const acceptedQuote = await acceptClientQuote('quote-1', ['item-optional'], 20000, await reviewFingerprint());
 
     expect(acceptedQuote.status).toBe('accepted');
     expect(acceptedQuote.total_amount).toBe(20000);
@@ -533,12 +551,12 @@ describe('client quote billing actions', () => {
     const { acceptClientQuote } = await import('./client-billing');
     const { CLIENT_QUOTE_DETAIL_FIELDS, CLIENT_QUOTE_ITEM_FIELDS } = await import('./clientQuoteProjection');
 
-    const result: any = await acceptClientQuote('quote-1', [], 19000);
+    const result: any = await acceptClientQuote('quote-1', [], 19000, await reviewFingerprint());
 
     expect(Object.keys(result).sort()).toEqual(['quote', 'status', 'totals']);
     expect(result.status).toBe('changed');
     expect(result.totals).toEqual({ subtotal: 15000, discount_total: 0, tax: 0, total_amount: 15000 });
-    const allowed: string[] = [...CLIENT_QUOTE_DETAIL_FIELDS, 'quote_items'];
+    const allowed: string[] = [...CLIENT_QUOTE_DETAIL_FIELDS, 'quote_items', 'contentFingerprint', 'locations', 'images'];
     expect(Object.keys(result.quote).filter((key) => !allowed.includes(key))).toEqual([]);
     for (const item of result.quote.quote_items) {
       expect(Object.keys(item).filter((key) => !(CLIENT_QUOTE_ITEM_FIELDS as readonly string[]).includes(key))).toEqual([]);
@@ -558,7 +576,7 @@ describe('client quote billing actions', () => {
       messageKey: 'client-portal:errors.billing.rejectionCommentRequired',
     });
 
-    const rejectedQuote = await rejectClientQuote('quote-1', '  Budget is not approved yet.  ');
+    const rejectedQuote = await rejectClientQuote('quote-1', '  Budget is not approved yet.  ', await reviewFingerprint());
 
     expect(rejectedQuote.status).toBe('rejected');
     expect(rejectedQuote.rejection_reason).toBe('Budget is not approved yet.');
@@ -577,7 +595,7 @@ describe('client quote billing actions', () => {
   it('golden: portal accept writes the exact pre-refactor activity, calls the hook once, and audits method=portal', async () => {
     const { acceptClientQuote } = await import('./client-billing');
 
-    const acceptedQuote = await acceptClientQuote('quote-1', ['item-optional'], 20000);
+    const acceptedQuote = await acceptClientQuote('quote-1', ['item-optional'], 20000, await reviewFingerprint());
 
     expect(quoteActivityLog).toEqual([
       {
@@ -611,7 +629,7 @@ describe('client quote billing actions', () => {
   it('golden: portal reject writes the exact pre-refactor activity and never fires the accepted hook', async () => {
     const { rejectClientQuote } = await import('./client-billing');
 
-    await rejectClientQuote('quote-1', '  Budget is not approved yet.  ');
+    await rejectClientQuote('quote-1', '  Budget is not approved yet.  ', await reviewFingerprint());
 
     expect(quoteActivityLog).toEqual([
       {
@@ -752,6 +770,7 @@ describe('client quote billing actions', () => {
     const generateAndStore = vi.fn(async () => ({ file_id: 'new-pdf-file' }));
     vi.doMock('@alga-psa/billing/services', async () => ({
       ...(await import('../../../../billing/src/services/quoteDecisionService')),
+      ...(await import('../../../../billing/src/services/clientQuoteProjection')),
       loadQuoteDecisionSnapshot: (await import('../../../../billing/src/services/quoteDecisionSnapshots')).loadQuoteDecisionSnapshot,
       loadQuoteLineThumbnails: loadQuoteLineThumbnailsMock,
       recalculateQuoteFinancials: (...args: any[]) => recalculateQuoteFinancialsMock(...args),
@@ -795,6 +814,7 @@ describe('client quote billing actions', () => {
     // to avoid breaking other tests that depend on the same mock
     vi.doMock('@alga-psa/billing/services', async () => ({
       ...(await import('../../../../billing/src/services/quoteDecisionService')),
+      ...(await import('../../../../billing/src/services/clientQuoteProjection')),
       loadQuoteDecisionSnapshot: (await import('../../../../billing/src/services/quoteDecisionSnapshots')).loadQuoteDecisionSnapshot,
       loadQuoteLineThumbnails: loadQuoteLineThumbnailsMock,
       recalculateQuoteFinancials: (...args: any[]) => recalculateQuoteFinancialsMock(...args),
@@ -877,7 +897,9 @@ describe('client quote billing actions', () => {
           quote_item_id: 'item-0', location_id: 'location-0', description: 'Signed line',
           quantity: 1, unit_price: 1000, total_price: 1000, is_recurring: true,
         }],
+        locations: [{ location_id: 'location-0', address_line1: 'Signed address' }],
         snapshotLocations: [{ location_id: 'location-0', address_line1: 'Signed address' }],
+        images: snapshot.images,
       });
       expect(await getClientQuoteImages('quote-1')).toEqual(snapshot.images);
     });
@@ -945,15 +967,15 @@ describe('client quote billing actions', () => {
 
     it.each([
       ['getClientQuoteById', (actions: any) => actions.getClientQuoteById('quote-1')],
-      ['acceptClientQuote', (actions: any) => actions.acceptClientQuote('quote-1', ['item-optional'], 20000)],
-      ['rejectClientQuote', (actions: any) => actions.rejectClientQuote('quote-1', 'Not now')],
+      ['acceptClientQuote', async (actions: any) => actions.acceptClientQuote('quote-1', ['item-optional'], 20000, await reviewFingerprint())],
+      ['rejectClientQuote', async (actions: any) => actions.rejectClientQuote('quote-1', 'Not now', await reviewFingerprint())],
     ])('%s returns only the allow-listed quote and line fields', async (_name, run) => {
       const payload = await run(await import('./client-billing'));
 
       expectNothingInternal(payload);
       expect(payload).toMatchObject({ quote_id: 'quote-1', quote_number: 'Q-0001', client_notes: 'For the client' });
       const { CLIENT_QUOTE_DETAIL_FIELDS, CLIENT_QUOTE_ITEM_FIELDS } = await import('./clientQuoteProjection');
-      const allowed: string[] = [...CLIENT_QUOTE_DETAIL_FIELDS, 'quote_items', 'snapshotLocations'];
+      const allowed: string[] = [...CLIENT_QUOTE_DETAIL_FIELDS, 'quote_items', 'contentFingerprint', 'locations', 'snapshotLocations', 'images'];
       expect(Object.keys(payload).filter((key) => !allowed.includes(key))).toEqual([]);
       for (const item of payload.quote_items) {
         expect(Object.keys(item).filter((key) => !(CLIENT_QUOTE_ITEM_FIELDS as readonly string[]).includes(key))).toEqual([]);
@@ -976,7 +998,9 @@ describe('client quote billing actions', () => {
       });
     });
 
-    it('getLocationsForClientQuote selects named address columns only', async () => {
+    it('getLocationsForClientQuote selects named address columns for referenced locations only', async () => {
+      quoteStore['quote-1'].quote_items[0].location_id = 'quote-location';
+      const whereIn = vi.fn().mockReturnThis();
       const selected: string[] = [];
       const trx = buildTrx();
       const withLocations = (table: string) => {
@@ -987,7 +1011,7 @@ describe('client quote billing actions', () => {
           return chain;
         };
         chain.where = () => chain;
-        chain.orderBy = () => chain;
+        chain.whereIn = whereIn;
         chain.then = (resolve: (rows: unknown[]) => unknown) => resolve([]);
         return chain;
       };
@@ -997,6 +1021,7 @@ describe('client quote billing actions', () => {
 
       await getLocationsForClientQuote('quote-1');
 
+      expect(whereIn).toHaveBeenCalledWith('location_id', ['quote-location']);
       expect(selected.sort()).toEqual([
         'address_line1', 'address_line2', 'address_line3', 'city', 'country_code', 'country_name',
         'location_id', 'location_name', 'postal_code', 'region_code', 'state_province',

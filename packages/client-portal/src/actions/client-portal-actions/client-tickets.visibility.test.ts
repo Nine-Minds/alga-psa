@@ -31,7 +31,8 @@ const getConnectionMock = vi.fn();
 const withTransactionMock = vi.fn();
 const createTenantKnexMock = vi.fn();
 const getVisibilityContextMock = vi.fn();
-const applyTicketVisibilityFilterMock = vi.fn((query) => query);
+type ApplyTicketVisibilityFilter = typeof import('@alga-psa/authorization/portal/visibility').applyTicketVisibilityFilter;
+const applyTicketVisibilityFilterMock = vi.fn<ApplyTicketVisibilityFilter>((query) => query);
 const createTicketWithRetryMock = vi.fn();
 const getDefaultStatusIdMock = vi.fn();
 const publishEventMock = vi.fn();
@@ -63,7 +64,7 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 vi.mock('@alga-psa/tickets/lib', () => ({
-  applyTicketVisibilityFilter: (...args: any[]) => applyTicketVisibilityFilterMock(...args),
+  applyTicketVisibilityFilter: (...args: Parameters<ApplyTicketVisibilityFilter>) => applyTicketVisibilityFilterMock(...args),
   getClientContactVisibilityContext: (...args: any[]) => getVisibilityContextMock(...args),
   getTicketOrigin: (ticket: any) => ticket?.ticket_origin ?? 'internal',
   // Mirrors @alga-psa/tickets/lib/ticketStatusFilter parseTicketStatusFilterValue.
@@ -94,6 +95,12 @@ vi.mock('@alga-psa/tickets/lib/clientPortalVisibility.server', () => ({
   getClientContactVisibilityContext: (...args: any[]) => getVisibilityContextMock(...args),
   applyTicketVisibilityFilter: (...args: any[]) => applyTicketVisibilityFilterMock(...args),
 }));
+vi.mock('@alga-psa/authorization/portal/visibility', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/portal/visibility')>()),
+  applyTicketVisibilityFilter: (...args: Parameters<ApplyTicketVisibilityFilter>) =>
+    applyTicketVisibilityFilterMock(...args),
+}));
+
 
 vi.mock('@shared/models/ticketModel', () => ({
   TicketModel: {
@@ -1367,7 +1374,7 @@ describe('contact-scoped portal enforcement', () => {
   });
 
   it.each(['client', 'contact'] as const)('list enforces %s scope, including NULL contacts', async (scope) => {
-    const { applyTicketVisibilityFilter } = await import('../../../../tickets/src/lib/clientPortalVisibility');
+    const { applyTicketVisibilityFilter } = await vi.importActual<typeof import('@alga-psa/authorization/portal/visibility')>('@alga-psa/authorization/portal/visibility');
     applyTicketVisibilityFilterMock.mockImplementation(applyTicketVisibilityFilter as any);
     const rows = [
       { ticket_id: 'own', client_id: 'client-1', contact_name_id: 'contact-1', board_id: 'board-1' },
@@ -1387,7 +1394,7 @@ describe('contact-scoped portal enforcement', () => {
   });
 
   it.each(['detail', 'documents', 'comment', 'edit-comment', 'delete-comment', 'status'])('denies sibling direct-ID %s access before reading content or writing', async (path) => {
-    const { applyTicketVisibilityFilter } = await import('../../../../tickets/src/lib/clientPortalVisibility');
+    const { applyTicketVisibilityFilter } = await vi.importActual<typeof import('@alga-psa/authorization/portal/visibility')>('@alga-psa/authorization/portal/visibility');
     applyTicketVisibilityFilterMock.mockImplementation(applyTicketVisibilityFilter as any);
     getVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: 'contact', isClientAdmin: false, contactId: 'contact-1', clientId: 'client-1', visibilityGroupIds: ['g'], visibleBoardIds: ['board-1'] });
     const touched: string[] = [];

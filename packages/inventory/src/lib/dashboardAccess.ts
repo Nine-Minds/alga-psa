@@ -51,8 +51,29 @@ export async function resolveDashboardAccess(
       allSchedules: await may('user_schedule', 'update'),
     },
     // Both throw when a scope cannot be resolved, so the dashboard fails closed.
-    scope: await resolveReportClientScope(trx, { tenant, user, requestCache }),
-    billingScope: await resolveReportClientScope(trx, { tenant, user, requestCache, resources: ['client', 'billing'] }),
+    scope: await resolveReportClientScope(trx, {
+      tenant,
+      user,
+      requestCache,
+      dataResources: {
+        sales_orders: ['client'],
+        purchase_orders: ['client'],
+        ticket_materials: ['client'],
+        clients: ['client'],
+        rma_cases: ['client'],
+        stock_units: ['client'],
+      },
+    }),
+    billingScope: await resolveReportClientScope(trx, {
+      tenant,
+      user,
+      requestCache,
+      resources: ['client', 'billing'],
+      dataResources: {
+        quotes: ['client', 'billing'],
+        invoices: ['client', 'billing'],
+      },
+    }),
   };
 }
 

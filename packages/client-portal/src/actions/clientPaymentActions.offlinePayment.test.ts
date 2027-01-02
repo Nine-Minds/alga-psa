@@ -33,6 +33,7 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: mocks.createTenantKnex,
   withTransaction: async (_knex: unknown, callback: (trx: unknown) => unknown) => callback({}),
+  getPermittedBillingProfileIdsForPortalUser: vi.fn(async () => null),
   tenantDb: () => ({
     tenantJoin: () => undefined,
     table: (tableName: string) => {

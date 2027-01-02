@@ -1,36 +1,54 @@
 import type { Knex } from 'knex';
 import { tenantDb, type TenantDb } from '@alga-psa/db';
+import type { AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
-import type { ReportScopeResource } from '../../../catalog/reportCatalog';
-import { resolveReportClientScope } from './reportClientScope';
+import { resolveReportClientScope, type ReportDataResources } from './reportClientScope';
 import { ClientScopeRefusedError } from './refusal';
 
 export type ClientScopedTenantDb = TenantDb & { readonly clientScopeNarrowed: boolean };
 
-/**
- * A tenant-scoped db handle for a hand-written report: every query it starts is narrowed to the subject's clients.
- *
- * `table()` and `subquery()` narrow the ROOT table of each query through its ownership declaration (a client-owned
- * root gets the client predicate; a root listed in `passthrough` is report configuration and is left alone; any other
- * root throws `ClientScopeRefusedError`, which the report action turns into a catalogued refusal). Joins decorate rows
- * the root already admitted. The escape hatches that start a query without a root check (`unscoped`, `scoped`,
- * `parentScopedTable`) refuse for a narrowed subject.
- *
- * `clientScopeNarrowed` lets a report add related ownership checks when its root alone cannot establish ownership.
- * A subject nothing narrows gets the plain tenant queries after one cached probe.
- */
+/** Scope each table and subquery root of a hand-written report, even for an unrestricted viewer. */
 export async function clientScopedTenantDb(
   conn: Knex | Knex.Transaction,
   tenant: string,
   user: SubjectUserInput,
-  options: { reportId: string; passthrough?: readonly string[]; resources?: readonly ReportScopeResource[] }
+  options: {
+    reportId: string;
+    dataResources: ReportDataResources;
+    requestCache?: AuthorizationRequestCache;
+  }
 ): Promise<ClientScopedTenantDb> {
-  const scope = await resolveReportClientScope(conn, { tenant, user, resources: options.resources });
+  if (!options.dataResources) {
+    throw new ClientScopeRefusedError({
+      code: 'undeclared_table',
+      reportId: options.reportId,
+      reason: 'The report must declare its query roots',
+    });
+  }
+  let scope;
+  try {
+    scope = await resolveReportClientScope(conn, { tenant, user, dataResources: options.dataResources, requestCache: options.requestCache });
+  } catch (error) {
+    if (error instanceof ClientScopeRefusedError) {
+      throw new ClientScopeRefusedError({ ...error.refusal, reportId: options.reportId });
+    }
+    throw error;
+  }
   const db = Object.assign(tenantDb(conn, tenant), { clientScopeNarrowed: scope.narrowed });
-  if (!scope.narrowed) return db;
+  if (typeof scope.narrowTable !== 'function') {
+    if (!scope.narrowed) return db;
+    throw new ClientScopeRefusedError({
+      code: 'undeclared_table',
+      reportId: options.reportId,
+      reason: 'The resolved client scope cannot narrow query roots',
+    });
+  }
+  const passthrough = Object.entries(options.dataResources)
+    .filter(([, mapped]) => mapped.length === 0)
+    .map(([table]) => table);
 
   const narrowRoot = <B extends Knex.QueryBuilder>(builder: B, tableExpression: string): B => {
-    const result = scope.narrowTable(builder, tableExpression, options.passthrough);
+    const result = scope.narrowTable(builder, tableExpression, passthrough);
     if (result.ok === false) throw new ClientScopeRefusedError({ ...result.refusal, reportId: options.reportId });
     return builder;
   };

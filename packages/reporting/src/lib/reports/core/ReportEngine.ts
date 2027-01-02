@@ -1,7 +1,6 @@
 // Core ReportEngine for executing report definitions
 
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { withTransaction } from '@alga-psa/db';
+import { createTenantKnex, getTenantTableScope, parseTableExpression, tenantDb, withTransaction } from '@alga-psa/db';
 import { LOCALE_CONFIG } from '@alga-psa/core/i18n/config';
 import {
   ReportDefinition, 
@@ -14,7 +13,7 @@ import {
   ReportExecutionOptions,
   ReportClientScopeRefusedError
 } from './types';
-import { planQueryNarrowing, resolveReportClientScope, type QueryNarrowingPlan, type ReportClientScope } from '../clientScope';
+import { planQueryNarrowing, resolveReportClientScope, ClientScopeRefusedError, type QueryNarrowingPlan, type ReportClientScope } from '../clientScope';
 import { QueryBuilder } from '../builders/QueryBuilder';
 import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
 
@@ -147,17 +146,59 @@ export class ReportEngine {
     options: ReportExecutionOptions
   ): Promise<{ scope: ReportClientScope; plans: Map<string, QueryNarrowingPlan> } | null> {
     if (!options.scopeSubject) return null;
-    const scope = await resolveReportClientScope(trx, { tenant, user: options.scopeSubject });
-    if (!scope.narrowed) return null;
-
     const plans = new Map<string, QueryNarrowingPlan>();
+    let scope: ReportClientScope;
+    try {
+      scope = await resolveReportClientScope(trx, { tenant, user: options.scopeSubject, dataResources: definition.dataResources });
+    } catch (error) {
+      if (error instanceof ClientScopeRefusedError) {
+        throw new ReportClientScopeRefusedError({ ...error.refusal, reportId: definition.id });
+      }
+      throw error;
+    }
+
     for (const metric of definition.metrics) {
-      const plan = planQueryNarrowing(metric.query);
+      const query = metric.query;
+      const tableNames = query.table === 'raw_sql'
+        ? [...(query.fields?.join(' ').matchAll(/\{\{tenant_table:(\w+)/g) ?? [])].map((match) => match[1])
+        : [query.table, ...(query.joins ?? []).map((join) => join.table)].map((table) => parseTableExpression(table).tableName);
+      const missing = tableNames.find((table) =>
+        !Object.hasOwn(definition.dataResources ?? {}, table) || !getTenantTableScope(table),
+      );
+      if (!definition.dataResources || missing) {
+        throw new ReportClientScopeRefusedError({
+          code: 'undeclared_table',
+          table: missing ?? query.table,
+          reportId: definition.id,
+          metricId: metric.id,
+          reason: 'The report must declare the resources read by every metric',
+        });
+      }
+      if (!scope.narrowed) continue;
+      const plan = planQueryNarrowing(query);
       if (plan.ok === false) {
         throw new ReportClientScopeRefusedError({ ...plan.refusal, reportId: definition.id, metricId: metric.id });
       }
-      plans.set(metric.id, plan.value);
+      const ownedJoins = (query.joins ?? [])
+        .filter((join) => join.type === 'left')
+        .map((join) => parseTableExpression(join.table))
+        .filter(({ tableName }) => definition.dataResources[tableName].length > 0);
+      plans.set(metric.id, {
+        anchors: [...plan.value.anchors, ...ownedJoins.map(({ tableName, rootAlias }) => ({
+          table: tableName, alias: rootAlias, nullable: true,
+        }))],
+      });
+      // Compile every predicate up front so a refused metric prevents all data queries.
+      try {
+        scope.narrowAnchors(trx.queryBuilder(), plans.get(metric.id)!.anchors);
+      } catch (error) {
+        if (error instanceof ClientScopeRefusedError) {
+          throw new ReportClientScopeRefusedError({ ...error.refusal, reportId: definition.id, metricId: metric.id });
+        }
+        throw error;
+      }
     }
+    if (!scope.narrowed) return null;
     return { scope, plans };
   }
 
