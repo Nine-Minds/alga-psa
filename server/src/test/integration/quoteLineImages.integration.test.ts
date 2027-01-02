@@ -221,6 +221,43 @@ afterAll(async () => {
 
 beforeEach(() => actAs('staff'));
 
+it('reorders saved quote lines for both editors and only returns cost snapshots with service update', async () => {
+  const quoteId = await makeQuote();
+  const first = await addLine(quoteId, await makeProduct(), { display_order: 0 });
+  const secondProduct = await makeProduct();
+  await t('service_catalog').where({ service_id: secondProduct }).update({ cost: 2700, cost_currency: 'EUR' });
+  const second = await addLine(quoteId, secondProduct, { display_order: 1 });
+  const snapshots = [
+    { quote_item_id: first.quote_item_id, cost: 4000, cost_currency: 'USD' },
+    { quote_item_id: second.quote_item_id, cost: 2700, cost_currency: 'EUR' },
+  ];
+
+  for (const [canUpdateService, lines] of [
+    [false, [snapshots[1], snapshots[0]]],
+    [true, snapshots],
+  ] as const) {
+    actAs('staff', PERMISSIONS.filter((permission) => canUpdateService || permission !== 'service:update'));
+    const order = lines.map((line) => line.quote_item_id);
+    const result = await inTenant(() => quotes.reorderQuoteItems(quoteId, order));
+    expect(result).toHaveLength(2);
+    if (!Array.isArray(result)) throw new Error('Expected reordered quote items');
+    for (const [index, item] of result.entries()) {
+      expect(item).toMatchObject({ quote_item_id: order[index], display_order: index });
+      if (canUpdateService) {
+        expect(item).toMatchObject(lines[index]);
+      } else {
+        expect(item).not.toHaveProperty('cost');
+        expect(item).not.toHaveProperty('cost_currency');
+      }
+    }
+
+    const persisted = await t('quote_items').where({ quote_id: quoteId }).orderBy('display_order')
+      .select('quote_item_id', 'display_order', 'cost', 'cost_currency');
+    expect(persisted.map((line) => ({ ...line, cost: Number(line.cost) })))
+      .toEqual(lines.map((line, index) => ({ ...line, display_order: index })));
+  }
+});
+
 describe('which picture a line gets', () => {
   it("takes the product's chosen image, else the oldest, and nothing for a service or a custom line", async () => {
     const productId = await makeProduct();
@@ -465,7 +502,13 @@ describe('every copy carries the picture', () => {
     const lateImage = await attach(late, '#123456', { previews: false });
     const result = await importOrderedQuote({
       tenant: ref.tenant, actingUserId: staffId, knex: db,
-      authorizer: { hasPermission: async () => true, canUpdateTicket: async () => true, canUpdateProject: async () => true, canReadQuote: async () => true },
+      authorizer: {
+        hasPermission: async () => true, canUpdateTicket: async () => true, canUpdateProject: async () => true,
+        authorizeQuote: async () => ({
+          allowed: true, subject: { tenant: ref.tenant, userId: staffId, userType: 'internal', roleIds: [] },
+        }),
+        canReadQuote: async () => true,
+      },
     }, {
       source: { system: 'salesbuildr', external_quote_id: randomUUID(), external_number: 'X-1' },
       client_id: clientId, currency_code: 'USD', title: 'Ordered', accepted_at: '2026-12-10T15:00:00+00:00',
@@ -535,9 +578,57 @@ describe('what a client sees', () => {
     actAs('otherPortal');
     expect(await portal.getClientQuoteImages(quoteId)).toHaveProperty('actionError');
     expect(await portal.getClientQuoteImages(randomUUID())).toHaveProperty('actionError');
-    await t('user_roles').where({ user_id: portalId }).del();
+    const portalRoles = await t('user_roles').where({ user_id: portalId }).del().returning('*');
+    try {
+      actAs('portal');
+      expect(await portal.getClientQuoteImages(quoteId)).toHaveProperty('permissionError');
+    } finally {
+      await t('user_roles').insert(portalRoles);
+    }
+  });
+
+  it.each(['accept', 'reject'] as const)('keeps portal content and pictures after a portal %s decision', async (action) => {
+    const { quoteId, lineId, fileId } = await quoteWithPicture();
+    const [location] = await t('client_locations').insert({
+      tenant: ref.tenant, location_id: randomUUID(), client_id: clientId, location_name: 'Original site',
+      address_line1: 'Original address', city: 'Albany', country_code: 'US', country_name: 'United States',
+    }).returning('location_id');
+    await t('quote_items').where({ quote_item_id: lineId }).update({ location_id: location.location_id });
+    await send(quoteId);
     actAs('portal');
-    expect(await portal.getClientQuoteImages(quoteId)).toHaveProperty('permissionError');
+    const liveImages = await portal.getClientQuoteImages(quoteId) as Record<string, string>;
+    expect(liveImages[lineId]).toMatch(/^data:image\/jpeg;base64,/);
+    const shown = await portal.getClientQuoteById(quoteId) as { total_amount: number };
+    const result = action === 'accept'
+      ? await portal.acceptClientQuote(quoteId, [], Number(shown.total_amount))
+      : await portal.rejectClientQuote(quoteId, 'Decision-time comment');
+    const status = action === 'accept' ? 'accepted' : 'rejected';
+    expect(result).toMatchObject({ status });
+    const before = await portal.getClientQuoteById(quoteId);
+    const images = await portal.getClientQuoteImages(quoteId);
+    expect(images).toEqual({ 'item-0': liveImages[lineId] });
+    expect(before).toMatchObject({
+      title: 'Network', quote_items: [{ description: 'Core switch' }],
+      snapshotLocations: [{ address_line1: 'Original address' }],
+      rejection_reason: action === 'reject' ? 'Decision-time comment' : null,
+    });
+
+    await t('client_locations').where({ location_id: location.location_id }).update({ address_line1: 'Updated address' });
+    await t('quotes').where({ quote_id: quoteId }).update({ title: 'Updated title', tax: 999, rejection_reason: 'Updated comment' });
+    await t('quote_items').where({ quote_item_id: lineId }).update({
+      description: 'Updated line', image_file_id: null, image_document_id: null,
+    });
+    expect(await portal.getClientQuoteById(quoteId)).toEqual(before);
+    expect(await portal.getClientQuoteImages(quoteId)).toEqual(images);
+    expect(JSON.stringify({ before, images })).not.toContain(fileId);
+    if (action === 'accept') {
+      await t('quotes').where({ quote_id: quoteId }).update({ status: 'converted' });
+      expect(await portal.getClientQuoteById(quoteId)).toEqual({ ...before, status: 'converted' });
+      expect(await portal.getClientQuoteImages(quoteId)).toEqual(images);
+    }
+    actAs('otherPortal');
+    expect(await portal.getClientQuoteById(quoteId)).toHaveProperty('actionError');
+    expect(await portal.getClientQuoteImages(quoteId)).toHaveProperty('actionError');
   });
 
   it('the layout preview of a quote carries the same pictures as its PDF', async () => {
@@ -591,19 +682,24 @@ describe('what a client sees', () => {
     const { quoteId, lineId } = await quoteWithPicture();
     await send(quoteId);
     const shown = await computePublicQuoteFingerprint(db, ref.tenant, quoteId);
-    await quotes.updateQuoteItem(lineId, { image_choice: 'none' });
+    await expect(quotes.updateQuoteItem(lineId, { image_choice: 'none' })).resolves.toMatchObject({
+      actionError: 'Quote content can only be edited in draft status',
+    });
+    await t('quote_items').where({ quote_item_id: lineId }).update({
+      image_document_id: null, image_file_id: null, image_hidden: true,
+    });
     const plain = await computePublicQuoteFingerprint(db, ref.tenant, quoteId);
     expect(plain).not.toBe(shown);
     // The hash of the view alone is what every quote had before pictures existed.
     expect(plain).toBe(fingerprintPublicQuoteView((await loadPublicQuoteView(db, ref.tenant, quoteId))!));
   });
 
-  it('accepting stores a picture that a line added after sending was still waiting for', async () => {
+  it('accepting stores a late preview for a line on a historically sent quote', async () => {
     const { quoteId } = await quoteWithPicture();
-    await send(quoteId);
     const productId = await makeProduct();
     const late = await attach(productId, '#0f0f0f', { previews: false });
     const line = await addLine(quoteId, productId);
+    await t('quotes').where({ quote_id: quoteId }).update({ status: 'sent', sent_at: new Date().toISOString() });
     await inTenant(() => generatePreviews(late));
     const result = await decideQuote({ tenantId: ref.tenant, quoteId, action: 'accept', actor: { kind: 'msp_user', userId: staffId } });
     expect(result.status).toBe('decided');

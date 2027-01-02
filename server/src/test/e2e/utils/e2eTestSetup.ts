@@ -7,6 +7,7 @@ import { createTestApiKey, ApiTestClient } from './apiTestHelpers';
 import { cleanupTestContacts } from './contactTestDataFactory';
 import { setupTestUserWithPermissions } from './simpleRoleSetup';
 import { setDefaultTestRoleIds } from './userTestData';
+import { deleteTestUsersWithJobs } from './deleteTestUsers';
 import { v4 as uuidv4 } from 'uuid';
 
 /**
@@ -144,11 +145,7 @@ export async function setupE2ETestEnvironment(options: {
         await tenantTable('user_preferences').delete();
           
         // Clean up users
-        // API operations can enqueue jobs owned by the test user. Remove their
-        // dependent steps before deleting jobs and users, scoped to this tenant.
-        await tenantTable('job_details').delete();
-        await tenantTable('jobs').delete();
-        await tenantTable('users').delete();
+        await deleteTestUsersWithJobs(db, tenantId);
           
         // Clean up permissions
         await tenantTable('permissions').delete();

@@ -491,7 +491,7 @@ async function seedTenantTicketingAndContractFixture(conn: Knex, label: string) 
     config_id: configId,
     contract_line_id: contractLineId,
     service_id: product.serviceId,
-    configuration_type: 'fixed',
+    configuration_type: 'Fixed',
     quantity: 10,
     custom_rate: null,
   });

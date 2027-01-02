@@ -75,7 +75,9 @@ const PERMISSIONS: Array<[string, string[]]> = [
   ['contact', ['read', 'create', 'update', 'delete']],
   ['interaction', ['read', 'create', 'update']],
   ['time_entry', ['read', 'create', 'update', 'delete']],
-  ['time_sheet', ['read', 'create', 'update']],
+  // Sheet reads are subject-scoped (owner, delegate or read_all); read_all keeps both callers listing every
+  // sheet so the assertions below isolate the client-scope narrowing of the entries.
+  ['time_sheet', ['read', 'read_all', 'create', 'update']],
   ['ticket', ['read', 'create', 'update', 'delete']],
   ['project', ['read']],
   ['project_task', ['read', 'create', 'update', 'delete']],

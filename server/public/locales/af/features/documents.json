@@ -62,6 +62,7 @@
     "moveDocumentFailed": "Die dokument kon nie geskuif word nie.",
     "createFailed": "Die dokument kon nie geskep word nie.",
     "saveFailed": "Die dokument kon nie gestoor word nie.",
+    "contentNotSyncedYet": "U jongste veranderings is nog nie gestoor nie. Probeer weer sodra die verbinding herstel is.",
     "loadContentFailed": "Die dokumentinhoud kon nie gelaai word nie.",
     "downloadFailed": "Die dokument kon nie afgelaai word nie.",
     "bulkDeleteFailed": "Sommige dokumente kon nie geskrap word nie.",

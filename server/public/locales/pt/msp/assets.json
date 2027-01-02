@@ -1643,7 +1643,8 @@
       "noChecklistPrefix": "Este plano não tem lista de verificação —",
       "addStepsLink": "adicione etapas no ativo",
       "noChecklistSuffix": "para orientar os técnicos.",
-      "timeline": "Linha do tempo"
+      "timeline": "Linha do tempo",
+      "ticketRestricted": "Há um ticket vinculado, mas você não tem acesso a ele."
     },
     "timeline": {
       "created": "Ocorrência criada",
@@ -2017,6 +2018,10 @@
       "shippedVendor": "Enviado ao fornecedor",
       "returnedTo": "Devolvido ao cliente ({{counterparty}})",
       "returned": "Devolvido ao cliente",
+      "sealed": "Selado em {{box}}",
+      "unsealed": "Caixa reaberta: {{box}}",
+      "installedAtClient": "Instalado no local do cliente",
+      "aBox": "uma caixa de preparação",
       "updated": "Detalhes da custódia atualizados",
       "fields": {
         "purpose": "finalidade",
@@ -2118,7 +2123,10 @@
       "workspaceMember": "Este ativo pertence a um espaço de trabalho compartilhado, portanto não pode ser atribuído a uma única pessoa.",
       "billingProfileUnavailable": "O perfil de faturamento selecionado não está disponível para este cliente.",
       "mspDefaultCompanyMissing": "Não é possível salvar um ativo de propriedade do MSP porque este locatário não tem uma empresa padrão configurada.",
-      "mspClientMismatch": "Ativos de propriedade do MSP devem pertencer ao registro de cliente da sua própria empresa."
+      "mspClientMismatch": "Ativos de propriedade do MSP devem pertencer ao registro de cliente da sua própria empresa.",
+      "ticketUpdateDenied": "Você não tem permissão para atualizar este ticket.",
+      "projectUpdateDenied": "Você não tem permissão para atualizar este projeto.",
+      "removeLinkDenied": "Você não tem permissão para remover este vínculo do ativo."
     },
     "assetGroup": {
       "not_found": "Grupo de ativos não encontrado.",
@@ -2806,6 +2814,7 @@
       "location": "Esta localização não possui equipamento atribuído no momento."
     },
     "errors": {
+      "load": "Não foi possível carregar o equipamento.",
       "permissionDenied": "Você não tem permissão para visualizar o equipamento atribuído."
     },
     "sheet": {
@@ -3132,5 +3141,10 @@
     "loadError": "Não foi possível carregar o registro de entregas.",
     "exportFailed": "Não foi possível exportar o registro de entregas.",
     "exportTruncated": "Apenas as primeiras {{cap}} de {{total}} entregas foram exportadas. Restrinja os filtros para exportar as demais."
+  },
+  "assetTagPreview": {
+    "loading": "Carregando a próxima etiqueta…",
+    "notAllowed": "Você não tem permissão para criar ativos para este cliente.",
+    "failed": "Não foi possível carregar a próxima etiqueta."
   }
 }

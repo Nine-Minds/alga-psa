@@ -285,6 +285,7 @@
     "matchMode": "Coincidir",
     "excludingLabel": "Excluyendo {{label}}",
     "droppedFromLink": "Algunos filtros de este enlace no son válidos y se ignoraron.",
+    "invalidReportLink": "Este enlace de informe no es válido. Abra el informe para obtener un enlace nuevo.",
     "clearFilters": "Limpiar filtros",
     "location": "Ubicación",
     "requesterLocation": "Ubicación del solicitante"
@@ -725,6 +726,19 @@
     "uploadFile": "Subir archivo"
   },
   "dashboard": {
+    "stats": {
+      "title": "Estadísticas de tickets",
+      "open": "Abiertos",
+      "unassigned": "Sin asignar",
+      "slaAtRisk": "SLA en riesgo",
+      "slaBreached": "SLA incumplido",
+      "awaitingCustomer": "En espera del cliente",
+      "clear": "Quitar filtro «{{filter}}»",
+      "loading": "Cargando recuentos de tickets…",
+      "unavailable": "Los recuentos de tickets no están disponibles en esta vista.",
+      "reports": "Informes",
+      "reportFilter": "Filtro de informe aplicado"
+    },
     "title": "Panel de tickets",
     "addTicket": "Nuevo ticket",
     "shareTooltip": "Imprimir, importar y exportar",
@@ -1004,7 +1018,10 @@
       "childrenDescription": "Los tickets hijos conservan su estado actual. Los campos de flujo de trabajo solo se bloquean en el modo «Sincronizar actualizaciones». Las respuestas entrantes de los hijos se muestran abajo como solo lectura.",
       "checkingMasters": "Comprobando agrupaciones existentes...",
       "existingMasterSuffix": "(maestro existente)",
-      "existingMasterLocked": "Un ticket seleccionado ya es un maestro de agrupación. Se usará como maestro; los demás se añadirán como hijos.",
+      "existingMasterChangeable": "Uno de los tickets seleccionados ya es el maestro de un paquete. Si elige otro ticket como maestro, ese ticket pasa a ser el maestro, la configuración del paquete (modo, reabrir con respuesta de un hijo) se traslada a él y el maestro actual pasa a ser un hijo.",
+      "changeMasterSummary": "{{newMaster}} pasará a ser el maestro del paquete y {{oldMaster}} pasará a ser un hijo. La configuración del paquete se traslada a {{newMaster}}.",
+      "closedStateMismatch": "{{oldMaster}} y {{newMaster}} deben estar ambos abiertos o ambos cerrados antes de que {{newMaster}} pueda ser el maestro. Reabra o cierre primero uno de ellos.",
+      "syncUpdatesKeptHelp": "Se conserva el modo del paquete existente y se traslada al nuevo maestro.",
       "multipleExistingMasters": "Varios tickets seleccionados ya son maestros de agrupación ({{count}}). Desagrupa todos menos uno antes de agrupar.",
       "propagationSummary": "{{masters}} ticket(s) seleccionado(s) son maestros en modo de sincronización; este cambio cerrará/reabrirá {{children}} ticket(s) hijos.",
       "masterSummary": "{{children}} ticket(s) hijos",
@@ -1891,7 +1908,8 @@
       "closedMasterChoiceNotAllowed": "Esa opción no está permitida para este ticket principal. Elija una de estas: {{choices}}.",
       "choiceOnOpenMaster": "Esa opción solo se aplica cuando el ticket principal del paquete está cerrado.",
       "closeRuleFailed": "Este ticket aún no se puede cerrar: {{reason}}",
-      "reopenUnavailable": "No se puede reabrir el ticket principal porque no hay ningún estado de ticket abierto configurado."
+      "reopenUnavailable": "No se puede reabrir el ticket principal porque no hay ningún estado de ticket abierto configurado.",
+      "masterClosedStateMismatch": "El maestro actual del paquete y el ticket elegido como nuevo maestro deben estar ambos abiertos o ambos cerrados. Reabra o cierre primero uno de ellos."
     },
     "ticket": {
       "validationDetails": "Corrija los datos del ticket: {{details}}",
@@ -2075,6 +2093,10 @@
       "masterBanner": "Este ticket es el principal de un paquete ({{count}} secundarios). Modo: {{mode}}.",
       "childLockedNotice": "Los campos de flujo de trabajo están bloqueados; trabaje desde el ticket maestro.",
       "childLinkedNotice": "Está vinculado al maestro y se gestiona de forma independiente.",
+      "makeMaster": "Convertir en maestro",
+      "promoteConfirmTitle": "¿Cambiar el maestro del paquete?",
+      "promoteConfirmMessage": "¿Convertir {{newMaster}} en el maestro de este paquete? La configuración del paquete (modo, reabrir con respuesta de un hijo) se traslada a {{newMaster}} y el maestro actual {{oldMaster}} pasa a ser un hijo.",
+      "promoteConfirmLabel": "Convertir en maestro",
       "multipleClients": "Varios clientes",
       "mode": "Modo: {{mode}}",
       "unbundle": "Deshacer paquete",
@@ -2480,7 +2502,7 @@
     },
     "timeline": {
       "subtitle": "Respuestas, tiempo y cambios del sistema en un solo lugar",
-      "fieldCleared": "borró {{field}}",
+      "fieldCleared": "{{actor}} borró {{field}}",
       "field": {
         "title": "título",
         "status": "estado",
@@ -2498,7 +2520,12 @@
         "response_state": "estado de respuesta",
         "closed_at": "fecha de cierre",
         "closed_by": "cerrado por",
-        "url": "URL"
+        "url": "URL",
+        "location": "ubicación",
+        "itil_impact": "impacto ITIL",
+        "itil_urgency": "urgencia ITIL",
+        "description": "descripción",
+        "master_ticket": "ticket principal del paquete"
       },
       "event": {
         "created": "creado",
@@ -2526,7 +2553,12 @@
         "close_rules_overridden": "reglas de cierre anuladas",
         "close_rules_bypassed": "reglas de cierre omitidas",
         "auto_close_warning_sent": "aviso de cierre automático enviado",
-        "bundle_child_added": "ticket secundario agregado al paquete"
+        "bundle_child_added": "ticket secundario agregado al paquete",
+        "watcher_added": "seguidor añadido",
+        "watcher_paused": "seguidor en pausa",
+        "watcher_resumed": "seguidor reanudado",
+        "watcher_removed": "seguidor quitado",
+        "bundle_membership_changed": "pertenencia al paquete cambiada"
       },
       "filterEverything": "Todo",
       "filterReplies": "Respuestas",
@@ -2544,7 +2576,7 @@
       "someone": "Alguien",
       "ticketUpdated": "Ticket actualizado",
       "fieldChanged": "{{actor}} cambió {{field}}: {{from}} → {{to}}",
-      "fieldSet": "{{field}} establecido en {{to}}",
+      "fieldSet": "{{actor}} estableció {{field}} en {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} cambió el estado del maestro del paquete (tickets hijos no actualizados)",
       "bundleStatusClosed": "{{actor}} cerró el maestro del paquete y {{count}} tickets hijos",
@@ -2573,7 +2605,19 @@
       "showAllActivity": "Mostrar toda la actividad",
       "collapseActivity": "Contraer actividad anterior",
       "replyingToComment": "Respondiendo a {{name}}",
-      "createdFromTemplate": "{{actor}} creó este ticket desde la plantilla \"{{name}}\""
+      "createdFromTemplate": "{{actor}} creó este ticket desde la plantilla \"{{name}}\"",
+      "watcherAdded": "{{actor}} añadió a {{watcher}} a la lista de seguimiento",
+      "watcherPaused": "{{actor}} pausó a {{watcher}} en la lista de seguimiento",
+      "watcherResumed": "{{actor}} reanudó a {{watcher}} en la lista de seguimiento",
+      "watcherRemoved": "{{actor}} quitó a {{watcher}} de la lista de seguimiento",
+      "watcherFallback": "un seguidor",
+      "descriptionEdited": "{{actor}} editó la descripción",
+      "fieldChangedPlain": "{{actor}} cambió {{field}}",
+      "bundleJoined": "{{actor}} agregó este ticket al paquete bajo {{master}}",
+      "bundleLeft": "{{actor}} quitó este ticket del paquete (estaba bajo {{master}})",
+      "bundlePromoted": "{{actor}} convirtió este ticket en el principal del paquete (estaba bajo {{master}})",
+      "bundleMasterChanged": "{{actor}} cambió el ticket principal del paquete de {{from}} a {{to}}",
+      "bundleMasterFallback": "otro ticket"
     },
     "board": {
       "conversation": "Conversación",
@@ -3486,13 +3530,20 @@
       "subcategory": "subcategoría",
       "client": "cliente",
       "contact": "contacto",
+      "location": "ubicación",
+      "billingProfile": "perfil de facturación",
       "contactGroup": "grupo de contactos",
       "dueDate": "fecha de vencimiento",
       "responseState": "estado de respuesta",
       "closedAt": "fecha de cierre",
       "closedBy": "cerrado por",
       "title": "título",
-      "url": "URL"
+      "url": "URL",
+      "location": "ubicación",
+      "itilImpact": "impacto ITIL",
+      "itilUrgency": "urgencia ITIL",
+      "description": "descripción",
+      "bundleMaster": "ticket principal del paquete"
     },
     "externalSystemFallback": "un sistema externo",
     "annotation": {
@@ -3542,6 +3593,17 @@
       "externalLinkUpdated": "{{actor}} actualizó el vínculo de {{reference}}",
       "externalLinkRemoved": "{{actor}} desvinculó {{reference}}",
       "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} editó la descripción",
+      "watcherFallback": "un seguidor",
+      "watcherAdded": "{{actor}} añadió a {{watcher}} a la lista de seguimiento",
+      "watcherPaused": "{{actor}} pausó a {{watcher}} en la lista de seguimiento",
+      "watcherResumed": "{{actor}} reanudó a {{watcher}} en la lista de seguimiento",
+      "watcherRemoved": "{{actor}} quitó a {{watcher}} de la lista de seguimiento",
+      "bundleJoined": "{{actor}} agregó este ticket al paquete bajo {{master}}",
+      "bundleLeft": "{{actor}} quitó este ticket del paquete (estaba bajo {{master}})",
+      "bundlePromoted": "{{actor}} convirtió este ticket en el principal del paquete (estaba bajo {{master}})",
+      "bundleMasterChanged": "{{actor}} cambió el ticket principal del paquete de {{from}} a {{to}}",
+      "bundleMasterFallback": "otro ticket",
       "contactGroupNotified_one": "Grupo de contactos {{group}} notificado: {{count}} miembro",
       "contactGroupNotified_few": "Grupo de contactos {{group}} notificado: {{count}} miembros",
       "contactGroupNotified_many": "Grupo de contactos {{group}} notificado: {{count}} miembros",
@@ -3586,6 +3648,7 @@
         "duplicatedTo": "Duplicado como",
         "bundleReopened": "Agrupación reabierta",
         "bundleStatusPropagated": "Estado de la agrupación propagado",
+        "bundleMembershipChanged": "Pertenencia al paquete cambiada",
         "contactGroupNotified": "Grupo de contactos notificado"
       },
       "sources": {
@@ -3636,7 +3699,9 @@
     "boardFieldAdjusted": {
       "none": "ninguno",
       "unknownValue": "un valor que ya no existe"
-    }
+    },
+    "fieldCleared": "borró {{field}}",
+    "fieldChangedPlain": "cambió {{field}}"
   },
   "bundle": {
     "toggleChildren": "Mostrar u ocultar tickets hijos de la agrupación",
@@ -3860,6 +3925,16 @@
     "messages": {
       "aiAuthor": "IA",
       "unknownAuthor": "Usuario desconocido",
+      "filesMissing": "No se guardó: {{names}}. Pida al remitente que lo vuelva a enviar.",
+      "filesRefused": {
+        "title": "Archivos no aceptados:",
+        "tooLarge": "{{name}}: el archivo es demasiado grande.",
+        "tooMany": "{{name}}: la respuesta tenía demasiados archivos.",
+        "type": "{{name}}: este tipo de archivo no está permitido.",
+        "security": "{{name}}: no se pudo conservar por motivos de seguridad.",
+        "invalid": "{{name}}: el nombre o el tipo de archivo no es válido."
+      },
+      "unnamedFile": "Archivo sin nombre",
       "reply": "Responder",
       "replyingTo": "Respondiendo a {{name}}",
       "replyParentUnavailable": "Respondiendo a un mensaje que ya no está disponible.",

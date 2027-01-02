@@ -34,6 +34,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { isTaxConfigurationError, taxConfigurationMessageKey } from '../errors/manualInvoiceErrors';
 
 export type HourBlockActionError = ActionMessageError | ActionPermissionError;
 
@@ -51,6 +52,10 @@ function isActionError(value: unknown): value is HourBlockActionError {
 }
 
 function hourBlockActionErrorFrom(error: unknown): HourBlockActionError | null {
+  if (isTaxConfigurationError(error)) {
+    const key = taxConfigurationMessageKey(error);
+    return actionError(error.message, key, key ? error.params : undefined);
+  }
   if (error instanceof Error) {
     if (error.message.startsWith('Permission denied')) {
       return permissionError(error.message);

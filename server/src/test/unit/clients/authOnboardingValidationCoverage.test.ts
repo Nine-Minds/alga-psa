@@ -3,7 +3,7 @@
  * get into the product to work around it. These cases pin the behaviour of the
  * validators those flows call, before enforcement reaches them.
  *
- * Covers RegisterForm, ClientPortalSignIn / useRegister, ClientInfoStep, and
+ * Covers ClientPortalSignIn / useRegister, ClientInfoStep, and
  * UserManagement's invite form.
  */
 

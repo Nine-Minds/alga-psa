@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { EmulatorCore, HostEnv } from '@alga-psa/emulator-host';
+import { IDEMPOTENCY_TTL_MS, type XeroAccountingHost, type XeroAccountingStore, type XeroRecord } from './adjustments';
+import { parseWhere } from './whereClause';
 
 /** Xero-shaped error the wire shell serializes. */
 export class XeroWireError extends Error {
@@ -28,7 +30,28 @@ export interface XeroOrganisation {
   tenantType: 'ORGANISATION';
 }
 
-interface OrgData {
+/** JSON projection persisted by --state-file. */
+interface XeroSnapshot {
+  applications: XeroApplication[];
+  clientConnections: Array<[string, string[]]>;
+  accessTokenTtlSeconds: number;
+  accessTokens: Array<[string, { expiresAt: number; scope: string; clientId: string }]>;
+  refreshTokens: Array<[string, { clientId: string; scope: string; expiresAt: number }]>;
+  organisations: XeroOrganisation[];
+  orgData: Array<[string, {
+    invoices: Array<[string, Record<string, unknown>]>;
+    contacts: Array<[string, Record<string, unknown>]>;
+    /** Absent from state files written before credit notes and payments were modelled. */
+    creditNotes?: Array<[string, XeroRecord]>;
+    payments?: Array<[string, XeroRecord]>;
+  }]>;
+  invoiceNumberCounter: number;
+  invoiceNumberPrefix?: string;
+  invoiceNumberPadding?: number;
+  idCounter: number;
+}
+
+interface OrgData extends XeroAccountingStore {
   invoices: Map<string, Record<string, unknown>>;
   contacts: Map<string, Record<string, unknown>>;
 }
@@ -109,9 +132,18 @@ export class XeroEmulatorCore implements EmulatorCore {
   private organisations: XeroOrganisation[] = [];
   private orgData = new Map<string, OrgData>();
   private invoiceNumberCounter = 0;
+  /** Format of the organisation's own invoice sequence (Xero's default is INV-0001). */
+  private invoiceNumberPrefix = 'INV-';
+  private invoiceNumberPadding = 4;
   private idCounter = 0;
   private lastMutationMs = 0;
   receivedRequests: XeroReceivedRequest[] = [];
+  /** EffectiveRate overrides (percent) for tax types, as configured per organisation. */
+  private taxRateOverrides = new Map<string, number>();
+  private keepDeletedAllocations = false;
+  private addedBankAccounts: Array<Record<string, unknown>> = [];
+  private idempotent = new Map<string, { fingerprint: string; at: number; status: number; body: unknown }>();
+  private lostResponses: Array<{ method: string; pathPrefix: string }> = [];
 
   constructor(readonly env: HostEnv) {
     this.reset();
@@ -127,9 +159,16 @@ export class XeroEmulatorCore implements EmulatorCore {
     this.organisations = [];
     this.orgData.clear();
     this.invoiceNumberCounter = 0;
+    this.invoiceNumberPrefix = 'INV-';
+    this.invoiceNumberPadding = 4;
     this.lastMutationMs = 0;
     this.receivedRequests = [];
     this.accessTokenTtlSeconds = 1800;
+    this.taxRateOverrides.clear();
+    this.keepDeletedAllocations = false;
+    this.addedBankAccounts = [];
+    this.idempotent.clear();
+    this.lostResponses = [];
     // Seed an organisation; fixtures must explicitly grant application consent.
     this.seedOrganisation({ tenantName: 'Alga Emulated Org' });
   }
@@ -304,7 +343,9 @@ export class XeroEmulatorCore implements EmulatorCore {
       tenantType: 'ORGANISATION',
     };
     this.organisations.push(organisation);
-    this.orgData.set(organisation.tenantId, { invoices: new Map(), contacts: new Map() });
+    this.orgData.set(organisation.tenantId, {
+      invoices: new Map(), contacts: new Map(), creditNotes: new Map(), payments: new Map(),
+    });
     return organisation;
   }
 
@@ -358,6 +399,8 @@ export class XeroEmulatorCore implements EmulatorCore {
       { AccountID: 'acct-sales', Code: '200', Name: 'Sales', Type: 'REVENUE', Status: 'ACTIVE' },
       { AccountID: 'acct-other-revenue', Code: '260', Name: 'Other Revenue', Type: 'REVENUE', Status: 'ACTIVE' },
       { AccountID: 'acct-old-sales', Code: '299', Name: 'Legacy Sales', Type: 'REVENUE', Status: 'ARCHIVED' },
+      { AccountID: 'acct-bank', Code: '090', Name: 'Operating Bank', Type: 'BANK', Status: 'ACTIVE', CurrencyCode: 'USD' },
+      ...this.addedBankAccounts,
     ];
   }
 
@@ -367,7 +410,7 @@ export class XeroEmulatorCore implements EmulatorCore {
       Name: model.name,
       TaxType: taxType,
       Status: 'ACTIVE',
-      EffectiveRate: roundMoney(model.rate * 100),
+      EffectiveRate: this.taxRateOverrides.get(taxType) ?? roundMoney(model.rate * 100),
       TaxComponents:
         taxType === 'OUTPUT'
           ? [
@@ -429,7 +472,7 @@ export class XeroEmulatorCore implements EmulatorCore {
     let invoiceNumber: unknown = sentNumber ?? existing?.InvoiceNumber;
     if (invoiceNumber === undefined) {
       this.invoiceNumberCounter += 1;
-      invoiceNumber = `INV-${String(this.invoiceNumberCounter).padStart(4, '0')}`;
+      invoiceNumber = `${this.invoiceNumberPrefix}${String(this.invoiceNumberCounter).padStart(this.invoiceNumberPadding, '0')}`;
     }
     const lineAmountType = normalizeLineAmountType(payload.LineAmountTypes) ?? 'Exclusive';
     const tax = this.calculateTax(
@@ -756,10 +799,150 @@ export class XeroEmulatorCore implements EmulatorCore {
     return invoice;
   }
 
+  /** GET /Invoices: every invoice of the organisation, optionally filtered by `where` (e.g. Reference=="..."). */
+  queryInvoices(xeroTenantId: string, where?: string): Array<Record<string, unknown>> {
+    const all = [...this.org(xeroTenantId).invoices.values()];
+    return where ? all.filter(parseWhere(where)) : all;
+  }
+
+  /**
+   * Set where the organisation's own invoice sequence continues, as a Xero user
+   * would under Invoice settings. `next` is the number the next unnumbered
+   * create receives.
+   */
+  setInvoiceNumberSequence(params: { next: number; prefix?: string; padding?: number }): { nextInvoiceNumber: string } {
+    if (!Number.isInteger(params.next) || params.next < 1) {
+      throw new XeroWireError(400, { Type: 'ValidationException', Title: 'Invalid sequence', Status: 400, Detail: 'next must be a positive integer' });
+    }
+    this.invoiceNumberCounter = params.next - 1;
+    if (params.prefix !== undefined) this.invoiceNumberPrefix = params.prefix;
+    if (params.padding !== undefined) this.invoiceNumberPadding = params.padding;
+    return { nextInvoiceNumber: `${this.invoiceNumberPrefix}${String(params.next).padStart(this.invoiceNumberPadding, '0')}` };
+  }
+
+  /**
+   * Control-surface reset of one organisation's invoices (all organisations when
+   * omitted), keeping applications, consent and tokens so a connected Alga stays
+   * connected. Not a vendor operation: Xero never deletes numbered invoices.
+   */
+  clearInvoices(xeroTenantId?: string): { cleared: number } {
+    let cleared = 0;
+    for (const [tenantId, data] of this.orgData) {
+      if (xeroTenantId && tenantId !== xeroTenantId) continue;
+      cleared += data.invoices.size;
+      data.invoices.clear();
+    }
+    return { cleared };
+  }
+
+  /** A person editing an invoice's number inside Xero. */
+  renameInvoice(xeroTenantId: string, invoiceId: string, invoiceNumber: string): Record<string, unknown> {
+    const invoice = this.getInvoice(xeroTenantId, invoiceId);
+    const renamed = { ...invoice, InvoiceNumber: invoiceNumber, UpdatedDateUTC: this.env.clock.now().toISOString() };
+    this.org(xeroTenantId).invoices.set(invoiceId, renamed);
+    return renamed;
+  }
+
+  /** Find the organisation that holds an invoice (control-surface convenience). */
+  organisationOfInvoice(invoiceId: string): string {
+    for (const [tenantId, data] of this.orgData) {
+      if (data.invoices.has(invoiceId)) return tenantId;
+    }
+    throw new XeroWireError(404, { Type: null, Title: 'Not Found', Status: 404, Detail: `Invoice ${invoiceId} not found` });
+  }
+
   invoices(): Array<Record<string, unknown>> {
     return [...this.orgData.entries()].flatMap(([tenantId, data]) =>
       [...data.invoices.values()].map((invoice) => ({ xeroTenantId: tenantId, ...invoice })),
     );
+  }
+
+  // --- Adjustments (credit notes, payments, allocations) ---
+
+  /** Bookkeeping the adjustments module needs from the core. */
+  accountingHost(): XeroAccountingHost {
+    return {
+      newId: prefix => this.newId(prefix),
+      nextUpdatedAt: () => this.nextUpdatedAt(),
+      accounts: () => this.accounts(),
+      keepsDeletedAllocations: () => this.keepDeletedAllocations,
+      calculateNote: payload => {
+        this.validateInvoiceLineCatalogRefs(payload);
+        this.validateInvoiceLineTotals(payload);
+        const lineAmountType = normalizeLineAmountType(payload.LineAmountTypes) ?? 'Exclusive';
+        const tax = this.calculateTax(lineAmountType, Array.isArray(payload.LineItems) ? payload.LineItems as XeroRecord[] : []);
+        return {
+          LineAmountTypes: lineAmountType, LineItems: tax.lines,
+          SubTotal: tax.subTotal, TotalTax: tax.totalTax, Total: tax.total,
+        };
+      },
+    };
+  }
+
+  setKeepDeletedAllocations(keep: boolean): { keep: boolean } {
+    this.keepDeletedAllocations = keep;
+    return { keep };
+  }
+
+  addBankAccount(accountId: string, code: string, currency: string): { accountId: string } {
+    this.addedBankAccounts.push({
+      AccountID: accountId, Code: code, Name: `${currency} Bank`, Type: 'BANK', Status: 'ACTIVE', CurrencyCode: currency,
+    });
+    return { accountId };
+  }
+
+  setTaxRate(taxType: string, effectiveRate: number): { taxType: string; effectiveRate: number } {
+    this.taxRateOverrides.set(taxType, effectiveRate);
+    return { taxType, effectiveRate };
+  }
+
+  /**
+   * Replay the first response for a repeated Idempotency-Key. Errors replay
+   * too, and reusing a key for a different request is refused.
+   */
+  withIdempotency(key: string | undefined, fingerprint: string, run: () => unknown): { status: number; body: unknown } {
+    if (key && key.length > 128) throw new XeroWireError(400, { error: 'Idempotency-Key is too long' });
+    const saved = key ? this.idempotent.get(key) : undefined;
+    if (saved && this.nowMs() - saved.at < IDEMPOTENCY_TTL_MS) {
+      if (saved.fingerprint !== fingerprint) {
+        throw new XeroWireError(400, { Detail: 'Idempotency key was already used for a different request' });
+      }
+      return saved;
+    }
+    let status = 200;
+    let body: unknown;
+    try {
+      body = run();
+    } catch (error) {
+      if (!(error instanceof XeroWireError)) throw error;
+      status = error.status;
+      body = error.body;
+    }
+    if (key) this.idempotent.set(key, { fingerprint, at: this.nowMs(), status, body: structuredClone(body) });
+    return { status, body };
+  }
+
+  /** Apply the next matching write, then drop the connection before responding. */
+  armLostResponse(method: string, pathPrefix: string): { method: string; pathPrefix: string } {
+    this.lostResponses.push({ method, pathPrefix });
+    return { method, pathPrefix };
+  }
+
+  takeLostResponse(method: string, path: string): boolean {
+    const index = this.lostResponses.findIndex(fault => fault.method === method && path.startsWith(fault.pathPrefix));
+    if (index < 0) return false;
+    this.lostResponses.splice(index, 1);
+    return true;
+  }
+
+  creditNotes(): XeroRecord[] {
+    return [...this.orgData.entries()].flatMap(([tenantId, data]) =>
+      [...data.creditNotes.values()].map(note => ({ xeroTenantId: tenantId, ...note })));
+  }
+
+  payments(): XeroRecord[] {
+    return [...this.orgData.entries()].flatMap(([tenantId, data]) =>
+      [...data.payments.values()].map(payment => ({ xeroTenantId: tenantId, ...payment })));
   }
 
   // --- Contacts ---
@@ -783,28 +966,61 @@ export class XeroEmulatorCore implements EmulatorCore {
     return contact;
   }
 
-  /** `where` supports the one shape the client sends: Name=="..." (escaped quotes included). */
+  /** `where` uses the modelled filter subset (see whereClause.ts), e.g. Name=="...". */
   queryContacts(xeroTenantId: string, where?: string): Array<Record<string, unknown>> {
     const all = [...this.org(xeroTenantId).contacts.values()];
-    if (!where) {
-      return all;
-    }
-    const match = where.match(/^Name=="(.*)"$/s);
-    if (!match) {
-      throw new XeroWireError(400, {
-        Type: 'QueryParseException',
-        Title: 'Unsupported where clause',
-        Status: 400,
-        Detail: `Xero emulator does not model where clause "${where}" — extend queryContacts deliberately`,
-      });
-    }
-    const name = match[1].replace(/\\"/g, '"');
-    return all.filter((contact) => contact.Name === name);
+    return where ? all.filter(parseWhere(where)) : all;
   }
 
   contacts(): Array<Record<string, unknown>> {
     return [...this.orgData.entries()].flatMap(([tenantId, data]) =>
       [...data.contacts.values()].map((contact) => ({ xeroTenantId: tenantId, ...contact })),
     );
+  }
+
+  // --- --state-file persistence ---
+
+  /** Everything a running Alga connection depends on: apps, consent, tokens, organisations and their data. */
+  snapshot(): XeroSnapshot {
+    return {
+      applications: [...this.applications.values()],
+      clientConnections: [...this.clientConnections.entries()].map(([clientId, ids]): [string, string[]] => [clientId, [...ids]]),
+      accessTokenTtlSeconds: this.accessTokenTtlSeconds,
+      accessTokens: [...this.accessTokens.entries()],
+      refreshTokens: [...this.refreshTokens.entries()],
+      organisations: this.organisations,
+      orgData: [...this.orgData.entries()].map(([tenantId, data]): XeroSnapshot['orgData'][number] => [
+        tenantId,
+        {
+          invoices: [...data.invoices.entries()], contacts: [...data.contacts.entries()],
+          creditNotes: [...data.creditNotes.entries()], payments: [...data.payments.entries()],
+        },
+      ]),
+      invoiceNumberCounter: this.invoiceNumberCounter,
+      invoiceNumberPrefix: this.invoiceNumberPrefix,
+      invoiceNumberPadding: this.invoiceNumberPadding,
+      idCounter: this.idCounter,
+    };
+  }
+
+  restore(state: unknown): void {
+    const s = state as XeroSnapshot;
+    if (!s || typeof s !== 'object') return;
+    this.applications = new Map(s.applications.map((app) => [app.clientId, app]));
+    this.clientConnections = new Map(s.clientConnections.map(([clientId, ids]) => [clientId, new Set(ids)]));
+    this.accessTokenTtlSeconds = s.accessTokenTtlSeconds;
+    this.accessTokens = new Map(s.accessTokens);
+    this.refreshTokens = new Map(s.refreshTokens);
+    this.organisations = s.organisations;
+    this.orgData = new Map(
+      s.orgData.map(([tenantId, data]) => [tenantId, {
+        invoices: new Map(data.invoices), contacts: new Map(data.contacts),
+        creditNotes: new Map(data.creditNotes ?? []), payments: new Map(data.payments ?? []),
+      }]),
+    );
+    this.invoiceNumberCounter = s.invoiceNumberCounter;
+    this.invoiceNumberPrefix = s.invoiceNumberPrefix ?? 'INV-';
+    this.invoiceNumberPadding = s.invoiceNumberPadding ?? 4;
+    this.idCounter = s.idCounter;
   }
 }

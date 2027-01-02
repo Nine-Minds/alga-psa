@@ -144,6 +144,7 @@
       "timeByUser": "Tempo per utente",
       "billableHoursByService": "Ore fatturabili per servizio",
       "entriesByWorkType": "Voci per tipo lavoro",
+      "ticketEntriesDrillDown": "Il totale della voce Ticket conta le registrazioni del tempo. Apri il link per vedere una sola volta ogni ticket a cui hai accesso.",
       "contractRevenue": "Ricavi contratti",
       "upcomingRenewals": "Rinnovi imminenti",
       "bucketUsage": "Uso pacchetto",
@@ -671,7 +672,9 @@
         "agreement": "Contratto",
         "allAgreements": "Tutti i contratti",
         "currency": "Valuta"
-      }
+      },
+      "hidden": "Nascosto",
+      "hiddenNotice": "Costo e margine sono nascosti dalle tue regole di accesso."
     },
     "columnsMenu": {
       "label": "Colonne",
@@ -1020,6 +1023,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "{{count}} violati",
+    "measuredTickets": "{{count}} misurati",
     "title": "Tasso di violazione SLA",
     "description": "Tassi di violazione di presa in carico e risoluzione per tecnico e per cliente, ciascuno sui ticket il cui timer è davvero partito.",
     "notMeasured": "Non misurato",

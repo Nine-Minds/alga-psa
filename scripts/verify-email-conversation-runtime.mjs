@@ -1,6 +1,7 @@
 // Run after the worker builds. Load exactly the boot module the process calls,
 // without starting its queues, health endpoint or Temporal connection.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -43,3 +44,42 @@ if (community) {
   assert.equal(globalThis[matcherKey]?.isTenantEligible, globalThis[availabilityKey]);
 }
 console.log(`Email conversation boot verified in plain Node (${runtime})`);
+
+// The mail processes also register the reply acknowledgment check; Temporal reads no inbound mail.
+const deciderName = 'alga-psa.inbound-email.reply-acknowledgement-decider';
+if (runtime.startsWith('standalone')) {
+  // Load it as `npm run unified-inbound-email-consumer` does: `tsImport` applies no path aliases under ee/.
+  const probe = `const boot = await import('./src/bin/inboundReplyAckBoot.ts');
+    await boot.registerInboundReplyAckAtBoot();
+    process.stdout.write('decider:' + typeof globalThis[Symbol.for('${deciderName}')]?.decide);
+    process.exit(0);`;
+  const output = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', probe], {
+    cwd: fileURLToPath(new URL('../server/', import.meta.url)),
+    env: { ...process.env, TSX_TSCONFIG_PATH: 'tsconfig.json' },
+    encoding: 'utf8',
+  });
+  assert.match(output, community ? /decider:undefined/ : /decider:function/);
+} else if (runtime !== 'temporal') {
+  const deciderKey = Symbol.for(deciderName);
+  const ackEntry = 'services/email-service/src/inboundReplyAckBoot.js';
+  assert.equal(globalThis[deciderKey], undefined);
+  let ackBoot;
+  if (community) {
+    const source = await readFile(new URL(ackEntry, dist));
+    ackBoot = await import(`data:text/javascript;base64,${source.toString('base64')}`);
+  } else {
+    ackBoot = await import(new URL(ackEntry, dist));
+  }
+  await ackBoot.registerInboundReplyAckAtBoot();
+  if (community) {
+    assert.equal(globalThis[deciderKey], undefined);
+  } else {
+    assert.equal(typeof globalThis[deciderKey]?.decide, 'function');
+    // Not a cue-word reply, so this runs the emitted decider without a database or provider.
+    const result = await globalThis[deciderKey].decide({
+      tenantId: 'verify', boardId: 'verify', ticketId: 'verify', text: 'A new problem started today.',
+    });
+    assert.equal(result.reason, 'message_not_candidate');
+  }
+}
+if (runtime !== 'temporal') console.log(`Inbound reply acknowledgment boot verified in plain Node (${runtime})`);

@@ -116,6 +116,9 @@ export function detectAutomatedInboundMessage(
     detail,
   });
 
+  // Order matters: the three signals `isAutomaticMail` accepts are checked before any other,
+  // so a message that also carries list or bulk headers still reports one of them.
+
   // RFC 3834 sec 5: any Auto-Submitted value other than "no" marks automatic submission.
   const autoSubmitted = get('auto-submitted');
   if (autoSubmitted && headerToken(autoSubmitted) !== 'no') {
@@ -186,6 +189,17 @@ export function detectAutomatedInboundMessage(
   }
 
   return { isAutomated: false, reason: null, detail: null };
+}
+
+/**
+ * The narrow meaning of automatic mail: Auto-Submitted other than `no`, a null
+ * Return-Path, or a delivery or read report. List, bulk and auto-responder headers
+ * alone do not count: a person's mail can carry them.
+ */
+export function isAutomaticMail(signal: AutomatedMessageSignal): boolean {
+  return signal.reason === 'auto-submitted'
+    || signal.reason === 'null-return-path'
+    || signal.reason === 'delivery-status-report';
 }
 
 export type OwnNotificationStampHeader = 'auto-submitted' | 'x-auto-response-suppress';

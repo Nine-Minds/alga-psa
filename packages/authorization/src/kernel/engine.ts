@@ -203,9 +203,13 @@ function combineMutationDecisions(
   primaryUserId: string,
   jointUserId: string
 ): AuthorizationMutationDecision {
+  const allowed = primary.allowed && joint.allowed;
+  const redactedFields = allowed
+    ? [...new Set([...(primary.redactedFields ?? []), ...(joint.redactedFields ?? [])])]
+    : [];
   return {
-    allowed: primary.allowed && joint.allowed,
-    redactedFields: [...new Set([...primary.redactedFields, ...joint.redactedFields])],
+    allowed,
+    redactedFields,
     reasons: [...tagReasons(primary.reasons, primaryUserId), ...tagReasons(joint.reasons, jointUserId)],
   };
 }

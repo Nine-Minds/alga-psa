@@ -25,12 +25,12 @@
     },
     {
       "name": "ticket.update",
-      "statements": 16,
+      "statements": 15,
       "locks": 1
     },
     {
       "name": "ticket.boardMove",
-      "statements": 31,
+      "statements": 30,
       "locks": 1
     },
     {
@@ -60,12 +60,12 @@
     },
     {
       "name": "timeEntry.approve",
-      "statements": 22,
-      "locks": 0
+      "statements": 23,
+      "locks": 2
     },
     {
       "name": "invoice.generate",
-      "statements": 226,
+      "statements": 227,
       "locks": 5
     },
     {
@@ -96,7 +96,7 @@
   ],
   "totals": {
     "statements": 508,
-    "locks": 20
+    "locks": 22
   },
   "denylist": [
     "^co_managed_",

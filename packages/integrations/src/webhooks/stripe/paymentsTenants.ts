@@ -1,5 +1,6 @@
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { tenantDb } from '@alga-psa/db';
+import { stripeWebhookSecretName } from '@alga-psa/types';
 
 /**
  * Tenant discovery for the Stripe payments webhook. The webhook has no session,
@@ -13,23 +14,36 @@ export function isTenantIdShape(value: string): boolean {
   return UUID_RE.test(value);
 }
 
-/** Every tenant with an enabled Stripe payment provider config. */
-export async function listEnabledStripeTenants(): Promise<string[]> {
+/** An enabled Stripe connection and the signing secret its config currently publishes. */
+export interface TenantWebhookConnection {
+  tenantId: string;
+  secretName?: string;
+}
+
+type ConfigRow = { tenant: string; webhook_secret_vault_path: string | null };
+
+const toConnection = (row: ConfigRow): TenantWebhookConnection => ({
+  tenantId: row.tenant,
+  secretName: stripeWebhookSecretName(row),
+});
+
+/** Every enabled Stripe connection. */
+export async function listEnabledStripeConnections(): Promise<TenantWebhookConnection[]> {
   const knex = await getAdminConnection();
   const rows = await tenantDb(knex, DISCOVERY_SCOPE)
     .unscoped('payment_provider_configs', 'enumerate enabled Stripe tenants for webhook signature selection')
     .where({ provider_type: 'stripe', is_enabled: true })
-    .select('tenant');
-  return Array.from(new Set(rows.map((r: { tenant: string }) => r.tenant)));
+    .select('tenant', 'webhook_secret_vault_path');
+  return (rows as ConfigRow[]).map(toConnection);
 }
 
-/** True when the tenant exists with an enabled Stripe payment provider config. */
-export async function isStripeTenantEnabled(tenantId: string): Promise<boolean> {
-  if (!isTenantIdShape(tenantId)) return false;
+/** The tenant's enabled Stripe connection, or null when it has none. */
+export async function findEnabledStripeConnection(tenantId: string): Promise<TenantWebhookConnection | null> {
+  if (!isTenantIdShape(tenantId)) return null;
   const knex = await getAdminConnection();
   const row = await tenantDb(knex, DISCOVERY_SCOPE)
     .unscoped('payment_provider_configs', 'check tenant has enabled Stripe config for per-tenant webhook route')
     .where({ provider_type: 'stripe', is_enabled: true, tenant: tenantId })
-    .first('tenant');
-  return !!row;
+    .first('tenant', 'webhook_secret_vault_path');
+  return row ? toConnection(row as ConfigRow) : null;
 }

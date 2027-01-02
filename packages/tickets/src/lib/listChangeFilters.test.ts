@@ -79,3 +79,9 @@ describe('ticket_id clause in live-change matching (T003)', () => {
     expect(matchesTicketListChange(base, { boardIds: ['other'], ...where('t-1') })).toBe(false);
   });
 });
+
+it('leaves a report link or a selected count to the server, which alone knows its membership', () => {
+  const reportWhere = { join: 'and' as const, clauses: [{ path: 'priority_id', operator: 'in' as const, value: ['p-1'] }] };
+  expect(matchesTicketListChange(base, { reportScope: 'client', reportWhere })).toBe(null);
+  expect(matchesTicketListChange(base, { quickStat: { key: 'open' } })).toBe(null);
+});

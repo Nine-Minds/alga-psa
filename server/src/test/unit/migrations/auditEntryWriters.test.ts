@@ -30,7 +30,8 @@ const TAKES_OPERATION = new Set([
   'packages/db/src/lib/accountingAudit.ts', 'packages/db/src/lib/auditLog.ts', 'packages/db/src/lib/invoiceAudit.ts',
   'packages/integrations/src/actions/externalMappingActions.ts', 'packages/integrations/src/lib/providerDisconnect/audit.ts',
   'server/src/lib/api/services/documents/fetchHostSettings.ts', 'server/src/lib/mobileAuth/mobileAuthService.ts',
-  'server/src/lib/service-requests/submissionAudit.ts', 'shared/workflow/runtime/actions/businessOperations/shared.ts',
+  'shared/lib/serviceRequests/submissionAudit.ts', 'shared/lib/serviceRequests/transitionSubmission.ts',
+  'shared/workflow/runtime/actions/businessOperations/shared.ts',
 ]);
 
 interface Write { at: string; table?: string; operation?: string; action?: string }
@@ -62,9 +63,12 @@ function writes(path: string): { found: Write[]; dynamic: string[] } {
         const entry = node.arguments.find(ts.isObjectLiteralExpression), at = `${path}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
         const operations = [...values(property(entry, 'operation')), ...(direct || property(entry, 'operation') ? [] : node.arguments.flatMap(values))];
         const details = property(entry, 'details'), [action] = values(property(details && ts.isObjectLiteralExpression(details) ? details : undefined, 'action'));
-        const [table] = [...values(property(entry, 'tableName', 'table_name')), WRITERS[name], local ? LOCAL_WRITERS[path][1] : undefined, COMPUTED_TABLE[path]].filter(Boolean);
+        // A table chosen by a condition is every table it can name; otherwise the first known one.
+        const named = values(property(entry, 'tableName', 'table_name'));
+        const [fallback] = [WRITERS[name], local ? LOCAL_WRITERS[path][1] : undefined, COMPUTED_TABLE[path]].filter(Boolean);
+        const tables = named.length ? named : [fallback];
         if (!operations.length) dynamic.push(at);
-        for (const operation of operations) found.push({ at, table, operation, action });
+        for (const operation of operations) for (const table of tables) found.push({ at, table, operation, action });
       }
     }
     ts.forEachChild(node, visit);
