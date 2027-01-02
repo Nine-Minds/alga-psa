@@ -2167,6 +2167,7 @@ async function applyRefundFailed(
 }
 
 const DEFERRED_REFUND_KIND = 'refund_awaiting_identity';
+const QUARANTINED_REFUND_KIND = 'refund_quarantined';
 const FLAG_DEFERRED_REFUND_WARN_AFTER_MS = 60 * 60 * 1000;
 
 interface DeferredRefundEvidence {
@@ -2210,6 +2211,18 @@ async function applyRefundEvidence(
 ): Promise<Exclude<AlgaPayEventHandlerOutcome, void>> {
   const { tenant, connectionId, trx } = ctx;
   const existing = await findTransactionIdentityInTx(trx, tenant, connectionId, incoming.transactionId);
+  if (existing?.transaction_kind === QUARANTINED_REFUND_KIND) {
+    const discrepancyCode =
+      typeof existing.metadata?.discrepancy_code === 'string' &&
+      existing.metadata.discrepancy_code.trim().length > 0
+        ? existing.metadata.discrepancy_code
+        : QUARANTINED_REFUND_KIND;
+    return {
+      status: 'quarantined',
+      discrepancyCode,
+      detail: `Refund "${incoming.transactionId}" was previously quarantined (${discrepancyCode}).`,
+    };
+  }
   const deferred = existing?.transaction_kind === DEFERRED_REFUND_KIND
     ? existing.metadata?.deferred_refund as DeferredRefundEvidence | undefined : undefined;
   const conflict = async () => {
@@ -2290,21 +2303,19 @@ async function applyRefundEvidence(
     (correlation.kind === 'unmatched' ||
       (correlation.kind === 'legacy' && Boolean(correlation.claimedCommandId)));
   if (needsFlagDeferral) {
-    if (existing?.applied_at || existing?.transaction_kind === 'payment_quarantined') {
-      if (existing.applied_at) {
-        const existingAmt = parseMinorAmount(existing.amount_minor);
-        const existingCurr = String(existing.currency_code ?? '').trim().toUpperCase();
-        const incomingCurr = evidence.currency.trim().toUpperCase();
-        if (
-          (existingAmt !== null && existingAmt !== evidence.amount) ||
-          (existingCurr && existingCurr !== incomingCurr) ||
-          (existing.original_transaction_id &&
-            existing.original_transaction_id !== evidence.originalTransactionId)
-        ) {
-          return conflict();
-        }
+    if (existing?.applied_at) {
+      const existingAmt = parseMinorAmount(existing.amount_minor);
+      const existingCurr = String(existing.currency_code ?? '').trim().toUpperCase();
+      const incomingCurr = evidence.currency.trim().toUpperCase();
+      if (
+        existing.transaction_kind === 'refund' &&
+        existingAmt === evidence.amount &&
+        existingCurr === incomingCurr &&
+        existing.original_transaction_id === evidence.originalTransactionId
+      ) {
+        return { status: 'applied' };
       }
-      return { status: 'applied' };
+      return conflict();
     }
     if (existing && !deferred) return conflict();
 
@@ -2461,6 +2472,33 @@ async function applyRefundEvidence(
   return outcome;
 }
 
+async function markDeferredRefundQuarantinedInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  row: Pick<AlgapayTransactionIdentityRow, 'transaction_id' | 'metadata'>,
+  discrepancyCode: string,
+  now: Date,
+): Promise<void> {
+  const { deferred_refund: _removedDeferred, ...restMeta } =
+    row.metadata && typeof row.metadata === 'object'
+      ? (row.metadata as Record<string, unknown>)
+      : {};
+  await algapayTables(trx, tenant)
+    .transactionIdentities()
+    .where({ connection_id: connectionId, transaction_id: row.transaction_id })
+    .update({
+      transaction_kind: QUARANTINED_REFUND_KIND,
+      applied_at: null,
+      updated_at: now,
+      metadata: JSON.stringify({
+        ...restMeta,
+        discrepancy_code: sanitizeSyncErrorCode(discrepancyCode),
+        quarantined_at: now.toISOString(),
+      }),
+    } as never);
+}
+
 /** Replay independently committed authoritative evidence after the original command is acknowledged. */
 export async function replayDeferredRefund(
   ctx: AlgaPayCommandHandlerContext,
@@ -2514,6 +2552,16 @@ export async function replayDeferredRefund(
         eventId: deferred.eventId,
         occurredAt: new Date(deferred.occurredAt),
       }, deferred.evidence);
+      if (outcome.status === 'quarantined') {
+        await markDeferredRefundQuarantinedInTx(
+          tx.knexTx,
+          ctx.tenant,
+          ctx.connectionId,
+          row,
+          outcome.discrepancyCode,
+          ctx.clock(),
+        );
+      }
       if (deferred.eventId && outcome.status !== 'ignored') {
         await tx.updateEventInboxStatus(
           ctx.tenant, ctx.connectionId, deferred.eventId, outcome.status,
@@ -2653,6 +2701,16 @@ export async function replayRefundsAwaitingFlag(
         },
         deferred.evidence,
       );
+      if (outcome.status === 'quarantined') {
+        await markDeferredRefundQuarantinedInTx(
+          tx.knexTx,
+          tenant,
+          connectionId,
+          row,
+          outcome.discrepancyCode,
+          clock(),
+        );
+      }
       if (deferred.eventId && outcome.status !== 'ignored') {
         await tx.updateEventInboxStatus(
           tenant,

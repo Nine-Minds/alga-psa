@@ -2429,6 +2429,139 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
           warnSpy.mockRestore();
         }
       });
+
+      it('quarantines a flag-deferred snapshot refund once on recovery without replaying, duplicating discrepancy history, or warning on later syncs', async () => {
+        const f = await scenario();
+        const refund = await dashboardRefund(f, 10000);
+        let flagState: boolean | 'unknown' = 'unknown';
+        const engine = makeFlagEngine(f, async () => flagState);
+        const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
+
+        try {
+          // Defer via snapshot repair so eventId is null (worst case for duplicate discrepancy history).
+          await engine.repairFromSnapshot(f.tenant, f.connectionId);
+          const deferredRow = await txnIdentity(f, refund.transaction_id);
+          expect(deferredRow).toMatchObject({
+            transaction_kind: 'refund_awaiting_identity',
+            applied_at: null,
+          });
+          expect(deferredRow.metadata.deferred_refund).toMatchObject({
+            awaiting: 'flag',
+            eventId: null,
+          });
+
+          // Induce a currency mismatch on the invoice before recovery so replay quarantines.
+          await db('invoices')
+            .where({ tenant: f.tenant, invoice_id: f.invoiceId })
+            .update({ currency_code: 'EUR' });
+
+          flagState = true;
+          await engine.runConnectionSync(f.tenant, f.connectionId, { skipPoll: true, skipOutbox: true });
+
+          expect(await amounts(f)).toEqual([50000]);
+          const quarantinedRow = await txnIdentity(f, refund.transaction_id);
+          expect(quarantinedRow).toMatchObject({
+            transaction_kind: 'refund_quarantined',
+            applied_at: null,
+          });
+          expect(quarantinedRow.metadata.deferred_refund).toBeUndefined();
+          expect(quarantinedRow.metadata).toMatchObject({
+            discrepancy_code: 'currency_mismatch',
+            quarantined_at: expect.any(String),
+          });
+
+          const initialDiscrepancies = await reviews(f);
+          expect(initialDiscrepancies).toHaveLength(1);
+          expect(initialDiscrepancies[0]).toMatchObject({
+            conflict_kind: 'currency',
+            dedupe_key: `currency:${refund.transaction_id}`,
+            status: 'open',
+          });
+          expect(initialDiscrepancies[0].history).toHaveLength(1);
+
+          // Repeated sync cycles, snapshot repairs, and duplicate event deliveries (both recovered
+          // and during a later prolonged outage) must never replay, re-post, append history, or warn.
+          for (let i = 0; i < 3; i += 1) {
+            await engine.runConnectionSync(f.tenant, f.connectionId, { skipPoll: true, skipOutbox: true });
+          }
+          await engine.repairFromSnapshot(f.tenant, f.connectionId);
+          await expect(sendRefund(f, refund)).resolves.toMatchObject({
+            status: 'quarantined',
+            discrepancyCode: 'currency_mismatch',
+          });
+
+          flagState = 'unknown';
+          host.clock.advance(2 * 60 * 60 * 1000);
+          await engine.runConnectionSync(f.tenant, f.connectionId, { skipPoll: true, skipOutbox: true });
+          await expect(sendRefund(f, refund, { collectionUnknown: true })).resolves.toMatchObject({
+            status: 'quarantined',
+            discrepancyCode: 'currency_mismatch',
+          });
+
+          expect(warnSpy).not.toHaveBeenCalled();
+          expect(await amounts(f)).toEqual([50000]);
+          const finalDiscrepancies = await reviews(f);
+          expect(finalDiscrepancies).toHaveLength(1);
+          expect(finalDiscrepancies[0].history).toHaveLength(1);
+          expect(await replayRefundsAwaitingFlag({
+            tenant: f.tenant,
+            connectionId: f.connectionId,
+            store: syncStore,
+            clock: () => host.clock.now(),
+            resolveCollectionFlag: async () => ({ collectionEnabled: true, collectionUnknown: false }),
+          })).toEqual({ replayed: 0, waiting: 0 });
+        } finally {
+          warnSpy.mockRestore();
+        }
+      });
+
+      it('quarantines a malformed refund reusing an applied payment or failed-refund transaction_id during a flag outage instead of returning applied', async () => {
+        const f = await scenario(50000);
+        const refund = await dashboardRefund(f, 50000);
+
+        // Reuse the applied settled payment's transaction_id (where original_transaction_id is null)
+        // with matching amount and currency during a flag outage.
+        await expect(
+          sendRefund(
+            f,
+            {
+              ...refund,
+              transaction_id: f.payment.transaction_id,
+              amount: 50000,
+              currency: 'USD',
+            },
+            { collectionUnknown: true },
+          ),
+        ).resolves.toMatchObject({
+          status: 'quarantined',
+          discrepancyCode: 'refund_identity_conflict',
+        });
+        expect(await amounts(f)).toEqual([50000]);
+        expect(
+          await db('algapay_reconciliation_discrepancies')
+            .where({ tenant: f.tenant, dedupe_key: `refund_identity:${f.payment.transaction_id}` }),
+        ).toHaveLength(1);
+
+        // Also reject a succeeded refund reusing an applied refund_failed transaction_id with matching amount/currency.
+        const f2 = await scenario(50000);
+        const failedRefund = await dashboardRefund(f2, 10000);
+        await expect(
+          sendRefund(f2, failedRefund, { status: 'failed', collectionUnknown: true }),
+        ).resolves.toEqual({ status: 'applied' });
+        expect((await txnIdentity(f2, failedRefund.transaction_id)).transaction_kind).toBe('refund_failed');
+
+        await expect(
+          sendRefund(f2, failedRefund, { status: 'succeeded', collectionUnknown: true }),
+        ).resolves.toMatchObject({
+          status: 'quarantined',
+          discrepancyCode: 'refund_identity_conflict',
+        });
+        expect(await amounts(f2)).toEqual([50000]);
+        expect(
+          await db('algapay_reconciliation_discrepancies')
+            .where({ tenant: f2.tenant, dedupe_key: `refund_identity:${failedRefund.transaction_id}` }),
+        ).toHaveLength(1);
+      });
     });
   });
 
