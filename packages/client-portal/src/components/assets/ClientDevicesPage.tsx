@@ -288,8 +288,7 @@ export function ClientDevicesPage() {
             <Button
               id={`devices-row-actions-${record.asset_id}`}
               variant="ghost"
-              size="sm"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
               aria-label={t('devices.rowActionsLabel', 'Row actions')}
             >
@@ -312,10 +311,8 @@ export function ClientDevicesPage() {
 
   if (error && !response) {
     return (
-      <Card>
-        <CardContent className="p-empty text-center text-[rgb(var(--color-text-700))]">
-          {error}
-        </CardContent>
+      <Card className="p-empty text-center text-[rgb(var(--color-text-700))]">
+        {error}
       </Card>
     );
   }

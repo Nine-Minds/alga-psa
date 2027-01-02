@@ -76,6 +76,12 @@ describe('co-managed project search carries the project number', () => {
     expect(sql.match(/'\{\}'::jsonb as metadata/g)).toHaveLength(3);
   });
 
+  it('leaves out the outside keys the project and task rows are indexed with', async () => {
+    const sql = await relationSql([]);
+    expect(sql).not.toContain('externalIdentifier');
+    expect(sql).not.toMatch(/"i"\."(subtitle|metadata|search_vector)"/);
+  });
+
   it('admits the number column in the customer-workspace policy the relation reads', () => {
     // That path builds its own `projects` relation (one per reader policy); the branch above can only
     // project a column the policy selected, so the column stays asserted where it is chosen.

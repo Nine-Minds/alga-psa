@@ -588,7 +588,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
                   </div>
                 );
               })}
-              <div className="flex items-center justify-between pt-1">
+              <div className="flex items-center justify-between pt-fact">
                 <span className="text-xs text-muted-foreground">
                   {t('userDetails.fields.workSchedule.weeklyTotal', { hours: weeklyScheduledHours(workSchedule) })}
                 </span>
@@ -644,7 +644,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
               })}
             </span>
             {user.last_login_method && (
-              <span className="text-xs text-muted-foreground block mt-1">
+              <span className="text-xs text-muted-foreground block mt-fact">
                 {t('users.table.viaMethod', { method: user.last_login_method })}
               </span>
             )}
@@ -655,12 +655,12 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
           <label className="text-sm font-medium mb-label block">
             {t('userDetails.fields.roles')}
           </label>
-          <div className="space-y-2">
+          <div className="space-y-board-card">
             {roles.map((role: IRole): React.JSX.Element => {
               // A capability-owned role is shown, never offered for removal: its owner assigns and removes it.
               if (isManagedRole(role)) {
                 return (
-                  <div key={role.role_id} className="space-y-2 p-2 bg-[rgb(var(--color-border-50))] rounded">
+                  <div key={role.role_id} className="space-y-head p-inset bg-[rgb(var(--color-border-50))] rounded">
                     <div className="flex items-center gap-toolbar">
                       <span className="text-sm">{role.role_name}</span>
                       <ManagedRoleBadge role={role} />
@@ -690,7 +690,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
                 </Button>
               );
               return (
-                <div key={role.role_id} className="flex items-center justify-between p-2 bg-[rgb(var(--color-border-50))] rounded">
+                <div key={role.role_id} className="flex items-center justify-between p-inset bg-[rgb(var(--color-border-50))] rounded">
                   <span className="text-sm">{role.role_name}</span>
                   {isOnlyRole
                     ? <Tooltip content={t('errors.roles.lastRole')}>{removeButton}</Tooltip>
@@ -699,7 +699,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
               );
             })}
           </div>
-          <div className="mt-2 flex gap-toolbar">
+          <div className="mt-head flex gap-toolbar">
             <CustomSelect
               options={availableRoleOptions}
               value={selectedRole}
@@ -749,10 +749,12 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
       ) : isAdmin && (
         <Card className="mt-block">
           <div className="p-tile">
-            <button
-              type="button"
+            <Button
+              id="user-admin-password-toggle"
               onClick={() => setIsAdminPasswordExpanded(!isAdminPasswordExpanded)}
-              className="w-full flex items-center justify-between text-left hover:bg-[rgb(var(--color-border-50))] p-2 rounded-md transition-colors"
+              variant="ghost"
+              size="row"
+              className="justify-between font-normal"
             >
               <span className="text-base font-medium">{t('userDetails.dialog.setPassword.title')}</span>
               {isAdminPasswordExpanded ? (
@@ -760,35 +762,34 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
               ) : (
                 <ChevronDown className="h-5 w-5 text-[rgb(var(--color-text-500))]" />
               )}
-            </button>
+            </Button>
           </div>
           {isAdminPasswordExpanded && (
-            <div className="px-4 pb-block">
+            <div className="px-tile-x pb-block">
               <form onSubmit={handleAdminChangePassword} className="space-y-field">
                 <div>
                   <label className="text-sm font-medium mb-label block">
                     {t('userDetails.fields.newPassword')}
                   </label>
-                  <div className="relative">
-                    <Input
-                      type={showAdminNewPassword ? "text" : "password"}
-                      value={adminNewPassword}
-                      onChange={(e) => setAdminNewPassword(e.target.value)}
-                      className="w-full pr-10"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowAdminNewPassword(!showAdminNewPassword)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                    >
-                      {showAdminNewPassword ? (
-                        <Eye className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
-                      ) : (
-                        <EyeOff className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
-                      )}
-                    </button>
-                  </div>
+                  <Input
+                    type={showAdminNewPassword ? "text" : "password"}
+                    value={adminNewPassword}
+                    onChange={(e) => setAdminNewPassword(e.target.value)}
+                    className="w-full"
+                    trailingAdornment={
+                      <button
+                        type="button"
+                        onClick={() => setShowAdminNewPassword(!showAdminNewPassword)}
+                      >
+                        {showAdminNewPassword ? (
+                          <Eye className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
+                        ) : (
+                          <EyeOff className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
+                        )}
+                      </button>
+                    }
+                    required
+                  />
                 </div>
                 <Button id='set-password-btn' type="submit" variant="default">
                   {t('userDetails.actions.setPassword')}
@@ -800,13 +801,13 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
       )}
 
         {passwordError && (
-          <span className="text-sm text-red-600 dark:text-red-400 mt-2">
+          <span className="text-sm text-red-600 dark:text-red-400 mt-head">
             {passwordError}
           </span>
         )}
 
         {passwordSuccess && (
-          <span className="text-sm text-green-600 dark:text-green-400 mt-2">
+          <span className="text-sm text-green-600 dark:text-green-400 mt-head">
             {passwordSuccess}
           </span>
         )}

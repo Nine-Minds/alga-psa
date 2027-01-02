@@ -72,6 +72,22 @@
   padding-inline: var(--ui-space-control-x);
 }
 
+/*
+ * The text of a comment in a timeline (`data-editor-kind="comment"`, set by CommentItem). Beside it
+ * stays the width of the selection ring; the distances above and below come from the comment.
+ */
+[data-editor-kind="comment"] .bn-editor {
+  padding-inline: var(--ui-space-fact);
+}
+
+[data-editor-kind="comment"] .bn-editor > .bn-block-group > .bn-block-outer:first-child > .bn-block > .bn-block-content {
+  padding-top: 0;
+}
+
+[data-editor-kind="comment"] .bn-editor > .bn-block-group > .bn-block-outer:last-child > .bn-block > .bn-block-content {
+  padding-bottom: 0;
+}
+
 [data-editor-kind="field"] .bn-toolbar {
   border: none;
   box-shadow: none;

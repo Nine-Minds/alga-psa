@@ -858,7 +858,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         <Alert variant="info">
           <AlertDescription>
             <div className="flex flex-wrap items-start justify-between gap-toolbar">
-              <div className="space-y-1">
+              <div className="space-y-fact">
                 <p className="font-semibold">{t('iapBanner.upgradePendingTitle')}</p>
                 <p className="text-sm">
                   {t('iapBanner.upgradePendingBody', { date: formatDate(iapContext.iap.expiresAt) })}
@@ -900,10 +900,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       <div className="grid grid-cols-1 gap-field sm:grid-cols-2 lg:grid-cols-4">
         {/* Licenses Used Card */}
         <Card className="p-tile">
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between mb-head">
             <User className="h-5 w-5 text-muted-foreground" />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <p className="text-2xl font-bold">
               {licenseInfo?.active_licenses}/{licenseInfo?.total_licenses ?? '∞'}
             </p>
@@ -913,10 +913,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
 
         {/* Monthly Cost Card */}
         <Card className="p-tile">
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between mb-head">
             <DollarSign className="h-5 w-5 text-muted-foreground" />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <p className="text-2xl font-bold">${monthlyTotal.toFixed(2)}</p>
             <p className="text-sm text-muted-foreground">
               {subscriptionInfo?.billing_interval === 'year' ? t('summary.perYear') : t('summary.perMonth')}
@@ -926,10 +926,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
 
         {/* Status Card */}
         <Card className="p-tile">
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between mb-head">
             <CheckCircle className="h-5 w-5 text-muted-foreground" />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <p className="text-2xl font-bold">{subscriptionInfo?.status ? subscriptionStatusLabel(t, subscriptionInfo.status) : t('common.unknown')}</p>
             <p className="text-sm text-muted-foreground">{t('summary.status')}</p>
           </div>
@@ -937,10 +937,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
 
         {/* Next Billing Card */}
         <Card className="p-tile">
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between mb-head">
             <Calendar className="h-5 w-5 text-muted-foreground" />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <p className="text-2xl font-bold">
               {subscriptionInfo?.next_billing_date
                 ? new Date(subscriptionInfo.next_billing_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -976,7 +976,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       {isSoloProTrial && soloProTrialEndDate && (
         <Card className="space-y-field border-blue-200 p-card dark:border-blue-800">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-toolbar">
               <Clock className="h-5 w-5 text-blue-600" />
               <CardTitle>{t('soloProTrial.title')}</CardTitle>
             </div>
@@ -987,7 +987,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               })}
             </Badge>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-head">
             <div className="flex justify-between text-sm text-muted-foreground">
               <span>{t('soloProTrial.trialActive')}</span>
               <span>{t('soloProTrial.trialEnds', { date: new Date(soloProTrialEndDate).toLocaleDateString() })}</span>
@@ -1002,14 +1002,14 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             </div>
           </div>
 
-          <div className="rounded-lg border p-tile bg-muted/50 space-y-3">
+          <div className="rounded-lg border p-tile bg-muted/50 space-y-block">
             <div>
               <p className="text-sm font-medium">{t('soloProTrial.proFeaturesActive')}</p>
               <p className="text-sm text-muted-foreground">
                 {t('soloProTrial.billingBody', { date: new Date(soloProTrialEndDate).toLocaleDateString() })}
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-toolbar">
               <Button id="convert-solo-trial-to-pro-btn" onClick={() => handleUpgradeClick('pro')} disabled={upgrading || loadingPreview}>
                 {loadingPreview ? t('common.loadingPricing') : t('soloProTrial.switchToPaidPro')}
               </Button>
@@ -1022,7 +1022,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       {isTrialing && trialEndDate && (
         <Card className="space-y-field border-blue-200 p-card dark:border-blue-800">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-toolbar">
               <Clock className="h-5 w-5 text-blue-600" />
               <CardTitle>{t('trialStatus.title')}</CardTitle>
             </div>
@@ -1034,7 +1034,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             </Badge>
           </div>
           {/* Progress bar */}
-          <div className="space-y-2">
+          <div className="space-y-head">
             <div className="flex justify-between text-sm text-muted-foreground">
               <span>{t('trialStatus.trialStarted')}</span>
               <span>{t('trialStatus.trialEnds', { date: new Date(trialEndDate).toLocaleDateString() })}</span>
@@ -1102,11 +1102,11 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           )}
 
           {/* Features available in current tier */}
-          <div className="space-y-2">
+          <div className="space-y-head">
             <Label className="text-sm font-medium">{t('planTier.featuresIncluded')}</Label>
-            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-toolbar sm:grid-cols-2">
               {displayedTierFeatures.map((feature) => (
-                <li key={feature} className="flex items-center space-x-2 text-sm">
+                <li key={feature} className="flex items-center space-x-toolbar text-sm">
                   <CheckCircle className="h-4 w-4 text-green-500" />
                   <span>{t(FEATURE_TRANSLATION_KEYS[feature], {
                     defaultValue: feature === TIER_FEATURES.SCIM_PROVISIONING
@@ -1130,23 +1130,23 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             <div>
               {/* Pro card */}
               <div className="rounded-lg border border-primary/30 bg-primary/5 p-tile flex flex-col">
-                <div className="flex items-center gap-2 mb-2">
+                <div className="flex items-center gap-toolbar mb-head">
                   <Zap className="h-5 w-5 text-primary" />
                   <h4 className="font-semibold">{t('planTier.proCardTitle')}</h4>
                 </div>
-                <p className="text-sm text-muted-foreground mb-3">
+                <p className="text-sm text-muted-foreground mb-block">
                   {t('planTier.proCardDescription')}
                 </p>
-                <ul className="space-y-1.5 text-sm mb-4 flex-1">
-                  <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-green-500 mt-0.5 shrink-0" /><span>{t('planTier.proFeatureMultiUser')}</span></li>
-                  <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-green-500 mt-0.5 shrink-0" /><span>{t('planTier.proFeatureCalendarSync')}</span></li>
-                  <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-green-500 mt-0.5 shrink-0" /><span>{t('planTier.proFeatureExtensions')}</span></li>
-                  <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-green-500 mt-0.5 shrink-0" /><span>{t('planTier.proFeatureSso')}</span></li>
-                  <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-green-500 mt-0.5 shrink-0" /><span>{t('planTier.proFeatureRmm')}</span></li>
-                  <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-green-500 mt-0.5 shrink-0" /><span>{t('planTier.proFeatureMobile')}</span></li>
+                <ul className="space-y-fact text-sm mb-block flex-1">
+                  <li className="flex items-start gap-toolbar"><CheckCircle className="h-4 w-4 text-green-500 mt-title shrink-0" /><span>{t('planTier.proFeatureMultiUser')}</span></li>
+                  <li className="flex items-start gap-toolbar"><CheckCircle className="h-4 w-4 text-green-500 mt-title shrink-0" /><span>{t('planTier.proFeatureCalendarSync')}</span></li>
+                  <li className="flex items-start gap-toolbar"><CheckCircle className="h-4 w-4 text-green-500 mt-title shrink-0" /><span>{t('planTier.proFeatureExtensions')}</span></li>
+                  <li className="flex items-start gap-toolbar"><CheckCircle className="h-4 w-4 text-green-500 mt-title shrink-0" /><span>{t('planTier.proFeatureSso')}</span></li>
+                  <li className="flex items-start gap-toolbar"><CheckCircle className="h-4 w-4 text-green-500 mt-title shrink-0" /><span>{t('planTier.proFeatureRmm')}</span></li>
+                  <li className="flex items-start gap-toolbar"><CheckCircle className="h-4 w-4 text-green-500 mt-title shrink-0" /><span>{t('planTier.proFeatureMobile')}</span></li>
                 </ul>
                 <Button id="upgrade-to-pro-btn" onClick={() => handleUpgradeClick('pro')} disabled={upgrading || loadingPreview} className="w-full">
-                  <Rocket className="mr-2 h-4 w-4" />
+                  <Rocket className="h-4 w-4" />
                   {loadingPreview ? t('common.loading') : t('planTier.upgradeToPro')}
                 </Button>
               </div>
@@ -1156,8 +1156,8 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
 
           {canStartSoloProTrial && (
             <div className="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 p-tile">
-              <h4 className="font-semibold mb-1">{t('planTier.tryProFreeTitle')}</h4>
-              <p className="text-sm text-muted-foreground mb-3">
+              <h4 className="font-semibold mb-title">{t('planTier.tryProFreeTitle')}</h4>
+              <p className="text-sm text-muted-foreground mb-block">
                 {t('planTier.tryProFreeBody')}
               </p>
               <Button
@@ -1208,7 +1208,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           title={t('productUpgrade.cardTitle')}
           description={t('productUpgrade.cardDescription')}
         >
-          <div className="rounded-lg border p-tile bg-muted/50 space-y-2">
+          <div className="rounded-lg border p-tile bg-muted/50 space-y-head">
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">{t('productUpgrade.currentPlanLabel')}</span>
               <span className="font-medium">{t('productUpgrade.algadeskPlanName')}</span>
@@ -1227,7 +1227,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               onClick={handleOpenProductUpgrade}
               disabled={loadingProductUpgradePreview || productUpgradeStatus.state === 'running'}
             >
-              <Rocket className="mr-2 h-4 w-4" />
+              <Rocket className="h-4 w-4" />
               {loadingProductUpgradePreview ? t('common.loading') : t('productUpgrade.openButton')}
             </Button>
           </div>
@@ -1257,7 +1257,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               >
                 <SettingsSection
                   title={(
-                    <span className="flex flex-wrap items-center gap-2">
+                    <span className="flex flex-wrap items-center gap-toolbar">
                       <span id={`account-addon-${addOnSlug}-heading`}>{ADD_ON_LABELS[card.addOn]}</span>
                       <Badge variant={isActive ? 'success' : 'default-muted'}>
                         {isActive ? t('aiAssistant.statusActive') : t('aiAssistant.statusAvailable')}
@@ -1287,7 +1287,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                   ) : isIapTenant ? (
                     <div className="rounded-lg border border-muted bg-muted/30 p-tile">
                       <h4 className="font-semibold">{t('aiAssistant.iapUnavailableTitle')}</h4>
-                      <p className="text-sm text-muted-foreground mt-1">
+                      <p className="text-sm text-muted-foreground mt-title">
                         {t('aiAssistant.iapUnavailableBody')}
                       </p>
                     </div>
@@ -1327,10 +1327,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       {scheduledChanges && (
         <Alert variant="info">
           <AlertDescription>
-            <p className="font-semibold mb-2">
+            <p className="font-semibold mb-head">
               {t('scheduledChanges.title')}
             </p>
-            <p className="text-sm mb-2">
+            <p className="text-sm mb-head">
               <span dangerouslySetInnerHTML={{
                 __html: t('scheduledChanges.body', {
                   current: scheduledChanges.current_quantity,
@@ -1339,7 +1339,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 }),
               }} />
             </p>
-            <div className="text-sm space-y-1">
+            <div className="text-sm space-y-fact">
               <div className="flex justify-between">
                 <span>{t('scheduledChanges.currentMonthlyCost')}</span>
                 <span className="font-medium">${scheduledChanges.current_monthly_cost.toFixed(2)}</span>
@@ -1350,7 +1350,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                   ${scheduledChanges.scheduled_monthly_cost.toFixed(2)}
                 </span>
               </div>
-              <div className="flex justify-between pt-1 border-t border-border">
+              <div className="flex justify-between pt-line border-t border-border">
                 <span className="font-semibold">{t('scheduledChanges.monthlySavings')}</span>
                 <span className="font-semibold">
                   ${scheduledChanges.monthly_savings.toFixed(2)}
@@ -1372,7 +1372,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               </p>
             </div>
             <Button id="upgrade-to-pro-licenses-btn" onClick={() => handleUpgradeClick('pro')} disabled={upgrading || loadingPreview}>
-              <Rocket className="mr-2 h-4 w-4" />
+              <Rocket className="h-4 w-4" />
               {loadingPreview ? t('common.loading') : t('planTier.upgradeToPro')}
             </Button>
           </div>
@@ -1380,7 +1380,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       ) : (
         <SettingsRow>
           <Button id="buy-more-licenses-btn" onClick={handleBuyMoreLicenses}>
-            <Rocket className="mr-2 h-4 w-4" />
+            <Rocket className="h-4 w-4" />
             {t('primaryActions.addLicenses')}
           </Button>
           <Button
@@ -1388,7 +1388,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             variant="outline"
             onClick={handleReduceLicenses}
           >
-            <MinusCircle className="mr-2 h-4 w-4" />
+            <MinusCircle className="h-4 w-4" />
             {t('primaryActions.removeLicenses')}
           </Button>
         </SettingsRow>
@@ -1434,17 +1434,17 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           </div>
           <ServicePrincipalUsageRow
             hasPro={tier ? tierHasFeature(tier, TIER_FEATURES.SERVICE_PRINCIPALS) : false}
-            className="flex items-center justify-between border-t pt-3 text-sm"
+            className="flex items-center justify-between border-t pt-block text-sm"
           />
         </div>
 
         {/* Pricing Info */}
-        <div className="space-y-2">
+        <div className="space-y-field">
           <div className="flex justify-between items-center">
             <Label>{t('licenseDetails.pricePerLicense')}</Label>
             <span className="font-semibold">{t('licenseDetails.pricePerMonth', { amount: licenseInfo?.price_per_license?.toFixed(2) ?? '0.00' })}</span>
           </div>
-          <div className="flex justify-between items-center pt-2 border-t">
+          <div className="flex justify-between items-center pt-line border-t">
             <Label className="font-semibold">{t('licenseDetails.currentMonthlyTotal')}</Label>
             <span className="text-xl font-bold">
               {licenseInfo?.total_licenses !== null
@@ -1471,8 +1471,8 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           <h4 className="font-semibold">{t('paymentInfo.currentPaymentMethod')}</h4>
 
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <div className="h-12 w-16 rounded border flex items-center justify-center bg-muted">
+            <div className="flex items-center space-x-block">
+              <div className="h-control-lg w-16 rounded border flex items-center justify-center bg-muted">
                 <CreditCard className="h-6 w-6" />
               </div>
               <div>
@@ -1486,7 +1486,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-field">
             <div className="flex justify-between">
               <Label>{t('paymentInfo.billingEmail')}</Label>
               <span className="text-sm">{paymentInfo?.billing_email}</span>
@@ -1521,22 +1521,21 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             </Badge>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-field">
             <div className="flex justify-between">
               <Label className="text-muted-foreground">{t('subscriptionDetails.billingCycle')}</Label>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Badge variant="outline">
                   {subscriptionInfo?.billing_interval === 'year' ? t('subscriptionDetails.annual') : t('subscriptionDetails.monthly')}
                 </Badge>
                 <Button
                   id="switch-billing-interval-btn"
                   variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs"
+                  size="xs"
                   onClick={handleIntervalSwitchClick}
                   disabled={loadingIntervalPreview}
                 >
-                  <ArrowRightLeft className="mr-1 h-3 w-3" />
+                  <ArrowRightLeft className="h-3 w-3" />
                   {loadingIntervalPreview
                     ? t('common.loading')
                     : subscriptionInfo?.billing_interval === 'year'
@@ -1559,7 +1558,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 {formatDate(subscriptionInfo?.next_billing_date)}
               </span>
             </div>
-            <div className="flex justify-between pt-2 border-t">
+            <div className="flex justify-between pt-line border-t">
               <Label className="font-semibold">
                 {subscriptionInfo?.billing_interval === 'year' ? t('subscriptionDetails.annualAmount') : t('subscriptionDetails.monthlyAmount')}
               </Label>
@@ -1584,9 +1583,9 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         }}
       >
         {invoices.length > 0 ? (
-          <div className="space-y-2 text-sm">
+          <div className="space-y-board-card text-sm">
             {invoices.map((invoice) => (
-              <div key={invoice.invoice_id} className="flex justify-between items-center py-3 border-b last:border-b-0">
+              <div key={invoice.invoice_id} className="flex justify-between items-center py-tile-y border-b last:border-b-0">
                 <div>
                   <p className="font-medium">{invoice.period_label}</p>
                   <p className="text-xs text-muted-foreground">
@@ -1601,8 +1600,8 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                     <Button
                       id={`view-invoice-${invoice.invoice_id}`}
                       variant="link"
-                      size="sm"
-                      className="h-auto p-0 text-xs"
+                      size="inline"
+                      className="text-xs"
                       onClick={() => window.open(invoice.invoice_pdf_url!, '_blank')}
                     >
                       {t('invoices.viewPdf')}
@@ -1794,7 +1793,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               {intervalPreview.currentInterval === 'month' ? (
                 <>
                   <p>{t('intervalSwitchDialog.toAnnualIntro')}</p>
-                  <div className="rounded-lg border p-tile space-y-2">
+                  <div className="rounded-lg border p-tile space-y-head">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">{t('intervalSwitchDialog.currentMonthlyTotal')}</span>
                       <span>${intervalPreview.currentTotal?.toFixed(2)}{t('intervalSwitchDialog.perMonthSuffix')}</span>
@@ -1808,7 +1807,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                       <span>${((intervalPreview.newTotal || 0) / 12).toFixed(2)}{t('intervalSwitchDialog.perMonthSuffix')}</span>
                     </div>
                     {intervalPreview.savingsPercent !== undefined && intervalPreview.savingsPercent > 0 && (
-                      <div className="flex justify-between font-semibold pt-2 border-t text-green-600">
+                      <div className="flex justify-between font-semibold pt-line border-t text-green-600">
                         <span>{t('intervalSwitchDialog.youSave')}</span>
                         <span>{t('intervalSwitchDialog.savingsPercent', { percent: intervalPreview.savingsPercent })}</span>
                       </div>
@@ -1818,7 +1817,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               ) : (
                 <>
                   <p>{t('intervalSwitchDialog.toMonthlyIntro')}</p>
-                  <div className="rounded-lg border p-tile space-y-2">
+                  <div className="rounded-lg border p-tile space-y-head">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">{t('intervalSwitchDialog.currentAnnualTotal')}</span>
                       <span>${intervalPreview.currentTotal?.toFixed(2)}{t('intervalSwitchDialog.perYearSuffix')}</span>
@@ -1886,7 +1885,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 <span dangerouslySetInnerHTML={{ __html: t('upgradeDialog.intro', { tier: TIER_LABELS[upgradeTargetTier] }) }} />
               </p>
 
-              <div className="rounded-lg border p-tile space-y-2">
+              <div className="rounded-lg border p-tile space-y-head">
                 {(upgradePreview.currentMonthly ?? 0) > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">{t('upgradeDialog.currentMonthlyTotal')}</span>
@@ -1901,7 +1900,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                     total: ((upgradePreview.newUserPrice || 0) * (upgradePreview.userCount || 0)).toFixed(2),
                   })}</span>
                 </div>
-                <div className="flex justify-between font-semibold pt-2 border-t">
+                <div className="flex justify-between font-semibold pt-line border-t">
                   <span>{t('upgradeDialog.newMonthlyTotal')}</span>
                   <span>${upgradePreview.newMonthly?.toFixed(2)}{t('upgradeDialog.perMonthSuffix')}</span>
                 </div>
@@ -1938,7 +1937,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         message={
           <div className="space-y-block">
             <p><span dangerouslySetInnerHTML={{ __html: t('downgradeDialog.intro') }} /></p>
-            <div className="rounded-lg border p-tile space-y-2">
+            <div className="rounded-lg border p-tile space-y-head">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{t('downgradeDialog.currentActiveUsers')}</span>
                 <span>{licenseInfo?.active_licenses ?? 0}</span>
@@ -1947,7 +1946,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 <span className="text-muted-foreground">{t('downgradeDialog.targetTier')}</span>
                 <span>{t('downgradeDialog.targetSolo')}</span>
               </div>
-              <div className="flex justify-between text-sm pt-2 border-t">
+              <div className="flex justify-between text-sm pt-line border-t">
                 <span className="text-muted-foreground">{t('downgradeDialog.whatChanges')}</span>
                 <span>{t('downgradeDialog.flatRate')}</span>
               </div>
@@ -1971,16 +1970,16 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           <div className="space-y-block">
             <p><span dangerouslySetInnerHTML={{ __html: t('soloProTrialDialog.intro') }} /></p>
 
-            <div className="rounded-lg border p-tile space-y-2">
+            <div className="rounded-lg border p-tile space-y-head">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{t('soloProTrialDialog.trialPeriod')}</span>
                 <span>{t('soloProTrialDialog.thirtyDays')}</span>
               </div>
-              <div className="flex justify-between text-sm pt-2 border-t">
+              <div className="flex justify-between text-sm pt-line border-t">
                 <span className="text-muted-foreground">{t('soloProTrialDialog.billingDuringTrial')}</span>
                 <span>{t('soloProTrialDialog.billingDuringTrialValue')}</span>
               </div>
-              <div className="flex justify-between text-sm pt-2 border-t">
+              <div className="flex justify-between text-sm pt-line border-t">
                 <span className="text-muted-foreground">{t('soloProTrialDialog.afterTrialEnds')}</span>
                 <span>{t('soloProTrialDialog.afterTrialEndsValue')}</span>
               </div>
@@ -2009,7 +2008,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               <p className="font-semibold">{t('productUpgrade.inProgressTitle')}</p>
             </div>
             <p className="text-sm text-muted-foreground">{t('productUpgrade.inProgressBody')}</p>
-            <div className="rounded-lg border p-tile space-y-2 text-sm">
+            <div className="rounded-lg border p-tile space-y-head text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t('productUpgrade.currentStepLabel')}</span>
                 <span className="font-medium">
@@ -2099,7 +2098,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 <p>
                   <span dangerouslySetInnerHTML={{ __html: t('productUpgrade.intro') }} />
                 </p>
-                <div className="rounded-lg border p-tile space-y-2 text-sm">
+                <div className="rounded-lg border p-tile space-y-head text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">{t('productUpgrade.targetPerSeatLabel')}</span>
                     <span>{t('productUpgrade.perSeatValue', { amount: productUpgradePreview.targetPerSeat.toFixed(2) })}</span>
@@ -2116,7 +2115,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                         : t('productUpgrade.intervalMonth')}
                     </span>
                   </div>
-                  <div className="flex justify-between font-semibold pt-2 border-t">
+                  <div className="flex justify-between font-semibold pt-line border-t">
                     <span>{t('productUpgrade.dueTodayLabel')}</span>
                     <span>
                       {productUpgradePreview.prorationAmount !== null

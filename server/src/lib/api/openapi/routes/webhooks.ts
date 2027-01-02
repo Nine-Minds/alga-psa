@@ -1,5 +1,6 @@
 import type { ZodTypeAny } from 'zod';
 import { WRITE_ORIGIN_KINDS } from '@alga-psa/db/writeOrigin';
+import { EXTERNAL_ENTITY_LINK_ENTITY_TYPES, EXTERNAL_LINK_RELATIONSHIPS } from '@alga-psa/types';
 import { WEBHOOK_EVENT_NAMES, webhookEventsForEntity } from '../../../webhooks/eventRegistry';
 import {
   EVENT_FILTER_DESCRIPTIONS,
@@ -641,6 +642,24 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
     }),
   );
 
+  const WebhookExternalLinkBlock = registry.registerSchema(
+    'WebhookExternalLinkBlockV1',
+    zOpenApi.object({
+      link_id: zOpenApi.string().guid(),
+      entity_type: zOpenApi.enum(EXTERNAL_ENTITY_LINK_ENTITY_TYPES).describe('What the link is on.'),
+      entity_id: zOpenApi.string().guid(),
+      system: zOpenApi.string().describe('System key, for example `jira`, `github` or `custom:<slug>`.'),
+      external_id: zOpenApi.string().describe('ID of the record in the external system.'),
+      external_parent_id: zOpenApi.string().nullable(),
+      realm: zOpenApi.string().nullable().describe('Site the external record belongs to; part of its identity.'),
+      url: zOpenApi.string().nullable().describe('Address of the external record, when known.'),
+      title: zOpenApi.string().nullable(),
+      relationship: zOpenApi.enum(EXTERNAL_LINK_RELATIONSHIPS),
+      external_status: zOpenApi.string().nullable().describe('Status last reported by the external system.'),
+      external_updated_at: zOpenApi.string().datetime().nullable(),
+    }),
+  );
+
   // Full ticket payload superset; per-event events use this with documented
   // additions/restrictions noted in their description.
   const TicketWebhookData = registry.registerSchema(
@@ -790,6 +809,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
         .describe(
           'Full comment thread, oldest first. Only included when the webhook subscription opted into the `comments` field.',
         ),
+      external_link: WebhookExternalLinkBlock.optional().describe('Only on ticket.external_link.*.'),
     }),
   );
 
@@ -862,6 +882,18 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
     'TicketSlaStageBreachedDeliveryV1',
     envelopeFor('ticket.sla_stage_breached', TicketWebhookData),
   );
+  const TicketExternalLinkAddedEnvelope = registry.registerSchema(
+    'TicketExternalLinkAddedDeliveryV1',
+    envelopeFor('ticket.external_link.added', TicketWebhookData),
+  );
+  const TicketExternalLinkUpdatedEnvelope = registry.registerSchema(
+    'TicketExternalLinkUpdatedDeliveryV1',
+    envelopeFor('ticket.external_link.updated', TicketWebhookData),
+  );
+  const TicketExternalLinkRemovedEnvelope = registry.registerSchema(
+    'TicketExternalLinkRemovedDeliveryV1',
+    envelopeFor('ticket.external_link.removed', TicketWebhookData),
+  );
 
   const outboundDefs: Array<{ event: string; envelope: ZodTypeAny; description: string }> = [
     {
@@ -929,6 +961,24 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       envelope: TicketSlaStageBreachedEnvelope,
       description:
         'Emitted when a ticket is closed after its SLA resolution deadline. It is not sent while the ticket is open, and not for a missed first response. `data.sla_stage` is `resolution`; the `sla_*` fields name the policy, the deadline and by how much it was missed.',
+    },
+    {
+      event: 'ticket.external_link.added',
+      envelope: TicketExternalLinkAddedEnvelope,
+      description:
+        'Emitted when a ticket or one of its comments is linked to a record in another system. `data.external_link` describes the link.',
+    },
+    {
+      event: 'ticket.external_link.updated',
+      envelope: TicketExternalLinkUpdatedEnvelope,
+      description:
+        'Emitted when a link changes, including a status reported by the outside system. `data.external_link` describes the link after the change.',
+    },
+    {
+      event: 'ticket.external_link.removed',
+      envelope: TicketExternalLinkRemovedEnvelope,
+      description:
+        'Emitted when a link is removed. `data.external_link` describes the link as it was. Not sent when the ticket itself is deleted.',
     },
   ];
 

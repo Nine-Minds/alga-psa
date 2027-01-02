@@ -409,7 +409,7 @@ export const ProjectTaskStatusSettings = forwardRef<
   }), [commitPendingChanges, hasPendingChanges, pendingOrders, pendingScopeModes]);
 
   if (loading) {
-    return <div className="p-4 text-sm text-gray-500">{t('common:status.loading')}</div>;
+    return <div className="p-tile text-sm text-gray-500">{t('common:status.loading')}</div>;
   }
 
   const scopeOptions = [
@@ -421,7 +421,7 @@ export const ProjectTaskStatusSettings = forwardRef<
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-field">
       <div>
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
           {t('settings.statuses.project.title')}
@@ -434,15 +434,15 @@ export const ProjectTaskStatusSettings = forwardRef<
       {pendingSummaries.length > 0 && (
         <div
           id="project-status-pending-banner"
-          className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+          className="rounded-lg border border-amber-300 bg-amber-50 p-inset text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
         >
-          <div className="flex items-start gap-2">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <div className="space-y-1">
+          <div className="flex items-start gap-toolbar">
+            <AlertTriangle className="mt-title h-4 w-4 shrink-0" aria-hidden="true" />
+            <div className="space-y-fact">
               <p className="font-medium">
                 {t('settings.statuses.pending_title', 'Unsaved status column changes')}
               </p>
-              <ul className="list-disc space-y-0.5 pl-4">
+              <ul className="list-disc space-y-title pl-indent">
                 {pendingSummaries.map((summary) => (
                   <li key={summary}>{summary}</li>
                 ))}
@@ -454,9 +454,9 @@ export const ProjectTaskStatusSettings = forwardRef<
       )}
 
       {phases.length > 0 && (
-        <div className="space-y-2 rounded-lg border bg-gray-50 dark:bg-[rgb(var(--color-border-50))] p-3">
+        <div className="space-y-field rounded-lg border bg-gray-50 dark:bg-[rgb(var(--color-border-50))] p-inset">
           <div>
-            <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">
+            <label className="mb-label block text-xs font-medium text-gray-500 dark:text-gray-400">
               {t('settings.statuses.scope_label')}
             </label>
             <CustomSelect
@@ -469,8 +469,8 @@ export const ProjectTaskStatusSettings = forwardRef<
           </div>
 
           {selectedPhaseId && (
-            <div className="space-y-2">
-              <div className="flex gap-2">
+            <div className="space-y-head">
+              <div className="flex gap-toolbar">
                 <Button
                   variant={isUsingProjectDefaults ? 'default' : 'outline'}
                   size="sm"
@@ -532,7 +532,7 @@ export const ProjectTaskStatusSettings = forwardRef<
         onRequestDelete={(item) => void initiateDelete(item.id, item.name)}
         canDelete={() => statuses.length > 1}
         emptyState={(
-          <div className="rounded-lg border-2 border-dashed p-4 text-center text-sm text-gray-500 dark:text-gray-400">
+          <div className="rounded-lg border-2 border-dashed p-tile text-center text-sm text-gray-500 dark:text-gray-400">
             <p className="font-medium">{t('settings.statuses.none_selected')}</p>
             <p>{t('settings.statuses.selector_none_selected_hint')}</p>
           </div>

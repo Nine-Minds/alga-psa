@@ -99,7 +99,7 @@ export function TicketContactGroupField({
       className={className}
     >
       {selected && selected.portal_blocked_count > 0 ? (
-        <p id={`${id}-portal-blocked`} className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+        <p id={`${id}-portal-blocked`} className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
           {t('contactGroup.portalBlocked', {
             count: selected.portal_blocked_count,
             defaultValue_one: '{{count}} member cannot open this ticket in the portal',

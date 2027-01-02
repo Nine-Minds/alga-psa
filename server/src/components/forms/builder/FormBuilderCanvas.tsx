@@ -9,6 +9,7 @@ import React from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { Eye, GripVertical, Plus, ShieldCheck } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useFormBuilderTranslation } from './i18n';
 import type {
   BasicFormField,
@@ -243,7 +244,7 @@ function CanvasElement({
           onStartRename();
         }
       }}
-      className={`relative rounded-md p-2 transition-colors focus:outline-none ${
+      className={`relative rounded-md p-inset transition-colors focus:outline-none ${
         isSelected
           ? 'ring-2 ring-[rgb(var(--color-primary-400))]'
           : 'ring-1 ring-transparent hover:ring-[rgb(var(--color-border-300))]'
@@ -263,23 +264,21 @@ function CanvasElement({
         <GripVertical className="h-4 w-4" />
       </span>
       {ruleCount > 0 || hasValidation ? (
-        <span className="absolute right-2 top-1 flex items-center gap-1">
+        <span className="absolute right-2 top-1 flex items-center gap-toolbar">
           {ruleCount > 0 ? (
-            <span
+            <Badge variant="default-muted" size="sm"
               title={t('formBuilder.canvas.ruleChip', { count: ruleCount })}
-              className="inline-flex items-center gap-0.5 rounded bg-[rgb(var(--color-border-100))] px-1 py-0.5 text-[10px] text-[rgb(var(--color-text-600))]"
             >
               <Eye className="h-3 w-3" />
               {ruleCount}
-            </span>
+            </Badge>
           ) : null}
           {hasValidation ? (
-            <span
+            <Badge variant="default-muted" size="sm"
               title={t('formBuilder.canvas.validationChip')}
-              className="inline-flex items-center rounded bg-[rgb(var(--color-border-100))] px-1 py-0.5 text-[10px] text-[rgb(var(--color-text-600))]"
             >
               <ShieldCheck className="h-3 w-3" />
-            </span>
+            </Badge>
           ) : null}
         </span>
       ) : null}

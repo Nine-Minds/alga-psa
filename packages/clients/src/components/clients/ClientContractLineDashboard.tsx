@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import dynamic from 'next/dynamic';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { SectionLoadError } from './SectionLoadError';
 import { useClientCrossFeature } from '../../context/ClientCrossFeatureContext';
@@ -77,7 +78,7 @@ const CustomBucketTooltip = ({ active, payload, label }: CustomBucketTooltipProp
   if (active && payload && payload.length) {
     const data = payload[0].payload; // Access the full data point for the hovered bar
     return (
-      <div className="bg-[rgb(var(--color-card))] p-2 border border-[rgb(var(--color-border-300))] rounded shadow-md text-sm">
+      <div className="bg-[rgb(var(--color-card))] p-inset border border-[rgb(var(--color-border-300))] rounded shadow-md text-sm">
         <p className="font-medium">{label}</p> {/* display_label */}
         <p className="text-primary-600">{t('clientContractLineDashboard.bucketTooltip.used', {
           hours: formatNumber(data.minutes_used / 60, HOURS_FORMAT),
@@ -402,10 +403,10 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
         </CardHeader>
         <CardContent>
           {loadingInvoices ? (
-            <div className="space-y-2">
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-8 w-full" />
+            <div className="space-y-head">
+              <Skeleton className="h-control w-full" />
+              <Skeleton className="h-control w-full" />
+              <Skeleton className="h-control w-full" />
             </div>
           ) : invoicesError ? (
             <SectionLoadError id="client-dashboard-invoices-retry" message={invoicesErrorMessage || loadErrorMessage} retryLabel={retryLabel} onRetry={fetchInvoices} />
@@ -433,9 +434,9 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
        </CardHeader>
        <CardContent>
          {loadingHours ? (
-           <div className="space-y-2">
-             <Skeleton className="h-8 w-full" />
-             <Skeleton className="h-8 w-full" />
+           <div className="space-y-head">
+             <Skeleton className="h-control w-full" />
+             <Skeleton className="h-control w-full" />
            </div>
          ) : hoursError ? (
            <SectionLoadError id="client-dashboard-hours-retry" message={hoursErrorMessage || loadErrorMessage} retryLabel={retryLabel} onRetry={fetchHours} />
@@ -463,24 +464,24 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
        <CardContent>
          {loadingBuckets ? (
            // Skeleton for grid layout
-           <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
+           <CardColumns wide>
              {[1, 2].map(i => (
                <Skeleton key={i} className="h-40 w-full" />
              ))}
-           </div>
+           </CardColumns>
          ) : bucketsError ? (
            <SectionLoadError id="client-dashboard-buckets-retry" message={bucketsErrorMessage || loadErrorMessage} retryLabel={retryLabel} onRetry={fetchBuckets} />
          ) : bucketData.length > 0 ? (
            // Render enhanced bucket usage charts in a grid
-           <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
+           <CardColumns wide>
             {bucketData.map((bucket) => (
               <div key={`${bucket.contract_line_id}-${bucket.service_id}`} className="flex flex-col items-center text-center p-tile border rounded-lg">
-                <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head h-10 flex items-center justify-center">
+                <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head h-control-lg flex items-center justify-center">
                   {bucket.display_label || [bucket.contract_line_name, bucket.covers_all_services
                     ? billingT('bucket.allServices', { defaultValue: 'All services' })
                     : billingT('bucket.pool', { defaultValue: 'Bucket pool' })].filter(Boolean).join(' - ')}
                 </span>
-                <div className="w-24 h-24 mb-2"> {/* Container for the chart */}
+                <div className="w-24 h-24 mb-head"> {/* Container for the chart */}
                    <Suspense fallback={<ChartSkeleton height="96px" type="radial" title={t('clientContractLineDashboard.usageChart', { defaultValue: 'Usage chart' })} showLegend={false} />}>
                      <ResponsiveContainer width="100%" height="100%">
                        <RadialBarChart
@@ -524,7 +525,7 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
                  </span>
                </div>
              ))}
-           </div>
+           </CardColumns>
          ) : (
            <span>{t('clientContractLineDashboard.noActiveBucketPlans', { defaultValue: 'No active bucket plans found.' })}</span>
          )}
@@ -538,9 +539,9 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
        </CardHeader>
        <CardContent>
          {loadingUsage ? (
-           <div className="space-y-2">
-             <Skeleton className="h-8 w-full" />
-             <Skeleton className="h-8 w-full" />
+           <div className="space-y-head">
+             <Skeleton className="h-control w-full" />
+             <Skeleton className="h-control w-full" />
            </div>
          ) : usageError ? (
            <SectionLoadError id="client-dashboard-usage-retry" message={usageErrorMessage || loadErrorMessage} retryLabel={retryLabel} onRetry={fetchUsage} />

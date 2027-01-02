@@ -399,10 +399,9 @@ describe('ClientPicker', () => {
   ])('keeps the %s trigger as tall as a field once a client is selected', async (_mode, source) => {
     render(<ClientPicker id="cp8" {...source} onSelect={vi.fn()} selectedClientId="Client-0" />);
     const trigger = document.getElementById('cp8-trigger')!;
-    // 24px picture + 4px padding + 2px border. The height is a minimum, so a larger picture would stretch it.
+    // 24px picture + 8px padding + 2px border = 34px. The height is a minimum, so a larger picture would stretch it.
     expect((await within(trigger).findByTestId('avatar')).dataset.size).toBe('xs');
-    expect(trigger.className.split(/\s+/)).toContain('py-0.5');
-    expect(trigger.className.split(/\s+/)).not.toContain('py-1');
+    expect(trigger.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-h-control', 'py-1']));
     // On the text baseline the picture makes the box 1.8px taller, and a button in the same row drops by that much.
     expect(trigger.className.split(/\s+/)).toContain('align-middle');
   });

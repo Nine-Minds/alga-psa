@@ -30,6 +30,7 @@ import PhaseQuickAdd from './PhaseQuickAdd';
 import TaskListView from './TaskListView';
 import { useDependencyGuard } from './useDependencyGuard';
 import { useProjectTaskFilters } from './useProjectTaskFilters';
+import { useTaskLinkChips } from './useTaskLinkChips';
 import { useUrlTaskOpenGuard } from './useUrlTaskOpenGuard';
 import { addDependencyToMap, removeDependencyFromMap } from '../lib/taskDependencyMap';
 import ProjectGanttView from './ProjectGanttView';
@@ -81,6 +82,7 @@ import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { generateKeyBetween } from 'fractional-indexing';
 import KanbanBoardSkeleton from '@alga-psa/ui/components/skeletons/KanbanBoardSkeleton';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useUserPreferencesBatch } from '@alga-psa/user-composition/hooks';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { getTeams, getTeamAvatarUrlsBatchAction, isTeamActionError } from '@alga-psa/teams/actions';
@@ -552,6 +554,10 @@ export default function ProjectDetail({
   const [allTaskTags, setAllTaskTags] = useState<ITag[]>([]);
   const [taskDocumentCounts, setTaskDocumentCounts] = useState<Map<string, number>>(new Map());
   const [taskCommentCounts, setTaskCommentCounts] = useState<Record<string, number>>({});
+  const [taskLinkChips, handleExternalLinksChanged] = useTaskLinkChips(
+    project.project_id,
+    !sharedMode && projectScreenOffers(projectSource.screen, 'project_manage'),
+  );
 
   // One criteria object drives the list, board, Gantt and every derived count
   // through the shared predicate in lib/taskFilters.
@@ -3557,14 +3563,14 @@ export default function ProjectDetail({
         <div className="mb-block flex-shrink-0">
           <div className="flex flex-wrap items-center gap-toolbar">
             <h2 className="text-xl font-bold">{t('billing.header.title', 'Billing')}</h2>
-            <span className="inline-flex items-center rounded-full bg-[rgb(var(--color-border-100))] px-2.5 py-0.5 text-xs font-semibold text-[rgb(var(--color-text-600))]">
+            <Badge variant="default-muted">
               {modelChipLabel}
-            </span>
+            </Badge>
             {readyEntryCount > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+              <Badge className="bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300 border-transparent">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                 {t('billing.header.readyChip', '{{count}} ready to bill', { count: readyEntryCount })}
-              </span>
+              </Badge>
             )}
             <div className="ml-auto">
               <ViewSwitcher
@@ -3636,7 +3642,7 @@ export default function ProjectDetail({
               id={`kanban-phase-status-scope-${selectedPhase.phase_id}`}
             />
             {selectedPhase.description && (
-              <p className="text-sm text-gray-600 mt-0.5">{selectedPhase.description}</p>
+              <p className="text-sm text-gray-600 mt-title">{selectedPhase.description}</p>
             )}
           </div>
         )}
@@ -3743,6 +3749,7 @@ export default function ProjectDetail({
             return acc;
           }, {} as Record<string, { total: number; completed: number; items?: Array<{ item_name: string; completed: boolean }> }>)}
           documentCounts={{}}
+          taskLinkChips={taskLinkChips}
           onTaskClick={handleTaskSelected}
           statusOnlyUpdate={sharedMode}
           onTaskDelete={writesLocked ? undefined : handleDeleteTaskClick}
@@ -3825,7 +3832,7 @@ export default function ProjectDetail({
               size="sm"
               onClick={showAllKanbanStatuses}
             >
-              <Eye className="mr-1.5 h-4 w-4" />
+              <Eye className="h-4 w-4" />
               {t('projectDetail.showAllColumns', 'Show all columns')}
             </Button>
           </div>
@@ -3845,6 +3852,7 @@ export default function ProjectDetail({
             taskTags={taskTags}
             taskDocumentCounts={taskDocumentCounts}
             taskCommentCounts={taskCommentCounts}
+            taskLinkChips={taskLinkChips}
             allTaskTags={allTaskTags}
             priorities={priorities}
             projectTreeData={projectTreeData}
@@ -4040,7 +4048,7 @@ export default function ProjectDetail({
                             collapse="always"
                             onClick={() => handleAddCard(status)}
                             disabled={isAddingTask || !selectedPhase}
-                            className="!w-5 !h-5 !min-h-0 flex-shrink-0 [&_svg]:h-3 [&_svg]:w-3"
+                            size="icon-xs" className="[&_svg]:h-3 [&_svg]:w-3"
                             label={t('projectDetail.addTask', 'Add task')}
                           />
                           )}
@@ -4075,6 +4083,7 @@ export default function ProjectDetail({
             users={users}
             projectTreeData={projectTreeData}
             onCommentCountChange={handleCommentCountChange}
+            onExternalLinksChanged={handleExternalLinksChanged}
           />
         ) : (
           <TaskQuickAdd

@@ -138,7 +138,7 @@ export function EmailNotificationPreferences() {
                 disabled={busy || !eligible.length}
                 onChange={() => save(category, !checked)} />
             </div>
-            <div className="ml-6 space-y-head">
+            <div className="ml-indent space-y-head">
               {category.subtypes.map(subtype => {
                 const disabled = !category.is_enabled || !subtype.is_enabled;
                 const control = `email-subtype-${subtype.id}`;

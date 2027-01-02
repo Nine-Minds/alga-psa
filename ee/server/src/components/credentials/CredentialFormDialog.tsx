@@ -378,7 +378,7 @@ export function CredentialFormDialog({
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <Label htmlFor="credential-form-password">{t('credentials.form.password')}</Label>
             <div className="flex items-center gap-toolbar">
               <Input
@@ -388,10 +388,10 @@ export function CredentialFormDialog({
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
               />
-              <Button id="credential-form-password-visibility" type="button" variant="ghost" size="sm" aria-label={t(passwordVisible ? 'credentials.form.passwordHide' : 'credentials.form.passwordShow')} onClick={() => setPasswordVisible((visible) => !visible)}>
+              <Button id="credential-form-password-visibility" type="button" variant="ghost" size="icon" aria-label={t(passwordVisible ? 'credentials.form.passwordHide' : 'credentials.form.passwordShow')} onClick={() => setPasswordVisible((visible) => !visible)}>
                 {passwordVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </Button>
-              <Button id="credential-form-password-copy" type="button" variant="ghost" size="sm" aria-label={t('credentials.form.passwordCopy')} disabled={!password} onClick={async () => { await navigator.clipboard?.writeText(password); setCopied(true); }}>
+              <Button id="credential-form-password-copy" type="button" variant="ghost" size="icon" aria-label={t('credentials.form.passwordCopy')} disabled={!password} onClick={async () => { await navigator.clipboard?.writeText(password); setCopied(true); }}>
                 <Copy className="h-4 w-4" />
               </Button>
               <Button
@@ -401,7 +401,7 @@ export function CredentialFormDialog({
                 size="sm"
                 onClick={() => setGeneratorOpen((open) => !open)}
               >
-                <Dice5 className="mr-1 h-3.5 w-3.5" />
+                <Dice5 className="h-3.5 w-3.5" />
                 {t('credentials.form.passwordGenerate')}
               </Button>
             </div>
@@ -432,7 +432,7 @@ export function CredentialFormDialog({
                   disabled={!Object.values(genSets).some(Boolean) || genLength < Object.values(genSets).filter(Boolean).length}
                   onClick={() => { const selected = (Object.keys(genSets) as Array<keyof typeof PASSWORD_SETS>).filter((key) => genSets[key]); setPassword(generatePassword(genLength, selected)); setPasswordVisible(true); }}
                 >
-                  <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                  <RefreshCw className="h-3.5 w-3.5" />
                   {t('credentials.form.passwordGeneratorGenerate')}
                 </Button>
               </div>
@@ -450,8 +450,8 @@ export function CredentialFormDialog({
             <p className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpLeadIn')}</p>
             <p className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpSecretHelp')}</p>
             {otpError && <p id="credential-form-otp-error" className="text-xs text-[rgb(var(--badge-error-text))]">{t(`credentials.form.${otpError === 'unsupportedParams' ? 'otpUnsupportedParams' : 'otpInvalid'}`)}</p>}
-            {otpPreview && <div className="pt-2"><p className="mb-label text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpPreviewHint')}</p><TotpCode {...otpPreview} idPrefix="credential-form-otp" onCopy={() => void navigator.clipboard?.writeText(otpPreview.code)} /></div>}
-            {editing?.hasOtp && !otpSecret.trim() && !otpCleared && <div className="flex items-center gap-toolbar pt-1"><p id="credential-form-otp-saved" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpSaved')}</p><Button id="credential-form-otp-remove" type="button" variant="ghost" size="sm" onClick={() => setOtpCleared(true)}>{t('credentials.form.otpRemove')}</Button></div>}
+            {otpPreview && <div className="pt-head"><p className="mb-label text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpPreviewHint')}</p><TotpCode {...otpPreview} idPrefix="credential-form-otp" onCopy={() => void navigator.clipboard?.writeText(otpPreview.code)} /></div>}
+            {editing?.hasOtp && !otpSecret.trim() && !otpCleared && <div className="flex items-center gap-toolbar pt-fact"><p id="credential-form-otp-saved" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpSaved')}</p><Button id="credential-form-otp-remove" type="button" variant="ghost" size="sm" onClick={() => setOtpCleared(true)}>{t('credentials.form.otpRemove')}</Button></div>}
             {otpCleared && <p id="credential-form-otp-removed" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpRemoved')}</p>}
           </div>
 

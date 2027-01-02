@@ -248,7 +248,7 @@ const InvoiceTemplates: React.FC = () => {
               })}
             </>
           ) : (
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-toolbar">
               <Settings className="w-4 h-4" />
               {value}
             </div>
@@ -290,7 +290,7 @@ const InvoiceTemplates: React.FC = () => {
             <Button
               id="invoice-template-actions-menu"
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">

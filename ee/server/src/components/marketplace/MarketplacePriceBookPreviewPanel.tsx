@@ -121,7 +121,7 @@ export function MarketplaceMonetaryDestinationsBanner({
           return (
             <div
               key={`${dest.header}:${dest.target}`}
-              className="flex items-center gap-1.5 rounded border border-[rgb(var(--color-border-200))] px-2 py-1 text-xs"
+              className="flex items-center gap-toolbar rounded border border-[rgb(var(--color-border-200))] px-inset-x py-fact text-xs"
             >
               <span className="font-medium text-[rgb(var(--color-text-900))]">{dest.header}:</span>
               <Badge variant={info.variant}>{info.text}</Badge>
@@ -247,7 +247,7 @@ export default function MarketplacePriceBookPreviewPanel({
         sortable: false,
         render: (_: unknown, row) =>
           row.sellPrices.length > 0 ? (
-            <div className="space-y-0.5 text-xs tabular-nums">
+            <div className="space-y-title text-xs tabular-nums">
               {row.sellPrices.map((cell, idx) => (
                 <div key={`${cell.header}-${idx}`}>
                   {cell.minorUnits !== null && cell.currency
