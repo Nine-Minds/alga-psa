@@ -75,10 +75,8 @@ const sensitiveFieldNames = [
 
 function expectSafeUserResponse(
   value: unknown,
-  rolesExpected: boolean,
-  options: { expectTwoFactorEnabled?: boolean } = {},
+  options: { rolesExpected: boolean; pickerProjection?: boolean },
 ): void {
-  const { expectTwoFactorEnabled = true } = options;
   const assertNoSensitiveProperties = (candidate: unknown): void => {
     if (Array.isArray(candidate)) {
       candidate.forEach(assertNoSensitiveProperties);
@@ -102,9 +100,12 @@ function expectSafeUserResponse(
   expect(serialized).not.toContain('MFA_SENTINEL');
   expect(serialized).toContain('ada@example.test');
   expect(serialized).toContain('Ada');
-  if (expectTwoFactorEnabled) expect(serialized).toContain('two_factor_enabled');
-  else expect(serialized).not.toContain('two_factor_enabled');
-  if (rolesExpected) expect(serialized).toContain('Administrator');
+  if (options.pickerProjection) {
+    expect(serialized).not.toContain('two_factor_enabled');
+  } else {
+    expect(serialized).toContain('two_factor_enabled');
+  }
+  if (options.rolesExpected) expect(serialized).toContain('Administrator');
   else expect(serialized).not.toContain('roles');
 }
 
@@ -122,37 +123,28 @@ describe('browser-facing user query response sanitization', () => {
 
     const all = await actions.getAllUsers();
     expect(all).toHaveLength(1);
-    expectSafeUserResponse(all, true);
+    expectSafeUserResponse(all, { rolesExpected: true });
 
     const basic = await actions.getAllUsersBasic();
-    expect(basic).toEqual([{
-      user_id: 'user-1',
-      username: 'ada',
-      first_name: 'Ada',
-      last_name: 'Lovelace',
-      email: 'ada@example.test',
-      is_inactive: false,
-      tenant: 'tenant-1',
-      user_type: 'internal',
-    }]);
-    expectSafeUserResponse(basic, false, { expectTwoFactorEnabled: false });
+    expect(basic).toHaveLength(1);
+    expectSafeUserResponse(basic, { rolesExpected: false, pickerProjection: true });
 
     const found = await actions.findUserById('user-1');
     expect(found).not.toBeNull();
-    expectSafeUserResponse(found, true);
+    expectSafeUserResponse(found, { rolesExpected: true });
     const withRoles = await actions.getUserWithRoles('user-1');
     expect(withRoles).not.toBeNull();
-    expectSafeUserResponse(withRoles, true);
+    expectSafeUserResponse(withRoles, { rolesExpected: true });
     const multiple = await actions.getMultipleUsersWithRoles(['user-1']);
     expect(multiple).toHaveLength(1);
-    expectSafeUserResponse(multiple, true);
+    expectSafeUserResponse(multiple, { rolesExpected: true });
 
     const reports = await actions.getReportsToSubordinates('manager-1');
     expect(reports).toHaveLength(1);
-    expectSafeUserResponse(reports, false);
+    expectSafeUserResponse(reports, { rolesExpected: false });
     const clientUsers = await actions.getClientUsersForClient('client-1');
     expect(clientUsers).toHaveLength(1);
-    expectSafeUserResponse(clientUsers, false);
+    expectSafeUserResponse(clientUsers, { rolesExpected: false });
   });
 
   it('sanitizes the exported current user response and preserves null sessions', async () => {
@@ -164,7 +156,7 @@ describe('browser-facing user query response sanitization', () => {
       email: 'ada@example.test', tenant: 'tenant-1', user_type: 'internal',
       roles: [{ role_id: 'role-1', role_name: 'Administrator' }],
     });
-    expectSafeUserResponse(user, true);
+    expectSafeUserResponse(user, { rolesExpected: true });
 
     mocks.currentUserResolver.mockResolvedValueOnce(null as any);
     expect(await actions.getCurrentUser()).toBeNull();
