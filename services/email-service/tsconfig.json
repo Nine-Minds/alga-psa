@@ -43,7 +43,7 @@
     "rootDir": "../..",
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts", "../../ee/packages/email-conversations/src/registration.ts", "../../types/**/*.d.ts", "../../shared/types/**/*.d.ts"],
+  "include": ["src/**/*.ts", "../../ee/packages/email-conversations/src/registration.ts", "../../ee/server/src/services/email/inboundReplyAcknowledgementRegistration.ts", "../../types/**/*.d.ts", "../../shared/types/**/*.d.ts"],
   "exclude": [
     "node_modules",
     "dist",

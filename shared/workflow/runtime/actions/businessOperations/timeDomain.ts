@@ -1,14 +1,15 @@
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { recordTicketAssigneeChange } from '@alga-psa/db';
 import { applySystemTaskPatch, type WorkflowProvenance } from '../../../../lib/projects/projectTaskWriteCore';
 import { assertHumanWorkAssignee, assertHumanWorkOwner, timeEntryWorkItem } from '../../../../lib/humanWork/assertHumanWorkAssignee';
+import { staffTicketOnTimeEntry } from '../../../../services/tickets/timeEntryTicketStaffing';
+import type { IUserWithRoles } from '@alga-psa/types';
 import { computeWorkDateFields, resolveUserTimeZone, truncateToMinute } from '@alga-psa/db/workDate';
 import { Temporal } from '@js-temporal/polyfill';
 import { toISODate } from '@alga-psa/core';
 import { hasPermissionByUserId } from './shared';
-import { recordTicketUpdateActivity, TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
+import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity/types';
 import {
   findOrCreateCurrentBucketUsageRecord,
   loadAfterHoursRuleForBucket,
@@ -825,60 +826,23 @@ async function applyTicketAssignmentSideEffects(params: {
 }): Promise<void> {
   const { trx, tenantId, actorUserId, ticketId, entryUserId } = params;
 
-  const existingResource = await tenantScopedTable(trx, 'ticket_resources', tenantId)
-    .where({ ticket_id: ticketId })
-    .where((query) => {
-      query.where('assigned_to', entryUserId).orWhere('additional_user_id', entryUserId);
-    })
-    .first();
+  // Staffing is decided for the run's actor.
+  const actor = await tenantScopedTable(trx, 'users', tenantId)
+    .where({ user_id: actorUserId })
+    .first('user_id', 'user_type', 'contact_id', 'tenant');
 
-  if (existingResource) {
+  if (!actor) {
     return;
   }
 
-  const ticket = await tenantScopedTable(trx, 'tickets', tenantId)
-    .where({ ticket_id: ticketId })
-    .select('assigned_to', 'assigned_team_id')
-    .first();
-
-  if (!ticket) {
-    return;
-  }
-
-  if (ticket.assigned_to && ticket.assigned_to !== entryUserId) {
-    await tenantScopedTable(trx, 'ticket_resources', tenantId).insert({
-      tenant: tenantId,
-      ticket_id: ticketId,
-      assigned_to: ticket.assigned_to,
-      additional_user_id: entryUserId,
-      assigned_at: new Date().toISOString(),
-    });
-    return;
-  }
-
-  if (!ticket.assigned_to) {
-    const stampedAt = new Date();
-    await tenantScopedTable(trx, 'tickets', tenantId)
-      .where({ ticket_id: ticketId })
-      .update({
-        assigned_to: entryUserId,
-        updated_at: stampedAt.toISOString(),
-        updated_by: actorUserId,
-      });
-    // The stamp moves "Last Updated", so the timeline says who was assigned.
-    await recordTicketUpdateActivity(trx, {
-      tenant: tenantId,
-      ticketId,
-      before: ticket,
-      patch: { assigned_to: entryUserId },
-      actor: { actorType: TICKET_ACTIVITY_ACTOR.WORKFLOW, userId: actorUserId },
-      source: TICKET_ACTIVITY_SOURCE.WORKFLOW,
-      occurredAt: stampedAt,
-      details: { trigger: 'time_entry_auto_assign' },
-    });
-    // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
-    await recordTicketAssigneeChange(trx, tenantId, ticketId);
-  }
+  await staffTicketOnTimeEntry(trx, {
+    tenant: tenantId,
+    actor: actor as IUserWithRoles,
+    ticketId,
+    entryUserId,
+    actorType: TICKET_ACTIVITY_ACTOR.WORKFLOW,
+    source: TICKET_ACTIVITY_SOURCE.WORKFLOW,
+  });
 }
 
 async function recalculateProjectTaskActualMinutes(

@@ -35,7 +35,10 @@ import {
 } from '../schemas/userSchemas';
 import { hashPassword, verifyPassword } from '@alga-psa/core/encryption';
 import { verifyAuthenticator } from '@alga-psa/auth';
+import { isUuidShaped } from '@alga-psa/validation';
+import { getInvitationPermissionDenial } from '../lib/invitationAuthorization';
 import { hasPermission } from '@alga-psa/user-composition/lib/permissions';
+import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 import { validateSystemContext } from '@alga-psa/db';
 import { uploadEntityImage, deleteEntityImage } from '@alga-psa/storage';
 import { getUserAvatarUrl } from '@alga-psa/formatting/avatarUtils';
@@ -312,7 +315,7 @@ export class UserService extends BaseService<IUser> {
    * needs marking used.
    */
   async createFromInvitation(data: any, context: ServiceContext, trx: Knex.Transaction, token: string): Promise<{ user: IUser; coManaged: boolean }> {
-    await this.ensurePermission(context, 'user', 'create');
+    await this.ensurePermission(context, 'user', 'create', trx);
     const { user, admission } = await this.createUsingTransaction(data, context, trx, { invitationToken: token });
     if (admission?.coManaged) {
       if (!admission.invitation || admission.invitation.role_id !== data.role_ids?.[0]) {
@@ -327,6 +330,47 @@ export class UserService extends BaseService<IUser> {
       if (updated !== 1) throw new Error('Invitation already consumed');
     }
     return { user, coManaged: admission?.coManaged === true };
+  }
+
+  private async authorizeInvitation(
+    trx: Knex.Transaction,
+    tenant: string,
+    token: string,
+    data: { email: string; role_ids?: string[] },
+    admission: InternalUserLicenseLimitResult | null,
+  ): Promise<void> {
+    // Read the current grant under the seat lock acquired by admission. A
+    // resend can invalidate the token after the public verification step.
+    const scoped = tenantDb(trx, tenant);
+    const invitation = await scoped.table('user_invitations')
+      .where({ token, used_at: null, email_normalized: data.email.trim().toLowerCase() })
+      .where('expires_at', '>', trx.raw('clock_timestamp()'))
+      .forUpdate().first('invitation_id', 'role_id', 'metadata');
+    if (!invitation?.role_id || data.role_ids?.length !== 1 || data.role_ids[0] !== invitation.role_id) {
+      throw new Error('Invalid or changed invitation');
+    }
+
+    const role = await scoped.table('roles').where({ role_id: invitation.role_id, msp: true }).whereNull('managed_by').first('role_id');
+    if (!role) throw new Error('Invalid invitation role');
+
+    // Seat admission binds the initial administrator to the pending sponsor
+    // operation. Ordinary invitations must establish their own inviter's authority.
+    if (admission?.ok && admission.invitation?.initialAdministrator &&
+        admission.invitation.invitation_id === invitation.invitation_id) return;
+
+    // The legacy resend could overwrite role_id without updating created_by.
+    // Issuance records the authenticated sender and the exact role together.
+    const grant = invitation.metadata?.role_grant;
+    if (grant?.role_id !== invitation.role_id || !isUuidShaped(grant.granted_by)) {
+      throw new Error('Permission denied: Ask an authorized administrator to send a new invitation');
+    }
+    const inviter = await scoped.table<IUser>('users')
+      .where({ user_id: grant.granted_by, is_inactive: false }).first();
+    if (!inviter) throw new Error('Permission denied: Invitation issuer is no longer authorized');
+
+    const permissionDenial = await getInvitationPermissionDenial(inviter, trx);
+    if (permissionDenial) throw new Error(permissionDenial);
+    await assertMspRoleGrantsWithinActorPermissions(inviter.user_id, tenant, trx, [invitation.role_id]);
   }
 
   private async createUsingTransaction(
@@ -354,6 +398,10 @@ export class UserService extends BaseService<IUser> {
         if (isInternalUserLicenseLimitRejected(admission)) {
           throw new LicenseLimitError(admission.error, admission.code);
         }
+      }
+
+      if (admissionOptions.invitationToken) {
+        await this.authorizeInvitation(trx, context.tenant, admissionOptions.invitationToken, data, admission);
       }
 
       // Validate email uniqueness per tenant + user_type (allow same email across different types)
@@ -416,6 +464,12 @@ export class UserService extends BaseService<IUser> {
             throw new ValidationError('Cannot assign an MSP role to a client portal user.');
           }
         }
+      }
+
+      if (!admissionOptions.invitationToken && context.userId !== '00000000-0000-0000-0000-000000000000' &&
+          targetUserType === 'internal') {
+        await this.ensurePermission(context, 'user', 'update', trx);
+        await assertMspRoleGrantsWithinActorPermissions(context.userId, context.tenant, trx, data.role_ids);
       }
 
       // Prepare user data
@@ -940,6 +994,9 @@ export class UserService extends BaseService<IUser> {
 
       // Replace the role set, re-deriving contacts.is_client_admin from it.
       // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+      if (context.userId !== '00000000-0000-0000-0000-000000000000') {
+        await assertMspRoleGrantsWithinActorPermissions(context.userId, context.tenant, trx, roleIds, userId);
+      }
       await setUserRoles(trx, context.tenant, userId, roleIds);
 
       // Log role change activity
@@ -1950,8 +2007,7 @@ export class UserService extends BaseService<IUser> {
       return;
     }
 
-    const { knex } = await this.getKnex();
-    const db = trx || knex;
+    const db = trx ?? (await this.getKnex()).knex;
     
     const hasPermissionResult = await hasPermission(context.user || { user_id: context.userId }, resource, action, db);
     

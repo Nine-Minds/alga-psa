@@ -1901,6 +1901,11 @@
       "exact": "Correspondência exata",
       "differs": "Difere do catálogo",
       "needsDecision": "Requer decisão"
+    },
+    "ignoredRates": {
+      "intro": "{{contract}}: quando esta linha seguir o catálogo, o faturamento ignorará esses preços personalizados em serviços do pacote. Limpá-los não altera a fatura.",
+      "alsoClear": "Limpar também esses preços",
+      "changed": "{{refused}} linha(s) foram recusadas porque os preços de serviços ignorados mudaram desde a prévia. Nada foi alterado nelas."
     }
   },
   "priceBooks": {

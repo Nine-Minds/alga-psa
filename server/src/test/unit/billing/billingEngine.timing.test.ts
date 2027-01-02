@@ -784,7 +784,8 @@ describe("BillingEngine billing timing", () => {
     ).toHaveBeenCalledWith(
       "client-1",
       { startDate: "2025-02-01", endDate: "2025-03-01" },
-      { includeEndedWithDueArrears: true },
+      // Invoice runs load ended arrears lines and the lines' service configurations with them.
+      { includeEndedWithDueArrears: true, includeServiceConfigurations: true },
     );
     expect(getBillingCycle).not.toHaveBeenCalled();
   });

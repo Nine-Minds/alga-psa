@@ -27,13 +27,19 @@ import {
   addEmailConversationCorrespondents, confirmEmailConversationSend, createTicketEmailConversation, deliverEmailConversationSend,
   reconcileEmailConversationSends,
   EMAIL_RECIPIENTS_DRAFT_FIELD, hashEmailConversationEnvelope, prepareEmailConversationSend, registerEmailConversationMatcherAvailability,
-  type EmailConversationSendReview,
+  type EmailConversationSendReview, HELD_REPLY_SOURCE_RETENTION_DAYS, readHeldReplySource,
 } from '@alga-psa/ee-email-conversations';
 import { registerEmailConversationInboundRuntime, registerEmailConversationKind } from '../../lib/conversations/registerEmailConversationKind';
 import { exportTenantData } from '../../lib/tenant-management/tenant-export';
 import { exportTenantData as exportTenantDataActivity } from '../../../../temporal-workflows/src/activities/tenant-export-activities';
-import { deleteTenantData } from '../../../../temporal-workflows/src/activities/tenant-deletion-activities';
+import { deleteTenantData, removeTenantConversationFileObjects } from '../../../../temporal-workflows/src/activities/tenant-deletion-activities';
+import { purgeHeldReplySources, tenantsWithHeldReplySources } from '../../lib/conversations/heldReplySourceCleanup';
+import { recoverFileUploads } from '@alga-psa/storage/fileUploadTransaction';
+import { registerInboundQuarantineNotifier, clearInboundQuarantineNotifier } from '@alga-psa/shared/services/email/inboundQuarantine';
+import { QUARANTINE_DAILY_ROW_CAP_PER_MAILBOX } from '@alga-psa/shared/services/email/inboundQuarantineConstants';
 import { startSmtpCapture, type SmtpCapture } from './helpers/smtpCapture';
+import { ADD_ONS } from '@alga-psa/types';
+import { registerInboundReplyAcknowledgementRuntime } from '../../services/email/inboundReplyAcknowledgementRegistration';
 import emailConversationStorageMigration from '../../../migrations/20261227172835_create_email_conversation_storage.cjs';
 
 import { processInboundEmailInApp } from '@alga-psa/shared/services/email/processInboundEmailInApp';
@@ -55,9 +61,12 @@ const harness = vi.hoisted(() => {
   process.env.EDITION = 'enterprise';
   return {
     admin: undefined as Knex | undefined, uploads: [] as string[], publishWorkflow: vi.fn(), sources: new Map<string, Buffer>(),
+    storageFail: { upload: false, delete: false },
     // Conversation objects written by the inbound file writer, and how the next writes behave.
     objects: new Map<string, Buffer>(), failUploads: 0, onUpload: undefined as (() => Promise<void>) | undefined,
     publishTransition: vi.fn(), acknowledge: vi.fn(), reopenAttempts: new Map<string, number>(),
+    /** True runs the real decider, as the mail service registers it, instead of `acknowledge`. */
+    realDecider: false,
   };
 });
 vi.mock('@alga-psa/event-bus/publishers', () => ({
@@ -76,9 +85,19 @@ vi.mock('@alga-psa/shared/services/email/unifiedInboundEmailQueue', async (load)
     ttl: async () => 3600,
   }),
 }));
-vi.mock('@alga-psa/shared/services/email/inboundReplyAcknowledgementDecider', () => ({
-  resolveInboundReplyAcknowledgementDecider: async () => ({ decide: harness.acknowledge }),
-}));
+vi.mock('@alga-psa/shared/services/email/inboundReplyAcknowledgementDecider', async (load) => {
+  const actual = await load() as typeof import('@alga-psa/shared/services/email/inboundReplyAcknowledgementDecider');
+  return {
+    ...actual,
+    resolveInboundReplyAcknowledgementDecider: async () => (harness.realDecider
+      ? actual.resolveInboundReplyAcknowledgementDecider()
+      : { decide: harness.acknowledge }),
+  };
+});
+// The mail service compiles `@ee` to the CE stubs; without its registration this is what it runs.
+vi.mock('@ee/services/email/inboundReplyAcknowledgementDecider', () => vi.importActual(
+  '../../../../../packages/ee/src/services/email/inboundReplyAcknowledgementDecider',
+));
 vi.mock('@temporalio/activity', () => ({
   Context: { current: () => ({ log: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() } }) },
 }));
@@ -97,16 +116,21 @@ vi.mock('@alga-psa/storage/StorageProviderFactory', async (load) => ({
       if (!body) throw new Error('object not found');
       return body;
     },
-    upload: async (body: Buffer, path: string) => {
+    // Both suites write through this provider: held reply sources by their own key prefix, conversation files elsewhere.
+    upload: async (body: Buffer, key: string) => {
+      if (harness.storageFail.upload) throw new Error('storage unavailable');
       if (harness.failUploads > 0) {
         harness.failUploads -= 1;
         throw new Error('storage unavailable');
       }
       await harness.onUpload?.();
-      harness.objects.set(path, body);
-      return { path, size: body.length };
+      (key.startsWith('email-conversation-held/') ? harness.sources : harness.objects).set(key, Buffer.from(body));
+      return { path: key, size: body.length, mime_type: 'message/rfc822' };
     },
-    delete: async (path: string) => { harness.objects.delete(path); },
+    delete: async (key: string) => {
+      if (harness.storageFail.delete) throw new Error('storage unavailable');
+      (key.startsWith('email-conversation-held/') ? harness.sources : harness.objects).delete(key);
+    },
   }) },
 }));
 vi.mock('@ee/lib/storage/s3-client', () => ({
@@ -152,6 +176,7 @@ beforeEach(() => {
   invalidateCapability('ticket-conversations');
   harness.uploads.length = 0;
   harness.sources.clear();
+  harness.storageFail = { upload: false, delete: false };
   harness.objects.clear();
   harness.failUploads = 0;
   harness.onUpload = undefined;
@@ -159,6 +184,7 @@ beforeEach(() => {
   harness.publishWorkflow.mockClear();
   harness.publishTransition.mockClear();
   harness.reopenAttempts.clear();
+  harness.realDecider = false;
   harness.acknowledge.mockReset().mockResolvedValue({ decision: 'NOT_ACK', source: 'ee_ai', attempted: true, reason: 'ai_classified' });
 });
 afterEach(() => {
@@ -2060,19 +2086,18 @@ describe('S25 inbound email conversations', () => {
         ? response(apiId, wireId, f.a.alias, htmlReply(f.a.token)) : response(nextApiId, nextWireId, wireId),
     } } } });
 
-    const processGmail = async (id: string, digest: string) => {
+    const processGmail = async (id: string, raw: Buffer) => {
       const emailData = await adapter.getMessageDetails(id);
       expect(emailData.id).toBe(id);
       expect(emailData.sourceSha256).toBeUndefined();
       if (id === apiId) expect(emailData.body.textDerivedFromHtml).toBe(true);
-      const loadSourceSha256 = vi.fn(async () => digest);
+      const loadSourceMime = vi.fn(async () => raw);
       expect(await processInboundEmailInApp({ tenantId: f.tenant, providerId: f.sender.providerId, emailData },
-        { loadSourceSha256 })).toEqual(enabled);
-      expect(loadSourceSha256).toHaveBeenCalledOnce();
+        { loadSourceMime })).toEqual(enabled);
+      expect(loadSourceMime).toHaveBeenCalledOnce();
     };
-    const digest = first.input.emailData.sourceSha256!;
-    await processGmail(apiId, digest);
-    await processGmail(apiId, digest);
+    await processGmail(apiId, first.rawMime);
+    await processGmail(apiId, first.rawMime);
     await expectHtmlPublication(f, 'Vendor.First@vendor.example.test', f.a.conversationId, f.ticketId);
     const row = await stage(f, { ...first, id: 'Vendor.First@vendor.example.test' });
     expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'ack', ...enabled });
@@ -2083,7 +2108,7 @@ describe('S25 inbound email conversations', () => {
     expect(await f.table('conversation_message_publications')).toHaveLength(1);
     expect(await f.table(correspondents).where({ conversation_id: f.a.conversationId })).toHaveLength(1);
     expect(harness.publishWorkflow).toHaveBeenCalledOnce();
-    await processGmail(nextApiId, 'b'.repeat(64));
+    await processGmail(nextApiId, Buffer.from('second Gmail source'));
     expect(await f.table(receipts).orderBy('message_id').select('message_id', 'conversation_id')).toEqual([
       { message_id: 'Vendor.First@vendor.example.test', conversation_id: f.a.conversationId },
       { message_id: 'Vendor.Second@vendor.example.test', conversation_id: f.a.conversationId },
@@ -2900,6 +2925,10 @@ describe('S25 inbound email conversations', () => {
       });
       expect(harness.acknowledge.mock.calls[0][0].text).not.toContain('tc1:');
 
+      expect((await f.reopenings())[0].details).toMatchObject({
+        acknowledgement_check: { decision: 'NOT_ACK', reason: 'ai_classified', attempted: true },
+      });
+
       const outbox = await f.table('inbound_email_outbox');
       const trace = JSON.stringify([await f.reopenings(), outbox, harness.publishTransition.mock.calls]);
       for (const secret of ['PRIVATE-VENDOR-TEXT', 'colleague@vendor.example.test', f.a.conversationId, 'Second vendor']) {
@@ -3052,9 +3081,15 @@ describe('S25 inbound email conversations', () => {
       const f = await closedWorld();
       await f.close(new Date(Date.now() - 48 * hour));
       const first = await message(f, { token: f.a.token });
-      const second = await message(f, { token: f.a.token, headers: ['Auto-Submitted: auto-replied'] });
+      const second = await message(f, { token: f.a.token });
       const other = await message(f, { token: f.b.token });
-      await Promise.all([deliver(f, 'legacy', first), deliver(f, 'durable', second), deliver(f, 'legacy', other)]);
+      const automatic = await message(f, { token: f.a.token, headers: ['Auto-Submitted: auto-replied'] });
+      await Promise.all([
+        deliver(f, 'legacy', first), deliver(f, 'durable', second), deliver(f, 'legacy', other),
+        deliver(f, 'durable', automatic),
+      ]);
+      // The automatic reply stays where it was addressed, whether or not a follow-up exists yet.
+      await f.assertLanded(automatic.id);
       const links = await f.table(followUps);
       expect(links).toHaveLength(2);
       expect(await f.table('tickets')).toHaveLength(3);
@@ -3062,7 +3097,7 @@ describe('S25 inbound email conversations', () => {
         const link = links.find((row) => row.source_conversation_id === source.conversationId)!;
         await f.assertLanded(msg.id, link.destination_conversation_id, link.destination_ticket_id);
       }
-      expect(await f.table('comments')).toHaveLength(3);
+      expect(await f.table('comments')).toHaveLength(4);
       expect(await f.table('conversations')).toHaveLength(4);
       expect(f.attempts()).toBe(0);
       await f.assertClosed();
@@ -3305,6 +3340,259 @@ describe('S25 inbound email conversations', () => {
       await f.assertReopened();
     });
 
+    describe('acknowledgment check as the mail service runs it', () => {
+      type Side = 'customer' | 'vendor';
+      type Answer = 'ACK' | 'NOT_ACK' | 'maybe' | 500 | 402 | 'hang';
+      const sides = ['customer', 'vendor'] as const;
+      const matrix = sides.flatMap((side) => (['legacy', 'durable'] as const).map((path) => [side, path] as const));
+      const thanksText = 'Thanks, all good';
+      const cueText = 'Thanks, but it broke again.';
+      const longText = `The replacement part failed again ${'and the machine will not start '.repeat(8)}today.`;
+      let answer: Answer = 'ACK';
+      let requests: { body: any; feature?: string }[] = [];
+      let abandoned = 0;
+      const gateway = createServer((request, response) => {
+        const chunks: Buffer[] = [];
+        request.on('data', (chunk) => chunks.push(chunk));
+        request.on('end', () => {
+          requests.push({
+            body: JSON.parse(Buffer.concat(chunks).toString('utf8')),
+            feature: request.headers['x-alga-ai-feature'] as string,
+          });
+          if (answer === 'hang') {
+            response.on('close', () => { abandoned += 1; });
+            return;
+          }
+          const status = typeof answer === 'number' ? answer : 200;
+          response.writeHead(status, { 'content-type': 'application/json' });
+          response.end(JSON.stringify(status === 200
+            ? { choices: [{ index: 0, message: { role: 'assistant', content: answer } }] }
+            : { error: { message: 'PRIVATE-PROVIDER-ERROR', code: status === 402 ? 'out_of_credits' : 'boom' } }));
+        });
+      });
+
+      beforeAll(async () => {
+        await new Promise<void>((resolve) => gateway.listen(0, '127.0.0.1', resolve));
+        // What the mail service's boot entry calls: the real Enterprise decider.
+        registerInboundReplyAcknowledgementRuntime();
+      });
+      afterAll(async () => {
+        gateway.closeAllConnections();
+        await new Promise((resolve) => gateway.close(resolve));
+      });
+      beforeEach(() => {
+        harness.realDecider = true;
+        answer = 'ACK';
+        requests = [];
+        abandoned = 0;
+        vi.stubEnv('AI_GATEWAY_URL', `http://127.0.0.1:${(gateway.address() as AddressInfo).port}`);
+        vi.stubEnv('AI_GATEWAY_ROLLOUT_ALL', 'true');
+        vi.stubEnv('AI_GATEWAY_SERVICE_SECRET', 'test-gateway-secret');
+        vi.stubEnv('AI_GATEWAY_BYPASS', 'false');
+      });
+
+      async function ackWorld(board: Record<string, unknown> = {}) {
+        const f = await closedWorld({ inbound_reply_ai_ack_suppression_enabled: true, ...board });
+        await f.table('tenant_addons').insert({ tenant: f.tenant, addon_key: ADD_ONS.AI_ASSISTANT });
+        const replyToken = randomUUID();
+        await f.table('email_reply_tokens').insert({
+          tenant: f.tenant, token: replyToken, ticket_id: f.ticketId, created_at: new Date(),
+          expires_at: new Date(Date.now() + 86_400_000),
+        });
+        // System notes about archiving are not the reply.
+        const comments = () => f.table('comments').where({ ticket_id: f.ticketId, is_system_generated: false });
+        /** Delivers one reply and asserts that it was saved on the ticket. */
+        const reply = async (side: Side, path: 'legacy' | 'durable', draft: Draft) => {
+          const msg = await message(f, { token: side === 'vendor' ? f.a.token : replyToken, ...draft });
+          const before = (await comments()).length;
+          const expected = { outcome: side === 'vendor' ? 'conversation_accepted' : 'replied' };
+          if (path === 'legacy') {
+            expect(await processInboundEmailInApp(msg.input)).toMatchObject(expected);
+          } else {
+            const row = await stage(f, msg);
+            expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'ack', ...expected });
+          }
+          expect(await comments()).toHaveLength(before + 1);
+        };
+        return { ...f, reply };
+      }
+      const recorded = async (f: Closed) => (await f.reopenings())[0].details.acknowledgement_check;
+
+      it.each(matrix)('keeps a thanks-only %s reply closed on the %s path', async (side, path) => {
+        const f = await ackWorld();
+        await f.reply(side, path, { text: thanksText });
+        await f.assertClosed();
+        expect(requests).toHaveLength(1);
+      });
+
+      it.each(matrix)('reopens when the model says a short %s reply is not one, on the %s path', async (side, path) => {
+        answer = 'NOT_ACK';
+        const f = await ackWorld();
+        await f.reply(side, path, { text: cueText });
+        await f.assertReopened();
+        expect(requests).toHaveLength(1);
+        expect(await recorded(f)).toEqual({ decision: 'NOT_ACK', reason: 'ai_classified', attempted: true });
+      });
+
+      it.each(matrix)('reopens a long substantive %s reply without an AI call on the %s path', async (side, path) => {
+        const f = await ackWorld();
+        await f.reply(side, path, { text: longText });
+        await f.assertReopened();
+        expect(requests).toHaveLength(0);
+        expect(await recorded(f)).toEqual({ decision: 'NOT_ACK', reason: 'message_not_candidate', attempted: false });
+      });
+
+      // Not a bare "Thanks": the native reply parser reads that alone as a sign-off and drops the message.
+      it.each(matrix)('makes no AI call for a %s thank-you with the check off, on the %s path', async (side, path) => {
+        const f = await ackWorld({ inbound_reply_ai_ack_suppression_enabled: false });
+        await f.reply(side, path, { text: 'OK, thanks' });
+        await f.assertReopened();
+        expect(requests).toHaveLength(0);
+        expect((await f.reopenings())[0].details).not.toHaveProperty('acknowledgement_check');
+      });
+
+      it.each<[string, Answer, string]>([
+        ['provider 500', 500, 'ai_failed'],
+        ['provider 402', 402, 'ai_failed'],
+        ['invalid output', 'maybe', 'ai_invalid_output'],
+        ['a hang past the limit', 'hang', 'ai_timed_out'],
+      ])(
+        'saves the reply, reopens once and records the reason after %s', async (_label, failure, reason) => {
+          answer = failure;
+          const warn = vi.spyOn(console, 'warn');
+          // One ticket per side and path, so that each reopens from closed.
+          await Promise.all(matrix.map(async ([side, path]) => {
+            const f = await ackWorld();
+            await f.reply(side, path, { text: 'Thanks PRIVATE-REPLY-TEXT' });
+            await f.assertReopened();
+            const check = await recorded(f);
+            expect(check).toEqual({ decision: 'NOT_ACK', reason, attempted: true });
+            expect(warn.mock.calls).toContainEqual([
+              expect.stringContaining('could not decide'), expect.objectContaining({ ticketId: f.ticketId, reason }),
+            ]);
+          }));
+          // One request per reply: provider retries are off.
+          expect(requests).toHaveLength(matrix.length);
+          // A hung request is aborted, not left running behind the answer.
+          if (failure === 'hang') await vi.waitFor(() => expect(abandoned).toBe(matrix.length));
+          const undecided = warn.mock.calls.filter(([text]) => String(text).includes('could not decide'));
+          expect(JSON.stringify(undecided)).not.toMatch(/PRIVATE-REPLY-TEXT|PRIVATE-PROVIDER-ERROR|@vendor/);
+        });
+
+      it.each(matrix)('sends only the subject and cleaned %s reply on the %s path', async (side, path) => {
+        const f = await ackWorld();
+        await f.reply(side, path, {
+          text: `${thanksText}\r\n\r\nOn Mon, Dec 28, 2026 at 1:00 PM Support <support@example.test> wrote:\r\n> PRIVATE-QUOTED-HISTORY`,
+        });
+        expect(requests).toHaveLength(1);
+        expect(requests[0].feature).toBe('email-reply-ack');
+        expect(requests[0].body).toMatchObject({ temperature: 0, max_tokens: 8 });
+        expect(requests[0].body.messages).toEqual([
+          { role: 'system', content: expect.stringContaining('Return exactly one token: ACK or NOT_ACK.') },
+          { role: 'user', content: `Subject: Re: [Ticket #1234]\nReply: ${thanksText}` },
+        ]);
+        expect(JSON.stringify(requests[0].body)).not.toMatch(/tc1:|PRIVATE-QUOTED-HISTORY|@example|@vendor/);
+      });
+
+      describe('a reply on a bundled child with a closed master', () => {
+        const paths = ['legacy', 'durable'] as const;
+
+        async function bundle(input: {
+          board?: Record<string, unknown>; childOpen?: boolean; masterOpen?: boolean; reopenOnChildReply?: boolean;
+        } = {}) {
+          const f = await ackWorld(input.board);
+          // The master sits on a board with the check off: the replied-to ticket's board decides.
+          const masterBoardId = randomUUID();
+          const masterOpenId = randomUUID();
+          const masterClosedId = randomUUID();
+          const masterId = randomUUID();
+          await f.table('boards').insert({ tenant: f.tenant, board_id: masterBoardId, board_name: 'Master' });
+          const status = { tenant: f.tenant, board_id: masterBoardId, status_type: 'ticket', created_by: f.actor.userId };
+          // The shared reopen picks the tenant's first default open status, so these rank last.
+          await f.table('statuses').insert([
+            { ...status, status_id: masterOpenId, name: 'Master open', is_closed: false, is_default: false, order_number: 30 },
+            { ...status, status_id: masterClosedId, name: 'Master closed', is_closed: true, is_default: false, order_number: 40 },
+          ]);
+          const child = await f.table('tickets').where({ ticket_id: f.ticketId }).first('client_id', 'priority_id');
+          await f.table('tickets').insert({
+            tenant: f.tenant, ticket_id: masterId, ticket_number: masterId.slice(0, 12), title: 'Master',
+            client_id: child.client_id, priority_id: child.priority_id, board_id: masterBoardId,
+            entered_by: f.actor.userId, status_id: input.masterOpen ? masterOpenId : masterClosedId,
+            is_closed: !input.masterOpen, closed_at: input.masterOpen ? null : new Date(),
+          });
+          await f.table('ticket_bundle_settings').insert({
+            tenant: f.tenant, master_ticket_id: masterId, reopen_on_child_reply: input.reopenOnChildReply ?? true,
+          });
+          await f.table('tickets').where({ ticket_id: f.ticketId }).update({
+            master_ticket_id: masterId,
+            ...(input.childOpen === false ? {} : { status_id: f.openStatusId, is_closed: false, closed_at: null }),
+          });
+          const masterClosed = async () => Boolean(
+            (await f.table('tickets').where({ ticket_id: masterId }).first('is_closed')).is_closed,
+          );
+          const masterActivity = () => f.table('ticket_audit_logs')
+            .where({ ticket_id: masterId, event_type: 'TICKET_BUNDLE_REOPENED' });
+          return { ...f, masterClosed, masterActivity };
+        }
+
+        it.each(paths)('leaves the master closed for a thanks-only reply on the %s path', async (path) => {
+          const f = await bundle();
+          await f.reply('customer', path, { text: thanksText });
+          expect(await f.masterClosed()).toBe(true);
+          expect(requests).toHaveLength(1);
+        });
+
+        it.each(paths)('keeps child and master closed with one AI call on the %s path', async (path) => {
+          const f = await bundle({ childOpen: false });
+          await f.reply('customer', path, { text: thanksText });
+          await f.assertClosed();
+          expect(await f.masterClosed()).toBe(true);
+          expect(requests).toHaveLength(1);
+        });
+
+        it.each(paths)('reopens child and master with one AI call on the %s path', async (path) => {
+          answer = 'NOT_ACK';
+          const f = await bundle({ childOpen: false });
+          await f.reply('customer', path, { text: cueText });
+          await f.assertReopened();
+          expect(await f.masterClosed()).toBe(false);
+          expect(requests).toHaveLength(1);
+        });
+
+        it.each<[string, Answer, string, string, number]>([
+          ['a substantive reply', 'NOT_ACK', cueText, 'ai_classified', 1],
+          ['a long reply', 'ACK', longText, 'message_not_candidate', 0],
+          ['a failed check', 500, thanksText, 'ai_failed', 1],
+        ])('reopens the master for %s', async (_label, result, text, reason, calls) => {
+          for (const path of paths) {
+            answer = result;
+            requests = [];
+            const f = await bundle();
+            await f.reply('customer', path, { text });
+            expect(await f.masterClosed()).toBe(false);
+            expect((await f.masterActivity())[0].details.acknowledgement_check).toMatchObject({ reason });
+            expect(requests).toHaveLength(calls);
+          }
+        });
+
+        it.each<[string, Parameters<typeof bundle>[0], Draft | 'internal', boolean]>([
+          ['the check is off', { board: { inbound_reply_ai_ack_suppression_enabled: false } }, {}, false],
+          ['the board reopen option is off', { board: { inbound_reply_reopen_enabled: false } }, {}, false],
+          ['the mail is automated', {}, { headers: ['Auto-Submitted: auto-replied'] }, false],
+          ['the sender is internal', {}, 'internal', false],
+          ['the bundle does not reopen on child replies', { reopenOnChildReply: false }, {}, true],
+          ['the master is already open', { masterOpen: true }, {}, false],
+        ])('makes no AI call when %s', async (_label, setup, draft, staysClosed) => {
+          const f = await bundle(setup);
+          await f.reply('customer', 'durable', {
+            text: thanksText, ...(draft === 'internal' ? { from: `${f.actor.userId}@example.test` } : draft),
+          });
+          expect(await f.masterClosed()).toBe(staysClosed);
+          expect(requests).toHaveLength(0);
+        });
+      });
+    });
+
     /** The T026 delivery, followed by the durable path's artifact jobs. */
     const deliverWithFiles = async (f: Closed, path: 'legacy' | 'durable', msg: Awaited<ReturnType<typeof fileReply>>) => {
       const row = await deliver(f, path, msg);
@@ -3349,36 +3637,518 @@ describe('S25 inbound email conversations', () => {
       await f.assertClosed();
     });
 
-    it.each(['legacy', 'durable'] as const)('adds a late automated reply to the existing follow-up quietly on the %s path', async (path) => {
+    /** Closed for 48 hours against the board's 24, with both options on. */
+    const lateWorld = async () => {
       const f = await closedWorld();
       await f.close(new Date(Date.now() - 48 * hour));
-      const human = await fileReply(f, { references: [f.a.issued] });
-      await deliverWithFiles(f, path, human);
-      const link = await f.table(followUps).first();
-      const conversation = () => f.table('conversations').where({ conversation_id: link.destination_conversation_id });
-      await conversation().update({ status: 'done' });
-      const attention = async () => ({
-        events: await f.table('conversation_message_events').select('comment_id'),
-        deliveries: await f.table('conversation_notification_deliveries'),
-        notifications: await f.table('internal_notifications'),
-        correspondents: await f.table(correspondents).select('conversation_id', 'email_address'),
-      });
-      const before = await attention();
-      expect(before.events).toHaveLength(1);
+      // Someone to tell, should a reply ask for attention.
+      await f.table('tickets').where({ ticket_id: f.ticketId }).update({ assigned_to: f.actor.userId });
+      await f.table('conversations').update({ status: 'done' });
+      return f;
+    };
+    type LateDraft = Partial<Parameters<typeof fileReply>[1]>;
+    const bounce = (f: Closed, route: { issued: string }, draft: LateDraft) =>
+      fileReply(f, { references: [route.issued], from: 'mailer-daemon@vendor.example.test', ...draft });
 
-      const automated = await fileReply(f, {
-        references: [f.a.issued], from: 'mailer-daemon@vendor.example.test', headers: ['Auto-Submitted: auto-replied'],
-      });
-      await deliverWithFiles(f, path, automated);
-      await f.assertLanded(automated.id, link.destination_conversation_id, link.destination_ticket_id);
-      const { comment, receipt } = await recorded(f, automated.id);
+    /** Everything automatic mail must leave alone. */
+    const untouched = async (f: Closed) => ({
+      tickets: await f.table('tickets').orderBy('ticket_id'),
+      followUps: await f.table(followUps).orderBy('source_conversation_id'),
+      conversations: await f.table('conversations').select('conversation_id', 'status').orderBy('conversation_id'),
+      events: await f.table('conversation_message_events').select('comment_id').orderBy('comment_id'),
+      deliveries: await f.table('conversation_notification_deliveries'),
+      notifications: await f.table('internal_notifications'),
+      correspondents: await f.table(correspondents).select('conversation_id', 'email_address')
+        .orderBy(['conversation_id', 'email_address']),
+      reopenings: await f.reopenings(),
+      attempts: f.attempts(),
+    });
+
+    const assertRecordedQuietly = async (f: Closed, path: 'legacy' | 'durable',
+      msg: Awaited<ReturnType<typeof fileReply>>, conversationId: string, ticketId: Closed['ticketId']) => {
+      const before = await untouched(f);
+      await deliverWithFiles(f, path, msg);
+      await f.assertLanded(msg.id, conversationId, ticketId);
+      const { comment, receipt } = await recorded(f, msg.id);
       expect(comment.metadata).toEqual({ email: { from: 'mailer-daemon@vendor.example.test', automated: true } });
       expect(receipt.reply_addresses).toEqual([]);
-      expect(await attention()).toEqual(before);
-      expect(await conversation().first('status')).toEqual({ status: 'done' });
-      expect(await f.table(followUps)).toEqual([link]);
-      expect(await f.table('tickets')).toHaveLength(2);
-      await f.assertClosed();
+      expect(await untouched(f)).toEqual(before);
+    };
+
+    describe.each(['legacy', 'durable'] as const)('late mail on the %s path', (path) => {
+      const outOfOffice = ['Auto-Submitted: auto-replied'];
+      const listHeaders = ['List-Id: <parts.vendor.example.test>', 'Precedence: list'];
+
+      it.each<[string, LateDraft]>([
+        ['a bounce with a null Return-Path', { headers: ['Return-Path: <>'] }],
+        ['a delivery report visible only in the raw message', { report: true }],
+        ['an out-of-office reply', { headers: outOfOffice }],
+        ['an out-of-office reply with list headers', { headers: [...outOfOffice, ...listHeaders] }],
+      ])('records %s quietly and creates no ticket', async (_label, draft) => {
+        const f = await lateWorld();
+        await assertRecordedQuietly(f, path, await bounce(f, f.a, draft), f.a.conversationId, f.ticketId);
+        expect(await f.table('tickets')).toHaveLength(1);
+        expect(await f.table(followUps)).toHaveLength(0);
+        await f.assertClosed();
+      });
+
+      it.each<[string, string[]]>([
+        ['a person', []],
+        ['a person with only list headers', listHeaders],
+      ])('opens exactly one follow-up for %s', async (_label, headers) => {
+        const f = await lateWorld();
+        const msg = await fileReply(f, { references: [f.a.issued], headers });
+        await deliverWithFiles(f, path, msg);
+        await deliverWithFiles(f, path, msg);
+        const links = await f.table(followUps);
+        expect(links).toHaveLength(1);
+        expect(links[0]).toMatchObject({ source_ticket_id: f.ticketId, source_conversation_id: f.a.conversationId });
+        await f.assertLanded(msg.id, links[0].destination_conversation_id, links[0].destination_ticket_id);
+        expect(await f.table('tickets')).toHaveLength(2);
+        expect(await f.table('conversation_message_events').select('origin')).toEqual([{ origin: 'external_reply' }]);
+        await f.assertClosed();
+      });
+
+      it('records a bounce in the source conversation when a follow-up already exists', async () => {
+        const f = await lateWorld();
+        await deliverWithFiles(f, path, await fileReply(f, { references: [f.a.issued] }));
+        const link = await f.table(followUps).first();
+        await f.table('conversations').where({ conversation_id: link.destination_conversation_id })
+          .update({ status: 'done' });
+        const followUp = async () => ({
+          comments: await f.table('comments').where({ ticket_id: link.destination_ticket_id }),
+          channel: await f.table(channels).where({ conversation_id: link.destination_conversation_id }).first(),
+        });
+        const before = await followUp();
+        expect(before.comments).toHaveLength(1);
+
+        const msg = await bounce(f, f.a, { headers: outOfOffice });
+        await assertRecordedQuietly(f, path, msg, f.a.conversationId, f.ticketId);
+        expect(await followUp()).toEqual(before);
+        expect(await f.table('tickets')).toHaveLength(2);
+        await f.assertClosed();
+      });
+
+      it('records a bounce answering a closed follow-up there, without a further ticket', async () => {
+        const f = await lateWorld();
+        await deliverWithFiles(f, path, await fileReply(f, { references: [f.a.issued] }));
+        const link = await f.table(followUps).first();
+        const route = await f.issue(link.destination_conversation_id);
+        const source = await f.ticket();
+        await f.table('tickets').where({ ticket_id: link.destination_ticket_id }).update({
+          is_closed: true, status_id: source.status_id, closed_at: new Date(Date.now() - 48 * hour),
+        });
+
+        const msg = await bounce(f, route, { headers: ['Return-Path: <>'] });
+        await assertRecordedQuietly(f, path, msg, link.destination_conversation_id, link.destination_ticket_id);
+        expect(await f.table('tickets')).toHaveLength(2);
+        expect(await f.table(followUps)).toEqual([link]);
+        await f.assertClosed();
+      });
+
+      it('leaves the follow-up to a person who replies after a bounce, even when the bounce is redelivered', async () => {
+        const f = await lateWorld();
+        const other = path === 'legacy' ? 'durable' : 'legacy';
+        const first = await bounce(f, f.a, { headers: ['Return-Path: <>'] });
+        await deliverWithFiles(f, path, first);
+        expect(await f.table(followUps)).toHaveLength(0);
+
+        const person = await fileReply(f, { references: [f.a.issued] });
+        await deliverWithFiles(f, path, person);
+        await deliverWithFiles(f, other, first);
+
+        const links = await f.table(followUps);
+        expect(links).toHaveLength(1);
+        await f.assertLanded(person.id, links[0].destination_conversation_id, links[0].destination_ticket_id);
+        await f.assertLanded(first.id);
+        expect(await f.table('comments').where({ ticket_id: links[0].destination_ticket_id })).toHaveLength(1);
+        expect(await f.table('tickets')).toHaveLength(2);
+        expect(await f.table(receipts)).toHaveLength(2);
+        await f.assertClosed();
+      });
+    });
+  });
+
+  describe('S28 held reply sources', () => {
+    const heldTable = 'email_conversation_held_sources';
+    const quarantine = 'inbound_email_quarantine';
+    const prefix = (tenant: string) => `email-conversation-held/${tenant}/`;
+    const digestOf = (body: Buffer) => createHash('sha256').update(body).digest('hex');
+    type World = Awaited<ReturnType<typeof world>>;
+    type Message = Awaited<ReturnType<typeof message>>;
+    const heldKeys = (f: { tenant: string }) => [...harness.sources.keys()].filter((key) => key.startsWith(prefix(f.tenant)));
+
+    async function administrator(f: World, userType: 'internal' | 'client' = 'internal') {
+      const user_id = randomUUID();
+      const role_id = randomUUID();
+      const permission_id = randomUUID();
+      const client = userType === 'client';
+      await db('users').insert({ tenant: f.tenant, user_id, username: user_id, email: `${user_id}@example.test`, hashed_password: 'x', user_type: userType });
+      await db('roles').insert({ tenant: f.tenant, role_id, role_name: `Settings ${role_id}`, msp: !client, client });
+      const where = { tenant: f.tenant, resource: 'ticket_settings', action: 'update' };
+      const existing = await db('permissions').where(where).first('permission_id');
+      if (!existing) await db('permissions').insert({ ...where, permission_id, msp: true, client: true });
+      await db('role_permissions').insert({ tenant: f.tenant, role_id, permission_id: existing?.permission_id ?? permission_id });
+      await db('user_roles').insert({ tenant: f.tenant, user_id, role_id });
+      return { tenant: f.tenant, user_id, user_type: userType } as Parameters<typeof readHeldReplySource>[1];
+    }
+
+    async function deliver(f: World, msg: Message, path: 'legacy' | 'durable') {
+      if (path === 'legacy') return processInboundEmailInApp(msg.input);
+      return dispatch(f, (await stage(f, msg)).inbox_id);
+    }
+
+    const refusals = {
+      conversation_reply_evidence_invalid: {
+        authenticated: true,
+        send: (f: World) => message(f, { token: f.a.token, references: [f.b.issued] }),
+      },
+      conversation_reply_sender_unauthenticated: {
+        authenticated: false,
+        send: (f: World) => message(f, { token: f.a.token, authenticated: false }),
+      },
+      conversation_reply_identity_conflict: {
+        authenticated: true,
+        send: async (f: World) => {
+          const accepted = await message(f, { token: f.a.token });
+          expect(await processInboundEmailInApp(accepted.input)).toEqual(enabled);
+          return message(f, { id: accepted.id, token: f.a.token, text: 'Different content under the same identity' });
+        },
+      },
+    } as const;
+
+    /** One held record, its stored bytes and digest, and evidence free of raw tokens. */
+    async function expectHeld(f: World, msg: Message, reason: string, authenticated: boolean) {
+      const records = await f.table(quarantine);
+      expect(records).toEqual([expect.objectContaining({ reason, status: 'open', subject: '' })]);
+      const rows = await f.table(heldTable);
+      expect(rows).toEqual([expect.objectContaining({
+        quarantine_id: records[0].id, provider_id: f.sender.providerId, reason, sender_authenticated: authenticated,
+        source_sha256: digestOf(msg.rawMime), purged_at: null, resolution: null,
+      })]);
+      const [row] = rows;
+      expect(row.object_key.startsWith(prefix(f.tenant))).toBe(true);
+      expect(harness.sources.get(row.object_key)).toEqual(msg.rawMime);
+      expect(Number(row.source_size_bytes)).toBe(msg.rawMime.length);
+      expect(row.expires_at.getTime() - row.held_at.getTime()).toBe(HELD_REPLY_SOURCE_RETENTION_DAYS * 86_400_000);
+      expect(JSON.stringify(row.evidence)).not.toContain('tc1:');
+      expect(row.evidence).toMatchObject({
+        receiving_address: f.address, mailbox_ids: [f.sender.mailboxId], sender_address: 'colleague@vendor.example.test',
+      });
+      expect(await f.table('file_upload_sessions')).toEqual([]);
+      expect(await f.table('file_upload_session_files')).toEqual([]);
+      return row;
+    }
+
+    describe.each(['legacy', 'durable'] as const)('%s path', (path) => {
+      it.each(Object.keys(refusals) as Array<keyof typeof refusals>)('keeps the original message for %s', async (reason) => {
+        const f = await world();
+        const msg = await refusals[reason].send(f);
+        expect(await deliver(f, msg, path)).toMatchObject({ outcome: 'quarantined', reason });
+        const row = await expectHeld(f, msg, reason, refusals[reason].authenticated);
+        expect(row.evidence.candidates.map((candidate: { conversation_id: string }) => candidate.conversation_id))
+          .toContain(f.a.conversationId);
+        expect(await readHeldReplySource(db, await administrator(f), row.quarantine_id))
+          .toMatchObject({ status: 'available', source: msg.rawMime, sha256: digestOf(msg.rawMime) });
+      });
+    });
+
+    it.each([
+      ['microsoft', 'legacy'], ['microsoft', 'durable'], ['google', 'durable'],
+    ] as const)('keeps a %s source on the %s path', async (provider, path) => {
+      const f = await world();
+      await f.table('email_providers').where({ id: f.sender.providerId }).update({ provider_type: provider });
+      const msg = await message(f, { token: f.a.token, references: [f.b.issued] });
+      msg.input.emailData.provider = provider;
+      if (path === 'legacy') {
+        expect(await processInboundEmailInApp(msg.input)).toMatchObject(invalid);
+      } else {
+        const row = await stage(f, msg);
+        expect(await dispatch(f, row.inbox_id)).toMatchObject(invalid);
+      }
+      expect(await f.table(heldTable)).toEqual([expect.objectContaining({ source_sha256: digestOf(msg.rawMime) })]);
+      expect(harness.sources.get((await f.table(heldTable).first()).object_key)).toEqual(msg.rawMime);
+    });
+
+    it('downloads the raw message for legacy Gmail, which carries neither bytes nor digest', async () => {
+      const f = await world();
+      await f.table('email_providers').where({ id: f.sender.providerId }).update({ provider_type: 'google' });
+      const msg = await message(f, { token: f.a.token, authenticated: false, provider: 'google' });
+      delete msg.input.emailData.rawMimeBase64;
+      delete msg.input.emailData.sourceSha256;
+
+      // Without the download there is nothing to keep, so the message is not acknowledged.
+      await expect(processInboundEmailInApp(msg.input, {
+        loadSourceMime: async () => { throw new Error('gmail unavailable'); },
+      })).rejects.toMatchObject({ name: 'InboundRetryLaterError' });
+      expect(await f.table(quarantine)).toEqual([]);
+
+      const loadSourceMime = vi.fn(async () => msg.rawMime);
+      expect(await processInboundEmailInApp(msg.input, { loadSourceMime }))
+        .toMatchObject({ outcome: 'quarantined', reason: 'conversation_reply_sender_unauthenticated' });
+      expect(loadSourceMime).toHaveBeenCalledOnce();
+      await expectHeld(f, msg, 'conversation_reply_sender_unauthenticated', false);
+      expect(await processInboundEmailInApp(msg.input, { loadSourceMime })).toMatchObject({ outcome: 'quarantined' });
+      expect(loadSourceMime).toHaveBeenCalledOnce();
+    });
+
+    it('keeps nothing for unserved, native or capped quarantines', async () => {
+      const f = await world();
+      const nothingHeld = async () => {
+        expect(await f.table(heldTable)).toEqual([]);
+        expect(heldKeys(f)).toEqual([]);
+        expect(await f.table('file_upload_sessions')).toEqual([]);
+      };
+
+      vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
+      invalidateCapability('ticket-conversations');
+      expect(await processInboundEmailInApp((await message(f, { token: f.a.token })).input))
+        .toMatchObject({ outcome: 'quarantined', reason: 'conversation_reply_unserved' });
+      vi.unstubAllEnvs();
+      invalidateCapability('ticket-conversations');
+      await nothingHeld();
+
+      // A native reply token that lands on a named conversation's thread is the native path's refusal.
+      const accepted = await message(f, { token: f.a.token });
+      expect(await processInboundEmailInApp(accepted.input)).toEqual(enabled);
+      const comment = await f.table('comments').first('comment_id');
+      const nativeToken = `tok-${randomUUID()}`;
+      await f.table('email_reply_tokens').insert({
+        tenant: f.tenant, token: nativeToken, ticket_id: f.ticketId, comment_id: comment.comment_id, entity_type: 'ticket',
+        recipient_email: 'colleague@vendor.example.test', expires_at: new Date(Date.now() + 86_400_000),
+      });
+      expect(await processInboundEmailInApp((await message(f, { token: nativeToken })).input))
+        .toMatchObject({ outcome: 'quarantined', reason: 'reply_to_named_conversation' });
+      await nothingHeld();
+
+      const held = await f.table(quarantine);
+      const filler = Array.from({ length: QUARANTINE_DAILY_ROW_CAP_PER_MAILBOX - held.length }, (_, index) => ({
+        ...held[0], id: randomUUID(), message_id_hash: createHash('sha256').update(`cap-${index}`).digest('hex'),
+        quarantined_at: new Date(),
+      }));
+      await f.table(quarantine).insert(filler);
+      expect(await processInboundEmailInApp((await message(f, { token: f.a.token, references: [f.b.issued] })).input))
+        .toMatchObject(invalid);
+      expect(await f.table(quarantine)).toHaveLength(QUARANTINE_DAILY_ROW_CAP_PER_MAILBOX);
+      await nothingHeld();
+    });
+
+    it('keeps the first source once across redelivery and never restores a purged one', async () => {
+      const f = await world();
+      const notify = vi.fn(async () => {});
+      registerInboundQuarantineNotifier(notify);
+      try {
+        const msg = await message(f, { token: f.a.token, authenticated: false });
+        const changed = await message(f, { id: msg.id, token: f.b.token, authenticated: false, text: 'Second copy' });
+        await Promise.all([processInboundEmailInApp(msg.input), processInboundEmailInApp(msg.input)]);
+        const row = await f.table(heldTable).first();
+        for (const delivery of [msg, changed]) await processInboundEmailInApp(delivery.input);
+        expect(await dispatch(f, (await stage(f, changed)).inbox_id)).toMatchObject({ outcome: 'quarantined' });
+        expect(await f.table(quarantine)).toHaveLength(1);
+        expect(await f.table(heldTable)).toEqual([row]);
+        expect(heldKeys(f)).toEqual([row.object_key]);
+        expect(harness.sources.get(row.object_key)).toEqual(msg.rawMime);
+        expect(notify).toHaveBeenCalledOnce();
+
+        await f.table(heldTable).update({ expires_at: new Date(0) });
+        await purgeHeldReplySources(db, f.tenant);
+        await processInboundEmailInApp(msg.input);
+        expect(await f.table(heldTable)).toEqual([expect.objectContaining({ purged_at: expect.any(Date) })]);
+        expect(heldKeys(f)).toEqual([]);
+        expect(notify).toHaveBeenCalledOnce();
+      } finally {
+        clearInboundQuarantineNotifier();
+      }
+    });
+
+    it('records which message is held when a forged copy shares a Message-ID with a later one', async () => {
+      const f = await world();
+      const forged = await message(f, { token: f.a.token, authenticated: false, text: 'Forged' });
+      expect(await processInboundEmailInApp(forged.input)).toMatchObject({ reason: 'conversation_reply_sender_unauthenticated' });
+
+      // A later genuine reply that is itself refused is acknowledged, and only the forged bytes are kept.
+      const refused = await message(f, { id: forged.id, token: f.a.token, references: [f.b.issued], text: 'Genuine' });
+      expect(await processInboundEmailInApp(refused.input)).toMatchObject(invalid);
+      expect(await f.table(quarantine)).toEqual([expect.objectContaining({ reason: 'conversation_reply_sender_unauthenticated' })]);
+      expect(harness.sources.get((await f.table(heldTable).first()).object_key)).toEqual(forged.rawMime);
+
+      // A later genuine reply that matches is not blocked: the quarantine record claims no receipt.
+      const genuine = await message(f, { id: forged.id, token: f.a.token, text: 'Genuine' });
+      expect(await processInboundEmailInApp(genuine.input)).toEqual(enabled);
+      expect(await f.table(receipts)).toHaveLength(1);
+      expect(await f.table(heldTable)).toHaveLength(1);
+    });
+
+    it.each(['open', 'dismissed'] as const)('attaches a source to an existing %s record only while it is open', async (status) => {
+      const f = await world();
+      const msg = await message(f, { token: f.a.token, authenticated: false });
+      vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
+      invalidateCapability('ticket-conversations');
+      expect(await processInboundEmailInApp(msg.input)).toMatchObject({ reason: 'conversation_reply_unserved' });
+      vi.unstubAllEnvs();
+      invalidateCapability('ticket-conversations');
+      await f.table(quarantine).update({ status });
+
+      expect(await processInboundEmailInApp(msg.input)).toMatchObject({ reason: 'conversation_reply_sender_unauthenticated' });
+      // The existing record keeps its own reason; the held row carries the matcher's.
+      expect(await f.table(quarantine)).toEqual([expect.objectContaining({ reason: 'conversation_reply_unserved', status })]);
+      expect(await f.table(heldTable)).toEqual(status === 'open'
+        ? [expect.objectContaining({ reason: 'conversation_reply_sender_unauthenticated', sender_authenticated: false })]
+        : []);
+      expect(heldKeys(f)).toHaveLength(status === 'open' ? 1 : 0);
+    });
+
+    describe.each(['legacy', 'durable'] as const)('%s path failures', (path) => {
+      it.each(['storage', 'database'] as const)('retries after a %s failure without acknowledging', async (failure) => {
+        const f = await world();
+        const msg = await message(f, { token: f.a.token, references: [f.b.issued] });
+        const row = path === 'durable' ? await stage(f, msg) : undefined;
+        const attempt = () => row ? dispatch(f, row.inbox_id) : processInboundEmailInApp(msg.input);
+        if (failure === 'storage') harness.storageFail.upload = true;
+        else await db.raw(`ALTER TABLE ${heldTable} ADD CONSTRAINT s28_test_fail CHECK (tenant <> '${f.tenant}')`);
+        try {
+          if (row) expect(await attempt()).toMatchObject({ disposition: 'retry' });
+          else await expect(attempt()).rejects.toMatchObject({ name: 'InboundRetryLaterError' });
+          expect(await f.table(quarantine)).toEqual([]);
+          expect(await f.table(heldTable)).toEqual([]);
+          // Whatever reached storage is still claimed for removal.
+          const claimed = (await f.table('file_upload_session_files')).map((claim: { storage_path: string }) => claim.storage_path);
+          expect(claimed).toHaveLength(1);
+          expect(heldKeys(f).filter((key) => !claimed.includes(key))).toEqual([]);
+        } finally {
+          harness.storageFail.upload = false;
+          if (failure === 'database') await db.raw(`ALTER TABLE ${heldTable} DROP CONSTRAINT s28_test_fail`);
+        }
+        if (row) await f.table('inbound_email_inbox').where({ inbox_id: row.inbox_id }).update({ next_attempt_at: new Date(0) });
+        expect(await attempt()).toMatchObject(invalid);
+        const [held] = await f.table(heldTable);
+        expect(harness.sources.get(held.object_key)).toEqual(msg.rawMime);
+
+        await f.table('file_upload_sessions').update({ expires_at: new Date(0) });
+        await recoverFileUploads(db, f.tenant);
+        expect(heldKeys(f)).toEqual([held.object_key]);
+        expect(await f.table('file_upload_session_files')).toEqual([]);
+      });
+    });
+
+    it('leaves no untracked object when the surrounding transaction rolls back', async () => {
+      const f = await world();
+      const msg = await message(f, { token: f.a.token, references: [f.b.issued] });
+      await expect(db.transaction(async (trx) => {
+        expect(await processInboundEmailInApp(msg.input, {
+          durableExecution: { mode: 'enforce', trx, inboxId: randomUUID() },
+        })).toMatchObject(invalid);
+        throw new Error('rolled back');
+      })).rejects.toThrow('rolled back');
+      expect(await f.table(quarantine)).toEqual([]);
+      expect(await f.table(heldTable)).toEqual([]);
+      const [orphan] = heldKeys(f);
+      expect(await f.table('file_upload_session_files')).toEqual([expect.objectContaining({ storage_path: orphan })]);
+
+      await recoverFileUploads(db, f.tenant);
+      expect(heldKeys(f)).toEqual([orphan]); // the claim outlasts a live upload
+      await f.table('file_upload_sessions').update({ expires_at: new Date(0) });
+      await recoverFileUploads(db, f.tenant);
+      expect(heldKeys(f)).toEqual([]);
+      expect(await f.table('file_upload_session_files')).toEqual([]);
+    });
+
+    it('lets only an MSP ticket-settings administrator of the same tenant read a verified source', async () => {
+      const f = await world();
+      const msg = await message(f, { token: f.a.token, authenticated: false });
+      await processInboundEmailInApp(msg.input);
+      const row = await f.table(heldTable).first();
+      const admin = await administrator(f);
+      expect(await readHeldReplySource(db, admin, row.quarantine_id)).toMatchObject({
+        status: 'available', source: msg.rawMime,
+        held: { reason: 'conversation_reply_sender_unauthenticated', senderAuthenticated: false },
+      });
+
+      const forbidden = { code: 'EMAIL_HELD_SOURCE_FORBIDDEN' };
+      const technician = { tenant: f.tenant, user_id: f.actor.userId, user_type: 'internal' } as typeof admin;
+      await expect(readHeldReplySource(db, technician, row.quarantine_id)).rejects.toMatchObject(forbidden);
+      await expect(readHeldReplySource(db, await administrator(f, 'client'), row.quarantine_id)).rejects.toMatchObject(forbidden);
+
+      const other = await world();
+      const stranger = await administrator(other);
+      expect(await readHeldReplySource(db, stranger, row.quarantine_id)).toEqual({ status: 'not_held' });
+      // Claiming the victim's tenant does not borrow its permissions.
+      await expect(readHeldReplySource(db, { ...stranger, tenant: f.tenant }, row.quarantine_id)).rejects.toMatchObject(forbidden);
+
+      harness.sources.set(row.object_key, Buffer.from('tampered'));
+      await expect(readHeldReplySource(db, admin, row.quarantine_id)).rejects.toMatchObject({ code: 'EMAIL_HELD_SOURCE_CORRUPT' });
+    });
+
+    it('purges only after expiry, survives a storage failure, and runs for a downgraded, killed tenant', async () => {
+      const f = await world();
+      const msg = await message(f, { token: f.a.token, references: [f.b.issued] });
+      const staged = await stage(f, msg);
+      expect(await dispatch(f, staged.inbox_id)).toMatchObject(invalid);
+      const row = await f.table(heldTable).first();
+      const admin = await administrator(f);
+      await db('tenants').where({ tenant: f.tenant }).update({ plan: 'essentials' });
+      vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
+      invalidateCapability('ticket-conversations');
+      const due = async () => (await tenantsWithHeldReplySources(tenantDb(db, f.tenant))).map(({ tenant }) => tenant);
+      expect(await due()).toContain(f.tenant);
+
+      await purgeHeldReplySources(db, f.tenant);
+      expect(await f.table(heldTable)).toEqual([row]);
+      expect(harness.sources.get(row.object_key)).toEqual(msg.rawMime);
+
+      await f.table(heldTable).update({ expires_at: new Date(Date.now() - 1000) });
+      expect(await readHeldReplySource(db, admin, row.quarantine_id)).toMatchObject({ status: 'expired' });
+      harness.storageFail.delete = true;
+      await expect(purgeHeldReplySources(db, f.tenant)).rejects.toThrow('could not be removed');
+      expect(await f.table(heldTable).first()).toMatchObject({ purged_at: null, object_key: row.object_key });
+      expect(harness.sources.has(row.object_key)).toBe(true);
+
+      harness.storageFail.delete = false;
+      await purgeHeldReplySources(db, f.tenant);
+      expect(harness.sources.has(row.object_key)).toBe(false);
+      expect(await f.table(heldTable).first()).toMatchObject({
+        purged_at: expect.any(Date), reason: row.reason, evidence: row.evidence, source_sha256: row.source_sha256,
+      });
+      expect(await readHeldReplySource(db, admin, row.quarantine_id)).toMatchObject({ status: 'expired' });
+      expect(await due()).not.toContain(f.tenant);
+      const inbox = await f.table('inbound_email_inbox').where({ inbox_id: staged.inbox_id }).first();
+      expect(harness.sources.get(inbox.source_object_key)).toEqual(msg.rawMime);
+    });
+
+    it('lets the quarantine record be deleted, then removes the source it left behind', async () => {
+      const f = await world();
+      await processInboundEmailInApp((await message(f, { token: f.a.token, authenticated: false })).input);
+      const row = await f.table(heldTable).first();
+      await f.table(quarantine).delete();
+      expect(await f.table(heldTable)).toEqual([row]);
+      await purgeHeldReplySources(db, f.tenant);
+      expect(harness.sources.has(row.object_key)).toBe(false);
+      expect(await f.table(heldTable).first()).toMatchObject({ purged_at: expect.any(Date) });
+    });
+
+    it('removes held objects, including unclaimed uploads, with the tenant', async () => {
+      const target = await world();
+      const other = await fixture();
+      await processInboundEmailInApp((await message(target, { token: target.a.token, authenticated: false })).input);
+      const unclaimed = await message(target, { token: target.a.token, references: [target.b.issued] });
+      await db.transaction(async (trx) => {
+        await processInboundEmailInApp(unclaimed.input, { durableExecution: { mode: 'enforce', trx, inboxId: randomUUID() } });
+        throw new Error('rolled back');
+      }).catch(() => undefined);
+      expect(heldKeys(target)).toHaveLength(2);
+      const bystander = `${prefix(other.tenant)}kept.eml`;
+      harness.sources.set(bystander, Buffer.from('kept'));
+      vi.stubEnv('STORAGE_LOCAL_BASE_PATH', '/tmp/s28-held-test');
+
+      harness.storageFail.delete = true;
+      await expect(removeTenantConversationFileObjects(target.tenant)).rejects.toThrow('could not be removed');
+      expect(await target.table(heldTable).first()).toMatchObject({ purged_at: null });
+      harness.storageFail.delete = false;
+
+      expect(await deleteTenantData(target.tenant, randomUUID())).toMatchObject({ success: true });
+      expect(heldKeys(target)).toEqual([]);
+      expect(await target.table(heldTable)).toEqual([]);
+      expect(harness.sources.has(bystander)).toBe(true);
     });
   });
 });

@@ -231,18 +231,14 @@ export interface ContractChargeSource {
   /**
    * The same services with the kind each is configured as
    * (`configuration_type`), or `null` when the source has not loaded them.
-   * Never issues a new query: it returns what the source already holds. The
-   * resolver checks every kind against what the registry's families declare
-   * they handle; it never interprets the kinds.
+   * The resolver checks each kind against the registry.
    */
   configuredServices(): Promise<ConfiguredService[] | null>;
   /**
    * Called when the line has something no family handles (see
-   * ResolutionDiagnostics). Optional: a source that must fail loudly (the
-   * simulator) throws here; the engine omits it and reports the returned
-   * diagnostics instead.
+   * ResolutionDiagnostics). Sources may refuse to price the line here.
    */
-  reportUnhandled?(diagnostics: ResolutionDiagnostics): void;
+  reportUnhandled?(diagnostics: ResolutionDiagnostics): void | Promise<void>;
   /**
    * One pool's allowance state for `timing` (see PoolPeriodState). `periods`
    * empty means the pool has nothing to charge for this window.

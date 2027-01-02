@@ -1,7 +1,7 @@
 // EE-only registry service v2
 import type { ManifestV2, ManifestEndpoint } from './bundles/manifest';
 import { isValidSemverLike, isWildcardVersion, resolveWildcardVersion } from './bundles/manifest';
-import type { SignatureVerificationResult } from './bundles/verify';
+import { BundlePolicyError, type SignatureVerificationResult } from './bundles/verify';
 
 export const DUPLICATE_EXTENSION_VERSION_CODE = 'EXTENSION_VERSION_ALREADY_EXISTS';
 export const EXTENSION_ENTRY_UNASSIGNED_CODE = 'EXTENSION_ENTRY_UNASSIGNED';
@@ -109,11 +109,12 @@ export interface CreateExtensionVersionInput {
   signature?: {
     required: boolean;
     verified: boolean;
-    algorithm?: 'cosign' | 'x509' | 'pgp';
+    algorithm?: 'ed25519';
     subject?: string;
     issuer?: string;
     timestamp?: string;
     reason?: string;
+    text?: string;
   };
 }
 
@@ -211,7 +212,7 @@ function ensureLeadingSlash(p: string): string {
   return p.startsWith('/') ? p : `/${p}`;
 }
 
-function normalizeEndpoints(endpoints: Array<{ method: string; path: string; handler: string }>): Array<{ method: string; path: string; handler: string }> {
+export function normalizeEndpoints(endpoints: Array<{ method: string; path: string; handler: string }>): Array<{ method: string; path: string; handler: string }> {
   const eps = Array.isArray(endpoints) ? endpoints : [];
   return eps.map((e) => ({
     method: String(e.method || '').toUpperCase(),
@@ -220,7 +221,7 @@ function normalizeEndpoints(endpoints: Array<{ method: string; path: string; han
   }));
 }
 
-function normalizeCapabilities(capabilities?: string[]): string[] {
+export function normalizeCapabilities(capabilities?: string[]): string[] {
   if (!Array.isArray(capabilities)) return [];
   return capabilities.filter((c) => typeof c === 'string' && c.trim().length > 0);
 }
@@ -317,6 +318,7 @@ export async function createExtensionVersion(input: CreateExtensionVersionInput)
         issuer: input.signature.issuer,
         timestamp: input.signature.timestamp,
         reason: input.signature.reason,
+        text: input.signature.text,
       }
     : undefined;
 
@@ -380,6 +382,11 @@ export async function upsertVersionFromManifest(
 ): Promise<{ extension: ExtensionRecord; version: ExtensionVersionRecord; resolvedVersion?: string }> {
   const { tenantId, manifest, contentHash, parsed, signature } = input;
 
+  // A caller that skips the policy check must not be able to publish.
+  if (signature.required && !signature.verified) {
+    throw new BundlePolicyError(400, 'SIGNATURE_INVALID', 'Refusing to register a bundle whose required signature is unverified');
+  }
+
   // Ensure the tenant's own extension registry record exists
   const extension = await createExtensionIfMissing({
     tenantId,
@@ -409,6 +416,7 @@ export async function upsertVersionFromManifest(
     issuer: signature.issuer,
     timestamp: signature.timestamp,
     reason: signature.reason,
+    text: signature.text,
   } as CreateExtensionVersionInput['signature'];
 
   // Create version; enforce strict immutability on (extensionId, version).

@@ -285,6 +285,7 @@
     "matchMode": "Overeenkomst",
     "excludingLabel": "Behalve {{label}}",
     "droppedFromLink": "Sommige filters in deze link zijn ongeldig en zijn genegeerd.",
+    "invalidReportLink": "Deze rapportlink is ongeldig. Open het rapport voor een nieuwe link.",
     "clearFilters": "Filters wissen",
     "location": "Locatie",
     "requesterLocation": "Locatie van aanvrager"
@@ -725,6 +726,19 @@
     "uploadFile": "Bestand uploaden"
   },
   "dashboard": {
+    "stats": {
+      "title": "Ticketstatistieken",
+      "open": "Open",
+      "unassigned": "Niet toegewezen",
+      "slaAtRisk": "SLA loopt risico",
+      "slaBreached": "SLA overschreden",
+      "awaitingCustomer": "Wacht op klant",
+      "clear": "Filter ‘{{filter}}’ wissen",
+      "loading": "Ticketaantallen laden…",
+      "unavailable": "Ticketaantallen zijn niet beschikbaar in deze weergave.",
+      "reports": "Rapporten",
+      "reportFilter": "Rapportfilter actief"
+    },
     "title": "Ticketdashboard",
     "addTicket": "Nieuw ticket",
     "shareTooltip": "Afdrukken, importeren en exporteren",

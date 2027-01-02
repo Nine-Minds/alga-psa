@@ -151,7 +151,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
     }
   };
 
-  const handleProjectUpdate = async () => {
+  const handleProjectSaved = async () => {
     if (!projectId) return;
 
     try {
@@ -164,7 +164,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
       }
       setProjectMetadata(updatedMetadata);
     } catch (error) {
-      console.error('Error updating project:', error);
+      console.error('Error refreshing saved project:', error);
     }
   };
   
@@ -220,7 +220,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
         users={projectMetadata.users}
         onAssignedUserChange={handleAssignedUserChange}
         onContactChange={handleContactChange}
-        onProjectUpdate={handleProjectUpdate}
+        onProjectUpdate={handleProjectSaved}
         onStatusesChanged={handleStatusesChanged}
         projectTags={projectTags}
         allTagTexts={allTagTexts}

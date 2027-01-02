@@ -20,6 +20,7 @@ import {
   resolveInvoiceCollectionOwner,
   type InvoiceCollectionOwnerResolution,
 } from '../invoiceCollectionOwner';
+import { hasAlgaPayExternalRefundHold } from './externalRefundHold';
 import {
   createKnexAlgaPayConnectionStore,
   type AlgaPayConnectionReads,
@@ -48,6 +49,7 @@ export interface AlgapayCommandEnqueueInput {
   idempotencyKey: string;
   payload: Record<string, unknown>;
   nextAttemptAt?: Date;
+  initialStatus?: 'held_for_credit';
 }
 
 export interface AlgapayCommandUpdatePatch {
@@ -119,6 +121,8 @@ export interface AlgaPayLiveInvoiceState {
   credit_applied: number;
   total_paid: number;
   balance_due: number;
+  /** A refund made outside Alga is awaiting finance review. */
+  external_refund_hold?: boolean;
 }
 
 export interface AlgapayProfileAuthorizationPatch {
@@ -629,6 +633,7 @@ function syncReadsFor(
         credit_applied: creditApplied,
         total_paid: totalPaid,
         balance_due: balanceDue,
+        external_refund_hold: await hasAlgaPayExternalRefundHold(conn, tenant, invoiceId),
       };
     },
     async resolveExclusiveCollectionOwner(tenant, invoiceId) {
@@ -802,7 +807,7 @@ function buildSyncTx(
           operation: input.operation,
           idempotency_key: input.idempotencyKey,
           payload: JSON.stringify(input.payload),
-          status: 'pending',
+          status: input.initialStatus ?? 'pending',
           attempt_count: 0,
           next_attempt_at: input.nextAttemptAt ?? timestamp,
           created_at: timestamp,

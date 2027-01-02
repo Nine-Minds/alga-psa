@@ -4095,6 +4095,7 @@
       "clientScopeDenied": "Permissão negada: você não tem acesso a este cliente.",
       "withdrawPermissionDenied": "Permissão negada: algapay:withdraw é necessário para retirar a cobrança do AlgaPay.",
       "notFound": "Fatura não encontrada.",
+      "externalRefundReviewRequired": "Resolva o reembolso feito fora do Alga na fila de revisão do AlgaPay antes de conciliar esta fatura.",
       "notDelegated": "Esta fatura não está delegada ao AlgaPay.",
       "loadFailed": "Não foi possível carregar a delegação do AlgaPay.",
       "alreadyWithdrawn": "Esta fatura já foi retirada do AlgaPay.",

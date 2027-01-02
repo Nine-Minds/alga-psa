@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { assertSeatTechnicianWrite, tenantDb } from '@alga-psa/db';
+import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 import { UserSession } from '@alga-psa/db/models/UserSession';
 import { readCoManagedSeatAllocationState } from '@alga-psa/licensing';
 import { CO_MANAGED_SEAT_ROLE_OWNER, runAsCoManagedSeatLifecycle } from './seatRole';
@@ -219,6 +220,7 @@ export interface MspSeatAdmission {
 
 export interface ConvertCoManagedSeatTechnicianInput {
   sponsorTenant: string;
+  actorUserId: string;
   /** The technician, by assignment or by user. One of the two. */
   assignmentId?: string;
   userId?: string;
@@ -268,7 +270,7 @@ export async function convertCoManagedSeatTechnicianToMspUser(
 ): Promise<CoManagedSeatConversion> {
   const named = [input.assignmentId, input.userId].filter((id) => id !== undefined);
   const roleIds = Array.isArray(input.roleIds) ? Array.from(new Set(input.roleIds)) : [];
-  if (named.length !== 1 || ![input.sponsorTenant, ...named].every((id) => typeof id === 'string' && uuid.test(id))) {
+  if (named.length !== 1 || ![input.sponsorTenant, input.actorUserId, ...named].every((id) => typeof id === 'string' && uuid.test(id))) {
     throw new CoManagedSeatEndError('INVALID_REQUEST');
   }
   if (roleIds.length === 0) throw new CoManagedSeatEndError('ROLE_REQUIRED');
@@ -287,6 +289,7 @@ export async function convertCoManagedSeatTechnicianToMspUser(
       .where({ msp: true, client: false })
       .whereNull('managed_by').pluck('role_id');
     if (allowed.length !== roleIds.length) throw new CoManagedSeatEndError('ROLE_NOT_ALLOWED');
+    await assertMspRoleGrantsWithinActorPermissions(input.actorUserId, input.sponsorTenant, trx, allowed);
     const user = await sponsor.table('users').where('user_id', userId).forUpdate().first('user_type');
     if (user?.user_type !== 'internal') throw new CoManagedSeatEndError('ASSIGNMENT_NOT_LIVE');
 
