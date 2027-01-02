@@ -1437,7 +1437,8 @@
       "jobNotFound": "Trabajo no encontrado",
       "quoteInvalidState": "La cotización no está en un estado válido para esta acción",
       "rejectionCommentRequired": "Se requiere un comentario de rechazo",
-      "emailSendFailed": "No se pudo iniciar el envío del correo electrónico"
+      "emailSendFailed": "No se pudo iniciar el envío del correo electrónico",
+      "creditRequestInvalid": "La solicitud no es válida."
     },
     "tickets": {
       "notFoundOrDenied": "Ticket no encontrado o acceso denegado",

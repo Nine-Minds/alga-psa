@@ -197,7 +197,7 @@ async function seedPricingFixture(
     config_id: sharedConfigId,
     service_id: product.serviceId,
     contract_line_id: sharedContractLineId,
-    configuration_type: 'fixed',
+    configuration_type: 'Fixed',
     quantity: 20,
   });
 

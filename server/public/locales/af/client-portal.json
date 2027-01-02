@@ -1437,7 +1437,8 @@
       "jobNotFound": "Die agtergrondtaak is nie gevind nie.",
       "quoteInvalidState": "Die kwotasie se huidige toestand laat nie hierdie aksie toe nie.",
       "rejectionCommentRequired": "’n Opmerking oor die verwerping word vereis.",
-      "emailSendFailed": "Ons kon nie begin om e-pos te stuur nie."
+      "emailSendFailed": "Ons kon nie begin om e-pos te stuur nie.",
+      "creditRequestInvalid": "Daardie versoek is nie geldig nie."
     },
     "tickets": {
       "notFoundOrDenied": "Die ondersteuningskaartjie is nie gevind nie of toegang is geweier.",

@@ -235,6 +235,37 @@ Quarantined conflicts appear in `algapay_reconciliation_discrepancies` and the B
 4. Record the resolution note via `resolveAlgaPayReviewDiscrepancyAction` (appends to immutable discrepancy `history` with actor and timestamp).
 5. If an invoice delegation still carries an unresolved outside-settlement mismatch blocking authority renewal, record acknowledgement via `acknowledgeAlgaPayDelegationReconciliationAction` after confirming AR matches reality.
 
+#### Repayment exceptions in Xero
+
+A repayment refund leaves the original invoice owed again. Alga writes nothing to Xero for it: the accounting operation stays `blocked` with `xero_repayment_reversal_unsupported`. Xero payments can only be created or deleted, so an automatic correction would delete payment history and could stop halfway. A person with `algapay:refund`, `credit:create` and `accounting_integrations:remote_mutate`, and access to the adjustment, closes it:
+
+1. Agree the treatment with the bookkeeper first. A locked period, a batch payment or a bank-reconciled line must be handled in Xero. Do not move a lock date to get past it without their approval. Never use a credit note, revenue credit or tax change, and do not refund again through the processor.
+2. Find the operation (`accounting_sync_operations`, `operation = 'algapay_repayment_reversal'`). Its `alga_entity_id` is the repayment reference.
+3. In Xero, remove the original payment from the invoice.
+4. If the client kept paying part of it, record that retained amount (original payment less every repayment of it) against the same invoice, into the same account, with **Reference** `algapay:<alga_entity_id>`. Set the reference before saving. **Without it, polling imports the entry as a new payment and the invoice shows paid in Alga.** To recover, see **If the Reference was left off** below.
+5. Close with `manuallyReconcileAlgaPayAccountingAction`: the reference is the new payment's Xero PaymentID, or `<original PaymentID>:removed` when nothing was retained. Give a reason.
+
+The close is refused unless Xero shows the removed original and, for a part repayment, the named payment, on the original invoice and contact, with the same currency, sale total, tax and account, and an amount due equal to Alga's. Polling also reports that the removed payment could not be reversed locally (`linked_adjustment_payment`). That is expected, since Alga posted the repayment already: dismiss the task.
+
+**Other adjustments on the same payment.** An ordinary refund or a split on the payment depends on it too. From step 3 until the repayment is closed, their operations show `review` (`provider_evidence_unavailable_or_conflicting`), or `blocked` (`xero_refund_account_unavailable`) if the refund is not yet exported. This is expected: close the repayment, and they recover on the next sync without writing anything twice. A refund made later leaves the account the removed payment was received into, which must still be active, able to take payments and in the same currency. A payment removed without a closed repayment behind it keeps them held.
+
+A closed exception returns to `review` when Xero stops matching, or when the invoice balance later changes (for example the client pays again). Once Xero and Alga agree again, close it with the same reference.
+
+These cases stay open:
+
+- The retained payment recorded for a closed repayment is later deleted. The closure is bound to that PaymentID.
+- One payment is partly repaid twice. Only the later repayment can be closed, on a payment carrying its reference. The earlier one stays in `review`, even if it was closed before. Closing the later one is enough to release the other adjustments on the payment.
+- A repayment that cannot be closed at all (none was ever closed for the payment) also leaves the other adjustments on that payment held.
+
+**If the Reference was left off.** Polling has imported the re-recorded payment as new money, so Alga shows too much received. Use this only while the repayment has not been closed. It was shown on the Xero emulator, not on real Xero. To run the accounting sync, press **Sync now** on the **Xero sync activity** card in Settings -> Integrations.
+
+1. In Xero, delete the re-recorded payment, the one without the Reference. The original payment is already removed. Note the PaymentID of the one you delete.
+2. Run the accounting sync. Confirm Alga reversed the imported payment: the invoice's payments show a negative entry for the retained amount with reference `reversal:<PaymentID>`, using the PaymentID from step 1. Xero and Alga do not agree yet, because the retained amount is not in Xero.
+3. Record the retained amount again against the same invoice and into the same account, with **Reference** `algapay:<alga_entity_id>`. Set the reference before saving.
+4. Run the accounting sync again. It should import no new payment.
+5. Confirm the amount due is the same in Xero and Alga.
+6. Close with `manuallyReconcileAlgaPayAccountingAction`, using the **new** payment's PaymentID, not the deleted one's. Give a reason.
+
 #### Refunds made outside Alga
 
 A refund issued in AlgaPay, not from Alga, appears once it is posted as an `other` item whose detail starts "Refund made outside Alga". It is posted at once unless it could still be a refund Alga requested, in which case it waits as described under "Uncertain adjustment refunds" and no item or hold exists yet. The money has already been posted as a payment reversal, so the invoice shows a balance again. No price reduction, credit note or credit was applied. While the item is unresolved, Alga does not ask for that balance (no payment link, checkout, reminder, autopay or publish, amend or renew sent to AlgaPay). Queued publish, amend and renew commands stay deferred with `external_refund_held`. Releasing an agreed repayment is refused as `reconciliation_required`, and a release already queued but not yet sent is parked as `repayment_release_reconciliation_required`; request it again once the item is resolved. The hold cannot stop AlgaPay from acting on a request it already has, so check the request there if that matters.

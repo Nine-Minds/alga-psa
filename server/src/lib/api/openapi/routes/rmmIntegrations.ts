@@ -1,4 +1,6 @@
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
+import { rmmDeviceSyncUpdateSchema, rmmSyncTriggerSchema } from '../../schemas/rmmIntegrationSchemas';
+import { DEVICE_SYNC_MAX_MINUTES, DEVICE_SYNC_MIN_MINUTES } from '@alga-psa/integrations/lib/rmm/deviceSyncBounds';
 
 /**
  * Integration-level RMM management.
@@ -17,7 +19,7 @@ export function registerRmmIntegrationRoutes(registry: ApiOpenApiRegistry) {
       provider: zOpenApi
         .string()
         .describe(
-          'RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing.'
+          'Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider.'
         ),
     })
   );
@@ -29,7 +31,7 @@ export function registerRmmIntegrationRoutes(registry: ApiOpenApiRegistry) {
       integrationId: zOpenApi.string().guid(),
       isActive: zOpenApi.boolean().describe('Whether the integration is connected and enabled.'),
       syncStatus: zOpenApi.string().nullable().describe("Last sync outcome: 'completed', 'error', 'syncing', or 'pending'."),
-      syncError: zOpenApi.string().nullable().describe('Failure detail from the last run, when it failed.'),
+      syncError: zOpenApi.string().nullable().describe('Failure or warning detail from the last run.'),
       connectedAt: zOpenApi.string().datetime().nullable(),
       lastSyncAt: zOpenApi
         .string()
@@ -41,55 +43,39 @@ export function registerRmmIntegrationRoutes(registry: ApiOpenApiRegistry) {
         .datetime()
         .nullable()
         .describe(
-          'Only the recurring device sync writes this. Use it, not lastSyncAt, to answer whether the schedule is actually running: an integration can show a recent lastSyncAt from one manual sync while nothing recurring has ever run.'
+          'Last successful device sync recorded by the shared sync strategy, whether scheduled or triggered through this API. UniFi still runs a full scan.'
         ),
       deviceCount: zOpenApi.number().int().describe('Assets currently attributed to this provider.'),
       deviceSyncEnabled: zOpenApi.boolean().describe('Whether a recurring device sync is scheduled.'),
       deviceSyncIntervalMinutes: zOpenApi
         .number()
         .int()
-        .describe('Cadence in minutes, 15 to 1440. Meaningful only when deviceSyncEnabled is true.'),
+        .describe(`Cadence in minutes, ${DEVICE_SYNC_MIN_MINUTES} to ${DEVICE_SYNC_MAX_MINUTES}. Meaningful only when deviceSyncEnabled is true.`),
     })
   );
 
-  const DeviceSyncUpdateBody = registry.registerSchema(
-    'RmmDeviceSyncUpdateBody',
-    zOpenApi.object({
-      enabled: zOpenApi.boolean().describe('Turn the recurring device sync on or off.'),
-      intervalMinutes: zOpenApi
-        .number()
-        .int()
-        .min(15)
-        .max(1440)
-        .optional()
-        .describe(
-          'Cadence in minutes. Defaults to 60. Values outside 15 to 1440 are rejected rather than clamped, so the stored cadence is always the one requested. Every run spends provider API quota, and on some providers an incremental run still reads the whole device list.'
-        ),
-    })
-  );
-
-  const SyncTriggerBody = registry.registerSchema(
-    'RmmSyncTriggerBody',
-    zOpenApi.object({
-      syncType: zOpenApi
-        .enum(['full', 'incremental'])
-        .optional()
-        .describe(
-          "Defaults to incremental, which resumes from the same cursor the schedule uses. 'full' re-reads every device regardless of when it was last seen."
-        ),
-    })
-  );
+  const DeviceSyncUpdateBody = registry.registerSchema('RmmDeviceSyncUpdateBody', rmmDeviceSyncUpdateSchema);
+  const SyncTriggerBody = registry.registerSchema('RmmSyncTriggerBody', rmmSyncTriggerSchema);
 
   const SyncTriggerResponse = registry.registerSchema(
     'RmmSyncTriggerResponse',
     zOpenApi.object({
       provider: zOpenApi.string(),
-      syncType: zOpenApi.enum(['full', 'incremental']),
+      syncType: zOpenApi.enum(['full', 'incremental']).describe('Requested sync type. UniFi scans every mapped site for either value.'),
       devicesProcessed: zOpenApi.number().int(),
       startedAt: zOpenApi.string().datetime(),
       finishedAt: zOpenApi.string().datetime(),
     })
   );
+
+  const StatusEnvelope = zOpenApi.object({ data: RmmIntegrationStatus });
+  const syncErrorEnvelope = (codeDescription: string) => zOpenApi.object({
+    error: zOpenApi.object({
+      code: zOpenApi.string().describe(codeDescription),
+      message: zOpenApi.string(),
+      details: zOpenApi.unknown().optional(),
+    }),
+  });
 
   const errors = {
     400: { description: 'Invalid request body, provider without a device sync, or an inactive integration.' },
@@ -107,7 +93,7 @@ export function registerRmmIntegrationRoutes(registry: ApiOpenApiRegistry) {
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     responses: {
-      200: { description: 'Configured RMM integrations.', schema: zOpenApi.array(RmmIntegrationStatus) },
+      200: { description: 'Configured RMM integrations.', schema: zOpenApi.object({ data: zOpenApi.array(RmmIntegrationStatus) }) },
       ...errors,
     },
     extensions: { 'x-permission': 'system_settings:read' },
@@ -122,7 +108,7 @@ export function registerRmmIntegrationRoutes(registry: ApiOpenApiRegistry) {
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: RmmProviderParam },
-    responses: { 200: { description: 'Integration status.', schema: RmmIntegrationStatus }, ...errors },
+    responses: { 200: { description: 'Integration status.', schema: StatusEnvelope }, ...errors },
     extensions: { 'x-permission': 'system_settings:read' },
     edition: 'both',
   });
@@ -136,7 +122,7 @@ export function registerRmmIntegrationRoutes(registry: ApiOpenApiRegistry) {
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: RmmProviderParam, body: { schema: DeviceSyncUpdateBody } },
-    responses: { 200: { description: 'Updated integration status.', schema: RmmIntegrationStatus }, ...errors },
+    responses: { 200: { description: 'Updated integration status.', schema: StatusEnvelope }, ...errors },
     extensions: { 'x-permission': 'system_settings:update' },
     edition: 'both',
   });
@@ -146,11 +132,26 @@ export function registerRmmIntegrationRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/integrations/rmm/{provider}/sync',
     summary: 'Run a device sync now',
     description:
-      'Runs a device sync immediately, through the same code path as the scheduled job. Synchronous: the response is sent when the sync finishes, which on a large estate can take minutes. A provider failure returns an error and leaves the sync cursor untouched, so the unread window is retried rather than skipped.',
+      'Runs a device sync immediately, through the same code path as the scheduled job. Synchronous: the response is sent when the sync finishes, which on a large estate can take minutes. A provider failure returns an error and leaves the shared sync cursor untouched. UniFi always scans every mapped site, including when syncType is omitted or set to incremental.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
-    request: { params: RmmProviderParam, body: { schema: SyncTriggerBody } },
-    responses: { 200: { description: 'Sync completed.', schema: SyncTriggerResponse }, ...errors },
+    request: { params: RmmProviderParam, body: { schema: SyncTriggerBody, required: false } },
+    responses: {
+      200: { description: 'Sync completed.', schema: zOpenApi.object({ data: SyncTriggerResponse }) },
+      ...errors,
+      401: {
+        description: 'The PSA API key is missing or invalid, or UniFi rejected the credentials configured for the integration.',
+        schema: syncErrorEnvelope('UNAUTHORIZED for PSA API key authentication. UNKNOWN_ERROR when UniFi rejects its configured credentials.'),
+      },
+      403: {
+        description: 'The PSA caller is forbidden from triggering sync, or the UniFi Cloud Connector denied access to every mapped site.',
+        schema: syncErrorEnvelope('FORBIDDEN for missing PSA permissions. UNKNOWN_ERROR when the UniFi Cloud Connector denies every mapped site. Other PSA access policies may supply their own codes.'),
+      },
+      500: {
+        description: 'An unexpected error, an incomplete device scan, or a missing stored UniFi API key for every mapped site. A partial UniFi scan can reconcile accessible sites and still return an error. The shared sync cursor advances only after a successful scan.',
+        schema: syncErrorEnvelope('INTERNAL_ERROR when the sync strategy reports a partial scan as a failure. UNKNOWN_ERROR when the stored UniFi API key is missing for every mapped site and must be replaced.'),
+      },
+    },
     extensions: { 'x-permission': 'system_settings:update' },
     edition: 'both',
   });

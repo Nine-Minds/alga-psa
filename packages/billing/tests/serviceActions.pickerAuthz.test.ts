@@ -4,6 +4,7 @@ type Search = { column: string; value: string };
 
 class PickerQuery {
   private countMode = false;
+  private selected: string[] = [];
 
   constructor(
     private readonly state: {
@@ -23,7 +24,10 @@ class PickerQuery {
   }
 
   whereIn() { return this; }
-  where() { return this; }
+  where(columnOrCallback: unknown) {
+    if (typeof columnOrCallback === 'function') columnOrCallback(this);
+    return this;
+  }
   modify() { return this; }
   distinct() { return this; }
 
@@ -49,8 +53,10 @@ class PickerQuery {
   }
 
   select(...args: unknown[]) {
-    for (const arg of args) {
-      if (typeof arg === 'string') this.state.selected.push(arg);
+    for (const arg of args.flat()) {
+      if (typeof arg !== 'string') continue;
+      this.state.selected.push(arg);
+      this.selected.push(arg.replace(/^sc\./, '').replace(/^.* as /, ''));
     }
     return this;
   }
@@ -63,7 +69,9 @@ class PickerQuery {
     onfulfilled?: ((value: Array<Record<string, unknown>>) => TResult1 | PromiseLike<TResult1>) | null,
     onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null,
   ): Promise<TResult1 | TResult2> {
-    return Promise.resolve(this.state.rows).then(onfulfilled, onrejected);
+    const rows = this.selected.length ? this.state.rows.map((row) =>
+      Object.fromEntries(Object.entries(row).filter(([key]) => this.selected.includes(key)))) : this.state.rows;
+    return Promise.resolve(rows).then(onfulfilled, onrejected);
   }
 }
 
@@ -101,6 +109,10 @@ vi.mock('@alga-psa/auth', () => ({
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: (...args: unknown[]) => hasPermission(...args),
+}));
+
+vi.mock('@alga-psa/authorization/rbac', () => ({
   hasPermission: (...args: unknown[]) => hasPermission(...args),
 }));
 
@@ -160,31 +172,31 @@ describe('searchServiceCatalogForPicker authorization and cost masking', () => {
     expect(withTransactionSpy).not.toHaveBeenCalled();
   });
 
-  it('masks cost and cost_currency but keeps default_rate for read-only callers', async () => {
-    hasPermission.mockResolvedValue(false);
+  it('omits cost and cost_currency from SQL and the result but keeps default_rate for read-only callers', async () => {
+    hasPermission.mockImplementation(async (_user, _resource, action) => action === 'read');
     const { searchServiceCatalogForPicker } = await import('../src/actions/serviceActions');
 
     for (const options of [{}, { currency_code: 'USD' }]) {
       currentState.rows = [{ ...currentState.rows[0] }];
       const result = await searchServiceCatalogForPicker(options) as { items: Array<Record<string, unknown>> };
       expect(result.items).toHaveLength(1);
-      expect(result.items[0].cost).toBeNull();
-      expect(result.items[0].cost_currency).toBeNull();
+      expect(result.items[0]).not.toHaveProperty('cost');
+      expect(result.items[0]).not.toHaveProperty('cost_currency');
       expect(result.items[0].default_rate).toBe(1500);
     }
-    expect(hasPermission).toHaveBeenCalledWith(expect.anything(), 'service', 'update', undefined);
+    expect(hasPermission).toHaveBeenCalledWith(expect.anything(), 'service', 'update', currentTrx);
+    expect(currentState.selected.filter((column) => /sc\.cost/.test(column))).toEqual([]);
   });
 
-  it('omits cost fields for a client principal even when commercial access permits the read', async () => {
+  it('refuses a client principal even when commercial access permits the read', async () => {
     currentUserType = 'client';
     const { searchServiceCatalogForPicker } = await import('../src/actions/serviceActions');
 
-    const result = await searchServiceCatalogForPicker({}) as { items: Array<Record<string, unknown>> };
+    const result = await searchServiceCatalogForPicker({});
 
-    expect(result.items).toHaveLength(1);
-    expect(result.items[0]).not.toHaveProperty('cost');
-    expect(result.items[0]).not.toHaveProperty('cost_currency');
-    expect(result.items[0].default_rate).toBe(1500);
+    expect(result).toMatchObject({ permissionError: 'Permission denied: commercial read' });
+    expect(result).not.toHaveProperty('items');
+    expect(currentState.selected).toEqual([]);
     expect(hasPermission).not.toHaveBeenCalled();
   });
 

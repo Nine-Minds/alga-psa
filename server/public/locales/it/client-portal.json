@@ -1437,7 +1437,8 @@
       "jobNotFound": "Processo non trovato",
       "quoteInvalidState": "Il preventivo non è in uno stato valido per questa azione",
       "rejectionCommentRequired": "È richiesto un commento di rifiuto",
-      "emailSendFailed": "Impossibile avviare l’invio dell’email"
+      "emailSendFailed": "Impossibile avviare l’invio dell’email",
+      "creditRequestInvalid": "La richiesta non è valida."
     },
     "tickets": {
       "notFoundOrDenied": "Ticket non trovato o accesso negato",
