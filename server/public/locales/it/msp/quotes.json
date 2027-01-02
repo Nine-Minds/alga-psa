@@ -223,6 +223,21 @@
         "description": "Registra che il cliente ha accettato questo preventivo al di fuori del portale clienti (ad esempio per telefono o via e-mail). Il preventivo passa ad Accettato e può essere convertito come qualsiasi preventivo accettato. Vengono registrati il tuo nome e l'ora.",
         "note": "Nota (facoltativa)",
         "notePlaceholder": "Ad esempio: accettato via e-mail il 3"
+      },
+      "unsaved": {
+        "title": "Salvare prima le modifiche?",
+        "submitDescription": "Questo preventivo contiene modifiche non salvate. Salvale prima di inviarlo per l’approvazione.",
+        "sendDescription": "Questo preventivo contiene modifiche non salvate. Salvale prima di inviarlo al cliente.",
+        "newTotal": "Nuovo totale: {{amount}}",
+        "savedTotal": "Totale salvato: {{amount}}",
+        "calculationFailed": "Impossibile calcolare il nuovo totale. Lo vedrai dopo il salvataggio, prima che venga inviato o sottoposto ad approvazione.",
+        "afterSaving": "Modifiche salvate. Il totale ora è {{amount}}.",
+        "goBack": "Indietro",
+        "saveAndSubmit": "Salva e invia per approvazione",
+        "saveAndContinue": "Salva e continua",
+        "submitForApproval": "Invia per l’approvazione",
+        "continueToSend": "Continua per inviare",
+        "close": "Chiudi"
       }
     },
     "errorActions": {
