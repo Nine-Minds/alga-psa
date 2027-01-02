@@ -276,7 +276,7 @@ const ServiceCategoriesSettings: React.FC = () => {
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button id="service-category-actions" variant="ghost" className="h-8 w-8 p-0">
+              <Button id="service-category-actions" variant="ghost" size="icon-xs">
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -519,7 +519,7 @@ const ServiceCategoriesSettings: React.FC = () => {
                   })}
                 </p>
                 <div className="border rounded-md">
-                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
+                  <div className="flex items-center space-x-toolbar p-inset bg-muted/50 font-medium text-sm border-b">
                     <div className="w-8">
                       <Checkbox
                         id="select-all-categories"
@@ -541,7 +541,7 @@ const ServiceCategoriesSettings: React.FC = () => {
                     {availableReferenceCategories.map((category) => (
                       <div
                         key={category.id}
-                        className="flex items-center space-x-toolbar p-2 hover:bg-muted/30 border-b"
+                        className="flex items-center space-x-toolbar p-inset hover:bg-muted/30 border-b"
                       >
                         <div className="w-8">
                           <Checkbox
@@ -655,7 +655,7 @@ const ServiceCategoriesSettings: React.FC = () => {
                                 ...conflictResolutions,
                                 [itemId]: { ...resolution, newName: e.target.value }
                               })}
-                              className="ml-6"
+                              className="ml-indent"
                             />
                           )}
                         </div>

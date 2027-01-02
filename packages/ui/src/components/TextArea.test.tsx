@@ -17,6 +17,20 @@ vi.mock("../ui-reflection/useAutomationIdAndRegister", () => ({
 describe("TextArea", () => {
   afterEach(() => cleanup());
 
+  it("opens at one line, or at the four or six lines a caller names", () => {
+    render(
+      <>
+        <TextArea aria-label="one" />
+        <TextArea aria-label="few" minLines="few" />
+        <TextArea aria-label="many" minLines="many" />
+      </>,
+    );
+    const minHeight = (name: string) => screen.getByRole("textbox", { name }).className.match(/min-h-\S+/)?.[0];
+    expect(minHeight("one")).toBeUndefined();
+    expect(minHeight("few")).toBe("min-h-24");
+    expect(minHeight("many")).toBe("min-h-36");
+  });
+
   it("accepts typing when uncontrolled without an initial value", async () => {
     const user = userEvent.setup();
     render(<TextArea aria-label="Answer" />);

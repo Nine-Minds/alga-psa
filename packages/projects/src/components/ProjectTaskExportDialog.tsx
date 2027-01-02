@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useCallback } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -183,7 +184,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
           id="export-tasks-btn"
           onClick={() => void handleExport()}
           disabled={(!isSelectionMode && noPhasesSelected) || noFieldsSelected}
-          className="flex items-center gap-toolbar"
+          className="flex items-center"
         >
           <Download className="h-4 w-4" />
           {exportT('exportTasks', 'Export tasks')}
@@ -247,7 +248,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
                 </button>
               </div>
               <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-tile">
+                <div className="grid grid-cols-2 gap-x-field gap-y-title p-tile">
                   {phases.map((phase) => (
                     <Checkbox
                       key={phase.phase_id}
@@ -288,7 +289,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
                 </button>
               </div>
               <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-tile">
+                <div className="grid grid-cols-2 gap-x-field gap-y-title p-tile">
                   {EXPORT_FIELDS.map((field) => (
                     <Checkbox
                       key={field.key}
@@ -328,7 +329,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
         {/* Step 2: Exporting */}
         {step === 'exporting' && (
           <div className="text-center py-empty">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mx-auto mb-block" />
+            <Spinner size="md" className="mb-block" />
             <p className="text-gray-600 dark:text-[rgb(var(--color-text-400))]">{exportT('exporting', 'Exporting tasks...')}</p>
           </div>
         )}
@@ -336,7 +337,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
         {/* Step 3: Complete */}
         {step === 'complete' && (
           <div className="text-center py-empty">
-            <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-head">
+            <div className="mx-auto flex items-center justify-center h-control-lg w-control-lg rounded-full bg-green-100 mb-head">
               <Check className="h-6 w-6 text-green-600" />
             </div>
             <h3 className="text-lg font-medium mb-title">{exportT('completeTitle', 'Export complete')}</h3>

@@ -63,9 +63,12 @@ vi.mock('@alga-psa/db', () => {
   getConnection: vi.fn(async () => knex),
   tenantDb: vi.fn(() => ({
     tenantJoin: () => undefined,
-    table: (name: string) => {
+    table: (tableExpression: string) => {
+      // The shared claim predicate aliases the link table.
+      const name = tableExpression.replace(/^(invoice_payment_links) as link$/, '$1');
       let linkStatuses: string[] = [];
       const firstResult = async () => {
+        if (name === 'algapay_invoice_delegations as d') return state.delegation;
         if (name === 'invoices') return state.invoice && { ...state.invoice, billing_profile_id: 'bp-1' };
         if (name === 'invoice_autopay_attempts' && state.directAttempt === 'processing') {
           return { attempt_id: 'direct-attempt' };
@@ -87,10 +90,11 @@ vi.mock('@alga-psa/db', () => {
                 linkStatuses = statuses;
                 return checkoutStates;
               },
+              modify: () => checkoutStates,
               // This fixture has no completed or locally replaced Checkout.
               orWhere: () => checkoutStates,
             };
-            filters.call(checkoutStates);
+            filters.call(checkoutStates, checkoutStates);
           } else if (filters?.status) {
             linkStatuses = [filters.status];
           }
@@ -104,10 +108,15 @@ vi.mock('@alga-psa/db', () => {
           },
         }),
         whereIn: () => query,
+        whereRaw: () => query,
+        limit: () => query,
+        as: () => query,
         select: () =>
-          name.startsWith('client_portal_user_billing_profiles')
-            ? Promise.resolve([])
-            : { first: firstResult },
+          name === 'algapay_command_outbox as c'
+            ? query
+            : name.startsWith('client_portal_user_billing_profiles')
+              ? Promise.resolve([])
+              : { first: firstResult },
         first: firstResult,
       };
       return query;

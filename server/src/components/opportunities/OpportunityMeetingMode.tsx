@@ -84,7 +84,7 @@ export function OpportunityMeetingMode() {
     return (
       <div
         id="opportunities-meeting-done"
-        className="mx-auto flex max-w-xl flex-col items-center gap-2 rounded-xl border border-dashed border-[rgb(var(--color-border-300))] p-empty text-center"
+        className="mx-auto flex max-w-xl flex-col items-center gap-head rounded-xl border border-dashed border-[rgb(var(--color-border-300))] p-empty text-center"
       >
         <CheckCircle2 className="h-6 w-6 text-[rgb(var(--badge-success-text))]" aria-hidden />
         <p className="text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -125,7 +125,7 @@ export function OpportunityMeetingMode() {
       </div>
 
       <div className="rounded-2xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card card-elevated">
-        <div className="mb-1 flex flex-wrap items-center gap-toolbar">
+        <div className="mb-fact flex flex-wrap items-center gap-toolbar">
           <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">{deal.title}</h2>
           {reviewedIds.has(deal.opportunity_id) ? (
             <Badge variant="success" size="sm">{t('opportunities.meeting.reviewed', 'Reviewed')}</Badge>
@@ -169,7 +169,7 @@ export function OpportunityMeetingMode() {
         </div>
 
         {optimistGap ? (
-          <p className="mb-block rounded-lg border border-[rgb(var(--badge-warning-border,253_230_138))] bg-[rgb(var(--badge-warning-bg,255_251_235))] px-3 py-2 text-[13px] text-[rgb(var(--badge-warning-text,146_64_14))]">
+          <p className="mb-block rounded-lg border border-[rgb(var(--badge-warning-border,253_230_138))] bg-[rgb(var(--badge-warning-bg,255_251_235))] p-inset text-[13px] text-[rgb(var(--badge-warning-text,146_64_14))]">
             {t(
               'opportunities.meeting.gap',
               'Confidence is {{confidence}} but the evidence stops at {{stage}}. What has the client actually done?',

@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const { id } = await params;
     const auth = await resolveWorkflowTaskAuthContext(req);
-    const { tenant, user } = auth;
+    const { tenant, user, viaPrincipalUserId } = auth;
 
     if (!workflowTasksFeatureEnabled) {
       throw new NotFoundError('Workflow tasks are not available');
@@ -35,11 +35,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const body = completeWorkflowTaskSchema.parse(await req.json().catch(() => ({})));
 
     const result = await runWithWorkflowTaskAuth(auth, () =>
-      completeWorkflowTaskForApi(user, tenant, {
-        taskId: id,
-        formData: body.formData,
-        comments: body.comments,
-      }),
+      completeWorkflowTaskForApi(
+        user,
+        tenant,
+        { taskId: id, formData: body.formData, comments: body.comments },
+        viaPrincipalUserId,
+      ),
     );
 
     return createSuccessResponse(result);

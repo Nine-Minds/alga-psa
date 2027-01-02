@@ -14,9 +14,9 @@ const SalesbuildrIntegrationSettings: React.FC = () => {
   const { t } = useTranslation('msp/integrations');
 
   return (
-    <div className="text-center py-8 text-muted-foreground" id="salesbuildr-enterprise-only">
+    <div className="text-center py-empty text-muted-foreground" id="salesbuildr-enterprise-only">
       <p className="text-lg font-medium">{t('integrations.proFeature.title')}</p>
-      <p className="mt-2 text-sm">{t('integrations.salesbuildr.proFeature.description')}</p>
+      <p className="mt-head text-sm">{t('integrations.salesbuildr.proFeature.description')}</p>
     </div>
   );
 };

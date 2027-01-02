@@ -293,7 +293,6 @@ export default function DocumentsPage() {
             <Documents
               id='documents'
               documents={[]}
-              gridColumns={3}
               userId={currentUserId}
               searchTermFromParent={filterInputs.searchTerm}
               filters={filterInputs}
@@ -348,7 +347,7 @@ export default function DocumentsPage() {
           <Button
             id="documents-default-folders-toggle"
             variant={showDefaultFolders ? 'soft' : 'outline'}
-            className="w-control px-0"
+            size="icon"
             onClick={() => setShowDefaultFolders(prev => !prev)}
             aria-label={t('documents.page.configureDefaultFolders', { defaultValue: 'Configure default folders' })}
             title={t('documents.page.configureDefaultFolders', { defaultValue: 'Configure default folders' })}

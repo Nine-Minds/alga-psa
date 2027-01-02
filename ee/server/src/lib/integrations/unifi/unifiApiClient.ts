@@ -60,6 +60,14 @@ export class UniFiApiError extends Error {
   }
 }
 
+/** No key is stored for any credential that could serve a console, so nothing was sent to UniFi. */
+export class UniFiMissingKeyError extends UniFiApiError {
+  constructor(message: string, status?: number) {
+    super(message, 'config', status);
+    this.name = 'UniFiMissingKeyError';
+  }
+}
+
 export interface UniFiConsole {
   hostId: string;
   name: string;
@@ -517,6 +525,11 @@ export interface UniFiClientSurface {
   listSitesForHost(console: Pick<UniFiConsole, 'hostId' | 'name'>): Promise<UniFiSite[]>;
   listDevices(site: Pick<UniFiSite, 'hostId' | 'siteId'>): Promise<UniFiDevice[]>;
   getDevice(site: Pick<UniFiSite, 'hostId' | 'siteId'>, deviceId: string): Promise<UniFiDevice>;
+  /**
+   * Whether an active credential with a stored key still applies to this site.
+   * Makes no provider request. Only the fleet implements it.
+   */
+  canServeSite?(site: Pick<UniFiSite, 'hostId'>): Promise<boolean>;
   /** Forget persisted console routes so the next call per console probes again. */
   invalidateRoutes?(): void;
   getFleetReport?(): Promise<{

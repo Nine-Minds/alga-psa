@@ -170,7 +170,7 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
               disabled={isExportBlocked || hoursByService.length === 0}
               onClick={handleExportCsv}
             >
-              <Download className="h-4 w-4 mr-toolbar" />
+              <Download className="h-4 w-4" />
               {t('billing.export.csv', { defaultValue: 'Export CSV' })}
             </Button>
             <PrintButton
@@ -201,7 +201,7 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
           <div className="flex items-center justify-center py-empty">
             <div className="text-center">
               <Clock className="mx-auto h-12 w-12 text-gray-400" />
-              <h3 className="mt-2 text-lg font-medium text-gray-900">{t('billing.hoursByService.empty.title', { defaultValue: 'No hours data available' })}</h3>
+              <h3 className="mt-head text-lg font-medium text-gray-900">{t('billing.hoursByService.empty.title', { defaultValue: 'No hours data available' })}</h3>
               <p className="mt-title text-sm text-gray-500">
                 {t('billing.hoursByService.empty.description', { defaultValue: 'There are no billable hours recorded for the selected date range.' })}
               </p>

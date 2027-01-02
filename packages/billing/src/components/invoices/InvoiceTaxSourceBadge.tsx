@@ -126,7 +126,7 @@ export function InvoiceTaxSourceBadge({
     <Tooltip content={tooltipContent}>
       <Badge
         variant={config.variant}
-        className={`inline-flex items-center gap-1 ${className}`}
+        className={`inline-flex items-center ${className}`}
       >
         <Icon className="h-3 w-3" />
         <span className="text-xs">{label}</span>

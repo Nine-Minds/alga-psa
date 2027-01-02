@@ -29,7 +29,8 @@ describe('StripePaymentProvider attempt intent lookup', () => {
   it('searches by attempt metadata when no intent ID was stored', async () => {
     const { provider, paymentIntents } = providerWith({ search: [intent] });
     await expect(provider.retrieveAttemptPaymentIntent('attempt-1')).resolves.toBe(intent);
-    expect(paymentIntents.search).toHaveBeenCalledWith(query);
+    // Card recovery asks for a second match so duplicate intents are never treated as one.
+    expect(paymentIntents.search).toHaveBeenCalledWith({ ...query, limit: 2 });
     expect(paymentIntents.retrieve).not.toHaveBeenCalled();
   });
 

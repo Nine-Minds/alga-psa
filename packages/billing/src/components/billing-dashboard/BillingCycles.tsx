@@ -302,7 +302,7 @@ const BillingCycles: React.FC = () => {
                 defaultValue: 'Unknown',
               });
               return (
-                <div key={assignment.clientContractId} className="space-y-0.5">
+                <div key={assignment.clientContractId} className="space-y-title">
                   <div>{contractName}</div>
                   <div className="text-xs text-muted-foreground">
                     {t('billingCycles.values.assignmentId', {

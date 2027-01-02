@@ -11,6 +11,7 @@ import { recoverFileUploads } from '@alga-psa/storage/fileUploadTransaction';
 import { expireUploadSessions } from '@alga-psa/documents/lib/documentUploadSessions';
 import { maintainRecordsImports } from '@alga-psa/jobs/lib/migrations/recordsImport/maintenance';
 import { registerTaxProviderCalculateHandler } from '@alga-psa/billing/lib/tax-provider/registerCalculateHandler';
+import { registerTaxProviderCommitHandler } from '@alga-psa/billing/lib/tax-provider/registerCommitHandler';
 import { tenantsWithDueTaxProviderOperations } from '@alga-psa/billing/lib/tax-provider/operationWorker';
 import { registerMaintenanceJob } from '@alga-psa/jobs/fanout';
 import type { TenantSelector } from '@alga-psa/jobs/fanout';
@@ -38,7 +39,7 @@ import { SERVER_MAINTENANCE_JOBS } from './serverMaintenanceJobNames';
 import { defineScheduleReminderScanJob } from './handlers/scheduleReminderScanJob';
 import { runBoardUnassignedEscalationSweep } from '../notifications/boardUnassignedEscalationSweep';
 import { fulfillAlgaPayAdjustmentCredit, tenantsWithAlgaPayAdjustmentCredit } from './handlers/algapayAdjustmentCreditHandler';
-import { algapaySyncHandler, tenantsWithActiveAlgaPayConnections } from './handlers/algapaySyncHandler';
+import { algapaySyncHandler, tenantsWithAlgaPaySyncWork } from './handlers/algapaySyncHandler';
 import { marketplaceRenewalWindowScanHandler } from './handlers/marketplaceRenewalWindowScanHandler';
 
 // The Temporal worker's maintenance-fanout:<jobName> schedules name these jobs
@@ -61,6 +62,9 @@ const tenantsWithMarketplaceRenewalRules: TenantSelector = async (db) => {
     ? mod.listMarketplaceRenewalScanTenants(db)
     : [];
 };
+
+// Held conversation replies are EE-only; the @enterprise alias resolves to a stub that selects no tenants.
+const heldReplySourceCleanup = () => import('@enterprise/lib/conversations/heldReplySourceCleanup');
 
 /** Tenants with at least one enabled board notification rule that has an unassigned escalation threshold. */
 export const tenantsWithBoardUnassignedEscalationRules: TenantSelector = (db) => db
@@ -123,6 +127,16 @@ export function registerServerMaintenanceJobs(): void {
     includeSuspended: true,
     run: async tenant => (await conversationFileCleanup()).conversationFileCleanupHandler(tenant),
   });
+  // Retention of a held mail body: suspension, a downgrade or the kill switch must not extend it.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.heldReplySourceCleanup, {
+    scope: 'tenant',
+    includeSuspended: true,
+    run: async tenant => {
+      const { knex } = await createTenantKnex(tenant);
+      await (await heldReplySourceCleanup()).purgeHeldReplySources(knex, tenant);
+    },
+    tenants: async (db) => (await heldReplySourceCleanup()).tenantsWithHeldReplySources(db),
+  });
   // Sweeps every tenant in one statement; returns immediately outside Enterprise.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupAiSessionKeys, {
     scope: 'system',
@@ -156,6 +170,7 @@ export function registerServerMaintenanceJobs(): void {
   });
   // What performs each queued operation type is registered here, where the job runs.
   registerTaxProviderCalculateHandler();
+  registerTaxProviderCommitHandler();
   // Narrow to tenants with queued work: the job runs every minute, and without a provider there is none.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.taxProviderOperations, {
     scope: 'tenant',
@@ -220,11 +235,11 @@ export function registerServerMaintenanceJobs(): void {
     tenants: tenantsWithBoardUnassignedEscalationRules,
     concurrency: 5,
   });
-  // Outbound AlgaPay sync engine: shared CE + EE; narrows to tenants with a non-disconnected connection.
+  // Shared CE + EE AlgaPay sync and credit recovery.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.algapaySync, {
     scope: 'tenant',
     run: (tenantId) => algapaySyncHandler({ tenantId }),
-    tenants: tenantsWithActiveAlgaPayConnections,
+    tenants: tenantsWithAlgaPaySyncWork,
     concurrency: 3,
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.algapayAdjustmentCredit, {

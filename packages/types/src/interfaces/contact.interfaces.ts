@@ -86,6 +86,11 @@ export interface ContactPhoneNumberInput {
   display_order?: number;
 }
 
+/** Contact fields returned by the Quick View default-contact roster. */
+export type ClientQuickViewContactOption = Pick<IContact, 'contact_name_id' | 'full_name' | 'email'> & {
+  isDefault?: true;
+};
+
 export interface IContact extends TenantEntity, ITaggable {
   /** Chip tags for the viewer (display rules); set by picker/list loaders, not stored. */
   displayTags?: IDisplayTag[];

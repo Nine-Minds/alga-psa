@@ -34,7 +34,7 @@ export function CsvExportButton({ label, getCsv, disabled, ...buttonProps }: Csv
         }
       }}
     >
-      <Download className="h-4 w-4 mr-2" />
+      <Download className="h-4 w-4" />
       {buttonLabel}
     </Button>
   );

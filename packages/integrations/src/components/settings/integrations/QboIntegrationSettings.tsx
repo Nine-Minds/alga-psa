@@ -376,7 +376,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot,
         title={t('integrations.setup.overview', { defaultValue: 'Overview' })}
         description={t('integrations.qbo.settings.description', { defaultValue: 'Configure QuickBooks OAuth credentials, connect your QuickBooks company, and keep live QuickBooks available beside the manual QuickBooks CSV workflow.' })}
       >
-        <div className="space-y-2 text-sm text-muted-foreground">
+        <div className="space-y-head text-sm text-muted-foreground">
           <p className="font-medium text-foreground">{t('integrations.qbo.settings.howItWorksTitle', { defaultValue: 'How live QuickBooks works in this release' })}</p>
           <p>
             {t('integrations.qbo.settings.howItWorksDescription', { defaultValue: 'Connect your QuickBooks company by signing in to Intuit, and AlgaPSA will use it as the default live context for exports and mappings. The Intuit app card below tells you whether your deployment already provides the app that sign-in goes through, or whether you need to register one first.' })}
@@ -387,7 +387,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot,
               href={QBO_SETUP_GUIDE_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 font-medium text-foreground underline underline-offset-4"
+              className="inline-flex items-center gap-toolbar font-medium text-foreground underline underline-offset-4"
             >
               {t('integrations.qbo.settings.setupGuideLink', { defaultValue: 'QuickBooks setup guide' })}
               <ExternalLink className="h-4 w-4 opacity-80" />
@@ -429,7 +429,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot,
             onClick={() => void load()}
             disabled={loading}
           >
-            <RefreshCw className="mr-2 h-4 w-4" />
+            <RefreshCw className="h-4 w-4" />
             {t('integrations.qbo.settings.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
         }
@@ -467,7 +467,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot,
                     : t('integrations.qbo.settings.credentialSource.none', { defaultValue: 'No Intuit app is available yet. Register one with Intuit before you can connect.' })}
                 </AlertTitle>
                 <AlertDescription>
-                  <ol className="mt-2 list-decimal space-y-1.5 pl-5" id="qbo-register-app-steps">
+                  <ol className="mt-head list-decimal space-y-fact pl-indent" id="qbo-register-app-steps">
                     <li>
                       {t('integrations.qbo.settings.registerSteps.createApp', { defaultValue: 'Sign in at' })}{' '}
                       <a
@@ -556,11 +556,11 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot,
                 ) : null}
 
                 <SettingsField label={t('integrations.qbo.settings.redirectUri', { defaultValue: 'Redirect URI' })}>
-                  <p className="break-all rounded-md bg-muted/40 px-3 py-2 font-identifier text-xs">{status?.redirectUri}</p>
+                  <p className="break-all rounded-md bg-muted/40 p-inset font-identifier text-xs">{status?.redirectUri}</p>
                 </SettingsField>
 
                 <SettingsField label={t('integrations.qbo.settings.requiredScopes', { defaultValue: 'Required scopes' })}>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-toolbar">
                     {status?.scopes?.map((scope) => (
                       <Badge key={scope} variant="secondary">
                         {scope}
@@ -632,13 +632,13 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot,
         {status?.disconnect && status.disconnect.status !== 'finalized' ? (
           <Alert variant="warning" id="qbo-disconnect-progress">
             <AlertTitle>{t('integrations.qbo.settings.disconnect.inProgressTitle', { defaultValue: 'QuickBooks disconnect in progress' })}</AlertTitle>
-            <AlertDescription className="space-y-3">
+            <AlertDescription className="space-y-block">
               <p>
                 {t('integrations.qbo.settings.disconnect.inProgressDescription', { defaultValue: 'Provider grants are being revoked. Sync and exports stay paused until every connected company is confirmed revoked.' })}
               </p>
-              <ul className="space-y-1.5 text-xs">
+              <ul className="space-y-fact text-xs">
                 {status.disconnect.targets.map((target) => (
-                  <li key={target.targetId} className="flex items-center justify-between gap-2">
+                  <li key={target.targetId} className="flex items-center justify-between gap-toolbar">
                     <span className="truncate font-identifier">{target.targetId}</span>
                     <Badge variant={target.status === 'revoked' ? 'success' : target.status === 'failed_permanent' ? 'error' : 'secondary'}>
                       {target.status === 'revoked'
@@ -742,7 +742,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot,
 
           {caps.exportsExecute && (
             <Button id="qbo-open-accounting-exports" asChild variant="outline">
-              <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center gap-2">
+              <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center">
                 {t('integrations.csv.settings.exports.openButton', { defaultValue: 'Open Accounting exports' })}
                 <ExternalLink className="h-4 w-4 opacity-80" />
               </Link>

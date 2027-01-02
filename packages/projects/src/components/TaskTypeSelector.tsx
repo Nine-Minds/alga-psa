@@ -40,7 +40,7 @@ export const TaskTypeSelector: React.FC<TaskTypeSelectorProps> = ({
       label: (
         <>
           <Icon
-            className="inline-block w-4 h-4 mr-1.5 align-middle shrink-0"
+            className="inline-block w-4 h-4 mr-toolbar align-middle shrink-0"
             style={{ color: type.color || '#6B7280' }}
           />
           {taskTypeLabel(type)}

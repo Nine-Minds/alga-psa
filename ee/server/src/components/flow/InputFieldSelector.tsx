@@ -80,10 +80,12 @@ const InputFieldSelector: React.FC<InputFieldSelectorProps> = ({ value, onChange
           value={value.template ?? ''}
           onChange={(e) => onChange(e.target.value)}
           style={styles.input}
+          trailingAdornment={
+            <button id="open-field-picker-button" onClick={() => setIsPopupOpen(true)} style={styles.pickerButton}>
+              ⋮
+            </button>
+          }
         />
-        <button id="open-field-picker-button" onClick={() => setIsPopupOpen(true)} style={styles.pickerButton}>
-          ⋮
-        </button>
       </div>
       <Popup isOpen={isPopupOpen} onClose={() => setIsPopupOpen(false)} title={t('flow.fields.selectInputField')}>
         <div style={styles.fieldOptionsContainer}>
@@ -107,28 +109,17 @@ const styles = {
   },
   input: {
     flex: 1,
-    padding: '5px',
-    paddingRight: '30px', // Make room for the picker button
     background: '#3a3a4c',
     color: '#ffffff',
     border: '1px solid #4a4a5e',
     borderRadius: '3px',
   },
   pickerButton: {
-    position: 'absolute' as const,
-    right: '2px',
-    top: '50%',
-    transform: 'translateY(-50%)',
     background: 'none',
     border: 'none',
     color: '#00ffff',
     fontSize: '20px',
     cursor: 'pointer',
-    padding: '0 5px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 'calc(100% - 4px)',
   },
   fieldOptionsContainer: {
     display: 'flex',

@@ -24,6 +24,7 @@ import 'reactflow/dist/style.css';
 import { buildWorkflowGraph, type WorkflowGraphNodeData } from './buildWorkflowGraph';
 import { getStepTypeColor, getStepTypeIcon } from '../workflow-designer/pipeline/PipelineComponents';
 import { Link2, Play, Plus, Trash2 } from 'lucide-react';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 type WorkflowGraphProps<TStep> = {
   steps: TStep[];
@@ -139,8 +140,8 @@ const StepNode: React.FC<NodeProps<WorkflowGraphNodeData>> = ({ data, selected }
         <div className="flex items-start gap-1">
           {hasRequiredInputStatus && (
             hasUnmappedRequiredInputs ? (
-              <div
-                className="text-[10px] px-1.5 py-0.5 rounded-full border whitespace-nowrap bg-destructive/10 text-destructive border-destructive/30"
+              <Badge size="sm"
+                className="whitespace-nowrap bg-destructive/10 text-destructive border-destructive/30"
                 title={t('graph.mapping.unmappedTitle', {
                   defaultValue: '{{count}} required inputs still need a value',
                   count: unmappedRequiredInputCount,
@@ -150,7 +151,7 @@ const StepNode: React.FC<NodeProps<WorkflowGraphNodeData>> = ({ data, selected }
                   defaultValue: '{{count}} required missing',
                   count: unmappedRequiredInputCount,
                 })}
-              </div>
+              </Badge>
             ) : (
               <div
                 className="inline-flex items-center text-emerald-700/80"
