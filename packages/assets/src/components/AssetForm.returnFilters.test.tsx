@@ -88,6 +88,10 @@ vi.mock('@alga-psa/ui/ui-reflection/useRegisterUIComponent', () => ({
   useRegisterUIComponent: () => ({}),
 }));
 
+vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
+  ConfirmationDialog: () => null,
+}));
+
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: Record<string, unknown>) => {
     let result = String(options?.defaultValue ?? key);
