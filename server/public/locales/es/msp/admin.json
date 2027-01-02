@@ -389,7 +389,8 @@
     "constraintSummaries": {
       "notSelfApprover": "bloquea la autoaprobación",
       "clientVisibleOnly": "requiere registros visibles para el cliente",
-      "hideSensitiveFields": "redacta campos sensibles"
+      "hideSensitiveFields": "redacta campos sensibles",
+      "billingAreas": "limita la facturación a las áreas seleccionadas"
     },
     "dates": {
       "unknown": "Desconocido"
@@ -540,6 +541,14 @@
         "placeholder": "internal_cost, margin",
         "helper": "Nombres de campo separados por comas que se redactarán cuando esta regla permita el acceso."
       },
+      "billingAreas": {
+        "label": "Áreas de facturación",
+        "helper": "Las comprobaciones de facturación fuera de las áreas seleccionadas se deniegan mientras se aplique esta regla.",
+        "areas": {
+          "contracts": "Contratos",
+          "pricing": "Precios"
+        }
+      },
       "baseline": {
         "title": "Paquete cerrado",
         "explanation": "Un paquete cerrado deniega todo tipo de registro y acción que no nombra. Un paquete abierto limita solo los que nombra.",
@@ -634,6 +643,7 @@
       "selectClientRequired": "Añada al menos un cliente seleccionado antes de guardar esta regla.",
       "selectBoardRequired": "Añada al menos un tablero seleccionado antes de guardar esta regla.",
       "redactedFieldRequired": "Introduzca al menos un campo redactado antes de guardar esta regla.",
+      "billingAreaRequired": "Seleccione al menos un área de facturación antes de guardar esta regla.",
       "saveRule": "No se pudo guardar la regla en borrador.",
       "removeRule": "No se pudo eliminar la regla.",
       "selectTarget": "Seleccione un objetivo antes de añadir una asignación.",

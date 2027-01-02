@@ -1,0 +1,56 @@
+[
+  {
+    "id": "F001",
+    "description": "Authorization catalog defines the billing_areas bundle constraint with BILLING_AREAS ['contracts', 'pricing'], limits it to the billing resource, and refuses rules with no area or an unknown area.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 1"]
+  },
+  {
+    "id": "F002",
+    "description": "Bundle rule rows map billing_areas config to BundleNarrowingRule.billingAreas, and row-level SQL narrowing treats billing_areas like a plain template rule.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 2"]
+  },
+  {
+    "id": "F003",
+    "description": "loadBillingAreaRulesForUser loads the published billing_areas rules reaching a user through user, role or team assignments in one tenant-scoped query, and propagates load failures.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 3", "Security / Permissions"]
+  },
+  {
+    "id": "F004",
+    "description": "billingAreaFence leaves RBAC alone without a matching rule, intersects matching rules, denies untagged checks, admits multi-area tags on any permitted area, and applies action aliases after filtering to fence rules.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 4"]
+  },
+  {
+    "id": "F005",
+    "description": "hasPermission and PermissionCheck accept billingAreas in packages/auth, server/src/lib/auth and packages/authorization; the fence runs only after an RBAC billing grant, and checkMultiplePermissions loads rules once per batch.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 5", "Requirements / Non-functional Requirements"]
+  },
+  {
+    "id": "F006",
+    "description": "Billing server actions tag contract and contract-line checks with contracts, pricing-screen checks (categories, rollouts, rate review pricing, getTaxRates) with pricing, and shared catalog and category reads with both.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 6"]
+  },
+  {
+    "id": "F007",
+    "description": "The EE bundle editor offers the billing_areas constraint only on the billing resource, edits areas with checkboxes, and refuses to save a rule with no area.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 7", "UX / UI Notes"]
+  },
+  {
+    "id": "F008",
+    "description": "The Billing dashboard hides tabs outside a narrowed EE user's areas and shows an access-denied notice on direct links, leaving payments, the Marketplace issue queue and permission-gated tabs to their own gates.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 8", "UX / UI Notes"]
+  },
+  {
+    "id": "F009",
+    "description": "Editor and dashboard strings are translated in msp/admin and msp/billing for every locale, including the regenerated pseudo-locales.",
+    "implemented": true,
+    "prdRefs": ["UX / UI Notes"]
+  }
+]

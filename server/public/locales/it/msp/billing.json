@@ -30,6 +30,7 @@
       "description": "Il nostro sistema di fatturazione rinnovato è attualmente in versione beta. Potresti riscontrare problemi o funzionalità incomplete. Apprezziamo la tua pazienza mentre continuiamo a migliorare l'esperienza."
     },
     "errorPrefix": "Errore:",
+    "billingAreaAccessDenied": "Il tuo accesso alla fatturazione non include questa pagina.",
     "tabs": {
       "quotes": "Preventivi",
       "quoteLayouts": "Layout di preventivo",

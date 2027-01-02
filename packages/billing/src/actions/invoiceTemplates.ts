@@ -20,6 +20,7 @@ import type { TemplateAst, WasmInvoiceViewModel, RenderOutput } from '@alga-psa/
 import { v4 as uuidv4 } from 'uuid';
 import { withAuth } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import { hasMspBillingPermission } from '../lib/billing/contractAuthorization';
 import { writeTenantDefaultTemplate, type SetDefaultTemplatePayload } from '../lib/tenantDefaultInvoiceTemplate';
 import { assertAssignableInvoiceTemplate } from '@alga-psa/shared/billingClients/invoiceTemplates';
@@ -161,7 +162,7 @@ export const getInvoiceTemplates = withAuth(async (
     user,
     { tenant }
 ): Promise<IInvoiceTemplate[] | InvoiceTemplateActionError> => {
-    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
         return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
 

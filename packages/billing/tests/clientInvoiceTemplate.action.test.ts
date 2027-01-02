@@ -44,7 +44,7 @@ vi.mock('@alga-psa/billing/models/invoice', () => ({
   default: { getAllTemplates: mocks.getAllTemplates },
 }));
 
-import { getClientInvoiceTemplate } from '../src/actions/invoiceTemplates';
+import { getClientInvoiceTemplate, getInvoiceTemplates } from '../src/actions/invoiceTemplates';
 
 const templates = [
   { template_id: 'first', name: 'First' },
@@ -108,6 +108,30 @@ describe('getClientInvoiceTemplate', () => {
     mocks.hasPermission.mockResolvedValue(false);
     await expect(getClientInvoiceTemplate(null)).resolves.toHaveProperty('permissionError');
     expect(mocks.hasPermission).toHaveBeenCalledWith(mocks.currentUser, 'billing', 'read', undefined);
+    expect(mocks.createTenantKnex).not.toHaveBeenCalled();
+  });
+});
+
+describe('getInvoiceTemplates', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.currentUser = { user_id: 'u', user_type: 'internal', tenant: 'tenant-1' };
+    mocks.hasPermission.mockResolvedValue(false);
+  });
+
+  it('checks billing:read for the contracts billing area', async () => {
+    await expect(getInvoiceTemplates()).resolves.toHaveProperty('permissionError');
+    expect(mocks.hasPermission).toHaveBeenCalledWith(
+      mocks.currentUser, 'billing', 'read', undefined, { billingAreas: ['contracts'] },
+    );
+    expect(mocks.createTenantKnex).not.toHaveBeenCalled();
+  });
+
+  it('refuses client-portal users before the area check', async () => {
+    mocks.currentUser = { user_id: 'u', user_type: 'client', tenant: 'tenant-1' };
+    mocks.hasPermission.mockResolvedValue(true);
+    await expect(getInvoiceTemplates()).resolves.toHaveProperty('permissionError');
+    expect(mocks.hasPermission).not.toHaveBeenCalled();
     expect(mocks.createTenantKnex).not.toHaveBeenCalled();
   });
 });

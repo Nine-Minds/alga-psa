@@ -22,6 +22,7 @@ import {
 } from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import {
   actionError,
   permissionError,
@@ -88,7 +89,7 @@ export const getConfigurationWithDetails = withAuth(async (
   effectiveDate?: string
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex } = await createTenantKnex();
@@ -113,7 +114,7 @@ export const getConfigurationsForPlan = withAuth(async (
   contractLineId: string
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex } = await createTenantKnex();
@@ -139,7 +140,7 @@ export const getConfigurationForService = withAuth(async (
   serviceId: string
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex } = await createTenantKnex();
@@ -167,7 +168,7 @@ export const createConfiguration = withAuth(async (
   userTypeRates?: Array<Omit<IUserTypeRate, 'created_at' | 'updated_at' | 'config_id' | 'rate_id'>>
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'create')) {
+    if (!await hasPermission(user, 'billing', 'create', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
     }
     const { knex } = await createTenantKnex();
@@ -199,7 +200,7 @@ export const updateConfiguration = withAuth(async (
   rateTiers?: IContractLineServiceRateTierInput[]
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasPermission(user, 'billing', 'update', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
     const { knex } = await createTenantKnex();
@@ -251,7 +252,7 @@ export const deleteConfiguration = withAuth(async (
   configId: string
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'delete')) {
+    if (!await hasPermission(user, 'billing', 'delete', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
     }
     const { knex } = await createTenantKnex();
@@ -279,7 +280,7 @@ export const upsertPlanServiceHourlyConfiguration = withAuth(async (
   hourlyConfigData: Partial<IContractLineServiceHourlyConfig>
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'create')) {
+    if (!await hasPermission(user, 'billing', 'create', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
     }
     const { knex } = await createTenantKnex();
@@ -309,7 +310,7 @@ export const upsertPlanServiceBucketConfigurationAction = withAuth(async (
   bucketConfigData: Partial<IContractLineServiceBucketConfig>
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'create')) {
+    if (!await hasPermission(user, 'billing', 'create', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
     }
     const { knex } = await createTenantKnex();
@@ -404,7 +405,7 @@ export const upsertPlanServiceConfiguration = withAuth(async (
   payload: UsageConfigPayload
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'create')) {
+    if (!await hasPermission(user, 'billing', 'create', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
     }
     const { knex } = await createTenantKnex();
@@ -511,7 +512,7 @@ export const upsertUserTypeRatesForConfig = withAuth(async (
   rates: Array<Omit<IUserTypeRate, 'rate_id' | 'config_id' | 'created_at' | 'updated_at' | 'tenant'>>
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'create')) {
+    if (!await hasPermission(user, 'billing', 'create', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
     }
     const { knex } = await createTenantKnex();

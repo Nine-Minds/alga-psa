@@ -389,7 +389,8 @@
     "constraintSummaries": {
       "notSelfApprover": "bloqueia a autoaprovação",
       "clientVisibleOnly": "requer registros visíveis ao cliente",
-      "hideSensitiveFields": "edita campos confidenciais"
+      "hideSensitiveFields": "edita campos confidenciais",
+      "billingAreas": "limita o faturamento às áreas selecionadas"
     },
     "dates": {
       "unknown": "Desconhecido"
@@ -540,6 +541,14 @@
         "placeholder": "custo_interno, margem",
         "helper": "Nomes de campos separados por vírgula a serem editados quando esta regra permitir acesso."
       },
+      "billingAreas": {
+        "label": "Áreas de faturamento",
+        "helper": "As verificações de faturamento fora das áreas selecionadas são negadas enquanto esta regra estiver em vigor.",
+        "areas": {
+          "contracts": "Contratos",
+          "pricing": "Preços"
+        }
+      },
       "baseline": {
         "title": "Pacote fechado",
         "explanation": "Um pacote fechado nega todos os tipos de registro e ações que não nomeia. Um pacote aberto limita apenas os que nomeia.",
@@ -634,6 +643,7 @@
       "selectClientRequired": "Adicione pelo menos um cliente selecionado antes de salvar esta regra.",
       "selectBoardRequired": "Adicione pelo menos um quadro selecionado antes de salvar esta regra.",
       "redactedFieldRequired": "Insira pelo menos um campo editado antes de salvar esta regra.",
+      "billingAreaRequired": "Selecione pelo menos uma área de faturamento antes de salvar esta regra.",
       "saveRule": "Falha ao salvar o rascunho da regra.",
       "removeRule": "Falha ao remover regra.",
       "selectTarget": "Selecione um alvo antes de adicionar uma tarefa.",

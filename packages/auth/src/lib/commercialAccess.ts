@@ -11,9 +11,17 @@ import { hasPermission } from './rbac';
  * A seat technician is an internal user whose role (`CO_MANAGED_SEAT_ROLE_GRANTS`) names neither
  * permission, so it is refused here without this module knowing the seat role exists.
  */
-export const COMMERCIAL_READ_PERMISSIONS: ReadonlyArray<{ resource: string; action: string }> = [
+export const COMMERCIAL_READ_PERMISSIONS: ReadonlyArray<{
+  resource: string;
+  action: string;
+  /**
+   * The billing areas the check guards: the catalog and its rates are what contract lines are priced from and
+   * what the pricing screens edit, so either area admits the read.
+   */
+  billingAreas?: readonly string[];
+}> = [
   { resource: 'service', action: 'read' },
-  { resource: 'billing', action: 'read' },
+  { resource: 'billing', action: 'read', billingAreas: ['contracts', 'pricing'] },
 ];
 
 export const COMMERCIAL_READ_DENIED_MESSAGE =
@@ -24,8 +32,8 @@ export async function hasCommercialReadPermission(
   knexConnection?: Knex | Knex.Transaction,
 ): Promise<boolean> {
   if (user.user_type !== 'internal') return false;
-  for (const { resource, action } of COMMERCIAL_READ_PERMISSIONS) {
-    if (await hasPermission(user, resource, action, knexConnection)) return true;
+  for (const { resource, action, billingAreas } of COMMERCIAL_READ_PERMISSIONS) {
+    if (await hasPermission(user, resource, action, knexConnection, billingAreas ? { billingAreas } : undefined)) return true;
   }
   return false;
 }

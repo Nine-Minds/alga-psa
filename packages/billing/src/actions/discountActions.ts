@@ -3,6 +3,7 @@
 
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import {
@@ -187,7 +188,7 @@ export const getContractLineServiceOptions = withAuth(async (
     }
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      if (!await hasPermission(user, 'billing', 'read', trx)) {
+      if (!await hasPermission(user, 'billing', 'read', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot read contract discounts');
       }
 
@@ -240,7 +241,7 @@ export const getContractDiscounts = withAuth(async (
     }
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      if (!await hasPermission(user, 'billing', 'read', trx)) {
+      if (!await hasPermission(user, 'billing', 'read', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot read contract discounts');
       }
 
@@ -326,7 +327,7 @@ export const detachContractDiscount = withAuth(async (user, { tenant }, contract
   if (!tenant) throw new Error('tenant context not found');
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) throw new Error('Permission denied: Cannot detach contract discounts');
+      if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) throw new Error('Permission denied: Cannot detach contract discounts');
       const db = tenantDb(trx, tenant);
       const resolvedClientContractId = await resolveClientContractId(db, contractId, clientContractId);
       const contract = await db.table('contracts').where({ contract_id: contractId }).first('contract_id', 'is_system_managed_default');
@@ -363,7 +364,7 @@ export const createContractDiscount = withAuth(async (
     }
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      if (!await hasPermission(user, 'billing', 'create', trx)) {
+      if (!await hasPermission(user, 'billing', 'create', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot create contract discounts');
       }
 
@@ -445,7 +446,7 @@ export const updateContractDiscount = withAuth(async (
     }
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot update contract discounts');
       }
 
@@ -528,7 +529,7 @@ export const setContractDiscountActive = withAuth(async (
     }
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot update contract discounts');
       }
 

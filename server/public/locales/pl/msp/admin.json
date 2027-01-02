@@ -389,7 +389,8 @@
     "constraintSummaries": {
       "notSelfApprover": "blokuje samozatwierdzenie",
       "clientVisibleOnly": "wymaga rekordów widocznych dla klienta",
-      "hideSensitiveFields": "redaguje pola wrażliwe"
+      "hideSensitiveFields": "redaguje pola wrażliwe",
+      "billingAreas": "ogranicza rozliczenia do wybranych obszarów"
     },
     "dates": {
       "unknown": "Nieznane"
@@ -540,6 +541,14 @@
         "placeholder": "internal_cost, margin",
         "helper": "Oddzielone przecinkami nazwy pól do zredagowania, gdy ta reguła zezwala na dostęp."
       },
+      "billingAreas": {
+        "label": "Obszary rozliczeń",
+        "helper": "Sprawdzenia rozliczeń poza wybranymi obszarami są odrzucane, dopóki obowiązuje ta reguła.",
+        "areas": {
+          "contracts": "Umowy",
+          "pricing": "Cennik"
+        }
+      },
       "baseline": {
         "title": "Pakiet zamknięty",
         "explanation": "Pakiet zamknięty odmawia każdego typu rekordu i działania, których nie wymienia. Pakiet otwarty ogranicza tylko te, które wymienia.",
@@ -634,6 +643,7 @@
       "selectClientRequired": "Dodaj co najmniej jednego wybranego klienta przed zapisaniem tej reguły.",
       "selectBoardRequired": "Dodaj co najmniej jedną wybraną tablicę przed zapisaniem tej reguły.",
       "redactedFieldRequired": "Wprowadź co najmniej jedno zredagowane pole przed zapisaniem tej reguły.",
+      "billingAreaRequired": "Wybierz co najmniej jeden obszar rozliczeń przed zapisaniem tej reguły.",
       "saveRule": "Nie udało się zapisać reguły wersji roboczej.",
       "removeRule": "Nie udało się usunąć reguły.",
       "selectTarget": "Wybierz cel przed dodaniem przypisania.",

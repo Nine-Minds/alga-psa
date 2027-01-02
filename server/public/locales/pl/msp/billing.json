@@ -30,6 +30,7 @@
       "description": "Nasz ulepszony system rozliczeniowy jest obecnie w fazie beta. Mogą wystąpić problemy lub niekompletne funkcje. Dziękujemy za cierpliwość w dalszym ulepszaniu naszej usługi."
     },
     "errorPrefix": "Błąd:",
+    "billingAreaAccessDenied": "Twój dostęp do rozliczeń nie obejmuje tej strony.",
     "tabs": {
       "quotes": "Oferty",
       "quoteLayouts": "Układy ofert",

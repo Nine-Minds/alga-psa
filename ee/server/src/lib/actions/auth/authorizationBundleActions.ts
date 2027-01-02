@@ -41,7 +41,10 @@ import { STARTER_AUTHORIZATION_BUNDLES } from '@alga-psa/authorization/bundles/s
 import {
   AUTHORIZATION_TEMPLATE_CATALOG,
   AUTHORIZATION_CONSTRAINT_CATALOG,
+  BILLING_AREAS,
   BUNDLE_RULE_RESOURCE_TYPES,
+  CONSTRAINT_RESOURCE_TYPES,
+  billingAreasFromConfig,
   isBundleRuleAction,
 } from '@alga-psa/authorization/bundles/catalog';
 import {
@@ -89,10 +92,14 @@ export interface AuthorizationBundleDraftEditorPayload {
     selectedClientIds: string[];
     selectedBoardIds: string[];
     redactedFields: string[];
+    billingAreas: string[];
     position: number;
   }>;
   availableTemplates: string[];
   availableConstraints: string[];
+  /** Constraints limited to particular resource types; a constraint absent here applies to every resource type. */
+  constraintResourceTypes: Record<string, string[]>;
+  availableBillingAreas: string[];
   availableBoards: Array<{
     board_id: string;
     board_name: string;
@@ -510,9 +517,17 @@ export const getAuthorizationBundleDraftEditorAction = withAuth(
           ]),
         ],
         redactedFields: normalizeRuleIdList(rule.config?.redactedFields),
+        billingAreas: billingAreasFromConfig(rule.config),
       })),
       availableTemplates: [...AUTHORIZATION_TEMPLATE_CATALOG],
       availableConstraints: [...AUTHORIZATION_CONSTRAINT_CATALOG],
+      constraintResourceTypes: Object.fromEntries(
+        Object.entries(CONSTRAINT_RESOURCE_TYPES).map(([constraint, resourceTypes]) => [
+          constraint,
+          [...(resourceTypes ?? [])],
+        ])
+      ),
+      availableBillingAreas: [...BILLING_AREAS],
       availableBoards: availableBoards.map((board) => ({
         ...board,
         is_inactive: board.is_inactive === true,

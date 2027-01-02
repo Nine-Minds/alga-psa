@@ -299,6 +299,8 @@ vi.mock('@alga-psa/authorization/bundles/service', async (importOriginal) => ({
   publishBundleRevision: serviceMocks.publishBundleRevision,
   setBundleAssignmentStatus: serviceMocks.setBundleAssignmentStatus,
   upsertBundleRule: serviceMocks.upsertBundleRule,
+  // No billing_areas rule reaches the principal, so a granted billing permission stands as plain RBAC.
+  loadBillingAreaRulesForUser: vi.fn(async () => []),
 }));
 
 import {

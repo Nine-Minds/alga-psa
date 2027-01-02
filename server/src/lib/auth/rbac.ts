@@ -2,6 +2,13 @@ import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import { IUser, IRole, IPermission, IRoleWithPermissions } from 'server/src/interfaces/auth.interfaces';
 import User from '@alga-psa/db/models/user';
 import { createTenantKnex, runWithTenant } from 'server/src/lib/db';
+import { requireTenantId } from '@alga-psa/db';
+import {
+  billingAreaFenceAllows,
+  isBillingActionAllowedForAreas,
+  loadBillingAreaRulesForUser,
+  type BillingAreaPermissionOptions,
+} from '@alga-psa/authorization/bundles/billingAreaFence';
 import { Knex } from 'knex';
 
 export class Role implements IRole {
@@ -66,27 +73,21 @@ export async function hasPermission(
   user: Pick<IUser, 'user_id' | 'user_type'>,
   resource: string,
   action: string,
-  knexConnection?: Knex | Knex.Transaction
+  knexConnection?: Knex | Knex.Transaction,
+  options?: BillingAreaPermissionOptions
 ): Promise<boolean> {
   const userTenant = (user as IUser & { tenant?: string }).tenant;
-  let rolesWithPermissions: IRoleWithPermissions[];
-
-  if (knexConnection) {
-    // Use provided connection (transaction or regular knex instance)
-    rolesWithPermissions = userTenant
-      ? await runWithTenant(userTenant, () => User.getUserRolesWithPermissions(knexConnection, user.user_id))
-      : await User.getUserRolesWithPermissions(knexConnection, user.user_id);
-  } else {
-    const { knex } = await createTenantKnex();
-    rolesWithPermissions = userTenant
-      ? await runWithTenant(userTenant, () => User.getUserRolesWithPermissions(knex, user.user_id))
-      : await User.getUserRolesWithPermissions(knex, user.user_id);
-  }
+  // Use provided connection (transaction or regular knex instance), else create one.
+  const knex = knexConnection ?? (await createTenantKnex()).knex;
+  const rolesWithPermissions: IRoleWithPermissions[] = userTenant
+    ? await runWithTenant(userTenant, () => User.getUserRolesWithPermissions(knex, user.user_id))
+    : await User.getUserRolesWithPermissions(knex, user.user_id);
 
   const isClientPortal = isClientUserType(user.user_type);
 
   const isMspPrincipal = isMspPrincipalUserType(user.user_type);
 
+  let granted = false;
   for (const role of rolesWithPermissions) {
     if (isClientPortal && !role.client) continue;
     if (!isClientPortal && !(isMspPrincipal && role.msp)) continue;
@@ -96,16 +97,31 @@ export async function hasPermission(
       if (!isClientPortal && !(isMspPrincipal && permission.msp)) continue;
 
       if (permission.resource === resource && permission.action === action) {
-        return true;
+        granted = true;
+        break;
       }
     }
+    if (granted) break;
   }
-  return false;
+
+  if (!granted) return false;
+  if (resource !== 'billing') return true;
+  // A granted billing permission may be narrowed to named billing areas by a published bundle rule.
+  const tenant = userTenant ?? await requireTenantId(knex);
+  return billingAreaFenceAllows(
+    knex,
+    { tenant, userId: user.user_id },
+    action,
+    options?.billingAreas,
+    options?.requestCache
+  );
 }
 
 export interface PermissionCheck {
   resource: string;
   action: string;
+  /** For `billing` checks: the billing areas the check guards (see `BillingAreaPermissionOptions`). */
+  billingAreas?: readonly string[];
 }
 
 export interface PermissionResult {
@@ -120,19 +136,11 @@ export async function checkMultiplePermissions(
   knexConnection?: Knex | Knex.Transaction
 ): Promise<PermissionResult[]> {
   const userTenant = (user as IUser & { tenant?: string }).tenant;
-  let rolesWithPermissions: IRoleWithPermissions[];
-
-  if (knexConnection) {
-    // Use provided connection (transaction or regular knex instance)
-    rolesWithPermissions = userTenant
-      ? await runWithTenant(userTenant, () => User.getUserRolesWithPermissions(knexConnection, user.user_id))
-      : await User.getUserRolesWithPermissions(knexConnection, user.user_id);
-  } else {
-    const { knex } = await createTenantKnex();
-    rolesWithPermissions = userTenant
-      ? await runWithTenant(userTenant, () => User.getUserRolesWithPermissions(knex, user.user_id))
-      : await User.getUserRolesWithPermissions(knex, user.user_id);
-  }
+  // Use provided connection (transaction or regular knex instance), else create one.
+  const knex = knexConnection ?? (await createTenantKnex()).knex;
+  const rolesWithPermissions: IRoleWithPermissions[] = userTenant
+    ? await runWithTenant(userTenant, () => User.getUserRolesWithPermissions(knex, user.user_id))
+    : await User.getUserRolesWithPermissions(knex, user.user_id);
 
   const isClientPortal = isClientUserType(user.user_type);
 
@@ -152,9 +160,26 @@ export async function checkMultiplePermissions(
     }
   }
 
-  return permissionChecks.map(check => ({
+  const results = permissionChecks.map(check => ({
     resource: check.resource,
     action: check.action,
     granted: userPermissions.has(`${check.resource}:${check.action}`)
   }));
+
+  // Granted billing checks may be narrowed to named billing areas; load the rules once for the whole batch.
+  if (results.some((result) => result.granted && result.resource === 'billing')) {
+    const tenant = userTenant ?? await requireTenantId(knex);
+    const billingAreaRules = await loadBillingAreaRulesForUser(knex, { tenant, userId: user.user_id });
+    results.forEach((result, index) => {
+      if (result.granted && result.resource === 'billing') {
+        result.granted = isBillingActionAllowedForAreas(
+          billingAreaRules,
+          result.action,
+          permissionChecks[index].billingAreas
+        );
+      }
+    });
+  }
+
+  return results;
 }

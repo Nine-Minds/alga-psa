@@ -14,6 +14,7 @@ import { resolveRecurringUnitKind, type RecurringUnitKind } from '@alga-psa/shar
 import { createHash } from 'node:crypto';
 import { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import { v4 as uuidv4 } from 'uuid';
 import { deleteTemplateServicePrices } from '@alga-psa/shared/billingClients/templateAmounts';
 import { assertBundledServiceRatesAreBilled } from '@alga-psa/shared/billingClients/bundledServiceRateRule';
@@ -816,10 +817,10 @@ export class ContractLineServiceConfigurationService {
         .where({ config_id: configId }).forUpdate().first() as IContractLineServiceConfiguration | undefined;
       if (!current) throw new Error(`Configuration with ID ${configId} not found`);
 
-      if (!await hasPermission(user, 'billing', 'delete', trx)) {
+      if (!await hasPermission(user, 'billing', 'delete', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: billing:delete required to remove the configuration from its source line');
       }
-      if (!await hasPermission(user, 'billing', 'create', trx)) {
+      if (!await hasPermission(user, 'billing', 'create', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: billing:create required to attach the configuration to its target line');
       }
 

@@ -2,6 +2,8 @@ import type { Knex } from 'knex';
 import { lockTenantBilling } from './billingMutationLock';
 import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from './billingAreaPermission';
+import type { BillingArea } from '@alga-psa/authorization/bundles/catalog';
 import { isClientUserType, isMspPrincipalUserType, type IUser } from '@alga-psa/types';
 
 export class ContractScopeError extends Error {
@@ -24,11 +26,18 @@ export async function hasMspBillingPermission(
   resource: BillingResource,
   action: BillingPermissionAction,
   trx?: Knex,
-  // Only for checks that honoured E2E_AUTH_BYPASS before they used this helper.
-  options?: { allowE2EBypass: boolean },
+  options?: {
+    // Only for checks that honoured E2E_AUTH_BYPASS before they used this helper.
+    allowE2EBypass?: boolean;
+    // For `billing` checks: the billing areas the check guards (see `hasBillingAreaPermission`).
+    billingAreas?: readonly BillingArea[];
+  },
 ): Promise<boolean> {
   if (!isTenantMspPrincipal(user, tenant)) return false;
   if (options?.allowE2EBypass && process.env.E2E_AUTH_BYPASS === 'true') return true;
+  if (options?.billingAreas) {
+    return hasPermission(user, resource, action, trx, { billingAreas: options.billingAreas });
+  }
   return hasPermission(user, resource, action, trx);
 }
 
@@ -44,7 +53,7 @@ export async function assertMspContractBillingPermission(
   }
   // Test bypass never bypasses principal or tenant isolation.
   if (process.env.E2E_AUTH_BYPASS === 'true') return;
-  if (!await hasPermission(user, 'billing', action, trx)) {
+  if (!await hasPermission(user, 'billing', action, trx, CONTRACTS_BILLING_AREA)) {
     throw new ContractScopeError(`Permission denied: Cannot ${context}`);
   }
 }

@@ -3,7 +3,7 @@ import { tenantDb } from '@alga-psa/db';
 import { ManagedRoleOwnershipError } from '@alga-psa/types';
 import type { AuthorizationEvaluationInput, AuthorizationSubject, RelationshipTemplateKey } from '../kernel';
 import type { BundleNarrowingRule } from '../kernel/providers/bundleProvider';
-import { assertBundleRuleCatalogInput } from './catalog';
+import { assertBundleRuleCatalogInput, BILLING_AREAS_CONSTRAINT_KEY, billingAreasFromConfig } from './catalog';
 import { publishedAssignmentsQuery } from './publishedAssignments';
 import { peekTenantAuthorizationScope } from '../subject/tenantScope';
 
@@ -992,6 +992,8 @@ export async function upsertBundleRule(
   assertBundleRuleCatalogInput({
     templateKey: input.templateKey,
     constraintKey: input.constraintKey ?? null,
+    resourceType: input.resourceType,
+    config: input.config ?? null,
   });
 
   await knex.transaction(async (trx) => {
@@ -1230,7 +1232,41 @@ export function bundleNarrowingRuleFromRow(rule: BundleRuleRow): BundleNarrowing
     selectedBoardIds:
       normalizeRuleIdList(rule.config?.selectedBoardIds) ??
       normalizeRuleIdList(rule.config?.selected_board_ids),
+    ...(rule.constraint_key === BILLING_AREAS_CONSTRAINT_KEY
+      ? { billingAreas: billingAreasFromConfig(rule.config) }
+      : {}),
   };
+}
+
+/**
+ * Published `billing_areas` rules on the `billing` resource that reach a user through the same user/role/team
+ * assignment targeting as every other bundle rule, in one round trip. Query failures propagate: a failure to
+ * load the fence must never read as "no fence".
+ */
+export async function loadBillingAreaRulesForUser(
+  knex: Knex | Knex.Transaction,
+  subject: { tenant: string; userId: string },
+): Promise<BundleNarrowingRule[]> {
+  const { tenant, userId } = subject;
+  if (!tenant || !userId) throw new Error('Billing area evaluation requires tenant and user identity');
+  const db = tenantDb(knex, tenant);
+  const assignments = assignedBundlesForSubjectQuery(knex, { tenant, userId }, {
+    roleIds: db.table('user_roles').where({ user_id: userId }).select('role_id'),
+    teamIds: db.table('team_members').where({ user_id: userId }).select('team_id'),
+  }).select('b.published_revision_id');
+
+  const rulesQuery = db.table('authorization_bundle_rules as r');
+  db.tenantJoin(rulesQuery, 'authorization_bundle_revisions as v', 'v.revision_id', 'r.revision_id');
+  const rows = await rulesQuery
+    .whereIn('r.revision_id', assignments)
+    .where('r.resource_type', 'billing')
+    .where('r.constraint_key', BILLING_AREAS_CONSTRAINT_KEY)
+    .select<BundleRuleRow[]>(
+      'r.rule_id', 'r.resource_type', 'r.action', 'r.template_key', 'r.constraint_key', 'r.config',
+      'r.bundle_id', 'r.revision_id', 'v.baseline'
+    );
+
+  return rows.map(bundleNarrowingRuleFromRow);
 }
 
 /** Database facts for one evaluation; never cached across requests or transactions. */

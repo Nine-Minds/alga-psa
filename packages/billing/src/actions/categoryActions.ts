@@ -5,6 +5,7 @@ import { ITicketCategory } from '@alga-psa/types';
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_OR_PRICING_BILLING_AREA, PRICING_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import {
   actionError,
   getActionErrorMessageKey,
@@ -79,7 +80,7 @@ function serviceCategoryActionErrorFrom(error: unknown): ServiceCategoryActionEr
 }
 
 export const getServiceCategories = withAuth(async (user, { tenant }): Promise<IServiceCategory[] | ServiceCategoryActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_OR_PRICING_BILLING_AREA)) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   try {
@@ -105,7 +106,7 @@ export const createServiceCategory = withAuth(async (user, { tenant }, data: {
   description?: string;
   display_order?: number;
 }): Promise<IServiceCategory | ServiceCategoryActionError> => {
-  if (!await hasPermission(user, 'billing', 'create')) {
+  if (!await hasPermission(user, 'billing', 'create', undefined, PRICING_BILLING_AREA)) {
     return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
   }
 
@@ -165,7 +166,7 @@ export const updateServiceCategory = withAuth(async (
     display_order?: number;
   }
 ): Promise<IServiceCategory | ServiceCategoryActionError> => {
-  if (!await hasPermission(user, 'billing', 'update')) {
+  if (!await hasPermission(user, 'billing', 'update', undefined, PRICING_BILLING_AREA)) {
     return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
   }
 
@@ -218,7 +219,7 @@ export const updateServiceCategory = withAuth(async (
 });
 
 export const deleteServiceCategory = withAuth(async (user, { tenant }, categoryId: string): Promise<void | ServiceCategoryActionError> => {
-  if (!await hasPermission(user, 'billing', 'delete')) {
+  if (!await hasPermission(user, 'billing', 'delete', undefined, PRICING_BILLING_AREA)) {
     return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
   }
 

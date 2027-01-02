@@ -389,7 +389,8 @@
     "constraintSummaries": {
       "notSelfApprover": "die reël verhoed selfgoedkeuring",
       "clientVisibleOnly": "die reël vereis dat die kliënt die rekords kan sien",
-      "hideSensitiveFields": "die reël verberg sensitiewe velde"
+      "hideSensitiveFields": "die reël verberg sensitiewe velde",
+      "billingAreas": "beperk fakturering tot gekose areas"
     },
     "dates": {
       "unknown": "Onbekend"
@@ -540,6 +541,14 @@
         "placeholder": "internal_cost, margin",
         "helper": "Voer die name in van die velde wat versteek moet word wanneer hierdie reël toegang toelaat. Skei die name met kommas."
       },
+      "billingAreas": {
+        "label": "Faktureringsareas",
+        "helper": "Faktureringskontroles buite die gekose areas word geweier terwyl hierdie reël geld.",
+        "areas": {
+          "contracts": "Kontrakte",
+          "pricing": "Pryse"
+        }
+      },
       "baseline": {
         "title": "Geslote bundel",
         "explanation": "’n Geslote bundel weier toegang tot elke rekordtipe en aksie wat dit nie noem nie. ’n Oop bundel beperk slegs die rekordtipes en aksies wat dit noem.",
@@ -634,6 +643,7 @@
       "selectClientRequired": "Voeg minstens een van die gekose kliënte by voordat u hierdie reël stoor.",
       "selectBoardRequired": "Voeg minstens een van die gekose borde by voordat u hierdie reël stoor.",
       "redactedFieldRequired": "Voordat u hierdie reël stoor, moet u minstens een veld invoer wat versteek moet word.",
+      "billingAreaRequired": "Kies ten minste een faktureringsarea voordat u hierdie reël stoor.",
       "saveRule": "Die konsepreël kon nie gestoor word nie.",
       "removeRule": "Die reël kon nie verwyder word nie.",
       "selectTarget": "Kies ’n teiken voordat u ’n toewysing byvoeg.",

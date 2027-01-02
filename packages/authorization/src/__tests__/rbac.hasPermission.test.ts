@@ -15,12 +15,14 @@ const dbState = vi.hoisted(() => ({
 }));
 
 const getUserRolesWithPermissionsMock = vi.hoisted(() => vi.fn());
+const loadBillingAreaRulesMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => {
     dbState.createTenantKnexCalls += 1;
     return { knex: { __fromCreateTenantKnex: true } };
   }),
+  requireTenantId: vi.fn(async () => dbState.currentTenant ?? 'tenant-from-context'),
   runWithTenant: vi.fn(async (tenant: string, fn: () => Promise<unknown>) => {
     dbState.runWithTenantCalls.push(tenant);
     const previous = dbState.currentTenant;
@@ -37,6 +39,11 @@ vi.mock('@alga-psa/db/models/user', () => ({
   default: {
     getUserRolesWithPermissions: getUserRolesWithPermissionsMock,
   },
+}));
+
+vi.mock('../bundles/service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../bundles/service')>()),
+  loadBillingAreaRulesForUser: loadBillingAreaRulesMock,
 }));
 
 import { hasPermission } from '../rbac';
@@ -86,6 +93,8 @@ beforeEach(() => {
   getUserRolesWithPermissionsMock.mockImplementation(async (_knex: Knex, userId: string) => {
     return roleStore[`${dbState.currentTenant}:${userId}`] ?? [];
   });
+  loadBillingAreaRulesMock.mockReset();
+  loadBillingAreaRulesMock.mockResolvedValue([]);
 });
 
 describe('hasPermission', () => {
@@ -253,5 +262,57 @@ describe('hasPermission for service principals (F022)', () => {
     await expect(
       hasPermission({ user_id: 'u-1', user_type: 'bogus' as any, tenant: 'tenant-a' }, 'ticket', 'read', stubKnex)
     ).resolves.toBe(false);
+  });
+});
+
+describe('hasPermission billing area fence', () => {
+  const subject = { user_id: 'tech-1', user_type: 'internal' as const, tenant: 'tenant-a' };
+  const contractsFence = {
+    id: 'contracts-read',
+    resource: 'billing',
+    action: 'read',
+    templateKey: 'own' as const,
+    constraintKey: 'billing_areas',
+    billingAreas: ['contracts'],
+  };
+
+  beforeEach(() => {
+    roleStore['tenant-a:tech-1'] = [role({ msp: true }, [{ resource: 'billing', action: 'read' }])];
+  });
+
+  it('keeps every billing check granted when no billing_areas rule applies', async () => {
+    await expect(hasPermission(subject, 'billing', 'read', stubKnex)).resolves.toBe(true);
+    await expect(
+      hasPermission(subject, 'billing', 'read', stubKnex, { billingAreas: ['pricing'] })
+    ).resolves.toBe(true);
+    expect(loadBillingAreaRulesMock).toHaveBeenCalledWith(stubKnex, { tenant: 'tenant-a', userId: 'tech-1' });
+  });
+
+  it('narrows a granted billing permission to the rule areas', async () => {
+    loadBillingAreaRulesMock.mockResolvedValue([contractsFence]);
+
+    await expect(hasPermission(subject, 'billing', 'read', stubKnex)).resolves.toBe(false);
+    await expect(
+      hasPermission(subject, 'billing', 'read', stubKnex, { billingAreas: ['contracts'] })
+    ).resolves.toBe(true);
+    await expect(
+      hasPermission(subject, 'billing', 'read', stubKnex, { billingAreas: ['pricing'] })
+    ).resolves.toBe(false);
+  });
+
+  it('never widens a billing permission the roles do not grant', async () => {
+    loadBillingAreaRulesMock.mockResolvedValue([{ ...contractsFence, action: 'update' }]);
+
+    await expect(
+      hasPermission(subject, 'billing', 'update', stubKnex, { billingAreas: ['contracts'] })
+    ).resolves.toBe(false);
+    expect(loadBillingAreaRulesMock).not.toHaveBeenCalled();
+  });
+
+  it('does not load billing area rules for other resources', async () => {
+    roleStore['tenant-a:tech-1'] = [role({ msp: true }, [{ resource: 'ticket', action: 'read' }])];
+
+    await expect(hasPermission(subject, 'ticket', 'read', stubKnex)).resolves.toBe(true);
+    expect(loadBillingAreaRulesMock).not.toHaveBeenCalled();
   });
 });

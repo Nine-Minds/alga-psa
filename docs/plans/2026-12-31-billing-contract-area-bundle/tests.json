@@ -1,0 +1,50 @@
+[
+  {
+    "id": "T001",
+    "description": "packages/authorization/src/__tests__/bundles/billingAreaFence.test.ts: no rule leaves RBAC alone; a fence denies untagged checks and admits only its areas; unnamed actions stay unfenced; matching rules intersect; delete falls back to an update fence; an exact non-fence rule cannot hide an aliased fence; the catalog limits billing_areas to billing and requires a known area.",
+    "implemented": true,
+    "featureIds": ["F001", "F004"]
+  },
+  {
+    "id": "T002",
+    "description": "packages/authorization/src/__tests__/rbac.hasPermission.test.ts: without a billing_areas rule every billing check stays granted; a rule narrows granted billing checks to its areas; the fence never widens an ungranted billing permission; no rule load for other resources.",
+    "implemented": true,
+    "featureIds": ["F005"]
+  },
+  {
+    "id": "T003",
+    "description": "packages/auth/src/lib/rbac.test.ts: with no billing_areas rule, hasPermission and checkMultiplePermissions return the plain RBAC result for tagged and untagged checks; no rule lookup when billing is not granted; a matching rule narrows the batch with a single rule load.",
+    "implemented": true,
+    "featureIds": ["F005"]
+  },
+  {
+    "id": "T004",
+    "description": "packages/billing/tests/billing-dashboard/billingTabsConfig.billingAreas.test.ts: every tab stays when not narrowed; out-of-area tabs hide once narrowed; tabs with their own permission gates are left to those gates.",
+    "implemented": true,
+    "featureIds": ["F008"]
+  },
+  {
+    "id": "T005",
+    "description": "packages/billing/tests/billing-dashboard/useBillingAreaAccess.test.tsx: disabled asks nothing; a granted untagged read (the no-bundle path) does not narrow; no billing read at all does not narrow; an untagged denial with a granted area narrows to that area; a failed check does not narrow.",
+    "implemented": true,
+    "featureIds": ["F008"]
+  },
+  {
+    "id": "T006",
+    "description": "packages/billing/tests/renewalsQueueActions.permissions.wiring.test.ts, contractActionsAuthorization.test.ts and src/lib/billing/__tests__/authorizeMembershipWrite.test.ts: contract actions pass the contracts area to hasPermission.",
+    "implemented": true,
+    "featureIds": ["F006"]
+  },
+  {
+    "id": "T007",
+    "description": "server/src/test/unit/authorization/bundleSimulatorAction.test.ts and the other authorization unit tests: the bundle simulator and bundle management actions behave as before when no billing_areas rule reaches the principal.",
+    "implemented": true,
+    "featureIds": ["F003", "F005", "F007"]
+  },
+  {
+    "id": "T008",
+    "description": "node scripts/validate-translations.cjs passes for the new msp/admin and msp/billing keys in every locale.",
+    "implemented": true,
+    "featureIds": ["F009"]
+  }
+]

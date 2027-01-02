@@ -2,7 +2,18 @@ import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import type { IUser, IRole, IPermission, IRoleWithPermissions } from '@alga-psa/types';
 import User from '@alga-psa/db/models/user';
 import { createTenantKnex, runWithTenant } from '@alga-psa/db';
+import type { BillingAreaPermissionOptions } from '@alga-psa/authorization/bundles/billingAreaFence';
 import { Knex } from 'knex';
+
+export type { BillingAreaPermissionOptions };
+
+/**
+ * The bundle fence loads on the first granted billing check instead of with this module, so RBAC's import graph
+ * never depends on it (the upgrade-order smoke resolves this file against the released authorization package).
+ */
+function loadBillingAreaFence() {
+  return import('@alga-psa/authorization/bundles/billingAreaFence');
+}
 
 export class Role implements IRole {
   role_id: string;
@@ -68,27 +79,28 @@ export class Permission implements IPermission {
   }
 }
 
-export async function hasPermission(user: IUser, resource: string, action: string, knexConnection?: Knex | Knex.Transaction): Promise<boolean> {
-  if (!user.tenant) {
+export async function hasPermission(
+  user: IUser,
+  resource: string,
+  action: string,
+  knexConnection?: Knex | Knex.Transaction,
+  options?: BillingAreaPermissionOptions
+): Promise<boolean> {
+  const tenant = user.tenant;
+  if (!tenant) {
     throw new Error('Tenant is required');
   }
 
-  return runWithTenant(user.tenant, async () => {
-    let rolesWithPermissions: IRoleWithPermissions[];
-
-    if (knexConnection) {
-      // Use provided connection (transaction or regular knex instance)
-      rolesWithPermissions = await User.getUserRolesWithPermissions(knexConnection, user.user_id);
-    } else {
-      // Create new connection if none provided
-      const { knex } = await createTenantKnex(user.tenant);
-      rolesWithPermissions = await User.getUserRolesWithPermissions(knex, user.user_id);
-    }
+  return runWithTenant(tenant, async () => {
+    // Use provided connection (transaction or regular knex instance), else create one.
+    const knex = knexConnection ?? (await createTenantKnex(tenant)).knex;
+    const rolesWithPermissions: IRoleWithPermissions[] = await User.getUserRolesWithPermissions(knex, user.user_id);
 
     // Determine portal type based on user type
     const isClientPortal = isClientUserType(user.user_type);
     const isMspPrincipal = isMspPrincipalUserType(user.user_type);
 
+    let granted = false;
     for (const role of rolesWithPermissions) {
       // Filter roles based on portal type
       if (isClientPortal && !role.client) continue;
@@ -100,17 +112,32 @@ export async function hasPermission(user: IUser, resource: string, action: strin
         if (!isClientPortal && !(isMspPrincipal && permission.msp)) continue;
 
         if (permission.resource === resource && permission.action === action) {
-          return true;
+          granted = true;
+          break;
         }
       }
+      if (granted) break;
     }
-    return false;
+
+    if (!granted) return false;
+    if (resource !== 'billing') return true;
+    // A granted billing permission may be narrowed to named billing areas by a published bundle rule.
+    const { billingAreaFenceAllows } = await loadBillingAreaFence();
+    return billingAreaFenceAllows(
+      knex,
+      { tenant, userId: user.user_id },
+      action,
+      options?.billingAreas,
+      options?.requestCache
+    );
   });
 }
 
 export interface PermissionCheck {
   resource: string;
   action: string;
+  /** For `billing` checks: the billing areas the check guards (see `BillingAreaPermissionOptions`). */
+  billingAreas?: readonly string[];
 }
 
 export interface PermissionResult {
@@ -125,23 +152,18 @@ export interface PermissionResult {
 export async function checkMultiplePermissions(
   user: IUser,
   permissionChecks: PermissionCheck[],
-  knexConnection?: Knex | Knex.Transaction
+  knexConnection?: Knex | Knex.Transaction,
+  options?: Pick<BillingAreaPermissionOptions, 'requestCache'>
 ): Promise<PermissionResult[]> {
-  if (!user.tenant) {
+  const tenant = user.tenant;
+  if (!tenant) {
     throw new Error('Tenant is required');
   }
 
-  return runWithTenant(user.tenant, async () => {
-    let rolesWithPermissions: IRoleWithPermissions[];
-
-    if (knexConnection) {
-      // Use provided connection (transaction or regular knex instance)
-      rolesWithPermissions = await User.getUserRolesWithPermissions(knexConnection, user.user_id);
-    } else {
-      // Create new connection if none provided
-      const { knex } = await createTenantKnex(user.tenant);
-      rolesWithPermissions = await User.getUserRolesWithPermissions(knex, user.user_id);
-    }
+  return runWithTenant(tenant, async () => {
+    // Use provided connection (transaction or regular knex instance), else create one.
+    const knex = knexConnection ?? (await createTenantKnex(tenant)).knex;
+    const rolesWithPermissions: IRoleWithPermissions[] = await User.getUserRolesWithPermissions(knex, user.user_id);
 
     // Determine portal type based on user type
     const isClientPortal = isClientUserType(user.user_type);
@@ -163,10 +185,31 @@ export async function checkMultiplePermissions(
       }
     }
 
-    return permissionChecks.map(check => ({
+    const results = permissionChecks.map(check => ({
       resource: check.resource,
       action: check.action,
       granted: userPermissions.has(`${check.resource}:${check.action}`)
     }));
+
+    // Granted billing checks may be narrowed to named billing areas; load the rules once for the whole batch.
+    if (results.some((result) => result.granted && result.resource === 'billing')) {
+      const { isBillingActionAllowedForAreas, loadBillingAreaFenceRules } = await loadBillingAreaFence();
+      const billingAreaRules = await loadBillingAreaFenceRules(
+        knex,
+        { tenant, userId: user.user_id },
+        options?.requestCache
+      );
+      results.forEach((result, index) => {
+        if (result.granted && result.resource === 'billing') {
+          result.granted = isBillingActionAllowedForAreas(
+            billingAreaRules,
+            result.action,
+            permissionChecks[index].billingAreas
+          );
+        }
+      });
+    }
+
+    return results;
   });
 }

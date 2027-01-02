@@ -26,6 +26,7 @@ import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { assertClientPatchKeepsSeatArrangement, ClientSeatArrangementError } from '@alga-psa/core/config/deletion';
 import { preCheckDeletion } from '@alga-psa/auth';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { revalidatePath } from 'next/cache';
 import { localizeActionError, withAuth } from '@alga-psa/auth';
 import {
@@ -838,12 +839,14 @@ async function clientListSearchPermissions(user: IUserWithRoles, searchTerm: str
 
 export const getAllClientsPaginated = withAuth(async (user, { tenant }, params: ClientPaginationParams = {}): Promise<PaginatedClientsResponse> => {
   // One roles load answers the read check and the billing projection, so the projection costs the
-  // client list (a budgeted hot path) no extra statement.
+  // client list (a budgeted hot path) no extra statement. The request cache shares the tenant-scope probe
+  // between the billing-areas fence and the client scope below, so the fence adds no statement either.
   // LEVERAGE: pattern request-scoped-permissions — each hasPermission reloads the user's roles; hot paths batch by hand (here, getConsolidatedTicketData). A per-request permission set would make every later check free.
+  const requestCache = new RequestLocalAuthorizationCache();
   const [canReadClients, billingVisible] = await hasMspPermissions(user, [
     { resource: 'client', action: 'read' },
     CLIENT_BILLING_PERMISSION,
-  ]);
+  ], undefined, { requestCache });
   if (!canReadClients) {
     throw new Error('Permission denied: Cannot read clients');
   }
@@ -874,7 +877,7 @@ export const getAllClientsPaginated = withAuth(async (user, { tenant }, params: 
       const scopedDb = tenantDb(trx, tenant);
       let baseQuery = scopedDb.table('clients as c');
       // Bundle client scope: part of the query, so the count and the page agree.
-      (await (await createClientScopeContext(trx, tenant, user)).narrowing('client', 'c')).apply(baseQuery);
+      (await (await createClientScopeContext(trx, tenant, user, requestCache)).narrowing('client', 'c')).apply(baseQuery);
       scopedDb.tenantJoin(baseQuery, 'users as u', 'c.account_manager_id', 'u.user_id', { type: 'left' });
       scopedDb.tenantJoinSubquery(baseQuery, buildDefaultClientLocationSubquery(trx, tenant), 'c.client_id', 'cl.client_id', {
         type: 'left',

@@ -389,7 +389,8 @@
     "constraintSummaries": {
       "notSelfApprover": "blokkeert zelfgoedkeuring",
       "clientVisibleOnly": "vereist voor de klant zichtbare records",
-      "hideSensitiveFields": "redigeert gevoelige velden"
+      "hideSensitiveFields": "redigeert gevoelige velden",
+      "billingAreas": "beperkt facturering tot geselecteerde gebieden"
     },
     "dates": {
       "unknown": "Onbekend"
@@ -540,6 +541,14 @@
         "placeholder": "internal_cost, margin",
         "helper": "Door komma's gescheiden veldnamen die geredigeerd moeten worden wanneer deze regel toegang verleent."
       },
+      "billingAreas": {
+        "label": "Factureringsgebieden",
+        "helper": "Factureringscontroles buiten de geselecteerde gebieden worden geweigerd zolang deze regel van toepassing is.",
+        "areas": {
+          "contracts": "Contracten",
+          "pricing": "Prijzen"
+        }
+      },
       "baseline": {
         "title": "Gesloten bundel",
         "explanation": "Een gesloten bundel weigert elk recordtype en elke actie die niet genoemd wordt. Een open bundel beperkt alleen wat wel genoemd wordt.",
@@ -634,6 +643,7 @@
       "selectClientRequired": "Voeg ten minste één geselecteerde klant toe voordat u deze regel opslaat.",
       "selectBoardRequired": "Voeg ten minste één geselecteerd bord toe voordat u deze regel opslaat.",
       "redactedFieldRequired": "Voer ten minste één geredigeerd veld in voordat u deze regel opslaat.",
+      "billingAreaRequired": "Selecteer ten minste één factureringsgebied voordat u deze regel opslaat.",
       "saveRule": "Kan conceptregel niet opslaan.",
       "removeRule": "Kan regel niet verwijderen.",
       "selectTarget": "Selecteer een doel voordat u een toewijzing toevoegt.",

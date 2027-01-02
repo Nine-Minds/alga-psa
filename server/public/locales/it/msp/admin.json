@@ -389,7 +389,8 @@
     "constraintSummaries": {
       "notSelfApprover": "blocca l'auto-approvazione",
       "clientVisibleOnly": "richiede record visibili al cliente",
-      "hideSensitiveFields": "redige i campi sensibili"
+      "hideSensitiveFields": "redige i campi sensibili",
+      "billingAreas": "limita la fatturazione alle aree selezionate"
     },
     "dates": {
       "unknown": "Sconosciuto"
@@ -540,6 +541,14 @@
         "placeholder": "internal_cost, margin",
         "helper": "Nomi dei campi separati da virgole da redigere quando questa regola consente l'accesso."
       },
+      "billingAreas": {
+        "label": "Aree di fatturazione",
+        "helper": "I controlli di fatturazione al di fuori delle aree selezionate vengono negati finché questa regola è attiva.",
+        "areas": {
+          "contracts": "Contratti",
+          "pricing": "Prezzi"
+        }
+      },
       "baseline": {
         "title": "Bundle chiuso",
         "explanation": "Un bundle chiuso nega ogni tipo di record e azione che non nomina. Un bundle aperto limita solo quelli che nomina.",
@@ -634,6 +643,7 @@
       "selectClientRequired": "Aggiungi almeno un cliente selezionato prima di salvare questa regola.",
       "selectBoardRequired": "Aggiungi almeno una bacheca selezionata prima di salvare questa regola.",
       "redactedFieldRequired": "Inserisci almeno un campo redatto prima di salvare questa regola.",
+      "billingAreaRequired": "Seleziona almeno un'area di fatturazione prima di salvare questa regola.",
       "saveRule": "Impossibile salvare la regola di bozza.",
       "removeRule": "Impossibile rimuovere la regola.",
       "selectTarget": "Seleziona un target prima di aggiungere un'assegnazione.",

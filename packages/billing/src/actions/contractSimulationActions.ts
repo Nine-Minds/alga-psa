@@ -22,6 +22,7 @@ import {
 import { createTenantKnex } from "@alga-psa/db";
 import { withAuth } from "@alga-psa/auth/withAuth";
 import { hasPermission } from "@alga-psa/auth/rbac";
+import { CONTRACTS_BILLING_AREA } from "../lib/billing/billingAreaPermission";
 import { assertTenantTierAccess, TierAccessError } from "@alga-psa/licensing";
 import { isAuthorizationThrow, NOT_AUTHENTICATED_MESSAGE } from "@alga-psa/ui/lib/errorHandling";
 
@@ -67,7 +68,7 @@ async function simulatorAccessDenial(
   tenant: string,
 ): Promise<SimulationDiagnostic | null> {
   if (!isLicensedUserType(user.user_type)) return forbiddenDiagnostic();
-  if (!(await hasPermission(user, "billing", "read"))) return forbiddenDiagnostic();
+  if (!(await hasPermission(user, "billing", "read", undefined, CONTRACTS_BILLING_AREA))) return forbiddenDiagnostic();
   try {
     await assertTenantTierAccess(tenant, TIER_FEATURES.CONTRACT_SIMULATOR);
   } catch (error) {

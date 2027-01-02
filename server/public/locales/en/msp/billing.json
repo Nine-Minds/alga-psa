@@ -30,6 +30,7 @@
       "description": "Our revamped billing system is currently in beta. You may encounter issues or incomplete features. We appreciate your patience as we continue to improve the experience."
     },
     "errorPrefix": "Error:",
+    "billingAreaAccessDenied": "Your billing access does not include this page.",
     "tabs": {
       "quotes": "Quotes",
       "quoteLayouts": "Quote layouts",

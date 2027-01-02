@@ -30,6 +30,7 @@
       "description": "Notre système de facturation remanié est actuellement en version bêta. Vous pouvez rencontrer des problèmes ou des fonctionnalités incomplètes. Nous apprécions votre patience alors que nous continuons à améliorer l’expérience."
     },
     "errorPrefix": "Erreur:",
+    "billingAreaAccessDenied": "Votre accès à la facturation n’inclut pas cette page.",
     "tabs": {
       "quotes": "Devis",
       "quoteLayouts": "Mises en page des devis",

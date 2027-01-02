@@ -24,7 +24,7 @@ import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeaderActionsOutlet, PageHeaderActionsScope } from '@alga-psa/ui/components/PageHeaderActions';
 import ContractReports from './reports/ContractReports';
 import { isBillingRecordOpen } from './openBillingRecord';
-import { billingTabDefinitions, BillingTabValue } from './billingTabsConfig';
+import { billingTabDefinitions, BillingTabValue, isTabOutsideBillingAreas } from './billingTabsConfig';
 import InvoicingHub from './InvoicingHub';
 import ServiceCatalogManager from '../settings/billing/ServiceCatalogManager';
 import ProductsManager from '../settings/billing/ProductsManager';
@@ -39,6 +39,7 @@ import AccountingExportsTab, { AccountingExportsAccessDenied } from './accountin
 import AlgaPayPaymentsTab, { AlgaPayAccessDenied } from './payments/AlgaPayPaymentsTab';
 import { useAlgaPayPermission } from './payments/useAlgaPayPermission';
 import { useMarketplaceBillingPermission } from './useMarketplaceBillingPermission';
+import { useBillingAreaAccess } from './useBillingAreaAccess';
 import { isEnterprise } from '@alga-psa/core';
 import QuotesTab from './quotes/QuotesTab';
 import QuoteDocumentTemplatesPage from './quotes/QuoteDocumentTemplatesPage';
@@ -48,6 +49,10 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useAccountingCapabilities } from '@alga-psa/auth/hooks/useAccountingCapabilities';
 import { canonicalizeRecurringServicePeriodScheduleKey } from '@alga-psa/shared/billingClients/recurringServicePeriodKeys';
+
+const BILLING_TAB_AREAS = [
+  ...new Set(billingTabDefinitions.flatMap((tab) => (tab.billingArea ? [tab.billingArea] : []))),
+];
 
 interface BillingDashboardProps {
   initialServices: IService[];
@@ -96,6 +101,8 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
         (process.env.EDITION ?? '').toLowerCase() === 'ee';
   const marketplaceIssuesEnabled = isEnterpriseEdition && marketplaceCoreEnabled;
   const marketplacePermission = useMarketplaceBillingPermission(marketplaceIssuesEnabled);
+  // Policy bundles are an EE feature, so only EE can narrow billing to named areas.
+  const billingAreaAccess = useBillingAreaAccess(isEnterpriseEdition, BILLING_TAB_AREAS);
 
   // The tax hub's sibling components each fetch their own copy of tax state.
   // This revision counter is the shared invalidation channel: a component that
@@ -115,7 +122,10 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
         if (tab.value === 'marketplace-issues') {
           return marketplaceIssuesEnabled && marketplacePermission.canView;
         }
-        return !tab.requiredPermission || accountingCapabilities.exportsExecute;
+        if (tab.requiredPermission) {
+          return accountingCapabilities.exportsExecute;
+        }
+        return !isTabOutsideBillingAreas(tab, billingAreaAccess);
       })
       .map((tab) => ({
         ...tab,
@@ -125,6 +135,7 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
     accountingCapabilities.exportsExecute,
     algaPayEnabled,
     algaPayPermission.canViewPayments,
+    billingAreaAccess,
     marketplaceIssuesEnabled,
     marketplacePermission.canView,
     t,
@@ -197,10 +208,14 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
     && marketplaceIssuesEnabled
     && marketplacePermission.loaded
     && !marketplacePermission.canView;
+  const requestedTabDefinition = billingTabDefinitions.find((tab) => tab.value === requestedTab);
+  const billingAreaBlocked = requestedTabDefinition !== undefined
+    && isTabOutsideBillingAreas(requestedTabDefinition, billingAreaAccess);
   // The tab the reader asked for names the page, also while its access is checked or refused.
   const showsRequestedTab = accountingExportsBlocked || accountingExportsCapabilityLoading
     || paymentsBlocked || paymentsPermissionLoading
-    || marketplaceIssuesBlocked || marketplacePermissionLoading;
+    || marketplaceIssuesBlocked || marketplacePermissionLoading
+    || billingAreaBlocked;
   const headingTab = billingTabDefinitions.find((tab) => tab.value === (showsRequestedTab ? requestedTab : currentTab));
 
   return (
@@ -238,6 +253,14 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
             <AlertDescription>
               {t('marketplaceIssues.accessDeniedDescription', {
                 defaultValue: 'You do not have permission to view the Marketplace billing issue queue.',
+              })}
+            </AlertDescription>
+          </Alert>
+        ) : billingAreaBlocked ? (
+          <Alert variant="destructive" id="billing-area-access-denied">
+            <AlertDescription>
+              {t('dashboard.billingAreaAccessDenied', {
+                defaultValue: 'Your billing access does not include this page.',
               })}
             </AlertDescription>
           </Alert>

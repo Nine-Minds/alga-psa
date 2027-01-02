@@ -389,7 +389,8 @@
     "constraintSummaries": {
       "notSelfApprover": "verhindert Selbstgenehmigung",
       "clientVisibleOnly": "erfordert für Kunden sichtbare Datensätze",
-      "hideSensitiveFields": "redigiert sensible Felder"
+      "hideSensitiveFields": "redigiert sensible Felder",
+      "billingAreas": "beschränkt die Abrechnung auf ausgewählte Bereiche"
     },
     "dates": {
       "unknown": "Unbekannt"
@@ -540,6 +541,14 @@
         "placeholder": "internal_cost, margin",
         "helper": "Durch Kommas getrennte Feldnamen, die redigiert werden, wenn diese Regel den Zugriff erlaubt."
       },
+      "billingAreas": {
+        "label": "Abrechnungsbereiche",
+        "helper": "Abrechnungsprüfungen außerhalb der ausgewählten Bereiche werden abgelehnt, solange diese Regel gilt.",
+        "areas": {
+          "contracts": "Verträge",
+          "pricing": "Preise"
+        }
+      },
       "baseline": {
         "title": "Geschlossenes Bundle",
         "explanation": "Ein geschlossenes Bundle verweigert jeden Datensatztyp und jede Aktion, die es nicht nennt. Ein offenes Bundle schränkt nur die genannten ein.",
@@ -634,6 +643,7 @@
       "selectClientRequired": "Fügen Sie mindestens einen ausgewählten Kunden hinzu, bevor Sie diese Regel speichern.",
       "selectBoardRequired": "Fügen Sie mindestens ein ausgewähltes Board hinzu, bevor Sie diese Regel speichern.",
       "redactedFieldRequired": "Geben Sie mindestens ein redigiertes Feld ein, bevor Sie diese Regel speichern.",
+      "billingAreaRequired": "Wählen Sie mindestens einen Abrechnungsbereich aus, bevor Sie diese Regel speichern.",
       "saveRule": "Entwurfsregel konnte nicht gespeichert werden.",
       "removeRule": "Regel konnte nicht entfernt werden.",
       "selectTarget": "Wählen Sie ein Ziel aus, bevor Sie eine Zuweisung hinzufügen.",

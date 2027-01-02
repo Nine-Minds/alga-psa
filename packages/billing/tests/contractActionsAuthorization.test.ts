@@ -36,7 +36,7 @@ describe('contract action billing permissions', () => {
     vi.mocked(hasPermission).mockResolvedValue(false);
 
     expect(await invoke()).toHaveProperty('permissionError');
-    expect(hasPermission).toHaveBeenCalledWith(auth.user, 'billing', permission, undefined);
+    expect(hasPermission).toHaveBeenCalledWith(auth.user, 'billing', permission, undefined, { billingAreas: ['contracts'] });
     expect(database.knex).not.toHaveBeenCalled();
   });
 

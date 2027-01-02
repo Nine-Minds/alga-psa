@@ -30,6 +30,7 @@
       "description": "Vårt omarbetade faktureringssystem är för närvarande i beta. Du kan stöta på problem eller ofullständiga funktioner. Tack för ditt tålamod medan vi fortsätter att förbättra upplevelsen."
     },
     "errorPrefix": "Fel:",
+    "billingAreaAccessDenied": "Din faktureringsåtkomst omfattar inte den här sidan.",
     "tabs": {
       "quotes": "Offerter",
       "quoteLayouts": "Offertlayouter",
