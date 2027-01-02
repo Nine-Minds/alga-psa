@@ -9,9 +9,9 @@
  *   DB_PASSWORD_SERVER=postgres STORAGE_S3_ENDPOINT=http://127.0.0.1:59747 \
  *   npx vitest run src/test/integration/documentUploadSessions.integration.test.ts
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Knex } from 'knex';
@@ -61,12 +61,17 @@ vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
   },
 }));
 
-import { tenantDb } from '@alga-psa/db';
-import { CreateBucketCommand, ListMultipartUploadsCommand, S3Client } from '@aws-sdk/client-s3';
+import { runWithTenant, tenantDb } from '@alga-psa/db';
+import { CreateBucketCommand, HeadObjectCommand, ListMultipartUploadsCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { StorageService } from '@alga-psa/storage/StorageService';
+import { SNIFF_HEAD_BYTES } from '@alga-psa/storage/ingest/pipeline';
+import sharp from 'sharp';
+import { stageInboundSourceMime } from '../../../../shared/services/email/inboundEmailSourceStager';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { clearCachedStorageConfig, getUploadPolicy } from '@alga-psa/storage/config/storage';
 import type { StorageProviderInterface } from '@alga-psa/storage/providers/StorageProvider';
+import { uploadDocument } from '@alga-psa/documents/actions/documentActions';
 import { expireUploadSessions } from '@alga-psa/documents/lib/documentUploadSessions';
 import {
   abortUploadHandler,
@@ -173,6 +178,473 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
     jobs.scheduleJob.mockClear();
     events.workflow.mockClear();
     await configureProvider(providerType, localDir);
+  });
+
+  describe('T004: upload classification', () => {
+    beforeEach(async () => {
+      vi.stubEnv(`STORAGE_${providerType.toUpperCase()}_ALLOWED_MIME_TYPES`, 'image/*');
+      await configureProvider(providerType, localDir);
+      expect((await getUploadPolicy()).allowedMimeTypes).toEqual(['image/*']);
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      clearCachedStorageConfig();
+      StorageProviderFactory.clearProvider();
+    });
+
+    async function upload(bytes: Buffer<ArrayBuffer>, name: string, type = 'image/png') {
+      const form = new FormData();
+      form.set('file', new File([bytes], name, { type }));
+      return runWithTenant(fx.tenant, () => uploadDocument(form, { userId: fx.uploader }));
+    }
+
+    async function storedObjects() {
+      if (providerType === 's3') {
+        const result = await s3!.send(new ListObjectsV2Command({
+          Bucket: process.env.STORAGE_S3_BUCKET!,
+          Prefix: `/${fx.tenant}/`,
+        }));
+        expect(result.IsTruncated).toBe(false);
+        return (result.Contents ?? []).map(({ Key }) => Key).sort();
+      }
+      const provider = await StorageProviderFactory.createProvider();
+      return (await provider.listFiles!('')).sort();
+    }
+
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+
+    it.each([
+      { kind: 'HTML', bytes: Buffer.from('<!doctype html><html><body>Not a PNG</body></html>') },
+      { kind: 'executable', bytes: Buffer.concat([Buffer.from('MZ'), Buffer.alloc(512)]) },
+    ])('rejects $kind declared as image/png without persisting anything', async ({ kind, bytes }) => {
+      const tables = tenantDb(db, fx.tenant);
+      const objectsBefore = await storedObjects();
+      const documentsBefore = await tables.table('documents').select('document_id').orderBy('document_id');
+      const filesBefore = await tables.table('external_files').select('file_id').orderBy('file_id');
+
+      const result = await upload(bytes, `${kind}.png`);
+
+      expect(result).toEqual({
+        success: false,
+        error: expect.stringContaining("contents don't match its file type"),
+      });
+      expect(await storedObjects()).toEqual(objectsBefore);
+      expect(await tables.table('documents').select('document_id').orderBy('document_id')).toEqual(documentsBefore);
+      expect(await tables.table('external_files').select('file_id').orderBy('file_id')).toEqual(filesBefore);
+    });
+
+    it('stores genuine PNG bytes and records the detected MIME', async () => {
+      // The image allowlist accepts this declaration, but metadata must use the detected type.
+      const result = await upload(png, 'library.png', 'image/png; fixture=declared');
+      expect(result).toMatchObject({ success: true });
+      if (!('success' in result) || !result.success) throw new Error('Expected document creation');
+      const document = await storedDocument(result.document.document_id);
+      expect(document).toMatchObject({ document_name: 'library.png', mime_type: 'image/png' });
+      const file = await tenantDb(db, fx.tenant).table('external_files').where({ file_id: document.file_id }).first();
+      expect(file).toMatchObject({ mime_type: 'image/png' });
+      const provider = await StorageProviderFactory.createProvider();
+      expect(await provider.download(file.storage_path)).toEqual(png);
+    });
+
+    describe('types with more than one name', () => {
+      const cases = [
+        { kind: 'RTF', name: 'notes.rtf', declared: 'text/rtf', stored: 'application/rtf', bytes: Buffer.from('{\\rtf1\\ansi Hello.\\par}\n') },
+        {
+          kind: 'M4A', name: 'silence.m4a', declared: 'audio/mp4', stored: 'audio/x-m4a',
+          bytes: readFileSync(new URL('../../../../packages/storage/tests/fixtures/silence.m4a', import.meta.url)),
+        },
+      ].flatMap((entry) => [
+        { ...entry, allowlist: '*/*' },
+        { ...entry, allowlist: `${entry.declared},${entry.stored}` },
+      ]);
+
+      async function allowOnly(allowlist: string) {
+        vi.stubEnv(`STORAGE_${providerType.toUpperCase()}_ALLOWED_MIME_TYPES`, allowlist);
+        await configureProvider(providerType, localDir);
+        expect((await getUploadPolicy()).allowedMimeTypes).toEqual(allowlist.split(','));
+      }
+
+      async function expectStored(documentId: string, bytes: Buffer, stored: string, objectType: string) {
+        const document = await storedDocument(documentId);
+        expect(document).toMatchObject({ mime_type: stored });
+        const file = await tenantDb(db, fx.tenant).table('external_files').where({ file_id: document.file_id }).first();
+        expect(file).toMatchObject({ mime_type: stored });
+        if (providerType === 's3') {
+          const head = await s3!.send(new HeadObjectCommand({ Bucket: process.env.STORAGE_S3_BUCKET!, Key: file.storage_path }));
+          expect(head.ContentType).toBe(objectType);
+        }
+        const provider = await StorageProviderFactory.createProvider();
+        expect((await provider.download(file.storage_path)).equals(bytes)).toBe(true);
+      }
+
+      it.each(cases)('stores a $kind document declared $declared under $allowlist', async ({ bytes, name, declared, stored, allowlist }) => {
+        await allowOnly(allowlist);
+        const result = await upload(Buffer.from(bytes), name, declared);
+        expect(result).toMatchObject({ success: true });
+        if (!('success' in result) || !result.success) throw new Error('Expected document creation');
+        await expectStored(result.document.document_id, bytes, stored, stored);
+      });
+
+      it.each(cases)('completes a resumable $kind declared $declared under $allowlist', async ({ bytes, name, declared, stored, allowlist }) => {
+        await allowOnly(allowlist);
+        const { json } = await create(bytes.length, { fileName: name, mimeType: declared });
+        const response = await put(json.sessionId, 0, bytes.length, bytes.length, {
+          body: new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(bytes)); controller.close(); } }),
+        } as ReturnType<typeof generatedBody>);
+        expect(response.status).toBe(200);
+        const completed = await complete(json.sessionId);
+        expect(completed.status).toBe(200);
+        const { document } = await completed.json();
+        // S3 fixes the object's Content-Type when the session opens, before any byte arrives.
+        await expectStored(document.document_id, bytes, stored, declared);
+      });
+    });
+
+    describe('SVG roots and image types', () => {
+      const declaration = '<?xml version="1.0"?>';
+      const svgRoot = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"';
+      const svgBody = '><rect width="32" height="32" fill="red"/></svg>';
+      const svg = svgRoot + svgBody;
+      const longText = 'x'.repeat(SNIFF_HEAD_BYTES);
+      const longPreamble = declaration + '<!--' + longText + '-->' + svg;
+      const longOpeningTag = svgRoot + ' aria-label="' + longText + '"' + svgBody;
+      // The DOCTYPE and namespace entities Adobe Illustrator writes.
+      const illustrator = [
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<!-- Generator: Adobe Illustrator 16.0.0, SVG Export Plug-In -->',
+        '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [',
+        '  <!ENTITY ns_extend "http://ns.adobe.com/Extensibility/1.0/">',
+        '  <!ENTITY ns_ai "http://ns.adobe.com/AdobeIllustrator/10.0/">',
+        '  <!ENTITY ns_svg "http://www.w3.org/2000/svg">',
+        '  <!ENTITY ns_xlink "http://www.w3.org/1999/xlink">',
+        ']>',
+        '<svg version="1.1" xmlns:x="&ns_extend;" xmlns:i="&ns_ai;" xmlns="&ns_svg;" xmlns:xlink="&ns_xlink;" width="32" height="32" viewBox="0 0 32 32">',
+        '<rect width="32" height="32" fill="red"/></svg>',
+      ].join('\r\n');
+      const jpeg = () => sharp({ create: { width: 8, height: 8, channels: 3, background: '#cc0000' } }).jpeg().toBuffer();
+      const doctype = (declarations: string, root: string) => `<!DOCTYPE svg [${declarations}]>${root}`;
+      const executable = Buffer.concat([Buffer.from('MZ'), Buffer.alloc(512)]);
+      const html = Buffer.from('<!doctype html><html><body>Not an image</body></html>');
+
+      const rejected = [
+        { kind: 'HTML declared as SVG', bytes: Buffer.from('<html/>'), name: 'logo.svg', mime: 'image/svg+xml' },
+        { kind: 'HTML declared as PNG', bytes: html, name: 'logo.png', mime: 'image/png' },
+        { kind: 'an executable declared as PNG', bytes: executable, name: 'logo.png', mime: 'image/png' },
+        { kind: 'a non-SVG namespace', bytes: Buffer.from('<svg xmlns="urn:other"/>'), name: 'logo.svg', mime: 'image/svg+xml' },
+        { kind: 'a non-SVG namespace through an entity', bytes: Buffer.from(doctype('<!ENTITY ns "urn:other">', '<svg xmlns="&ns;"/>')), name: 'logo.svg', mime: 'image/svg+xml' },
+        { kind: 'malformed XML', bytes: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width=32/>'), name: 'logo.svg', mime: 'image/svg+xml' },
+        { kind: 'recursive entities', bytes: Buffer.from(doctype('<!ENTITY a "&#38;b;"><!ENTITY b "&#38;a;">', '<svg xmlns="http://www.w3.org/2000/svg"/>')), name: 'logo.svg', mime: 'image/svg+xml' },
+        { kind: 'oversized entity expansion', bytes: Buffer.from(doctype(`<!ENTITY a "${'x'.repeat(2000)}">`, `<svg xmlns="http://www.w3.org/2000/svg" aria-label="${'&a;'.repeat(100)}"/>`)), name: 'logo.svg', mime: 'image/svg+xml' },
+        { kind: 'an incomplete long SVG root', bytes: Buffer.from(svgRoot + ' aria-label="' + longText), name: 'logo.svg', mime: 'image/svg+xml' },
+      ];
+
+      async function persisted() {
+        const tables = tenantDb(db, fx.tenant);
+        return {
+          objects: await storedObjects(),
+          documents: await tables.table('documents').select('document_id').orderBy('document_id'),
+          files: await tables.table('external_files').select('file_id').orderBy('file_id'),
+        };
+      }
+
+      function uploadImage(bytes: Buffer, name: string, mime: string, crop = false) {
+        return runWithTenant(fx.tenant, () => StorageService.uploadFile(fx.tenant, bytes, name, {
+          uploaded_by_id: fx.uploader,
+          mime_type: mime,
+          metadata: { context: 'client_logo' },
+          isEntityLogo: true,
+          ...(crop && { cropRect: { x: 0, y: 0, width: 0.5, height: 0.5 } }),
+        }));
+      }
+
+      async function storedImage(fileId: string, mime: string) {
+        const file = await tenantDb(db, fx.tenant).table('external_files').where({ file_id: fileId }).first();
+        expect(file).toMatchObject({ mime_type: mime });
+        if (providerType === 's3') {
+          const head = await s3!.send(new HeadObjectCommand({
+            Bucket: process.env.STORAGE_S3_BUCKET!,
+            Key: file.storage_path,
+          }));
+          expect(head.ContentType).toBe(mime);
+        }
+        const provider = await StorageProviderFactory.createProvider();
+        const bytes = await provider.download(file.storage_path);
+        expect(Number(file.file_size)).toBe(bytes.length);
+        return bytes;
+      }
+
+      it.each([
+        { kind: 'Illustrator DOCTYPE entity', text: illustrator },
+        { kind: 'long-preamble', text: longPreamble },
+        { kind: 'long-opening-tag', text: longOpeningTag },
+        { kind: 'ordinary', text: svg },
+        { kind: 'XML declaration', text: declaration + svg },
+      ])('stores genuine $kind SVG bytes and MIME', async ({ kind, text }) => {
+        if (kind.startsWith('long-')) {
+          expect(text.indexOf('>', text.indexOf('<svg'))).toBeGreaterThan(SNIFF_HEAD_BYTES);
+        }
+        const bytes = Buffer.from(text);
+        const file = await uploadImage(bytes, 'logo.svg', 'image/svg+xml');
+        expect(file.mime_type).toBe('image/svg+xml');
+        expect(await storedImage(file.file_id, 'image/svg+xml')).toEqual(bytes);
+      });
+
+      it('rasterizes and crops a genuine SVG as WebP', async () => {
+        const file = await uploadImage(Buffer.from(longPreamble), 'logo.svg', 'image/svg+xml', true);
+        expect(file.original_name).toBe('logo.webp');
+        const bytes = await storedImage(file.file_id, 'image/webp');
+        expect(await sharp(bytes).metadata()).toMatchObject({ format: 'webp', width: 256, height: 256 });
+      });
+
+      it('records PNG for a genuine PNG logo', async () => {
+        const file = await uploadImage(png, 'logo.png', 'image/png; fixture=declared');
+        expect(file.mime_type).toBe('image/png');
+        const bytes = await storedImage(file.file_id, 'image/png');
+        expect(await sharp(bytes).metadata()).toMatchObject({ format: 'png', width: 1, height: 1 });
+      });
+
+      it('rasterizes and crops an Illustrator DOCTYPE entity SVG', async () => {
+        const file = await uploadImage(Buffer.from(illustrator), 'logo.svg', 'image/svg+xml', true);
+        const bytes = await storedImage(file.file_id, 'image/webp');
+        expect(await sharp(bytes).metadata()).toMatchObject({ format: 'webp', width: 256, height: 256 });
+      });
+
+      it('accepts a JPEG logo declared as PNG and stores a converted PNG', async () => {
+        const file = await uploadImage(await jpeg(), 'logo.png', 'image/png');
+        expect(file.mime_type).toBe('image/png');
+        const bytes = await storedImage(file.file_id, 'image/png');
+        expect(await sharp(bytes).metadata()).toMatchObject({ format: 'png', width: 8, height: 8 });
+      });
+
+      async function expectStoredDocument(result: Awaited<ReturnType<typeof upload>>, bytes: Buffer, mime: string) {
+        expect(result).toMatchObject({ success: true });
+        if (!('success' in result) || !result.success) throw new Error('Expected document creation');
+        const document = await storedDocument(result.document.document_id);
+        expect(document).toMatchObject({ mime_type: mime });
+        expect(await storedImage(document.file_id, mime)).toEqual(bytes);
+      }
+
+      it.each([
+        { kind: 'Illustrator DOCTYPE entity', text: illustrator },
+        { kind: 'long-preamble', text: longPreamble },
+        { kind: 'long-opening-tag', text: longOpeningTag },
+      ])('stores an ordinary $kind SVG document unchanged', async ({ text }) => {
+        const bytes = Buffer.from(text);
+        await expectStoredDocument(await upload(Buffer.from(bytes), 'drawing.svg', 'image/svg+xml'), bytes, 'image/svg+xml');
+      });
+
+      it('stores an ordinary JPEG declared as PNG unchanged, as JPEG', async () => {
+        const bytes = await jpeg();
+        await expectStoredDocument(await upload(Buffer.from(bytes), 'photo.png', 'image/png'), bytes, 'image/jpeg');
+      });
+
+      it.each(rejected.flatMap((entry) => [{ ...entry, crop: false }, ...(entry.mime === 'image/svg+xml' ? [{ ...entry, crop: true }] : [])]))(
+        'rejects an entity logo of $kind (crop: $crop) without persisting anything',
+        async ({ bytes, name, mime, crop }) => {
+          const before = await persisted();
+          await expect(uploadImage(bytes, name, mime, crop)).rejects.toMatchObject({ code: 'UPLOAD_CONTENT_TYPE_REJECTED' });
+          expect(await persisted()).toEqual(before);
+        },
+      );
+
+      it.each(rejected)('rejects an ordinary document of $kind without persisting anything', async ({ bytes, name, mime }) => {
+        const before = await persisted();
+        expect(await upload(Buffer.from(bytes), name, mime)).toEqual({
+          success: false,
+          error: expect.stringContaining("contents don't match its file type"),
+        });
+        expect(await persisted()).toEqual(before);
+      });
+
+      /** One resumable upload of `bytes`, split so a second chunk exists past 5 MiB. */
+      async function uploadResumable(bytes: Buffer, fileName: string, mimeType: string, chunkBytes = bytes.length) {
+        const { json } = await create(bytes.length, { fileName, mimeType });
+        let response!: Response;
+        for (let start = 0; start < bytes.length; start += chunkBytes) {
+          const chunk = bytes.subarray(start, start + chunkBytes);
+          response = await put(json.sessionId, start, chunk.length, bytes.length, {
+            body: new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(chunk)); controller.close(); } }),
+          } as ReturnType<typeof generatedBody>);
+          if (response.status !== 200) break;
+        }
+        return { sessionId: json.sessionId as string, response };
+      }
+
+      it.each([
+        { kind: 'long-preamble SVG', bytes: () => Buffer.from(longPreamble), name: 'r.svg', mime: 'image/svg+xml', stored: 'image/svg+xml', chunk: undefined },
+        { kind: 'two-chunk long-root SVG', bytes: () => Buffer.from(longOpeningTag + ' '.repeat(5 * MiB)), name: 'r2.svg', mime: 'image/svg+xml', stored: 'image/svg+xml', chunk: 5 * MiB },
+        { kind: 'JPEG declared as PNG', bytes: jpeg, name: 'r.png', mime: 'image/png', stored: 'image/jpeg', chunk: undefined },
+      ])('completes a resumable $kind', async ({ bytes: build, name, mime, stored, chunk }) => {
+        const bytes = await build();
+        const { sessionId, response } = await uploadResumable(bytes, name, mime, chunk);
+        expect(response.status).toBe(200);
+        const completed = await complete(sessionId);
+        expect(completed.status).toBe(200);
+        const { document } = await completed.json();
+        expect(document.mime_type).toBe(stored);
+        const file = await tenantDb(db, fx.tenant).table('external_files').where({ file_id: document.file_id }).first();
+        expect(file).toMatchObject({ mime_type: stored });
+        const provider = await StorageProviderFactory.createProvider();
+        expect((await provider.download(file.storage_path)).equals(bytes)).toBe(true);
+      }, HOOK_TIMEOUT);
+
+      it('rejects a resumable incomplete long SVG root without persisting anything', async () => {
+        const before = await persisted();
+        const { sessionId, response } = await uploadResumable(Buffer.from(svgRoot + ' aria-label="' + longText), 'bad.svg', 'image/svg+xml');
+        expect(response.status).toBe(415);
+        expect((await response.json()).error.code).toBe('UPLOAD_TYPE_REJECTED');
+        expect(Number((await row(sessionId)).committed_offset)).toBe(0);
+        expect(await persisted()).toEqual(before);
+        await abort(sessionId);
+      });
+
+      describe('the allowlist judges the source, not the converted type', () => {
+        async function restrict(allowlist: string, maxFileSize?: number) {
+          const prefix = `STORAGE_${providerType.toUpperCase()}`;
+          vi.stubEnv(`${prefix}_ALLOWED_MIME_TYPES`, allowlist);
+          if (maxFileSize) vi.stubEnv(`${prefix}_MAX_FILE_SIZE`, String(maxFileSize));
+          await configureProvider(providerType, localDir);
+          expect((await getUploadPolicy()).allowedMimeTypes).toEqual(allowlist.split(','));
+        }
+
+        const image = (format: 'jpeg' | 'png') =>
+          sharp({ create: { width: 48, height: 48, channels: 3, background: '#0055aa' } })[format]().toBuffer();
+        const cropRect = { x: 0, y: 0, width: 0.5, height: 0.5 };
+        const avatar = { isImageAvatar: true, metadata: { context: 'user_avatar' } };
+        const logo = { isEntityLogo: true, metadata: { context: 'client_logo' } };
+        const mark = { isImageAvatar: true, cropRect, metadata: { context: 'client_logo' } };
+        const favicon = { isImageAvatar: true, isFavicon: true, metadata: { context: 'client_logo' } };
+
+        function send(bytes: Buffer, name: string, mime: string, options: Record<string, unknown>) {
+          return runWithTenant(fx.tenant, () => StorageService.uploadFile(fx.tenant, bytes, name, {
+            uploaded_by_id: fx.uploader, mime_type: mime, ...options,
+          }));
+        }
+
+        /** Write sessions still open: local staging directories, or S3 multipart uploads. */
+        async function openSessions() {
+          if (providerType === 's3') {
+            const result = await s3!.send(new ListMultipartUploadsCommand({ Bucket: process.env.STORAGE_S3_BUCKET! }));
+            return (result.Uploads ?? []).map(({ UploadId }) => UploadId).sort();
+          }
+          const staging = join(localDir, '.alga-upload-staging');
+          return existsSync(staging) ? readdirSync(staging).sort() : [];
+        }
+
+        it.each([
+          { kind: 'JPEG avatar', allowlist: 'image/jpeg,image/png', source: 'jpeg' as const, options: avatar, stored: 'webp' },
+          { kind: 'PNG avatar', allowlist: 'image/jpeg,image/png', source: 'png' as const, options: avatar, stored: 'webp' },
+          { kind: 'cropped logo mark', allowlist: 'image/jpeg,image/png', source: 'png' as const, options: mark, stored: 'webp' },
+          { kind: 'JPEG entity logo', allowlist: 'image/jpeg', source: 'jpeg' as const, options: logo, stored: 'png' },
+          { kind: 'JPEG favicon', allowlist: 'image/jpeg', source: 'jpeg' as const, options: favicon, stored: 'png' },
+        ])('stores a $kind as $stored under $allowlist', async ({ allowlist, source, options, stored }) => {
+          await restrict(allowlist);
+          const file = await send(await image(source), `picture.${source}`, `image/${source}`, options);
+          expect(file.mime_type).toBe(`image/${stored}`);
+          // Also checks the row's type and, on MinIO, the object's Content-Type.
+          const bytes = await storedImage(file.file_id, `image/${stored}`);
+          expect((await sharp(bytes).metadata()).format).toBe(stored);
+        });
+
+        const posing = [
+          { kind: 'HTML', bytes: html },
+          { kind: 'an executable', bytes: executable },
+          { kind: 'plain text', bytes: Buffer.from('not an image at all') },
+        ].flatMap((entry) => [
+          { kind: `${entry.kind} posing as a JPEG`, bytes: entry.bytes, name: 'picture.jpg', mime: 'image/jpeg' },
+          { kind: `${entry.kind} posing as an SVG`, bytes: entry.bytes, name: 'picture.svg', mime: 'image/svg+xml' },
+        ]);
+
+        const slots = [{ slot: 'avatar', options: avatar }, { slot: 'logo', options: logo }, { slot: 'cropped mark', options: mark }];
+
+        it.each(posing.flatMap((entry) => slots.map((slot) => ({ ...entry, ...slot }))))(
+          'refuses $kind as a $slot and leaves nothing behind',
+          async ({ bytes, name, mime, options }) => {
+            await restrict('image/jpeg,image/png,image/svg+xml');
+            const before = await persisted();
+            const sessions = await openSessions();
+            await expect(send(bytes, name, mime, options)).rejects.toMatchObject({ code: 'UPLOAD_CONTENT_TYPE_REJECTED' });
+            expect(await persisted()).toEqual(before);
+            expect(await openSessions()).toEqual(sessions);
+          },
+        );
+
+        it.each([
+          { kind: 'declared', declared: 'image/png' },
+          { kind: 'detected', declared: 'image/jpeg' },
+        ])('refuses a source whose $kind type is not allowed', async ({ declared }) => {
+          await restrict('image/jpeg');
+          const source = await image('png');
+          for (const options of [avatar, logo, mark, favicon]) {
+            const before = await persisted();
+            const sessions = await openSessions();
+            await expect(send(source, 'picture.png', declared, options)).rejects.toMatchObject({ code: 'UPLOAD_CONTENT_TYPE_REJECTED' });
+            expect(await persisted()).toEqual(before);
+            expect(await openSessions()).toEqual(sessions);
+          }
+        });
+
+        it('refuses converted output over the size limit although the source is within it', async () => {
+          // Low-quality JPEG noise is far smaller than the lossless PNG made from it.
+          const source = await sharp({
+            create: { width: 128, height: 128, channels: 3, background: '#808080', noise: { type: 'gaussian', mean: 128, sigma: 60 } },
+          }).jpeg({ quality: 10 }).toBuffer();
+          const limit = source.length + 100;
+          expect((await sharp(source).png().toBuffer()).length).toBeGreaterThan(limit);
+          await restrict('image/jpeg', limit);
+          const before = await persisted();
+          const sessions = await openSessions();
+          await expect(send(source, 'noise.jpg', 'image/jpeg', logo)).rejects.toMatchObject({ code: 'UPLOAD_SIZE_LIMIT_EXCEEDED' });
+          expect(await persisted()).toEqual(before);
+          expect(await openSessions()).toEqual(sessions);
+        });
+
+        it.each([
+          { kind: 'kept as SVG', options: logo },
+          { kind: 'cropped to WebP', options: mark },
+        ])('refuses an octet-stream .svg to be $kind when SVG is not allowed', async ({ options }) => {
+          await restrict('application/octet-stream,image/webp,image/png');
+          const before = await persisted();
+          const sessions = await openSessions();
+          await expect(send(Buffer.from(svg), 'logo.svg', 'application/octet-stream', options))
+            .rejects.toMatchObject({ code: 'UPLOAD_CONTENT_TYPE_REJECTED' });
+          expect(await persisted()).toEqual(before);
+          expect(await openSessions()).toEqual(sessions);
+        });
+
+        it('stages raw inbound email although the allowlist is images only', async () => {
+          await restrict('image/*');
+          const rawMime = Buffer.from(`From: a@example.com\r\nSubject: ${randomUUID()}\r\n\r\nHello\r\n`);
+          const staged = await stageInboundSourceMime({
+            tenant: fx.tenant, providerId: randomUUID(), providerType: 'imap', normalizedMessageId: randomUUID(), rawMime,
+          });
+          const provider = await StorageProviderFactory.createProvider();
+          expect(await provider.download(staged.objectKey)).toEqual(rawMime);
+        });
+
+        // Only the local provider re-checks the assembled bytes against the allowlist.
+        if (providerType === 'local') {
+          it('stores a product-generated PDF and refuses the same bytes as a user upload', async () => {
+            await restrict('image/*');
+            const provider = await StorageProviderFactory.createProvider();
+            const pdf = Buffer.from('%PDF-1.7\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+            const key = `${fx.tenant}/pdfs/${randomUUID()}.pdf`;
+            const sessions = await openSessions();
+
+            await expect(provider.upload(pdf, key, { mime_type: 'application/pdf' })).rejects.toThrow(/not an allowed file type/);
+            expect(await provider.exists(key)).toBe(false);
+            expect(await openSessions()).toEqual(sessions);
+
+            await provider.upload(pdf, key, { mime_type: 'application/pdf', origin: 'system-artifact' });
+            expect(await provider.download(key)).toEqual(pdf);
+          });
+        }
+      });
+    });
   });
 
   it('creates a session with the provider limit and a chunk size of 8-16 MiB', async () => {

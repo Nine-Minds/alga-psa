@@ -1119,10 +1119,12 @@ export class WebhookService {
     tenantId: string,
     webhookId: string
   ): Promise<boolean> {
-    const result = await TokenBucketRateLimiter.getInstance().tryConsume(
+    const result = await TokenBucketRateLimiter.getInstance().tryConsumeAtomic(
       'webhook-out',
       tenantId,
       webhookId,
+      1,
+      { failurePolicy: 'open' },
     );
 
     return result.allowed;

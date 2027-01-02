@@ -46,7 +46,7 @@ import {
   rotateRefreshToken,
   upsertGrant,
 } from '../../lib/mcp/oauth/grants';
-import { GONE, INTACT, insertSubscription, remainsOf, useHarnessDatabase } from './helpers/mcpSubscriptions';
+import { GONE, INTACT, insertSubscription, remainsOf, useHarnessDatabase, registerOAuthClient } from './helpers/mcpSubscriptions';
 import { boot, createHuman, harness, sha256, teardown } from './helpers/spHarness';
 
 const DATABASE = 'mcp_admin_connections_test';
@@ -66,12 +66,10 @@ interface Connected {
 
 /** A person with a connected app: a grant, a refresh token, an unused code and an event subscription. */
 async function connect(over: { userId?: string; clientName?: string } = {}): Promise<Connected> {
-  const { db, tenant } = harness();
+  const { tenant } = harness();
   const userId = over.userId ?? await createHuman();
   const clientId = `https://${crypto.randomUUID()}.example.org/client.json`;
-  if (over.clientName) {
-    await db('mcp_oauth_clients').insert({ client_id: clientId, client_name: over.clientName, redirect_uris: '[]', source: 'cimd' });
-  }
+  await registerOAuthClient(clientId, over.clientName ?? null);
   const grantId = await upsertGrant({ tenant, userId, clientId });
   const token = await issueRefreshToken(grantId, tenant);
   await issueAuthCode({ grantId, tenant, userId, clientId, redirectUri: 'https://client.example.org/cb', codeChallenge: 'challenge' });
@@ -151,7 +149,7 @@ describe('the list', () => {
   });
 
   it('lists a connection whose owner no longer exists', async () => {
-    const orphan = await upsertGrant({ tenant: harness().tenant, userId: crypto.randomUUID(), clientId: 'not-a-url' });
+    const orphan = await upsertGrant({ tenant: harness().tenant, userId: crypto.randomUUID(), clientId: await registerOAuthClient('not-a-url') });
     expect((await listAsAdmin()).get(orphan)).toMatchObject({ ownerName: null, ownerEmail: null, clientHost: 'not-a-url' });
   });
 
@@ -174,7 +172,7 @@ describe('a connection of another tenant', () => {
   it('is neither listed nor revocable', async () => {
     const other = crypto.randomUUID();
     await harness().db('tenants').insert({ tenant: other, client_name: 'Other MSP', email: 'other@example.com' });
-    const grantId = await upsertGrant({ tenant: other, userId: crypto.randomUUID(), clientId: 'https://other.example.org/client.json' });
+    const grantId = await upsertGrant({ tenant: other, userId: crypto.randomUUID(), clientId: await registerOAuthClient('https://other.example.org/client.json') });
     await issueRefreshToken(grantId, other);
 
     expect((await listAsAdmin()).has(grantId)).toBe(false);

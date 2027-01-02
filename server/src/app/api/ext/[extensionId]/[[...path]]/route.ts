@@ -1,3 +1,4 @@
+import { decodeRunnerBody, fetchRunnerResponse, runnerTimeoutMs } from '@alga-psa/shared/lib/net/runnerResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
 
@@ -360,10 +361,8 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ extensionId: st
     const idempotencyKey = req.method === 'GET' ? undefined : (req.headers.get('x-idempotency-key') || requestId);
 
     const runnerUrl = process.env.RUNNER_BASE_URL || 'http://localhost:8080';
-    const timeoutMs = Number(process.env.EXT_GATEWAY_TIMEOUT_MS || '30000');
+    const timeoutMs = runnerTimeoutMs();
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       console.log('[api/ext] fetching from runner', {
         runnerUrl,
@@ -377,7 +376,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ extensionId: st
         hasIdempotencyKey: Boolean(idempotencyKey),
         elapsed: Date.now() - start,
       });
-      const resp = await fetch(`${runnerUrl}/v1/execute`, {
+      const resp = await fetchRunnerResponse(`${runnerUrl}/v1/execute`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -402,10 +401,8 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ extensionId: st
           ...(secretEnvelope ? { secret_envelope: secretEnvelope } : {}),
           ...(userInfo ? { user: userInfo } : {}),
         }),
-        signal: controller.signal,
-      });
-      clearTimeout(timeout);
-      const rawBody = await resp.text();
+      }, { timeoutMs });
+      const rawBody = resp.bytes.toString('utf8');
       console.log('[api/ext] runner response received', { status: resp.status, elapsed: Date.now() - start });
       if (!rawBody) {
         console.error('[api/ext] runner returned empty body', { status: resp.status, requestId, tenantId, extensionId });
@@ -460,6 +457,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ extensionId: st
           corsOrigin
         );
       }
+      const body = decodeRunnerBody(payload.body_b64);
       const upstreamError = effectiveStatus >= 400;
       await finishExtensionExecution(logId, tenantId, {
         outcome: upstreamError ? 'upstream_error' : 'ok',
@@ -468,14 +466,13 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ extensionId: st
         error: upstreamError ? 'extension_error_status' : undefined,
       });
       const respHeaders = new Headers(filterResponseHeaders(resp.headers));
-      const body = payload.body_b64 ? Buffer.from(payload.body_b64, 'base64') : undefined;
       return applyCorsHeaders(
         new NextResponse(body, { status: effectiveStatus, headers: respHeaders }),
         corsOrigin
       );
     } catch (err) {
-      clearTimeout(timeout);
-      const isTimeout = err instanceof Error && err.name === 'AbortError';
+      const isTimeout = err instanceof Error &&
+        (err.name === 'AbortError' || ('reason' in err && err.reason === 'timeout'));
       console.error('[api/ext] runner execution failed', { error: err, requestId, tenantId, extensionId });
       await finishExtensionExecution(logId, tenantId, {
         outcome: isTimeout ? 'timeout' : 'error',

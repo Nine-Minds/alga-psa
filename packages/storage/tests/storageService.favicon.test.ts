@@ -1,12 +1,12 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 const sharpMocks = vi.hoisted(() => {
-  const toBuffer = vi.fn(async () => Buffer.from('processed-image'));
-  const png = vi.fn(() => ({ toBuffer }));
-  const webp = vi.fn(() => ({ toBuffer }));
+  // Each encoder's output names its format, so the file-type double can report it.
+  const png = vi.fn(() => ({ toBuffer: async () => Buffer.from('encoded:image/png') }));
+  const webp = vi.fn(() => ({ toBuffer: async () => Buffer.from('encoded:image/webp') }));
   const resize = vi.fn(() => ({ png, webp }));
   const sharp = vi.fn(() => ({ resize }));
-  return { toBuffer, png, webp, resize, sharp };
+  return { png, webp, resize, sharp };
 });
 
 vi.mock('sharp', () => ({ default: sharpMocks.sharp }));
@@ -28,7 +28,9 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 vi.mock('../src/config/storage', () => ({
   getProviderConfig: vi.fn(),
   getStorageConfig: vi.fn(),
+  getUploadPolicy: vi.fn(async () => ({ allowedMimeTypes: ['*/*'] })),
   validateFileUpload: vi.fn(async () => {}),
+  validateSystemArtifact: vi.fn(async () => {}),
 }));
 
 vi.mock('../src/StorageProviderFactory', () => ({
@@ -71,15 +73,23 @@ describe('StorageService.uploadFile favicon processing', () => {
     } as any);
   });
 
-  const upload = (name: string, options: Record<string, unknown>) =>
-    StorageService.uploadFile('tenant-1', Buffer.from('raw-image-bytes'), name, {
+  /** What the source is detected as; converted output is detected by what encoded it. */
+  const detectSource = (ext: string, mime: string) => {
+    fileTypeMock.mockImplementation(async (bytes) => {
+      const encoded = Buffer.from(bytes as Uint8Array).toString().match(/^encoded:(.+)$/)?.[1];
+      return (encoded ? { ext: encoded.split('/')[1], mime: encoded } : { ext, mime }) as any;
+    });
+  };
+
+  const upload = (name: string, options: Record<string, unknown>, bytes = Buffer.from('raw-image-bytes')) =>
+    StorageService.uploadFile('tenant-1', bytes, name, {
       uploaded_by_id: UPLOADER,
       isImageAvatar: true,
       ...options,
     });
 
   it('renders a raster favicon onto a 32x32 PNG canvas', async () => {
-    fileTypeMock.mockResolvedValue({ ext: 'jpg', mime: 'image/jpeg' } as any);
+    detectSource('jpg', 'image/jpeg');
 
     await upload('logo.jpg', { mime_type: 'image/jpeg', isFavicon: true });
 
@@ -94,7 +104,7 @@ describe('StorageService.uploadFile favicon processing', () => {
     expect(uploadMock).toHaveBeenCalledWith(
       expect.any(Buffer),
       expect.any(String),
-      { mime_type: 'image/png' },
+      { mime_type: 'image/png', origin: 'system-artifact' },
     );
     expect(fileCreateMock).toHaveBeenCalledWith(
       expect.anything(),
@@ -103,7 +113,7 @@ describe('StorageService.uploadFile favicon processing', () => {
   });
 
   it('stores an .ico untouched — it is already an icon container', async () => {
-    fileTypeMock.mockResolvedValue({ ext: 'ico', mime: 'image/x-icon' } as any);
+    detectSource('ico', 'image/x-icon');
 
     await upload('favicon.ico', { mime_type: 'image/x-icon', isFavicon: true });
 
@@ -120,7 +130,7 @@ describe('StorageService.uploadFile favicon processing', () => {
   });
 
   it('keeps an SVG favicon as vector', async () => {
-    await upload('mark.svg', { mime_type: 'image/svg+xml', isFavicon: true });
+    await upload('mark.svg', { mime_type: 'image/svg+xml', isFavicon: true }, Buffer.from('<svg/>'));
 
     expect(sharpMocks.sharp).not.toHaveBeenCalled();
     expect(uploadMock).toHaveBeenCalledWith(
@@ -131,14 +141,14 @@ describe('StorageService.uploadFile favicon processing', () => {
   });
 
   it('rejects a format no browser would render as an icon', async () => {
-    fileTypeMock.mockResolvedValue({ ext: 'pdf', mime: 'application/pdf' } as any);
+    detectSource('pdf', 'application/pdf');
 
     await expect(upload('brochure.pdf', { mime_type: 'application/pdf', isFavicon: true }))
       .rejects.toThrow(/favicons/);
   });
 
   it('stores a logo as PNG with its aspect preserved under the 1024 ceiling', async () => {
-    fileTypeMock.mockResolvedValue({ ext: 'webp', mime: 'image/webp' } as any);
+    detectSource('webp', 'image/webp');
 
     await upload('wordmark.webp', { mime_type: 'image/webp', isEntityLogo: true });
 
@@ -153,7 +163,7 @@ describe('StorageService.uploadFile favicon processing', () => {
     expect(uploadMock).toHaveBeenCalledWith(
       expect.any(Buffer),
       expect.any(String),
-      { mime_type: 'image/png' },
+      { mime_type: 'image/png', origin: 'system-artifact' },
     );
     expect(fileCreateMock).toHaveBeenCalledWith(
       expect.anything(),
@@ -161,8 +171,17 @@ describe('StorageService.uploadFile favicon processing', () => {
     );
   });
 
-  it('keeps avatars on the WebP cover-crop path', async () => {
+  it('refuses converted output that is not the type it claims', async () => {
     fileTypeMock.mockResolvedValue({ ext: 'png', mime: 'image/png' } as any);
+
+    await expect(upload('face.png', { mime_type: 'image/png' })).rejects.toMatchObject({
+      code: 'UPLOAD_CONTENT_TYPE_REJECTED',
+    });
+    expect(uploadMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps avatars on the WebP cover-crop path', async () => {
+    detectSource('png', 'image/png');
 
     await upload('face.png', { mime_type: 'image/png' });
 

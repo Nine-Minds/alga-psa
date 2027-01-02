@@ -17,6 +17,7 @@ const published = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const sent = vi.hoisted(() => [] as Array<Record<string, any>>);
 const dbRef = vi.hoisted(() => ({ db: null as unknown }));
 const uploads = vi.hoisted(() => [] as string[]);
+const uploadOrigins = vi.hoisted(() => [] as (string | undefined)[]);
 const receipt = vi.hoisted(() => ({ htmls: [] as string[], fail: false }));
 
 // The job handler calls the billing service; run the real service against the test DB with a stub renderer.
@@ -59,7 +60,11 @@ vi.mock('@alga-psa/storage', async (importOriginal) => {
     ...actual,
     StorageProviderFactory: {
       createProvider: async () => ({
-        upload: async (_buffer: Buffer, storagePath: string) => { uploads.push(storagePath); return { path: storagePath }; },
+        upload: async (_buffer: Buffer, storagePath: string, options?: { origin?: string }) => {
+          uploads.push(storagePath);
+          uploadOrigins.push(options?.origin);
+          return { path: storagePath };
+        },
       }),
     },
   };
@@ -426,6 +431,7 @@ describe('S33 — acceptance email, public /accept page and stamped receipt', ()
       .toEqual({ status: 'accepted', created: true });
     const decision = await table(fx.tenant, 'acceptance_decisions').orderBy('decided_at', 'desc').first();
     expect(await storeCheckoutAcceptanceReceipt(fx.tenant, decision.decision_id, receiptDeps())).toMatchObject({ status: 'stored' });
+    expect(uploadOrigins.at(-1)).toBe('system-artifact');
     const doc = await table(fx.tenant, 'documents').where({ source_template_id: `checkout-acceptance-receipt:${decision.decision_id}` }).first();
     const associations = await table(fx.tenant, 'document_associations').where({ document_id: doc.document_id });
     expect(associations.map((a: any) => `${a.entity_type}:${a.entity_id}`).sort()).toEqual([`asset:${assetId}`, `user:${fx.userId}`].sort());

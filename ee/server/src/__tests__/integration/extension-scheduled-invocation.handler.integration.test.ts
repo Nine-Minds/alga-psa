@@ -40,6 +40,7 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
     installConfigByInstallId.mockReset();
     process.env.RUNNER_BASE_URL = 'http://runner.test';
     process.env.EXT_GATEWAY_TIMEOUT_MS = '250';
+    delete process.env.EXT_RUNNER_MAX_RESPONSE_BYTES;
 
     await db('tenant_extension_schedule').delete().catch(() => undefined);
     await db('extension_api_endpoint').delete().catch(() => undefined);
@@ -49,10 +50,7 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
 
     // Per-test fetch mock
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (globalThis as any).fetch = vi.fn(async () => ({
-      status: 200,
-      text: async () => JSON.stringify({ status: 200 }),
-    }));
+    (globalThis as any).fetch = vi.fn(async () => (new Response(JSON.stringify({ status: 200 }))));
   });
 
   it('builds /v1/execute payload and records success', async () => {
@@ -132,10 +130,7 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
       secretEnvelope: null,
     });
 
-    (globalThis.fetch as any).mockResolvedValueOnce({
-      status: 200,
-      text: async () => 'not-json',
-    });
+    (globalThis.fetch as any).mockResolvedValueOnce(new Response('not-json'));
 
     const { extensionScheduledInvocationHandler } = await import(
       '@alga-psa/jobs/handlers/extensionScheduledInvocationHandler'
@@ -172,10 +167,7 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
       secretEnvelope: null,
     });
 
-    (globalThis.fetch as any).mockResolvedValueOnce({
-      status: 200,
-      text: async () => '',
-    });
+    (globalThis.fetch as any).mockResolvedValueOnce(new Response(''));
 
     const { extensionScheduledInvocationHandler } = await import(
       '@alga-psa/jobs/handlers/extensionScheduledInvocationHandler'
@@ -207,10 +199,7 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
       secretEnvelope: null,
     });
 
-    (globalThis.fetch as any).mockResolvedValueOnce({
-      status: 500,
-      text: async () => JSON.stringify({ status: 500 }),
-    });
+    (globalThis.fetch as any).mockResolvedValueOnce(Response.json({ status: 500 }, { status: 500 }));
 
     const { extensionScheduledInvocationHandler } = await import(
       '@alga-psa/jobs/handlers/extensionScheduledInvocationHandler'
@@ -287,15 +276,15 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
     );
 
     await expect(extensionScheduledInvocationHandler('job-1', { tenantId, installId, scheduleId })).rejects.toThrow(
-      /abort/i
+      /timed out/i
     );
 
     const row = await db('tenant_extension_schedule').where({ id: scheduleId, tenant_id: tenantId }).first();
     expect(row?.last_run_status).toBe('error');
-    expect(String(row?.last_error)).toMatch(/abort/i);
+    expect(String(row?.last_error)).toMatch(/timed out/i);
   });
 
-  it('enforces runner response size limit and records failure', async () => {
+  it.each(['oversized', 'stalled'])('T012: cancels a %s runner body and records failure', async (kind) => {
     const { tenantId, versionId, installId, scheduleId } = await seed(db, {
       method: 'POST',
       path: '/scheduled',
@@ -314,22 +303,30 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
       secretEnvelope: null,
     });
 
-    (globalThis.fetch as any).mockResolvedValueOnce({
-      status: 200,
-      text: async () => JSON.stringify({ status: 200, padding: 'x'.repeat(10_000) }),
-    });
+    const cancelled = vi.fn();
+    let pulls = 0;
+    (globalThis.fetch as any).mockResolvedValueOnce(new Response(new ReadableStream({
+      pull(controller) {
+        pulls++;
+        if (kind === 'oversized') controller.enqueue(new Uint8Array(32));
+      },
+      cancel: cancelled,
+    }, { highWaterMark: 0 })));
+    const expectedError = kind === 'oversized' ? /too large/i : /timed out.*body/i;
 
     const { extensionScheduledInvocationHandler } = await import(
       '@alga-psa/jobs/handlers/extensionScheduledInvocationHandler'
     );
 
     await expect(extensionScheduledInvocationHandler('job-1', { tenantId, installId, scheduleId })).rejects.toThrow(
-      /too large/i
+      expectedError
     );
 
     const row = await db('tenant_extension_schedule').where({ id: scheduleId, tenant_id: tenantId }).first();
     expect(row?.last_run_status).toBe('error');
-    expect(String(row?.last_error)).toMatch(/too large/i);
+    expect(String(row?.last_error)).toMatch(expectedError);
+    expect(cancelled).toHaveBeenCalledOnce();
+    expect(pulls).toBe(kind === 'oversized' ? 3 : 1);
   });
 
   it('records failure when install config cannot be loaded and does not call runner', async () => {
@@ -435,7 +432,7 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
         await new Promise<void>((r) => {
           releaseFetch = r;
         });
-        return { status: 200, text: async () => JSON.stringify({ status: 200 }) };
+        return Response.json({ status: 200 });
       });
     });
 

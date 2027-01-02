@@ -66,6 +66,15 @@ describe('buildWorkflowEntityLookupSuggestions', () => {
     expect(buildWorkflowEntityLookupSuggestions(ticketCreatedPayload, [findTicketStep('payload.ticketIdOther')])).toHaveLength(1);
   });
 
+  it('matches authored payload field names literally', () => {
+    const schema = {
+      type: 'object',
+      properties: { 'ticket[0]': { type: 'string', 'x-workflow-picker-kind': 'ticket' } },
+    } as unknown as JsonSchema;
+    expect(buildWorkflowEntityLookupSuggestions(schema, [findTicketStep('payload.ticket0')])).toHaveLength(1);
+    expect(buildWorkflowEntityLookupSuggestions(schema, [findTicketStep('payload.ticket[0]')])).toEqual([]);
+  });
+
   it('returns nothing without a payload schema', () => {
     expect(buildWorkflowEntityLookupSuggestions(null, [])).toEqual([]);
   });

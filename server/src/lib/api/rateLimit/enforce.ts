@@ -94,15 +94,12 @@ export async function enforceApiRateLimit(
   // default. subjectId remains the token-bucket identity string.
   //
   // A context-supplied rateLimitConfig (set only by an edition boundary) takes
-  // precedence over the stored settings. Without one, both calls below are
-  // exactly the default calls.
+  // precedence over the stored settings.
   const configOverride = isValidBucketConfig(context.rateLimitConfig) ? context.rateLimitConfig : undefined;
-  const bucketConfig = configOverride
-    ? await apiRateLimitConfigGetter(context.tenant, context.apiKeyId, configOverride)
-    : await apiRateLimitConfigGetter(context.tenant, context.apiKeyId);
-  const result = configOverride
-    ? await TokenBucketRateLimiter.getInstance().tryConsume('api', context.tenant, subjectId, 1, configOverride)
-    : await TokenBucketRateLimiter.getInstance().tryConsume('api', context.tenant, subjectId);
+  const bucketConfig = configOverride ?? await apiRateLimitConfigGetter(context.tenant, context.apiKeyId);
+  const result = await TokenBucketRateLimiter.getInstance().tryConsumeAtomic(
+    'api', context.tenant, subjectId, 1, { config: bucketConfig, failurePolicy: 'open' },
+  );
 
   const retryAfterMs = result.retryAfterMs;
   const decision: RateLimitDecision = {
@@ -129,7 +126,7 @@ export async function enforceApiRateLimit(
     remaining: decision.remaining,
   });
 
-  if (result.remaining === -1) {
+  if (result.allowed && result.remaining === -1) {
     emitRateLimitMetric('api_rate_limit_redis_unavailable_total', {
       tenant: context.tenant,
       api_key_id: apiKeyId,

@@ -4,6 +4,7 @@
  * never a sentence: the browser renders it through `t()`, the server through
  * `describeFieldValidationIssue`.
  */
+import { compileLinearRegex, isValidLinearRegex } from '@alga-psa/predicates/linearRegex';
 import { getFieldType } from './registry';
 import { parseEquipmentRef } from './equipmentRef';
 import type { FieldValidationIssue, FieldValidationRules, FieldTypeKey } from './types';
@@ -32,9 +33,11 @@ function toList(value: unknown): string[] {
   return single ? [single] : [];
 }
 
-function compilePattern(pattern: string): RegExp | null {
+export const isValidFieldPattern = isValidLinearRegex;
+
+function compilePattern(pattern: string) {
   try {
-    return new RegExp(pattern);
+    return compileLinearRegex(pattern);
   } catch {
     // An unparseable pattern must not block a submission; the author sees it in the editor.
     return null;

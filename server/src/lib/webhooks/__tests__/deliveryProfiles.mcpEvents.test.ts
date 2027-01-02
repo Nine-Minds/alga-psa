@@ -5,7 +5,7 @@ const state = vi.hoisted(() => ({
   webhook: null as Record<string, any> | null,
   secrets: [] as string[],
   send: vi.fn(),
-  tryConsume: vi.fn(),
+  tryConsumeAtomic: vi.fn(),
   recordDelivery: vi.fn(),
   updateStats: vi.fn(),
   autoDisable: vi.fn(),
@@ -16,7 +16,7 @@ vi.mock('../deliveryReceipt', () => ({
   withWebhookDeliveryReceipt: async (_db: unknown, _job: unknown, deliver: () => Promise<unknown>) => deliver(),
 }));
 vi.mock('@alga-psa/core/rateLimit', () => ({
-  TokenBucketRateLimiter: { getInstance: () => ({ tryConsume: state.tryConsume }) },
+  TokenBucketRateLimiter: { getInstance: () => ({ tryConsumeAtomic: state.tryConsumeAtomic }) },
 }));
 vi.mock('../ownerAccess', () => ({ checkOwnerAccess: async () => ({ outcome: 'allow' }) }));
 vi.mock('../autoDisable', () => ({ maybeAutoDisable: state.autoDisable }));
@@ -77,7 +77,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: START });
   for (const mock of [state.send, state.recordDelivery, state.updateStats, state.autoDisable]) mock.mockReset();
   state.updateStats.mockResolvedValue({ webhookId: 'webhook-1' });
-  state.tryConsume.mockReset().mockResolvedValue({ allowed: true });
+  state.tryConsumeAtomic.mockReset().mockResolvedValue({ allowed: true });
   state.secrets = [CURRENT];
   state.webhook = {
     tenant: 'tenant-a',
@@ -172,7 +172,7 @@ describe('mcp_events delivery', () => {
   it('keeps its three real attempts however often it had to wait', async () => {
     const wait = { allowed: false, remaining: 0, retryAfterMs: 600 };
     const go = { allowed: true, remaining: 0 };
-    for (const answer of [wait, wait, wait, go, wait, wait, go, go]) state.tryConsume.mockResolvedValueOnce(answer);
+    for (const answer of [wait, wait, wait, go, wait, wait, go, go]) state.tryConsumeAtomic.mockResolvedValueOnce(answer);
     respond(500);
 
     WebhookDeliveryQueue.resetInstance();
@@ -195,7 +195,7 @@ describe('mcp_events delivery', () => {
     const log = state.recordDelivery.mock.calls.map(([d]) => d);
     expect(log.map((d) => [d.status, d.attemptNumber])).toEqual([['retrying', 1], ['retrying', 2], ['abandoned', 3]]);
     expect(log.map((d) => d.nextRetryAt && d.nextRetryAt - d.attemptedAt)).toEqual([60_000, 5 * 60_000, null]);
-    expect(state.tryConsume).toHaveBeenCalledTimes(8);
+    expect(state.tryConsumeAtomic).toHaveBeenCalledTimes(8);
     expect(state.send).toHaveBeenCalledTimes(3);
     expect(new Set(state.send.mock.calls.map(([request]) => request.headers['webhook-id'])).size).toBe(1);
   });

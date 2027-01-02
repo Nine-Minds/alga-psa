@@ -391,12 +391,12 @@ async fn execute(
     let dur_ms = started.elapsed().as_millis() as u64;
     let body_len = exec_resp.body_b64.as_ref().map(|s| s.len()).unwrap_or(0);
     tracing::info!(request_id=%req_id, tenant=%tenant, extension=%ext, duration_ms=%dur_ms, status=%exec_resp.status, resp_b64_len=%body_len, timeout_ms=?req.limits.timeout_ms, mem_mb=?req.limits.memory_mb, "execute done");
-    let resp = ExecuteResponse {
-        status: exec_resp.status,
-        headers: exec_resp.headers,
-        body_b64: exec_resp.body_b64,
-        error: exec_resp.error,
-    };
+    let max_body_bytes = std::env::var("EXT_RUNNER_MAX_GUEST_BODY_BYTES")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|&value| value > 0 && value <= i32::MAX as usize)
+        .unwrap_or(16 * 1024 * 1024);
+    let resp = bound_guest_response(exec_resp, max_body_bytes);
 
     if !idem.is_empty() {
         let mut map = state.idempotency.lock().await;
@@ -404,6 +404,55 @@ async fn execute(
     }
 
     Json(resp)
+}
+
+fn bound_guest_response(response: ExecuteResponse, max_bytes: usize) -> ExecuteResponse {
+    if let Some(body) = &response.body_b64 {
+        let padding = if body.ends_with("==") { 2 } else { usize::from(body.ends_with('=')) };
+        let decoded_len = (body.len() - padding).saturating_mul(3) / 4;
+        if decoded_len > max_bytes {
+            return ExecuteResponse {
+                status: 502,
+                headers: Default::default(),
+                body_b64: None,
+                error: Some("response_body_too_large".into()),
+            };
+        }
+    }
+    response
+}
+
+#[cfg(test)]
+mod guest_response_tests {
+    use super::*;
+
+    #[test]
+    fn rejects_oversized_guest_body_with_a_structured_error() {
+        let result = bound_guest_response(ExecuteResponse {
+            status: 201,
+            headers: HashMap::from([("content-type".into(), "text/plain".into())]),
+            body_b64: Some("YWJjZA==".into()),
+            error: None,
+        }, 3);
+        assert_eq!(result.status, 502);
+        assert_eq!(result.error.as_deref(), Some("response_body_too_large"));
+        assert!(result.headers.is_empty());
+        assert!(result.body_b64.is_none());
+    }
+
+    #[test]
+    fn preserves_permitted_guest_response() {
+        let result = bound_guest_response(ExecuteResponse {
+            status: 201,
+            headers: HashMap::from([("content-type".into(), "text/plain".into())]),
+            body_b64: Some("YWJj".into()),
+            error: None,
+        }, 3);
+        assert_eq!(result.status, 201);
+        assert_eq!(result.headers["content-type"], "text/plain");
+        assert_eq!(result.body_b64.as_deref(), Some("YWJj"));
+        assert!(result.error.is_none());
+    }
 }
 
 #[derive(serde::Deserialize)]

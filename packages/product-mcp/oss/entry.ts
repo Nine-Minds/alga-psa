@@ -124,10 +124,10 @@ export interface TokenResult {
 export function buildAuthServerMetadata(_base: string): Record<string, unknown> {
   return {};
 }
-export async function prepareAuthorize(_base: string, _url: URL): Promise<AuthorizePlan> {
+export async function prepareAuthorize(_base: string, _url: URL, _sourceAddress?: string): Promise<AuthorizePlan> {
   return { kind: 'error', status: 404, message: 'The MCP authorization server is an Enterprise feature.' };
 }
-export async function completeAuthorize(_base: string, _signedRequest: string, _approve: boolean): Promise<AuthorizeDecision> {
+export async function completeAuthorize(_base: string, _signedRequest: string, _approve: boolean, _sourceAddress?: string): Promise<AuthorizeDecision> {
   return { kind: 'error', status: 404, message: 'The MCP authorization server is an Enterprise feature.' };
 }
 export async function handleToken(_base: string, _form: URLSearchParams): Promise<TokenResult> {

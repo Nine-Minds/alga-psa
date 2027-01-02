@@ -1,3 +1,4 @@
+import { getIngressSourceAddress } from '@/lib/auth/ipAddress';
 import type { Knex } from 'knex';
 import { Buffer } from 'node:buffer';
 import { getAdminConnection } from '@alga-psa/db/admin';
@@ -48,14 +49,6 @@ interface RequestContext {
 const MAX_BODY_BYTES = 1024 * 1024;
 const SCIM_PUBLIC_RATE_LIMIT_TENANT = '__scim_public__';
 
-function getSourceAddress(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (!forwarded) return 'unknown';
-
-  const hops = forwarded.split(',').map((hop) => hop.trim()).filter(Boolean);
-  return hops[hops.length - 1] ?? 'unknown';
-}
-
 function bearerToken(request: Request): string {
   const header = request.headers.get('authorization') ?? '';
   const match = header.match(/^Bearer\s+(.+)$/i);
@@ -90,21 +83,21 @@ function safeInteger(value: string | null, fallback: number): number {
 
 async function authenticate(request: Request, params: RouteParams): Promise<RequestContext> {
   const token = bearerToken(request);
-  const sourceAddress = getSourceAddress(request);
-  const publicRateLimit = await TokenBucketRateLimiter.getInstance().tryConsume(
+  const sourceAddress = getIngressSourceAddress(request);
+  const publicRateLimit = await TokenBucketRateLimiter.getInstance().tryConsumeAtomic(
     'scim-auth',
     SCIM_PUBLIC_RATE_LIMIT_TENANT,
-    sourceAddress
+    sourceAddress, 1, { failurePolicy: 'closed' },
   );
 
   // Expensive credential verification must not run unless the public limiter
   // actually enforced a source budget. A generic authentication response for
   // exhausted buckets prevents 429 responses from revealing connection ids.
+  if (publicRateLimit.failure || (publicRateLimit.allowed && publicRateLimit.remaining < 0)) {
+    throw new ScimError(503, 'SCIM authentication is temporarily unavailable.');
+  }
   if (!publicRateLimit.allowed) {
     throw new ScimError(401, 'Invalid SCIM credentials.');
-  }
-  if (publicRateLimit.remaining < 0) {
-    throw new ScimError(503, 'SCIM authentication is temporarily unavailable.');
   }
 
   const knex = await getAdminConnection();
@@ -136,16 +129,16 @@ async function authenticate(request: Request, params: RouteParams): Promise<Requ
     throw new ScimError(401, 'Invalid SCIM credentials.');
   }
 
-  const connectionRateLimit = await TokenBucketRateLimiter.getInstance().tryConsume(
+  const connectionRateLimit = await TokenBucketRateLimiter.getInstance().tryConsumeAtomic(
     'scim',
     connection.tenant,
-    `${connection.connection_id}:${sourceAddress}`
+    `${connection.connection_id}:${sourceAddress}`, 1, { failurePolicy: 'closed' },
   );
+  if (connectionRateLimit.failure || (connectionRateLimit.allowed && connectionRateLimit.remaining < 0)) {
+    throw new ScimError(503, 'SCIM authentication is temporarily unavailable.');
+  }
   if (!connectionRateLimit.allowed) {
     throw new ScimError(429, 'SCIM request rate limit exceeded.');
-  }
-  if (connectionRateLimit.remaining < 0) {
-    throw new ScimError(503, 'SCIM authentication is temporarily unavailable.');
   }
 
   try {

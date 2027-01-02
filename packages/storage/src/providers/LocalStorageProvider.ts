@@ -1,3 +1,8 @@
+import { resolveMimeForBuffer } from '../ingest/mime';
+import { MAX_BUFFERED_IMAGE_BYTES } from '../ingest/bufferedCap';
+import { isUploadContentTypeError } from '../ingest/errors';
+import { SNIFF_HEAD_BYTES } from '../ingest/pipeline';
+import { DEFAULT_MAX_FILE_SIZE_BYTES } from '../config/storage';
 import { Readable } from 'stream';
 import path from 'path';
 import { promises as fs } from 'fs';
@@ -17,12 +22,19 @@ import {
     type WriteSessionOptions,
 } from './StorageProvider';
 
+const STAGING_ROOT = '.alga-upload-staging';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export class LocalStorageProvider extends BaseStorageProvider {
     private readonly basePath: string;
+    private readonly maxFileSize: number;
 
     constructor(config: LocalProviderConfig) {
         super('local', config);
         this.basePath = config.basePath;
+        this.maxFileSize = Number.isSafeInteger(config.maxFileSize) && config.maxFileSize >= 0
+            ? config.maxFileSize
+            : DEFAULT_MAX_FILE_SIZE_BYTES;
     }
 
     /**
@@ -35,9 +47,16 @@ export class LocalStorageProvider extends BaseStorageProvider {
      */
     protected async doBeginWrite(storagePath: string, options: WriteSessionOptions): Promise<LocalWriteSessionHandle> {
         const relPath = this.toRelative(storagePath);
-        const partialPath = `${relPath}.${randomUUID()}.partial`;
+        const sessionDir = path.join(STAGING_ROOT, randomUUID());
+        const partialPath = path.join(sessionDir, 'assembled');
         await fs.mkdir(path.dirname(this.resolveRelative(relPath)), { recursive: true });
-        return { provider: 'local', path: relPath, partialPath, mimeType: options.mimeType, metadata: options.metadata };
+        const root = path.join(this.basePath, STAGING_ROOT);
+        await fs.mkdir(root, { recursive: true, mode: 0o700 });
+        if (!(await fs.lstat(root)).isDirectory()) {
+            throw this.writeError('INVALID_WRITE_HANDLE', 'Invalid local staging root');
+        }
+        await fs.mkdir(path.join(this.basePath, sessionDir), { mode: 0o700 });
+        return { provider: 'local', path: relPath, partialPath, mimeType: options.mimeType, metadata: options.metadata, origin: options.origin };
     }
 
     protected async doWritePart(
@@ -48,8 +67,9 @@ export class LocalStorageProvider extends BaseStorageProvider {
         signal?: AbortSignal
     ): Promise<Partial<PartReceipt>> {
         const { partialPath } = this.localHandle(handle);
-        const sidecar = this.resolveRelative(`${partialPath}.${partNumber}`);
-        await fs.mkdir(path.dirname(sidecar), { recursive: true });
+        const { partial } = await this.openSessionState(partialPath);
+        const sidecar = `${partial}.${partNumber}`;
+        if (size > this.maxFileSize) throw this.writeError('FILE_TOO_LARGE', 'Part exceeds the upload size limit');
         const file = await fs.open(sidecar, 'w');
         let written = 0;
         try {
@@ -57,6 +77,9 @@ export class LocalStorageProvider extends BaseStorageProvider {
             for await (const raw of chunks) {
                 signal?.throwIfAborted();
                 const chunk = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+                if (written + chunk.length > size) {
+                    throw this.writeError('PART_SIZE_MISMATCH', `Part ${partNumber} exceeded its declared size`);
+                }
                 let offset = 0;
                 while (offset < chunk.length) {
                     const { bytesWritten } = await file.write(chunk, offset, chunk.length - offset);
@@ -79,63 +102,130 @@ export class LocalStorageProvider extends BaseStorageProvider {
 
     protected async doCompleteWrite(handle: WriteSessionHandle, parts: PartReceipt[]): Promise<UploadResult> {
         const local = this.localHandle(handle);
-        const partial = this.resolveRelative(local.partialPath);
+        const { partial, publicationMarker, readyToPublish } = await this.openSessionState(local.partialPath);
         const finalPath = this.resolveRelative(local.path);
-
-        // Every receipt must be backed by a durable sidecar of exactly the receipted size.
-        for (const part of parts) {
-            const stats = await fs.stat(this.resolveRelative(`${local.partialPath}.${part.partNumber}`)).catch(() => null);
-            if (!stats || stats.size !== part.size) {
-                throw this.writeError('INVALID_PARTS', `Part ${part.partNumber} is missing or does not match its receipt`);
-            }
-        }
-
-        const out = await fs.open(partial, 'w');
+        const sessionDir = path.dirname(partial);
         let total = 0;
-        try {
-            for (const part of parts) {
-                for await (const chunk of createReadStream(this.resolveRelative(`${local.partialPath}.${part.partNumber}`))) {
-                    const buf = chunk as Buffer;
-                    let offset = 0;
-                    while (offset < buf.length) {
-                        const { bytesWritten } = await out.write(buf, offset, buf.length - offset);
-                        offset += bytesWritten;
-                    }
-                    total += buf.length;
-                }
-            }
-            await out.sync();
-        } finally {
-            await out.close();
-        }
-        await fs.rename(partial, finalPath);
-        await this.removeSidecars(local.partialPath, false);
+        let mime = local.mimeType || 'application/octet-stream';
 
-        return {
-            path: local.path,
-            size: total,
-            mime_type: local.mimeType || 'application/octet-stream',
-            metadata: local.metadata,
-        };
+        try {
+            const expectedSize = parts.reduce((size, part) => size + part.size, 0);
+            if (expectedSize > this.maxFileSize) {
+                throw this.writeError('FILE_TOO_LARGE', 'Assembled file exceeds the upload size limit');
+            }
+            // Once ready to publish, only rename may remove the assembled file.
+            // Retrying after a transient failure reuses it, while a successful
+            // rename consumes it even if removing the staging directory fails.
+            const out = await fs.open(partial, readyToPublish ? 'r+' : 'w+').catch((error) => {
+                if (readyToPublish && error.code === 'ENOENT') {
+                    throw this.writeError('WRITE_SESSION_PUBLISHED', 'Write session has already published its file');
+                }
+                throw error;
+            });
+            try {
+                await out.truncate(0);
+                for (const part of parts) {
+                    const sidecar = `${partial}.${part.partNumber}`;
+                    const stats = await fs.lstat(sidecar).catch(() => null);
+                    if (!stats?.isFile() || stats.size !== part.size) {
+                        throw this.writeError('INVALID_PARTS', `Part ${part.partNumber} is missing or does not match its receipt`);
+                    }
+                    for await (const chunk of createReadStream(sidecar)) {
+                        const buf = chunk as Buffer;
+                        total += buf.length;
+                        if (total > expectedSize) {
+                            throw this.writeError('INVALID_PARTS', 'Assembled file exceeds its receipted size');
+                        }
+                        let offset = 0;
+                        while (offset < buf.length) {
+                            const { bytesWritten } = await out.write(buf, offset, buf.length - offset);
+                            offset += bytesWritten;
+                        }
+                    }
+                }
+                if (total !== expectedSize) {
+                    throw this.writeError('INVALID_PARTS', 'Assembled file does not match its receipted size');
+                }
+                const allowlist = this.config.allowedMimeTypes;
+                if (local.origin !== 'system-artifact' && allowlist && !allowlist.some((type) => type.trim() === '*/*')) {
+                    const head = Buffer.alloc(Math.min(total, SNIFF_HEAD_BYTES));
+                    const { bytesRead } = await out.read(head, 0, head.length, 0);
+                    mime = (await resolveMimeForBuffer(
+                        mime,
+                        head.subarray(0, bytesRead),
+                        allowlist,
+                        total > bytesRead,
+                        // A genuine entity image can have a root tag beyond the sniff window.
+                        () => createReadStream(partial, { start: bytesRead, end: MAX_BUFFERED_IMAGE_BYTES - 1 }),
+                    )).mime;
+                }
+                await out.sync();
+            } finally {
+                await out.close();
+            }
+            if (!readyToPublish) await fs.writeFile(publicationMarker, '', { flag: 'wx' });
+            await fs.rename(partial, finalPath);
+        } catch (error) {
+            const failedValidation = isUploadContentTypeError(error) ||
+                (error instanceof StorageError && ['FILE_TOO_LARGE', 'INVALID_PARTS'].includes(error.code));
+            if (failedValidation) {
+                await fs.rm(sessionDir, { recursive: true, force: true });
+            }
+            throw error;
+        }
+        // Retire the handle before recursively removing files. If removal
+        // fails partway, it cannot erase the marker from a resumable session.
+        const retired = path.join(path.dirname(sessionDir), `completed-${path.basename(sessionDir)}`);
+        try {
+            await fs.rename(sessionDir, retired);
+            await fs.rm(retired, { recursive: true, force: true });
+        } catch (error) {
+            console.warn('Published local upload staging cleanup failed', {
+                code: error instanceof Error && 'code' in error ? error.code : undefined,
+            });
+        }
+
+        return { path: local.path, size: total, mime_type: mime, metadata: local.metadata };
     }
 
     protected async doAbortWrite(handle: WriteSessionHandle): Promise<void> {
-        await this.removeSidecars(this.localHandle(handle).partialPath, true);
+        const { partialPath } = this.localHandle(handle);
+        const partial = await this.stagedFile(partialPath, true);
+        await fs.rm(path.dirname(partial), { recursive: true, force: true });
     }
 
-    /** Removes the sidecars (and optionally the partial file itself); missing files are fine. */
-    private async removeSidecars(partialPath: string, includePartial: boolean): Promise<void> {
-        const partial = this.resolveRelative(partialPath);
-        const dir = path.dirname(partial);
-        const base = path.basename(partial);
-        const entries = await fs.readdir(dir).catch(() => [] as string[]);
-        await Promise.all(
-            entries
-                .filter((name) => (includePartial && name === base) || (name.startsWith(`${base}.`) && /^\d+$/.test(name.slice(base.length + 1))))
-                .map((name) => fs.unlink(path.join(dir, name)).catch((error) => {
-                    if (error?.code !== 'ENOENT') throw error;
-                })),
-        );
+    private async openSessionState(partialPath: string) {
+        const partial = await this.stagedFile(partialPath).catch((error) => {
+            if (error.code === 'ENOENT') {
+                throw this.writeError('WRITE_SESSION_CLOSED', 'Write session staging directory is missing');
+            }
+            throw error;
+        });
+        const publicationMarker = path.join(path.dirname(partial), 'ready-to-publish');
+        const exists = (file: string) => fs.stat(file).then(() => true, (error) => {
+            if (error.code === 'ENOENT') return false;
+            throw error;
+        });
+        const readyToPublish = await exists(publicationMarker);
+        // A failed rename leaves the assembled file in place for retry.
+        if (readyToPublish && !(await exists(partial))) {
+            throw this.writeError('WRITE_SESSION_PUBLISHED', 'Write session has already published its file');
+        }
+        return { partial, publicationMarker, readyToPublish };
+    }
+
+    private async stagedFile(partialPath: string, allowMissing = false): Promise<string> {
+        const partial = path.join(this.basePath, partialPath);
+        for (const directory of [path.join(this.basePath, STAGING_ROOT), path.dirname(partial)]) {
+            const stats = await fs.lstat(directory).catch((error) => {
+                if (allowMissing && error.code === 'ENOENT') return undefined;
+                throw error;
+            });
+            if (stats && !stats.isDirectory()) {
+                throw this.writeError('INVALID_WRITE_HANDLE', 'Invalid local staging directory');
+            }
+        }
+        return partial;
     }
 
     /** Normalises a caller-supplied storage path to a path relative to basePath, rejecting escapes. */
@@ -145,7 +235,7 @@ export class LocalStorageProvider extends BaseStorageProvider {
         }
         const resolved = path.resolve(this.basePath, `.${path.sep}${storagePath}`);
         const rel = path.relative(path.resolve(this.basePath), resolved);
-        if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+        if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || this.isStagingPath(rel)) {
             throw new StorageError('Invalid path: Path traversal detected', 'PATH_TRAVERSAL', 'local', 'upload', false);
         }
         return rel;
@@ -163,11 +253,9 @@ export class LocalStorageProvider extends BaseStorageProvider {
         if (typeof h.path !== 'string' || typeof h.partialPath !== 'string') {
             throw this.writeError('INVALID_WRITE_HANDLE', 'Local write session handle requires path and partialPath');
         }
-        // Handles come back from clients: both paths must stay inside basePath, and the
-        // partial must be a sibling `<path>.<id>.partial` so abort can only delete session files.
-        const rel = this.toRelative(h.path);
-        const partialRel = this.toRelative(h.partialPath);
-        if (rel !== h.path || partialRel !== h.partialPath || !partialRel.startsWith(`${rel}.`) || !partialRel.endsWith('.partial')) {
+        const [root, sessionId, file, ...rest] = h.partialPath.split(path.sep);
+        if (this.toRelative(h.path) !== h.path || root !== STAGING_ROOT ||
+            !UUID.test(sessionId ?? '') || file !== 'assembled' || rest.length) {
             throw this.writeError('INVALID_WRITE_HANDLE', 'Local write session handle paths are invalid');
         }
         return h;
@@ -180,14 +268,14 @@ export class LocalStorageProvider extends BaseStorageProvider {
             supportsMetadata: true,
             supportsTags: false,
             supportsVersioning: false,
-            maxFileSize: this.config.maxFileSize,
+            maxFileSize: this.maxFileSize,
             allowedMimeTypes: this.config.allowedMimeTypes
         };
     } 
 
     async download(storagePath: string): Promise<Buffer> {
         try {
-            const fullPath = path.join(this.basePath, storagePath);
+            const fullPath = this.resolveRelative(this.toRelative(storagePath));
             
             if (!await this.exists(storagePath)) {
                 throw new Error('File not found');
@@ -201,24 +289,14 @@ export class LocalStorageProvider extends BaseStorageProvider {
 
     async delete(storagePath: string): Promise<void> {
         try {
-            const fullPath = path.join(this.basePath, storagePath);
+            const fullPath = this.resolveRelative(this.toRelative(storagePath));
             
             if (!await this.exists(storagePath)) {
                 return; // File doesn't exist, consider delete successful
             }
 
+            // Leave the parent available for sessions still staging their parts.
             await fs.unlink(fullPath);
-            
-            // Try to remove empty parent directories
-            const dirPath = path.dirname(fullPath);
-            try {
-                const files = await fs.readdir(dirPath);
-                if (files.length === 0) {
-                    await fs.rm(dirPath, { recursive: true });
-                }
-            } catch (error) {
-                // Ignore errors when trying to remove directories
-            }
         } catch (error) {
             this.handleError('delete', error);
         }
@@ -226,7 +304,7 @@ export class LocalStorageProvider extends BaseStorageProvider {
 
     async exists(storagePath: string): Promise<boolean> {
         try {
-            const fullPath = path.join(this.basePath, storagePath);
+            const fullPath = this.resolveRelative(this.toRelative(storagePath));
             await fs.access(fullPath);
             return true;
         } catch {
@@ -236,11 +314,15 @@ export class LocalStorageProvider extends BaseStorageProvider {
 
     async listFiles(prefix: string): Promise<string[]> {
         try {
-            const fullPath = path.join(this.basePath, prefix);
+            const fullPath = path.resolve(path.join(this.basePath, prefix));
+            const relative = path.relative(path.resolve(this.basePath), fullPath);
+            if (this.isStagingPath(relative)) return [];
+            if (relative) this.toRelative(relative);
             const entries = await fs.readdir(fullPath, { withFileTypes: true });
             
             const files: string[] = [];
             for (const entry of entries) {
+                if (!relative && entry.name === STAGING_ROOT) continue;
                 const entryPath = path.join(prefix, entry.name);
                 if (entry.isFile()) {
                     files.push(entryPath);
@@ -261,7 +343,7 @@ export class LocalStorageProvider extends BaseStorageProvider {
 
     async getReadStream(storagePath: string, range?: RangeOptions): Promise<Readable> {
         try {
-            const fullPath = path.join(this.basePath, storagePath);
+            const fullPath = this.resolveRelative(this.toRelative(storagePath));
             
             if (!await this.exists(storagePath)) {
                 throw new Error('File not found');
@@ -285,7 +367,7 @@ export class LocalStorageProvider extends BaseStorageProvider {
     async getSeekableInput(storagePath: string, _ttlSeconds: number): Promise<SeekableInput> {
         // Stored paths are rooted ("/<tenant>/<file>"): join them under basePath like every other
         // method here (path.resolve would discard basePath), then make the result absolute.
-        const fullPath = path.resolve(path.join(this.basePath, storagePath));
+        const fullPath = this.resolveRelative(this.toRelative(storagePath));
         if (!await this.exists(storagePath)) {
             throw new StorageError('File not found', 'NOT_FOUND', 'local', 'download');
         }
@@ -294,7 +376,7 @@ export class LocalStorageProvider extends BaseStorageProvider {
 
     async getMetadata(storagePath: string): Promise<Record<string, string>> {
         try {
-            const fullPath = path.join(this.basePath, storagePath);
+            const fullPath = this.resolveRelative(this.toRelative(storagePath));
             const stats = await fs.stat(fullPath);
             
             return {
@@ -307,19 +389,7 @@ export class LocalStorageProvider extends BaseStorageProvider {
         }
     }
 
-    private validatePath(storagePath: string): void {
-        const normalizedPath = path.normalize(storagePath);
-        const fullPath = path.join(this.basePath, normalizedPath);
-
-        // Ensure the resulting path is still within basePath
-        if (!fullPath.startsWith(this.basePath)) {
-            throw new StorageError(
-                'Invalid path: Path traversal detected',
-                'PATH_TRAVERSAL',
-                'local',
-                'upload',
-                false
-            );
-        }
+    private isStagingPath(relative: string): boolean {
+        return relative === STAGING_ROOT || relative.startsWith(`${STAGING_ROOT}${path.sep}`);
     }
 }

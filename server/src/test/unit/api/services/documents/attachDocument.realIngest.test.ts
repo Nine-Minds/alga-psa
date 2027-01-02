@@ -190,3 +190,33 @@ describe('multipart-style Readable parts through the real uploadFile (default us
     expect(provider.completeWrite).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('T004: ticket document upload guards', () => {
+  const upload = (bytes: Buffer) => attachDocument({
+    ...base, source: 'multipart',
+    file: { fileName: 'image.png', mimeType: 'image/png', body: Readable.from([bytes]) },
+  });
+
+  beforeEach(() => {
+    vi.stubEnv('STORAGE_LOCAL_ALLOWED_MIME_TYPES', 'image/*');
+    clearCachedStorageConfig();
+    fileStoreCreate.mockImplementation(async (_knex: unknown, data: { fileId: string }) => ({ ...data, file_id: data.fileId }));
+  });
+
+  it.each([
+    Buffer.from('<html>document</html>'),
+    Buffer.concat([Buffer.from('MZ'), Buffer.alloc(62), Buffer.from([0x80, 0, 0, 0]), Buffer.alloc(512, 7)]),
+    Buffer.from([0x00, 0xff, 0x10, 0x00]),
+  ])('rejects invalid PNG bytes before a write session', async (bytes) => {
+    await expect(upload(bytes)).rejects.toBeInstanceOf(ValidationError);
+    expect(provider.beginWrite).not.toHaveBeenCalled();
+    expect(fileStoreCreate).not.toHaveBeenCalled();
+  });
+
+  it('passes the resolved PNG MIME to the provider and storage row', async () => {
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    await upload(png);
+    expect(provider.beginWrite).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ mimeType: 'image/png' }));
+    expect(fileStoreCreate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ mime_type: 'image/png' }));
+  });
+});

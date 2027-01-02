@@ -399,6 +399,8 @@ describe('generated document filing', () => {
     // Asking for a template is asking for its output, so the copy on file does
     // not answer the request.
     expect(uploadMock).toHaveBeenCalledTimes(1);
+    // A PDF we rendered is not held to the upload allowlist.
+    expect(uploadMock.mock.calls[0][2]).toEqual({ mime_type: 'application/pdf', origin: 'system-artifact' });
     expect(documentInsertMock).toHaveBeenCalledTimes(1);
   });
 

@@ -426,6 +426,15 @@ describe('registerTransformActionsV2', () => {
     expect(replaceNamed).toEqual({ text: 'host-001', replacementCount: 1 });
     expect(stickyFirstOnlyReplace).toEqual({ text: 'beta alpha', replacementCount: 1 });
 
+    const stickyExtract = await regexExtract?.handler(
+      regexExtract.inputSchema.parse({ text: 'aabb aa', pattern: 'aa', flags: 'y' }),
+      {} as never,
+    );
+    expect(stickyExtract?.count).toBe(1);
+    await expect(regexMatch?.handler(
+      regexMatch.inputSchema.parse({ text: 'echo echo', pattern: '(echo) \\1' }), {} as never,
+    )).rejects.toThrow('invalid regex pattern');
+
     const zeroWidth = await regexExtract?.handler(
       regexExtract.inputSchema.parse({ text: 'abc', pattern: '^', flags: 'gm', maxMatches: 5 }),
       {} as never

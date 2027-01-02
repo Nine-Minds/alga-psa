@@ -31,11 +31,13 @@ import {
 } from '@/lib/webhooks/WebhookDeliveryQueue';
 import { processWebhookDeliveryJob } from '@/lib/webhooks/processWebhookDeliveryJob';
 import { resetWaitSlots } from '@/lib/webhooks/waitSlots';
+import { interleavingRateLimitRedis } from '../unit/api/interleavingRateLimitRedis';
 
 function createMockRedis(): RedisClientLike & {
   inspectQueue(): Array<{ member: string; score: number }>;
 } {
   const kv = new Map<string, string>();
+  const { eval: consumeAtomically } = interleavingRateLimitRedis();
   const zsets = new Map<string, Map<string, number>>();
   const QUEUE_KEY = 'alga-psa:webhook-out:queue';
 
@@ -49,6 +51,7 @@ function createMockRedis(): RedisClientLike & {
   }
 
   return {
+    eval: consumeAtomically,
     async get(key) {
       return kv.get(key) ?? null;
     },
@@ -230,7 +233,7 @@ describe('webhookDelivery per-webhook rate limit (T029)', () => {
   });
 
   it('delivers every event of a burst exactly once, each as attempt 1', async () => {
-    const tryConsume = vi.spyOn(TokenBucketRateLimiter.getInstance(), 'tryConsume');
+    const tryConsume = vi.spyOn(TokenBucketRateLimiter.getInstance(), 'tryConsumeAtomic');
     await enqueueBurst();
     await poll();
     for (let polls = 0; polls < 100 && redis.inspectQueue().length > 0; polls += 1) {

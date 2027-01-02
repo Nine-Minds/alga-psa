@@ -1,3 +1,4 @@
+import { compileLinearRegex } from '../../../lib/linearRegex';
 /**
  * Pure condition/extraction evaluation for inbound email rules.
  * No database access — the same functions back production processing and the
@@ -20,15 +21,16 @@ export const MAX_BODY_TEXT_LENGTH = 100_000;
 /** Invalid patterns are logged once per pattern per process, not once per email. */
 const reportedInvalidPatterns = new Set<string>();
 
-function compileRulePattern(pattern: string, context: string): RegExp | null {
+function compileRulePattern(pattern: string, context: string) {
   if (typeof pattern !== 'string' || !pattern || pattern.length > MAX_REGEX_PATTERN_LENGTH) {
     return null;
   }
 
   try {
-    return new RegExp(pattern, 'i');
+    return compileLinearRegex(pattern, { ignoreCase: true, maxLength: MAX_REGEX_PATTERN_LENGTH });
   } catch {
     if (!reportedInvalidPatterns.has(pattern)) {
+      if (reportedInvalidPatterns.size >= 256) reportedInvalidPatterns.clear();
       reportedInvalidPatterns.add(pattern);
       console.warn(`inboundEmailRules: invalid regex pattern (treated as non-matching) in ${context}`, {
         pattern: pattern.slice(0, 100),
@@ -196,12 +198,12 @@ export function extractValue(
   const occurrence =
     config.extraction.type !== 'regex' ? (config.extraction.occurrence ?? 'first') : 'first';
 
-  if (occurrence === 'last') {
-    const globalPattern = compileRulePatternGlobal(regexSource);
-    if (!globalPattern) return null;
+  const pattern = compileRulePattern(regexSource, 'extraction');
+  if (!pattern) return null;
 
+  if (occurrence === 'last') {
     let lastCapture: string | null = null;
-    for (const match of source.matchAll(globalPattern)) {
+    for (const match of pattern.matchAll(source)) {
       if (typeof match[1] === 'string') {
         lastCapture = match[1];
       }
@@ -209,21 +211,7 @@ export function extractValue(
     return lastCapture;
   }
 
-  const pattern = compileRulePattern(regexSource, 'extraction');
-  if (!pattern) return null;
-
-  const match = source.match(pattern);
+  const match = pattern.exec(source);
   // Capture group 1 is required; a pattern without one extracts nothing.
   return match && typeof match[1] === 'string' ? match[1] : null;
-}
-
-function compileRulePatternGlobal(pattern: string): RegExp | null {
-  if (!pattern || pattern.length > MAX_REGEX_PATTERN_LENGTH) {
-    return null;
-  }
-  try {
-    return new RegExp(pattern, 'gi');
-  } catch {
-    return null;
-  }
 }

@@ -17,11 +17,19 @@ export function replaceTemplateVariables(template: string, variables: Record<str
     variables[condition] ? whenTrue : (whenFalse ?? '')
   );
 
-  // Replace simple variables {{variableName}}
-  for (const [key, value] of Object.entries(variables)) {
-    const regex = new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'g');
-    result = result.replace(regex, String(value || ''));
-  }
+  return replaceLiteralTemplateVariables(result, variables, true);
+}
 
-  return result;
+/** Resolve variable names as literal object keys, including flattened dotted paths. */
+export function replaceLiteralTemplateVariables(
+  template: string,
+  variables: Record<string, unknown>,
+  allowWhitespace = false,
+): string {
+  return template.replace(/\{\{([^{}]+)\}\}/g, (placeholder, token: string) => {
+    const key = allowWhitespace ? token.trim() : token;
+    if (!Object.hasOwn(variables, key)) return placeholder;
+    const value = variables[key];
+    return String(allowWhitespace ? value || '' : value ?? '');
+  });
 }

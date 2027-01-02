@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { filterEntraUsers } from '@ee/lib/integrations/entra/sync/userFilterPipeline';
-import { EMPTY_ENTRA_USER_FILTER_CONFIG } from '@ee/lib/integrations/entra/sync/userFilterConfig';
+import { EMPTY_ENTRA_USER_FILTER_CONFIG, validateEntraUserFilterConfig } from '@ee/lib/integrations/entra/sync/userFilterConfig';
 import type { EntraSyncUser } from '@ee/lib/integrations/entra/sync/types';
 
 function buildUser(overrides: Partial<EntraSyncUser>): EntraSyncUser {
@@ -24,6 +24,24 @@ function buildUser(overrides: Partial<EntraSyncUser>): EntraSyncUser {
 }
 
 describe('filterEntraUsers', () => {
+  it('uses the same compatible patterns for save and for stored filters', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const unsupported = '^(Echo) \\1$';
+      expect(validateEntraUserFilterConfig({ exclusionPatterns: [unsupported] }).error).toMatch(/Invalid/);
+      expect(validateEntraUserFilterConfig({ exclusionPatterns: ['^contractor\\s'] }).error).toBeUndefined();
+      const result = filterEntraUsers([
+        buildUser({ entraObjectId: 'stored', displayName: 'Echo echo' }),
+        buildUser({ entraObjectId: 'supported', displayName: 'Contractor Café' }),
+      ], { customExclusionPatterns: [unsupported, '^contractor\\s'] });
+      expect(result.included.map((user) => user.entraObjectId)).toEqual(['stored']);
+      expect(result.excluded.map((entry) => entry.user.entraObjectId)).toEqual(['supported']);
+      expect(warn).toHaveBeenCalledOnce();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('keeps the legacy filtering result with an empty configuration', () => {
     const users = [
       buildUser({ entraObjectId: 'member', userPrincipalName: 'person@example.com' }),

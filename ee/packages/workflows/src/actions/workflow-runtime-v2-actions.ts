@@ -1,5 +1,6 @@
 'use server';
 
+import { compileLinearRegex } from '@alga-psa/shared/lib/linearRegex';
 import { z } from 'zod';
 import { createHash } from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
@@ -1205,25 +1206,26 @@ const requireUser = async () => {
 
 type TenantRedactionConfig = {
   pointerRedactions: string[];
-  keyPatterns: RegExp[];
+  keyPatterns: ReturnType<typeof compileLinearRegex>[];
 };
 
 const REDACTED_VALUE = '[REDACTED]';
 
-const compileKeyPatterns = (patterns: string[]): RegExp[] => {
-  const compiled: RegExp[] = [];
-  patterns.forEach((pattern) => {
-    if (!pattern) return;
+const compileKeyPatterns = (patterns: string[]): ReturnType<typeof compileLinearRegex>[] => {
+  const compiled: ReturnType<typeof compileLinearRegex>[] = [];
+  for (const pattern of patterns) {
+    if (!pattern) continue;
+    const source = pattern.length > 2 && pattern.startsWith('/') && pattern.endsWith('/')
+      ? pattern.slice(1, -1)
+      : pattern;
     try {
-      if (pattern.startsWith('/') && pattern.endsWith('/') && pattern.length > 2) {
-        compiled.push(new RegExp(pattern.slice(1, -1), 'i'));
-      } else {
-        compiled.push(new RegExp(pattern, 'i'));
-      }
+      compiled.push(compileLinearRegex(source, { ignoreCase: true }));
     } catch {
-      // ignore invalid patterns
+      // A stored redaction rule that cannot be enforced must not expose keys.
+      console.warn('Unsupported workflow redaction pattern; masking all keys');
+      return [compileLinearRegex('[\\s\\S]*')];
     }
-  });
+  }
   return compiled;
 };
 
@@ -1251,7 +1253,7 @@ const loadTenantRedactionConfig = async (
   }
 };
 
-const maskSensitiveKeysByPattern = (value: unknown, patterns: RegExp[]): unknown => {
+const maskSensitiveKeysByPattern = (value: unknown, patterns: ReturnType<typeof compileLinearRegex>[]): unknown => {
   if (!value) return value;
   if (Array.isArray(value)) {
     return value.map((entry) => maskSensitiveKeysByPattern(entry, patterns));

@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({ user: null as { user_id: string; tenant: strin
 
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => (await import('./helpers/spHarness')).harness().db }));
 vi.mock('@alga-psa/core/rateLimit', () => ({
-  TokenBucketRateLimiter: { getInstance: () => ({ tryConsume: async () => ({ allowed: true, remaining: 10 }) }) },
+  TokenBucketRateLimiter: { getInstance: () => ({ tryConsumeAtomic: async () => ({ allowed: true, remaining: 10 }) }) },
 }));
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({
   assertTierAccess: async () => undefined,

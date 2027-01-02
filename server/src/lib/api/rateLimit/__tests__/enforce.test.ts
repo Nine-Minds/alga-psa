@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const tryConsumeMock = vi.hoisted(() => vi.fn());
+const tryConsumeAtomicMock = vi.hoisted(() => vi.fn());
 const apiRateLimitConfigGetterMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@alga-psa/core/rateLimit', () => ({
   TokenBucketRateLimiter: {
     getInstance: () => ({
-      tryConsume: tryConsumeMock,
+      tryConsumeAtomic: tryConsumeAtomicMock,
     }),
   },
 }));
@@ -18,7 +18,7 @@ vi.mock('@/lib/api/rateLimit/apiRateLimitConfigGetter', () => ({
 describe('enforceApiRateLimit', () => {
   beforeEach(() => {
     delete process.env.RATE_LIMIT_ENFORCE;
-    tryConsumeMock.mockReset();
+    tryConsumeAtomicMock.mockReset();
     apiRateLimitConfigGetterMock.mockReset();
     apiRateLimitConfigGetterMock.mockResolvedValue({ maxTokens: 120, refillRate: 1 });
   });
@@ -38,11 +38,11 @@ describe('enforceApiRateLimit', () => {
     });
 
     expect(decision).toBeNull();
-    expect(tryConsumeMock).not.toHaveBeenCalled();
+    expect(tryConsumeAtomicMock).not.toHaveBeenCalled();
   });
 
   it('returns a decision instead of throwing when RATE_LIMIT_ENFORCE is false', async () => {
-    tryConsumeMock.mockResolvedValue({
+    tryConsumeAtomicMock.mockResolvedValue({
       allowed: false,
       remaining: 0,
       retryAfterMs: 1500,
@@ -63,7 +63,7 @@ describe('enforceApiRateLimit', () => {
   });
 
   it('uses a non-uuid subject for the bucket identity but not for the config lookup', async () => {
-    tryConsumeMock.mockResolvedValue({
+    tryConsumeAtomicMock.mockResolvedValue({
       allowed: true,
       remaining: 100,
     });
@@ -79,13 +79,13 @@ describe('enforceApiRateLimit', () => {
     // 'nm_store' must never reach the config getter (api_key_id is a uuid
     // column); it is only the token-bucket identity.
     expect(apiRateLimitConfigGetterMock).toHaveBeenCalledWith('tenant-1', undefined);
-    expect(tryConsumeMock).toHaveBeenCalledWith('api', 'tenant-1', 'nm_store');
+    expect(tryConsumeAtomicMock).toHaveBeenCalledWith('api', 'tenant-1', 'nm_store', 1, { config: { maxTokens: 120, refillRate: 1 }, failurePolicy: 'open' });
     expect(decision).toMatchObject({ limit: 120, remaining: 100 });
   });
 
   it('throws TooManyRequestsError with retry headers when RATE_LIMIT_ENFORCE is true', async () => {
     process.env.RATE_LIMIT_ENFORCE = 'true';
-    tryConsumeMock.mockResolvedValue({
+    tryConsumeAtomicMock.mockResolvedValue({
       allowed: false,
       remaining: 0,
       retryAfterMs: 1500,
@@ -115,7 +115,7 @@ describe('enforceApiRateLimit', () => {
   });
 
   it('F005: honors a context-supplied rateLimitConfig override for the bucket and the decision', async () => {
-    tryConsumeMock.mockResolvedValue({ allowed: true, remaining: 7 });
+    tryConsumeAtomicMock.mockResolvedValue({ allowed: true, remaining: 7 });
     apiRateLimitConfigGetterMock.mockImplementation(async (_t: string, _k: string, override?: unknown) => override ?? { maxTokens: 120, refillRate: 1 });
     const override = { maxTokens: 10, refillRate: 0.5 };
 
@@ -129,11 +129,11 @@ describe('enforceApiRateLimit', () => {
     });
 
     expect(decision?.limit).toBe(10);
-    expect(tryConsumeMock).toHaveBeenCalledWith('api', 'tenant-1', 'sp:user-1', 1, override);
+    expect(tryConsumeAtomicMock).toHaveBeenCalledWith('api', 'tenant-1', 'sp:user-1', 1, { config: override, failurePolicy: 'open' });
   });
 
   it('F005: without an override the calls are exactly the default calls', async () => {
-    tryConsumeMock.mockResolvedValue({ allowed: true, remaining: 100 });
+    tryConsumeAtomicMock.mockResolvedValue({ allowed: true, remaining: 100 });
 
     const { enforceApiRateLimit } = await import('@/lib/api/rateLimit/enforce');
     await enforceApiRateLimit('http://example.com/api/v1/tickets', {
@@ -151,7 +151,7 @@ describe('enforceApiRateLimit', () => {
 
     expect(apiRateLimitConfigGetterMock).toHaveBeenNthCalledWith(1, 'tenant-1', 'key-1');
     expect(apiRateLimitConfigGetterMock).toHaveBeenNthCalledWith(2, 'tenant-1', 'key-1');
-    expect(tryConsumeMock).toHaveBeenNthCalledWith(1, 'api', 'tenant-1', 'key-1');
-    expect(tryConsumeMock).toHaveBeenNthCalledWith(2, 'api', 'tenant-1', 'key-1');
+    expect(tryConsumeAtomicMock).toHaveBeenNthCalledWith(1, 'api', 'tenant-1', 'key-1', 1, { config: { maxTokens: 120, refillRate: 1 }, failurePolicy: 'open' });
+    expect(tryConsumeAtomicMock).toHaveBeenNthCalledWith(2, 'api', 'tenant-1', 'key-1', 1, { config: { maxTokens: 120, refillRate: 1 }, failurePolicy: 'open' });
   });
 });

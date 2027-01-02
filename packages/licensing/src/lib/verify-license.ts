@@ -1,7 +1,6 @@
 import { createPublicKey, verify as cryptoVerify } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 import { LICENSE_PUBLIC_KEYS } from './license-keys';
-import { isLicenseVerifyFailure } from './license-types';
 import type { LicenseClaims, LicenseVerifyResult } from './license-types';
 
 /** Clock-skew tolerance in seconds. */
@@ -10,11 +9,13 @@ const CLOCK_SKEW_SECONDS = 60;
 /** Expected JWT issuer. */
 const EXPECTED_ISSUER = 'nineminds-license';
 
-/**
- * In-process cache: token string → verify result.
- * Invalidated by clearLicenseVerifyCache() when a new license is stored.
- */
-const verifyCache = new Map<string, LicenseVerifyResult>();
+// A normal ES256 license contains a compact header and a small fixed claim set.
+// Allow up to 16 KiB for customer identifiers and future signed claim additions.
+export const MAX_LICENSE_TOKEN_LENGTH = 16 * 1024;
+export const LICENSE_VERIFY_CACHE_CAPACITY = 256;
+const VERIFY_CACHE_TTL_MS = 5 * 60 * 1000;
+
+const verifyCache = new Map<string, { result: LicenseVerifyResult; expiresAt: number }>();
 
 /**
  * Clears the in-process verification cache.
@@ -38,27 +39,30 @@ export function clearLicenseVerifyCache(): void {
  * algorithm negotiation), so stdlib verification is both sufficient and safer
  * to package. Keep it dependency-free.
  *
- * Results are memoized per token string for the lifetime of the process
- * (cleared on license update via clearLicenseVerifyCache). A 'valid' result is
- * cached, so within a single process this function will keep returning
- * { valid: true } for a token whose `exp` passes mid-process — it does NOT
- * re-evaluate the clock until the cache is cleared.
- *
- * IMPORTANT: callers that need a point-in-time expiry decision MUST re-check
- * `claims.exp` against the current time themselves (resolveSelfHostTier and
- * submitLicense both do). Do not treat `valid: true` alone as "not expired".
- * 'expired' results are never cached, so a token that is already expired on
- * first verification is always reported as expired.
+ * Valid results are cached up to their expiry and the cache TTL.
  */
 export function verifyLicense(token: string): LicenseVerifyResult {
+  if (typeof token !== 'string' || token.length > MAX_LICENSE_TOKEN_LENGTH) {
+    return { valid: false, reason: 'malformed' };
+  }
+  const now = Date.now();
   const cached = verifyCache.get(token);
-  if (cached) return cached;
+  if (cached) {
+    verifyCache.delete(token);
+    if (cached.expiresAt > now) {
+      verifyCache.set(token, cached);
+      return cached.result;
+    }
+  }
 
   const result = verifyLicenseUncached(token);
-  // Only cache valid results and permanent failures (bad_signature, unknown_kid, malformed).
-  // Do NOT cache 'expired' — clocks advance.
-  if (!(isLicenseVerifyFailure(result) && result.reason === 'expired')) {
-    verifyCache.set(token, result);
+  if (result.valid) {
+    const expiresAt = Math.min(now + VERIFY_CACHE_TTL_MS, (result.claims.exp + CLOCK_SKEW_SECONDS) * 1000);
+    if (verifyCache.size >= LICENSE_VERIFY_CACHE_CAPACITY) {
+      const oldest = verifyCache.keys().next();
+      if (!oldest.done) verifyCache.delete(oldest.value);
+    }
+    verifyCache.set(token, { result, expiresAt });
   }
   return result;
 }
@@ -69,7 +73,7 @@ const keyCache = new Map<string, KeyObject>();
 function publicKeyFor(kid: string): KeyObject | null {
   const cached = keyCache.get(kid);
   if (cached) return cached;
-  const pem = LICENSE_PUBLIC_KEYS[kid];
+  const pem = Object.hasOwn(LICENSE_PUBLIC_KEYS, kid) ? LICENSE_PUBLIC_KEYS[kid] : undefined;
   if (!pem) return null;
   const key = createPublicKey(pem);
   keyCache.set(kid, key);

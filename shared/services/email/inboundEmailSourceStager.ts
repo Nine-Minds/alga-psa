@@ -72,7 +72,7 @@ export async function stageInboundSourceMime(params: StageInboundSourceParams): 
     return { objectKey, sha256, sizeBytes: params.rawMime.length, uploaded: false };
   }
 
-  await provider.upload(params.rawMime, objectKey, { mime_type: 'message/rfc822' });
+  await provider.upload(params.rawMime, objectKey, { mime_type: 'message/rfc822', origin: 'system-artifact' });
   return { objectKey, sha256, sizeBytes: params.rawMime.length, uploaded: true };
 }
 

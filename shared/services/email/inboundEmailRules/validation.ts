@@ -1,3 +1,4 @@
+import { isValidLinearRegex } from '../../../lib/linearRegex';
 import { z } from 'zod';
 import { MAX_REGEX_PATTERN_LENGTH } from './evaluator';
 
@@ -8,10 +9,7 @@ const regexPatternSchema = z
   .min(1)
   .max(MAX_REGEX_PATTERN_LENGTH)
   .superRefine((pattern, ctx) => {
-    try {
-      // eslint-disable-next-line no-new
-      new RegExp(pattern);
-    } catch {
+    if (!isValidLinearRegex(pattern, { ignoreCase: true, maxLength: MAX_REGEX_PATTERN_LENGTH })) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: 'Invalid regular expression',

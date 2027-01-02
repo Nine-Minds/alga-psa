@@ -3,7 +3,7 @@ import type { RedisClientLike } from '@alga-psa/email';
 
 const state = vi.hoisted(() => ({
   webhook: null as Record<string, any> | null,
-  tryConsume: vi.fn(),
+  tryConsumeAtomic: vi.fn(),
   send: vi.fn(),
   recordDelivery: vi.fn(),
   updateStats: vi.fn(),
@@ -15,7 +15,7 @@ vi.mock('../deliveryReceipt', () => ({
   withWebhookDeliveryReceipt: async (_db: unknown, _job: unknown, deliver: () => Promise<unknown>) => deliver(),
 }));
 vi.mock('@alga-psa/core/rateLimit', () => ({
-  TokenBucketRateLimiter: { getInstance: () => ({ tryConsume: state.tryConsume }) },
+  TokenBucketRateLimiter: { getInstance: () => ({ tryConsumeAtomic: state.tryConsumeAtomic }) },
 }));
 vi.mock('../autoDisable', () => ({ maybeAutoDisable: state.autoDisable }));
 vi.mock('../transport', () => ({ sendWithValidatedRedirects: state.send }));
@@ -48,7 +48,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
   vi.clearAllMocks();
   resetWaitSlots();
-  state.tryConsume.mockResolvedValue(REFUSED);
+  state.tryConsumeAtomic.mockResolvedValue(REFUSED);
   state.send.mockResolvedValue({ ok: true, status: 200, headers: {}, text: '' });
   state.webhook = {
     tenant: TENANT, webhookId: WEBHOOK, url: 'https://client.example.org/hook', method: 'POST',
@@ -66,7 +66,7 @@ describe('waiting limit', () => {
 
   it('wakes no later than the limit when the backlog is longer', async () => {
     state.webhook!.rateLimitPerMin = 1;
-    state.tryConsume.mockResolvedValue({ ...REFUSED, retryAfterMs: 60_000 });
+    state.tryConsumeAtomic.mockResolvedValue({ ...REFUSED, retryAfterMs: 60_000 });
     const waitingSince = NOW - MAX_WEBHOOK_WAIT_MS + 90_000;
     const delays: number[] = [];
     for (let i = 0; i < 3; i += 1) {
@@ -116,7 +116,7 @@ describe('waiting limit', () => {
   });
 
   it('sends a delivery that may go when it wakes, however long it waited', async () => {
-    state.tryConsume.mockResolvedValue({ allowed: true, remaining: 0 });
+    state.tryConsumeAtomic.mockResolvedValue({ allowed: true, remaining: 0 });
     await expect(processWebhookDeliveryJob(job({ waitingSince: NOW - 2 * MAX_WEBHOOK_WAIT_MS })))
       .resolves.toEqual({ outcome: 'delivered' });
     expect(state.recordDelivery.mock.calls[0]![0]).toMatchObject({ status: 'delivered', attemptNumber: 1 });

@@ -3,7 +3,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Readable } from 'node:stream';
+import { Readable, Writable } from 'node:stream';
+import { gzipSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
+import { fileTypeFromBuffer } from 'file-type';
+
+vi.mock('file-type', { spy: true });
 
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: vi.fn(async () => ({ getAppSecret: vi.fn(async () => null) })),
@@ -25,10 +30,21 @@ import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { StorageProviderFactory } from '../src/StorageProviderFactory';
 import { FileStoreModel } from '../src/models/storage';
 import { clearCachedStorageConfig } from '../src/config/storage';
+import type { StorageProviderInterface } from '../src/providers/StorageProvider';
 import { LocalStorageProvider } from '../src/providers/LocalStorageProvider';
 import { StorageService } from '../src/StorageService';
-import { resolveMimeForBuffer, resolveUploadMime } from '../src/ingest/mime';
-import { collect, runPipeline } from '../src/ingest/pipeline';
+import {
+  hasSvgRoot,
+  resolveMimeForBuffer,
+  resolveUploadMime,
+  svgRootCheck,
+  MAX_SVG_ENTITIES,
+  MAX_SVG_ENTITY_EXPANSION_LENGTH,
+  MAX_SVG_ENTITY_NAME_LENGTH,
+  MAX_SVG_ENTITY_VALUE_LENGTH,
+} from '../src/ingest/mime';
+import { MAX_BUFFERED_IMAGE_BYTES } from '../src/ingest/bufferedCap';
+import { collect, runPipeline, openWriteSessionSink, sniffHead, SNIFF_HEAD_BYTES } from '../src/ingest/pipeline';
 import { isUploadContentTypeError, isUploadSizeLimitError } from '../src/ingest/errors';
 
 const MiB = 1024 * 1024;
@@ -112,7 +128,21 @@ describe('resolveUploadMime', () => {
   const allow = ['image/*', 'video/*', 'text/plain', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
   it('stores the detected type when it is allowlisted (wildcards apply)', () => {
     expect(resolveUploadMime('video/mp4', 'video/quicktime', allow)).toEqual({ mime: 'video/quicktime', source: 'detected' });
+  });
+  it('T004: stores a mislabeled raster image as the detected type, if that type is allowlisted', () => {
     expect(resolveUploadMime('image/png', 'image/jpeg', allow)).toEqual({ mime: 'image/jpeg', source: 'detected' });
+    expect(resolveUploadMime('image/jpg', 'image/webp', allow)).toEqual({ mime: 'image/webp', source: 'detected' });
+    expect(() => resolveUploadMime('image/png', 'image/jpeg', ['image/png'])).toThrow(/not an allowed/);
+    // Other labels do not contradict the content either: it is stored as what it is.
+    for (const [declared, detected] of [
+      ['image/svg+xml', 'image/png'], ['application/pdf', 'image/png'], ['image/png', 'application/pdf'], ['image/png', 'video/mp4'],
+    ]) {
+      expect(resolveUploadMime(declared, detected, ['*/*'])).toEqual({ mime: detected, source: 'detected' });
+    }
+    // Binary content under a text label is refused.
+    for (const declared of ['text/plain', 'application/json']) {
+      expect(() => resolveUploadMime(declared, 'image/png', ['*/*'])).toThrow(/does not match/);
+    }
   });
   it('rejects a detected type that is not allowlisted, whatever was declared', () => {
     expect(() => resolveUploadMime('image/png', 'application/x-msdownload', allow)).toThrow(/not an allowed/);
@@ -180,6 +210,22 @@ describe('resolveUploadMime declared-type normalisation and UTF-16 text', () => 
   it('keeps UTF-16LE text as text/plain through the streaming ingest', async () => {
     const row = await upload(UTF16_TEXT, 'note.txt', 'text/plain');
     expect(row.mime_type).toBe('text/plain');
+  });
+
+  it('applies the byte-order-mark rule to every textual label when the local provider completes a file', async () => {
+    const textual = ['text/plain', 'text/csv', 'text/html', 'text/calendar', 'application/xml', 'application/ld+json'];
+    const local = new LocalStorageProvider({
+      type: 'local', basePath: dir, maxFileSize: MiB, allowedMimeTypes: [...textual, 'image/svg+xml'], retentionDays: 30,
+    });
+    for (const [i, mime] of textual.entries()) {
+      await expect(local.upload(UTF16_TEXT, `bom${i}`, { mime_type: mime })).resolves.toMatchObject({ mime_type: mime });
+    }
+    // Plain text must still decode cleanly, and SVG still needs its root element.
+    const nul = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('a\0b', 'utf16le')]);
+    for (const [name, body, mime] of [['nul', nul, 'text/plain'], ['no-root', UTF16_TEXT, 'image/svg+xml']] as const) {
+      await expect(local.upload(body, name, { mime_type: mime }))
+        .rejects.toMatchObject({ code: 'UPLOAD_CONTENT_TYPE_REJECTED' });
+    }
   });
 });
 
@@ -371,4 +417,631 @@ describe('flat memory', () => {
       console.log(`[memory ${label}]`, JSON.stringify(r));
     }, mib >= 1024 ? 600_000 : 120_000);
   }
+});
+
+describe('resource consumption plan', () => {
+  it('T001: produces eight parts with one accumulator and one copy per input byte', async () => {
+    const input = Buffer.alloc(64 * MiB, 89);
+    const dataAllocations = new Set<ArrayBufferLike>();
+    const writePart = vi.fn(async (_handle, partNumber, data: Buffer, size, { final }) => {
+      expect(data[0]).toBe(89);
+      expect(data.at(-1)).toBe(89);
+      expect(data.buffer.byteLength).toBe(8 * MiB);
+      dataAllocations.add(data.buffer);
+      return { partNumber, size, final };
+    });
+    const completeWrite = vi.fn();
+    const sink = openWriteSessionSink({
+      beginWrite: async () => ({ provider: 'local', path: 'target', partialPath: 'unused' }),
+      writePart, completeWrite,
+    } as unknown as StorageProviderInterface, 'target');
+    const copy = vi.spyOn(Buffer.prototype, 'copy');
+    const concat = vi.spyOn(Buffer, 'concat');
+    await sink.write(input);
+    expect(writePart).toHaveBeenCalledTimes(7);
+    await sink.commit();
+    const copied = copy.mock.results.reduce(
+      (total, result) => total + (result.type === 'return' ? result.value : 0),
+      0,
+    );
+    expect(copied).toBe(input.length);
+    expect(concat).not.toHaveBeenCalled();
+    expect(dataAllocations.size).toBe(1);
+    expect(completeWrite.mock.calls[0][1]).toEqual(Array.from({ length: 8 }, (_, index) => ({
+      partNumber: index + 1, size: 8 * MiB, final: index === 7,
+    })));
+  });
+
+  it.each([16 * MiB, 98, 0])('T002: only sniffs a bounded prefix of %i bytes', async (length) => {
+    const input = Buffer.alloc(length, 89);
+    const detect = vi.mocked(fileTypeFromBuffer).mockClear();
+    const decide = vi.fn(() => 'text/plain');
+    const sniff = sniffHead(decide);
+    const chunks: Buffer[] = [];
+    sniff.on('data', (chunk: Buffer) => chunks.push(chunk));
+    await new Promise<void>((resolve, reject) => {
+      sniff.on('end', resolve).on('error', reject).end(input);
+    });
+    expect(detect).toHaveBeenCalledExactlyOnceWith(input.subarray(0, SNIFF_HEAD_BYTES));
+    expect(decide).toHaveBeenCalledWith(undefined, expect.objectContaining({
+      empty: length === 0,
+      head: input.subarray(0, SNIFF_HEAD_BYTES),
+    }));
+    expect(Buffer.concat(chunks).equals(input)).toBe(true);
+    if (length > SNIFF_HEAD_BYTES) {
+      expect(chunks.map((chunk) => chunk.length)).toEqual([SNIFF_HEAD_BYTES, length - SNIFF_HEAD_BYTES]);
+      expect(chunks[1].buffer).toBe(input.buffer);
+    }
+  });
+
+  it('T003: validates before publishing and cleans only its staging session', async () => {
+    const config = { type: 'local' as const, basePath: dir, maxFileSize: 1024, allowedMimeTypes: ['image/*'], retentionDays: 30 };
+    const a = new LocalStorageProvider(config);
+    const b = new LocalStorageProvider(config);
+    const parent = path.join(dir, 'many');
+    await fs.mkdir(parent);
+    for (let start = 0; start < 2000; start += 100) {
+      await Promise.all(Array.from({ length: 100 }, (_, i) => fs.writeFile(path.join(parent, String(start + i)), 'old')));
+    }
+    const good = await a.beginWrite('many/good.png', { mimeType: 'image/png' });
+    const spoof = await a.beginWrite('many/spoof.png', { mimeType: 'image/png' });
+    const large = await a.beginWrite('many/large.png', { mimeType: 'image/png' });
+    const sibling = await a.beginWrite('many/sibling.png', { mimeType: 'image/png' });
+    if (good.provider !== 'local') throw new Error('Expected local handle');
+    const staging = good.partialPath.split(path.sep)[0];
+    const reads = vi.spyOn(fs, 'readdir');
+    const rename = vi.spyOn(fs, 'rename');
+    const spoofPart = await b.writePart(spoof, 1, Buffer.from('abc'), 3, { final: true });
+    await expect(b.completeWrite(spoof, [spoofPart])).rejects.toThrow();
+    const largePart = await b.writePart(large, 1, PNG_1X1, PNG_1X1.length, { final: true });
+    const smaller = new LocalStorageProvider({ ...config, maxFileSize: 4 });
+    await expect(smaller.completeWrite(large, [largePart])).rejects.toMatchObject({ code: 'FILE_TOO_LARGE' });
+    expect(rename).not.toHaveBeenCalled();
+    expect(await a.exists('many/spoof.png')).toBe(false);
+    expect(await a.exists('many/large.png')).toBe(false);
+    const restored = JSON.parse(JSON.stringify(good));
+    const receipt = await b.writePart(restored, 1, PNG_1X1, PNG_1X1.length, { final: true });
+    rename.mockRejectedValueOnce(new Error('Temporary rename failure'));
+    await expect(b.completeWrite(restored, [receipt])).rejects.toThrow('Temporary rename failure');
+    expect(await b.exists('many/good.png')).toBe(false);
+    await expect(b.writePart(restored, 1, PNG_1X1, PNG_1X1.length, { final: true })).resolves.toEqual(receipt);
+    await expect(b.completeWrite(restored, [receipt])).resolves.toMatchObject({ mime_type: 'image/png' });
+    expect(rename.mock.calls.filter(([, target]) => target === path.join(parent, 'good.png'))).toHaveLength(2);
+    expect(await a.download('many/good.png')).toEqual(PNG_1X1);
+    for (const invalid of [`${staging}/../assembled`, `${dir}/assembled`, `${staging}/invalid/assembled`]) {
+      await expect(b.abortWrite({ ...good, partialPath: invalid })).rejects.toMatchObject({ code: 'INVALID_WRITE_HANDLE' });
+    }
+    expect(await b.listFiles(staging)).toEqual([]);
+    await expect(b.delete(staging)).rejects.toThrow();
+    expect(await fs.readdir(path.join(dir, staging))).toHaveLength(1);
+    await b.abortWrite(JSON.parse(JSON.stringify(sibling)));
+    expect(await fs.readdir(path.join(dir, staging))).toEqual([]);
+    expect(reads.mock.calls.some(([target]) => target === parent)).toBe(false);
+    expect(await fs.readFile(path.join(parent, '1999'), 'utf8')).toBe('old');
+    expect((await b.listFiles('')).some((file) => file.startsWith(staging))).toBe(false);
+  });
+
+  it('T004: local completion validates SVG beyond the MIME prefix before publication', async () => {
+    const local = new LocalStorageProvider({
+      type: 'local', basePath: dir, maxFileSize: MiB, allowedMimeTypes: ['image/*'], retentionDays: 30,
+    });
+    // The first byte of é lands at the end of the sniff buffer.
+    const preamble = '<?xml version="1.0"?><!--';
+    const comment = preamble + 'x'.repeat(SNIFF_HEAD_BYTES - preamble.length - 1) + 'é-->';
+    const valid = Buffer.from(comment + '<svg/>');
+    const invalid = Buffer.from(comment + '<svg');
+    const detect = vi.mocked(fileTypeFromBuffer).mockClear();
+
+    await expect(local.upload(valid, 'valid.svg', { mime_type: 'image/svg+xml' }))
+      .resolves.toMatchObject({ mime_type: 'image/svg+xml' });
+    await expect(local.upload(invalid, 'invalid.svg', { mime_type: 'image/svg+xml' }))
+      .rejects.toMatchObject({ code: 'UPLOAD_CONTENT_TYPE_REJECTED' });
+    expect(detect.mock.calls).toEqual([
+      [valid.subarray(0, SNIFF_HEAD_BYTES)],
+      [invalid.subarray(0, SNIFF_HEAD_BYTES)],
+    ]);
+    expect(await local.download('valid.svg')).toEqual(valid);
+    expect(await local.listFiles('')).toEqual(['valid.svg']);
+    expect(await fs.readdir(path.join(dir, '.alga-upload-staging'))).toEqual([]);
+  });
+
+  it('T004: rejects spoofed entity SVGs with or without a crop, and keeps SVG preambles', async () => {
+    const context = { metadata: { context: 'user_avatar' } };
+    for (const body of [Buffer.from('<html>no</html>'), EXE_HEAD, Buffer.from('<script/>')]) {
+      await expect(upload(body, 'wrong.svg', 'image/svg+xml', context)).rejects.toSatisfy(isUploadContentTypeError);
+      await expect(upload(body, 'wrong.png', 'image/svg+xml', {
+        ...context, cropRect: { x: 0, y: 0, width: 1, height: 1 },
+      })).rejects.toSatisfy(isUploadContentTypeError);
+      await expect(upload(body, 'wrong.png', 'image/png', context)).rejects.toSatisfy(isUploadContentTypeError);
+    }
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
+    for (const preamble of ['', '<?xml version="1.0"?><!--icon--><!DOCTYPE svg>']) {
+      const content = Buffer.from(preamble + svg);
+      const stored = await upload(content, 'real.svg', 'image/svg+xml', context);
+      expect(stored.mime_type).toBe('image/svg+xml');
+      expect(await provider.download(stored.storage_path)).toEqual(content);
+    }
+  });
+
+  it('T004: text fallback checks content and retains the resolved MIME', async () => {
+    process.env.STORAGE_LOCAL_ALLOWED_MIME_TYPES += ',application/json';
+    clearCachedStorageConfig();
+    for (const [name, body, mime] of [
+      ['text.txt', 'plain text', 'text/plain'],
+      ['data.csv', 'a,b\n1,2\n', 'text/csv'],
+      ['data.json', '{"a":1}', 'application/json'],
+      ['icon.svg', '<svg/>', 'image/svg+xml'],
+    ]) {
+      await expect(upload(Buffer.from(body), name, mime)).resolves.toMatchObject({ mime_type: mime });
+      await expect(upload(Buffer.from(body), 'fake.png', 'image/png')).rejects.toSatisfy(isUploadContentTypeError);
+    }
+    await expect(upload(Buffer.from([0, 0xff, 0, 0xff]), 'binary.png', 'image/png')).rejects.toSatisfy(isUploadContentTypeError);
+  });
+
+  const utf16 = (text: string, order: 'le' | 'be') => {
+    const bytes = Buffer.from(`\uFEFF${text}`, 'utf16le');
+    return order === 'be' ? bytes.swap16() : bytes;
+  };
+  // The BOM is one code unit, so this puts the pair's high surrogate in the last two sniffed bytes.
+  const splitPair = `${'a'.repeat(SNIFF_HEAD_BYTES / 2 - 2)}\u{1F600}\nend\n`;
+  const windows1252 = Buffer.from('name,city\nRen\xe9,Z\xfcrich \x80\n', 'latin1');
+
+  it.each([
+    ['a Windows-1252 CSV', windows1252, 'text/csv'],
+    ['a Windows-1252 CSV with a charset parameter', windows1252, 'text/csv; charset=windows-1252'],
+    ['a long Windows-1252 file', Buffer.from('caf\xe9\n'.repeat(2000), 'latin1'), 'text/plain'],
+    ['a UTF-8 file with BOM', Buffer.from('\uFEFFname\nRen\u00e9\n'), 'text/plain'],
+    ['a UTF-16LE CSV', utf16('name,city\r\nRen\u00e9,Z\u00fcrich\r\n', 'le'), 'text/csv'],
+    ['a UTF-16LE text file', utf16('hello\n', 'le'), 'text/plain; charset=utf-16le'],
+    ['a UTF-16BE CSV', utf16('name,city\r\nRen\u00e9,Z\u00fcrich\r\n', 'be'), 'text/csv'],
+    ['a UTF-16LE file split inside a surrogate pair', utf16(splitPair, 'le'), 'text/plain'],
+    ['a UTF-16BE file split inside a surrogate pair', utf16(splitPair, 'be'), 'text/plain'],
+  ])('T004: stores %s as declared with identical bytes', async (_label, body, mime) => {
+    const stored = await upload(body, 'legacy.txt', mime);
+    expect(stored.mime_type).toBe(mime);
+    expect(await provider.download(stored.storage_path)).toEqual(body);
+  });
+
+  it.each([
+    ['an executable', EXE_HEAD],
+    ['undetected bytes with NUL', Buffer.from('abc\0def')],
+    ['undetected bytes with control characters', Buffer.from([0x61, 0x01, 0x02, 0xe9])],
+    ['BOM-less UTF-16', Buffer.from('a,b\n', 'utf16le')],
+    ['a UTF-16LE BOM before NUL text', utf16('a\0b', 'le')],
+    ['a UTF-16BE BOM before control characters', utf16('a\x01b', 'be')],
+    ['a UTF-16LE BOM before a lone surrogate', utf16('a\udc00b', 'le')],
+    ['a UTF-16LE BOM before an odd byte count', Buffer.concat([utf16('ab', 'le'), Buffer.from([0x63])])],
+  ])('T004: rejects %s declared as text', async (_label, body) => {
+    for (const mime of ['text/plain', 'text/csv']) {
+      await expect(upload(body, 'fake.txt', mime)).rejects.toSatisfy(isUploadContentTypeError);
+    }
+    await expectNothingStored();
+  });
+
+  it('T004: keeps the audio/mpeg exception to UTF-16LE text declarations', async () => {
+    process.env.STORAGE_LOCAL_ALLOWED_MIME_TYPES = '*/*';
+    clearCachedStorageConfig();
+    const mp3 = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x00]), Buffer.alloc(413)]);
+    const id3 = Buffer.concat([Buffer.from('ID3'), Buffer.from([3, 0, 0, 0, 0, 0, 0]), mp3]);
+    // Carries the UTF-16LE BOM bytes, but is not text.
+    const layer1 = Buffer.concat([Buffer.from([0xff, 0xfe, 0x90, 0x00]), Buffer.alloc(413)]);
+    for (const body of [mp3, id3, layer1]) {
+      for (const mime of ['text/plain', 'text/csv']) {
+        await expect(upload(body, 'fake.txt', mime)).rejects.toSatisfy(isUploadContentTypeError);
+      }
+    }
+    for (const mime of ['application/json', 'image/svg+xml']) {
+      await expect(upload(utf16('{}', 'le'), 'fake.bin', mime)).rejects.toSatisfy(isUploadContentTypeError);
+    }
+    await expectNothingStored();
+    // Any textual label takes the mark at its word; other labels are stored as detected, never as declared.
+    await expect(upload(utf16('{}', 'le'), 'other0.bin', 'text/html')).resolves.toMatchObject({ mime_type: 'text/html' });
+    await expect(upload(utf16('{}', 'le'), 'other1.bin', 'application/vnd.ms-excel'))
+      .resolves.toMatchObject({ mime_type: 'audio/mpeg' });
+  });
+
+  it('T004: applies the allowlist to the declared type of UTF-16LE text', async () => {
+    process.env.STORAGE_LOCAL_ALLOWED_MIME_TYPES = 'audio/mpeg';
+    clearCachedStorageConfig();
+    await expect(upload(utf16('hello', 'le'), 'a.txt', 'text/plain')).rejects.toSatisfy(isUploadContentTypeError);
+    await expectNothingStored();
+  });
+
+  it('T004: keeps JSON and SVG strictly UTF-8', async () => {
+    process.env.STORAGE_LOCAL_ALLOWED_MIME_TYPES += ',application/json';
+    clearCachedStorageConfig();
+    for (const [body, mime] of [
+      [Buffer.from('{"a":"\xe9"}', 'latin1'), 'application/json'],
+      [utf16('{"a":1}', 'le'), 'application/json'],
+      [utf16('{"a":1}', 'be'), 'application/json'],
+      [Buffer.from('<svg><title>\xe9</title></svg>', 'latin1'), 'image/svg+xml'],
+      [utf16('<svg/>', 'le'), 'image/svg+xml'],
+    ] as const) {
+      await expect(upload(body, 'legacy.bin', mime)).rejects.toSatisfy(isUploadContentTypeError);
+    }
+    await expectNothingStored();
+  });
+});
+
+it.each([
+  ['package.amp', 'application/vnd.alga.amp+zip'],
+  ['feed.json', 'application/json'],
+] as const)('T014: preserves a code-chosen artifact stream for %s', async (name, mime) => {
+  vi.stubEnv('STORAGE_LOCAL_ALLOWED_MIME_TYPES', 'image/*');
+  clearCachedStorageConfig();
+  const body = Buffer.from('{"fixture":true}');
+  const stored = await StorageService.uploadStream('tenant-1', Readable.from([body]), name, {
+    origin: 'system-artifact', mime_type: mime, size: body.length, uploaded_by_id: USER,
+  });
+  expect(stored).toMatchObject({ mime_type: mime, file_size: body.length });
+  expect(await provider.download(stored.storage_path)).toEqual(body);
+  vi.unstubAllEnvs();
+});
+
+it('T003: publishes from a fresh instance after deleting the last sibling', async () => {
+  await provider.upload(Buffer.from('old'), 'tenant/old.txt', { mime_type: 'text/plain' });
+  const handle = await provider.beginWrite('tenant/new.txt', { mimeType: 'text/plain' });
+  const content = Buffer.from('new');
+  const part = await provider.writePart(handle, 1, content, content.length, { final: true });
+  await provider.delete('tenant/old.txt');
+
+  const resumed = new LocalStorageProvider({ type: 'local', basePath: dir } as any);
+  await expect(resumed.completeWrite(JSON.parse(JSON.stringify(handle)), [part])).resolves.toMatchObject({
+    path: 'tenant/new.txt', size: content.length,
+  });
+  expect(await resumed.download('tenant/new.txt')).toEqual(content);
+  expect(await resumed.exists('tenant/old.txt')).toBe(false);
+});
+
+it.each(['retiring', 'removing'])('T003: failure %s staging after publication cannot fail or reopen the upload', async (phase) => {
+  const handle = await provider.beginWrite('tenant/new.txt', { mimeType: 'text/plain' });
+  const content = Buffer.from('new');
+  const part = await provider.writePart(handle, 1, content, content.length, { final: true });
+  const failure = Object.assign(new Error('Could not clean staging files'), { code: 'EACCES' });
+  const rename = fs.rename.bind(fs);
+  const renamed = vi.spyOn(fs, 'rename');
+  if (phase === 'retiring') {
+    renamed.mockImplementation(async (from, to) => {
+      if (path.basename(String(to)).startsWith('completed-')) throw failure;
+      await rename(from, to);
+    });
+  } else {
+    vi.spyOn(fs, 'rm').mockRejectedValueOnce(failure);
+  }
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+  await expect(provider.completeWrite(handle, [part])).resolves.toMatchObject({ path: 'tenant/new.txt' });
+  expect(warning).toHaveBeenCalledOnce();
+  const resumed = new LocalStorageProvider({ type: 'local', basePath: dir } as any);
+  const restored: typeof handle = JSON.parse(JSON.stringify(handle));
+  if (restored.provider !== 'local') throw new Error('Expected local handle');
+  const sessionDir = path.join(dir, path.dirname(restored.partialPath));
+  const sidecar = path.join(dir, `${restored.partialPath}.1`);
+  const error = { code: phase === 'retiring' ? 'WRITE_SESSION_PUBLISHED' : 'WRITE_SESSION_CLOSED' };
+  const stagingEntries = phase === 'retiring' ? (await fs.readdir(sessionDir)).sort() : undefined;
+  const stagedPart = phase === 'retiring' ? await fs.readFile(sidecar) : undefined;
+  const replacement = Buffer.from('changed');
+  for (const partNumber of [1, 2]) {
+    await expect.soft(resumed.writePart(restored, partNumber, replacement, replacement.length, { final: true }))
+      .rejects.toMatchObject(error);
+  }
+  await expect(resumed.completeWrite(restored, [part])).rejects.toMatchObject(error);
+  if (phase === 'retiring') {
+    expect.soft((await fs.readdir(sessionDir)).sort()).toEqual(stagingEntries);
+    expect.soft(await fs.readFile(sidecar)).toEqual(stagedPart);
+  }
+  expect(renamed.mock.calls.filter(([, target]) => target === path.join(dir, 'tenant/new.txt'))).toHaveLength(1);
+  expect(await resumed.download('tenant/new.txt')).toEqual(content);
+});
+
+describe('T004: SVG roots', () => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const root = `<svg xmlns="${NS}"/>`;
+  const doctype = (subset: string, body = '<svg xmlns="&ns;"/>') => Buffer.from(`<!DOCTYPE svg [${subset}]>${body}`);
+  const ns = `<!ENTITY ns "${NS}">`;
+  const isSvg = (input: Buffer | string) => hasSvgRoot(Buffer.from(input));
+
+  it('resolves internal entities used in the root tag, the first declaration winning', () => {
+    expect(hasSvgRoot(doctype(ns))).toBe(true);
+    expect(hasSvgRoot(doctype(`${ns}<!ENTITY ns "urn:other">`))).toBe(true);
+    expect(hasSvgRoot(doctype(`<!ENTITY ns "urn:other">${ns}`))).toBe(false);
+    expect(hasSvgRoot(doctype(`<!ENTITY ns SYSTEM "file:///etc/passwd">${ns}`))).toBe(false);
+    // Character references are expanded once; a bare percent sign is not a reference.
+    expect(hasSvgRoot(doctype(`<!ENTITY ns "http://www.w3.org/2000/&#115;vg"><!ENTITY st0 "width:50%;fill:red">`))).toBe(true);
+  });
+
+  it('is not misled by quotes, comments, identifiers or markup in the DOCTYPE', () => {
+    expect(hasSvgRoot(doctype(`<!-- > ]> <!ENTITY ns "urn:other"> -->${ns}`))).toBe(true);
+    expect(hasSvgRoot(doctype(`<!ENTITY note "> ]> <!ENTITY ns 'urn:other'>">${ns}`))).toBe(true);
+    expect(hasSvgRoot(doctype(`<?pi <!ENTITY ns "urn:other"> ?><!ATTLIST svg a CDATA "]>">${ns}`))).toBe(true);
+    expect(hasSvgRoot(doctype(`<!-- ${ns} -->`))).toBe(false);
+    expect(isSvg(`<!DOCTYPE svg SYSTEM "a[b.dtd" [${ns}]><svg xmlns="&ns;"/>`)).toBe(true);
+    // Body-only markup entities are fine, but markup is not legal in a root attribute.
+    expect(hasSvgRoot(doctype(`${ns}<!ENTITY shape "<rect/>">`))).toBe(true);
+    expect(hasSvgRoot(doctype(`${ns}<!ENTITY shape "<rect/>">`, '<svg xmlns="&ns;" a="&shape;"/>'))).toBe(false);
+  });
+
+  it.each([
+    ['a direct reference to another entity', `${ns}<!ENTITY a "&ns;">`],
+    ['an encoded ampersand', `${ns}<!ENTITY a "&#38;ns;">`],
+    ['a hex encoded ampersand', `${ns}<!ENTITY a "&#x26;ns;">`],
+    ['self recursion', `${ns}<!ENTITY a "&a;">`],
+    ['a parameter entity in a value', `${ns}<!ENTITY a "%p;">`],
+    ['an unterminated declaration', `${ns}<!ENTITY a "x"`],
+    ['stray text', `${ns} junk`],
+  ])('rejects %s even if the root does not use it', (_kind, subset) => {
+    expect(hasSvgRoot(doctype(subset, root))).toBe(false);
+  });
+
+  it('never resolves external, parameter or undeclared entities', () => {
+    expect(hasSvgRoot(doctype(`<!ENTITY ns SYSTEM "http://example.test/ns">`))).toBe(false);
+    expect(hasSvgRoot(doctype(`<!ENTITY ns PUBLIC "id" "http://example.test/ns">`))).toBe(false);
+    expect(hasSvgRoot(doctype(`<!ENTITY % ns "${NS}">`))).toBe(false);
+    expect(hasSvgRoot(doctype(`<!ENTITY % p SYSTEM "http://example.test/p"> %p; ${ns}`))).toBe(false);
+    for (const name of ['missing', 'constructor', 'toString', '__proto__']) {
+      expect(isSvg(`<svg xmlns="${NS}" a="&${name};"/>`)).toBe(false);
+    }
+    expect(isSvg(`<svg xmlns="${NS}" a="&amp;&lt;"/>`)).toBe(true);
+  });
+
+  it('enforces the entity count, name, value and expansion caps at their limits', () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => `<!ENTITY e${i} "v">`).join('');
+    expect(hasSvgRoot(doctype(ns + many(MAX_SVG_ENTITIES - 1)))).toBe(true);
+    expect(hasSvgRoot(doctype(ns + many(MAX_SVG_ENTITIES)))).toBe(false);
+
+    const named = (n: number) => doctype(`<!ENTITY ${'n'.repeat(n)} "${NS}">`, `<svg xmlns="&${'n'.repeat(n)};"/>`);
+    expect(hasSvgRoot(named(MAX_SVG_ENTITY_NAME_LENGTH))).toBe(true);
+    expect(hasSvgRoot(named(MAX_SVG_ENTITY_NAME_LENGTH + 1))).toBe(false);
+
+    const valued = (n: number) => doctype(`${ns}<!ENTITY a "${'x'.repeat(n)}">`);
+    expect(hasSvgRoot(valued(MAX_SVG_ENTITY_VALUE_LENGTH))).toBe(true);
+    expect(hasSvgRoot(valued(MAX_SVG_ENTITY_VALUE_LENGTH + 1))).toBe(false);
+
+    const value = 'x'.repeat(1024);
+    const full = MAX_SVG_ENTITY_EXPANSION_LENGTH / value.length;
+    const expanding = (extra: string) => doctype(
+      `<!ENTITY a "${value}"><!ENTITY one "1">`,
+      `<svg xmlns="${NS}" a="${'&a;'.repeat(full)}${extra}"/>`,
+    );
+    expect(hasSvgRoot(expanding(''))).toBe(true);
+    expect(hasSvgRoot(expanding('&one;'))).toBe(false);
+  });
+
+  it('rejects an entity bomb within a bounded time', () => {
+    const bombs = [
+      doctype(`<!ENTITY a "${'x'.repeat(MAX_SVG_ENTITY_VALUE_LENGTH)}">`, `<svg xmlns="${NS}" a="${'&a;'.repeat(1_000_000)}"/>`),
+      doctype(Array.from({ length: 100_000 }, (_, i) => `<!ENTITY e${i} "&#38;e${i + 1};">`).join(''), root),
+    ];
+    const started = performance.now();
+    for (const bomb of bombs) expect(hasSvgRoot(bomb)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  // A two-byte character straddles the first block boundary.
+  const splitSvg = () => {
+    const before = `<!DOCTYPE svg [${ns}<!--`;
+    return Buffer.from(`${before}${'x'.repeat(SNIFF_HEAD_BYTES - before.length - 1)}é-->]><svg xmlns="&ns;"/>`);
+  };
+
+  it.each([1, 7, 4099, 1 * MiB])('gives the same verdict in %i-byte chunks', async (size) => {
+    for (const input of [splitSvg(), doctype(ns)]) {
+      const check = svgRootCheck();
+      for (let at = 0; at < input.length; at += size) check.push(input.subarray(at, at + size));
+      expect(check.end()).toBe(true);
+
+      const detect = vi.mocked(fileTypeFromBuffer).mockClear();
+      const sniff = sniffHead((_detected, info) => {
+        expect(info.svgRoot).toBe(true);
+        return 'image/svg+xml';
+      }, 'image/svg+xml; charset=utf-8');
+      const chunks = Array.from({ length: Math.ceil(input.length / size) }, (_, i) => input.subarray(i * size, (i + 1) * size));
+      const out: Buffer[] = [];
+      await runPipeline(Readable.from(chunks), sniff, new Writable({
+        write(chunk, _enc, cb) { out.push(chunk); cb(); },
+      }));
+      expect(Buffer.concat(out).equals(input)).toBe(true);
+      expect(detect.mock.calls[0][0]).toEqual(input.subarray(0, SNIFF_HEAD_BYTES));
+    }
+  });
+
+  const longRoot = (length: number) => `<svg xmlns="${NS}" a="${'x'.repeat(length)}"`;
+  const uploadSvg = (input: Buffer | Readable) => upload(input, 'a.svg', 'image/svg+xml');
+
+  it('finds a root ending exactly at the scan limit, and gives up one byte later', async () => {
+    const overhead = longRoot(0).length + 2;
+    const atLimit = Buffer.from(`${longRoot(MAX_BUFFERED_IMAGE_BYTES - overhead)}/>`);
+    expect(atLimit.length).toBe(MAX_BUFFERED_IMAGE_BYTES);
+    await uploadSvg(atLimit);
+    expect(FileStoreModel.create).toHaveBeenCalledWith({}, expect.objectContaining({ mime_type: 'image/svg+xml', file_size: atLimit.length }));
+    vi.mocked(FileStoreModel.create).mockClear();
+
+    const begin = vi.spyOn(provider, 'beginWrite');
+    const over = Buffer.from(`${longRoot(MAX_BUFFERED_IMAGE_BYTES - overhead + 1)}/>`);
+    await expect(uploadSvg(over)).rejects.toSatisfy(isUploadContentTypeError);
+    expect(begin).not.toHaveBeenCalled();
+    expect(FileStoreModel.create).not.toHaveBeenCalled();
+  });
+
+  it('stops reading an undecided root at the scan limit', async () => {
+    const begin = vi.spyOn(provider, 'beginWrite');
+    let emitted = 0;
+    const endless = new Readable({
+      read() {
+        const chunk = Buffer.from(emitted === 0 ? longRoot(0).slice(0, -1) : 'x'.repeat(64 * 1024));
+        emitted += chunk.length;
+        this.push(chunk);
+      },
+    });
+    await expect(uploadSvg(endless)).rejects.toSatisfy(isUploadContentTypeError);
+    expect(emitted).toBeLessThan(MAX_BUFFERED_IMAGE_BYTES + 2 * MiB);
+    expect(begin).not.toHaveBeenCalled();
+    await expectNothingStored();
+  });
+
+  it('accepts a file over the scan limit whose root appears early, in one chunk or several', async () => {
+    const input = Buffer.from(`${longRoot(8000)}>${' '.repeat(MAX_BUFFERED_IMAGE_BYTES)}</svg>`);
+    for (const source of [input, Readable.from([input.subarray(0, 100), input.subarray(100)])]) {
+      const file = await uploadSvg(source);
+      expect(file.file_size).toBe(input.length);
+      expect(file.content_sha256).toBe(createHash('sha256').update(input).digest('hex'));
+    }
+  });
+
+  it('opens no provider session for an incomplete or rejected ordinary SVG', async () => {
+    const begin = vi.spyOn(provider, 'beginWrite');
+    for (const bad of [longRoot(8000), `<!--${'x'.repeat(8000)}--><html/>`, `${longRoot(8000)} b="&missing;"/>`]) {
+      await expect(uploadSvg(Buffer.from(bad))).rejects.toSatisfy(isUploadContentTypeError);
+    }
+    expect(begin).not.toHaveBeenCalled();
+    await expectNothingStored();
+  });
+
+  it('leaves the sniff stage unchanged for uploads not declared as SVG', async () => {
+    const input = Buffer.from(`<!--${'x'.repeat(2 * MiB)}-->`);
+    const decide = vi.fn(() => 'text/plain');
+    const sniff = sniffHead(decide, 'text/plain');
+    const chunks: Buffer[] = [];
+    sniff.on('data', (chunk: Buffer) => chunks.push(chunk));
+    await new Promise<void>((resolve, reject) => { sniff.on('end', resolve).on('error', reject).end(input); });
+    expect(chunks.map((chunk) => chunk.length)).toEqual([SNIFF_HEAD_BYTES, input.length - SNIFF_HEAD_BYTES]);
+    expect(chunks[1].buffer).toBe(input.buffer);
+  });
+});
+
+describe('T004: a permitted content type is stored whatever the label calls it', () => {
+  // 50 ms of silent AAC written by ffmpeg with `-f ipod`.
+  const M4A = readFileSync(new URL('./fixtures/silence.m4a', import.meta.url));
+  const RTF = Buffer.from('{\\rtf1\\ansi\\deff0 {\\fonttbl {\\f0 Arial;}}\\f0 Hello.\\par}\n');
+  const PDF = Buffer.from('%PDF-1.7\n%\xe2\xe3\xcf\xd3\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n', 'latin1');
+  const header = (start: string | number[], length = 64) =>
+    Buffer.concat([Buffer.from(start as never), Buffer.alloc(length)]);
+  const wav = () => {
+    const bytes = header('RIFF', 840);
+    bytes.writeUInt32LE(bytes.length - 8, 4);
+    bytes.write('WAVEfmt ', 8);
+    bytes.writeUInt32LE(16, 16);
+    bytes.writeUInt16LE(1, 20); // PCM
+    bytes.writeUInt16LE(1, 22); // mono
+    bytes.writeUInt32LE(8000, 24);
+    bytes.writeUInt32LE(16000, 28);
+    bytes.writeUInt16LE(2, 32);
+    bytes.writeUInt16LE(16, 34);
+    bytes.write('data', 36);
+    bytes.writeUInt32LE(bytes.length - 44, 40);
+    return bytes;
+  };
+  // EMF_HEADER and a placeable-less WMF header: file-type has no signature for either.
+  const EMF = header([1, 0, 0, 0, 108, 0, 0, 0], 100);
+  EMF.write(' EMF', 40);
+  const WMF = header([1, 0, 9, 0, 0, 3, 12, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0], 6);
+
+  const allowOnly = (allowedMimeTypes: string[]) => {
+    process.env.STORAGE_LOCAL_ALLOWED_MIME_TYPES = allowedMimeTypes.join(',');
+    clearCachedStorageConfig();
+    // As the factory does, so that staged completion applies the same allowlist.
+    provider = new LocalStorageProvider({ type: 'local', basePath: dir, maxFileSize: 20 * MiB, allowedMimeTypes, retentionDays: 30 });
+    vi.mocked(StorageProviderFactory.createProvider).mockResolvedValue(provider as any);
+  };
+
+  it.each([
+    ['RTF', 'text/rtf', 'application/rtf', RTF],
+    ['M4A', 'audio/mp4', 'audio/x-m4a', M4A],
+    ['WAV', 'audio/x-wav', 'audio/wav', wav()],
+    ['AVI', 'video/x-msvideo', 'video/vnd.avi', header('RIFF\0\0\0\0AVI LIST')],
+    ['gzip', 'application/x-gzip', 'application/gzip', gzipSync('hello')],
+    ['RAR', 'application/vnd.rar', 'application/x-rar-compressed', header('Rar!\x1a\x07\x01\0')],
+    ['TrueType', 'application/x-font-ttf', 'font/ttf', header([0, 1, 0, 0, 0])],
+    ['PDF-based .ai', 'application/postscript', 'application/pdf', PDF],
+    ['CSV starting with a BMP signature', 'text/csv', 'image/bmp', Buffer.from('BMI,weight\n22,70\n')],
+    ['PDF named as an image', 'image/png', 'application/pdf', PDF],
+    ['PNG named as SVG', 'image/svg+xml', 'image/png', PNG_1X1],
+    ['EMF', 'image/x-emf', 'image/x-emf', EMF],
+    ['WMF', 'image/x-wmf', 'image/x-wmf', WMF],
+  ])('stores %s declared as %s', async (_kind, declared, stored, body) => {
+    for (const [i, allowlist] of [['*/*'], [declared, stored]].entries()) {
+      allowOnly(allowlist);
+      const file = await upload(body, `alias${i}.bin`, declared);
+      expect(file.mime_type).toBe(stored);
+      expect(await provider.download(file.storage_path)).toEqual(body);
+    }
+  });
+
+  const refuse = async (body: Buffer, mime: string) => {
+    await expect(upload(body, 'spoof.bin', mime)).rejects.toSatisfy(isUploadContentTypeError);
+    await expectNothingStored();
+  };
+
+  it.each([
+    ['RTF', RTF, 'text/rtf'],
+    ['M4A', M4A, 'audio/mp4'],
+    ['a PDF', PDF, 'image/png'],
+  ])('refuses %s when the detected type is not allowlisted', async (_kind, body, declared) => {
+    allowOnly([declared, 'image/*']);
+    await refuse(body, declared);
+  });
+
+  const html = '<!doctype html><script>alert(1)</script>';
+
+  it.each([
+    'image/png', 'image/x-emf', 'image/x-wmf', 'image/svg+xml',
+  ])('refuses HTML declared as %s', async (mime) => {
+    allowOnly(['*/*']);
+    await refuse(Buffer.from(html), mime);
+    // file-type reads the UTF-16LE mark as audio/mpeg.
+    await refuse(Buffer.from(`\uFEFF${html}`, 'utf16le'), mime);
+    await refuse(Buffer.from(`\uFEFF${html}`, 'utf16le').swap16(), mime);
+    // Neither of these decodes cleanly.
+    await refuse(Buffer.from(`\uFEFF${html}\0`, 'utf16le'), mime);
+    await refuse(Buffer.concat([Buffer.from(`\uFEFF${html}`, 'utf16le'), Buffer.from(' ')]), mime);
+  });
+
+  it.each([
+    ['an embedded NUL', Buffer.from('<!doctype html>\0<script>alert(1)</script>')],
+    ['a control byte', Buffer.from('<script>\x01alert(1)</script>')],
+    ['a UTF-8 mark, whitespace and NULs first', Buffer.from('\uFEFF \r\n\0\0<html>\0')],
+    ['UTF-16LE without a mark', Buffer.from(html, 'utf16le')],
+    ['an XML declaration and a NUL', Buffer.from('<?xml version="1.0"?>\0<svg/>')],
+    ['a closing tag and a NUL', Buffer.from('</p>\0')],
+  ])('refuses markup with %s under an unknown image label', async (_kind, body) => {
+    allowOnly(['*/*']);
+    await refuse(body, 'image/x-emf');
+  });
+
+  it('stores real MP3 bytes declared as an image as audio/mpeg', async () => {
+    const mp3 = readFileSync(new URL('./fixtures/silence.mp3', import.meta.url));
+    for (const [i, mime] of ['image/png', 'image/x-emf'].entries()) {
+      allowOnly(['*/*']);
+      const file = await upload(mp3, `sound${i}.bin`, mime);
+      expect(file.mime_type).toBe('audio/mpeg');
+      expect(await provider.download(file.storage_path)).toEqual(mp3);
+    }
+  });
+
+  const executables: [string, Buffer, string][] = [
+    ['a Windows executable', EXE_HEAD, 'application/x-msdownload'],
+    ['an ELF executable', header([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1]), 'application/x-elf'],
+    ['a Mach-O executable', header([0xcf, 0xfa, 0xed, 0xfe]), 'application/x-mach-binary'],
+    ['a Java class', header([0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 0x34]), 'application/java-vm'],
+    ['WebAssembly', header([0, 0x61, 0x73, 0x6d, 1]), 'application/wasm'],
+    ['Flash', header('FWS\x0a'), 'application/x-shockwave-flash'],
+    ['a Windows shortcut', header([0x4c, 0, 0, 0, 1, 0x14, 2, 0, 0, 0, 0, 0, 0xc0, 0, 0, 0, 0, 0, 0, 0x46]), 'application/x.ms.shortcut'],
+  ];
+
+  it.each(executables)('refuses %s under a label claiming another format', async (_kind, body, detected) => {
+    allowOnly(['*/*']);
+    for (const mime of ['image/png', 'application/pdf', 'text/plain', 'text/csv', 'application/json']) {
+      await refuse(body, mime);
+    }
+    // These labels claim no other format.
+    for (const [i, mime] of [detected, 'application/octet-stream', 'application/vnd.microsoft.portable-executable'].entries()) {
+      await expect(upload(body, `program${i}.bin`, mime)).resolves.toMatchObject({ mime_type: detected });
+    }
+  });
+
+  it.each([
+    ['PNG', PNG_1X1], ['binary PDF', Buffer.concat([PDF, Buffer.alloc(8)])], ['gzip', gzipSync('hello')], ['M4A', M4A],
+  ])('refuses %s bytes under a text label', async (_kind, body) => {
+    allowOnly(['*/*']);
+    for (const mime of ['text/plain', 'text/csv', 'application/json']) await refuse(body, mime);
+  });
 });

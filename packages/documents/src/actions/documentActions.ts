@@ -2725,7 +2725,7 @@ export const uploadDocument = withAuth(async (
       unclaimedStorageFileId = uploadResult.file_id;
 
       // Get document type based on mime type
-      const typeResult = await getDocumentTypeId(fileData.type);
+      const typeResult = await getDocumentTypeId(uploadResult.mime_type);
       if (isActionPermissionErrorResult(typeResult)) return typeResult;
       const { typeId, isShared } = typeResult;
 
@@ -2735,8 +2735,8 @@ export const uploadDocument = withAuth(async (
         knex,
         file: { file_id: uploadResult.file_id, storage_path: uploadResult.storage_path },
         name: fileData.name,
-        mimeType: fileData.type,
-        size: fileData.size,
+        mimeType: uploadResult.mime_type,
+        size: uploadResult.file_size,
         documentType: { typeId, isShared },
         options,
         source: 'uploadDocument',

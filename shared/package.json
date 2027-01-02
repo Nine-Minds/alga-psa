@@ -6,6 +6,8 @@
   "main": "index.js",
   "types": "index.d.ts",
   "exports": {
+    "./lib/linearRegex": "./dist/lib/linearRegex.js",
+    "./lib/net/runnerResponse": "./dist/lib/net/runnerResponse.js",
     "./billingClients/resolveFixedLineRate": "./dist/billingClients/resolveFixedLineRate.js",
     "./billingClients/fixedMemberRate": "./dist/billingClients/fixedMemberRate.js",
     "./billingClients/recurringUnitPricing": "./dist/billingClients/recurringUnitPricing.js",

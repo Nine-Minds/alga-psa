@@ -1,5 +1,6 @@
 'use client';
 
+import { compileLinearRegex } from '@alga-psa/shared/lib/linearRegex';
 import React from 'react';
 import { PencilLine } from 'lucide-react';
 import { EntraSection } from './EntraSection';
@@ -282,7 +283,7 @@ export function FieldSyncRules({
               id="entra-user-filter-add-pattern-button"
               type="button"
               variant="outline"
-              onClick={() => { try { new RegExp(patternDraft, 'i'); setUserFilter(current => ({ ...current, exclusionPatterns: [...new Set([...current.exclusionPatterns, patternDraft])] })); setPatternDraft(''); setError(null); } catch { setFeedbackAt('filter'); setMessage(null); setError(t('integrations.entra.userImportFilter.invalidPattern', { defaultValue: 'Invalid regular expression.' })); } }}
+              onClick={() => { try { compileLinearRegex(patternDraft, { ignoreCase: true }); setUserFilter(current => ({ ...current, exclusionPatterns: [...new Set([...current.exclusionPatterns, patternDraft])] })); setPatternDraft(''); setError(null); } catch { setFeedbackAt('filter'); setMessage(null); setError(t('integrations.entra.userImportFilter.invalidPattern', { defaultValue: 'Invalid regular expression.' })); } }}
               label={t('integrations.entra.userImportFilter.addPattern', { defaultValue: 'Add pattern' })}
             />
           </SettingsRow>

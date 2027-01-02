@@ -7,14 +7,14 @@ const state = vi.hoisted(() => ({
   recordDelivery: vi.fn(),
   updateStats: vi.fn(),
   autoDisable: vi.fn(),
-  tryConsume: vi.fn(async () => ({ allowed: true })),
+  tryConsumeAtomic: vi.fn(async () => ({ allowed: true })),
 }));
 
 vi.mock('@/lib/webhooks/deliveryReceipt', () => ({
   withWebhookDeliveryReceipt: async (_db: unknown, _job: unknown, deliver: () => Promise<unknown>) => deliver(),
 }));
 vi.mock('@/lib/db/db', () => ({ getConnection: async () => ({}) }));
-vi.mock('@alga-psa/core/rateLimit', () => ({ TokenBucketRateLimiter: { getInstance: () => ({ tryConsume: state.tryConsume }) } }));
+vi.mock('@alga-psa/core/rateLimit', () => ({ TokenBucketRateLimiter: { getInstance: () => ({ tryConsumeAtomic: state.tryConsumeAtomic }) } }));
 vi.mock('@/lib/webhooks/autoDisable', () => ({ maybeAutoDisable: state.autoDisable }));
 vi.mock('@/lib/webhooks/transport', () => ({ sendWithValidatedRedirects: state.send }));
 vi.mock('@/lib/webhooks/webhookModel', () => ({
@@ -56,7 +56,7 @@ describe('owner access without the Enterprise implementation', () => {
     await expect(processWebhookDeliveryJob(job)).resolves.toEqual({ outcome: 'skipped', reason: 'edition_unavailable' });
     expect(state.recordDelivery).toHaveBeenCalledTimes(1);
     expect(state.recordDelivery.mock.calls[0]![0]).toMatchObject({ status: 'skipped_access', errorMessage: 'edition_unavailable' });
-    for (const untouched of [state.send, state.tryConsume, state.updateStats, state.autoDisable]) {
+    for (const untouched of [state.send, state.tryConsumeAtomic, state.updateStats, state.autoDisable]) {
       expect(untouched).not.toHaveBeenCalled();
     }
   });

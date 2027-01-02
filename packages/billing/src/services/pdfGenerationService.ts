@@ -442,6 +442,7 @@ export class PDFGenerationService {
       const provider = await StorageProviderFactory.createProvider();
       const uploadResult = await provider.upload(Buffer.from(rendered.buffer), storagePath, {
         mime_type: 'application/pdf',
+        origin: 'system-artifact',
       });
 
       const fileRecord = await FileStoreModel.create(knex, {

@@ -75,6 +75,30 @@ describe('rule conditions schema', () => {
     })).toThrow('Invalid stored RMM alert conditions');
   });
 
+  it.each([
+    ['the original format', { severities: ['critical'], messagePattern: '^(?=.*backup).*failed$' }],
+    ['the current format', {
+      join: 'and',
+      clauses: [{ path: 'severity', operator: 'in', value: ['critical'] }],
+      legacyMessagePattern: '^(?=.*backup).*failed$',
+    }],
+  ])('opens a saved rule with an unsupported pattern in %s, and saves it once the pattern is removed', async (_format, stored) => {
+    const { normalizeRmmAlertConditions } = await import('@alga-psa/shared/rmm/alerts');
+    const opened = normalizeRmmAlertConditions(stored);
+    expect(opened.legacyMessagePattern).toBe('^(?=.*backup).*failed$');
+
+    const rejected = rmmAlertRuleConditionsSchema.safeParse(opened);
+    expect(rejected.error?.issues[0]).toEqual(expect.objectContaining({
+      params: { messageKey: 'msp/integrations:errors.rmm.validation.messagePatternUnsupported' },
+    }));
+
+    const { legacyMessagePattern: _removed, ...repaired } = opened;
+    expect(rmmAlertRuleConditionsSchema.parse(repaired)).toEqual({
+      join: 'and',
+      clauses: [{ path: 'severity', operator: 'in', value: ['critical'] }],
+    });
+  });
+
   it('rejects an invalid regex in messagePattern', () => {
     const parsed = rmmAlertRuleConditionsSchema.safeParse({ messagePattern: '([invalid' });
     expect(parsed.success).toBe(false);

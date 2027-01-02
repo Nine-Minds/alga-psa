@@ -1,3 +1,4 @@
+import { replaceLiteralTemplateVariables } from '../lib/replaceTemplateVariables';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
@@ -44,18 +45,7 @@ export abstract class BaseTemplateProcessor implements ITemplateProcessor {
     content: string, 
     data: Record<string, any>
   ): string {
-    let result = content;
-    
-    // Flatten nested objects for template replacement
-    const flattenedData = this.flattenObject(data);
-    
-    // Replace template variables
-    Object.entries(flattenedData).forEach(([key, value]) => {
-      const placeholder = new RegExp(`{{${key}}}`, 'g');
-      result = result.replace(placeholder, String(value ?? ''));
-    });
-    
-    return result;
+    return replaceLiteralTemplateVariables(content, this.flattenObject(data));
   }
 
   /**

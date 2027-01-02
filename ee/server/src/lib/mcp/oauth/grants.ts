@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { Knex } from 'knex';
+import { lockClientCache } from './clients';
 import logger from '@alga-psa/core/logger';
 import { tenantDb } from '@alga-psa/db';
 import { getConnection } from '@/lib/db/db';
@@ -57,34 +58,42 @@ export async function upsertGrant(params: {
   resource?: string | null;
 }): Promise<string> {
   const knex = await getConnection(null);
-  const existing = await knex('mcp_oauth_grants')
-    .where({ tenant: params.tenant, user_id: params.userId, client_id: params.clientId })
-    .first();
-  if (existing) {
-    // The grant id is reused, so a subscription left over from before the revocation would come back to life.
-    if (existing.revoked_at) {
-      await deleteMcpWebhooksForOwnerOrThrow(params.tenant, { ownerKind: 'mcp_user', connectionId: existing.grant_id });
-    }
-    await knex('mcp_oauth_grants')
-      .where({ tenant: params.tenant, grant_id: existing.grant_id })
-      .update({
-        revoked_at: null,
-        scope: params.scope ?? existing.scope,
-        resource: params.resource ?? existing.resource,
-        consented_at: knex.fn.now(),
-      });
-    return existing.grant_id;
+  const identity = { tenant: params.tenant, user_id: params.userId, client_id: params.clientId };
+  let cleanedRevocation: number | undefined;
+
+  for (;;) {
+    const decision = await knex.transaction(async (trx) => {
+      await lockClientCache(trx);
+      const client = await trx('mcp_oauth_clients').where({ client_id: params.clientId }).first('client_id');
+      if (!client) throw new OAuthGrantError('invalid_client', 'Client metadata expired. Restart authorization.');
+
+      const existing = await trx('mcp_oauth_grants').where(identity).forUpdate().first();
+      if (existing) {
+        // Re-consent reuses the ID. Remove old subscriptions before reactivation,
+        // outside the transaction so cleanup can acquire its own connection.
+        if (existing.revoked_at) {
+          const revokedAt = new Date(existing.revoked_at).getTime();
+          if (revokedAt !== cleanedRevocation) {
+            return { kind: 'cleanup', grantId: existing.grant_id as string, revokedAt } as const;
+          }
+        }
+        await trx('mcp_oauth_grants').where(identity).update({
+          revoked_at: null,
+          scope: params.scope ?? existing.scope,
+          resource: params.resource ?? existing.resource,
+          consented_at: trx.fn.now(),
+        });
+        return { kind: 'active', grantId: existing.grant_id as string } as const;
+      }
+      const [row] = await trx('mcp_oauth_grants')
+        .insert({ ...identity, scope: params.scope ?? null, resource: params.resource ?? null })
+        .returning<{ grant_id: string }[]>('grant_id');
+      return { kind: 'active', grantId: row.grant_id } as const;
+    }, { isolationLevel: 'read committed' });
+    if (decision.kind === 'active') return decision.grantId;
+    await deleteMcpWebhooksForOwnerOrThrow(params.tenant, { ownerKind: 'mcp_user', connectionId: decision.grantId });
+    cleanedRevocation = decision.revokedAt;
   }
-  const [row] = await knex('mcp_oauth_grants')
-    .insert({
-      tenant: params.tenant,
-      user_id: params.userId,
-      client_id: params.clientId,
-      scope: params.scope ?? null,
-      resource: params.resource ?? null,
-    })
-    .returning('grant_id');
-  return typeof row === 'string' ? row : row.grant_id;
 }
 
 /** Whether a grant exists and is not revoked (resource-server revocation check). */

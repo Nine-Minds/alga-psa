@@ -120,11 +120,7 @@ function userFixture(overrides: Record<string, unknown> = {}) {
 }
 
 function runnerResponse(body: string, status = 200) {
-  return {
-    status,
-    text: async () => body,
-    headers: new Headers({ 'content-type': 'application/json' }),
-  } as any;
+  return new Response(body, { status, headers: { 'content-type': 'application/json' } });
 }
 
 describe('direct /api/ext gateway boundary', () => {

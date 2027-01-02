@@ -9,9 +9,11 @@ import {
   type StorageProviderInterface,
   type UploadResult,
   type WriteSessionHandle,
+  type WriteSessionOptions,
 } from '../providers/StorageProvider';
 import { UploadSizeLimitError } from './errors';
-import { hasUtf16LeBom, resolveUploadMime } from './mime';
+import { MAX_BUFFERED_IMAGE_BYTES } from './bufferedCap';
+import { isSvgMime, resolveUploadMime, svgRootCheck, SVG_CHECK_BLOCK_BYTES } from './mime';
 
 /** Bytes of the stream head handed to file-type. */
 export const SNIFF_HEAD_BYTES = 4100;
@@ -39,26 +41,44 @@ export function byteCounter(limit: number): ByteCounter {
 /**
  * Holds back the first ~4 KB, runs file-type on it and lets `decide` accept (return) or
  * reject (throw) before any byte moves downstream; then passes everything through.
+ *
+ * When `declaredMime` is SVG and those bytes do not settle the root element, holding continues
+ * until the root is decided, up to MAX_BUFFERED_IMAGE_BYTES. file-type still sees only the head.
  */
 export interface SniffHead extends Transform {
   readonly detectedMime: string | undefined;
   readonly resolvedMime: string | undefined;
 }
 export function sniffHead(
-  decide: (detectedMime: string | undefined, info: { empty: boolean; utf16LeBom: boolean }) => string
+  decide: (detectedMime: string | undefined, info: { empty: boolean; head: Buffer; prefix: boolean; svgRoot?: boolean }) => string,
+  declaredMime?: string,
 ): SniffHead {
-  let head: Buffer[] = [];
-  let headBytes = 0;
+  const svg = declaredMime !== undefined && isSvgMime(declaredMime) ? svgRootCheck() : undefined;
+  let held = Buffer.allocUnsafe(SNIFF_HEAD_BYTES);
+  let heldBytes = 0;
+  let svgRoot: boolean | undefined;
   let decided = false;
   let detectedMime: string | undefined;
   let resolvedMime: string | undefined;
 
-  const decideNow = async () => {
+  /** Copied into one buffer, so many small chunks cost no more than their bytes. */
+  const hold = (bytes: Buffer) => {
+    if (heldBytes + bytes.length > held.length) {
+      const grown = Buffer.allocUnsafe(Math.min(MAX_BUFFERED_IMAGE_BYTES, Math.max(held.length * 2, heldBytes + bytes.length)));
+      held.copy(grown, 0, 0, heldBytes);
+      held = grown;
+    }
+    bytes.copy(held, heldBytes);
+    heldBytes += bytes.length;
+  };
+
+  const decideNow = async (prefix: boolean) => {
     decided = true;
-    const buf = Buffer.concat(head, headBytes);
-    head = [];
-    detectedMime = (await fileTypeFromBuffer(new Uint8Array(buf)))?.mime;
-    resolvedMime = decide(detectedMime, { empty: buf.length === 0, utf16LeBom: hasUtf16LeBom(buf) });
+    const buf = held.subarray(0, heldBytes);
+    held = Buffer.alloc(0);
+    const head = buf.subarray(0, SNIFF_HEAD_BYTES);
+    detectedMime = (await fileTypeFromBuffer(head))?.mime;
+    resolvedMime = decide(detectedMime, { empty: buf.length === 0, head, prefix, svgRoot });
     return buf;
   };
 
@@ -66,14 +86,29 @@ export function sniffHead(
     transform(chunk, _enc, cb) {
       if (decided) return cb(null, chunk);
       const buf = asBuffer(chunk);
-      head.push(buf);
-      headBytes += buf.length;
-      if (headBytes < SNIFF_HEAD_BYTES) return cb();
-      decideNow().then((all) => cb(null, all), cb);
+      let offset = 0;
+      let ready = false;
+      // Block by block, so that a huge chunk is copied only as far as the decision needs.
+      while (!ready && offset < buf.length) {
+        const boundary = svg
+          ? Math.min(MAX_BUFFERED_IMAGE_BYTES, (Math.floor(heldBytes / SVG_CHECK_BLOCK_BYTES) + 1) * SVG_CHECK_BLOCK_BYTES)
+          : SNIFF_HEAD_BYTES;
+        const part = buf.subarray(offset, offset + boundary - heldBytes);
+        hold(part);
+        offset += part.length;
+        svgRoot = svg?.push(part);
+        ready = svg ? svgRoot !== undefined : heldBytes === SNIFF_HEAD_BYTES;
+      }
+      if (!ready) return cb();
+      decideNow(true).then((prefix) => {
+        stage.push(prefix);
+        cb(null, offset < buf.length ? buf.subarray(offset) : undefined);
+      }, cb);
     },
     flush(cb) {
       if (decided) return cb();
-      decideNow().then((all) => cb(null, all.length ? all : undefined), cb);
+      svgRoot = svg?.end();
+      decideNow(false).then((all) => cb(null, all.length ? all : undefined), cb);
     },
   }) as SniffHead;
   Object.defineProperty(stage, 'detectedMime', { get: () => detectedMime });
@@ -145,7 +180,7 @@ export function openWriteSessionSink(
   provider: StorageProviderInterface,
   path: string,
   /** Evaluated when the session opens, i.e. on the first byte, after upstream stages have decided the MIME. */
-  options: () => { mimeType?: string; metadata?: Record<string, string> } = () => ({}),
+  options: () => WriteSessionOptions = () => ({}),
   partSize: number = DEFAULT_PART_SIZE
 ): WriteSessionSink {
   let handle: WriteSessionHandle | undefined;
@@ -154,7 +189,7 @@ export function openWriteSessionSink(
     return handle;
   };
   const receipts: PartReceipt[] = [];
-  let pending: Buffer[] = [];
+  let pending: Buffer | undefined;
   let pendingBytes = 0;
   let state: 'open' | 'committed' | 'aborted' = 'open';
 
@@ -166,7 +201,7 @@ export function openWriteSessionSink(
   // Operations in flight; abort waits for them so it cannot race a part or the session opening.
   let inflight: Promise<unknown> = Promise.resolve();
   const track = <T>(op: () => Promise<T>): Promise<T> => {
-    const p = op();
+    const p = inflight.then(op);
     inflight = p.catch(() => undefined);
     return p;
   };
@@ -174,6 +209,7 @@ export function openWriteSessionSink(
   const discard = async () => {
     if (state !== 'open') return;
     state = 'aborted';
+    pending = undefined;
     if (handle) await provider.abortWrite(handle).catch(() => undefined);
   };
   const abort = async () => {
@@ -184,23 +220,24 @@ export function openWriteSessionSink(
   return {
     write: (chunk) => track(async () => {
       if (state !== 'open') throw new Error('Write session is closed');
-      pending.push(chunk);
-      pendingBytes += chunk.length;
-      // A part is only sent once more bytes are known to follow, so the last part
-      // can always be sent as the final one.
-      while (pendingBytes > partSize) {
-        const joined = Buffer.concat(pending, pendingBytes);
-        const rest = Buffer.from(joined.subarray(partSize));
-        pending = [rest];
-        pendingBytes = rest.length;
-        await sendPart(joined.subarray(0, partSize), false);
+      let offset = 0;
+      while (offset < chunk.length) {
+        if (pendingBytes === partSize) {
+          await sendPart(pending!, false);
+          pendingBytes = 0;
+        }
+        pending ??= Buffer.allocUnsafe(partSize);
+        const length = Math.min(partSize - pendingBytes, chunk.length - offset);
+        chunk.copy(pending, pendingBytes, offset, offset + length);
+        pendingBytes += length;
+        offset += length;
       }
     }),
     commit: () => track(async () => {
       if (state !== 'open') throw new Error('Write session is closed');
       try {
-        await sendPart(Buffer.concat(pending, pendingBytes), true);
-        pending = [];
+        await sendPart(pending?.subarray(0, pendingBytes) ?? Buffer.alloc(0), true);
+        pending = undefined;
         const result = await provider.completeWrite(await ensureOpen(), receipts);
         state = 'committed';
         return result;
@@ -284,13 +321,16 @@ export async function ingestToWriteSession(
   const hasher = sha256Stage();
   const sniff = options.allowedMimeTypes === null
     ? null
-    : sniffHead((detected, info) => resolveUploadMime(options.declaredMime, detected, options.allowedMimeTypes, info).mime);
+    : sniffHead(
+      (detected, info) => resolveUploadMime(options.declaredMime, detected, options.allowedMimeTypes, info).mime,
+      options.declaredMime,
+    );
 
   // The session opens lazily, so the object is stored with the sniffed MIME.
   const sink = openWriteSessionSink(
     provider,
     path,
-    () => ({ mimeType: sniff?.resolvedMime ?? options.declaredMime, metadata: options.metadata }),
+    () => ({ mimeType: sniff?.resolvedMime ?? options.declaredMime, metadata: options.metadata, origin: options.allowedMimeTypes === null ? 'system-artifact' : undefined }),
     options.partSize
   );
   const writer = writeSessionSink(sink);

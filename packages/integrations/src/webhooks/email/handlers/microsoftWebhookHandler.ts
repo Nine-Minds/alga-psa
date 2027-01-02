@@ -24,10 +24,12 @@ function requestIp(request: NextRequest): string {
 }
 
 async function enforceWebhookRateLimit(request: NextRequest): Promise<NextResponse | null> {
-  const result = await TokenBucketRateLimiter.getInstance().tryConsume(
+  const result = await TokenBucketRateLimiter.getInstance().tryConsumeAtomic(
     WEBHOOK_RATE_LIMIT_NAMESPACE,
     WEBHOOK_RATE_LIMIT_TENANT,
     requestIp(request),
+    1,
+    { failurePolicy: 'closed' },
   );
   if (result.allowed) return null;
   const retryAfterSeconds = Math.max(1, Math.ceil((result.retryAfterMs || 1000) / 1000));

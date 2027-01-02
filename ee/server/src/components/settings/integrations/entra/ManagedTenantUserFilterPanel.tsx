@@ -1,4 +1,5 @@
 'use client';
+import { compileLinearRegex } from '@alga-psa/shared/lib/linearRegex';
 import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { getEntraManagedTenantUserFilter, listEntraMappingGroups, runEntraPreflight, updateEntraManagedTenantUserFilter } from '@alga-psa/integrations/actions';
@@ -77,7 +78,7 @@ export function ManagedTenantUserFilterPanel({ mapping, onSaved }: { mapping: En
     setBusy(true); setStatus('');
     try {
       const validationPatterns = pendingConfig.exclusionPatterns.filter(Boolean);
-      for (const pattern of validationPatterns) { try { new RegExp(pattern, 'i'); } catch { setStatus(t('integrations.entra.userImportFilter.invalid', { pattern })); return; } }
+      for (const pattern of validationPatterns) { try { compileLinearRegex(pattern, { ignoreCase: true }); } catch { setStatus(t('integrations.entra.userImportFilter.invalid', { pattern })); return; } }
       const result = await updateEntraManagedTenantUserFilter({ managedTenantId: mapping.managedTenantId, override: draft });
       if ('error' in result) setStatus(result.error);
       else {

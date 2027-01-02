@@ -85,26 +85,12 @@ vi.mock('@alga-psa/core/secrets', () => ({
 }));
 
 import { ApiBaseController } from '@/lib/api/controllers/ApiBaseController';
+import { interleavingRateLimitRedis } from '../unit/api/interleavingRateLimitRedis';
 import {
   createSuccessResponse,
   withApiKeyAuth,
   withAuth,
 } from '@/lib/api/middleware/apiMiddleware';
-
-function createMockRedis(): TokenBucketRedisClient & { data: Map<string, string> } {
-  const data = new Map<string, string>();
-
-  return {
-    data,
-    async get(key: string) {
-      return data.get(key) ?? null;
-    },
-    async set(key: string, value: string) {
-      data.set(key, value);
-      return 'OK';
-    },
-  };
-}
 
 function createBrokenRedis(): TokenBucketRedisClient {
   return {
@@ -227,7 +213,7 @@ describe('API rate limit headers', () => {
     testState.apiRateLimitConfigGetterMock.mockResolvedValue({ maxTokens: 120, refillRate: 1 });
 
     await TokenBucketRateLimiter.getInstance().initialize(
-      async () => createMockRedis(),
+      async () => interleavingRateLimitRedis(),
       { api: async () => ({ maxTokens: 120, refillRate: 1 }) },
     );
   });
@@ -287,7 +273,7 @@ describe('API rate limit headers', () => {
     TokenBucketRateLimiter.resetInstance();
     testState.apiRateLimitConfigGetterMock.mockResolvedValue({ maxTokens: 5, refillRate: 1 });
     await TokenBucketRateLimiter.getInstance().initialize(
-      async () => createMockRedis(),
+      async () => interleavingRateLimitRedis(),
       { api: async () => ({ maxTokens: 5, refillRate: 1 }) },
     );
 
@@ -317,7 +303,7 @@ describe('API rate limit headers', () => {
     TokenBucketRateLimiter.resetInstance();
     testState.apiRateLimitConfigGetterMock.mockResolvedValue({ maxTokens: 5, refillRate: 1 });
     await TokenBucketRateLimiter.getInstance().initialize(
-      async () => createMockRedis(),
+      async () => interleavingRateLimitRedis(),
       { api: async () => ({ maxTokens: 5, refillRate: 1 }) },
     );
 
@@ -342,7 +328,7 @@ describe('API rate limit headers', () => {
     TokenBucketRateLimiter.resetInstance();
     testState.apiRateLimitConfigGetterMock.mockResolvedValue({ maxTokens: 5, refillRate: 1 });
     await TokenBucketRateLimiter.getInstance().initialize(
-      async () => createMockRedis(),
+      async () => interleavingRateLimitRedis(),
       { api: async () => ({ maxTokens: 5, refillRate: 1 }) },
     );
 
@@ -419,7 +405,7 @@ describe('API rate limit headers', () => {
     TokenBucketRateLimiter.resetInstance();
     testState.apiRateLimitConfigGetterMock.mockResolvedValue({ maxTokens: 5, refillRate: 1 });
     await TokenBucketRateLimiter.getInstance().initialize(
-      async () => createMockRedis(),
+      async () => interleavingRateLimitRedis(),
       { api: async () => ({ maxTokens: 5, refillRate: 1 }) },
     );
 
@@ -446,7 +432,7 @@ describe('API rate limit headers', () => {
     TokenBucketRateLimiter.resetInstance();
     testState.apiRateLimitConfigGetterMock.mockResolvedValue({ maxTokens: 5, refillRate: 1 });
     await TokenBucketRateLimiter.getInstance().initialize(
-      async () => createMockRedis(),
+      async () => interleavingRateLimitRedis(),
       { api: async () => ({ maxTokens: 5, refillRate: 1 }) },
     );
 

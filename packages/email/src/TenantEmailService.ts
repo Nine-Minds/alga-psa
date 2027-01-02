@@ -436,7 +436,7 @@ export class TenantEmailService extends BaseEmailService {
     }
 
     try {
-      const result = await rateLimiter.tryConsumeAtomic('email', tenantId, userId);
+      const result = await rateLimiter.tryConsumeAtomic('email', tenantId, userId, 1, { failurePolicy: 'open' });
 
       if (result.failure === 'eval-error') {
         // Preserve the pre-atomic availability policy for infrastructure

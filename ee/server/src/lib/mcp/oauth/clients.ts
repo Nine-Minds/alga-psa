@@ -1,5 +1,5 @@
-import dns from 'node:dns/promises';
-import net from 'node:net';
+import type { Knex } from 'knex';
+import { assertSafeHttpsUrl, isBlockedAddress, safeFetch, UrlFetchError, type SafeFetchDeps } from '@/lib/net/safeFetch';
 import { tenantDb } from '@alga-psa/db';
 import { getConnection } from '@/lib/db/db';
 
@@ -12,6 +12,8 @@ import { getConnection } from '@/lib/db/db';
 
 const FETCH_TIMEOUT_MS = 4000;
 const MAX_DOC_BYTES = 64 * 1024;
+export const CLIENT_CACHE_CAPACITY = 2048;
+const MAX_CLIENT_ID_BYTES = 2048;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 
 export interface OAuthClient {
@@ -25,7 +27,8 @@ interface ClientRow {
   client_name: string | null;
   redirect_uris: string[] | string;
   metadata: unknown;
-  last_seen_at: string | null;
+  last_seen_at: Date | string | null;
+  expires_at: Date | string | null;
 }
 
 export class ClientResolutionError extends Error {
@@ -35,88 +38,47 @@ export class ClientResolutionError extends Error {
   }
 }
 
-/** Reject non-https and any URL whose host resolves to a private/loopback address. */
+const publicClientHost = (host: string) => !host.endsWith('.local') && !host.endsWith('.internal');
+
+export const isPrivateAddress = isBlockedAddress;
+
 export async function assertPublicHttpsUrl(raw: string): Promise<URL> {
+  try {
+    const url = new URL(raw);
+    if (!publicClientHost(url.hostname)) throw new Error('Invalid host');
+    return await assertSafeHttpsUrl(raw);
+  } catch {
+    throw new ClientResolutionError('client_id must be a public https URL.');
+  }
+}
+
+export async function fetchClientMetadata(
+  clientId: string,
+  deps: SafeFetchDeps = {},
+  timeoutMs = FETCH_TIMEOUT_MS,
+): Promise<{ clientName: string | null; redirectUris: string[]; raw: unknown }> {
+  let text: string;
   let url: URL;
   try {
-    url = new URL(raw);
-  } catch {
-    throw new ClientResolutionError('client_id must be a valid URL.');
-  }
-  if (url.protocol !== 'https:') {
-    throw new ClientResolutionError('client_id must be an https URL.');
-  }
-  if (url.username || url.password) {
-    throw new ClientResolutionError('client_id must not contain credentials.');
-  }
-  const host = url.hostname;
-  // Reject obvious internal names early.
-  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
-    throw new ClientResolutionError('client_id host is not allowed.');
-  }
-  // Resolve and ensure every address is public (defeats DNS-rebinding to private IPs).
-  const addrs: string[] = [];
-  if (net.isIP(host)) {
-    addrs.push(host);
-  } else {
-    const records = await dns.lookup(host, { all: true }).catch(() => []);
-    if (records.length === 0) throw new ClientResolutionError('client_id host did not resolve.');
-    addrs.push(...records.map((r) => r.address));
-  }
-  for (const addr of addrs) {
-    if (isPrivateAddress(addr)) {
-      throw new ClientResolutionError('client_id host resolves to a non-public address.');
+    url = new URL(clientId);
+    const result = await safeFetch(clientId, {
+      maxBytes: MAX_DOC_BYTES,
+      accept: 'application/json',
+      totalTimeoutMs: timeoutMs,
+      maxRedirects: 0,
+      hostPolicy: publicClientHost,
+    }, deps);
+    text = result.bytes.toString('utf8');
+  } catch (error) {
+    if (error instanceof UrlFetchError && error.reason === 'too_large') {
+      throw new ClientResolutionError('Client metadata document too large.');
     }
-  }
-  return url;
-}
-
-export function isPrivateAddress(addr: string): boolean {
-  const v = net.isIP(addr);
-  if (v === 4) {
-    const p = addr.split('.').map(Number);
-    if (p[0] === 10) return true;
-    if (p[0] === 127) return true;
-    if (p[0] === 169 && p[1] === 254) return true; // link-local (incl. cloud metadata)
-    if (p[0] === 172 && p[1] >= 16 && p[1] <= 31) return true;
-    if (p[0] === 192 && p[1] === 168) return true;
-    if (p[0] === 0) return true;
-    return false;
-  }
-  if (v === 6) {
-    const a = addr.toLowerCase();
-    if (a === '::1' || a === '::') return true;
-    if (a.startsWith('fe80')) return true; // link-local
-    if (a.startsWith('fc') || a.startsWith('fd')) return true; // unique-local
-    if (a.startsWith('::ffff:')) return isPrivateAddress(a.slice(7)); // v4-mapped
-    return false;
-  }
-  return true; // unknown format → treat as unsafe
-}
-
-async function fetchClientMetadata(url: URL): Promise<{ clientName: string | null; redirectUris: string[]; raw: unknown }> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-  let res: Response;
-  try {
-    res = await fetch(url.toString(), {
-      signal: controller.signal,
-      redirect: 'error', // do not follow redirects (SSRF / scope creep)
-      headers: { accept: 'application/json' },
-    });
-  } catch {
     throw new ClientResolutionError('Failed to fetch client metadata document.');
-  } finally {
-    clearTimeout(timer);
   }
-  if (!res.ok) throw new ClientResolutionError(`Client metadata fetch returned ${res.status}.`);
-  const len = Number(res.headers.get('content-length') ?? '0');
-  if (len && len > MAX_DOC_BYTES) throw new ClientResolutionError('Client metadata document too large.');
-  const text = await res.text();
-  if (text.length > MAX_DOC_BYTES) throw new ClientResolutionError('Client metadata document too large.');
   let doc: Record<string, unknown>;
   try {
     doc = JSON.parse(text) as Record<string, unknown>;
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new Error('Expected an object');
   } catch {
     throw new ClientResolutionError('Client metadata document is not valid JSON.');
   }
@@ -130,7 +92,7 @@ async function fetchClientMetadata(url: URL): Promise<{ clientName: string | nul
   if (typeof doc.client_id === 'string' && doc.client_id !== url.toString()) {
     throw new ClientResolutionError('Client metadata client_id does not match the document URL.');
   }
-  const clientName = typeof doc.client_name === 'string' ? doc.client_name : null;
+  const clientName = typeof doc.client_name === 'string' ? doc.client_name.slice(0, 255) : null;
   return { clientName, redirectUris, raw: doc };
 }
 
@@ -139,38 +101,66 @@ function rowToClient(row: ClientRow): OAuthClient {
   return { clientId: row.client_id, clientName: row.client_name, redirectUris: uris ?? [] };
 }
 
-/**
- * Resolve a CIMD client_id to its (cached) record, fetching + validating the
- * metadata document on a cache miss / staleness.
- */
+/** Serialize capacity checks with cache writers and grant activation across app replicas. */
+export async function lockClientCache(trx: Knex.Transaction): Promise<void> {
+  await trx.raw('SELECT pg_advisory_xact_lock(?, ?)', [1296257104, 1]);
+}
+
 export async function resolveClient(clientId: string): Promise<OAuthClient> {
+  if (Buffer.byteLength(clientId) > MAX_CLIENT_ID_BYTES) {
+    throw new ClientResolutionError('client_id is too long.');
+  }
   const knex = await getConnection(null);
-  const cached = (await knex('mcp_oauth_clients').where({ client_id: clientId }).first()) as
-    | ClientRow
-    | undefined;
-  const fresh =
-    cached?.last_seen_at != null && Date.now() - new Date(cached.last_seen_at).getTime() < CACHE_TTL_MS;
-  if (cached && fresh) return rowToClient(cached);
+  const cached = await knex<ClientRow>('mcp_oauth_clients').where({ client_id: clientId }).first();
+  if (cached) {
+    const expiresAt = cached.expires_at
+      ? new Date(cached.expires_at).getTime()
+      : cached.last_seen_at ? new Date(cached.last_seen_at).getTime() + CACHE_TTL_MS : 0;
+    if (expiresAt > Date.now()) return rowToClient(cached);
+  }
 
-  const url = await assertPublicHttpsUrl(clientId);
-  const { clientName, redirectUris, raw } = await fetchClientMetadata(url);
+  // Network I/O happens outside the transaction.
+  const { clientName, redirectUris, raw } = await fetchClientMetadata(clientId);
+  await knex.transaction(async (trx) => {
+    await lockClientCache(trx);
+    const now = new Date();
+    const clients = () => trx('mcp_oauth_clients');
+    const evictable = () => clients().whereNot({ client_id: clientId }).whereNotExists(
+      trx('mcp_oauth_grants').select(trx.raw('1'))
+        .whereRaw('mcp_oauth_grants.client_id = mcp_oauth_clients.client_id')
+        .whereNull('revoked_at'),
+    );
 
-  await knex('mcp_oauth_clients')
-    .insert({
-      client_id: clientId,
+    await evictable().where((query) => {
+      query.where('expires_at', '<=', now).orWhere((legacy) => {
+        legacy.whereNull('expires_at').where((seen) => {
+          seen.whereNull('last_seen_at').orWhere('last_seen_at', '<=', new Date(now.getTime() - CACHE_TTL_MS));
+        });
+      });
+    }).delete();
+
+    const exists = await clients().where({ client_id: clientId }).first('client_id');
+    const count = await clients().count('* as count').first();
+    const needed = Number(count?.count) + (exists ? 0 : 1) - CLIENT_CACHE_CAPACITY;
+    if (needed > 0) {
+      const victims = await evictable().orderByRaw('last_seen_at ASC NULLS FIRST, client_id ASC')
+        .limit(needed).pluck('client_id');
+      if (victims.length < needed && !exists) {
+        throw new ClientResolutionError('Client metadata cache is full.');
+      }
+      await clients().whereIn('client_id', victims).delete();
+    }
+
+    const fields = {
       client_name: clientName,
       redirect_uris: JSON.stringify(redirectUris),
-      source: 'cimd',
       metadata: JSON.stringify(raw),
-      last_seen_at: knex.fn.now(),
-    })
-    .onConflict('client_id')
-    .merge({
-      client_name: clientName,
-      redirect_uris: JSON.stringify(redirectUris),
-      metadata: JSON.stringify(raw),
-      last_seen_at: knex.fn.now(),
-    });
+      last_seen_at: now,
+      expires_at: new Date(now.getTime() + CACHE_TTL_MS),
+    };
+    await clients().insert({ client_id: clientId, source: 'cimd', ...fields })
+      .onConflict('client_id').merge(fields);
+  }, { isolationLevel: 'read committed' });
 
   return { clientId, clientName, redirectUris };
 }

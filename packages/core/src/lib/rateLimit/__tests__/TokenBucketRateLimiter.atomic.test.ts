@@ -76,9 +76,10 @@ describe('TokenBucketRateLimiter.tryConsumeAtomic', () => {
   it('reports the fail-open sentinel when Redis is unavailable', async () => {
     const limiter = TokenBucketRateLimiter.getInstance();
 
-    expect(await limiter.tryConsumeAtomic('api', 't1', 'sub1')).toEqual({
+    expect(await limiter.tryConsumeAtomic('api', 't1', 'sub1', 1, { failurePolicy: 'open' })).toEqual({
       allowed: true,
       remaining: -1,
+      failure: 'unavailable',
     });
   });
 
@@ -87,9 +88,10 @@ describe('TokenBucketRateLimiter.tryConsumeAtomic', () => {
     const limiter = TokenBucketRateLimiter.getInstance();
     await limiter.initialize(async () => redis, {});
 
-    expect(await limiter.tryConsumeAtomic('api', 't1', 'sub1')).toEqual({
+    expect(await limiter.tryConsumeAtomic('api', 't1', 'sub1', 1, { failurePolicy: 'open' })).toEqual({
       allowed: true,
       remaining: -1,
+      failure: 'unavailable',
     });
   });
 
@@ -105,6 +107,63 @@ describe('TokenBucketRateLimiter.tryConsumeAtomic', () => {
       {},
     );
     expect(await limiter.tryConsumeAtomic('api', 't1')).toEqual({ allowed: false, remaining: -1, failure: 'eval-error' });
+  });
+
+  it.each(['open', 'closed'] as const)('applies the fail-%s policy at once while the client is reconnecting', async (failurePolicy) => {
+    // node-redis queues commands while it reconnects, so EVAL would not settle.
+    const state = { isOpen: true, isReady: false };
+    const redis = Object.assign(createMockRedis({ eval: () => state.isReady ? Promise.resolve([1, 9, 0]) : new Promise(() => {}) }), state);
+    const getter = vi.fn(async () => redis);
+    const limiter = TokenBucketRateLimiter.getInstance();
+    await limiter.initialize(getter);
+
+    await expect(limiter.tryConsumeAtomic('api', 't1', 'sub1', 1, { failurePolicy }))
+      .resolves.toEqual({ allowed: failurePolicy === 'open', remaining: -1, failure: 'unavailable' });
+    expect(redis.eval).not.toHaveBeenCalled();
+    expect(getter).toHaveBeenCalledTimes(1);
+
+    state.isReady = redis.isReady = true;
+    await expect(limiter.tryConsumeAtomic('api', 't1', 'sub1', 1, { failurePolicy })).resolves.toEqual({ allowed: true, remaining: 9 });
+  });
+
+  it('replaces a client that gave up reconnecting, with one attempt at a time', async () => {
+    const closed = Object.assign(createMockRedis({ eval: async () => { throw new Error('The client is closed'); } }), { isOpen: false, isReady: false });
+    const replacement = Object.assign(createMockRedis({ eval: async () => [1, 9, 0] }), { isOpen: true, isReady: true });
+    const attempts: Array<{ resolve: (client: TokenBucketRedisClient) => void; reject: (error: Error) => void }> = [];
+    const getter = vi.fn<() => Promise<TokenBucketRedisClient>>()
+      .mockResolvedValueOnce(closed)
+      .mockImplementation(() => new Promise((resolve, reject) => { attempts.push({ resolve, reject }); }));
+    const limiter = TokenBucketRateLimiter.getInstance();
+    await limiter.initialize(getter);
+    const consume = () => limiter.tryConsumeAtomic('webhook-in', 't1', 'sub1');
+    const denied = { allowed: false, remaining: -1, failure: 'unavailable' };
+
+    await expect(Promise.all([consume(), consume(), consume()])).resolves.toEqual([denied, denied, denied]);
+    expect(attempts).toHaveLength(1);
+
+    attempts[0].reject(new Error('Max reconnection attempts reached'));
+    await vi.waitFor(async () => { await consume(); expect(attempts).toHaveLength(2); });
+
+    attempts[1].resolve(replacement);
+    await vi.waitFor(async () => { expect(await consume()).toEqual({ allowed: true, remaining: 9 }); });
+    expect(attempts).toHaveLength(2);
+  });
+
+  it('recovers when Redis was down at startup', async () => {
+    const getter = vi.fn<() => Promise<TokenBucketRedisClient>>()
+      .mockRejectedValueOnce(new Error('Max reconnection attempts reached'))
+      .mockResolvedValue(createMockRedis({ eval: async () => [1, 2, 0] }));
+    const limiter = TokenBucketRateLimiter.getInstance();
+    const starting = limiter.initialize(getter, { api: async () => ({ maxTokens: 3, refillRate: 1 }) });
+    await expect(limiter.tryConsumeAtomic('api', 't1')).resolves.toMatchObject({ allowed: false, failure: 'unavailable' });
+    expect(getter).toHaveBeenCalledTimes(1);
+    await expect(starting).rejects.toThrow();
+    expect(limiter.isReady()).toBe(false);
+
+    await vi.waitFor(async () => {
+      expect(await limiter.tryConsumeAtomic('api', 't1')).toEqual({ allowed: true, remaining: 2 });
+    });
+    expect(limiter.isReady()).toBe(true);
   });
 
   it('fails closed (denies) on malformed or partial EVAL replies', async () => {

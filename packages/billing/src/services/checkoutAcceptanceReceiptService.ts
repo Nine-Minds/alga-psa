@@ -177,7 +177,7 @@ async function storeReceipt(knex: Knex, tenant: string, decisionId: string, deps
   const fileId = uuidv4();
   const storagePath = generateStoragePath(tenant, 'pdfs', `${decisionId}-${fileName}`);
   const provider = await StorageProviderFactory.createProvider();
-  const uploaded = await provider.upload(Buffer.from(pdf), storagePath, { mime_type: 'application/pdf' });
+  const uploaded = await provider.upload(Buffer.from(pdf), storagePath, { mime_type: 'application/pdf', origin: 'system-artifact' });
   const fileRecord = await FileStoreModel.create(knex, {
     fileId,
     file_name: storagePath.split('/').pop()!,

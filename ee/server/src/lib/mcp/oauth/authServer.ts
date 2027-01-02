@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { isIP } from 'node:net';
+import { TokenBucketRateLimiter } from '@alga-psa/core/rateLimit';
 import { getSession } from '@alga-psa/auth';
 import {
   resolveClient,
@@ -133,6 +135,18 @@ async function currentSessionUser(): Promise<{ userId: string; tenant: string } 
   return null;
 }
 
+const RESOLUTION_BUCKET = { maxTokens: 20, refillRate: 1 / 6 };
+
+async function allowClientResolution(sourceAddress: string): Promise<boolean> {
+  const family = sourceAddress.includes('%') ? 0 : isIP(sourceAddress);
+  const address = family === 6 ? new URL(`http://[${sourceAddress}]`).hostname : family === 4 ? sourceAddress : 'unknown';
+  const result = await TokenBucketRateLimiter.getInstance().tryConsumeAtomic(
+    'mcp-client-resolution', 'instance', address, 1,
+    { config: RESOLUTION_BUCKET, failurePolicy: 'closed' },
+  );
+  return result.allowed;
+}
+
 // ---- Authorize (GET): decide login / consent / immediate redirect -----------
 
 export type AuthorizePlan =
@@ -141,10 +155,21 @@ export type AuthorizePlan =
   | { kind: 'redirect'; location: string }
   | { kind: 'consent'; clientId: string; clientName: string | null; signedRequest: string; tenant: string };
 
-export async function prepareAuthorize(base: string, url: URL): Promise<AuthorizePlan> {
+export async function prepareAuthorize(base: string, url: URL, sourceAddress = 'unknown'): Promise<AuthorizePlan> {
   const p = parseAuthorizeParams(url.searchParams);
 
   if (!p.clientId) return { kind: 'error', status: 400, message: 'Missing client_id.' };
+
+  const sessionUser = await currentSessionUser();
+  if (!sessionUser) {
+    const login = new URL(`${base.replace(/\/$/, '')}/auth/signin`);
+    login.searchParams.set('callbackUrl', url.toString());
+    return { kind: 'login', location: login.toString() };
+  }
+
+  if (!(await allowClientResolution(sourceAddress))) {
+    return { kind: 'error', status: 429, message: 'Too many client resolution requests.' };
+  }
 
   let client: OAuthClient;
   try {
@@ -177,13 +202,6 @@ export async function prepareAuthorize(base: string, url: URL): Promise<Authoriz
     };
   }
 
-  const sessionUser = await currentSessionUser();
-  if (!sessionUser) {
-    const login = new URL(`${base.replace(/\/$/, '')}/auth/signin`);
-    login.searchParams.set('callbackUrl', url.toString());
-    return { kind: 'login', location: login.toString() };
-  }
-
   // Already consented → issue a code immediately (no re-prompt).
   if (await hasActiveConsent(sessionUser.tenant, sessionUser.userId, client.clientId)) {
     const grantId = await upsertGrant({
@@ -192,7 +210,11 @@ export async function prepareAuthorize(base: string, url: URL): Promise<Authoriz
       clientId: client.clientId,
       scope: p.scope ?? MCP_SCOPE,
       resource: mcpResource(base),
+    }).catch((error: unknown) => {
+      if (error instanceof OAuthGrantError && error.code === 'invalid_client') return null;
+      throw error;
     });
+    if (!grantId) return { kind: 'error', status: 400, message: 'Client metadata expired. Restart authorization.' };
     const code = await issueAuthCode({
       grantId,
       tenant: sessionUser.tenant,
@@ -225,9 +247,17 @@ export async function completeAuthorize(
   base: string,
   signedRequest: string,
   approve: boolean,
+  sourceAddress = 'unknown',
 ): Promise<AuthorizeDecision> {
   const p = verifyAuthRequest(signedRequest);
   if (!p) return { kind: 'error', status: 400, message: 'Authorization request expired or invalid.' };
+
+  const sessionUser = await currentSessionUser();
+  if (!sessionUser) return { kind: 'error', status: 401, message: 'Not authenticated.' };
+
+  if (!(await allowClientResolution(sourceAddress))) {
+    return { kind: 'error', status: 429, message: 'Too many client resolution requests.' };
+  }
 
   let client: OAuthClient;
   try {
@@ -239,9 +269,6 @@ export async function completeAuthorize(
     return { kind: 'error', status: 400, message: 'Invalid redirect_uri.' };
   }
 
-  const sessionUser = await currentSessionUser();
-  if (!sessionUser) return { kind: 'error', status: 401, message: 'Not authenticated.' };
-
   if (!approve) {
     return { kind: 'redirect', location: redirectWithError(p.redirectUri, 'access_denied', p.state) };
   }
@@ -252,7 +279,11 @@ export async function completeAuthorize(
     clientId: client.clientId,
     scope: p.scope ?? MCP_SCOPE,
     resource: mcpResource(base),
+  }).catch((error: unknown) => {
+    if (error instanceof OAuthGrantError && error.code === 'invalid_client') return null;
+    throw error;
   });
+  if (!grantId) return { kind: 'error', status: 400, message: 'Client metadata expired. Restart authorization.' };
   const code = await issueAuthCode({
     grantId,
     tenant: sessionUser.tenant,

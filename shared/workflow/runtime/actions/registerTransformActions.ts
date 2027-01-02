@@ -1,3 +1,4 @@
+import { compileLinearRegex } from '../../../lib/linearRegex';
 import { z } from 'zod';
 import { getActionRegistryV2 } from '../registries/actionRegistry';
 import { EvaluationBusyError, compileExpression, evaluateWorkflowExpression } from '../expressionEngine';
@@ -18,7 +19,7 @@ const REGEX_MAX_TEXT_LENGTH = 100_000;
 const REGEX_MAX_PATTERN_LENGTH = 2_000;
 const REGEX_DEFAULT_MAX_MATCHES = 100;
 const REGEX_MAX_MATCHES_LIMIT = 1_000;
-const SUPPORTED_REGEX_FLAGS = new Set(['d', 'g', 'i', 'm', 's', 'u', 'v', 'y']);
+const SUPPORTED_REGEX_FLAGS = new Set(['d', 'g', 'i', 'm', 's', 'u', 'y']);
 
 const validateRegexFlags = (flags: string, actionId: string): void => {
   const seen = new Set<string>();
@@ -33,7 +34,7 @@ const validateRegexFlags = (flags: string, actionId: string): void => {
   }
 };
 
-const compileRegex = (pattern: string, flags: string, actionId: string): RegExp => {
+const compileRegex = (pattern: string, flags: string, actionId: string) => {
   if (pattern.length > REGEX_MAX_PATTERN_LENGTH) {
     throw new Error(
       `${actionId}: pattern length ${pattern.length} exceeds maximum ${REGEX_MAX_PATTERN_LENGTH}`
@@ -42,7 +43,12 @@ const compileRegex = (pattern: string, flags: string, actionId: string): RegExp 
 
   validateRegexFlags(flags, actionId);
   try {
-    return new RegExp(pattern, flags);
+    return compileLinearRegex(pattern, {
+      maxLength: REGEX_MAX_PATTERN_LENGTH,
+      ignoreCase: flags.includes('i'),
+      multiline: flags.includes('m'),
+      dotAll: flags.includes('s'),
+    });
   } catch (error) {
     throw new Error(
       `${actionId}: invalid regex pattern "${pattern}": ${error instanceof Error ? error.message : String(error)}`
@@ -68,23 +74,35 @@ const normalizeNamedGroups = (groups: Record<string, string> | undefined): Recor
   );
 };
 
-const countRegexMatches = (regex: RegExp, text: string, maxMatches: number, actionId: string): number => {
-  let count = 0;
-  regex.lastIndex = 0;
-
-  while (true) {
-    const match = regex.exec(text);
-    if (!match) break;
-    count += 1;
-    if (count > maxMatches) {
-      throw new Error(`${actionId}: match count exceeded maximum ${maxMatches}`);
-    }
-    if (match[0].length === 0) {
-      regex.lastIndex += 1;
-    }
+function* iterateMatches(regex: ReturnType<typeof compileRegex>, text: string, sticky: boolean) {
+  let nextIndex = 0;
+  for (const match of regex.matchAll(text)) {
+    const index = match.index ?? 0;
+    if (sticky && index !== nextIndex) return;
+    yield match;
+    const end = index + match[0].length;
+    nextIndex = match[0].length ? end : end + ((text.codePointAt(end) ?? 0) > 0xffff ? 2 : 1);
   }
-  return count;
-};
+}
+
+function expandReplacement(template: string, match: RegExpMatchArray, text: string, index: number): string {
+  return template.replace(/\$([$&`']|<[^>]+>|[0-9]{1,2})/g, (token, key: string) => {
+    switch (key) {
+      case '$': return '$';
+      case '&': return match[0];
+      case '`': return text.slice(0, index);
+      case "'": return text.slice(index + match[0].length);
+    }
+    if (key.startsWith('<')) return match.groups ? match.groups[key.slice(1, -1)] ?? '' : token;
+    const group = Number(key);
+    if (group > 0 && group < match.length) return match[group] ?? '';
+    if (key.length === 2) {
+      const firstDigit = Number(key[0]);
+      if (firstDigit > 0 && firstDigit < match.length) return (match[firstDigit] ?? '') + key[1];
+    }
+    return token;
+  });
+}
 
 const baseTextInputSchema = z.object({
   text: z.unknown().optional().describe('Source text to transform')
@@ -171,7 +189,7 @@ const regexMatchInputSchema = z.object({
       }
     }
   ),
-  flags: z.string().optional().default('').describe('Optional JavaScript regex flags (for example: i, m, s, g, u)'),
+  flags: z.string().optional().default('').describe('Optional regex flags (RE2-compatible patterns) (for example: i, m, s, g, u)'),
   requireMatch: z.boolean().optional().default(false).describe('When true, no-match is treated as an action failure')
 });
 
@@ -187,7 +205,7 @@ const regexReplaceInputSchema = z.object({
       }
     }
   ),
-  flags: z.string().optional().default('').describe('Optional JavaScript regex flags (for example: i, m, s, u)'),
+  flags: z.string().optional().default('').describe('Optional regex flags (RE2-compatible patterns) (for example: i, m, s, u)'),
   replacement: withWorkflowJsonSchemaMetadata(
     z.string(),
     'Replacement string. JavaScript replacement tokens are supported, including $1, $2, $<name>, and $$.',
@@ -213,7 +231,7 @@ const regexExtractInputSchema = z.object({
       }
     }
   ),
-  flags: z.string().optional().default('').describe('Optional JavaScript regex flags (for example: i, m, s, g, u)'),
+  flags: z.string().optional().default('').describe('Optional regex flags (RE2-compatible patterns) (for example: i, m, s, g, u)'),
   maxMatches: z.number().int().positive().optional().default(REGEX_DEFAULT_MAX_MATCHES).describe(
     `Maximum matches to collect (1-${REGEX_MAX_MATCHES_LIMIT})`
   ),
@@ -412,15 +430,16 @@ export function registerTransformActionsV2(): void {
     ui: {
       label: 'Regex Match',
       category: 'Transform',
-      description: 'Evaluate a JavaScript regular expression and return the first match with capture groups.'
+      description: 'Evaluate an RE2-compatible regular expression and return the first match with capture groups.'
     },
     handler: async (input) => {
       const actionId = 'transform.regex_match';
       const text = coerceText(input.text);
       assertRegexTextLength(text, actionId);
 
-      const regex = compileRegex(input.pattern, input.flags ?? '', actionId);
-      const match = regex.exec(text);
+      const flags = input.flags ?? '';
+      const regex = compileRegex(input.pattern, flags, actionId);
+      const match = iterateMatches(regex, text, flags.includes('y')).next().value;
 
       if (!match) {
         if (input.requireMatch) {
@@ -467,25 +486,17 @@ export function registerTransformActionsV2(): void {
         throw new Error(`${actionId}: maxMatches ${maxMatches} exceeds maximum ${REGEX_MAX_MATCHES_LIMIT}`);
       }
 
-      const rawFlags = input.flags ?? '';
-      const globalFlags = rawFlags.includes('g') ? rawFlags : `${rawFlags}g`;
-      const regex = compileRegex(input.pattern, globalFlags, actionId);
-
+      const flags = input.flags ?? '';
+      const regex = compileRegex(input.pattern, flags, actionId);
       const matches: Array<z.infer<typeof regexExtractMatchSchema>> = [];
-      regex.lastIndex = 0;
-
-      while (matches.length < maxMatches) {
-        const match = regex.exec(text);
-        if (!match) break;
+      for (const match of iterateMatches(regex, text, flags.includes('y'))) {
         matches.push({
-          text: match[0] ?? '',
-          index: match.index,
+          text: match[0],
+          index: match.index ?? 0,
           groups: normalizeRegexGroups(match.slice(1)),
           namedGroups: normalizeNamedGroups(match.groups),
         });
-        if (match[0].length === 0) {
-          regex.lastIndex += 1;
-        }
+        if (matches.length === maxMatches) break;
       }
 
       const matched = matches.length > 0;
@@ -519,20 +530,22 @@ export function registerTransformActionsV2(): void {
       const text = coerceText(input.text);
       assertRegexTextLength(text, actionId);
 
-      const rawFlags = input.flags ?? '';
-      const flags = input.replaceAll === false
-        ? rawFlags.replace(/g/g, '')
-        : rawFlags.includes('g')
-          ? rawFlags
-          : `${rawFlags}g`;
+      const flags = input.flags ?? '';
       const regex = compileRegex(input.pattern, flags, actionId);
-
-      const replacementCount = input.replaceAll === false
-        ? (regex.exec(text) ? 1 : 0)
-        : countRegexMatches(regex, text, REGEX_MAX_MATCHES_LIMIT, actionId);
-
-      regex.lastIndex = 0;
-      const outputText = text.replace(regex, input.replacement);
+      let replacementCount = 0;
+      let offset = 0;
+      const pieces: string[] = [];
+      for (const match of iterateMatches(regex, text, flags.includes('y'))) {
+        if (++replacementCount > REGEX_MAX_MATCHES_LIMIT) {
+          throw new Error(`${actionId}: match count exceeded maximum ${REGEX_MAX_MATCHES_LIMIT}`);
+        }
+        const index = match.index ?? 0;
+        pieces.push(text.slice(offset, index), expandReplacement(input.replacement, match, text, index));
+        offset = index + match[0].length;
+        if (input.replaceAll === false) break;
+      }
+      pieces.push(text.slice(offset));
+      const outputText = pieces.join('');
       return {
         text: outputText,
         replacementCount,

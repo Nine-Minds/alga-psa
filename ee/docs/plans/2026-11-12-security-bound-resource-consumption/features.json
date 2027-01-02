@@ -1,0 +1,293 @@
+[
+ {
+  "id": "F001",
+  "description": "Multipart write-session sink copies each large chunk once per part: replace the pending-array/concat algorithm with an offset-based bounded part accumulator (each byte copied at most once; at most one part plus a bounded remainder retained)",
+  "implemented": true,
+  "prdRefs": [
+   "Shared mechanism",
+   "Per-area fix approach > Storage ingest"
+  ],
+  "fingerprint": "packages/storage/src/ingest/pipeline.ts#openWriteSessionSink",
+  "sourceCardId": "d24583f7-c7eb-5756-8b82-4b74cacf6ea2",
+  "category": "dos",
+  "severity": "medium",
+  "location": "packages/storage/src/ingest/pipeline.ts:189-189 (openWriteSessionSink)",
+  "suggestedFix": "Replace the pending-array/repeated-concatenation algorithm with a bounded byte queue or fixed-size part accumulator that consumes source buffers by offset and copies each byte at most once. It must handle arbitrarily large upstream chunks while retaining at most one part plus a bounded remainder. Add a behavioral test that feeds one large chunk and verifies bounded allocation or linear copy volume.\n\nImplementation notes: On main at the review time openWriteSessionSink concatenates all pending and re-copies the tail (Buffer.concat + Buffer.from) in a while loop per part. Re-read the current origin/main version; the fix must keep the receipts/part-numbering/final-part semantics (non-final parts only sent once more bytes are known to follow).",
+  "verifyFirst": false
+ },
+ {
+  "id": "F002",
+  "description": "MIME sniffer retains and forwards only the bounded prefix: sniffHead splits the first chunk at SNIFF_HEAD_BYTES, runs detection on the prefix and emits the prefix and untouched remainder separately. Only an upload declared as SVG whose root is still undecided after the prefix holds more, up to MAX_BUFFERED_IMAGE_BYTES (5 MiB), before anything moves downstream; file-type still receives at most the prefix",
+  "implemented": true,
+  "prdRefs": [
+   "Shared mechanism",
+   "Per-area fix approach > Storage ingest"
+  ],
+  "fingerprint": "packages/storage/src/ingest/pipeline.ts#sniffHead",
+  "sourceCardId": "d24583f7-c7eb-5756-8b82-4b74cacf6ea2",
+  "category": "dos",
+  "severity": "medium",
+  "location": "packages/storage/src/ingest/pipeline.ts:54-54 (sniffHead)",
+  "suggestedFix": "Implement sniffHead as an exact prefix splitter: retain only the bytes needed to reach SNIFF_HEAD_BYTES, run detection on that bounded prefix, then emit the prefix and the untouched remainder separately. The implementation must bound memory independently of upstream chunk size, with a behavioral test using a single large input chunk.\n\nImplementation notes: Preserve behavior for streams shorter than the sniff window (decide in flush) and for an empty stream (decide() receives info.empty).",
+  "verifyFirst": false
+ },
+ {
+  "id": "F003",
+  "description": "Local storage provider gives each write session a UUID-validated session directory under a reserved staging root, removes only that directory on complete/abort, never enumerates the shared per-tenant parent directory, validates the assembled file (size within the configured maximum and, where an allowlist applies, the type check) BEFORE renaming it atomically into the final path on one filesystem (a failed validation leaves no final object and removes only the session directory), keeps listFiles/delete from exposing the staging root, and stays resumable from the handle plus basePath on a fresh provider instance (non-UUID or path-traversal session ids are rejected) Keep destination directories available while uploads are still staging. Retire published sessions before cleanup, and prevent cleanup failures from reversing publication or making the handle retryable.",
+  "implemented": true,
+  "prdRefs": [
+   "Per-area fix approach > Local storage provider"
+  ],
+  "fingerprint": "packages/storage/src/providers/LocalStorageProvider.ts#removeSidecars",
+  "sourceCardId": "69ecdaf8-1fa1-505b-9a20-1265320b1df3",
+  "category": "dos",
+  "severity": "medium",
+  "location": "packages/storage/src/providers/LocalStorageProvider.ts:128-128 (removeSidecars)",
+  "suggestedFix": "Give each write session a dedicated, UUID-validated session directory beneath a reserved staging root. Store its parts inside that directory and remove only that bounded directory on completion or abort; never enumerate the final object's parent directory. Keep the final destination path separate from the session path and atomically rename the assembled file after validation.\n\nImplementation notes: Handle shape today: partialPath = <relPath>.<uuid>.partial with sidecars <partialPath>.<n>; the handle validator in localHandle() requires the partial to be a sibling of the final path. A reserved staging root (e.g. a dot-prefixed directory under basePath that listFiles/delete never expose) keeps a resumable-from-handle design; keep rename within one filesystem so it stays atomic.",
+  "verifyFirst": false
+ },
+ {
+  "id": "F004",
+  "description": "User uploads cannot bypass a restrictive MIME allowlist by spoofing the declared multipart type: content classification lives at the storage boundary, claimed binary types (image/*) must match the sniffed content, except that a raster image declared as another raster image type is stored as the detected, allowlisted type, supported text formats (csv, txt, json, svg) are classified through a trusted fallback, unclassifiable binary claims are rejected, and the resolved type is validated against the allowlist and persisted. Closure plan (2026-11-12): the main non-image upload path is already fixed on origin/main (ingestAndRecord -> sniffHead + resolveUploadMime); re-confirm it with file:line evidence in SCRATCHPAD and keep T004's main-path cases as guards only. The residual that is NOT fixed on origin/main is the entity-image branch of uploadFile (StorageService.ts:~383-430): the isSvg shortcut (extension .svg or declared image/svg+xml) stores the buffer as-is as image/svg+xml with no content check, so HTML or executable bytes named x.svg are persisted as an SVG. Fix: verify SVG content (UTF-8 text whose root element is svg, optionally after an XML prolog/doctype/comments) in the entity-image branch, and reject otherwise; also apply the same check to the cropRect+SVG path",
+  "implemented": true,
+  "prdRefs": [
+   "Per-area fix approach > Upload content-type classification"
+  ],
+  "fingerprint": "packages/storage/src/StorageService.ts#uploadFile",
+  "sourceCardId": "d268eceb-7ef2-5a0b-8460-105f4e71912c",
+  "category": "other",
+  "severity": "medium",
+  "location": "packages/storage/src/StorageService.ts:187-187 (uploadFile)",
+  "suggestedFix": "Move user-upload content classification into the storage boundary and reuse it across every upload entry point. For buffered files, sniff the bytes, require claimed binary types such as image/* to match detected content, classify supported text formats through a trusted fallback, validate the resolved type against the allowlist, and persist that resolved type; reject conflicting or unclassifiable claims rather than trusting File.type.\n\nImplementation notes: STATUS: on origin/main (c840595492) non-image uploads already go through StorageService.ingestAndRecord -> ingestToWriteSession -> sniffHead + resolveUploadMime (packages/storage/src/ingest/mime.ts), which stores the detected type and rejects mismatches. Re-confirm and close with evidence; then check the residual entry points: (a) the entity-image branch of uploadFile (avatars/logos/favicons), (b) StorageService.uploadStream (declared MIME trusted; carries a LEVERAGE marker) and its callers, (c) any caller that passes origin system-artifact with a header-derived MIME. Add a regression test that uploads HTML/executable bytes declared image/png under an image/* allowlist and asserts rejection.",
+  "verifyFirst": true
+ },
+ {
+  "id": "F005",
+  "description": "Enforced API rate limiting consumes tokens with a single atomic Redis operation (no GET-then-SET), accepting the validated per-context bucket config override and sharing one resolved config with response-header generation",
+  "implemented": true,
+  "prdRefs": [
+   "Per-area fix approach > Rate limiter"
+  ],
+  "fingerprint": "packages/core/src/lib/rateLimit/TokenBucketRateLimiter.ts#TokenBucketRateLimiter.tryConsume",
+  "sourceCardId": "639c9750-2a96-5fd5-be5a-2f5707df03e8",
+  "category": "dos",
+  "severity": "medium",
+  "location": "packages/core/src/lib/rateLimit/TokenBucketRateLimiter.ts:303-303 (TokenBucketRateLimiter.tryConsume)",
+  "suggestedFix": "Use a single atomic Redis operation for every enforced API consume. Extend the atomic implementation to accept the already-validated context configuration override, share one resolved configuration with response-header generation, and preserve the API limiter's intended Redis-failure policy without reverting to a read-modify-write sequence.\n\nImplementation notes: tryConsumeAtomic currently takes no config override and fails closed on EVAL errors, while enforceApiRateLimit relies on tryConsume failing open (remaining -1 = Redis unavailable, request allowed). The fix needs an explicit failure-policy parameter (open for the API limiter, closed for the extension gateway) that distinguishes transport failure from a corrupt bucket, rather than a second near-duplicate method.",
+  "verifyFirst": false
+ },
+ {
+  "id": "F006",
+  "description": "License verification rejects oversized tokens before any parsing and replaces the unbounded module-global Map with a size-bounded LRU/TTL cache that only retains valid signed tokens (malformed, unknown-kid and bad-signature results are never cached)",
+  "implemented": true,
+  "prdRefs": [
+   "Per-area fix approach > License verification cache"
+  ],
+  "fingerprint": "packages/licensing/src/lib/verify-license.ts#verifyLicense",
+  "sourceCardId": "a14e12f1-6901-50b0-8a32-b3840506645f",
+  "category": "dos",
+  "severity": "medium",
+  "location": "packages/licensing/src/lib/verify-license.ts:54-54 (verifyLicense)",
+  "suggestedFix": "Reject oversized tokens before verification and replace the unbounded Map with a size-bounded LRU/TTL cache. Do not cache attacker-controlled malformed or unknown-key inputs; caching valid signed tokens is sufficient for the normal hot path.\n\nImplementation notes: submitLicense is gated by assertAdminPermission (tenant admin), so the attacker must be an admin; still a legitimate bound. Pick the size cap from the largest legitimate token with headroom and apply it in verifyLicense itself (all callers), not only in submitLicense.",
+  "verifyFirst": false
+ },
+ {
+  "id": "F007",
+  "description": "Unauthenticated CIMD client-metadata fetch is bounded: fetched through the shared pinned safe-fetch with a total timeout covering body consumption, 64 KiB cap enforced on decoded bytes while streaming, response cancelled at the limit",
+  "implemented": true,
+  "prdRefs": [
+   "Shared mechanism",
+   "Per-area fix approach > MCP OAuth client metadata"
+  ],
+  "fingerprint": "ee/server/src/lib/mcp/oauth/clients.ts#fetchClientMetadata",
+  "sourceCardId": "4e91df69-a336-54a7-ba6f-20af4aeceee8",
+  "category": "dos",
+  "severity": "critical",
+  "location": "ee/server/src/lib/mcp/oauth/clients.ts:114-114 (fetchClientMetadata)",
+  "suggestedFix": "Fetch the document with the shared pinned/streaming safe-fetch mechanism, keep a total timeout active through body consumption, enforce the 64 KiB limit on decoded bytes while streaming, and cancel the response immediately at the limit.\n\nImplementation notes: server/src/lib/net/safeFetch.ts already provides pinned connection, manual redirect validation, header and streamed byte cap, total timeout; ee/server already imports it (mcp/idpNetwork.ts). It also removes the DNS-rebinding gap between assertPublicHttpsUrl and fetch. Verify the cap applies after content-decoding (gzip bomb) or disable compression with accept-encoding: identity.",
+  "verifyFirst": false
+ },
+ {
+  "id": "F008",
+  "description": "CIMD client resolution cannot create unbounded durable rows: no fetch or persist before an authenticated session exists, metadata store is a capacity-bounded expiring cache with durable eviction, and client resolution is rate limited",
+  "implemented": true,
+  "prdRefs": [
+   "Per-area fix approach > MCP OAuth client metadata"
+  ],
+  "fingerprint": "ee/server/src/lib/mcp/oauth/clients.ts#resolveClient",
+  "sourceCardId": "a85482f2-1644-5baf-b570-696354eede92",
+  "category": "dos",
+  "severity": "critical",
+  "location": "ee/server/src/lib/mcp/oauth/clients.ts:157-157 (resolveClient)",
+  "suggestedFix": "Do not fetch or persist CIMD metadata before establishing an authenticated session. Implement the metadata store as a capacity-bounded, expiring cache with durable eviction, while separately rate-limiting client resolution.\n\nImplementation notes: prepareAuthorize runs resolveClient before currentSessionUser; the login redirect carries callbackUrl back to /authorize so deferring resolution until after sign-in loses no flow. Table mcp_oauth_clients has client_id text PK, no expiry, no cap, and grants reference client_id, so eviction must not delete clients with live grants. Needs a migration (Citus-safe: instance-wide table; see citus-migration-gotchas) and a prune path.",
+  "verifyFirst": false
+ },
+ {
+  "id": "F009",
+  "description": "Stored legacy RMM alert regexes run on the shared linear-time engine. Save and load reject unsupported constructs. The evaluator skips incompatible stored rules with a warning. F019 covers stored patterns elsewhere in the application.",
+  "implemented": true,
+  "prdRefs": [
+   "Shared mechanism",
+   "Per-area fix approach > RMM alert rules"
+  ],
+  "fingerprint": "shared/rmm/alerts/ruleEvaluator.ts#evaluateAlertRules",
+  "sourceCardId": "d7304da6-0046-5200-b624-6b85f0d29696",
+  "category": "dos",
+  "severity": "medium",
+  "location": "shared/rmm/alerts/ruleEvaluator.ts:42-42 (evaluateAlertRules)",
+  "suggestedFix": "Execute stored legacy patterns with a non-backtracking engine such as RE2 and reject unsupported constructs at save and load boundaries. Use the bounded engine consistently for every stored user regex rather than invoking JavaScript's backtracking engine.\n\nImplementation notes: shared/rmm is compiled into dist trees (temporal worker) so a native addon may not be installed there; evaluate re2 vs a pure-JS/WASM linear-time engine against that packaging constraint (same constraint documented in packages/licensing verify-license.ts). validation points: shared/rmm/alerts/contracts.ts (messagePattern superRefine, isValidRegex) and ruleEvaluator.ts (two new RegExp calls).",
+  "verifyFirst": false
+ },
+ {
+  "id": "F010",
+  "description": "Extension gateway keeps the abort timer active through complete runner-response body consumption and enforces a streaming response-byte limit before JSON parsing and base64 decode",
+  "implemented": true,
+  "prdRefs": [
+   "Shared mechanism",
+   "Per-area fix approach > Extension gateway"
+  ],
+  "fingerprint": "server/src/app/api/ext/[extensionId]/[[...path]]/route.ts#handle",
+  "sourceCardId": "15e6ee6c-737d-5264-b206-30b9d23cb63a",
+  "category": "dos",
+  "severity": "medium",
+  "location": "server/src/app/api/ext/[extensionId]/[[...path]]/route.ts:408-408 (handle)",
+  "suggestedFix": "Keep the abort timer active through complete body consumption and enforce a streaming response-byte limit before JSON parsing. Also cap body_b64 at the runner boundary and validate decoded length before allocating the gateway response; share the bounded-reader mechanism with scheduled extension invocation.\n\nImplementation notes: Also validate decoded body_b64 length (from the base64 string length) before Buffer.from allocation. The 10 MB request cap at route.ts:345 is the reference for an appropriate response cap; make it configurable with a safe default.",
+  "verifyFirst": false
+ },
+ {
+  "id": "F011",
+  "description": "Shared bounded response reader (streaming byte limit on decoded bytes, deadline spanning headers and body, cancel on limit) used by the gateway, scheduled invocation and CIMD fetch instead of per-site resp.text()",
+  "implemented": true,
+  "prdRefs": [
+   "Shared mechanism"
+  ],
+  "fingerprint": "extra:shared-bounded-response-reader",
+  "sourceCardId": "15e6ee6c-737d-5264-b206-30b9d23cb63a",
+  "category": "dos",
+  "severity": "medium",
+  "location": "new helper, location chosen by implementer (existing candidates: server/src/lib/net/safeFetch.ts body reader; packages/core/src/lib/net)",
+  "suggestedFix": "Introduce (or extract from safeFetch) one reader that every site reuses; the card says to share the bounded-reader mechanism with scheduled extension invocation.\n\nImplementation notes: Extra feature added by the plan, derived from the gateway card suggested fix.",
+  "verifyFirst": false
+ },
+ {
+  "id": "F012",
+  "description": "Scheduled extension invocation reads the runner response with the shared bounded reader (today readResponseTextWithLimit calls resp.text() first and measures afterwards)",
+  "implemented": true,
+  "prdRefs": [
+   "Per-area fix approach > Extension gateway"
+  ],
+  "fingerprint": "extra:scheduled-invocation-bounded-read",
+  "sourceCardId": "15e6ee6c-737d-5264-b206-30b9d23cb63a",
+  "category": "dos",
+  "severity": "medium",
+  "location": "packages/jobs/src/lib/handlers/extensionScheduledInvocationHandler.ts:68-79 (readResponseTextWithLimit)",
+  "suggestedFix": "Replace the post-hoc length check with the streaming bounded reader so the limit is enforced before the whole body is in memory.\n\nImplementation notes: Extra feature added by the plan, named by the gateway card suggested fix.",
+  "verifyFirst": false
+ },
+ {
+  "id": "F013",
+  "description": "Runner boundary caps the guest-controlled body_b64 in the runner response before it is returned to the gateway (ee/runner/src/http/server.rs execute handler)",
+  "implemented": true,
+  "prdRefs": [
+   "Per-area fix approach > Extension gateway"
+  ],
+  "fingerprint": "extra:runner-body-b64-cap",
+  "sourceCardId": "15e6ee6c-737d-5264-b206-30b9d23cb63a",
+  "category": "dos",
+  "severity": "medium",
+  "location": "ee/runner/src/http/server.rs:391-406 (execute response assembly)",
+  "suggestedFix": "Also cap body_b64 at the runner boundary; enforce a maximum before returning, and return a structured error status when exceeded.\n\nImplementation notes: Extra feature added by the plan, named by the gateway card suggested fix. Needs cargo test in ee/runner.",
+  "verifyFirst": false
+ },
+ {
+  "id": "F014",
+  "description": "Other runner-response consumers that call response.json() or text() on the runner reply (ee/server runner backend, product-ext-proxy runner backend and handler) use the shared bounded reader",
+  "implemented": true,
+  "prdRefs": [
+   "Per-area fix approach > Extension gateway"
+  ],
+  "fingerprint": "extra:runner-backend-unbounded-json",
+  "sourceCardId": "15e6ee6c-737d-5264-b206-30b9d23cb63a",
+  "category": "dos",
+  "severity": "low",
+  "location": "ee/server/src/lib/extensions/runner/backend.ts:141-149; packages/product-ext-proxy/ee/runner-backend.ts:165",
+  "suggestedFix": "Same post-fetch buffering pattern found while locating the gateway site; apply the shared bounded reader or record why the call site is bounded by other means.\n\nImplementation notes: Extra, plan-discovered: same pattern as the gateway finding in sibling call sites. verifyFirst: confirm each site is reachable with an untrusted extension body before changing.",
+  "verifyFirst": true
+ },
+ {
+  "id": "F015",
+  "description": "Audit the remaining enforced consumers of non-atomic tryConsume (webhook delivery, inbound webhooks, SCIM, Microsoft email webhook, tenant email) and move any that enforce an abuse limit onto the atomic path, with a per-caller concurrency test for each caller that stays enforced; document the ones that intentionally stay best-effort in SCRATCHPAD as audit evidence (caller, reason, decision)",
+  "implemented": true,
+  "prdRefs": [
+   "Per-area fix approach > Rate limiter"
+  ],
+  "fingerprint": "extra:non-atomic-tryConsume-callers",
+  "sourceCardId": "639c9750-2a96-5fd5-be5a-2f5707df03e8",
+  "category": "dos",
+  "severity": "low",
+  "location": "callers: server/src/lib/inboundWebhooks/rateLimitConfig.ts:38, server/src/lib/api/services/WebhookService.ts:1053, server/src/lib/webhooks/processWebhookDeliveryJob.ts:56, ee/server/src/lib/scim/handler.ts:94,139, packages/integrations/.../microsoftWebhookHandler.ts:27, packages/email/src/TenantEmailService.ts:356",
+  "suggestedFix": "Same read-modify-write race affects every non-atomic caller; decide per caller (public/unauthenticated limits must be atomic).\n\nImplementation notes: Extra, plan-discovered. verifyFirst: scope only the callers that act as security/abuse limits.",
+  "verifyFirst": true
+ },
+ {
+  "id": "F016",
+  "description": "mcp_oauth_clients gains an expiry/last-seen index and a capacity bound with durable eviction (migration), plus a prune path that never removes a client referenced by an active grant",
+  "implemented": true,
+  "prdRefs": [
+   "Per-area fix approach > MCP OAuth client metadata"
+  ],
+  "fingerprint": "extra:mcp-oauth-clients-capacity-eviction",
+  "sourceCardId": "a85482f2-1644-5baf-b570-696354eede92",
+  "category": "dos",
+  "severity": "critical",
+  "location": "ee/server/migrations/20260627170000_create_mcp_oauth.cjs:34-44",
+  "suggestedFix": "Implement the metadata store as a capacity-bounded, expiring cache with durable eviction.\n\nImplementation notes: Extra feature added by the plan: the durable half of the CIMD cache finding.",
+  "verifyFirst": false
+ },
+ {
+  "id": "F017",
+  "description": "Client resolution (authorize endpoint) is rate limited per source address using the atomic limiter, separately from the capacity bound",
+  "implemented": true,
+  "prdRefs": [
+   "Per-area fix approach > MCP OAuth client metadata"
+  ],
+  "fingerprint": "extra:cimd-resolution-rate-limit",
+  "sourceCardId": "a85482f2-1644-5baf-b570-696354eede92",
+  "category": "dos",
+  "severity": "critical",
+  "location": "ee/server/src/lib/mcp/oauth/authServer.ts:144-185",
+  "suggestedFix": "Separately rate-limit client resolution.\n\nImplementation notes: Extra feature added by the plan; uses the atomic limiter from the rate-limiter feature with fail-closed policy for this unauthenticated endpoint.",
+  "verifyFirst": false
+ },
+ {
+  "id": "F018",
+  "description": "uploadStream and any other storage entry point that trusts a caller-declared MIME are routed through the shared sniff/resolve rule or restricted to code-chosen system artifacts; a header-derived MIME for system-artifact origin is a compile-time (type) error, guarded by a type-level test",
+  "implemented": true,
+  "prdRefs": [
+   "Per-area fix approach > Upload content-type classification"
+  ],
+  "fingerprint": "extra:uploadStream-declared-mime",
+  "sourceCardId": "d268eceb-7ef2-5a0b-8460-105f4e71912c",
+  "category": "other",
+  "severity": "medium",
+  "location": "packages/storage/src/StorageService.ts:149-182 (uploadStream), callers server/src/app/api/migrations/upload/route.ts:63",
+  "suggestedFix": "Move user-upload content classification into the storage boundary and reuse it across every upload entry point.\n\nImplementation notes: Extra, plan-discovered from the existing LEVERAGE marker. verifyFirst: both callers on origin/main (server/src/app/api/migrations/upload/route.ts, spreadsheet/route.ts) pass a code-chosen MIME with origin system-artifact, so this is likely hardening only; prefer making a header-derived MIME a type error (see the storage-artifact-origin LEVERAGE marker).",
+  "verifyFirst": true
+ },
+ {
+  "id": "F019",
+  "description": "Audit stored and provider-supplied regexes across shared, packages, server and EE. Use the shared linear-time engine for RMM, inbound email, Entra, workflow transforms and redaction, and authored form or schema patterns. Document pinned exclusions and guard the migrated entry points.",
+  "implemented": true,
+  "prdRefs": [
+   "Shared mechanism",
+   "Per-area fix approach > RMM alert rules"
+  ],
+  "fingerprint": "extra:stored-regex-sites",
+  "sourceCardId": "d7304da6-0046-5200-b624-6b85f0d29696",
+  "category": "dos",
+  "severity": "low",
+  "location": "packages/predicates/src/linearRegex.ts, re-exported by shared/lib/linearRegex.ts, and audited consumers listed in SCRATCHPAD.md",
+  "suggestedFix": "Use bounded compilation and matching at every applicable saved-pattern site. Preserve extraction captures, template occurrence selection, compatible flags, and workflow replacement tokens. Resolve email fallback template keys literally. Pin evidence for code-owned, escaped or unreachable pattern sites.",
+  "verifyFirst": true
+ }
+]

@@ -1,3 +1,4 @@
+import { decodeRunnerBody, fetchRunnerResponse } from '@alga-psa/shared/lib/net/runnerResponse';
 import { filterResponseHeaders, Method } from '../lib/gateway-utils';
 
 export type RunnerBackendKind = 'knative' | 'docker';
@@ -103,8 +104,6 @@ class HttpRunnerBackend implements RunnerBackend {
 
   async execute(payload: RunnerExecutePayload, options: RunnerExecuteOptions): Promise<RunnerExecuteResult> {
     const endpoint = `${this.baseUrl}/v1/execute`;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), options.timeoutMs);
 
     const headers: Record<string, string> = {
       'content-type': 'application/json',
@@ -123,38 +122,40 @@ class HttpRunnerBackend implements RunnerBackend {
       }
     }
 
-    let response: Response;
+    let response: Awaited<ReturnType<typeof fetchRunnerResponse>>;
     try {
-      response = await fetch(endpoint, {
+      response = await fetchRunnerResponse(endpoint, {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
+      }, { timeoutMs: options.timeoutMs });
     } catch (error) {
       throw wrapFetchError(error, this.kind);
-    } finally {
-      clearTimeout(timeout);
     }
 
-    if (!response.ok) {
-      const text = await response.text().catch(() => undefined);
+    if (response.status < 200 || response.status >= 300) {
       throw new RunnerRequestError(
-        `Runner responded with non-success status ${response.status}${text ? `: ${text}` : ''}`,
+        `Runner responded with non-success status ${response.status}`,
         this.kind,
         response.status,
       );
     }
 
-    const payloadJson: any = await response.json().catch((error) => {
-      throw new RunnerRequestError(`Runner returned invalid JSON: ${(error as Error).message}`, this.kind);
-    });
+    let payloadJson;
+    try {
+      payloadJson = JSON.parse(response.bytes.toString('utf8'));
+    } catch {
+      throw new RunnerRequestError('Runner returned invalid JSON', this.kind);
+    }
 
     const status = typeof payloadJson?.status === 'number' ? payloadJson.status : 200;
     const headersOut = filterResponseHeaders(payloadJson?.headers as Record<string, string | string[] | undefined> | undefined);
-    const body = typeof payloadJson?.body_b64 === 'string'
-      ? Buffer.from(payloadJson.body_b64, 'base64')
-      : undefined;
+    let body: Buffer | undefined;
+    try {
+      body = decodeRunnerBody(payloadJson?.body_b64);
+    } catch (error) {
+      throw wrapFetchError(error, this.kind);
+    }
 
     return { status, headers: headersOut, body };
   }
@@ -187,7 +188,7 @@ function wrapFetchError(error: unknown, backend: RunnerBackendKind): Error {
   if (error instanceof RunnerRequestError || error instanceof RunnerConfigError) {
     return error;
   }
-  if ((error as any)?.name === 'AbortError') {
+  if ((error as any)?.name === 'AbortError' || (error as any)?.reason === 'timeout') {
     const err = new RunnerRequestError('Runner request timed out', backend);
     err.name = 'AbortError';
     return err;

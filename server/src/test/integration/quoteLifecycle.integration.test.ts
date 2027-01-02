@@ -135,7 +135,7 @@ vi.mock('@/lib/webhooks/WebhookDeliveryQueue', () => ({
 }));
 vi.mock('@alga-psa/core/rateLimit', () => ({
   TokenBucketRateLimiter: {
-    getInstance: () => ({ tryConsume: async () => ({ allowed: true }) }),
+    getInstance: () => ({ tryConsumeAtomic: async () => ({ allowed: true }) }),
   },
 }));
 vi.mock('@/lib/webhooks/autoDisable', () => ({

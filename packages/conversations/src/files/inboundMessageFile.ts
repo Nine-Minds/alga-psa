@@ -24,12 +24,13 @@ export interface InboundMessageFile { fileName: string; mimeType: string; conten
 export type InboundMessageFileResult = { status: 'stored'; fileId: string } | { status: 'gone' };
 
 /** The importer has already checked each file's bytes against the allowlist for its origin.
- * Body images have a wider list than the upload policy, so this goes to the provider directly. */
+ * Body images have a wider list than the upload policy, so this goes to the provider directly and
+ * is marked so that the local provider does not apply the upload policy a second time. */
 const storage: ConversationFileStorage = {
   async upload(path, content, mimeType) {
     const { StorageProviderFactory } = await import('@alga-psa/storage/StorageProviderFactory');
     const provider = await StorageProviderFactory.createProvider();
-    const result = await provider.upload(Buffer.from(content), path, { mime_type: mimeType });
+    const result = await provider.upload(Buffer.from(content), path, { mime_type: mimeType, origin: 'system-artifact' });
     if (result.path !== path || result.size !== content.length) throw new Error('File storage did not confirm the complete object');
   },
   async download() { throw new Error('Inbound files are never read back'); },

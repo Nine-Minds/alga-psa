@@ -176,3 +176,68 @@ describe('evaluateAlertRules selection', () => {
     expect(evaluateAlertRules([stringRule], event()).rule).not.toBeNull();
   });
 });
+
+describe('T010/T016: bounded legacy regex evaluation', () => {
+  it('evaluates a nested repetition with ordinary matching semantics', () => {
+    const stored = rule({ messagePattern: '(a+)+$' });
+    const started = performance.now();
+    const result = evaluateAlertRules([stored], event({ message: 'a'.repeat(39) + '!' }));
+    expect(result).toEqual({ rule: null, warnings: [] });
+    expect(performance.now() - started).toBeLessThan(200);
+    expect(evaluateAlertRules([stored], event({ message: 'aaa' })).rule).toBe(stored);
+  });
+
+  it.each([
+    ['(a+)+$', 'aaa', true],
+    ['(?:foo|bar)\\d+', 'bar12', true],
+    ['(x)\\1', 'xx', false],
+    ['(?=x)x', 'x', false],
+    ['(?<=x)y', 'xy', false],
+    ['x{1000}y{1000}z{1000}', 'xyz', false],
+    ['a'.repeat(1025), 'a', false],
+  ] as const)('agrees at save and load for %s', (pattern, message, accepted) => {
+    for (const conditions of [
+      { messagePattern: pattern },
+      { join: 'and' as const, clauses: [], legacyMessagePattern: pattern },
+    ]) {
+      expect(rmmAlertRuleConditionsSchema.safeParse(conditions).success).toBe(accepted);
+      const stored = rule(conditions);
+      const result = evaluateAlertRules([stored], event({ message }));
+      expect(result.rule).toBe(accepted ? stored : null);
+      expect(result.warnings).toHaveLength(accepted ? 0 : 1);
+    }
+  });
+
+  it('keeps native dynamic regex construction out of the audited pattern consumers', async () => {
+    const { readFile, readdir } = await import('node:fs/promises');
+    const root = new URL('../../../../../shared/rmm/', import.meta.url);
+    for (const file of await readdir(root, { recursive: true })) {
+      // legacyMessagePattern.ts builds a RegExp for its syntax check only and never runs it.
+      if (/\.tsx?$/.test(file) && !/\.(test|spec)\.tsx?$/.test(file) && !file.endsWith('legacyMessagePattern.ts')) {
+        expect(await readFile(new URL(file, root), 'utf8'), file).not.toMatch(/\b(?:new\s+)?RegExp\s*\(/);
+      }
+    }
+    const repo = new URL('../../', root);
+    for (const file of [
+      'shared/services/email/inboundEmailRules/evaluator.ts',
+      'shared/services/email/inboundEmailRules/validation.ts',
+      'shared/workflow/runtime/actions/registerTransformActions.ts',
+      'ee/server/src/lib/integrations/entra/sync/userFilterConfig.ts',
+      'ee/server/src/lib/integrations/entra/sync/userFilterPipeline.ts',
+      'ee/server/src/components/settings/integrations/entra/FieldSyncRules.tsx',
+      'ee/server/src/components/settings/integrations/entra/ManagedTenantUserFilterPanel.tsx',
+      'ee/packages/workflows/src/actions/workflow-runtime-v2-actions.ts',
+      'ee/server/src/components/workflow-designer/mapping/InputMappingEditor.tsx',
+      'ee/server/src/components/workflow-designer/workflowEntityLookupSuggestions.ts',
+      'packages/forms/src/formSchema.ts',
+      'packages/email/src/lib/replaceTemplateVariables.ts',
+      'packages/email/src/templateProcessors.ts',
+      'packages/email/src/tenant/templateProcessors.ts',
+      'packages/email/src/system/SystemEmailService.ts',
+      'packages/ui/src/form-fields/validation.ts',
+    ]) {
+      expect(await readFile(new URL(file, repo), 'utf8'), file).not.toMatch(/\b(?:new\s+)?RegExp\s*\(/);
+    }
+    expect(await readFile(new URL('packages/predicates/src/linearRegex.ts', repo), 'utf8')).toContain('RE2JS.compile(RE2JS.translateRegExp(pattern), flags)');
+  });
+});

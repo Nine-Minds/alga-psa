@@ -244,6 +244,13 @@ export async function assertAccess(input: AssertExtensionAccessInput): Promise<A
     tenantId,
     install.registry_id,
   );
+  if (rateLimit.failure || (rateLimit.allowed && rateLimit.remaining < 0)) {
+    throw new ExtensionGatewayAccessError(
+      'access_policy_unavailable',
+      503,
+      'Rate limiting is unavailable',
+    );
+  }
   if (!rateLimit.allowed) {
     const retryAfterSeconds =
       typeof rateLimit.retryAfterMs === 'number' && rateLimit.retryAfterMs > 0
@@ -256,15 +263,7 @@ export async function assertAccess(input: AssertExtensionAccessInput): Promise<A
       retryAfterSeconds,
     );
   }
-  if (rateLimit.remaining < 0) {
-    // Redis did not enforce the budget (fail-open sentinel). Treat as an
-    // unavailable policy dependency, never as success.
-    throw new ExtensionGatewayAccessError(
-      'access_policy_unavailable',
-      503,
-      'Rate limiting is unavailable',
-    );
-  }
+
 
   return {
     tenantId,

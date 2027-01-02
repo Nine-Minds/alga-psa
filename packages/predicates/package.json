@@ -15,6 +15,11 @@
       "types": "./src/sql/index.ts",
       "import": "./dist/sql/index.js",
       "require": "./dist/sql/index.js"
+    },
+    "./linearRegex": {
+      "types": "./src/linearRegex.ts",
+      "import": "./dist/linearRegex.js",
+      "require": "./dist/linearRegex.js"
     }
   },
   "scripts": {
@@ -29,6 +34,7 @@
     "knex": { "optional": true }
   },
   "dependencies": {
+    "re2js": "2.13.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

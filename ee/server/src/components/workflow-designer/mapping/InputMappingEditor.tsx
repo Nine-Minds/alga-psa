@@ -1,5 +1,6 @@
 'use client';
 
+import { compileLinearRegex } from '@alga-psa/shared/lib/linearRegex';
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { ChevronRight, ChevronDown, Plus, Trash2, AlertTriangle, Wand2, Sparkles, RotateCcw, Expand } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -1083,7 +1084,7 @@ const parsePrimitiveList = (
     }
     if (constraints?.pattern) {
       try {
-        const regex = new RegExp(constraints.pattern);
+        const regex = compileLinearRegex(constraints.pattern);
         if (!regex.test(token)) {
           errors.push(t('inputMappingEditor.primitiveList.errors.pattern', {
             defaultValue: 'Item {{index}} does not match required format',

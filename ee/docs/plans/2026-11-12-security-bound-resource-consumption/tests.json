@@ -1,0 +1,137 @@
+[
+ {
+  "id": "T001",
+  "description": "Unit (storage ingest): feeding openWriteSessionSink a single 64 MiB chunk with an 8 MiB part size sends exactly 8 parts, each byte is copied at most once (assert cumulative bytes copied/allocated is linear in input, e.g. via a spied Buffer.concat/Buffer.from or an allocation budget), and at most one part plus remainder is retained at any time. Fails on the concat-and-recopy implementation.",
+  "implemented": true,
+  "featureIds": [
+   "F001"
+  ]
+ },
+ {
+  "id": "T002",
+  "description": "Unit (storage ingest): sniffHead given one 16 MiB first chunk passes only a prefix of SNIFF_HEAD_BYTES to detection and emits the prefix and the untouched remainder as separate chunks with identical total bytes; short streams, streams ending inside the sniff window and empty streams still resolve the MIME correctly. Uploads not declared as SVG keep this profile; an undecided SVG root is scanned further under T004.",
+  "implemented": true,
+  "featureIds": [
+   "F002"
+  ]
+ },
+ {
+  "id": "T003",
+  "description": "DB-free integration (real LocalStorageProvider on a temp dir): creating thousands of tiny files in one tenant directory then uploading another file performs no readdir of the shared parent on complete or abort (spy on fs.readdir), completes in time independent of sibling count, leaves no staging files after complete or abort, and the final object appears atomically with correct bytes. Fails on the readdir-the-parent implementation. Also asserts: a non-UUID or path-traversal session id in a handle (for example '../x', an absolute path, a handle whose partial is not under the staging root) is rejected; listFiles and delete never expose or remove the reserved staging root; and a freshly constructed provider instance given only the persisted handle can resume, complete and abort the session. Also asserts validate-before-rename: when the assembled file fails validation (exceeds the maximum size, or the type check rejects it), complete throws, no object exists at the final path, nothing is left in the final directory, and only that session's directory under the staging root is removed (sibling sessions' directories and unrelated files in the shared parent are untouched); the happy path renames only after validation passes. Verify that fresh-instance completion works after deletion of the last destination sibling. Inject failures both before and after staging retirement to verify publication succeeds and the handle cannot be reused.",
+  "implemented": true,
+  "featureIds": [
+   "F003"
+  ]
+ },
+ {
+  "id": "T004",
+  "description": "Integration (StorageService.uploadFile with a restrictive image/* allowlist): HTML bytes and executable bytes declared as image/png are rejected for every entry point (documents upload, ticket API upload, entity-image branch); a genuine PNG is accepted and stored with the detected type; a conflicting claim is rejected rather than trusted, except that a raster image declared as another raster image type is accepted under the detected type (entity images are still converted to their required format); SVG roots are accepted with internal DOCTYPE namespace entities and when they end past the sniff window (ordinary, resumable and entity uploads), while entity references between values, caps overruns, non-SVG namespaces, malformed XML and roots undecided at 5 MiB are rejected with no object and no row; an unclassifiable binary claim (random bytes declared as a supported binary type) is rejected; and supported text formats (csv, txt, json, svg) with matching declared types resolve and are persisted through the trusted text fallback, while text bytes declared as image/png are rejected. Per-case expectation against current origin/main: the main-path cases (documents/ticket upload through ingestAndRecord, conflicting claim, unclassifiable binary, text fallback) already pass and are guard tests only, recorded as such in SCRATCHPAD with file:line evidence. The regression case that FAILS without the fix is the entity-image branch SVG shortcut: HTML or executable bytes uploaded with an .svg name or declared image/svg+xml in a user_avatar/contact_avatar/client_logo context (and with cropRect) must be rejected, while a genuine SVG (with or without XML prolog) is still stored as image/svg+xml. The allowlist judges the source upload and never a type the product converted it to, on both providers with real sharp images: JPEG and PNG avatars and a cropRect mark are stored as WebP under image/jpeg,image/png, and a JPEG entity logo and JPEG favicon as PNG under image/jpeg (row type, stored bytes and MinIO Content-Type). Refused with no object, row or open write session: a disallowed declared or detected source type; a source within the size limit whose converted output exceeds it; HTML, executables and plain text posing as JPEG or SVG; and an application/octet-stream .svg, with and without a crop, when image/svg+xml is not allowed. Under an image-only allowlist, raw inbound email is still staged and, on local storage, a product-generated PDF is stored while the same bytes sent as a user upload are refused.",
+  "implemented": true,
+  "featureIds": [
+   "F004"
+  ]
+ },
+ {
+  "id": "T005",
+  "description": "Concurrency (TokenBucketRateLimiter with an in-memory Redis double that supports EVAL with real interleaving, plus a real Redis in the integration lane if available): 200 concurrent enforceApiRateLimit calls against a bucket of N tokens allow exactly N and deny the rest, including with a context rateLimitConfig override; response-header limit equals the config actually enforced. Fails on the GET-then-SET path.",
+  "implemented": true,
+  "featureIds": [
+   "F005"
+  ]
+ },
+ {
+  "id": "T006",
+  "description": "Unit (rate limiter failure policy): with the API policy, a Redis transport failure or missing EVAL allows the request with remaining -1 (observable redis-unavailable sentinel); with the fail-closed policy the same failure denies; a corrupt stored bucket denies under both policies and is reset for the next request.",
+  "implemented": true,
+  "featureIds": [
+   "F005",
+   "F015"
+  ]
+ },
+ {
+  "id": "T007",
+  "description": "Unit (verifyLicense): a token over the size cap is rejected before parsing without touching the cache; submitting 10,000 unique malformed, unknown-kid and bad-signature strings leaves the cache size unchanged and bounded; a valid signed token is still cached and a second call returns the memoized result; the cache never exceeds its configured capacity and evicts oldest entries.",
+  "implemented": true,
+  "featureIds": [
+   "F006"
+  ]
+ },
+ {
+  "id": "T008",
+  "description": "Unit (CIMD fetch with a local HTTP server and injected lookup): a chunked response that never ends, a response whose body exceeds 64 KiB without a content-length, a gzip body that inflates past 64 KiB, and a stalled body after headers all fail with ClientResolutionError within the total timeout and the response is cancelled; a valid small document resolves; private-address and rebinding cases are still refused.",
+  "implemented": true,
+  "featureIds": [
+   "F007",
+   "F011"
+  ]
+ },
+ {
+  "id": "T009",
+  "description": "DB-backed integration (migrated schema): /api/mcp/oauth/authorize with no session performs no outbound fetch and inserts no mcp_oauth_clients row; after sign-in, resolution inserts a row; creating rows past the capacity bound evicts the oldest/expired rows durably but never a client with an active grant; repeated resolution from one source address is rate limited with 429.",
+  "implemented": true,
+  "featureIds": [
+   "F008",
+   "F016",
+   "F017"
+  ]
+ },
+ {
+  "id": "T010",
+  "description": "Unit (RMM rule evaluator and contracts schema): a stored legacy pattern such as (a+)+$ evaluated against a 40-character near-match text returns in milliseconds (assert elapsed time bound and that the linear-time engine was used); saving a pattern with an unsupported construct (backreference/lookahead) is rejected by the schema; a stored row holding such a pattern is skipped with a warning at load instead of throwing; ordinary patterns keep matching identically.",
+  "implemented": true,
+  "featureIds": [
+   "F009"
+  ]
+ },
+ {
+  "id": "T011",
+  "description": "Route test (extension gateway with a mocked runner fetch returning a stream): a response over the byte cap is aborted and returns 502 without allocating the full body; a body stalled after headers is cut off by EXT_GATEWAY_TIMEOUT_MS; a oversize body_b64 is rejected from its string length before Buffer.from; a normal response passes through unchanged with headers and status.",
+  "implemented": true,
+  "featureIds": [
+   "F010",
+   "F011"
+  ]
+ },
+ {
+  "id": "T012",
+  "description": "Unit (scheduled extension invocation and other runner-response consumers): an oversize or stalled runner response is rejected by the streaming bounded reader before the full body is buffered; normal responses parse as before.",
+  "implemented": true,
+  "featureIds": [
+   "F012",
+   "F014"
+  ]
+ },
+ {
+  "id": "T013",
+  "description": "Rust test (ee/runner): an extension returning a body_b64 beyond the configured cap yields a structured error response instead of the oversized body; a body under the cap is returned unchanged.",
+  "implemented": true,
+  "featureIds": [
+   "F013"
+  ]
+ },
+ {
+  "id": "T014",
+  "description": "Type-level and unit test (StorageService.uploadStream): a compile-time assertion (vitest expectTypeOf / ts-expect-error checked by tsc in the test project) shows that passing a header-derived or untyped MIME string with origin system-artifact does not type-check, only a code-chosen constant does; at runtime, uploadStream with a user origin is rejected (or routed through sniff/resolve so a spoofed declared type is rejected), and the two existing callers (migrations upload, spreadsheet upload) still succeed with their code-chosen type. Fails without the fix because the current signature accepts any string.",
+  "implemented": true,
+  "featureIds": [
+   "F018"
+  ]
+ },
+ {
+  "id": "T015",
+  "description": "Concurrency, one case per caller that stays enforced after the F015 audit (inbound webhooks rateLimitConfig, WebhookService, processWebhookDeliveryJob, SCIM handler, Microsoft email webhook handler, TenantEmailService): N+M concurrent calls against a bucket of N tokens, using the interleaving Redis double, allow exactly N, and each caller is asserted to call the atomic consume (spy that tryConsume is not used). Callers the audit leaves best-effort are listed in a test table with the recorded reason so the audit is executable; the test fails if a caller is neither atomic nor listed.",
+  "implemented": true,
+  "featureIds": [
+   "F015"
+  ]
+ },
+ {
+  "id": "T016",
+  "description": "Guard test (shared/rmm): static scan asserts that the only dynamic RegExp constructions of stored or provider-supplied patterns in shared/rmm go through the shared linear-time regex helper (no bare new RegExp(<variable>) outside it), and a table-driven test runs the helper with the contracts.ts save path and the ruleEvaluator.ts load path on the same catastrophic and unsupported-construct patterns, asserting identical accept/reject results. Fails if a second stored-regex site is added or one path keeps the backtracking engine. Extend the static guard to the other audited stored-pattern entry points, and verify inbound email capture extraction, Entra save/load decisions, forms and workflow pattern consumers.",
+  "implemented": true,
+  "featureIds": [
+   "F009",
+   "F019"
+  ]
+ }
+]

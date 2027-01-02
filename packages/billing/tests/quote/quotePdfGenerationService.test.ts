@@ -207,6 +207,7 @@ describe('quotePdfGenerationService', () => {
 
     expect(uploadMock).toHaveBeenCalledWith(Buffer.from('%PDF-quote-test'), '22222222-2222-4222-8222-222222222222/pdfs/Proposal.pdf', {
       mime_type: 'application/pdf',
+      origin: 'system-artifact',
     });
     expect(createFileStoreMock).toHaveBeenCalledWith(
       expect.anything(),

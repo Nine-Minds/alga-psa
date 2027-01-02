@@ -302,7 +302,7 @@ class WorkspaceApplier implements EntityApplier {
       const storagePath = `${context.tenant}/amp-imports/${id}`;
       if (!await stageFileUpload(context.tenant, id, storagePath)) throw new Error('AMP files require a recoverable upload transaction');
       const provider = await StorageProviderFactory.createProvider();
-      await provider.upload(Readable.from([content.content]), storagePath, { size: Number(content.size), mime_type: String(payload.media_type ?? 'application/octet-stream') });
+      await provider.upload(Readable.from([content.content]), storagePath, { size: Number(content.size), mime_type: String(payload.media_type ?? 'application/octet-stream'), origin: 'system-artifact' });
       native.file_name = id; native.storage_path = storagePath; native.file_size = Number(content.size);
       native.mime_type ??= 'application/octet-stream'; native.uploaded_by_id ??= context.actorUserId; native.is_deleted = false;
     }

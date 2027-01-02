@@ -414,7 +414,10 @@ export async function createUploadSession(input: CreateUploadSessionInput): Prom
   const config = getUploadSessionConfig();
   const provider = await StorageProviderFactory.createProvider();
   const storagePath = generateStoragePath(tenant, '', fileName);
-  const handle = await provider.beginWrite(storagePath, { mimeType });
+  const handle = await provider.beginWrite(storagePath, {
+    mimeType,
+    ...(sourceFile && { origin: 'system-artifact' as const }),
+  });
   const sessionId = uuidv4();
   const expiresAt = new Date(Date.now() + config.ttlMs);
   try {
@@ -585,7 +588,10 @@ export async function receiveChunk(input: ReceiveChunkInput): Promise<ChunkRecei
     // and its bytes are opaque source data stored as a system artifact, so the
     // document allowlist that sniffing enforces does not apply to it.
     const sniff = range.start === 0 && session.purpose === 'document'
-      ? sniffHead((detected, info) => resolveUploadMime(session.mime_type, detected, policy.allowedMimeTypes, info).mime)
+      ? sniffHead(
+        (detected, info) => resolveUploadMime(session.mime_type, detected, policy.allowedMimeTypes, info).mime,
+        session.mime_type,
+      )
       : null;
     const guard = exactLength(length);
     // The part body handed to storage. It is fed by `tail` rather than being a pipeline stage, so a
@@ -751,8 +757,10 @@ export async function completeUploadSession(input: CompleteUploadInput): Promise
     }
   } catch (error) {
     if (error instanceof UploadSessionError) throw error;
-    // Nothing was stored: let the client retry complete (or abort).
-    await transition(knex, tenant, sessionId, 'completing', { status: 'active' });
+    // A local staging session cannot resume after failing validation or publishing.
+    const discard = session.write_handle.provider === 'local' && error instanceof Error &&
+      'code' in error && ['FILE_TOO_LARGE', 'UPLOAD_CONTENT_TYPE_REJECTED', 'INVALID_PARTS', 'WRITE_SESSION_PUBLISHED', 'WRITE_SESSION_CLOSED'].includes(String(error.code));
+    await transition(knex, tenant, sessionId, 'completing', { status: discard ? 'aborted' : 'active' });
     throw new UploadSessionError(502, 'STORAGE_COMPLETE_FAILED',
       `Storage could not assemble the upload: ${error instanceof Error ? error.message : String(error)}`);
   }

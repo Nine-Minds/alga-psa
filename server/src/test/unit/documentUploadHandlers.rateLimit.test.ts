@@ -9,7 +9,7 @@ const state = vi.hoisted(() => ({
   buildContext: vi.fn(),
   createUploadSession: vi.fn(),
   receiveChunk: vi.fn(),
-  tryConsume: vi.fn(),
+  tryConsumeAtomic: vi.fn(),
   runWithTenant: vi.fn(async (_t: string, cb: () => Promise<unknown>) => cb()),
 }));
 
@@ -73,7 +73,7 @@ describe('document upload handlers: API-key rate limiting', () => {
     state.buildContext.mockResolvedValue({ tenant: TENANT, apiKeyId: API_KEY_ID, user });
     state.createUploadSession.mockResolvedValue({ sessionId: 's1', chunkSize: 1, maxFileSize: 1, expiresAt: 'x' });
     state.receiveChunk.mockResolvedValue({ committedOffset: 1, complete: false });
-    vi.spyOn(TokenBucketRateLimiter, 'getInstance').mockReturnValue({ tryConsume: state.tryConsume } as any);
+    vi.spyOn(TokenBucketRateLimiter, 'getInstance').mockReturnValue({ tryConsumeAtomic: state.tryConsumeAtomic } as any);
   });
 
   afterEach(() => {
@@ -82,7 +82,7 @@ describe('document upload handlers: API-key rate limiting', () => {
     vi.restoreAllMocks();
   });
 
-  const deny = () => state.tryConsume.mockResolvedValue({ allowed: false, remaining: 0, retryAfterMs: 4000 });
+  const deny = () => state.tryConsumeAtomic.mockResolvedValue({ allowed: false, remaining: 0, retryAfterMs: 4000 });
 
   async function expectThrottled(res: Response) {
     expect(res.status).toBe(429);
@@ -90,7 +90,7 @@ describe('document upload handlers: API-key rate limiting', () => {
     expect(res.headers.get('X-RateLimit-Limit')).toBe('120');
     expect(res.headers.get('X-RateLimit-Remaining')).toBe('0');
     expect(res.headers.get('X-RateLimit-Reset')).toBeTruthy();
-    expect(state.tryConsume).toHaveBeenCalledWith('api', TENANT, API_KEY_ID);
+    expect(state.tryConsumeAtomic).toHaveBeenCalledWith('api', TENANT, API_KEY_ID, 1, { config: { maxTokens: 120, refillRate: 1 }, failurePolicy: 'open' });
     expect(state.runWithTenant).not.toHaveBeenCalled();
   }
 
@@ -109,10 +109,10 @@ describe('document upload handlers: API-key rate limiting', () => {
   });
 
   it('an allowing bucket still reaches the handler', async () => {
-    state.tryConsume.mockResolvedValue({ allowed: true, remaining: 5 });
+    state.tryConsumeAtomic.mockResolvedValue({ allowed: true, remaining: 5 });
     const res = await createUploadHandler(apiKeyRequest('POST', '/api/documents/uploads', JSON.stringify({ fileName: 'a.txt', size: 1 })));
     expect(res.status).toBe(201);
-    expect(state.tryConsume).toHaveBeenCalledTimes(1);
+    expect(state.tryConsumeAtomic).toHaveBeenCalledTimes(1);
     expect(state.createUploadSession).toHaveBeenCalledTimes(1);
   });
 
@@ -124,7 +124,7 @@ describe('document upload handlers: API-key rate limiting', () => {
       body: JSON.stringify({ fileName: 'a.txt', size: 1 }),
     }));
     expect(res.status).toBe(201);
-    expect(state.tryConsume).not.toHaveBeenCalled();
+    expect(state.tryConsumeAtomic).not.toHaveBeenCalled();
     expect(state.createUploadSession).toHaveBeenCalledTimes(1);
   });
 });
