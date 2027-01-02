@@ -17,6 +17,11 @@ const state = vi.hoisted(() => ({
   removed: [] as Array<[string, string]>,
 }));
 
+vi.mock('@/lib/db/db', () => ({ getConnection: vi.fn(async () => ({})) }));
+vi.mock('@/lib/api/middleware/apiContextPermission', () => ({
+  hasApiContextPermission: vi.fn(async () => true),
+}));
+
 vi.mock('@/lib/api/services/ContractLineService', () => ({
   ContractLineService: class {
     async bulkDeleteContractLines(data: { contract_line_ids: string[] }) {

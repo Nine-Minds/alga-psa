@@ -52,6 +52,10 @@ vi.mock('../src/lib/billing/contractLineClientScope', () => ({
   assertContractConfigurationClientScope: vi.fn(),
 }));
 vi.mock('../src/actions/bucketOverlayActions', () => ({ upsertBucketOverlayInTransaction: vi.fn() }));
+// The MSP guard and line lock have their own PostgreSQL coverage.
+vi.mock('../src/lib/billing/contractLineMembership', () => ({
+  authorizeConfigurationUpsert: async () => ({ kind: 'live' }),
+}));
 vi.mock('../src/lib/billing/usageMeasurementTransitions', () => ({
   setUsageMeasurementModeInTransaction: mocks.transition,
 }));
@@ -65,7 +69,7 @@ vi.mock('../src/services/contractLineServiceConfigurationService', () => ({
 import { upsertPlanServiceConfiguration } from '../src/actions/contractLineServiceConfigurationActions';
 
 const save = () => (upsertPlanServiceConfiguration as any)(
-  { user_id: 'user-1' },
+  { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' },
   { tenant: 'tenant-1' },
   { contractLineId: 'line-1', serviceId: 'service-1', measurement_mode: 'period_total' },
 );

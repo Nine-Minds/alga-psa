@@ -5,6 +5,8 @@ import { repairServiceConfigurationInTransaction } from '../lib/billing/repairSe
 import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
+import { assertContractLineMutationById, assertMspBillingPrincipal, hasMspBillingPermission } from '../lib/billing/contractAuthorization';
+
 
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { IContractLineServiceRateTier, IUserTypeRate, IContractLineServiceConfiguration, IContractLineServiceFixedConfig, IContractLineServiceHourlyConfig, IContractLineServiceUsageConfig, IContractLineServiceBucketConfig } from '@alga-psa/types';
@@ -34,7 +36,6 @@ import {
 import { deleteTemplateServicePrices } from '@alga-psa/shared/billingClients/templateAmounts';
 import { fetchCurrencyCatalogRates } from '../repositories/contractLineRepository';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   actionError,
   isActionMessageError,
@@ -121,7 +122,7 @@ export const getContractLineServices = withAuth(async (
   contractLineId: string
 ): Promise<IContractLineService[] | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex: db } = await createTenantKnex();
@@ -167,7 +168,7 @@ export const getContractLineServicesWithNames = withAuth(async (
   contractLineId: string
 ): Promise<Array<IContractLineService & { service_name?: string }> | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex: db } = await createTenantKnex();
@@ -207,7 +208,7 @@ export const getContractLineService = withAuth(async (
   serviceId: string
 ): Promise<IContractLineService | ContractLineServiceActionError | null> => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex: db } = await createTenantKnex();
@@ -257,7 +258,7 @@ export const getTemplateServicePriceCurrencies = withAuth(async (
   serviceId: string
 ): Promise<string[] | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex: db } = await createTenantKnex();
@@ -343,7 +344,7 @@ export const updateContractLineService = withAuth(async (
   rateTiers?: IContractLineServiceRateTier[] // Add rateTiers here
 ): Promise<boolean | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
       return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
     const { knex: db } = await createTenantKnex();
@@ -352,9 +353,9 @@ export const updateContractLineService = withAuth(async (
     }
     return await withTransaction(db, async (trx: Knex.Transaction) => {
       await lockTenantBilling(trx, tenant);
-      await assertContractLineClientScope(trx, tenant, user, contractLineId);
+      const target = await assertContractLineMutationById(trx, user, tenant, contractLineId, 'update');
       // LEVERAGE: pattern template-vs-live-branch — template lines write to contract_template_* tables.
-      if (await findTemplateLine(trx, tenant, contractLineId)) {
+      if (target.kind === 'template') {
         if (rateTiers && rateTiers.length > 0) {
           // Return the expected authoring refusal without attempting a template update.
           return actionError(TEMPLATE_RATE_TIERS_UNSUPPORTED);
@@ -379,10 +380,8 @@ export const updateContractLineService = withAuth(async (
         return true;
       }
 
-      const config = await planServiceConfigActions.getConfigurationForService(contractLineId, serviceId);
-      if (isReturnedActionError(config)) {
-        return config;
-      }
+      const txService = new ContractLineServiceConfigurationService(trx, tenant);
+      const config = await txService.getConfigurationForService(contractLineId, serviceId, 'live');
 
       if (!config) {
         throw new Error(`Configuration for service ${serviceId} in contract line ${contractLineId} not found`);
@@ -400,13 +399,9 @@ export const updateContractLineService = withAuth(async (
         updates.typeConfig &&
         typeof (updates.typeConfig as IContractLineServiceHourlyConfig).hourly_rate !== 'undefined';
       if (upsertHourly) {
-        if (!await hasPermission(user, 'billing', 'create', trx)) {
-          return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
-        }
         await assertLiveContractLineIsAuthorable(trx, tenant, contractLineId);
       }
 
-      const txService = new ContractLineServiceConfigurationService(trx, tenant);
       await txService.updateConfiguration(config.config_id,
         Object.keys(baseUpdates).length > 0 ? baseUpdates : undefined, updates.typeConfig, rateTiers);
 
@@ -418,7 +413,7 @@ export const updateContractLineService = withAuth(async (
           round_up_to_nearest: (updates.typeConfig as IContractLineServiceHourlyConfig).round_up_to_nearest,
         };
 
-        await txService.upsertPlanServiceHourlyConfiguration(contractLineId, serviceId, hourlyPayload, user);
+        await txService.upsertPlanServiceHourlyConfiguration(contractLineId, serviceId, hourlyPayload, user, 'live');
       }
 
       return true;
@@ -443,7 +438,7 @@ export const removeServiceFromContractLine = withAuth(async (
   serviceId: string
 ): Promise<boolean | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'delete')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'delete')) {
       return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
     }
     const { knex: db } = await createTenantKnex();
@@ -451,7 +446,8 @@ export const removeServiceFromContractLine = withAuth(async (
       throw new Error('tenant context not found');
     }
     return await withTransaction(db, async (trx: Knex.Transaction) => {
-      await removeServiceFromContractLineInTransaction(trx, tenant, contractLineId, serviceId);
+      const target = await assertContractLineMutationById(trx, user, tenant, contractLineId, 'delete');
+      await removeServiceFromContractLineInTransaction(trx, tenant, contractLineId, serviceId, target.kind);
       return true;
     });
   } catch (error) {
@@ -476,12 +472,7 @@ export const applyContractLineServiceMembershipChanges = withAuth(async (
   changes: ContractLineServiceMembershipChanges,
 ): Promise<boolean | ContractLineServiceActionError> => {
   try {
-    if (changes.additions.length > 0 && !await hasPermission(user, 'billing', 'create')) {
-      return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
-    }
-    if (changes.removals.length > 0 && !await hasPermission(user, 'billing', 'delete')) {
-      return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
-    }
+    assertMspBillingPrincipal(user, tenant);
     if (!tenant) {
       throw new Error('tenant context not found');
     }
@@ -525,10 +516,7 @@ export const repairContractLineServiceConfiguration = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
-        return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
-      }
-      await assertContractLineClientScope(trx, tenant, user, contractLineId);
+      await assertContractLineMutationById(trx, user, tenant, contractLineId, 'update', 'live');
       await assertLiveContractLineIsAuthorable(trx, tenant, contractLineId);
       const repaired = await repairServiceConfigurationInTransaction(trx, tenant, contractLineId, configId);
       return repaired ? { repaired: true as const } : actionError(
@@ -552,7 +540,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
   effectiveDate?: string,
 ): Promise<ContractLineServiceWithConfiguration[] | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const costPolicy = await catalogCostPolicyForUser(user);
@@ -779,7 +767,7 @@ export const getTemplateLineServicesWithConfigurations = withAuth(async (
   templateLineId: string
 ): Promise<TemplateLineServiceWithConfiguration[] | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const costPolicy = await catalogCostPolicyForUser(user);

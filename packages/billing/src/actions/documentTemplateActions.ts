@@ -1,5 +1,7 @@
 'use server';
 
+import { mspBillingPermissionError } from '../lib/billing/contractAuthorization';
+
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -75,9 +77,8 @@ function resolveDocumentType(documentType: string): DocumentType | ActionMessage
 
 export const getDocumentTemplates = withAuth(
   async (user, { tenant }, documentType: string): Promise<DocumentTemplateListItem[] | DocumentTemplateActionError> => {
-    if (!(await hasPermission(user as any, 'billing', 'read'))) {
-      return permissionError('Permission denied: cannot read document templates', 'msp/billing:errors.documentTemplate.permissions.read');
-    }
+    const refusal = await mspBillingPermissionError(user, tenant, 'billing_settings', 'read', 'Permission denied: cannot read document templates', 'msp/billing:errors.documentTemplate.permissions.read');
+    if (refusal) return refusal;
     const type = resolveDocumentType(documentType);
     if (typeof type !== 'string') {
       return type;
@@ -145,9 +146,8 @@ export const saveDocumentTemplate = withAuth(
     documentType: string,
     input: { template_id?: string; name: string; templateAst: TemplateAst; version?: number; isClone?: boolean },
   ): Promise<SaveDocumentTemplateResult> => {
-    if (!(await hasPermission(user as any, 'billing', 'update'))) {
-      return permissionError('Permission denied: cannot modify document templates', 'msp/billing:errors.documentTemplate.permissions.modify');
-    }
+    const refusal = await mspBillingPermissionError(user, tenant, 'billing_settings', 'update', 'Permission denied: cannot modify document templates', 'msp/billing:errors.documentTemplate.permissions.modify');
+    if (refusal) return refusal;
     const type = resolveDocumentType(documentType);
     if (typeof type !== 'string') {
       return type;
@@ -185,9 +185,8 @@ export const setDefaultDocumentTemplate = withAuth(
     payload: SetDefaultDocumentTemplatePayload,
     opts?: { clientId?: string | null },
   ): Promise<SuccessResult> => {
-    if (!(await hasPermission(user as any, 'billing', 'update'))) {
-      return permissionError('Permission denied: cannot set default document template', 'msp/billing:errors.documentTemplate.permissions.setDefault');
-    }
+    const refusal = await mspBillingPermissionError(user, tenant, 'billing_settings', 'update', 'Permission denied: cannot set default document template', 'msp/billing:errors.documentTemplate.permissions.setDefault');
+    if (refusal) return refusal;
     const type = resolveDocumentType(documentType);
     if (typeof type !== 'string') {
       return type;
@@ -257,9 +256,8 @@ export const setDefaultDocumentTemplate = withAuth(
  */
 export const clearClientDocumentTemplate = withAuth(
   async (user, { tenant }, documentType: string, clientId: string): Promise<SuccessResult> => {
-    if (!(await hasPermission(user as any, 'billing', 'update'))) {
-      return permissionError('Permission denied: cannot clear document template override', 'msp/billing:errors.documentTemplate.permissions.clearOverride');
-    }
+    const refusal = await mspBillingPermissionError(user, tenant, 'billing_settings', 'update', 'Permission denied: cannot clear document template override', 'msp/billing:errors.documentTemplate.permissions.clearOverride');
+    if (refusal) return refusal;
     const type = resolveDocumentType(documentType);
     if (typeof type !== 'string') {
       return type;
@@ -274,9 +272,8 @@ export const clearClientDocumentTemplate = withAuth(
 
 export const deleteDocumentTemplate = withAuth(
   async (user, { tenant }, documentType: string, templateId: string): Promise<DeleteDocumentTemplateResult> => {
-    if (!(await hasPermission(user as any, 'billing', 'delete'))) {
-      return permissionError('Permission denied: cannot delete document templates', 'msp/billing:errors.documentTemplate.permissions.delete');
-    }
+    const refusal = await mspBillingPermissionError(user, tenant, 'billing_settings', 'delete', 'Permission denied: cannot delete document templates', 'msp/billing:errors.documentTemplate.permissions.delete');
+    if (refusal) return refusal;
     const type = resolveDocumentType(documentType);
     if (typeof type !== 'string') {
       return type;
@@ -306,9 +303,8 @@ export const listExistingDocumentsForPreview = withAuth(
     documentType: string,
     params?: { search?: string; page?: number; pageSize?: number },
   ): Promise<ExistingDocumentOptionsResult> => {
-    if (!(await hasPermission(user as any, 'billing', 'read'))) {
-      return permissionError('Permission denied: cannot preview document templates', 'msp/billing:errors.documentTemplate.permissions.preview');
-    }
+    const refusal = await mspBillingPermissionError(user, tenant, 'billing_settings', 'read', 'Permission denied: cannot preview document templates', 'msp/billing:errors.documentTemplate.permissions.preview');
+    if (refusal) return refusal;
     if (!(await hasPermission(user as any, 'sales_order', 'read'))) {
       return permissionError('Permission denied: cannot read sales orders', 'msp/billing:errors.documentTemplate.permissions.readSalesOrders');
     }
@@ -366,9 +362,8 @@ export const runAuthoritativeTemplatePreview = withAuth(
     locale?: string,
     existingDocumentId?: string | null,
   ): Promise<PreviewDocumentTemplateResult> => {
-    if (!(await hasPermission(user as any, 'billing', 'read'))) {
-      return permissionError('Permission denied: cannot preview document templates', 'msp/billing:errors.documentTemplate.permissions.preview');
-    }
+    const refusal = await mspBillingPermissionError(user, tenant, 'billing_settings', 'read', 'Permission denied: cannot preview document templates', 'msp/billing:errors.documentTemplate.permissions.preview');
+    if (refusal) return refusal;
     const type = resolveDocumentType(documentType);
     if (typeof type !== 'string') {
       return type;

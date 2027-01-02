@@ -1,4 +1,6 @@
-'use server'
+'use server';
+
+import { hasMspBillingPermission } from '../lib/billing/contractAuthorization';
 
 import { revalidatePath } from 'next/cache'
 import ServiceRateTier from '../models/serviceRateTier'
@@ -7,7 +9,6 @@ import { withTransaction } from '@alga-psa/db'
 import { createTenantKnex } from '@alga-psa/db'
 import { Knex } from 'knex'
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   actionError,
   permissionError,
@@ -56,7 +57,7 @@ function serviceRateTierActionErrorFrom(error: unknown): ServiceRateTierActionEr
  * Get all rate tiers for a specific service
  */
 export const getServiceRateTiers = withAuth(async (user, { tenant }, serviceId: string): Promise<IServiceRateTier[] | ServiceRateTierActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   try {
@@ -77,7 +78,7 @@ export const getServiceRateTiers = withAuth(async (user, { tenant }, serviceId: 
  * Get a specific rate tier by ID
  */
 export const getServiceRateTierById = withAuth(async (user, { tenant }, tierId: string): Promise<IServiceRateTier | null | ServiceRateTierActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   try {
@@ -102,7 +103,7 @@ export const createServiceRateTier = withAuth(async (
   { tenant },
   tierData: ICreateServiceRateTier
 ): Promise<IServiceRateTier | ServiceRateTierActionError> => {
-  if (!await hasPermission(user, 'billing', 'create')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'create')) {
     return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
   }
   const { knex: db } = await createTenantKnex()
@@ -131,7 +132,7 @@ export const updateServiceRateTier = withAuth(async (
   tierId: string,
   tierData: IUpdateServiceRateTier
 ): Promise<IServiceRateTier | null | ServiceRateTierActionError> => {
-  if (!await hasPermission(user, 'billing', 'update')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
     return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
   }
   const { knex: db } = await createTenantKnex()
@@ -158,7 +159,7 @@ export const updateServiceRateTier = withAuth(async (
  * Delete a rate tier
  */
 export const deleteServiceRateTier = withAuth(async (user, { tenant }, tierId: string): Promise<void | ServiceRateTierActionError> => {
-  if (!await hasPermission(user, 'billing', 'delete')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'delete')) {
     return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
   }
   const { knex: db } = await createTenantKnex()
@@ -183,7 +184,7 @@ export const deleteServiceRateTier = withAuth(async (user, { tenant }, tierId: s
  * Delete all rate tiers for a service
  */
 export const deleteServiceRateTiersByServiceId = withAuth(async (user, { tenant }, serviceId: string): Promise<void | ServiceRateTierActionError> => {
-  if (!await hasPermission(user, 'billing', 'delete')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'delete')) {
     return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
   }
   const { knex: db } = await createTenantKnex()
@@ -210,7 +211,7 @@ export const updateServiceRateTiers = withAuth(async (
   serviceId: string,
   tiers: Omit<ICreateServiceRateTier, 'service_id'>[]
 ): Promise<IServiceRateTier[] | ServiceRateTierActionError> => {
-  if (!await hasPermission(user, 'billing', 'update')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
     return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
   }
   const { knex: db } = await createTenantKnex()

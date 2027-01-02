@@ -1,4 +1,6 @@
-'use server'
+'use server';
+
+import { hasMspBillingPermission } from '../lib/billing/contractAuthorization';
 
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import type { BillingCycleType, IClient, IClientContractLineCycle, ISO8601String } from '@alga-psa/types';
@@ -9,7 +11,6 @@ import { hardDeleteInvoice } from './invoiceModification';
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import { toPlainDate } from '@alga-psa/core';
 import { applyClientCadenceChange } from '@alga-psa/shared/billingClients';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
@@ -69,7 +70,7 @@ export const getBillingCycle = withAuth(async (
   { tenant },
   clientId: string
 ): Promise<BillingCycleType | BillingCycleActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   const { knex: conn } = await createTenantKnex();
@@ -93,7 +94,7 @@ export const updateBillingCycle = withAuth(async (
   clientId: string,
   billingCycle: BillingCycleType
 ): Promise<void | BillingCycleActionError> => {
-  if (!await hasPermission(user, 'billing', 'update')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
     return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
   }
   const { knex: conn } = await createTenantKnex();
@@ -135,7 +136,7 @@ export const canCreateNextBillingCycle = withAuth(async (
   { tenant },
   clientId: string
 ): Promise<NextBillingCycleStatus | BillingCycleActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   const { knex: conn } = await createTenantKnex();
@@ -192,7 +193,7 @@ export const getNextBillingCycleStatusForClients = withAuth(async (
 ): Promise<{
   [clientId: string]: NextBillingCycleStatus;
 } | BillingCycleActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   if (clientIds.length === 0) {
@@ -258,7 +259,7 @@ export const createNextBillingCycle = withAuth(async (
   clientId: string,
   effectiveDate?: string
 ): Promise<BillingCycleCreationResult | BillingCycleActionError> => {
-  if (!await hasPermission(user, 'billing', 'create')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'create')) {
     return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
   }
   const { knex: conn } = await createTenantKnex();
@@ -376,7 +377,7 @@ export const removeBillingCycle = withAuth(async (
   { tenant },
   cycleId: string
 ): Promise<BillingCycleMutationResult> => {
-  if (!await hasPermission(user, 'billing', 'delete')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'delete')) {
     return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
   }
   const { knex } = await createTenantKnex();
@@ -416,7 +417,7 @@ export const hardDeleteBillingCycle = withAuth(async (
   { tenant },
   cycleId: string
 ): Promise<BillingCycleMutationResult> => {
-  if (!await hasPermission(user, 'billing', 'delete')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'delete')) {
     return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
   }
   const { knex } = await createTenantKnex();
@@ -706,7 +707,7 @@ export const reverseRecurringInvoice = withAuth(async (
   { tenant },
   params: { invoiceId: string; billingCycleId?: string | null }
 ): Promise<BillingCycleMutationResult> => {
-  if (!await hasPermission(user, 'billing', 'delete')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'delete')) {
     return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
   }
   const invoiceDeleteError = await hardDeleteInvoiceForBillingCycle(params.invoiceId);
@@ -721,7 +722,7 @@ export const hardDeleteRecurringInvoice = withAuth(async (
   { tenant },
   params: { invoiceId: string; billingCycleId?: string | null }
 ): Promise<BillingCycleMutationResult> => {
-  if (!await hasPermission(user, 'billing', 'delete')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'delete')) {
     return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
   }
   const invoiceDeleteError = await hardDeleteInvoiceForBillingCycle(params.invoiceId);
@@ -741,7 +742,7 @@ export const getInvoicedBillingCycles = withAuth(async (
   user,
   { tenant }
 ): Promise<InvoicedBillingCycleRow[] | BillingCycleActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   const { knex: conn } = await createTenantKnex();
@@ -938,7 +939,7 @@ export const getRecurringInvoiceHistoryPaginated = withAuth(async (
   { tenant },
   options: FetchRecurringInvoiceHistoryOptions = {}
 ): Promise<PaginatedRecurringInvoiceHistoryResult | BillingCycleActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   return fetchRecurringInvoiceHistoryPage(tenant, options);
@@ -952,7 +953,7 @@ export const getInvoicedBillingCyclesPaginated = withAuth(async (
   { tenant },
   options: FetchInvoicedCyclesOptions = {}
 ): Promise<PaginatedInvoicedCyclesResult | BillingCycleActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   const result = await fetchRecurringInvoiceHistoryPage(tenant, options);
@@ -969,7 +970,7 @@ export const getAllBillingCycles = withAuth(async (
   user,
   { tenant }
 ): Promise<{ [clientId: string]: BillingCycleType } | BillingCycleActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   const { knex: conn } = await createTenantKnex();

@@ -27,7 +27,7 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: unknown[]) => fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+  withAuth: (fn: any) => (...args: unknown[]) => fn({ user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('@alga-psa/auth/lib/catalogCostPolicy', () => ({

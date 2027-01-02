@@ -1,13 +1,17 @@
 'use server';
 
+import { assertContractLineMutationById, assertMspBillingPrincipal, hasMspBillingPermission, lockContractLineOwner } from '../lib/billing/contractAuthorization';
+
+import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
-import { assertContractLineClientScope, assertContractConfigurationClientScope } from '../lib/billing/contractLineClientScope';
 
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
+import type { Knex } from 'knex';
+import { authorizeConfigurationUpsert } from '../lib/billing/contractLineMembership';
 import { withTransaction } from '@alga-psa/db';
+import { writeBucketOverlayInTransaction } from '../lib/billing/bucketOverlayWrites';
 import { inCommitHookTransaction } from '../lib/tax-provider/calculateAfterCommit';
-import { upsertBucketOverlayInTransaction } from './bucketOverlayActions';
 import { ContractLineServiceConfigurationService, type ConfigurationRebindInput } from '../services/contractLineServiceConfigurationService';
 import {
   IContractLineServiceConfiguration,
@@ -21,7 +25,6 @@ import {
   IUserWithRoles
 } from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   actionError,
   permissionError,
@@ -34,12 +37,27 @@ import {
 
 export type { ContractLineServiceConfigActionError };
 
-async function isTemplateLine(knex: any, tenant: string, contractLineId: string): Promise<boolean> {
-  const row = await tenantDb(knex, tenant)
-    .table('contract_template_lines')
-    .where({ template_line_id: contractLineId })
-    .first();
-  return Boolean(row);
+async function lockConfigurationOwner(
+  trx: Knex.Transaction,
+  tenant: string,
+  configId: string,
+  authorization?: { user: IUserWithRoles; action: 'update' | 'delete' },
+) {
+  await lockTenantBilling(trx, tenant);
+  const db = tenantDb(trx, tenant);
+  const config = await db.table('contract_line_service_configuration')
+    .where({ config_id: configId }).first('contract_line_id');
+  if (!config) throw new Error('Service configuration not found.');
+  if (authorization) {
+    await assertContractLineMutationById(trx, authorization.user, tenant, config.contract_line_id, authorization.action, 'live');
+  } else {
+    await lockContractLineOwner(trx, tenant, config.contract_line_id, 'live');
+  }
+  const locked = await db.table('contract_line_service_configuration')
+    .where({ config_id: configId, contract_line_id: config.contract_line_id })
+    .forUpdate().first('contract_line_id');
+  if (!locked) throw new Error('Service configuration not found.');
+  return locked.contract_line_id as string;
 }
 
 async function assertContractLineIsAuthorableByLineId(
@@ -88,7 +106,7 @@ export const getConfigurationWithDetails = withAuth(async (
   effectiveDate?: string
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex } = await createTenantKnex();
@@ -113,7 +131,7 @@ export const getConfigurationsForPlan = withAuth(async (
   contractLineId: string
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex } = await createTenantKnex();
@@ -139,7 +157,7 @@ export const getConfigurationForService = withAuth(async (
   serviceId: string
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex } = await createTenantKnex();
@@ -167,7 +185,7 @@ export const createConfiguration = withAuth(async (
   userTypeRates?: Array<Omit<IUserTypeRate, 'created_at' | 'updated_at' | 'config_id' | 'rate_id'>>
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'create')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'create')) {
       return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
     }
     const { knex } = await createTenantKnex();
@@ -175,7 +193,7 @@ export const createConfiguration = withAuth(async (
       throw new Error('tenant context not found');
     }
     return await withTransaction(knex, async (trx) => {
-      await lockTenantBilling(trx, tenant);
+      await assertContractLineMutationById(trx, user, tenant, baseConfig.contract_line_id, 'create', 'live');
       await assertContractLineIsAuthorableByLineId(trx, tenant, baseConfig.contract_line_id);
       const service = new ContractLineServiceConfigurationService(trx, tenant);
       return await service.createConfiguration(baseConfig, typeConfig, rateTiers as any, userTypeRates);
@@ -199,14 +217,13 @@ export const updateConfiguration = withAuth(async (
   rateTiers?: IContractLineServiceRateTierInput[]
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
       return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
     const { knex } = await createTenantKnex();
     if (!tenant) throw new Error('tenant context not found');
     return await withTransaction(knex, async (trx) => {
-      await lockTenantBilling(trx, tenant);
-      await assertContractConfigurationClientScope(trx, tenant, user, configId);
+      await lockConfigurationOwner(trx, tenant, configId, { user, action: 'update' });
       await assertContractLineIsAuthorableByConfigId(trx, tenant, configId);
       const service = new ContractLineServiceConfigurationService(trx, tenant);
       return service.updateConfiguration(configId, baseConfig, typeConfig, rateTiers as any);
@@ -228,12 +245,15 @@ export const rebindConfiguration = withAuth(async (
   input: ConfigurationRebindInput,
 ) => {
   try {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'delete')) {
+      return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
+    }
     const { knex } = await createTenantKnex();
     if (!tenant) throw new Error('tenant context not found');
     return await withTransaction(knex, async (trx) => {
-      await lockTenantBilling(trx, tenant);
-      await assertContractConfigurationClientScope(trx, tenant, user, configId);
-      await assertContractLineClientScope(trx, tenant, user, input.targetContractLineId);
+      const lineId = await lockConfigurationOwner(trx, tenant, configId);
+      await assertContractLineClientScope(trx, tenant, user, lineId);
+      await assertContractLineMutationById(trx, user, tenant, input.targetContractLineId, 'create', 'live');
       const service = new ContractLineServiceConfigurationService(trx, tenant);
       return service.rebindConfiguration(user as IUserWithRoles, configId, input);
     });
@@ -251,16 +271,18 @@ export const deleteConfiguration = withAuth(async (
   configId: string
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'delete')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'delete')) {
       return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
     }
     const { knex } = await createTenantKnex();
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    await assertContractLineIsAuthorableByConfigId(knex, tenant, configId);
-    const service = new ContractLineServiceConfigurationService(knex, tenant);
-    return await service.deleteConfiguration(configId);
+    return await withTransaction(knex, async (trx) => {
+      await lockConfigurationOwner(trx, tenant, configId, { user, action: 'delete' });
+      await assertContractLineIsAuthorableByConfigId(trx, tenant, configId);
+      return new ContractLineServiceConfigurationService(trx, tenant).deleteConfiguration(configId);
+    });
   } catch (error) {
     console.error(`Error deleting service configuration ${configId}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);
@@ -279,17 +301,16 @@ export const upsertPlanServiceHourlyConfiguration = withAuth(async (
   hourlyConfigData: Partial<IContractLineServiceHourlyConfig>
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'create')) {
-      return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
-    }
+    assertMspBillingPrincipal(user, tenant);
     const { knex } = await createTenantKnex();
     if (!tenant) throw new Error('tenant context not found');
     return await withTransaction(knex, async (trx) => {
-      await lockTenantBilling(trx, tenant);
-      await assertContractLineClientScope(trx, tenant, user, contractLineId);
+      const target = await authorizeConfigurationUpsert(trx, tenant, user, contractLineId, { serviceId });
       await assertContractLineIsAuthorableByLineId(trx, tenant, contractLineId);
       const service = new ContractLineServiceConfigurationService(trx, tenant);
-      return await service.upsertPlanServiceHourlyConfiguration(contractLineId, serviceId, hourlyConfigData, user as IUserWithRoles);
+      return service.upsertPlanServiceHourlyConfiguration(
+        contractLineId, serviceId, hourlyConfigData, user, target.kind === 'live' ? 'live' : 'auto',
+      );
     });
   } catch (error) {
     console.error(`Error upserting hourly configuration for contract line ${contractLineId} and service ${serviceId}:`, error);
@@ -309,60 +330,33 @@ export const upsertPlanServiceBucketConfigurationAction = withAuth(async (
   bucketConfigData: Partial<IContractLineServiceBucketConfig>
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'create')) {
-      return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
-    }
+    assertMspBillingPrincipal(user, tenant);
     const { knex } = await createTenantKnex();
-    await assertContractLineClientScope(knex, tenant, user, contractLineId);
-    if (!tenant) {
-      throw new Error('tenant context not found');
-    }
-    await assertContractLineIsAuthorableByLineId(knex, tenant, contractLineId);
-    // Route through the compat layer so the bucket overlay is materialized as
-    // the single-member pool the engine and burn service actually read. The
-    // legacy per-service tables are frozen; writing only those (as this action
-    // used to) silently produced buckets that never billed or burned.
-    const totalMinutes = bucketConfigData.total_minutes;
-    const overageRate = bucketConfigData.overage_rate;
-    if (totalMinutes == null || overageRate == null) {
-      return actionError('Missing required bucket overlay fields.', 'msp/contract-lines:errors.configuration.bucketOverlayFieldsMissing');
-    }
-    // LEVERAGE: pattern template-vs-live-branch — template lines have no bucket pools; they
-    // store the overlay in contract_template_line_service_bucket_config.
-    if (await isTemplateLine(knex, tenant, contractLineId)) {
-      const templateService = new ContractLineServiceConfigurationService(knex, tenant);
-      const configId = await templateService.upsertPlanServiceBucketConfiguration(contractLineId, serviceId, {
-        total_minutes: totalMinutes,
-        overage_rate: overageRate,
+    return await withTransaction(knex, async (trx) => {
+      const target = await authorizeConfigurationUpsert(trx, tenant, user, contractLineId, {
+        serviceId,
+        bucketOverlay: true,
+      });
+      await assertContractLineIsAuthorableByLineId(trx, tenant, contractLineId);
+      const { total_minutes, overage_rate } = bucketConfigData;
+      if (total_minutes == null || overage_rate == null) {
+        return actionError('Missing required bucket overlay fields.', 'msp/contract-lines:errors.configuration.bucketOverlayFieldsMissing');
+      }
+      const overlay = {
+        total_minutes,
+        overage_rate,
         allow_rollover: bucketConfigData.allow_rollover ?? false,
         billing_period: bucketConfigData.billing_period ?? 'monthly',
-      }, user as IUserWithRoles);
+      };
+      const configId = target.kind === 'template'
+        ? await new ContractLineServiceConfigurationService(trx, tenant)
+          .upsertPlanServiceBucketConfiguration(contractLineId, serviceId, overlay, user)
+        : await writeBucketOverlayInTransaction(trx, tenant, contractLineId, serviceId, {
+          ...overlay,
+          billing_period: overlay.billing_period as 'weekly' | 'monthly',
+        }, null, null, 'configuration');
       return { configId };
-    }
-    let configId = '';
-    await withTransaction(knex, async (trx) => {
-      await lockTenantBilling(trx, tenant);
-      await assertContractLineClientScope(trx, tenant, user, contractLineId);
-      await assertContractLineIsAuthorableByLineId(trx, tenant, contractLineId);
-      configId = await upsertBucketOverlayInTransaction(
-        trx,
-        tenant,
-        user,
-        contractLineId,
-        serviceId,
-        {
-          total_minutes: totalMinutes,
-          overage_rate: overageRate,
-          allow_rollover: bucketConfigData.allow_rollover ?? false,
-          billing_period: (bucketConfigData.billing_period ?? 'monthly') as 'weekly' | 'monthly',
-        },
-        null,
-        null,
-      );
     });
-    // Backward-compatible success contract: the returned value must carry the
-    // configId (the pool identity serving this (line, service) overlay).
-    return { configId };
   } catch (error) {
     console.error(`Error upserting bucket configuration for contract line ${contractLineId} and service ${serviceId}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);
@@ -404,56 +398,43 @@ export const upsertPlanServiceConfiguration = withAuth(async (
   payload: UsageConfigPayload
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'create')) {
-      return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
-    }
+    assertMspBillingPrincipal(user, tenant);
     const { knex } = await createTenantKnex();
-    await assertContractLineClientScope(knex, tenant, user, payload.contractLineId);
-    if (!tenant) {
-      throw new Error('tenant context not found');
-    }
-    await assertContractLineIsAuthorableByLineId(knex, tenant, payload.contractLineId);
-    const service = new ContractLineServiceConfigurationService(knex, tenant);
-
-    // LEVERAGE: pattern template-vs-live-branch — template usage config is a plain upsert (no tiers/measurement mode).
-    if (await isTemplateLine(knex, tenant, payload.contractLineId)) {
-      if (payload.enable_tiered_pricing || (payload.tiers && payload.tiers.length > 0)) {
-        return actionError('Rate tiers are not supported on contract template lines; remove the tiers or configure them on a live contract line.');
-      }
-      return await service.upsertPlanServiceUsageConfiguration(payload.contractLineId, payload.serviceId, {
-        unit_rate: payload.base_rate,
-        unit_of_measure: payload.unit_of_measure,
-        enable_tiered_pricing: payload.enable_tiered_pricing,
-        minimum_usage: payload.minimum_usage,
-      }, user as IUserWithRoles);
-    }
-
-    const usageConfig: Partial<IContractLineServiceUsageConfig> = {
-      unit_of_measure: payload.unit_of_measure ?? resolveUnitOfMeasure({ fallback: 'C62' }).label,
-      enable_tiered_pricing: payload.enable_tiered_pricing ?? false,
-      minimum_usage: payload.minimum_usage ?? undefined,
-      base_rate: payload.base_rate ?? undefined
-    };
-
-    const rateTiers: IContractLineServiceRateTierInput[] | undefined = payload.enable_tiered_pricing
-      ? (payload.tiers || []).map(tier => ({
-        min_quantity: tier.min_quantity,
-        max_quantity: tier.max_quantity,
-        rate: tier.rate
-      }))
-      : undefined;
-
-    // One transaction for the transition guard AND the pricing writes: a
-    // refused measurement transition rolls back everything (no configuration
-    // half-saved under the old mode), and a failure after the transition
-    // rolls the mode back too — no partial pricing writes in either order.
     return await inCommitHookTransaction(knex, async (trx) => {
-      await lockTenantBilling(trx, tenant);
-      await assertContractLineClientScope(trx, tenant, user, payload.contractLineId);
+      const target = await authorizeConfigurationUpsert(trx, tenant, user, payload.contractLineId, {
+        serviceId: payload.serviceId,
+      });
       await assertContractLineIsAuthorableByLineId(trx, tenant, payload.contractLineId);
       const txService = new ContractLineServiceConfigurationService(trx, tenant);
-      const existing = await txService.getConfigurationForService(payload.contractLineId, payload.serviceId);
+      if (target.kind === 'template') {
+        if (payload.enable_tiered_pricing || (payload.tiers && payload.tiers.length > 0)) {
+          return actionError('Rate tiers are not supported on contract template lines; remove the tiers or configure them on a live contract line.');
+        }
+        return await txService.upsertPlanServiceUsageConfiguration(payload.contractLineId, payload.serviceId, {
+          unit_rate: payload.base_rate,
+          unit_of_measure: payload.unit_of_measure,
+          enable_tiered_pricing: payload.enable_tiered_pricing,
+          minimum_usage: payload.minimum_usage,
+        }, user as IUserWithRoles);
+      }
 
+      const usageConfig: Partial<IContractLineServiceUsageConfig> = {
+        unit_of_measure: payload.unit_of_measure ?? resolveUnitOfMeasure({ fallback: 'C62' }).label,
+        enable_tiered_pricing: payload.enable_tiered_pricing ?? false,
+        minimum_usage: payload.minimum_usage ?? undefined,
+        base_rate: payload.base_rate ?? undefined
+      };
+
+      const rateTiers: IContractLineServiceRateTierInput[] | undefined = payload.enable_tiered_pricing
+        ? (payload.tiers || []).map(tier => ({
+          min_quantity: tier.min_quantity,
+          max_quantity: tier.max_quantity,
+          rate: tier.rate
+        }))
+        : undefined;
+
+
+      const existing = await txService.getConfigurationForService(payload.contractLineId, payload.serviceId, 'live');
       if (existing) {
         await txService.updateConfiguration(existing.config_id, undefined,
           {...usageConfig, measurement_mode: payload.measurement_mode}, rateTiers as any);
@@ -511,16 +492,17 @@ export const upsertUserTypeRatesForConfig = withAuth(async (
   rates: Array<Omit<IUserTypeRate, 'rate_id' | 'config_id' | 'created_at' | 'updated_at' | 'tenant'>>
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'create')) {
-      return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
-    }
+    assertMspBillingPrincipal(user, tenant);
     const { knex } = await createTenantKnex();
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    await assertContractLineIsAuthorableByConfigId(knex, tenant, configId);
-    const service = new ContractLineServiceConfigurationService(knex, tenant);
-    return await service.upsertUserTypeRates(configId, rates);
+    return await withTransaction(knex, async (trx) => {
+      const lineId = await lockConfigurationOwner(trx, tenant, configId);
+      await authorizeConfigurationUpsert(trx, tenant, user, lineId, { configId });
+      await assertContractLineIsAuthorableByConfigId(trx, tenant, configId);
+      return new ContractLineServiceConfigurationService(trx, tenant).upsertUserTypeRates(configId, rates);
+    });
   } catch (error) {
     console.error(`Error upserting user type rates for service configuration ${configId}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);

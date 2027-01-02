@@ -1436,12 +1436,13 @@ export class ContractLineServiceConfigurationService {
     serviceId: string,
     hourlyConfigData: Partial<Omit<IContractLineServiceHourlyConfig, 'config_id' | 'tenant' | 'created_at' | 'updated_at'>>,
     actor?: IUserWithRoles,
+    mode: 'auto' | 'live' = 'auto',
   ): Promise<string> {
     await this.initKnex();
 
     return await inCommitHookTransaction(this.knex, async (trx) => {
       // LEVERAGE: pattern template-vs-live-branch — see getConfigurationForService
-      if (await this.findTemplateLine(trx, contractLineId)) {
+      if (mode === 'auto' && await this.findTemplateLine(trx, contractLineId)) {
         const configId = await this.ensureTemplateBaseConfig(trx, contractLineId, serviceId, 'Hourly');
         await this.upsertTemplateTypeConfig(trx, configId, 'Hourly', hourlyConfigData);
         return configId;

@@ -4,7 +4,14 @@ import { NextRequest } from 'next/server';
 import { v4 as uuidv4 } from 'uuid';
 
 import { BaseService, tenantDb } from '@alga-psa/db';
+import { sanitizeUserForResponse } from '@alga-psa/types';
+import type { ApiContext } from '@/lib/api/middleware/apiMiddleware';
+import { handleApiError } from '@/lib/api/middleware/apiMiddleware';
+import { ApiContractLineController } from '@/lib/api/controllers/ApiContractLineController';
+import { PUT as putFixedConfig } from '@/app/api/v1/contract-lines/[id]/fixed-config/route';
+import { setRequestContext } from '@/lib/api/utils/requestContext';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { createUser } from '../../../../test-utils/testDataFactory';
 
 // Route handlers must run without a live app server: bypass API-key auth and
 // inject the authenticated context the handlers read via requireRequestContext.
@@ -12,20 +19,32 @@ vi.mock('@/lib/api/middleware/withApiKeyRouteAuth', () => ({
   withApiKeyRouteAuth: (handler: unknown) => handler,
 }));
 
-// The routes ask for a billing permission; granting it is not what these tests are about.
-vi.mock('@/lib/api/middleware/apiContextPermission', () => ({
-  hasApiContextPermission: vi.fn(async () => true),
-}));
-vi.mock('@/lib/db/db', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/db/db')>()),
-  getConnection: vi.fn(async () => db),
-}));
-
 // The route/controller layer creates its own service instances, so point the
 // inherited `getKnex()` at the test database and run the service's own
 // `withTransaction` on a real transaction.
 let db: Knex;
 let tenantId: string;
+let apiContext: ApiContext;
+const actingPrincipals = new Set<string>();
+
+// CE fixtures store the principal's grants on an internal user row. EE widens
+// the user_type constraint; model that part of its authenticated identity here.
+vi.mock('@alga-psa/users/actions', async (original) => {
+  const actual = await original<typeof import('@alga-psa/users/actions')>();
+  return {
+    ...actual,
+    findUserByIdForApi: async (id: string, tenant: string) => {
+      if (!actingPrincipals.has(id)) return actual.findUserByIdForApi(id, tenant);
+      const row = await tenantDb(db, tenant).table('users').where({ user_id: id, is_inactive: false }).first();
+      return row ? { ...sanitizeUserForResponse(row), user_type: 'service' } : null;
+    },
+  };
+});
+
+vi.mock('@/lib/db/db', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/db/db')>(),
+  getConnection: async () => db,
+}));
 
 vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<typeof import('@alga-psa/db')>('@alga-psa/db');
@@ -73,20 +92,51 @@ async function cleanupTenant(id: string): Promise<void> {
   await tenantTable(id, 'contracts').del();
   await tenantTable(id, 'contract_template_lines').del();
   await tenantTable(id, 'contract_templates').del();
+  await tenantTable(id, 'user_roles').del();
+  await tenantTable(id, 'role_permissions').del();
+  await tenantTable(id, 'roles').del();
+  await tenantTable(id, 'permissions').del();
+  await tenantTable(id, 'users').del();
   await tenantRows().where({ tenant: id }).del();
 }
 
-function contextFor(id: string) {
-  return { tenant: id, userId: uuidv4(), user: { user_id: uuidv4() } };
+async function createBillingApiContext(
+  tenant: string,
+  grants = ['read', 'create', 'update'],
+  userType: 'internal' | 'service' = 'internal',
+): Promise<ApiContext> {
+  const userId = await createUser(db, tenant, { user_type: 'internal' });
+  if (userType === 'service') actingPrincipals.add(userId);
+  const roleId = uuidv4();
+  await tenantTable(tenant, 'roles').insert({ tenant, role_id: roleId, role_name: `Route billing ${roleId}`, msp: true, client: false });
+  await tenantTable(tenant, 'user_roles').insert({ tenant, user_id: userId, role_id: roleId });
+
+  const permissions = grants.map((action) => ({
+    tenant, permission_id: uuidv4(), resource: 'billing', action, msp: true, client: false,
+  }));
+  for (const permission of permissions) {
+    const existing = await tenantTable(tenant, 'permissions')
+      .where({ resource: 'billing', action: permission.action, msp: true, client: false }).first();
+    if (!existing) await tenantTable(tenant, 'permissions').insert(permission);
+  }
+  const storedPermissions = await tenantTable(tenant, 'permissions')
+    .where({ resource: 'billing', msp: true, client: false }).whereIn('action', grants);
+  if (storedPermissions.length) await tenantTable(tenant, 'role_permissions').insert(storedPermissions.map(({ permission_id }) => ({
+    tenant, role_id: roleId, permission_id,
+  })));
+
+  const user = await tenantTable(tenant, 'users').where({ user_id: userId }).first();
+  if (!user) throw new Error('Billing route fixture user was not created');
+  return { tenant, userId, user: sanitizeUserForResponse(user) };
 }
 
-function makeRequest(url: string, method: string, body?: unknown, context?: { tenant: string; userId: string }) {
+function makeRequest(url: string, method: string, body?: unknown) {
   const request = new NextRequest(url, {
     method,
     headers: { 'content-type': 'application/json' },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
-  (request as any).context = context ?? contextFor(tenantId);
+  setRequestContext(request, apiContext);
   return request;
 }
 
@@ -188,6 +238,7 @@ describe('contract line route endpoints (no app server)', () => {
       client_name: `Route Tenant ${tenantId.slice(0, 8)}`,
       email: `tenant-${tenantId.slice(0, 8)}@example.com`,
     });
+    apiContext = await createBillingApiContext(tenantId);
   });
 
   afterEach(async () => {
@@ -195,6 +246,7 @@ describe('contract line route endpoints (no app server)', () => {
       await cleanupTenant(id);
     }
     tenantsToCleanup.clear();
+    actingPrincipals.clear();
   });
 
   afterAll(async () => {
@@ -202,6 +254,58 @@ describe('contract line route endpoints (no app server)', () => {
     if (db) {
       await db.destroy();
     }
+  });
+
+  const controller = new ApiContractLineController();
+  describe.each([
+    ['upsertFixedPlanConfig', controller.upsertFixedPlanConfig()],
+    ['upsertFixedContractLineConfig', controller.upsertFixedContractLineConfig()],
+    ['exported PUT fixed-config route', putFixedConfig],
+  ] as const)('%s authorization and persistence', (_name, put) => {
+    it.each([
+      ['create-only owner', ['create'], null, 403],
+      ['update-only owner', ['update'], null, 200],
+      ['only effective user has update', ['update'], ['create'], 403],
+      ['only acting principal has update', ['create'], ['update'], 403],
+      ['both identities have update', ['update'], ['update'], 200],
+      ['owner has no billing grants', [], null, 403],
+    ] as const)('%s', async (_caller, ownerGrants, principalGrants, status) => {
+      const id = await insertContractLine('Stored fixed line', 'Fixed', await insertContract('Fixed contract'));
+      const initial = { base_rate: 12500, enable_proration: false, billing_cycle_alignment: 'start' };
+      const updated = { base_rate: 17000, enable_proration: true, billing_cycle_alignment: 'prorated' };
+      const fixedLine = () => tenantTable(tenantId, 'contract_lines').where({ contract_line_id: id });
+      await fixedLine().update({
+        custom_rate: initial.base_rate,
+        rate_provenance: 'custom',
+        enable_proration: initial.enable_proration,
+        billing_cycle_alignment: initial.billing_cycle_alignment,
+      });
+      const readConfig = async () => {
+        const row = await fixedLine().first('custom_rate', 'enable_proration', 'billing_cycle_alignment');
+        expect(row).toBeDefined();
+        return {
+          base_rate: Number(row.custom_rate),
+          enable_proration: row.enable_proration,
+          billing_cycle_alignment: row.billing_cycle_alignment,
+        };
+      };
+      expect(await readConfig()).toEqual(initial);
+
+      apiContext = await createBillingApiContext(tenantId, [...ownerGrants]);
+      if (principalGrants) {
+        const acting = await createBillingApiContext(tenantId, [...principalGrants], 'service');
+        apiContext.viaPrincipalUserId = acting.userId;
+      }
+      const request = makeRequest(`http://localhost/api/v1/contract-lines/${id}/fixed-config`, 'PUT', updated);
+      const response = await put(request, { params: Promise.resolve({ id }) }).catch(handleApiError);
+      expect(response.status).toBe(status);
+      expect(await readConfig()).toEqual(status === 200 ? updated : initial);
+      if (status === 200) {
+        expect(await response.json()).toMatchObject({
+          success: true, data: { ...updated, base_rate: expect.anything(), contract_line_id: id },
+        });
+      }
+    });
   });
 
   it('POST /api/v1/contract-lines creates a contract line', async () => {

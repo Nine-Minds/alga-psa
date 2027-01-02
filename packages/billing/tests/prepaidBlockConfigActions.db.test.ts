@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import knexLib from 'knex';
 import { runWithTenant } from '@alga-psa/db';
@@ -21,14 +21,18 @@ const connection = {
 
 
 const hoisted = vi.hoisted(() => {
-  const state = { db: null as any, tenant: '' };
-  const withAuthMock = (fn: any) => (...args: any[]) => fn({ user_id: 'u1', user_type: 'internal' }, { tenant: state.tenant }, ...args);
+  // grants: null allows everything; a set limits the caller to those permissions.
+  const state = { db: null as any, tenant: '', grants: null as Set<string> | null };
+  const withAuthMock = (fn: any) => (...args: any[]) => fn({ user_id: 'u1', user_type: 'internal', tenant: state.tenant }, { tenant: state.tenant }, ...args);
   return Object.assign(state, { withAuthMock });
 });
 const withAuthMock = hoisted.withAuthMock;
 vi.mock('@alga-psa/auth', () => ({ withAuth: hoisted.withAuthMock, getSession: vi.fn(async () => null) }));
 vi.mock('@alga-psa/auth/withAuth', () => ({ withAuth: hoisted.withAuthMock }));
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
+    !hoisted.grants || hoisted.grants.has(`${resource}:${action}`)),
+}));
 vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<any>('@alga-psa/db');
   return { ...actual, createTenantKnex: vi.fn(async () => ({ knex: hoisted.db, tenant: hoisted.tenant })) };
@@ -106,6 +110,8 @@ describe.runIf(enabled)('Prepaid Block line config actions', () => {
     if (!db) return;
     for (const table of [
       'hour_block_time_allocations', 'hour_block_audit', 'hour_block_service_scopes', 'hour_blocks',
+      'contract_template_line_prepaid_blocks', 'contract_template_line_services', 'contract_template_lines',
+      'contract_templates',
       'contract_line_block_issuances', 'contract_line_prepaid_blocks', 'contract_line_bucket_services', 'contract_line_buckets',
       'contract_line_service_hourly_configs', 'contract_line_service_configuration', 'contract_line_services',
       'contract_lines', 'client_contracts', 'contracts', 'service_catalog', 'service_types', 'clients', 'tenants',
@@ -281,5 +287,106 @@ describe.runIf(enabled)('Prepaid Block line config actions', () => {
       services: [{ service_id: svcA, quantity: 1 }], prepaid_block: validConfig,
     }));
     expect(messageOf(nonHourly)).toContain('Only Hourly');
+  });
+
+  describe('create and update grants', () => {
+    const updateOnly = ['billing:read', 'billing:update'];
+    const createOnly = ['billing:read', 'billing:create'];
+    const as = (grants: string[]) => { hoisted.grants = new Set(grants); };
+    afterEach(() => { hoisted.grants = null; });
+
+    const pool = { total_minutes: 600, overage_rate: 0, allow_rollover: false, billing_period: 'monthly' as const };
+    const members = () => [{ service_id: svcA, burn_multiplier: 1 }];
+    const changed = { ...validConfig, block_minutes: 1200 };
+
+    async function newTemplateLine() {
+      const templateId = uuidv4();
+      const templateLineId = uuidv4();
+      await db('contract_templates').insert({ tenant, template_id: templateId, template_name: `Grants ${templateId.slice(0, 6)}`, currency_code: 'EUR' });
+      await db('contract_template_lines').insert({
+        tenant, template_line_id: templateLineId, template_id: templateId, template_line_name: 'Grants line', line_type: 'Hourly',
+      });
+      await db('contract_template_line_services').insert({ tenant, template_line_id: templateLineId, service_id: svcA, display_order: 0 });
+      return templateLineId;
+    }
+
+    const targets = [
+      {
+        kind: 'live',
+        seed: () => newLine(),
+        save: (id: string, config: typeof validConfig) => actions.upsertContractLinePrepaidBlock(id, config),
+        rows: async (id: string) => [
+          await db('contract_line_prepaid_blocks').where({ tenant, contract_line_id: id }),
+          await db('contract_line_block_issuances').where({ tenant, contract_line_id: id }),
+        ],
+      },
+      {
+        kind: 'template',
+        seed: newTemplateLine,
+        save: (id: string, config: typeof validConfig) => actions.upsertTemplateLinePrepaidBlock(id, config),
+        rows: async (id: string) => [
+          await db('contract_template_line_prepaid_blocks').where({ tenant, template_line_id: id }),
+        ],
+      },
+    ];
+
+    describe.each(targets)('$kind line prepaid block', ({ seed, save, rows }) => {
+      it('refuses creation to an update-only user and writes nothing', async () => {
+        const id = await seed();
+        const before = await rows(id);
+        as(updateOnly);
+        expect((await save(id, validConfig)).permissionError).toContain('Permission denied');
+        expect(await rows(id)).toEqual(before);
+      });
+
+      it('lets a create-only user create, then refuses to replace the config', async () => {
+        const id = await seed();
+        as(createOnly);
+        expect(messageOf(await save(id, validConfig))).toBe('');
+        const created = await rows(id);
+        expect(created[0]).toHaveLength(1);
+        expect((await save(id, changed)).permissionError).toContain('Permission denied');
+        expect(await rows(id)).toEqual(created);
+      });
+
+      it('lets an update-only user edit an existing config', async () => {
+        const id = await seed();
+        expect(messageOf(await save(id, validConfig))).toBe('');
+        as(updateOnly);
+        expect(messageOf(await save(id, changed))).toBe('');
+        expect((await rows(id))[0][0].block_minutes).toBe(1200);
+      });
+    });
+
+    const poolRows = async (id: string) => [
+      await db('contract_line_buckets').where({ tenant, contract_line_id: id }),
+      await db('contract_line_bucket_services').where({ tenant, contract_line_id: id }),
+    ];
+
+    it('refuses pool creation to an update-only user and writes nothing', async () => {
+      const lineId = await newLine();
+      as(updateOnly);
+      expect((await poolActions.createBucketPool(lineId, pool, members())).permissionError).toContain('Permission denied');
+      expect(await poolRows(lineId)).toEqual([[], []]);
+    });
+
+    it('lets a create-only user create a pool', async () => {
+      const lineId = await newLine();
+      as(createOnly);
+      const result = await poolActions.createBucketPool(lineId, pool, members());
+      expect(messageOf(result)).toBe('');
+      const [pools, memberships] = await poolRows(lineId);
+      expect(pools).toHaveLength(1);
+      expect(memberships).toHaveLength(1);
+    });
+
+    it('lets an update-only user edit an existing pool', async () => {
+      const lineId = await newLine();
+      const existing = await poolActions.createBucketPool(lineId, pool, members());
+      as(updateOnly);
+      const result = await poolActions.updateBucketPool(existing.bucket_id, { ...pool, total_minutes: 900 });
+      expect(messageOf(result)).toBe('');
+      expect(Number((await poolRows(lineId))[0][0].total_minutes)).toBe(900);
+    });
   });
 });

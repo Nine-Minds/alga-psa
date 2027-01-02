@@ -1,5 +1,7 @@
 
-'use server'
+'use server';
+
+import { hasMspBillingPermission, lockLiveContractOwner } from '../lib/billing/contractAuthorization';
 
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 // server/src/lib/actions/contractLinePresetActions.ts
@@ -12,7 +14,6 @@ import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import { getAnalyticsAsync } from '../lib/authHelpers';
 import {
     DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
@@ -25,7 +26,6 @@ import {
 import { getUnsupportedRecurringAuthoringCombinationMessage } from '@shared/billingClients/recurringAuthoringValidation';
 import { getContractLineBillingCycle } from '@shared/billingClients/clientCadenceLineFrequency';
 import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
-import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 
 
@@ -46,7 +46,7 @@ import {
     getFixedServiceBasisIssue,
     isUnitFixedService,
 } from '../lib/fixedServiceBasis';
-import { upsertBucketOverlayInTransaction } from './bucketOverlayActions';
+import { writeBucketOverlayInTransaction } from '../lib/billing/bucketOverlayWrites';
 import {
     assertNonNegativeRate,
     captureCopiedLineAnalytics,
@@ -69,7 +69,7 @@ export const getContractLinePresets = withAuth(async (user, { tenant }): Promise
         const { knex } = await createTenantKnex();
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'read', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx)) {
                 throw new ContractLinePresetDomainError('Permission denied: Cannot read contract line presets');
             }
 
@@ -91,7 +91,7 @@ export const getContractLinePresetById = withAuth(async (user, { tenant }, prese
         const { knex } = await createTenantKnex();
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'read', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx)) {
                 throw new ContractLinePresetDomainError('Permission denied: Cannot read contract line presets');
             }
 
@@ -126,7 +126,7 @@ export const createContractLinePreset = withAuth(async (
         const { knex } = await createTenantKnex();
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'create', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'create', trx)) {
                 throw new ContractLinePresetDomainError('Permission denied: Cannot create contract line presets');
             }
 
@@ -171,7 +171,7 @@ export const updateContractLinePreset = withAuth(async (
         const { knex } = await createTenantKnex();
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'update', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'update', trx)) {
                 throw new ContractLinePresetDomainError('Permission denied: Cannot update contract line presets');
             }
 
@@ -220,7 +220,7 @@ export const deleteContractLinePreset = withAuth(async (user, { tenant }, preset
         const { knex } = await createTenantKnex();
 
         await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'delete', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'delete', trx)) {
                 throw new ContractLinePresetDomainError('Permission denied: Cannot delete contract line presets');
             }
 
@@ -244,7 +244,7 @@ export const getContractLinePresetServices = withAuth(async (user, { tenant }, p
         const { knex } = await createTenantKnex();
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'read', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx)) {
                 throw new ContractLinePresetDomainError('Permission denied: Cannot read contract line preset services');
             }
 
@@ -269,7 +269,7 @@ export const getContractLinePresetServiceCounts = withAuth(async (user, { tenant
         const { knex } = await createTenantKnex();
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'read', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx)) {
                 throw new ContractLinePresetDomainError('Permission denied: Cannot read contract line preset services');
             }
 
@@ -356,7 +356,7 @@ export const updateContractLinePresetServices = withAuth(async (
         const { knex } = await createTenantKnex();
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'update', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'update', trx)) {
                 throw new ContractLinePresetDomainError('Permission denied: Cannot update contract line preset services');
             }
 
@@ -383,7 +383,7 @@ export const getContractLinePresetFixedConfig = withAuth(async (user, { tenant }
         const { knex } = await createTenantKnex();
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'read', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx)) {
                 throw new ContractLinePresetDomainError('Permission denied: Cannot read contract line preset fixed config');
             }
 
@@ -413,7 +413,7 @@ export const updateContractLinePresetFixedConfig = withAuth(async (
         const { knex } = await createTenantKnex();
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'update', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'update', trx)) {
                 throw new ContractLinePresetDomainError('Permission denied: Cannot update contract line preset fixed config');
             }
 
@@ -449,10 +449,11 @@ export const copyPresetToContractLine = withAuth(async (
 
         const copiedLineAnalytics: ContractLineCopiedAnalytics[] = [];
         const contractLineId = await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'create', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'create', trx)) {
                 throw new ContractLinePresetDomainError('Permission denied: Cannot create contract lines from presets');
             }
 
+            await lockLiveContractOwner(trx, tenantId, contractId);
             return await copyPresetToContractLineInTransaction(
                 trx, user, tenantId, contractId, presetId, overrides, copiedLineAnalytics,
             );
@@ -536,12 +537,12 @@ export const createCustomContractLine = withAuth(async (
         const tenantId: string = tenant;
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'create', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'create', trx)) {
                 throw new ContractLinePresetDomainError('Permission denied: Cannot create contract lines');
             }
 
             // 1. Validate the input
-            await lockTenantBilling(trx, tenantId);
+            await lockLiveContractOwner(trx, tenantId, contractId);
             await assertContractClientScope(trx, tenantId, user, contractId);
             if (!input.contract_line_name?.trim()) {
                 throw new ContractLinePresetDomainError('Contract line name is required');
@@ -753,10 +754,12 @@ export const createCustomContractLine = withAuth(async (
 
                     // Route through the compat layer so the overlay is created
                     // as the single-member 1x pool for this (line, service).
-                    await upsertBucketOverlayInTransaction(
+                    // billing:create and client scope were checked above. The
+                    // upsert would take the membership this transaction just
+                    // inserted for an existing one and demand billing:update.
+                    await writeBucketOverlayInTransaction(
                         trx,
                         tenantId,
-                        user,
                         contractLineId,
                         serviceConfig.service_id,
                         {

@@ -65,7 +65,7 @@ const HOOK_TIMEOUT = 180_000;
 // The price book appliers re-check RBAC. The fixture user has no roles, so the
 // permission answer is a per-test allow list rather than a seeded role graph.
 const permissionGrants = vi.hoisted(() => ({ allowed: new Set<string>(), asked: [] as string[] }));
-const sessionUser = vi.hoisted(() => ({ value: null as null | { user_id: string; tenant: string } }));
+const sessionUser = vi.hoisted(() => ({ value: null as null | { user_id: string; tenant: string; user_type?: 'internal' } }));
 const withSessionUser = vi.hoisted(() => vi.fn((handler: any) => async (...args: any[]) => {
   if (!sessionUser.value) throw new Error('Test session user is not configured');
   return handler({ user_type: 'internal', ...sessionUser.value }, { tenant: sessionUser.value.tenant }, ...args);
@@ -1141,7 +1141,7 @@ describe('AMP migration pipeline integration', () => {
       client_id: clientId, contract_id: contractId, is_active: false,
     }]);
     const previous = permissionGrants.allowed;
-    sessionUser.value = { user_id: ownerUserId, tenant: tenantId };
+    sessionUser.value = { user_id: ownerUserId, tenant: tenantId, user_type: 'internal' };
     permissionGrants.allowed = new Set(['billing:create', 'billing:update']);
     try {
       await runWithTenant(tenantId, async () => {

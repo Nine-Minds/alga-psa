@@ -1,13 +1,13 @@
 'use server';
 
-import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { assertContractLineMutationById, hasMspBillingPermission } from '../lib/billing/contractAuthorization';
+
 import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { inCommitHookTransaction } from '../lib/tax-provider/calculateAfterCommit';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import { revalidatePath } from 'next/cache';
 import {
   IContractLineUnitPricingRevision,
@@ -124,7 +124,7 @@ async function scheduleRecurringUnitPricingRevisionImpl(
   tenant: string,
   input: IContractLineUnitPricingRevisionInput,
 ): Promise<IContractLineUnitPricingRevision | UnitPricingActionError> {
-  if (!(await hasPermission(user, 'billing', 'update'))) {
+  if (!(await hasMspBillingPermission(user, tenant, 'billing', 'update'))) {
     return permissionError('Permission denied: billing update required');
   }
   const quantity = Number(input.quantity);
@@ -151,8 +151,7 @@ async function scheduleRecurringUnitPricingRevisionImpl(
   try {
     const { knex } = await createTenantKnex();
     const result = await inCommitHookTransaction(knex, async (trx) => {
-      await lockTenantBilling(trx, tenant);
-      await assertContractLineClientScope(trx, tenant, user, input.contract_line_id);
+      await assertContractLineMutationById(trx, user, tenant, input.contract_line_id, 'update', 'live');
       const kind =
         input.kind ??
         (await detectRecurringUnitKind(trx, tenant, {
@@ -218,7 +217,7 @@ async function getEffectiveRecurringUnitPricingImpl(
   tenant: string,
   input: { contract_line_id: string; service_id: string; config_id: string; service_period_start: string },
 ): Promise<EffectiveRecurringUnitPricingReadResult | UnitPricingActionError> {
-  if (!(await hasPermission(user, 'billing', 'read'))) {
+  if (!(await hasMspBillingPermission(user, tenant, 'billing', 'read'))) {
     return permissionError('Permission denied: billing read required');
   }
   try {
@@ -251,7 +250,7 @@ async function resolveRecurringUnitMidPeriodImpl(
   tenant: string,
   input: { contract_line_id: string; service_id: string; config_id: string; mid_period_date: string },
 ): Promise<ResolvedRecurringUnitMidPeriod | UnitPricingActionError> {
-  if (!(await hasPermission(user, 'billing', 'read'))) {
+  if (!(await hasMspBillingPermission(user, tenant, 'billing', 'read'))) {
     return permissionError('Permission denied: billing read required');
   }
   try {
@@ -295,7 +294,7 @@ async function listRecurringUnitPricingRevisionHistoryImpl(
   tenant: string,
   input: { contract_line_id: string; service_id: string; config_id: string },
 ): Promise<IContractLineUnitPricingRevisionHistoryEntry[] | UnitPricingActionError> {
-  if (!(await hasPermission(user, 'billing', 'read'))) {
+  if (!(await hasMspBillingPermission(user, tenant, 'billing', 'read'))) {
     return permissionError('Permission denied: billing read required');
   }
   try {
@@ -318,7 +317,7 @@ async function listRecurringUnitPricingRevisionsImpl(
   tenant: string,
   input: { contract_line_id: string; service_id: string; config_id: string },
 ): Promise<IRecurringUnitPricingRevisionListRow[] | UnitPricingActionError> {
-  if (!(await hasPermission(user, 'billing', 'read'))) {
+  if (!(await hasMspBillingPermission(user, tenant, 'billing', 'read'))) {
     return permissionError('Permission denied: billing read required');
   }
   try {

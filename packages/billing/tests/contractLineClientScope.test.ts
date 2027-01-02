@@ -24,6 +24,8 @@ function fixture(owner = 'owner', assigned = 'assigned') {
   };
   const table = vi.fn((name: string) => ({
     where: vi.fn().mockReturnThis(),
+    forUpdate: vi.fn().mockReturnThis(),
+    forShare: vi.fn().mockReturnThis(),
     first: vi.fn(async () => rows[name]),
     select: vi.fn(async () => rows[name]),
   }));

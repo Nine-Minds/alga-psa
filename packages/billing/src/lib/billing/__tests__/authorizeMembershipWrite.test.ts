@@ -17,6 +17,7 @@ vi.mock('@alga-psa/db', () => ({
       calls.push(call);
       const builder: any = {
         where: (w: Record<string, unknown>) => { call.where = w; return builder; },
+        forShare: () => builder,
         forUpdate: () => { call.forUpdate = true; return builder; },
         first: async () => rows[table],
       };
@@ -33,7 +34,7 @@ vi.mock('../../../repositories/contractLineRepository', () => ({ fetchCurrencyCa
 import { authorizeMembershipWrite } from '../contractLineMembership';
 
 const trx = {} as any;
-const user = { user_id: 'u1' } as any;
+const user = { user_id: 'u1', tenant: 't1', user_type: 'internal' } as any;
 const LINE = 'line-1';
 const SERVICE = 'svc-1';
 const live = { contract_lines: { contract_line_id: LINE }, service_catalog: { service_name: 'Managed Backup' } };
@@ -92,7 +93,7 @@ describe('authorizeMembershipWrite', () => {
   it('locks the line row FOR UPDATE and scopes every read to the tenant', async () => {
     rows = { ...live, contract_line_services: { service_id: SERVICE }, contract_line_service_configuration: { config_id: 'c1' } };
     allow('update');
-    await authorizeMembershipWrite(trx, 'tenant-9', user, LINE, SERVICE, 'live');
+    await authorizeMembershipWrite(trx, 'tenant-9', { ...user, tenant: 'tenant-9' }, LINE, SERVICE, 'live');
     expect(calls.every((c) => c.tenant === 'tenant-9')).toBe(true);
     expect(calls[0]).toMatchObject({ table: 'contract_lines', forUpdate: true, where: { contract_line_id: LINE } });
     expect(calls.filter((c) => c.forUpdate)).toHaveLength(1);
@@ -102,14 +103,15 @@ describe('authorizeMembershipWrite', () => {
 
   it('classifies template lines from the template membership and configuration tables', async () => {
     rows = {
-      contract_template_lines: { template_line_id: LINE },
+      contract_templates: { template_id: 'owner' },
+      contract_template_lines: { template_id: 'owner', template_line_id: LINE },
       contract_template_line_services: { service_id: SERVICE },
       contract_template_line_service_configuration: { config_id: 'c1' },
     };
     allow('update');
     await expect(authorizeMembershipWrite(trx, 't1', user, LINE, SERVICE))
       .resolves.toEqual({ membershipExists: true, configurationExists: true });
-    expect(calls.find((c) => c.table === 'contract_template_lines')).toMatchObject({ forUpdate: true });
+    expect(calls.find((c) => c.table === 'contract_template_lines' && c.forUpdate)).toMatchObject({ forUpdate: true });
     expect(calls.find((c) => c.table === 'contract_template_line_services')!.where)
       .toEqual({ template_line_id: LINE, service_id: SERVICE });
   });

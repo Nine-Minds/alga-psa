@@ -130,7 +130,7 @@ vi.mock('@alga-psa/auth/withAuth', () => ({
   withAuth:
     (fn: any) =>
     (...args: any[]) =>
-      fn({ id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+      fn({ user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
@@ -160,7 +160,7 @@ vi.mock('../src/actions/contractLineServiceActions', () => ({
     getTemplateLineServicesWithConfigurations(...args),
 }));
 
-vi.mock('../src/actions/bucketOverlayActions', () => ({
+vi.mock('../src/lib/billing/bucketOverlayWrites', () => ({
   upsertBucketOverlayInTransaction: vi.fn(),
 }));
 

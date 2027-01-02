@@ -1,20 +1,17 @@
 'use server';
 
+import { assertContractLineMutationById, hasMspBillingPermission } from '../lib/billing/contractAuthorization';
 import {
   BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
-  assertBundledServiceRatesAreBilled,
   isBundledServiceRateNotAllowedError,
 } from '@alga-psa/shared/billingClients/bundledServiceRateRule';
-import { assertContractLineHasNoPrepaidBlock } from '../services/prepaidBlockConfigService';
-import { Knex } from 'knex';
-import { v4 as uuidv4 } from 'uuid';
+
+import type { Knex } from 'knex';
+import { deleteBucketOverlayInTransaction, upsertBucketOverlayInTransaction } from '../lib/billing/bucketOverlayWrites';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 
 import { withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
-import type { IUser } from '@alga-psa/types';
-import { authorizeMembershipWrite } from '../lib/billing/contractLineMembership';
 import {
   actionError,
   permissionError,
@@ -207,10 +204,6 @@ export const upsertBucketOverlay = withAuth(async (
   const { knex } = await createTenantKnex();
 
   await withTransaction(knex, async (trx) => {
-    if (!await hasPermission(user, 'billing', 'update', trx)) {
-      throw new Error('Permission denied: Cannot update bucket overlays');
-    }
-
     await upsertBucketOverlayInTransaction(
       trx,
       tenant,
@@ -224,118 +217,6 @@ export const upsertBucketOverlay = withAuth(async (
   });
   });
 });
-
-/**
- * Internal function to upsert bucket overlay within a transaction.
- * Can be called from other transaction-aware code.
- *
- * @returns the pool's bucket_id that now serves this (line, service) overlay —
- *          the pool identity is the successor of the legacy per-service
- *          bucket config_id.
- */
-// LEVERAGE: friction use-server-trx-exports — trx-taking *InTransaction helpers are exported from a 'use server' file (so each is an endpoint); same fix as lib/billing/contractLineMembership.ts — move to a non-server lib module.
-export async function upsertBucketOverlayInTransaction(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: IUser,
-  contractLineId: string,
-  serviceId: string,
-  overlay: BucketOverlayInput,
-  quantity?: number | null,
-  customRate?: number | null
-): Promise<string> {
-  if (overlay.total_minutes == null || overlay.overage_rate == null) {
-    throw new Error('Cannot upsert bucket overlay without total_minutes and overage_rate.');
-  }
-
-  // Authorize from the rows this call will write, before any bucket row is
-  // written: attaching a service (or its configuration) needs billing:create.
-  await authorizeMembershipWrite(trx, tenant, user, contractLineId, serviceId, 'live');
-
-  const normalizedTotal = Math.max(0, Math.round(overlay.total_minutes));
-  const normalizedOverage = Math.max(0, Math.round(overlay.overage_rate));
-  const billingPeriod = overlay.billing_period ?? 'monthly';
-
-  const db = tenantDb(trx, tenant);
-
-  // Refusal path: if this service already belongs to a multi-member pool,
-  // writing an overlay here would silently split the pool.
-  const member = await db.table('contract_line_bucket_services')
-    .where({ tenant, contract_line_id: contractLineId, service_id: serviceId })
-    .first<{ bucket_id: string }>('bucket_id');
-
-  if (member?.bucket_id) {
-    const memberCountRow = await db.table('contract_line_bucket_services')
-      .where({ tenant, bucket_id: member.bucket_id })
-      .count<{ count: string }>('* as count')
-      .first();
-    const memberCount = Number(memberCountRow?.count ?? 0);
-    if (memberCount > 1) {
-      throw new Error('Cannot edit bucket overlay: this service is part of a shared bucket pool with other services. Edit the pool instead.');
-    }
-
-    // Single-member pool: update its totals.
-    await db.table('contract_line_buckets')
-      .where({ tenant, bucket_id: member.bucket_id })
-      .update({
-        total_minutes: normalizedTotal,
-        overage_rate: normalizedOverage,
-        allow_rollover: overlay.allow_rollover ?? false,
-        billing_period: billingPeriod,
-        updated_at: trx.fn.now(),
-      });
-    return member.bucket_id;
-  }
-
-  // No pool yet: create a member-scoped single-member 1x pool. A Prepaid Block
-  // line carries no bucket pools (plan D1).
-  await assertContractLineHasNoPrepaidBlock(trx, tenant, contractLineId);
-  const bucketId = uuidv4();
-  await db.table('contract_line_buckets').insert({
-    tenant,
-    bucket_id: bucketId,
-    contract_line_id: contractLineId,
-    bucket_name: null,
-    total_minutes: normalizedTotal,
-    overage_rate: normalizedOverage,
-    allow_rollover: overlay.allow_rollover ?? false,
-    billing_period: billingPeriod,
-    after_hours_multiplier: null,
-    business_hours_schedule_id: null,
-    covers_all_services: false,
-  });
-  await db.table('contract_line_bucket_services').insert({
-    tenant,
-    bucket_id: bucketId,
-    service_id: serviceId,
-    contract_line_id: contractLineId,
-    burn_multiplier: 1,
-  });
-
-  // Keep the legacy service record in sync so hourly/usage configs on the
-  // (line, service) pair keep their quantity/custom_rate.
-  const storedService = await db.table('contract_line_services')
-    .where({ contract_line_id: contractLineId, service_id: serviceId })
-    .first('custom_rate');
-  await db.table('contract_line_services')
-    .insert({
-      tenant,
-      contract_line_id: contractLineId,
-      service_id: serviceId,
-      quantity: quantity ?? null,
-      custom_rate: customRate ?? null,
-    })
-    .onConflict(['tenant', 'contract_line_id', 'service_id'])
-    .merge({
-      quantity: quantity ?? null,
-      custom_rate: customRate ?? null,
-    });
-  if (customRate != null && (storedService?.custom_rate == null || Number(storedService.custom_rate) !== Number(customRate))) {
-    await assertBundledServiceRatesAreBilled(trx, tenant, contractLineId, [serviceId]);
-  }
-
-  return bucketId;
-}
 
 /**
  * Delete a bucket overlay configuration for a service on a contract line.
@@ -355,61 +236,15 @@ export const deleteBucketOverlay = withAuth(async (
   const { knex } = await createTenantKnex();
 
   await withTransaction(knex, async (trx) => {
-    if (!await hasPermission(user, 'billing', 'delete', trx)) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'delete', trx)) {
       throw new Error('Permission denied: Cannot delete bucket overlays');
     }
 
+    await assertContractLineMutationById(trx, user, tenant, contractLineId, 'delete', 'live');
     await deleteBucketOverlayInTransaction(trx, tenant, contractLineId, serviceId);
   });
   });
 });
-
-/**
- * Internal function to delete bucket overlay within a transaction.
- */
-// LEVERAGE: friction use-server-trx-exports — trx-taking *InTransaction helpers are exported from a 'use server' file (so each is an endpoint); same fix as lib/billing/contractLineMembership.ts — move to a non-server lib module.
-export async function deleteBucketOverlayInTransaction(
-  trx: Knex.Transaction,
-  tenant: string,
-  contractLineId: string,
-  serviceId: string
-): Promise<void> {
-  const db = tenantDb(trx, tenant);
-
-  const member = await db.table('contract_line_bucket_services')
-    .where({ tenant, contract_line_id: contractLineId, service_id: serviceId })
-    .first<{ bucket_id: string }>('bucket_id');
-
-  if (!member?.bucket_id) {
-    return; // No pool membership to remove
-  }
-
-  // Remove this member.
-  await db.table('contract_line_bucket_services')
-    .where({ tenant, bucket_id: member.bucket_id, service_id: serviceId })
-    .delete();
-
-  // If the pool has no members left, delete it too — unless it has usage
-  // history, in which case the bucket_usage RESTRICT FK would abort (a legacy
-  // flag-off regression: deleting an overlay always succeeded). Keep the pool
-  // row dormant instead; its history stays intact.
-  const memberCountRow = await db.table('contract_line_bucket_services')
-    .where({ tenant, bucket_id: member.bucket_id })
-    .count<{ count: string }>('* as count')
-    .first();
-  const memberCount = Number(memberCountRow?.count ?? 0);
-  if (memberCount === 0) {
-    const usageCountRow = await db.table('bucket_usage')
-      .where({ tenant, bucket_id: member.bucket_id })
-      .count<{ count: string }>('* as count')
-      .first();
-    if (Number(usageCountRow?.count ?? 0) === 0) {
-      await db.table('contract_line_buckets')
-        .where({ tenant, bucket_id: member.bucket_id })
-        .delete();
-    }
-  }
-}
 
 /**
  * Get bucket overlay configuration for a service on a contract line.
@@ -429,7 +264,7 @@ export const getBucketOverlay = withAuth(async (
   const { knex } = await createTenantKnex();
 
   return await withTransaction(knex, async (trx) => {
-    if (!await hasPermission(user, 'billing', 'read', trx)) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx)) {
       throw new Error('Permission denied: Cannot read bucket overlays');
     }
 

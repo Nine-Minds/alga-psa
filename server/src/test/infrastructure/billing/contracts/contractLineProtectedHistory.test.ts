@@ -8,7 +8,7 @@ import { runWithTenant } from '@alga-psa/db';
 const authState = vi.hoisted(() => ({ tenant: '' }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: (...args: any[]) => any) => (...args: any[]) => action(
-    { user_id: 'protected-history-test-user' }, { tenant: authState.tenant }, ...args,
+    { user_id: 'protected-history-test-user', user_type: 'internal', tenant: authState.tenant }, { tenant: authState.tenant }, ...args,
   ),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));

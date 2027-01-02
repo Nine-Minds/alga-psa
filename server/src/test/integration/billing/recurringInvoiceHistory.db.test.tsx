@@ -27,8 +27,8 @@ vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
 }));
 
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (action: (user: { tenant: string }, context: { tenant: string }, ...args: unknown[]) => unknown) => (...args: unknown[]) =>
-    action({ tenant: mocks.tenant }, { tenant: mocks.tenant }, ...args),
+  withAuth: (action: (user: { user_id: string; user_type: string; tenant: string }, context: { tenant: string }, ...args: unknown[]) => unknown) => (...args: unknown[]) =>
+    action({ user_id: 'history-test-user', user_type: 'internal', tenant: mocks.tenant }, { tenant: mocks.tenant }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: mocks.hasPermission }));
 vi.mock('@alga-psa/db', async (importOriginal) => ({

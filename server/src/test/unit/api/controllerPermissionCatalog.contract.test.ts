@@ -15,10 +15,6 @@ const { ACTIVE_PERMISSIONS } = require('../../../../migrations/utils/permissions
 
 const controllerModules = import.meta.glob('../../../lib/api/controllers/Api*Controller.ts', { eager: true });
 
-// Explicit no-permission exports belong here with a reason. API controllers
-// must otherwise expose the permission metadata used by their runtime checks.
-const NO_PERMISSION_CONTROLLER_EXCLUSIONS: Record<string, string> = {};
-
 describe('API controller permission catalog contract', () => {
   it('covers permission-bearing controllers and grants each declared product permission to MSP Admin', () => {
     const discoveredControllers = Array.from(new Set(Object.values(controllerModules).flatMap((module: any) =>
@@ -29,17 +25,10 @@ describe('API controller permission catalog contract', () => {
       ),
     )));
     const uncovered = discoveredControllers
-      .filter((Controller: any) => !Controller.prototype?.getPermissionRequirements
-        && !NO_PERMISSION_CONTROLLER_EXCLUSIONS[Controller.name])
+      .filter((Controller: any) => !Controller.prototype?.getPermissionRequirements)
       .map((Controller: any) => Controller.name);
-    const unexplainedExclusions = Object.entries(NO_PERMISSION_CONTROLLER_EXCLUSIONS)
-      .filter(([name, reason]) => !reason || !discoveredControllers.some((Controller: any) =>
-        Controller.name === name && !Controller.prototype?.getPermissionRequirements,
-      ))
-      .map(([name]) => name);
-
     const requirements = discoveredControllers.flatMap((Controller: any) => {
-      if (!Controller.prototype?.getPermissionRequirements || NO_PERMISSION_CONTROLLER_EXCLUSIONS[Controller.name]) return [];
+      if (!Controller.prototype?.getPermissionRequirements) return [];
       return new Controller().getPermissionRequirements().map((requirement: any) => ({
         ...requirement,
         controller: Controller.name,
@@ -58,7 +47,6 @@ describe('API controller permission catalog contract', () => {
     });
 
     expect(uncovered, 'permission-bearing controllers without runtime declarations').toEqual([]);
-    expect(unexplainedExclusions, 'permission exclusions must name a discovered controller and explain why').toEqual([]);
     expect(missing).toEqual([]);
   });
 });

@@ -154,11 +154,12 @@ describe('billing action tenant facade migration contract', () => {
     const actions = readSource('packages/billing/src/actions/contractLineMappingActions.ts');
     const templateLineRepo = readSource('packages/billing/src/repositories/contractTemplateLineRepository.ts');
     const model = readSource('packages/billing/src/models/contractLineMapping.ts');
+    const snapshot = readSource('packages/billing/src/lib/billing/contractLineMappingSnapshot.ts');
 
     expect(actions).toContain("import { createTenantKnex, tenantDb } from '@alga-psa/db';");
     expect(actions).toContain("tenantScopedTable(trx, tenant, 'contracts')");
-    expect(actions).toContain("tenantScopedTable(knex, tenant, 'contract_template_lines')");
-    expect(actions).toContain("tenantScopedTable(knex, tenant, 'contract_template_line_service_configuration')");
+    expect(snapshot).toContain("tenantScopedTable(knex, tenant, 'contract_template_lines')");
+    expect(snapshot).toContain("tenantScopedTable(knex, tenant, 'contract_template_line_service_configuration')");
     expect(actions).toContain('fetchContractTemplateLines(trx, tenant, contractId)');
 
     expect(templateLineRepo).toContain("import { tenantDb } from '@alga-psa/db';");
@@ -189,7 +190,7 @@ describe('billing action tenant facade migration contract', () => {
     expect(model).toContain("tenantScopedTable(db, tenant, 'contract_lines')");
     expect(model).toContain("facade.tenantJoin(query, 'contract_template_line_fixed_config as tfc'");
 
-    expectNoDirectRoots(actions, [
+    expectNoDirectRoots(`${actions}\n${snapshot}`, [
       'contract_line_service_bucket_config',
       'contract_line_service_configuration',
       'contract_line_service_defaults',

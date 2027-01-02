@@ -1,5 +1,7 @@
 'use server';
 
+import { assertContractLineMutationById, hasMspBillingPermission } from '../lib/billing/contractAuthorization';
+
 /**
  * Rate review: the assisted reclassification pass for legacy `unreviewed`
  * contract-line rates (plan §1.4).
@@ -16,7 +18,6 @@ import { createTenantKnex } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   actionError,
   permissionError,
@@ -162,7 +163,7 @@ export const previewRateReclassification = withAuth(
     { tenant },
     options: { period?: RateReviewPeriod } = {},
   ): Promise<RateReviewPreview | RateReviewActionError> => {
-    if (!(await hasPermission(user, 'billing', 'read'))) {
+    if (!(await hasMspBillingPermission(user, tenant, 'billing', 'read'))) {
       return permissionError(
         'Permission denied: Cannot review contract rates',
         'msp/billing:errors.permissions.billingRead',
@@ -262,7 +263,7 @@ export const applyRateReclassification = withAuth(
     decisions: RateReviewDecision[],
     options: { period?: RateReviewPeriod } = {},
   ): Promise<RateReviewApplyResult | RateReviewActionError> => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
+    if (!(await hasMspBillingPermission(user, tenant, 'billing', 'update'))) {
       return permissionError(
         'Permission denied: Cannot reclassify contract rates',
         'msp/billing:errors.permissions.billingUpdate',
@@ -320,6 +321,7 @@ export const applyRateReclassification = withAuth(
             continue;
           }
 
+          await assertContractLineMutationById(trx, user, tenant, bundle.contractLineId, 'update', 'live');
           if (decision.target === 'inherited') {
             const toClear = decision.clearIgnoredRates;
             if (toClear) {
@@ -354,6 +356,12 @@ export const applyRateReclassification = withAuth(
         return { applied, refused };
       });
     } catch (error) {
+      if (error instanceof Error && error.message.startsWith('Permission denied')) {
+        return permissionError(
+          'Permission denied: Cannot reclassify contract rates',
+          'msp/billing:errors.permissions.billingUpdate',
+        );
+      }
       console.error('[rateReviewActions] applyRateReclassification failed:', error);
       return actionError(
         'Could not apply rate review. No changes were made.',
@@ -401,7 +409,7 @@ export const previewContractLineRateReset = withAuth(
     contractLineId: string,
     options: { period?: RateReviewPeriod } = {},
   ): Promise<ContractLineRateResetPreview | RateReviewActionError> => {
-    if (!(await hasPermission(user, 'billing', 'read'))) {
+    if (!(await hasMspBillingPermission(user, tenant, 'billing', 'read'))) {
       return permissionError(
         'Permission denied: Cannot inspect contract rates',
         'msp/billing:errors.permissions.billingRead',
@@ -476,7 +484,7 @@ export const resetContractLineRateToStandard = withAuth(
       clearIgnoredRates?: IgnoredBundledServiceRate[];
     } = {},
   ): Promise<RateReviewApplyResult | RateReviewActionError> => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
+    if (!(await hasMspBillingPermission(user, tenant, 'billing', 'update'))) {
       return permissionError(
         'Permission denied: Cannot reset contract rates',
         'msp/billing:errors.permissions.billingUpdate',
@@ -543,6 +551,8 @@ export const resetContractLineRateToStandard = withAuth(
           };
         }
 
+        await assertContractLineMutationById(trx, user, tenant, contractLineId, 'update', 'live');
+
         const toClear = options.clearIgnoredRates;
         if (toClear) {
           const current = (await listIgnoredBundledServiceRates(trx, tenant, [contractLineId], {
@@ -597,6 +607,12 @@ export const resetContractLineRateToStandard = withAuth(
         };
       });
     } catch (error) {
+      if (error instanceof Error && error.message.startsWith('Permission denied')) {
+        return permissionError(
+          'Permission denied: Cannot reset contract rates',
+          'msp/billing:errors.permissions.billingUpdate',
+        );
+      }
       console.error('[rateReviewActions] resetContractLineRateToStandard failed:', error);
       return actionError(
         'Could not reset the line rate. No changes were made.',
@@ -617,7 +633,7 @@ export const clearContractLineIgnoredRates = withAuth(
     contractLineId: string,
     shown: IgnoredBundledServiceRate[],
   ): Promise<{ cleared: number } | RateReviewActionError> => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
+    if (!(await hasMspBillingPermission(user, tenant, 'billing', 'update'))) {
       return permissionError(
         'Permission denied: Cannot clear ignored service prices',
         'msp/billing:errors.permissions.billingUpdate',
@@ -646,6 +662,8 @@ export const clearContractLineIgnoredRates = withAuth(
           );
         }
 
+        await assertContractLineMutationById(trx, user, tenant, contractLineId, 'update', 'live');
+
         const current = (await listIgnoredBundledServiceRates(trx, tenant, [contractLineId]))
           .get(contractLineId) ?? [];
         if (!sameIgnoredBundledServiceRates(shown, current)) {
@@ -659,6 +677,12 @@ export const clearContractLineIgnoredRates = withAuth(
         return { cleared: current.length };
       });
     } catch (error) {
+      if (error instanceof Error && error.message.startsWith('Permission denied')) {
+        return permissionError(
+          'Permission denied: Cannot clear ignored service prices',
+          'msp/billing:errors.permissions.billingUpdate',
+        );
+      }
       console.error('[rateReviewActions] clearContractLineIgnoredRates failed:', error);
       return actionError(
         'Could not clear the ignored service prices. No changes were made.',

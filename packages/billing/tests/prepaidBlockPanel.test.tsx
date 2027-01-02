@@ -8,6 +8,9 @@ const actionMocks = vi.hoisted(() => ({
   issueNextPrepaidBlock: vi.fn(),
   removeContractLinePrepaidBlock: vi.fn(),
   upsertContractLinePrepaidBlock: vi.fn(),
+  getTemplateLinePrepaidBlock: vi.fn(),
+  upsertTemplateLinePrepaidBlock: vi.fn(),
+  removeTemplateLinePrepaidBlock: vi.fn(),
 }));
 
 const translate = (key: string, options?: Record<string, unknown>) => {
@@ -43,9 +46,16 @@ vi.mock('@alga-psa/ui/components/CurrencyInput', () => ({
     <input id={id} value={value ?? ''} onChange={(e) => onChange?.(e.target.value === '' ? undefined : Number(e.target.value))} />
   ),
 }));
+vi.mock('@alga-psa/ui/lib', () => ({
+  useCurrencyFormat: () => ({
+    currencyCode: 'EUR',
+    money: (minor: number, code?: string) => `${code ?? 'EUR'} ${(minor / 100).toFixed(2)}`,
+  }),
+}));
 vi.mock('@alga-psa/billing/actions/prepaidBlockActions', () => actionMocks);
 
 const { PrepaidBlockPanel } = await import('../src/components/billing-dashboard/contracts/PrepaidBlockPanel');
+const { TemplatePrepaidBlockPanel } = await import('../src/components/billing-dashboard/contracts/TemplatePrepaidBlockPanel');
 
 const config = {
   tenant: 't', contract_line_id: 'line-1', block_minutes: 2400, block_price: 440000, sold_as_service_id: 'svc-1',
@@ -209,5 +219,105 @@ describe('PrepaidBlockPanel', () => {
     expect(document.getElementById('prepaid-block-line-1-edit')).toBeNull();
     expect(document.getElementById('prepaid-block-line-1-remove')).toBeNull();
     expect(document.getElementById('prepaid-block-line-1-issue-next')).toBeNull();
+  });
+
+  it('shows a permission refusal on save and keeps the editor open with user edits', async () => {
+    const onChanged = vi.fn();
+    actionMocks.upsertContractLinePrepaidBlock.mockResolvedValue({
+      permissionError: 'Permission denied: Cannot modify contract lines',
+    });
+    await renderPanel({ onChanged });
+    fireEvent.click(document.getElementById('prepaid-block-line-1-edit')!);
+    const hoursInput = document.getElementById('prepaid-block-line-1-edit-hours') as HTMLInputElement;
+    fireEvent.change(hoursInput, { target: { value: '25' } });
+    fireEvent.click(document.getElementById('prepaid-block-line-1-edit-save')!);
+    expect(await screen.findByText('Permission denied: Cannot modify contract lines')).toBeTruthy();
+    expect(hoursInput.value).toBe('25');
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(actionMocks.getContractLinePrepaidBlockSummary).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a permission refusal when loading the summary fails', async () => {
+    actionMocks.getContractLinePrepaidBlockSummary.mockResolvedValue({
+      permissionError: 'Permission denied: Cannot read prepaid block',
+    });
+    render(<PrepaidBlockPanel contractLineId="line-1" currencyCode="EUR" />);
+    expect(await screen.findByText('Permission denied: Cannot read prepaid block')).toBeTruthy();
+  });
+});
+
+describe('TemplatePrepaidBlockPanel refusals', () => {
+  const templateConfig = {
+    tenant: 't',
+    template_line_id: 'tpl-line-1',
+    block_minutes: 1200,
+    block_price: 220000,
+    sold_as_service_id: 'svc-1',
+    expiry_months: 12,
+    trigger_on_exhaustion: true,
+    trigger_threshold_percent: 80,
+    trigger_on_expiry: false,
+    trigger_on_renewal: false,
+    replenishment_tier: 'draft',
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    actionMocks.getTemplateLinePrepaidBlock.mockResolvedValue({
+      template_line_id: 'tpl-line-1',
+      config: null,
+      services: [{ service_id: 'svc-1', service_name: 'Remote Support' }],
+    });
+    actionMocks.upsertTemplateLinePrepaidBlock.mockResolvedValue({ saved: true });
+    actionMocks.removeTemplateLinePrepaidBlock.mockResolvedValue({ removed: true });
+  });
+  afterEach(() => cleanup());
+
+  it('shows a permission refusal on create and keeps the editor open with user edits', async () => {
+    const onChanged = vi.fn();
+    actionMocks.upsertTemplateLinePrepaidBlock.mockResolvedValue({
+      permissionError: 'Permission denied: Cannot modify contract lines',
+    });
+    render(<TemplatePrepaidBlockPanel templateLineId="tpl-line-1" currencyCode="EUR" onChanged={onChanged} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sell as a prepaid block' }));
+    const hoursInput = document.getElementById('template-prepaid-block-tpl-line-1-edit-hours') as HTMLInputElement;
+    const priceInput = document.getElementById('template-prepaid-block-tpl-line-1-edit-price') as HTMLInputElement;
+    fireEvent.change(hoursInput, { target: { value: '15' } });
+    fireEvent.change(priceInput, { target: { value: '1500' } });
+    fireEvent.click(document.getElementById('template-prepaid-block-tpl-line-1-edit-save')!);
+    expect(await screen.findByText('Permission denied: Cannot modify contract lines')).toBeTruthy();
+    expect(hoursInput.value).toBe('15');
+    expect(priceInput.value).toBe('1500');
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(actionMocks.getTemplateLinePrepaidBlock).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a permission refusal on edit and keeps the editor open with user edits', async () => {
+    const onChanged = vi.fn();
+    actionMocks.getTemplateLinePrepaidBlock.mockResolvedValue({
+      template_line_id: 'tpl-line-1',
+      config: templateConfig,
+      services: [{ service_id: 'svc-1', service_name: 'Remote Support' }],
+    });
+    actionMocks.upsertTemplateLinePrepaidBlock.mockResolvedValue({
+      permissionError: 'Permission denied: Cannot modify contract lines',
+    });
+    render(<TemplatePrepaidBlockPanel templateLineId="tpl-line-1" currencyCode="EUR" onChanged={onChanged} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const hoursInput = document.getElementById('template-prepaid-block-tpl-line-1-edit-hours') as HTMLInputElement;
+    fireEvent.change(hoursInput, { target: { value: '30' } });
+    fireEvent.click(document.getElementById('template-prepaid-block-tpl-line-1-edit-save')!);
+    expect(await screen.findByText('Permission denied: Cannot modify contract lines')).toBeTruthy();
+    expect(hoursInput.value).toBe('30');
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(actionMocks.getTemplateLinePrepaidBlock).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a permission refusal when loading the template config fails', async () => {
+    actionMocks.getTemplateLinePrepaidBlock.mockResolvedValue({
+      permissionError: 'Permission denied: Cannot read template prepaid block',
+    });
+    render(<TemplatePrepaidBlockPanel templateLineId="tpl-line-1" currencyCode="EUR" />);
+    expect(await screen.findByText('Permission denied: Cannot read template prepaid block')).toBeTruthy();
   });
 });

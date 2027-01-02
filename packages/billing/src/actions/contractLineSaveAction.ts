@@ -1,15 +1,15 @@
 'use server';
 
+import { assertContractLineMutationById, hasMspBillingPermission } from '../lib/billing/contractAuthorization';
+
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { IContractLine, IContractLineServiceRateTier } from '@alga-psa/types';
 import { resolveFixedMemberRatePair } from '@shared/billingClients/fixedMemberRate';
 import { normalizeContractLineDate } from '../lib/billing/contractLineWindow';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
-import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 import { computeContractLineVersion } from '../lib/billing/contractLineVersion';
 import {
   assertContractLineIsAuthorable,
@@ -25,8 +25,8 @@ import { applyContractLineServiceMembershipChangesInTransaction } from '../lib/b
 import {
   deleteBucketOverlayInTransaction,
   upsertBucketOverlayInTransaction,
-  type BucketOverlayInput,
-} from './bucketOverlayActions';
+} from '../lib/billing/bucketOverlayWrites';
+import type { BucketOverlayInput } from './bucketOverlayActions';
 import { planExistingMemberWrite } from '../lib/billing/contractLineMemberDiff';
 import { resolveNextUnbilledSeatBoundary } from '../lib/billing/seatRevisions';
 import { getAnalyticsAsync } from '../lib/authHelpers';
@@ -112,7 +112,7 @@ export const getContractLineEditVersion = withAuth(async (
   contractLineId: string,
 ): Promise<string | null | ReturnType<typeof permissionError>> => {
   const { knex } = await createTenantKnex();
-  if (!await hasPermission(user, 'billing', 'read', knex)) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', knex)) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   return computeContractLineVersion(knex, tenant, contractLineId);
@@ -164,15 +164,15 @@ export const saveContractLineEdit = withAuth(async (
       const db = tenantDb(trx, tenant);
 
       // ---- 1. Validate and resolve. No writes before the "write" marker. ----
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasMspBillingPermission(user, tenant, 'billing', 'update', trx)) {
         return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
       }
-      if ((draft.removed_service_ids.length > 0 || draft.removed_config_ids.length > 0) && !await hasPermission(user, 'billing', 'delete', trx)) {
+      if ((draft.removed_service_ids.length > 0 || draft.removed_config_ids.length > 0) && !await hasMspBillingPermission(user, tenant, 'billing', 'delete', trx)) {
         return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
       }
 
       await lockTenantBilling(trx, tenant);
-      await assertContractLineClientScope(trx, tenant, user, contractLineId);
+      await assertContractLineMutationById(trx, user, tenant, contractLineId, 'update', 'live');
       const lineRow = await db.table('contract_lines')
         .where({ contract_line_id: contractLineId }).forUpdate().first();
       if (!lineRow) throw new Error(`Contract Line with ID ${contractLineId} not found.`);
@@ -385,7 +385,7 @@ export const saveContractLineEdit = withAuth(async (
       for (const entry of draft.bucket_overlays) {
         if (removedIds.includes(entry.service_id)) continue;
         if (entry.overlay) {
-          if (!await hasPermission(user, 'billing', 'update', trx)) throw new Error('Permission denied: Cannot update bucket overlays');
+          if (!await hasMspBillingPermission(user, tenant, 'billing', 'update', trx)) throw new Error('Permission denied: Cannot update bucket overlays');
           await upsertBucketOverlayInTransaction(trx, tenant, user, contractLineId, entry.service_id, {
             total_minutes: entry.overlay.total_minutes,
             overage_rate: entry.overlay.overage_rate,
@@ -393,7 +393,7 @@ export const saveContractLineEdit = withAuth(async (
             billing_period: entry.overlay.billing_period ?? 'monthly',
           });
         } else {
-          if (!await hasPermission(user, 'billing', 'delete', trx)) throw new Error('Permission denied: Cannot delete bucket overlays');
+          if (!await hasMspBillingPermission(user, tenant, 'billing', 'delete', trx)) throw new Error('Permission denied: Cannot delete bucket overlays');
           await deleteBucketOverlayInTransaction(trx, tenant, contractLineId, entry.service_id);
         }
       }

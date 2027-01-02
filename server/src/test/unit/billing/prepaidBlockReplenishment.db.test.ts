@@ -26,11 +26,11 @@ let tenant: string;
 let userId: string;
 
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal' }, { tenant }, ...args),
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal', tenant }, { tenant }, ...args),
   getSession: vi.fn(async () => ({ user: { id: userId } })),
 }));
 vi.mock('@alga-psa/auth/withAuth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal' }, { tenant }, ...args),
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal', tenant }, { tenant }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/db', async () => {

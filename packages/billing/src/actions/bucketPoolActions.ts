@@ -1,11 +1,14 @@
 'use server';
 
-import { Knex } from 'knex';
-import { v4 as uuidv4 } from 'uuid';
+import { assertContractLineMutationById, hasMspBillingPermission, type BillingPermissionAction } from '../lib/billing/contractAuthorization';
+
+import type { Knex } from 'knex';
+import type { IUserWithRoles } from '@alga-psa/types';
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { createBucketPoolInTransaction, insertBucketPoolMember } from '../lib/billing/bucketPoolWrites';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth/withAuth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   actionError,
   permissionError,
@@ -165,7 +168,7 @@ export const listBucketPoolsForLine = withAuth(async (
   return withBucketPoolActionErrors(async () => {
     const { knex } = await createTenantKnex();
     return withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'read', trx)) {
+      if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx)) {
         throw new Error('Permission denied: Cannot read bucket pools');
       }
       return loadPoolSnapshot(trx, tenant, contractLineId);
@@ -186,7 +189,7 @@ export const listBucketBusinessHoursSchedules = withAuth(async (
 ): Promise<BucketBusinessHoursScheduleSummary[]> => {
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx) => {
-    if (!await hasPermission(user, 'billing', 'read', trx)) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx)) {
       throw new Error('Permission denied: Cannot read bucket pool schedules');
     }
 
@@ -202,32 +205,24 @@ export const listBucketBusinessHoursSchedules = withAuth(async (
   });
 });
 
-/**
- * Create a bucket pool inside an existing transaction (used by the wizard's
- * submission path and other transaction-aware writers).
- *
- * @returns the created pool's bucket_id
- */
-export async function createBucketPoolInTransaction(
+async function lockBucketPool(
   trx: Knex.Transaction,
   tenant: string,
-  contractLineId: string,
-  pool: BucketPoolInput,
-  members: BucketPoolMemberInput[],
-): Promise<string> {
-  const coversAllServices = pool.covers_all_services ?? false;
-  if (!coversAllServices && members.length === 0) {
-    throw new Error('Cannot create a member-scoped bucket pool without at least one service.');
+  user: IUserWithRoles,
+  bucketId: string,
+  action: BillingPermissionAction,
+) {
+  await lockTenantBilling(trx, tenant);
+  const db = tenantDb(trx, tenant);
+  const candidate = await db.table('contract_line_buckets')
+    .where({ bucket_id: bucketId }).first<{ contract_line_id: string | null }>('contract_line_id');
+  if (!candidate) return undefined;
+  if (candidate.contract_line_id) {
+    await assertContractLineMutationById(trx, user, tenant, candidate.contract_line_id, action, 'live');
   }
-
-  const bucketId = pool.bucket_id ?? uuidv4();
-  await insertBucketPool(trx, tenant, contractLineId, bucketId, pool, coversAllServices);
-
-  for (const member of members) {
-    await insertBucketPoolMember(trx, tenant, contractLineId, bucketId, member);
-  }
-
-  return bucketId;
+  return db.table('contract_line_buckets')
+    .where({ bucket_id: bucketId, contract_line_id: candidate.contract_line_id })
+    .forUpdate().first<{ contract_line_id: string }>('contract_line_id');
 }
 
 /**
@@ -244,9 +239,7 @@ export const createBucketPool = withAuth(async (
   return withBucketPoolActionErrors(async () => {
     const { knex } = await createTenantKnex();
     return withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
-        throw new Error('Permission denied: Cannot create bucket pools');
-      }
+      await assertContractLineMutationById(trx, user, tenant, contractLineId, 'create', 'live');
 
       const bucketId = await createBucketPoolInTransaction(trx, tenant, contractLineId, pool, members);
       const snapshots = await loadPoolSnapshot(trx, tenant, contractLineId);
@@ -254,75 +247,6 @@ export const createBucketPool = withAuth(async (
     });
   });
 });
-
-async function insertBucketPool(
-  trx: Knex.Transaction,
-  tenant: string,
-  contractLineId: string,
-  bucketId: string,
-  pool: BucketPoolInput,
-  coversAllServices: boolean,
-): Promise<void> {
-  // A Prepaid Block line carries no bucket pools (plan D1).
-  await assertContractLineHasNoPrepaidBlock(trx, tenant, contractLineId);
-  const db = tenantDb(trx, tenant);
-
-  // At most one catch-all per line is enforced by the schema; surface a clear
-  // message here too.
-  if (coversAllServices) {
-    const existingCatchAll = await db.table('contract_line_buckets')
-      .where({ tenant, contract_line_id: contractLineId, covers_all_services: true })
-      .first('bucket_id');
-    if (existingCatchAll && existingCatchAll.bucket_id !== bucketId) {
-      throw new Error('Cannot create a second catch-all bucket pool for this line.');
-    }
-  }
-
-  await db.table('contract_line_buckets').insert({
-    tenant,
-    bucket_id: bucketId,
-    contract_line_id: contractLineId,
-    bucket_name: pool.bucket_name ?? null,
-    total_minutes: Math.max(0, Math.round(pool.total_minutes)),
-    overage_rate: Math.max(0, Math.round(pool.overage_rate)),
-    allow_rollover: pool.allow_rollover,
-    billing_period: pool.billing_period ?? 'monthly',
-    after_hours_multiplier: pool.after_hours_multiplier ?? null,
-    business_hours_schedule_id: pool.business_hours_schedule_id ?? null,
-    covers_all_services: coversAllServices,
-  });
-}
-
-async function insertBucketPoolMember(
-  trx: Knex.Transaction,
-  tenant: string,
-  contractLineId: string,
-  bucketId: string,
-  member: BucketPoolMemberInput,
-): Promise<void> {
-  await assertContractLineHasNoPrepaidBlock(trx, tenant, contractLineId);
-  const db = tenantDb(trx, tenant);
-
-  // One bucket per (line, service) is enforced by the schema; surface a clear
-  // message here too.
-  const existingMember = await db.table('contract_line_bucket_services')
-    .where({ tenant, contract_line_id: contractLineId, service_id: member.service_id })
-    .first('bucket_id');
-  if (existingMember && existingMember.bucket_id !== bucketId) {
-    throw new Error(`Cannot attach service to this pool: it already belongs to another pool on this line.`);
-  }
-
-  await db.table('contract_line_bucket_services')
-    .insert({
-      tenant,
-      bucket_id: bucketId,
-      service_id: member.service_id,
-      contract_line_id: contractLineId,
-      burn_multiplier: member.burn_multiplier > 0 ? member.burn_multiplier : 1,
-    })
-    .onConflict(['tenant', 'bucket_id', 'service_id'])
-    .merge({ burn_multiplier: member.burn_multiplier > 0 ? member.burn_multiplier : 1 });
-}
 
 /**
  * Update a pool's fields (totals, name, scope, rollover, after-hours rule).
@@ -336,14 +260,12 @@ export const updateBucketPool = withAuth(async (
   return withBucketPoolActionErrors(async () => {
     const { knex } = await createTenantKnex();
     return withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasMspBillingPermission(user, tenant, 'billing', 'update', trx)) {
         throw new Error('Permission denied: Cannot update bucket pools');
       }
       const db = tenantDb(trx, tenant);
 
-      const existing = await db.table('contract_line_buckets')
-        .where({ tenant, bucket_id: bucketId })
-        .first<{ contract_line_id: string }>('contract_line_id');
+      const existing = await lockBucketPool(trx, tenant, user, bucketId, 'update');
       if (!existing) {
         throw new Error('Cannot update bucket pool: pool not found.');
       }
@@ -391,13 +313,10 @@ export const addBucketPoolMember = withAuth(async (
   return withBucketPoolActionErrors(async () => {
     const { knex } = await createTenantKnex();
     return withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasMspBillingPermission(user, tenant, 'billing', 'update', trx)) {
         throw new Error('Permission denied: Cannot update bucket pools');
       }
-      const db = tenantDb(trx, tenant);
-      const pool = await db.table('contract_line_buckets')
-        .where({ tenant, bucket_id: bucketId })
-        .first<{ contract_line_id: string }>('contract_line_id');
+      const pool = await lockBucketPool(trx, tenant, user, bucketId, 'update');
       if (!pool) {
         throw new Error('Cannot add member: pool not found.');
       }
@@ -421,13 +340,11 @@ export const removeBucketPoolMember = withAuth(async (
   return withBucketPoolActionErrors(async () => {
     const { knex } = await createTenantKnex();
     return withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasMspBillingPermission(user, tenant, 'billing', 'update', trx)) {
         throw new Error('Permission denied: Cannot update bucket pools');
       }
       const db = tenantDb(trx, tenant);
-      const pool = await db.table('contract_line_buckets')
-        .where({ tenant, bucket_id: bucketId })
-        .first<{ contract_line_id: string }>('contract_line_id');
+      const pool = await lockBucketPool(trx, tenant, user, bucketId, 'update');
       if (!pool) {
         throw new Error('Cannot remove member: pool not found.');
       }
@@ -454,9 +371,11 @@ export const deleteBucketPool = withAuth(async (
   return withBucketPoolActionErrors(async () => {
     const { knex } = await createTenantKnex();
     return withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'delete', trx)) {
+      if (!await hasMspBillingPermission(user, tenant, 'billing', 'delete', trx)) {
         throw new Error('Permission denied: Cannot delete bucket pools');
       }
+      const pool = await lockBucketPool(trx, tenant, user, bucketId, 'delete');
+      if (!pool) return;
       const db = tenantDb(trx, tenant);
       const usageCount = await db.table('bucket_usage')
         .where({ tenant, bucket_id: bucketId })
@@ -486,13 +405,11 @@ export const setBucketPoolAfterHoursRule = withAuth(async (
   return withBucketPoolActionErrors(async () => {
     const { knex } = await createTenantKnex();
     return withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasMspBillingPermission(user, tenant, 'billing', 'update', trx)) {
         throw new Error('Permission denied: Cannot update bucket pools');
       }
       const db = tenantDb(trx, tenant);
-      const pool = await db.table('contract_line_buckets')
-        .where({ tenant, bucket_id: bucketId })
-        .first<{ contract_line_id: string }>('contract_line_id');
+      const pool = await lockBucketPool(trx, tenant, user, bucketId, 'update');
       if (!pool) {
         throw new Error('Cannot set after-hours rule: pool not found.');
       }

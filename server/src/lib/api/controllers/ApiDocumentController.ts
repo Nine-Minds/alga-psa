@@ -22,7 +22,7 @@ import {
 } from '../services/documents/resolveSource';
 import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { getConnection } from '../../db/db';
-import { hasPermission } from '../../auth/rbac';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import {
   ForbiddenError,
   ValidationError,
@@ -48,7 +48,7 @@ export class ApiDocumentController extends ApiBaseController {
           const knex = await getConnection(apiRequest.context.tenant);
 
           // `document:create` matches the web UI server action.
-          if (!(await hasPermission(apiRequest.context.user, 'document', 'create', knex))) {
+          if (!(await hasApiContextPermission(apiRequest.context, 'document', 'create', knex))) {
             throw new ForbiddenError('Permission denied: Cannot create document');
           }
 

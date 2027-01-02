@@ -29,7 +29,7 @@ import { AssetService } from '../services/AssetService';
 import { createApiResponse, createErrorResponse } from '../utils/response';
 import { requireRequestContext } from '../utils/requestContext';
 import type { ApiContext } from '../middleware/apiMiddleware';
-import { hasPermission } from '../../auth/rbac';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { getConnection } from '../../db/db';
 import { readAssetGateProjection } from './assetReadGuard';
 import { reprojectUnderDecision, type AuthorizedProjection } from './authorizationKernel';
@@ -96,7 +96,7 @@ export class ApiAssetCustodyController {
     }
     if (!context.user) return createErrorResponse('User context required', 401, 'UNAUTHORIZED');
     const knex = await getConnection(context.tenant);
-    if (!(await hasPermission(context.user, 'asset', action, knex))) {
+    if (!(await hasApiContextPermission(context, 'asset', action, knex))) {
       return createErrorResponse(`Permission denied: Cannot ${action} asset`, 403, 'FORBIDDEN');
     }
     return null;

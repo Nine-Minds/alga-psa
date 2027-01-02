@@ -1,10 +1,11 @@
-'use server'
+'use server';
+
+import { hasMspBillingPermission } from '../lib/billing/contractAuthorization';
 
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { createTenantKnex, tenantDb, withTransaction, resolveTenantToday } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import type {
   IHourBlock,
   IHourBlockAllocation,
@@ -187,7 +188,7 @@ export const createHourBlockPurchaseInvoice = withAuth(async (
   input: IHourBlockPurchaseInput,
 ): Promise<{ invoiceId: string; blockId: string; invoiceNumber: string } | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'create')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'create')) {
       throw new Error('Permission denied: Cannot create hour block purchase invoices');
     }
     const { clientId, serviceId, hours, hourlyRate, expirationDate, scopeServiceIds, notes } = input;
@@ -257,7 +258,7 @@ export const grantHourBlock = withAuth(async (
   input: IHourBlockGrantInput,
 ): Promise<IHourBlock | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'create')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'create')) {
       throw new Error('Permission denied: Cannot grant hour blocks');
     }
     const { clientId, serviceId, hours, hourlyRate, expirationDate, scopeServiceIds, reason, notes } = input;
@@ -342,7 +343,7 @@ export const adjustHourBlockRemaining = withAuth(async (
   reason: string,
 ): Promise<IHourBlock | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
       throw new Error('Permission denied: Cannot adjust hour blocks');
     }
     assertReason(reason, 'Reason is required for this operation');
@@ -399,7 +400,7 @@ export const updateHourBlockExpiration = withAuth(async (
   newDate: string | null,
 ): Promise<IHourBlock | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
       throw new Error('Permission denied: Cannot update hour block expiration');
     }
 
@@ -452,7 +453,7 @@ export const manuallyExpireHourBlock = withAuth(async (
   reason: string,
 ): Promise<IHourBlock | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
       throw new Error('Permission denied: Cannot expire hour blocks');
     }
     assertReason(reason, 'Reason is required for this operation');
@@ -524,7 +525,7 @@ export const voidHourBlock = withAuth(async (
   reason: string,
 ): Promise<IHourBlock | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
       throw new Error('Permission denied: Cannot void hour blocks');
     }
     assertReason(reason, 'Reason is required for this operation');
@@ -612,7 +613,7 @@ export const getHourBlockContractCoverage = withAuth(async (
   input: { clientId: string; serviceId: string; scopeServiceIds: string[]; expirationDate: string | null },
 ): Promise<{ unscoped: boolean; services: ServiceContractLineCoverage[] } | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       throw new Error('Permission denied: Cannot read hour blocks');
     }
     const { knex } = await createTenantKnex();
@@ -637,7 +638,7 @@ export const listHourBlocks = withAuth(async (
   clientId: string,
 ): Promise<IHourBlock[] | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       throw new Error('Permission denied: Cannot read hour blocks');
     }
 
@@ -748,7 +749,7 @@ export const getHourBlockDetail = withAuth(async (
   audit: IHourBlockAuditEntry[];
 } | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       throw new Error('Permission denied: Cannot read hour blocks');
     }
 
@@ -861,7 +862,7 @@ export const getAvailableHourBlockMinutesForClient = withAuth(async (
   serviceId?: string,
 ): Promise<number | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       throw new Error('Permission denied: Cannot read hour blocks');
     }
     const { knex } = await createTenantKnex();

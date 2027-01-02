@@ -1,7 +1,8 @@
 'use server';
 
+import { hasMspBillingPermission } from '../lib/billing/contractAuthorization';
+
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import type { IUserCostRate } from '@alga-psa/types';
 import UserCostRate, {
@@ -107,7 +108,7 @@ export const listCostRates = withAuth(async (
   { tenant }
 ): Promise<ListCostRatesResult | CostRateActionError> => {
   return withCostRateActionErrors(async () => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     throw new Error('Permission denied: billing read required');
   }
 
@@ -160,7 +161,7 @@ export const upsertCostRate = withAuth(async (
   input: UpsertCostRateActionInput
 ): Promise<UpsertCostRateResult | CostRateActionError> => {
   return withCostRateActionErrors(async () => {
-  if (!await hasPermission(user, 'billing', 'update')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
     throw new Error('Permission denied: billing update required');
   }
 
@@ -189,7 +190,7 @@ export const deleteCostRate = withAuth(async (
   rateId: string
 ): Promise<DeleteCostRateResult | CostRateActionError> => {
   return withCostRateActionErrors(async () => {
-  if (!await hasPermission(user, 'billing', 'update')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
     throw new Error('Permission denied: billing update required');
   }
 
@@ -219,7 +220,7 @@ export const checkCostRateWorkedTimeImpact = withAuth(async (
   input: CostRateWorkedTimeImpactInput
 ): Promise<{ covers_worked_time: boolean } | CostRateActionError> => {
   return withCostRateActionErrors(async () => {
-  if (!await hasPermission(user, 'billing', 'update')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
     throw new Error('Permission denied: billing update required');
   }
 

@@ -36,13 +36,13 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({ permits: actionMocks.permits }),
 }));
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: actionMocks.lock }));
 vi.mock('../src/actions/recurringServicePeriodSync', () => ({ syncRecurringServicePeriodsForContractLine: actionMocks.periods }));
 vi.mock('../src/services/prepaidBlockIssuanceSync', () => ({ syncPrepaidBlockIssuancesForContractLine: actionMocks.blocks }));
-vi.mock('../src/actions/bucketOverlayActions', () => ({ deleteBucketOverlayInTransaction: vi.fn(), upsertBucketOverlayInTransaction: vi.fn() }));
+vi.mock('../src/lib/billing/bucketOverlayWrites', () => ({ deleteBucketOverlayInTransaction: vi.fn(), upsertBucketOverlayInTransaction: vi.fn() }));
 vi.mock('../src/lib/billing/contractLineMembership', () => ({ applyContractLineServiceMembershipChangesInTransaction: vi.fn() }));
 vi.mock('../src/services/contractLineServiceConfigurationService', () => ({
   ContractLineServiceConfigurationService: class {
@@ -85,6 +85,7 @@ const trx: any = (table: string) => {
   if (table === 'contracts' || table === 'client_contracts') {
     const builder: any = {};
     builder.where = builder.orderBy = vi.fn(() => builder);
+    builder.forShare = vi.fn(() => builder);
     builder.first = vi.fn(async () => ({ owner_client_id: 'owner-client' }));
     builder.select = vi.fn(async () => [{ client_id: 'assigned-client' }]);
     return builder;

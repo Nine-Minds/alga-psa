@@ -1,16 +1,27 @@
 'use server';
 
+import {
+  assertContractLineMutationById,
+  assertMspBillingPrincipal,
+  assertMspContractBillingPermission,
+  ContractScopeError,
+  hasMspBillingPermission,
+  lockContractLineOwner,
+} from '../lib/billing/contractAuthorization';
+import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
+
 import { v4 as uuidv4 } from 'uuid';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth/withAuth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   actionError,
   permissionError,
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import type { Knex } from 'knex';
 import type {
+  IUserWithRoles,
   IContractLinePrepaidBlock,
   IContractTemplateLinePrepaidBlock,
   ContractLineBlockIssuanceTriggerKind,
@@ -44,13 +55,35 @@ export type UpsertContractLinePrepaidBlockResult = {
 function prepaidBlockActionErrorFrom(error: unknown): PrepaidBlockActionError | null {
   if (error instanceof Error) {
     if (error.message.startsWith('Permission denied')) return permissionError(error.message);
-    if (error.message.startsWith('Cannot')) return actionError(error.message);
+    if (error instanceof ContractScopeError || error.message.startsWith('Cannot')) return actionError(error.message);
   }
   const code = (error as { code?: string })?.code;
   if (code === '23505') return actionError('A conflicting prepaid block record already exists. Please refresh and try again.');
   if (code === '23503') return actionError('A referenced service or contract line no longer exists. Please refresh and try again.');
   if (code === '23514') return actionError('One of the prepaid block values is not allowed. Please review the form and try again.');
   return null;
+}
+
+/**
+ * Saving a config needs billing:create when the line has none and billing:update
+ * when it has one. The row is looked up under the line lock, on the transaction
+ * that writes it.
+ */
+async function authorizePrepaidBlockUpsert(
+  trx: Knex.Transaction,
+  user: IUserWithRoles,
+  tenant: string,
+  lineId: string,
+  mode: 'live' | 'template',
+): Promise<void> {
+  assertMspBillingPrincipal(user, tenant);
+  const target = await lockContractLineOwner(trx, tenant, lineId, mode);
+  if (target.kind === 'live') await assertContractLineClientScope(trx, tenant, user, lineId);
+  const db = tenantDb(trx, tenant);
+  const existing = target.kind === 'live'
+    ? await db.table('contract_line_prepaid_blocks').where({ contract_line_id: lineId }).first('contract_line_id')
+    : await db.table('contract_template_line_prepaid_blocks').where({ template_line_id: lineId }).first('template_line_id');
+  await assertMspContractBillingPermission(user, tenant, existing ? 'update' : 'create', 'modify contract lines', trx);
 }
 
 /**
@@ -69,9 +102,7 @@ export const upsertContractLinePrepaidBlock = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
-        throw new Error('Permission denied: Cannot configure prepaid blocks');
-      }
+      await authorizePrepaidBlockUpsert(trx, user, tenant, contractLineId, 'live');
       return upsertContractLinePrepaidBlockInTransaction(trx, tenant, contractLineId, config);
     });
   } catch (error) {
@@ -90,9 +121,7 @@ export const removeContractLinePrepaidBlock = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
-        throw new Error('Permission denied: Cannot configure prepaid blocks');
-      }
+      await assertContractLineMutationById(trx, user, tenant, contractLineId, 'update', 'live');
       return removeContractLinePrepaidBlockInTransaction(trx, tenant, contractLineId);
     });
   } catch (error) {
@@ -117,7 +146,7 @@ export const getTemplateLinePrepaidBlock = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'read', trx)) {
+      if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx)) {
         throw new Error('Permission denied: Cannot view prepaid blocks');
       }
       const db = tenantDb(trx, tenant);
@@ -153,9 +182,7 @@ export const upsertTemplateLinePrepaidBlock = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
-        throw new Error('Permission denied: Cannot configure prepaid blocks');
-      }
+      await authorizePrepaidBlockUpsert(trx, user, tenant, templateLineId, 'template');
       await upsertTemplateLinePrepaidBlockInTransaction(trx, tenant, templateLineId, config);
       return { saved: true as const };
     });
@@ -174,9 +201,7 @@ export const removeTemplateLinePrepaidBlock = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
-        throw new Error('Permission denied: Cannot configure prepaid blocks');
-      }
+      await assertContractLineMutationById(trx, user, tenant, templateLineId, 'update', 'template');
       return removeTemplateLinePrepaidBlockInTransaction(trx, tenant, templateLineId);
     });
   } catch (error) {
@@ -262,7 +287,7 @@ export const getContractLinePrepaidBlockSummary = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'read', trx)) {
+      if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx)) {
         throw new Error('Permission denied: Cannot read prepaid blocks');
       }
       const db = tenantDb(trx, tenant);
@@ -384,8 +409,9 @@ export type IssueNextPrepaidBlockResult = { issuanceId: string };
  * (a scheduled issuance or a pending contract block), so the MSP never
  * double-issues.
  *
- * Lock order: the line's config row first (serialises concurrent issues and
- * the replenishment path), then the issuance/block rows.
+ * Authorize the line and its owner before locking the block configuration.
+ * The config lock serializes issuance and replenishment before either writes
+ * the issuance or block rows.
  */
 export const issueNextPrepaidBlock = withAuth(async (
   user,
@@ -395,9 +421,7 @@ export const issueNextPrepaidBlock = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
-        throw new Error('Permission denied: Cannot issue prepaid blocks');
-      }
+      await assertContractLineMutationById(trx, user, tenant, contractLineId, 'update', 'live');
       const db = tenantDb(trx, tenant);
 
       const config = await db.table('contract_line_prepaid_blocks')
@@ -463,7 +487,7 @@ export const issueNextPrepaidBlock = withAuth(async (
   } catch (error) {
     if (error instanceof Error) {
       if (error.message.startsWith('Permission denied')) return permissionError(error.message);
-      if (error.message.startsWith('Cannot')) return actionError(error.message);
+      if (error instanceof ContractScopeError || error.message.startsWith('Cannot')) return actionError(error.message);
     }
     if ((error as { code?: string })?.code === '23505') {
       return actionError('A next block is already scheduled for this line. Please refresh and try again.');

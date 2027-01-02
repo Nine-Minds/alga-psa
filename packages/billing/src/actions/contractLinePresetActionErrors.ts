@@ -1,3 +1,4 @@
+import { ContractScopeError } from '../lib/billing/contractAuthorization';
 /**
  * The reader that turns a preset-copy refusal into a returned action error, in
  * its own module so every caller uses the SAME one: the standalone action
@@ -45,6 +46,10 @@ export function contractLinePresetActionErrorFrom(error: unknown): ContractLineP
 
     if (error instanceof Error && error.message.startsWith('Permission denied:')) {
         return permissionError(error.message, getActionErrorMessageKey(error));
+    }
+
+    if (error instanceof ContractScopeError) {
+        return actionError(error.message);
     }
 
     // Validation failures from the shared prepaid block config service.

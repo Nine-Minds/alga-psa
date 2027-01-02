@@ -46,6 +46,28 @@ export const createServiceRateTierSchema = serviceRateTierSchema.omit({
   updated_at: true
 });
 
+// PostgreSQL returns timestamps as Dates. Expose the same instants as ISO strings.
+const databaseTimestamp = z.union([z.string(), z.date().transform((date) => date.toISOString())]).optional();
+// RETURNING yields the numeric rate as a string. Selects cast it in SQL.
+const databaseRate = z.union([z.number(), z.string().transform(Number)]).pipe(serviceRateTierSchema.shape.rate);
+const serviceRateTierRowSchema = serviceRateTierSchema.extend({
+  rate: databaseRate,
+  created_at: databaseTimestamp,
+  updated_at: databaseTimestamp,
+});
+
+// Plain names only in RETURNING, which Citus restricts to immutable expressions.
+const returnedColumns = [
+  'tier_id', 'service_id', 'min_quantity', 'max_quantity', 'rate',
+  'tenant', 'created_at', 'updated_at',
+];
+
+function selectedColumns(conn: Knex | Knex.Transaction) {
+  return returnedColumns.map((column) =>
+    column === 'rate' ? conn.raw('CAST(rate AS FLOAT) as rate') : column
+  );
+}
+
 const ServiceRateTier = {
   /**
    * Get all rate tiers for a specific service
@@ -61,21 +83,12 @@ const ServiceRateTier = {
           service_id: serviceId
         })
         .orderBy('min_quantity', 'asc')
-        .select(
-          'tier_id',
-          'service_id',
-          'min_quantity',
-          'max_quantity',
-          knexOrTrx.raw('CAST(rate AS FLOAT) as rate'),
-          'tenant',
-          'created_at',
-          'updated_at'
-        );
+        .select(...selectedColumns(knexOrTrx));
       
       log.info(`[ServiceRateTier.getByServiceId] Found ${tiers.length} rate tiers`);
 
       const validatedTiers = tiers.map((tier): IServiceRateTier =>
-        validateData(serviceRateTierSchema, tier) as IServiceRateTier
+        validateData(serviceRateTierRowSchema, tier)
       );
 
       return validatedTiers;
@@ -98,16 +111,7 @@ const ServiceRateTier = {
         .where({
           tier_id: tierId
         })
-        .select(
-          'tier_id',
-          'service_id',
-          'min_quantity',
-          'max_quantity',
-          knexOrTrx.raw('CAST(rate AS FLOAT) as rate'),
-          'tenant',
-          'created_at',
-          'updated_at'
-        );
+        .select(...selectedColumns(knexOrTrx));
 
       if (!tier) {
         log.info(`[ServiceRateTier.getById] No rate tier found with ID: ${tierId} for tenant: ${tenant}`);
@@ -115,7 +119,7 @@ const ServiceRateTier = {
       }
 
       log.info(`[ServiceRateTier.getById] Found rate tier for service: ${tier.service_id}`);
-      return validateData(serviceRateTierSchema, tier) as IServiceRateTier;
+      return validateData(serviceRateTierRowSchema, tier);
     } catch (error) {
       log.error(`[ServiceRateTier.getById] Error fetching rate tier ${tierId}:`, error);
       throw error;
@@ -151,10 +155,10 @@ const ServiceRateTier = {
     try {
       const [createdTier] = await tenantScopedTable(knexOrTrx, tenant)
         .insert(newTier)
-        .returning('*');
+        .returning(returnedColumns);
 
       log.info('[ServiceRateTier.create] Successfully created rate tier:', createdTier);
-      return createdTier;
+      return validateData(serviceRateTierRowSchema, createdTier);
     } catch (error) {
       log.error('[ServiceRateTier.create] Database error:', error);
       throw error;
@@ -194,23 +198,14 @@ const ServiceRateTier = {
           ...tierData,
           updated_at: new Date().toISOString()
         })
-        .returning([
-          'tier_id',
-          'service_id',
-          'min_quantity',
-          'max_quantity',
-          knexOrTrx.raw('CAST(rate AS FLOAT) as rate'),
-          'tenant',
-          'created_at',
-          'updated_at'
-        ]);
+        .returning(returnedColumns);
 
       if (!updatedTier) {
         log.info(`[ServiceRateTier.update] No rate tier found with ID: ${tierId} for tenant: ${tenant}`);
         return null;
       }
 
-      return validateData(serviceRateTierSchema, updatedTier) as IServiceRateTier;
+      return validateData(serviceRateTierRowSchema, updatedTier);
     } catch (error) {
       log.error(`[ServiceRateTier.update] Error updating rate tier ${tierId}:`, error);
       throw error;

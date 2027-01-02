@@ -39,16 +39,16 @@ const HANDLERS = {
     'getContractBillingTrace', 'listContractAssignments', 'getContractAssignment',
   ],
   create: [
-    'create', 'copyPlan', 'addContractLine', 'assignPlanToClient', 'createTemplate', 'createFromTemplate',
+    'create', 'addServiceToPlan', 'bulkAddServicesToPlan', 'copyPlan', 'addContractLine', 'assignPlanToClient', 'createTemplate', 'createFromTemplate',
     'bulkCreatePlans', 'createContract', 'createContractAssignment',
   ],
   update: [
-    'update', 'addServiceToPlan', 'updatePlanService', 'removeServiceFromPlan', 'upsertFixedPlanConfig',
-    'setPlanActivation', 'bulkUpdatePlans', 'bulkAddServicesToPlan', 'bulkRemoveServicesFromPlan',
+    'update', 'updatePlanService', 'unassignPlanFromClient', 'upsertFixedPlanConfig',
+    'setPlanActivation', 'bulkUpdatePlans', 'bulkRemoveServicesFromPlan',
     'updateContractTemplateLine', 'updateContract', 'updateContractAssignment',
   ],
   delete: [
-    'delete', 'removeContractLine', 'unassignPlanFromClient', 'bulkDeletePlans', 'deleteContract',
+    'delete', 'removeServiceFromPlan', 'removeContractLine', 'bulkDeletePlans', 'deleteContract',
     'deleteContractAssignment',
   ],
 } as const;
@@ -61,7 +61,7 @@ const ALIASES = [
   'bulkAddServicesToContractLine', 'bulkRemoveServicesFromContractLine', 'bulkCreateContractLines',
   'bulkUpdateContractLines', 'bulkDeleteContractLines',
 ];
-const NOT_HANDLERS = ['constructor', 'getPermissionRequirements', 'readBulkBody', 'requireBillingPermission'];
+const NOT_HANDLERS = ['constructor', 'getPermissionRequirements', 'readBulkBody', 'guarded', 'requireBillingPermission'];
 
 const cases = Object.entries(HANDLERS).flatMap(([action, names]) => names.map((name) => [name, action] as const));
 

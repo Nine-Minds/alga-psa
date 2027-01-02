@@ -35,7 +35,7 @@ let runWithTenantCtxBase: <T>(t: string, fn: () => Promise<T>) => Promise<T>;
 let runWithTenantCtx: <T>(fn: () => Promise<T>) => Promise<T>;
 
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => runWithTenantCtx(() => fn({ user_id: userId }, { tenant }, ...args)),
+  withAuth: (fn: any) => (...args: any[]) => runWithTenantCtx(() => fn({ user_id: userId, tenant, user_type: 'internal' }, { tenant }, ...args)),
   getSession: vi.fn(async () => ({ user: { id: userId } })),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));

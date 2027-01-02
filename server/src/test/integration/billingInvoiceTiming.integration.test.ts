@@ -134,6 +134,7 @@ vi.mock('@alga-psa/auth/withAuth', () => ({
       fn(
         {
           user_id: authRef.userId,
+          user_type: 'internal',
           tenant: authRef.tenantId,
           roles: [],
         },
@@ -149,6 +150,7 @@ vi.mock('@alga-psa/auth', () => ({
       fn(
         {
           user_id: authRef.userId,
+          user_type: 'internal',
           tenant: authRef.tenantId,
           roles: [],
         },
@@ -161,6 +163,7 @@ vi.mock('@alga-psa/auth', () => ({
       fn(
         {
           user_id: authRef.userId,
+          user_type: 'internal',
           tenant: authRef.tenantId,
           roles: [],
         },

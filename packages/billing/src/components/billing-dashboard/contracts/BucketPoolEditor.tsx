@@ -21,17 +21,12 @@ import {
   type BucketPoolSnapshot,
   type BucketPoolActionError,
 } from '@alga-psa/billing/actions/bucketPoolActions';
+import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { SellHourBlockNote } from './SellHourBlockNote';
 
-function isBucketPoolError(result: unknown): result is BucketPoolActionError {
-  return Boolean(
-    result &&
-    typeof result === 'object' &&
-    'message' in result &&
-    typeof (result as { message?: unknown }).message === 'string',
-  );
-}
+const isBucketPoolError = (result: unknown): result is BucketPoolActionError =>
+  isActionMessageError(result) || isActionPermissionError(result);
 
 export interface BucketPoolEditorProps {
   contractLineId: string;
@@ -73,9 +68,9 @@ export function BucketPoolEditor({
       setPools(result);
       setError(null);
     } else {
-      setError((result as { message?: string } | null)?.message ?? t('bucketPools.errors.loadFailed', {
-        defaultValue: 'Unable to load bucket pools',
-      }));
+      setError(isBucketPoolError(result)
+        ? getErrorMessage(result)
+        : t('bucketPools.errors.loadFailed', { defaultValue: 'Unable to load bucket pools' }));
     }
     setLoading(false);
   };
@@ -99,9 +94,7 @@ export function BucketPoolEditor({
   const defaultSchedule = schedules.find((schedule) => schedule.is_default) ?? schedules[0];
 
   const handleError = (result: BucketPoolActionError): void => {
-    setError((result as { message?: string }).message ?? t('bucketPools.errors.generic', {
-      defaultValue: 'An error occurred',
-    }));
+    setError(getErrorMessage(result));
   };
 
   const handleCreatePool = async (draft: {

@@ -1,12 +1,11 @@
 'use server';
 
-import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 
 import { resolveNextUnbilledSeatBoundary } from '../lib/billing/seatRevisions';
 import { createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
+import { assertContractLineMutationById, hasMspBillingPermission } from '../lib/billing/contractAuthorization';
 import { revalidatePath } from 'next/cache';
 import { UsageMeasurementMode } from '@alga-psa/types';
 import {
@@ -51,7 +50,7 @@ export const setUsageMeasurementMode = withAuth(
       effective_period_start?: string;
     },
   ): Promise<{ measurement_mode: UsageMeasurementMode } | ContractLineSemanticsActionError> => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
+    if (!(await hasMspBillingPermission(user, tenant, 'billing', 'update'))) {
       return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
     if (input.measurement_mode !== 'additive' && input.measurement_mode !== 'period_total') {
@@ -60,8 +59,7 @@ export const setUsageMeasurementMode = withAuth(
     try {
       const { knex } = await createTenantKnex();
       const result = await knex.transaction(async (trx) => {
-        await lockTenantBilling(trx, tenant);
-        await assertContractLineClientScope(trx, tenant, user, input.contract_line_id);
+        await assertContractLineMutationById(trx, user, tenant, input.contract_line_id, 'update', 'live');
         const transition = await setUsageMeasurementModeInTransaction({ trx, tenant, input });
         if (!transition.ok) {
           return actionError(transition.error);
@@ -80,7 +78,7 @@ export const setUsageMeasurementMode = withAuth(
 );
 
 export const getNextContractServiceBoundary = withAuth(async (user, {tenant}, contractLineId: string) => {
-  if (!(await hasPermission(user, 'billing', 'read'))) {
+  if (!(await hasMspBillingPermission(user, tenant, 'billing', 'read'))) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   try {

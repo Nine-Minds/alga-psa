@@ -49196,7 +49196,8 @@ paths:
         services that no active contract line covers, until they are used up or
         expire. Removing a line that is already inactive answers 204 and changes
         nothing. Authenticated and tenant-scoped via withApiKeyRouteAuth.
-        Requires billing:delete."
+        Requires billing:update, and also billing:delete when
+        discard_unbilled_periods=true."
       tags:
         - Client Contract Lines
       security:
@@ -49241,7 +49242,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ClientContactApiError"
         "403":
-          description: "Permission denied: billing:delete is required."
+          description: "Permission denied: billing:update is required, and billing:delete
+            as well when discard_unbilled_periods=true."
           content:
             application/json:
               schema:
@@ -52076,7 +52078,7 @@ paths:
     post:
       summary: Bulk add services to contract line
       description: Adds multiple services to one contract_line_id and returns
-        per-service success/failure results. Requires billing:update.
+        per-service success/failure results. Requires billing:create.
       tags:
         - Contract Lines
       security:
@@ -52115,7 +52117,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
         "403":
-          description: "Permission denied: billing:update is required."
+          description: "Permission denied: billing:create is required."
           content:
             application/json:
               schema:
@@ -52771,7 +52773,7 @@ paths:
     post:
       summary: Add service to contract line
       description: Adds one service configuration to a contract line; rejects
-        duplicates. Requires billing:update.
+        duplicates. Requires billing:create.
       tags:
         - Contract Lines
       security:
@@ -52818,7 +52820,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
         "403":
-          description: "Permission denied: billing:update is required."
+          description: "Permission denied: billing:create is required."
           content:
             application/json:
               schema:
@@ -53052,7 +53054,7 @@ paths:
     delete:
       summary: Remove service from contract line
       description: Removes one service configuration from a contract line. Requires
-        billing:update.
+        billing:delete.
       tags:
         - Contract Lines
       security:
@@ -53092,7 +53094,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
         "403":
-          description: "Permission denied: billing:update is required."
+          description: "Permission denied: billing:delete is required."
           content:
             application/json:
               schema:
@@ -61721,7 +61723,8 @@ paths:
         hours already paid for on the line stay usable: they cover work on its
         services that no active contract line covers, until they are used up or
         expire. Removing a line that is already inactive answers 204 and changes
-        nothing. Requires billing:delete. Deprecated: use
+        nothing. Requires billing:update, and also billing:delete when
+        discard_unbilled_periods=true. Deprecated: use
         /api/v1/client-contract-lines. This path is an alias kept for backwards
         compatibility."
       tags:
@@ -61769,7 +61772,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: Caller lacks the required permission.
+          description: "Permission denied: billing:update is required, and billing:delete
+            as well when discard_unbilled_periods=true."
           content:
             application/json:
               schema:

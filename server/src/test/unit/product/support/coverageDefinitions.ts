@@ -183,7 +183,7 @@ export const NAMED_PERMISSION_GATES: ReadonlySet<string> = new Set([
   'assertTicketReadAllowed', 'assertQuoteReadAllowed', 'assertQuoteReadAllowedForMutation', 'assertRecordCreateAllowed',
   'assertProjectCreateAllowed', 'assertManualProductAccess', 'assertProductApiAccess', 'assertInternalReadAccess',
   'assertPsaOnlyTenantAccess', 'assertAccess', 'assertTierAccess', 'assertCanActOnBehalf', 'assertCanApproveSubject',
-  'withPermission', 'withAuthorizedAssetGroup',
+  'withPermission', 'withAuthorizedAssetGroup', 'mspBillingPermissionError',
   // The workflow task access rule (shared/workflow/persistence/workflowTaskAccess.ts).
   'loadAuthorizedWorkflowTask', 'applyWorkflowTaskAccess',
   // Checks service:update before permitting catalog cost fields in the response.

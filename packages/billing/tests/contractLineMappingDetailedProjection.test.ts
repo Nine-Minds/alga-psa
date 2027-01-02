@@ -90,7 +90,7 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (action: any) =>
     (...args: any[]) =>
-      action({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+      action({ user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({

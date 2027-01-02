@@ -12,10 +12,4 @@ export const CITUS_SQL_ALLOWLIST = [
     text: '.merge({',
     reason: 'mcp_oauth_clients is keyed by client_id alone, has no tenant column, and is not a distributed table.',
   },
-  {
-    file: 'packages/billing/src/models/serviceRateTier.ts',
-    rule: 'returning-expression',
-    text: '.returning([',
-    reason: 'CAST(rate AS FLOAT) is IMMUTABLE; Citus 12.1 plans this update on the distributed table.',
-  },
 ];

@@ -30,7 +30,7 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (fn: any) =>
     (...args: any[]) =>
-      fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+      fn({ user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
@@ -128,6 +128,7 @@ const makeTrx = () => {
     if (table === 'contracts' || table === 'client_contracts') {
       return {
         where: vi.fn().mockReturnThis(),
+        forShare: vi.fn().mockReturnThis(),
         orderBy: vi.fn().mockReturnThis(),
         first: vi.fn(async () => ({ owner_client_id: 'owner-client' })),
         select: vi.fn(async () => [{ client_id: 'assigned-client' }]),

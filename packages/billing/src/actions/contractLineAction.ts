@@ -1,5 +1,7 @@
 // server/src/lib/actions/contractLineActions.ts
-'use server'
+'use server';
+
+import { assertContractLineMutationById, hasMspBillingPermission, lockLiveContractOwner } from '../lib/billing/contractAuthorization';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import ContractLine from '../models/contractLine';
 import { DeletionValidationResult, IContractLine, IContractLineFixedConfig } from '@alga-psa/types'; // Added IContractLineFixedConfig
@@ -10,7 +12,6 @@ import { IContractLineServiceFixedConfig } from '@alga-psa/types';
 import ContractLineFixedConfig from '../models/contractLineFixedConfig'; // Added import for new model
 import { withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import { getAnalyticsAsync } from '../lib/authHelpers';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { resolveBillingCycleAlignmentForCompatibility } from '@shared/billingClients/billingCycleAlignmentCompatibility';
@@ -27,7 +28,7 @@ import {
     isAdvanceTimingAllowedForLineType,
 } from '@shared/billingClients/contractLineTimingRule';
 import { getContractLineBillingCycle } from '@shared/billingClients/clientCadenceLineFrequency';
-import { assertContractClientScope, assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
+import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
 import { syncRecurringServicePeriodsForContractLine } from './recurringServicePeriodSync';
 import { retirePeriodsOfInactiveLine } from '@alga-psa/shared/billingClients/contractLineBillingRetirement';
 import { normalizeContractLineDate } from '../lib/billing/contractLineWindow';
@@ -51,7 +52,7 @@ export const hasContractLineProtectedHistory = withAuth(async (
 ): Promise<boolean | ContractLineActionError> => {
     const { knex } = await createTenantKnex();
     if (!tenant) throw new Error('tenant context not found');
-    if (!await hasPermission(user, 'billing', 'update', knex)) throw new Error('Permission denied: Cannot update contract lines');
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update', knex)) throw new Error('Permission denied: Cannot update contract lines');
     const bounds = await getProtectedContractLinePeriods(knex, tenant, contractLineId);
     return Boolean(bounds.earliestStart || bounds.latestEnd);
 });
@@ -61,7 +62,6 @@ export const getContractLines = withAuth(async (
     { tenant }
 ): Promise<IContractLine[] | ContractLineActionError> => {
     try {
-        const isBypass = process.env.E2E_AUTH_BYPASS === 'true';
 
         const { knex } = await createTenantKnex();
         if (!tenant) {
@@ -69,7 +69,7 @@ export const getContractLines = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!isBypass && !await hasPermission(user, 'billing', 'read', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx, { allowE2EBypass: true })) {
                 throw new Error('Permission denied: Cannot read contract lines');
             }
 
@@ -95,7 +95,6 @@ export const getContractLineById = withAuth(async (
     planId: string
 ): Promise<IContractLine | ContractLineActionError | null> => {
     try {
-        const isBypass = process.env.E2E_AUTH_BYPASS === 'true';
 
         const { knex } = await createTenantKnex();
         if (!tenant) {
@@ -103,7 +102,7 @@ export const getContractLineById = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!isBypass && !await hasPermission(user, 'billing', 'read', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx, { allowE2EBypass: true })) {
                 throw new Error('Permission denied: Cannot read contract lines');
             }
 
@@ -166,7 +165,7 @@ export const createContractLine = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'create', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'create', trx)) {
                 throw new Error('Permission denied: Cannot create contract lines');
             }
 
@@ -174,6 +173,7 @@ export const createContractLine = withAuth(async (
             const { tenant: _, ...safePlanData } = planData;
             if (safePlanData.contract_id) {
                 await lockTenantBilling(trx, tenant);
+                await lockLiveContractOwner(trx, tenant, safePlanData.contract_id);
                 await assertContractClientScope(trx, tenant, user, safePlanData.contract_id);
             }
             assertNonNegativeContractLineRate(safePlanData.custom_rate);
@@ -243,17 +243,17 @@ export const updateContractLine = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'update', trx)) {
-                throw new Error('Permission denied: Cannot update contract lines');
+            const target = await assertContractLineMutationById(trx, user, tenant, planId, 'update');
+            if (target.kind === 'live' && updateData.contract_id) {
+                await lockLiveContractOwner(trx, tenant, updateData.contract_id);
+                await assertContractClientScope(trx, tenant, user, updateData.contract_id);
             }
-
-            await lockTenantBilling(trx, tenant);
-            await assertContractLineClientScope(trx, tenant, user, planId);
             const { line: enrichedPlan, updatedFields, isTemplate, presentationOnly } = await updateContractLineInTransaction(
                 trx,
                 tenant,
                 planId,
                 updateData,
+                target.kind === 'live' ? 'live' : 'auto',
             );
             // Template lines have no service periods; invoice text is presentation only.
             if (isTemplate || presentationOnly) {
@@ -302,9 +302,7 @@ export const upsertContractLineTerms = withAuth(async (
         }
 
         await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'update', trx)) {
-                throw new Error('Permission denied: Cannot update contract line terms');
-            }
+            await assertContractLineMutationById(trx, user, tenant, contractLineId, 'update', 'live');
 
             await lockTenantBilling(trx, tenant);
 
@@ -364,9 +362,7 @@ export const deleteContractLine = withAuth(async (
         }
 
         const result = await withTransaction(knex, async (trx: Knex.Transaction): Promise<DeletionValidationResult & { deleted?: boolean }> => {
-            if (!await hasPermission(user, 'billing', 'delete', trx)) {
-                throw new Error('Permission denied: Cannot delete contract lines');
-            }
+            await assertContractLineMutationById(trx, user, tenant, planId, 'delete', 'live');
 
             // Another edit can attach the line until the lock is held.
             await lockTenantBilling(trx, tenant);
@@ -443,7 +439,7 @@ export const getCombinedFixedPlanConfiguration = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'read', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx)) {
                 throw new Error('Permission denied: Cannot read contract line configurations');
             }
 
@@ -504,7 +500,6 @@ export const getContractLineFixedConfig = withAuth(async (
     planId: string
 ): Promise<IContractLineFixedConfig | ContractLineActionError | null> => {
     try {
-        const isBypass = process.env.E2E_AUTH_BYPASS === 'true';
 
         const { knex } = await createTenantKnex();
         if (!tenant) {
@@ -512,7 +507,7 @@ export const getContractLineFixedConfig = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!isBypass && !await hasPermission(user, 'billing', 'read', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx, { allowE2EBypass: true })) {
                 throw new Error('Permission denied: Cannot read contract line configurations');
             }
 
@@ -547,9 +542,7 @@ export const updateContractLineFixedConfig = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'update', trx)) {
-                throw new Error('Permission denied: Cannot update contract line configurations');
-            }
+            await assertContractLineMutationById(trx, user, tenant, planId, 'update', 'live');
 
             await lockTenantBilling(trx, tenant);
 

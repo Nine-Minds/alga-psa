@@ -102,7 +102,7 @@ vi.mock('../src/actions/contractLineServiceActions', () => ({
     getTemplateLineServicesWithConfigurations(...args),
 }));
 
-vi.mock('../src/actions/bucketOverlayActions', () => ({
+vi.mock('../src/lib/billing/bucketOverlayWrites', () => ({
   upsertBucketOverlayInTransaction: vi.fn(),
 }));
 
