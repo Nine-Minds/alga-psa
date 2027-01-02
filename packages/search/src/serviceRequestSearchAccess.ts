@@ -38,7 +38,8 @@ export function selectServiceRequestSearchContent(knex: Knex, query: Knex.QueryB
     'submission.submitted_by_user_id', 'submission.requester_user_id',
     'submission.request_name', 'submission.submitted_payload',
     knex.raw(`${sourceUpdatedAt} AS source_updated_at`),
-    knex.raw("'/msp/service-requests/' || submission.definition_id::text || '?submissionId=' || submission.submission_id::text AS url"),
+    // chr(63) emits '?' without a raw question mark that nested knex.raw() parsers treat as a binding placeholder.
+    knex.raw("'/msp/service-requests/' || submission.definition_id::text || chr(63) || 'submissionId=' || submission.submission_id::text AS url"),
   );
 }
 

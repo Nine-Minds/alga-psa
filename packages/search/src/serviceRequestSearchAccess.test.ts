@@ -53,7 +53,9 @@ describe('submission search relation', () => {
     expect(sql).not.toContain('s.source_updated_at = ');
     expect(sql).toContain('submission.source_updated_at AS source_updated_at');
     expect(sql).toContain('"submission"."definition_id"');
-    expect(sql).toContain("'/msp/service-requests/' || submission.definition_id::text || '?submissionId=' || submission.submission_id::text AS url");
+    expect(sql).toContain("'/msp/service-requests/' || submission.definition_id::text || chr(63) || 'submissionId=' || submission.submission_id::text AS url");
+    // Guard against unescaped '?' placeholders in nested knex.raw() SQL fragments.
+    expect(() => db.raw(sql, bindings).toSQL().toNative()).not.toThrow();
     expect(sql).toContain('public.search_service_request_answers(submission.submitted_payload) AS body');
     expect(sql).toContain("'{}'::jsonb AS metadata");
     expect(bindings.slice(6, 12)).toEqual([tenant, tenant, tenant, clientId, userId, userId]);
