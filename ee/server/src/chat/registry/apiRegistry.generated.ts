@@ -46460,7 +46460,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/service-requests/{definitionId}/submissions",
     "displayName": "Submit a service request on behalf of a client contact",
     "summary": "Submit a service request on behalf of a client contact",
-    "description": "Files a published service request for a client contact. The contact is the requester (their active portal user, when one exists) and the API-key user is recorded as the submitter; the ticket is entered by the API-key user with origin internal/source msp. Send clientSubmissionKey to make retries idempotent: a repeated key returns the original submission with 200. Requires ticket:create, client:read and contact:read (not service:*, which controls catalog authoring).",
+    "description": "Files a published service request for a client contact. The contact is the requester (their active portal user, when one exists) and the API-key user is recorded as the submitter; the ticket is entered by the API-key user with origin internal/source msp. Send clientSubmissionKey to make retries idempotent: a repeated key returns the original submission with 200. When executionStatus is awaiting_payment, data.paymentLink holds a bearer checkout link (url and expiresAt) to pass only to the buyer; the link expires, and repeating the call with the same clientSubmissionKey returns the current link while the checkout remains open. Requires ticket:create, client:read and contact:read (not service:*, which controls catalog authoring).",
     "tags": [
       "Service Requests"
     ],
@@ -46541,12 +46541,27 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ],
               "format": "uuid"
+            },
+            "paymentLink": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ServiceRequestPaymentLink"
+                },
+                {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "Hosted payment link when executionStatus is awaiting_payment, or null when there is nothing to pay or no active link can be read. Treat as a bearer link to pass only to the buyer; it expires, and repeating the call with the same clientSubmissionKey returns the current link while open."
+                }
+              ]
             }
           },
           "required": [
             "submissionId",
             "executionStatus",
-            "ticketId"
+            "ticketId",
+            "paymentLink"
           ]
         }
       },

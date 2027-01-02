@@ -424,7 +424,12 @@
       "answersTitle": "Respostas enviadas",
       "noResponse": "Sem resposta",
       "unnamedAttachment": "Anexo",
-      "lookupUnavailable": "(não está mais disponível)"
+      "lookupUnavailable": "(não está mais disponível)",
+      "paymentLink": "Link de pagamento",
+      "getPaymentLink": "Obter link de pagamento",
+      "loadingPaymentLink": "Carregando link de pagamento…",
+      "retryPaymentLink": "Tentar novamente",
+      "paymentLinkUnavailable": "O link de pagamento não está disponível. O checkout pode ter expirado ou já ter sido pago, ou não foi possível alcançar o Stripe."
     },
     "answerMapping": {
       "title": "Mapeamento de respostas",
@@ -1033,6 +1038,16 @@
     "awaitingPaymentBody": "O pedido só estará concluído quando o cliente pagar e a licença for emitida.",
     "unpaidTitle": "Solicitação salva, não paga",
     "unpaidBody": "O checkout foi encerrado sem pagamento. A solicitação pode ser enviada novamente.",
-    "cancelledTitle": "Esta solicitação foi cancelada"
+    "cancelledTitle": "Esta solicitação foi cancelada",
+    "paymentLinkUnavailable": "Não foi possível carregar o link de pagamento. Abra o envio da solicitação para tentar novamente."
+  },
+  "paymentLink": {
+    "instructionsWithExpiry": "Envie este link para o cliente. Ele pode ser usado até {{date}}.",
+    "instructions": "Envie este link para o cliente.",
+    "urlLabel": "Link de pagamento",
+    "copy": "Copiar link de pagamento",
+    "open": "Abrir página de pagamento",
+    "copied": "Link de pagamento copiado.",
+    "copyFailed": "Não foi possível copiar o link de pagamento. Selecione o link acima e copie-o manualmente."
   }
 }
