@@ -18,16 +18,15 @@ again. Where the same region has another active rate, that rate is used instead.
 
 ## Correct a quote that stored $0 tax
 
-Fix the default tax rate first. Then find the quote in **Billing > Quotes**. The **Total** column in that list
-shows the stored amount. The open quote does not: it recalculates tax on screen, so it can show the right tax
-while $0 is still stored.
+Fix the default tax rate first. Then find the quote in **Billing > Quotes**. Both the **Total** column in that
+list and the open quote show the stored amount (with $0 tax) until the quote is revised or edited and saved.
 
 **The quote is accepted and not yet converted**
 
 It is read-only, so create a new version. The client has to accept the new total.
 
 1. Open the quote and choose **Revise**. In a narrow window it is in the **…** menu. Version 2 opens as a draft
-   with the tax recalculated, and the accepted version is superseded.
+   with the tax recalculated and stored, and the accepted version is superseded.
 2. Choose **Send to client**, then **Send quote**. If your quotes need approval, submit and approve it first.
 3. When the client agrees to the new total, they accept it in the client portal, or you choose **… > Mark as
    accepted**.
@@ -35,10 +34,16 @@ It is read-only, so create a new version. The client has to accept the new total
 
 **The quote is still a draft**
 
-1. Open the quote and choose **Save quote**, even if you change nothing else. Saving stores the recalculated tax.
-2. Send, accept and convert it as usual.
+Unchanged drafts keep their stored total and disable **Save quote**, so edit a field first to trigger a
+recalculation.
+
+1. Open the quote and make an edit (for example, add or update **Description / scope**). Wait for **Quote total**
+   to update with the recalculated tax and notice showing the previous saved total.
+2. Choose **Save quote** (in a narrow window, **… > Save quote**). Saving stores the recalculated tax.
+3. Send, accept and convert it as usual.
 
 **The quote is sent and not yet accepted**
 
-Accepting it stores the recalculated tax, so it converts correctly. The client was sent the old total. To send
-the new one first, choose **Revise** and follow the steps for an accepted quote.
+Choosing **… > Mark as accepted** recalculates and stores the tax, so the quote converts with tax. Because the
+client was sent the old total, choose **Revise** instead if you want to send the updated total first, then follow
+steps 2–4 for an accepted quote.
