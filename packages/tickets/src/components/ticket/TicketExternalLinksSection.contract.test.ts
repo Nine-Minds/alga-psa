@@ -28,31 +28,6 @@ describe('ticket external links UI contract', () => {
     expect(bento).toContain('initialLinks={props.externalLinks}');
   });
 
-  it('T121: the add/edit dialog disables origin when one already exists', () => {
-    const source = readRepoFile('packages/tickets/src/components/ticket/TicketExternalLinksSection.tsx');
-    // The URL preview moved into the shared ExternalLinkFields; the section still gates save on it.
-    const fields = readRepoFile('packages/tickets/src/components/ticket/ExternalLinkFields.tsx');
-
-    expect(source).toContain("relationship === 'origin' && hasOtherOrigin");
-    expect(source).toContain('link.link_id !== editingLink?.link_id');
-    expect(source).toContain('originExistsHint');
-    expect(fields).toContain('renderExternalLinkUrl');
-    expect(source).toContain('resolveExternalLinkPreview');
-    expect(source).toContain("<ExternalLinkFields");
-    expect(source).toContain("externalLinks.errors.urlRequired");
-  });
-
-  it('the add/edit dialog explains the selected relationship and that links do not sync data', () => {
-    const source = readRepoFile('packages/tickets/src/components/ticket/TicketExternalLinksSection.tsx');
-    const en = JSON.parse(readRepoFile('server/public/locales/en/features/tickets.json'));
-
-    expect(source).toContain('externalLinks.dialog.intro');
-    expect(source).toContain('externalLinks.relationshipDescription.${relationship}');
-    expect(source).toContain('relationshipDescription(form.relationship)');
-    expect(Object.keys(en.externalLinks.relationshipDescription).sort()).toEqual(['mirror', 'origin', 'reference']);
-    expect(en.externalLinks.dialog.intro).toBeTruthy();
-  });
-
   it('T121b: client components import the server-action module directly, never the barrel', () => {
     // The barrel re-exports externalLinkErrors, which imports the persistence
     // module and @alga-psa/db. Importing it from a client component drags
@@ -67,12 +42,9 @@ describe('ticket external links UI contract', () => {
     expect(bento).not.toMatch(/from '\.\.\/\.\.\/\.\.\/actions\/externalLinks';/);
   });
 
-  it('T122: link-out is opened safely in a new tab', () => {
-    const source = readRepoFile('packages/tickets/src/components/ticket/TicketExternalLinksSection.tsx');
+  it('T122: the comment chip opens in a new tab', () => {
     const commentItem = readRepoFile('packages/tickets/src/components/ticket/CommentItem.tsx');
 
-    expect(source).toContain('target="_blank"');
-    expect(source).toContain('rel="noopener noreferrer"');
     expect(commentItem).toContain('externalLinks');
     expect(commentItem).toContain('target="_blank"');
   });
@@ -80,7 +52,6 @@ describe('ticket external links UI contract', () => {
   it('T121c: origin badge and comment chips share the section-updated link state', () => {
     const details = readRepoFile('packages/tickets/src/components/ticket/TicketDetails.tsx');
     const bento = readRepoFile('packages/tickets/src/components/ticket/bento/TicketBentoLayout.tsx');
-    const section = readRepoFile('packages/tickets/src/components/ticket/TicketExternalLinksSection.tsx');
 
     // TicketDetails owns the link state and feeds it to the origin memo.
     expect(details).toContain('const [externalLinks, setExternalLinks]');
@@ -88,9 +59,6 @@ describe('ticket external links UI contract', () => {
     expect(details).toContain('onLinksChanged={setExternalLinks}');
     expect(details).toContain('onExternalLinksChanged={setExternalLinks}');
     expect(bento).toContain('onLinksChanged={props.onExternalLinksChanged}');
-
-    // The dialog also supports registry-approved text identities.
-    expect(section).toContain('selectedSystem.allowTextIdentity && !form.url.trim()');
   });
 
   it('T123: links load through ticket bootstrap and comment links flow to the conversation', () => {

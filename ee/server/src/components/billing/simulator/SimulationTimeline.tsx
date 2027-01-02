@@ -146,13 +146,13 @@ const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
               {deltas.map((delta) => (
                 <div
                   key={delta}
-                  className="mt-0.5 tabular-nums text-[11px] text-[rgb(var(--color-text-500))]"
+                  className="mt-title tabular-nums text-[11px] text-[rgb(var(--color-text-500))]"
                 >
                   {delta}
                 </div>
               ))}
               {period.markers.length > 0 && (
-                <div className="mt-fact flex flex-wrap gap-1">
+                <div className="mt-fact flex flex-wrap gap-toolbar">
                   {period.markers.map((marker) => {
                     const meta = MARKER_META[marker];
                     return (

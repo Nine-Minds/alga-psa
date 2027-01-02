@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { BentoTile } from '@alga-psa/ui/components/bento/BentoTile';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
@@ -189,16 +190,17 @@ const ContractLineCard: React.FC<{
         </div>
       </button>
       {onEditLine && (
-        <button
-          type="button"
+        <Button
           id={`contract-overview-edit-line-${line.contract_line_id}`}
           aria-label={`${editLabel} ${line.contract_line_name}`}
           onClick={onEditLine}
-          className="flex items-center gap-label mr-toolbar px-2 py-1 text-xs text-blue-600 hover:text-blue-800 hover:bg-muted rounded"
+          variant="ghost"
+          size="xs"
+          className="mr-toolbar"
         >
           <Edit className="h-3.5 w-3.5" />
           {editLabel}
-        </button>
+        </Button>
       )}
       </div>
 

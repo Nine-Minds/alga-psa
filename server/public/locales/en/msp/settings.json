@@ -1404,7 +1404,7 @@
     },
     "externalSystems": {
       "title": "External systems",
-      "subtitle": "Add custom external systems so tickets can link to records outside the built-in catalog.",
+      "subtitle": "Add custom external systems so tickets can link to records outside the built-in catalog. Tickets and projects share this list.",
       "addButton": "Add system",
       "builtInTitle": "Built-in systems",
       "builtInSubtitle": "Available to every tenant; their URLs are rendered from the system template.",

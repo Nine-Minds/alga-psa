@@ -119,7 +119,7 @@ export function ClientNotificationCard({
       <div className="flex items-center justify-between text-xs">
         <div className="flex items-center gap-toolbar">
           {priorityIndicator ? (
-            <span className="flex items-center gap-1 text-gray-500" title={t('notifications.card.priority', {
+            <span className="flex items-center gap-toolbar text-gray-500" title={t('notifications.card.priority', {
               priority: priorityIndicator.label,
               defaultValue: 'Priority: {{priority}}',
             })}>

@@ -11,9 +11,9 @@ export default function HuntressIntegrationSettings() {
   const { t } = useTranslation('msp/integrations');
 
   return (
-    <div className="rounded-lg border p-6 text-center">
+    <div className="rounded-lg border p-empty text-center">
       <h3 className="text-base font-semibold">{t('integrations.rmm.huntress.proFeature.title')}</h3>
-      <p className="mt-2 text-sm text-muted-foreground">
+      <p className="mt-head text-sm text-muted-foreground">
         {t('integrations.rmm.huntress.proFeature.description')}
       </p>
     </div>

@@ -126,7 +126,7 @@ export function PrepaidBlockLinesEditor({
             id={`${linePrefix}-card`}
             className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile"
           >
-            <div className="flex items-start justify-between gap-toolbar">
+            <div className="flex items-end justify-between gap-toolbar">
               <div className="flex-1 space-y-label">
                 <Label htmlFor={`${linePrefix}-name`}>
                   {t('wizardPrepaidBlock.lineName', { defaultValue: 'Line name (optional)' })}
@@ -142,8 +142,8 @@ export function PrepaidBlockLinesEditor({
                 id={`${linePrefix}-remove`}
                 type="button"
                 variant="ghost"
-                size="sm"
-                className="mt-6 text-[rgb(var(--color-destructive))]"
+                size="icon"
+                className="text-[rgb(var(--color-destructive))]"
                 onClick={() => onChange(lines.filter((_, i) => i !== lineIndex))}
                 aria-label={t('wizardPrepaidBlock.removeLine', { defaultValue: 'Remove prepaid block line' })}
               >
@@ -152,7 +152,7 @@ export function PrepaidBlockLinesEditor({
             </div>
 
             {line.services.map((service, serviceIndex) => (
-              <div key={serviceIndex} className="flex items-start gap-field">
+              <div key={serviceIndex} className="flex items-end gap-field">
                 <div className="flex-1 space-y-label">
                   <Label htmlFor={`${linePrefix}-service-${serviceIndex}`}>
                     {t('wizardPrepaidBlock.serviceItem', {
@@ -172,7 +172,7 @@ export function PrepaidBlockLinesEditor({
                 </div>
                 {!neutral && (
                   <div className="w-40 space-y-label">
-                    <Label htmlFor={`${linePrefix}-rate-${serviceIndex}`} className="flex items-center gap-1 text-sm">
+                    <Label htmlFor={`${linePrefix}-rate-${serviceIndex}`} className="flex items-center gap-toolbar text-sm">
                       <Coins className="h-3 w-3" />
                       {t('wizardPrepaidBlock.overageRate', { defaultValue: 'Hourly rate' })}
                     </Label>
@@ -191,8 +191,7 @@ export function PrepaidBlockLinesEditor({
                     id={`${linePrefix}-remove-service-${serviceIndex}`}
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="mt-6"
+                    size="icon"
                     onClick={() =>
                       updateLine(lineIndex, { services: line.services.filter((_, i) => i !== serviceIndex) })
                     }

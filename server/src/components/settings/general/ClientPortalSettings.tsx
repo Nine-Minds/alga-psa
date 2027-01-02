@@ -701,17 +701,13 @@ const ClientPortalSettings = () => {
               checked={portalReports.serviceSummaryEnabled}
               onChange={(event) => handlePortalReportChange('serviceSummaryEnabled', event.target.checked)}
               disabled={reportChoicesDisabled || !serviceSummaryTierAllowed}
+              help={serviceSummaryTierAllowed ? undefined : t('clientPortal.features.serviceSummaryTierHint', {
+                tierLabel: serviceSummaryTierLabel,
+                defaultValue:
+                  'The service summary report is part of the {{tierLabel}} plan. Upgrade to offer it in the client portal.',
+              })}
             />
-            {serviceSummaryTierAllowed ? null : (
-              <p className="pl-6 text-sm text-muted-foreground">
-                {t('clientPortal.features.serviceSummaryTierHint', {
-                  tierLabel: serviceSummaryTierLabel,
-                  defaultValue:
-                    'The service summary report is part of the {{tierLabel}} plan. Upgrade to offer it in the client portal.',
-                })}
-              </p>
-            )}
-            <div className="space-y-label pl-6">
+            <div className="space-y-label pl-indent">
               <Checkbox
                 id="client-portal-service-summary-sla-enabled"
                 label={t('clientPortal.features.serviceSummarySlaLabel', {
@@ -846,7 +842,7 @@ const ClientPortalSettings = () => {
               defaultValue: 'Pick what the client portal’s Need help? panel shows your clients. Nothing is shown until you select a line. The address always comes from your own company’s location.',
             })}
           >
-            <div className="space-y-2">
+            <div className="space-y-board-card">
               {SUPPORT_CONTACT_DISPLAY_LINES.map(({ key, id, label, defaultValue }) => (
                 <Checkbox
                   key={key}
@@ -1051,7 +1047,7 @@ const ClientPortalSettings = () => {
                 trigger={
                   <button
                     type="button"
-                    className="flex h-control items-center gap-2 px-3 border border-[rgb(var(--color-border-400))] rounded-md hover:bg-gray-50 transition-colors w-full"
+                    className="flex h-control items-center gap-toolbar px-inset-x border border-[rgb(var(--color-border-400))] rounded-md hover:bg-gray-50 transition-colors w-full"
                     disabled={brandingLoading || brandingSaving}
                   >
                     <div
@@ -1080,7 +1076,7 @@ const ClientPortalSettings = () => {
                 trigger={
                   <button
                     type="button"
-                    className="flex h-control items-center gap-2 px-3 border border-[rgb(var(--color-border-400))] rounded-md hover:bg-gray-50 transition-colors w-full"
+                    className="flex h-control items-center gap-toolbar px-inset-x border border-[rgb(var(--color-border-400))] rounded-md hover:bg-gray-50 transition-colors w-full"
                     disabled={brandingLoading || brandingSaving}
                   >
                     <div
@@ -1178,9 +1174,9 @@ const ClientPortalSettings = () => {
                 currentBackgroundColor={portalSidebarColor || '#0C111D'}
                 onSave={(color) => setPortalSidebarColor(color || '')}
                 trigger={
-                  <button
-                    type="button"
-                    className="flex h-control items-center gap-2 px-3 border border-[rgb(var(--color-border-400))] rounded-md transition-colors w-fit"
+                  <Button
+                    id="portal-theme-pair-trigger"
+                    variant="outline"
                     disabled={brandingLoading || brandingSaving}
                     data-automation-id="client-portal-sidebar-color-picker"
                   >
@@ -1189,7 +1185,7 @@ const ClientPortalSettings = () => {
                       style={{ backgroundColor: portalSidebarColor || '#0C111D' }}
                     />
                     <span className="text-sm">{portalSidebarColor || '#0C111D'}</span>
-                  </button>
+                  </Button>
                 }
                 showTextColor={false}
                 previewType="circle"
@@ -1302,10 +1298,10 @@ const ClientPortalSettings = () => {
                 <div className="flex">
                   {/* Sidebar */}
                   <aside
-                    className={`w-40 shrink-0 text-white py-3 ${sidebarTint ? '' : 'bg-slate-900'}`}
+                    className={`w-40 shrink-0 text-white py-tile-y ${sidebarTint ? '' : 'bg-slate-900'}`}
                     style={sidebarTint ? { backgroundColor: sidebarTint } : undefined}
                   >
-                    <div className="px-3 flex items-center gap-2">
+                    <div className="px-inset-x flex items-center gap-toolbar">
                       {previewWideLogo ? (
                         <img src={previewWideLogo} alt={t('clientPortal.signInPreview.logoAlt', { defaultValue: 'Logo' })} className="h-6 w-auto max-w-full object-contain" />
                       ) : (
@@ -1324,10 +1320,10 @@ const ClientPortalSettings = () => {
                         </>
                       )}
                     </div>
-                    <div className="px-3 mt-3 text-[10px] uppercase tracking-wider text-slate-400">
+                    <div className="px-inset-x mt-block text-[10px] uppercase tracking-wider text-slate-400">
                       {t('clientPortal.dashboardPreview.workspaceSection', { defaultValue: 'Workspace' })}
                     </div>
-                    <ul className="mt-1 space-y-0.5">
+                    <ul className="mt-fact space-y-title">
                       {[
                         { label: t('clientPortal.dashboardPreview.navDashboard', { defaultValue: 'Dashboard' }), active: true },
                         { label: t('clientPortal.dashboardPreview.navTickets', { defaultValue: 'Tickets' }), active: false },
@@ -1340,7 +1336,7 @@ const ClientPortalSettings = () => {
                       ].map((item, idx) => (
                         <li key={idx}>
                           <div
-                            className="mx-2 rounded px-2 py-1 text-xs"
+                            className="mx-toolbar rounded px-inset-x py-fact text-xs"
                             style={
                               item.active
                                 ? { backgroundColor: `${previewPrimary}33`, color: '#fff' }
@@ -1357,13 +1353,13 @@ const ClientPortalSettings = () => {
                         it: under the nav, only the ticked lines, gone when
                         nothing resolves. */}
                     {supportContactPreviewLines.length > 0 && (
-                      <div id="dashboard-preview-support-contact" className="mt-4 px-3">
-                        <div className="h-px bg-white/20 mb-2" aria-hidden />
+                      <div id="dashboard-preview-support-contact" className="mt-block px-inset-x">
+                        <div className="h-px bg-white/20 mb-head" aria-hidden />
                         <div className="text-[10px] uppercase tracking-wider text-white/60">
                           {t('clientPortal.dashboardPreview.needHelp', { defaultValue: 'Need help?' })}
                         </div>
                         <div
-                          className="mt-1 space-y-0.5 text-[10px] leading-snug break-words"
+                          className="mt-fact space-y-title text-[10px] leading-snug break-words"
                           style={{ color: sidebarInactiveText }}
                         >
                           {supportContactPreviewLines.map(({ key, value }) => (
@@ -1377,7 +1373,7 @@ const ClientPortalSettings = () => {
                   {/* Right column */}
                   <div className="flex-1 min-w-0">
                     {/* Topbar */}
-                    <div className={`${surface} border-b ${borderCls} px-4 py-3 flex items-center justify-between`}>
+                    <div className={`${surface} border-b ${borderCls} p-tile flex items-center justify-between`}>
                       <div className="min-w-0">
                         <div className={`text-[10px] uppercase tracking-wider ${subtext} truncate`}>
                           {clientName ? clientName.toUpperCase() : 'CLIENT PORTAL'}
@@ -1386,18 +1382,18 @@ const ClientPortalSettings = () => {
                           {t('clientPortal.dashboardPreview.dashboardTitle', { defaultValue: 'Dashboard' })}
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-toolbar">
                         <div className={`h-6 w-6 rounded-full ${isDark ? 'bg-slate-700' : 'bg-gray-100'}`} />
                         <div className={`h-6 w-6 rounded-full ${isDark ? 'bg-slate-700' : 'bg-gray-100'}`} />
-                        <div className={`h-7 w-7 rounded-full ${isDark ? 'bg-slate-600' : 'bg-gray-300'}`} />
+                        <div className={`h-control-xs w-control-xs rounded-full ${isDark ? 'bg-slate-600' : 'bg-gray-300'}`} />
                       </div>
                     </div>
 
                     {/* Body */}
-                    <div className="p-3 space-y-3">
+                    <div className="p-inset space-y-block">
                       {/* Hero */}
                       <div
-                        className="rounded-lg p-3 text-white"
+                        className="rounded-lg p-inset text-white"
                         style={{
                           background: `linear-gradient(90deg, ${previewPrimary}, ${heroGradientEnd})`,
                         }}
@@ -1408,13 +1404,13 @@ const ClientPortalSettings = () => {
                         <div className="text-sm font-semibold">
                           {t('clientPortal.dashboardPreview.greeting', { defaultValue: 'Good morning, Alex 👋' })}
                         </div>
-                        <p className="mt-1 text-xs text-white/85">
+                        <p className="mt-title text-xs text-white/85">
                           {t('clientPortal.dashboardPreview.subtitle')}
                         </p>
                       </div>
 
                       {/* KPI cards */}
-                      <div className="grid grid-cols-5 gap-2">
+                      <div className="grid grid-cols-5 gap-board-card">
                         {[
                           { label: t('clientPortal.dashboardPreview.openTickets'), value: '3' },
                           { label: t('clientPortal.dashboardPreview.activeProjects'), value: '5' },
@@ -1424,11 +1420,11 @@ const ClientPortalSettings = () => {
                         ].map((card, idx) => (
                           <div
                             key={idx}
-                            className={`rounded-lg ${surfaceMuted} border ${borderCls} p-2`}
+                            className={`rounded-lg ${surfaceMuted} border ${borderCls} p-inset`}
                           >
                             <div className={`text-[10px] truncate ${subtext}`}>{card.label}</div>
                             <div
-                              className="mt-1 text-sm font-semibold"
+                              className="mt-fact text-sm font-semibold"
                               style={{ color: idx === 0 ? previewPrimary : isDark ? '#f1f5f9' : '#111' }}
                             >
                               {card.value}
@@ -1438,18 +1434,18 @@ const ClientPortalSettings = () => {
                       </div>
 
                       {/* Activity + side rail */}
-                      <div className="grid grid-cols-3 gap-2">
-                        <div className={`col-span-2 rounded-lg ${surfaceMuted} border ${borderCls} p-3`}>
-                          <div className={`text-xs font-semibold ${heading} mb-2`}>
+                      <div className="grid grid-cols-3 gap-board-card">
+                        <div className={`col-span-2 rounded-lg ${surfaceMuted} border ${borderCls} p-inset`}>
+                          <div className={`text-xs font-semibold ${heading} mb-head`}>
                             {t('clientPortal.dashboardPreview.recentActivity')}
                           </div>
-                          <div className="space-y-1.5">
+                          <div className="space-y-fact">
                             {[
                               { dot: primaryColor, text: t('clientPortal.dashboardPreview.ticketUpdated'), when: t('clientPortal.dashboardPreview.hoursAgo', { count: 2 }) },
                               { dot: secondaryColor, text: t('clientPortal.dashboardPreview.newInvoice'), when: t('clientPortal.dashboardPreview.hoursAgo', { count: 5 }) },
                               { dot: primaryColor, text: t('clientPortal.dashboardPreview.milestoneCompleted'), when: t('clientPortal.dashboardPreview.dayAgo') },
                             ].map((row, idx) => (
-                              <div key={idx} className="flex items-center gap-2 text-[11px]">
+                              <div key={idx} className="flex items-center gap-toolbar text-[11px]">
                                 <span
                                   className="h-1.5 w-1.5 rounded-full"
                                   style={{ backgroundColor: row.dot || '#8B5CF6' }}
@@ -1460,13 +1456,13 @@ const ClientPortalSettings = () => {
                             ))}
                           </div>
                         </div>
-                        <div className={`rounded-lg ${surfaceMuted} border ${borderCls} p-3`}>
-                          <div className={`text-xs font-semibold ${heading} mb-2`}>
+                        <div className={`rounded-lg ${surfaceMuted} border ${borderCls} p-inset`}>
+                          <div className={`text-xs font-semibold ${heading} mb-head`}>
                             {t('clientPortal.dashboardPreview.upcomingShort', { defaultValue: 'Upcoming' })}
                           </div>
-                          <div className="flex items-start gap-2">
+                          <div className="flex items-start gap-toolbar">
                             <div
-                              className="flex w-9 flex-col items-center justify-center rounded py-1"
+                              className="flex w-9 flex-col items-center justify-center rounded py-fact"
                               style={{
                                 backgroundColor: `${previewPrimary}1A`,
                                 color: previewPrimary,

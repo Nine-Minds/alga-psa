@@ -58,6 +58,7 @@ import { PreviewLocaleSelect } from '../../invoice-designer/preview/PreviewLocal
 import { PreviewSheetFrame } from '../../invoice-designer/preview/PreviewSheetFrame';
 import type { PreviewZoomMode } from '../../invoice-designer/preview/previewSheetScale';
 import { RecordHeading } from '@alga-psa/ui/components/RecordPage';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface QuoteDocumentTemplateEditorProps {
   templateId: string | null;
@@ -652,12 +653,12 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
           </div>
         </div>
         {error ? (
-          <Alert variant="destructive" className="mt-2" id="quote-template-editor-error-alert">
+          <Alert variant="destructive" className="mt-head" id="quote-template-editor-error-alert">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : null}
       </CardHeader>
-      <CardContent className={`pt-0 ${fillHeight}`.trim()}>
+      <CardContent className={fillHeight}>
       <Tabs
         value={editorTab}
         onValueChange={(value) => setEditorTab(value as EditorTab)}
@@ -767,7 +768,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
 
                   {previewState.sourceKind === 'existing' && previewState.isInvoiceDetailLoading && (
                     <p
-                      className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-2 py-1 text-xs text-slate-500 dark:text-slate-400"
+                      className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-inset-x py-fact text-xs text-slate-500 dark:text-slate-400"
                       data-automation-id="quote-designer-preview-existing-detail-loading"
                     >
                       {t('templateEditor.preview.loadingQuoteDetails', { defaultValue: 'Loading quote details...' })}
@@ -776,7 +777,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
 
                   {previewState.sourceKind === 'existing' && previewState.invoiceDetailError && (
                     <p
-                      className="rounded border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs text-destructive"
+                      className="rounded border border-destructive/30 bg-destructive/10 px-inset-x py-fact text-xs text-destructive"
                       data-automation-id="quote-designer-preview-existing-detail-error"
                     >
                       {previewState.invoiceDetailError}
@@ -785,7 +786,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
 
                   {previewState.sourceKind === 'existing' && !previewState.selectedInvoiceId && (
                     <p
-                      className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-2 py-1 text-xs text-slate-500 dark:text-slate-400"
+                      className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-inset-x py-fact text-xs text-slate-500 dark:text-slate-400"
                       data-automation-id="quote-designer-preview-existing-detail-empty"
                     >
                       {t('templateEditor.preview.selectQuoteHint', { defaultValue: 'Select a quote to preview data-bound output.' })}
@@ -794,19 +795,19 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                 </div>
 
                 <div
-                  className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2"
+                  className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset space-y-head"
                   data-automation-id="quote-designer-preview-pipeline-status"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-toolbar">
                     <div className="flex flex-wrap items-center gap-toolbar text-xs text-slate-600 dark:text-slate-400">
                       <span className="font-semibold">{t('templateEditor.pipeline.shape', { defaultValue: 'Shape' })}</span>
-                      <span className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 py-0.5 uppercase">
+                      <Badge className="border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] uppercase">
                         {statusLabels[displayStatuses.shapeStatus]}
-                      </span>
+                      </Badge>
                       <span className="font-semibold">{t('templateEditor.pipeline.render', { defaultValue: 'Render' })}</span>
-                      <span className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 py-0.5 uppercase">
+                      <Badge className="border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] uppercase">
                         {statusLabels[displayStatuses.renderStatus]}
-                      </span>
+                      </Badge>
                     </div>
                     <div className="flex items-center gap-toolbar">
                       <ViewSwitcher
@@ -850,7 +851,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                   </div>
 
                   {authoritativePreview?.compile.status === 'error' && (
-                    <div className="rounded border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs text-destructive space-y-fact">
+                    <div className="rounded border border-destructive/30 bg-destructive/10 px-inset-x py-fact text-xs text-destructive space-y-fact">
                       <p>{authoritativePreview.compile.error ?? t('templateEditor.pipeline.shapingFailed', { defaultValue: 'Shaping failed.' })}</p>
                       {authoritativePreview.compile.details && (
                         <p className="text-[11px] text-destructive">{authoritativePreview.compile.details}</p>
@@ -863,7 +864,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                       {shapeDiagnostics.map((diagnostic, index) => (
                         <li
                           key={`${diagnostic.raw}-${index}`}
-                          className="rounded border border-warning/30 bg-warning/10 px-2 py-1 text-warning"
+                          className="rounded border border-warning/30 bg-warning/10 px-inset-x py-fact text-warning"
                         >
                           <span className="font-semibold uppercase">{t(`templateEditor.pipeline.severities.${diagnostic.severity}`, { defaultValue: diagnostic.severity })}</span>{' '}
                           <span>{diagnostic.message}</span>
@@ -873,7 +874,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                   )}
                 </div>
 
-                <div className="border dark:border-[rgb(var(--color-border-200))] rounded overflow-hidden bg-white dark:bg-[rgb(var(--color-card))] min-h-[320px]">
+                <div className="border dark:border-[rgb(var(--color-border-200))] rounded overflow-hidden bg-white dark:bg-[rgb(var(--color-card))] min-h-80">
                   {!previewData && (
                     <div className="p-card text-sm text-slate-500">
                       {previewState.sourceKind === 'existing'
@@ -911,7 +912,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                   )}
 
                   {previewData && previewTemplate && authoritativeDocumentHtml && (
-                    <div className="p-2">
+                    <div className="p-inset">
                       <PreviewSheetFrame
                         title={t('templateEditor.preview.frameTitle', { defaultValue: 'Quote preview' })}
                         html={authoritativeDocumentHtml}
@@ -938,7 +939,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
               })}
             </AlertDescription>
           </Alert>
-          <div ref={editorContainerRef} className="mt-1 border rounded-md overflow-hidden">
+          <div ref={editorContainerRef} className="mt-fact border rounded-md overflow-hidden">
             <Editor
               height={editorHeight}
               defaultLanguage="json"

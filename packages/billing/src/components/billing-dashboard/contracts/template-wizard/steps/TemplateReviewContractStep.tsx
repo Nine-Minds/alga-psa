@@ -126,14 +126,14 @@ export function TemplateReviewContractStep({
         })}
       </p>
 
-      <div className="max-h-[420px] overflow-y-auto pr-2 space-y-block">
+      <div className="max-h-[420px] overflow-y-auto pr-toolbar space-y-block">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
               {t('templateReview.sections.basics', { defaultValue: 'Template basics' })}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm">
+          <CardContent className="space-y-head text-sm">
             <div className="flex items-center justify-between">
               <span className="text-[rgb(var(--color-text-500))]">
                 {t('templateReview.fields.templateName', { defaultValue: 'Template name' })}
@@ -192,7 +192,7 @@ export function TemplateReviewContractStep({
               </p>
             ) : (
               <>
-                <div className="text-xs text-[rgb(var(--color-text-500))] flex flex-wrap gap-block mb-head pb-2 border-b border-[rgb(var(--color-border-200))]">
+                <div className="text-xs text-[rgb(var(--color-text-500))] flex flex-wrap gap-block mb-head pb-line border-b border-[rgb(var(--color-border-200))]">
                   <span>
                     {t('templateReview.fixed.cadenceOwnerLabel', { defaultValue: 'Cadence owner:' })}{' '}
                     {data.cadence_owner === 'contract'
@@ -218,13 +218,13 @@ export function TemplateReviewContractStep({
                       : t('templateReview.common.disabled', { defaultValue: 'Disabled' })}
                   </span>
                 </div>
-                <div className="text-xs text-[rgb(var(--color-text-500))] space-y-1">
+                <div className="text-xs text-[rgb(var(--color-text-500))] space-y-fact">
                   <p>{recurringPreview.cadenceOwnerSummary}</p>
                   <p>{recurringPreview.firstInvoiceSummary}</p>
                   <p>{recurringPreview.partialPeriodSummary}</p>
                   <p className="font-medium">{recurringPreview.materializedPeriodsHeading}</p>
                   <p>{recurringPreview.materializedPeriodsSummary}</p>
-                  <ul className="list-disc pl-5 space-y-fact">
+                  <ul className="list-disc pl-indent space-y-fact">
                     {recurringPreview.materializedPeriods.map((period) => (
                       <li key={`${period.servicePeriodLabel}:${period.invoiceWindowLabel}`}>
                         <span>
@@ -321,7 +321,7 @@ export function TemplateReviewContractStep({
               <>
                 {/* Always shown: the template's hourly lines bill under these terms whether or not
                     the author typed anything, and an explicit 0 is "none", not "unset". */}
-                <div className="text-xs text-[rgb(var(--color-text-500))] flex flex-wrap gap-block mb-head pb-2 border-b border-[rgb(var(--color-border-200))]">
+                <div className="text-xs text-[rgb(var(--color-text-500))] flex flex-wrap gap-block mb-head pb-line border-b border-[rgb(var(--color-border-200))]">
                   <span id="template-review-hourly-minimum">
                     {t('templateReview.hourly.minimumBillableTimeLabel', {
                       defaultValue: 'Minimum billable time:',

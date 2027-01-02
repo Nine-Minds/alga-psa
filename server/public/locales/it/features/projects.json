@@ -600,9 +600,12 @@
     "availableByLocation": "Scorte libere per ubicazione",
     "freeOfOnHand": "{{free}} libere su {{onHand}}",
     "stockHeld": "Solo {{free}} disponibili. {{held}} in giacenza sono bloccate in modo definitivo per ordini di vendita o progetti e non possono essere usate qui.",
+    "stockHeldRedacted": "Non ci sono abbastanza scorte libere disponibili. Le scorte sono bloccate in modo definitivo per ordini di vendita o progetti e non possono essere usate qui.",
     "stockInsufficient": "Solo {{onHand}} in giacenza, {{requested}} richiesti.",
+    "stockInsufficientRedacted": "Non ci sono abbastanza scorte disponibili.",
     "reservedStockTitle": "Le scorte sono riservate a un ordine di vendita o a un progetto",
     "reservedStockMessage": "Solo {{free}} di questo prodotto sono libere. {{reserved}} in giacenza sono riservate a ordini di vendita o progetti e ne hai richiesti {{requested}}. Aggiungerlo comunque sottrae scorte su cui conta un ordine di vendita o un progetto e può lasciarlo incompleto.",
+    "reservedStockMessageRedacted": "Non ci sono abbastanza scorte libere disponibili perché le scorte sono riservate a ordini di vendita o progetti. Aggiungerlo comunque utilizza scorte su cui un ordine di vendita o un progetto fa affidamento e potrebbe lasciarlo scoperto.",
     "reservedStockConfirm": "Aggiungi comunque",
     "fromStaging": "Dall'allestimento"
   },
@@ -914,7 +917,8 @@
         "projectNumbering": "Numerazione progetto",
         "projectStatuses": "Stati progetto",
         "taskStatuses": "Stati attività",
-        "taskPriorities": "Priorità attività"
+        "taskPriorities": "Priorità attività",
+        "externalSystems": "Sistemi esterni"
       }
     },
     "statuses": {
@@ -1503,7 +1507,9 @@
     "saveAsTemplate": "Salva come modello",
     "materials": "Materiali",
     "shareTooltip": "Stampa, importa ed esporta",
-    "staging": "Allestimento"
+    "staging": "Allestimento",
+    "externalLinks": "Collegamenti esterni",
+    "externalLinksLabel": "Collegamenti esterni:"
   },
   "projectPhases": {
     "addTask": "Aggiungi attività",
@@ -2188,7 +2194,9 @@
       "quantityMin": "La quantità deve essere almeno 1.",
       "failed": "Impossibile riservare lo stock.",
       "conflictOnHand": "Disponibili solo {{onHand}}, richiesti {{requested}}. Non è stato riservato nulla.",
+      "conflictOnHandRedacted": "Non ci sono abbastanza scorte disponibili. Non è stato riservato nulla.",
       "conflictFree": "Libero solo {{free}}: {{reserved}} riservato e {{held}} in blocco rigido per ordini di vendita o progetti. Hai richiesto {{requested}}. Non è stato riservato nulla.",
+      "conflictFreeRedacted": "Non ci sono abbastanza scorte libere disponibili perché le scorte sono riservate o bloccate in modo definitivo. Non è stato riservato nulla.",
       "title": "Riserva stock",
       "intro": "Riservare trattiene stock per questo progetto senza consumarlo. Lo stock viene utilizzato, e fatturato, solo quando lo installi.",
       "product": "Prodotto",
@@ -2299,5 +2307,25 @@
     "hiddenName": "Nome dell’attività nascosto",
     "clickToEdit": "Fai clic per modificare"
   },
-  "taskCompletionHelp": "Mostra la percentuale di attività completate nell'intero progetto"
+  "taskCompletionHelp": "Mostra la percentuale di attività completate nell'intero progetto",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Dove ha avuto origine questa attività. Ogni attività può avere un collegamento di origine.",
+        "mirror": "Un altro record che tiene traccia dello stesso lavoro di questa attività.",
+        "reference": "Informazioni di supporto per questa attività."
+      },
+      "originExistsHint": "Questa attività ha già un collegamento di origine.",
+      "removeMessage": "Rimuovere questo collegamento esterno dall'attività?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Dove ha avuto origine questo progetto. Ogni progetto può avere un collegamento di origine.",
+        "mirror": "Un altro record che tiene traccia dello stesso lavoro di questo progetto.",
+        "reference": "Informazioni di supporto per questo progetto."
+      },
+      "originExistsHint": "Questo progetto ha già un collegamento di origine.",
+      "removeMessage": "Rimuovere questo collegamento esterno dal progetto?"
+    }
+  }
 }

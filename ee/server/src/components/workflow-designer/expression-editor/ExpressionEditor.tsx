@@ -11,6 +11,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState, useMemo, forwardRef, useImperativeHandle } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import Editor, { loader, useMonaco } from '@monaco-editor/react';
 import type * as monaco from 'monaco-editor';
@@ -560,7 +561,7 @@ export const ExpressionEditor = forwardRef<ExpressionEditorHandle, ExpressionEdi
 
     if (FORCE_PLAINTEXT_EXPRESSION_EDITOR) {
       return (
-        <div className={`${wrapperClasses} relative`} style={{ height: computedHeight }}>
+        <div className={`${wrapperClasses} flex items-start`} style={{ height: computedHeight }}>
           <textarea
             ref={plainTextAreaRef}
             id={idPrefix ? `${idPrefix}-expr` : undefined}
@@ -577,19 +578,20 @@ export const ExpressionEditor = forwardRef<ExpressionEditorHandle, ExpressionEdi
             autoCorrect="off"
             wrap={singleLine ? 'off' : 'soft'}
             aria-label={ariaLabel || t('expressionEditor.ariaLabel', { defaultValue: 'Expression editor' })}
-            className="h-full w-full resize-none bg-transparent px-2 py-1 pr-12 font-code text-[13px] leading-5 text-[rgb(var(--color-text-900))] outline-none placeholder:text-gray-400"
+            className="h-full min-w-0 flex-1 resize-none bg-transparent px-control-x py-fact font-code text-[13px] leading-5 text-[rgb(var(--color-text-900))] outline-none placeholder:text-gray-400"
             style={{ whiteSpace: singleLine ? 'pre' : 'pre-wrap' }}
           />
           {!disabled && !readOnly && value ? (
-            <button
-              type="button"
+            <Button
               id={idPrefix ? `${idPrefix}-expr-clear` : undefined}
               aria-label={t('expressionEditor.clearAriaLabel', { defaultValue: 'Clear expression' })}
               onClick={() => { handleChange(''); plainTextAreaRef.current?.focus(); }}
-              className="absolute right-1 top-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-gray-500 hover:bg-[rgb(var(--color-border-100))] hover:text-gray-800"
+              variant="ghost"
+              size="xs"
+              className="m-fact shrink-0"
             >
               {t('expressionEditor.clear', { defaultValue: 'Clear' })}
-            </button>
+            </Button>
           ) : null}
         </div>
       );

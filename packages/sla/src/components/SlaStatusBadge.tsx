@@ -175,13 +175,6 @@ export function SlaStatusBadge({
     resolutionRemainingMinutes
   );
 
-  // Size-based classes
-  const sizeClasses = {
-    sm: 'text-[10px] px-2 py-0.5',
-    md: 'text-xs px-3 py-1',
-    lg: 'text-sm px-4 py-1.5'
-  };
-
   const iconSizes = {
     sm: 10,
     md: 12,
@@ -191,11 +184,8 @@ export function SlaStatusBadge({
   const badgeContent = (
     <Badge
       variant={config.variant}
-      className={cn(
-        'gap-1.5 font-medium',
-        sizeClasses[size],
-        className
-      )}
+      size={size}
+      className={cn('font-medium', className)}
     >
       {showIcon && <Icon size={iconSizes[size]} />}
       <span>{timeDisplay || config.label}</span>
@@ -294,7 +284,7 @@ export function SlaIndicator({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 text-xs',
+        'inline-flex items-center gap-toolbar text-xs',
         isPaused || status === 'paused' ? 'text-[rgb(var(--badge-secondary-text))]' :
         status === 'on_track' ? 'text-[rgb(var(--badge-success-text))]' :
         status === 'at_risk' ? 'text-[rgb(var(--badge-warning-text))]' :

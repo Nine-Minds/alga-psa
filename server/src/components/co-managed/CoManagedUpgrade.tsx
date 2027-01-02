@@ -102,10 +102,7 @@ function UpgradeContent() {
       <CardContent className="space-y-field">
         {error && <p role="alert" className="text-destructive">{t(`coManaged.upgrade.${error}`)}</p>}
         {!screen && !error && <p role="status">{t('coManaged.loading')}</p>}
-        {screen?.state === 'completed' ? <>
-          <p role="status">{t('coManaged.upgrade.completed')}</p>
-          <Button id="co-upgrade-open-psa" disabled={busy} onClick={() => void openPsa()}>{t('coManaged.upgrade.openPsa')}</Button>
-        </> : screen?.state === 'eligible' && <>
+        {screen?.state === 'completed' ? <p role="status">{t('coManaged.upgrade.completed')}</p> : screen?.state === 'eligible' && <>
           <p>{t('coManaged.upgrade.preserved')}</p>
           <p>{t(screen.departed ? 'coManaged.upgrade.alreadyDeparted' : 'coManaged.upgrade.trustEnds')}</p>
           <p className="font-medium">{t('coManaged.upgrade.seats', { count: screen.seatsRequired })}</p>
@@ -123,10 +120,13 @@ function UpgradeContent() {
           {screen.progress === 'running' && <p role="status">{t('coManaged.upgrade.running')}</p>}
           {screen.progress === 'failed' && <p role="alert">{t('coManaged.upgrade.failed')}</p>}
           {screen.progress === 'unavailable' && <p role="alert">{t('coManaged.upgrade.unavailable')}</p>}
-          <Button id="co-upgrade-start" disabled={busy || !screen.entitlementReady || screen.progress === 'running'}
-            onClick={() => setConfirm(true)}>{t('coManaged.upgrade.start')}</Button>
         </>}
-        <Button id="co-upgrade-refresh" variant="outline" disabled={busy} onClick={() => void reload()}>{t('coManaged.upgrade.refresh')}</Button>
+        <div className="flex flex-wrap gap-toolbar">
+          {screen?.state === 'completed' && <Button id="co-upgrade-open-psa" disabled={busy} onClick={() => void openPsa()}>{t('coManaged.upgrade.openPsa')}</Button>}
+          {screen?.state === 'eligible' && <Button id="co-upgrade-start" disabled={busy || !screen.entitlementReady || screen.progress === 'running'}
+            onClick={() => setConfirm(true)}>{t('coManaged.upgrade.start')}</Button>}
+          <Button id="co-upgrade-refresh" variant="outline" disabled={busy} onClick={() => void reload()}>{t('coManaged.upgrade.refresh')}</Button>
+        </div>
       </CardContent>
     </Card>
     <ConfirmationDialog id="co-upgrade-confirm" isOpen={confirm} onClose={() => { if (!busy) setConfirm(false); }} onConfirm={start}

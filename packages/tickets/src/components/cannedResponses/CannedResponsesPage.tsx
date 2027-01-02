@@ -139,7 +139,7 @@ export function CannedResponsesPage() {
         dataIndex: 'name',
         kind: 'name',
         render: (value: string, record: CannedResponseListItem) => (
-          <span className="inline-flex items-center gap-1">
+          <span className="inline-flex items-center gap-toolbar">
             {record.is_favorite && <Star className="h-3.5 w-3.5 fill-current text-[rgb(var(--color-primary-500))]" aria-label={t('cannedResponses.list.favorite', 'Favorite')} />}
             {value}
           </span>
@@ -194,7 +194,7 @@ export function CannedResponsesPage() {
                 <Button
                   id={`canned-response-actions-menu-${record.canned_response_id}`}
                   variant="ghost"
-                  className="h-control w-control p-0"
+                  size="icon-xs"
                   onClick={(event) => event.stopPropagation()}
                 >
                   <span className="sr-only">{t('actions.openMenu', 'Open menu')}</span>

@@ -76,7 +76,7 @@ export function ClientPortalExtensionsNav({ sidebarOpen, isFirstSection = false 
         </Tooltip.Trigger>
         <Tooltip.Portal>
           <Tooltip.Content
-            className="bg-subMenu-bg text-subMenu-text px-2 py-1 rounded-md text-sm z-50"
+            className="bg-subMenu-bg text-subMenu-text px-inset-x py-fact rounded-md text-sm z-50"
             side="right"
             sideOffset={5}
           >

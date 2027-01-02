@@ -154,7 +154,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                       </>
                     )}
                     {lineDelta && (
-                      <span className="ml-1 text-[rgb(var(--color-primary-600))]">
+                      <span className="ml-toolbar text-[rgb(var(--color-primary-600))]">
                         ·{" "}
                         {lineDelta.kind === "added"
                           ? t("contractSimulator.compare.added", {
@@ -175,7 +175,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                 <td className="whitespace-nowrap border-b border-[rgb(var(--color-border-200))] px-tile-x py-list-row text-right tabular-nums text-xs text-[rgb(var(--color-text-500))]">
                   {line.rate_label}
                 </td>
-                <td className="whitespace-nowrap border-b border-[rgb(var(--color-border-200))] px-2 py-1.5 text-right">
+                <td className="whitespace-nowrap border-b border-[rgb(var(--color-border-200))] px-cell-x py-list-row text-right">
                   <button
                     id={`explain-invoice-line-${period.index}-${index}`}
                     type="button"
@@ -184,7 +184,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                       defaultValue: "Show how this amount was computed",
                     })}
                     className={cn(
-                      "w-full rounded px-2 py-1 text-right tabular-nums text-xs text-[rgb(var(--color-text-900))]",
+                      "w-full rounded px-inset-x py-fact text-right tabular-nums text-xs text-[rgb(var(--color-text-900))]",
                       selected
                         ? "bg-[rgb(var(--color-primary-50))] ring-1 ring-inset ring-[rgb(var(--color-primary-500))] dark:bg-[rgb(var(--color-primary-400)/0.15)]"
                         : "hover:bg-[rgb(var(--color-primary-50))] hover:ring-1 hover:ring-inset hover:ring-[rgb(var(--color-primary-300))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]",
@@ -231,26 +231,26 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
           <tr>
             <td
               colSpan={3}
-              className="px-tile-x pb-1 pt-3 text-right text-xs text-[rgb(var(--color-text-600))]"
+              className="px-tile-x pb-list-row pt-list-row text-right text-xs text-[rgb(var(--color-text-600))]"
             >
               {t("contractSimulator.invoiceDetail.subtotal", {
                 defaultValue: "Subtotal",
               })}
             </td>
-            <td className="whitespace-nowrap px-tile-x pb-1 pt-3 text-right tabular-nums text-xs font-medium text-[rgb(var(--color-text-900))]">
+            <td className="whitespace-nowrap px-tile-x pb-list-row pt-list-row text-right tabular-nums text-xs font-medium text-[rgb(var(--color-text-900))]">
               {money(period.subtotal)}
             </td>
           </tr>
           <tr>
             <td
               colSpan={3}
-              className="px-tile-x py-1 text-right text-xs text-[rgb(var(--color-text-600))]"
+              className="px-tile-x py-list-row text-right text-xs text-[rgb(var(--color-text-600))]"
             >
               {t("contractSimulator.invoiceDetail.tax", {
                 defaultValue: "Tax",
               })}
             </td>
-            <td className="whitespace-nowrap px-tile-x py-1 text-right tabular-nums text-xs font-medium text-[rgb(var(--color-text-900))]">
+            <td className="whitespace-nowrap px-tile-x py-list-row text-right tabular-nums text-xs font-medium text-[rgb(var(--color-text-900))]">
               {money(period.tax)}
             </td>
           </tr>
@@ -311,7 +311,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-block gap-y-fact rounded border border-[rgb(var(--color-border-200))] p-2 text-[11px]">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-block gap-y-fact rounded border border-[rgb(var(--color-border-200))] p-inset text-[11px]">
             {pairReplayLines(actualInvoice.lines, period.lines).map(
               ({ key, service_name, actual, simulated, delta }) => (
                 <React.Fragment key={key}>

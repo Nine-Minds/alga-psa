@@ -175,7 +175,7 @@ export default function TicketOriginBadge({
       data-ticket-origin={normalizedOrigin}
     >
       <TicketOriginIcon origin={normalizedOrigin} />
-      <span className="ml-1" title={systemLabel ? `${label} · ${systemLabel}` : label}>
+      <span title={systemLabel ? `${label} · ${systemLabel}` : label}>
         {label}
       </span>
     </Badge>

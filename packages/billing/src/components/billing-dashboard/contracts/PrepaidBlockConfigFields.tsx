@@ -341,7 +341,7 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
       )}
 
       {errors.length > 0 && (
-        <ul id={`${idPrefix}-errors`} className="list-disc pl-5 text-sm text-destructive">
+        <ul id={`${idPrefix}-errors`} className="list-disc pl-indent text-sm text-destructive">
           {errors.map((message) => (
             <li key={message}>{message}</li>
           ))}

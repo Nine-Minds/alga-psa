@@ -206,7 +206,6 @@ export default function ApplianceAiSection(): React.JSX.Element {
             <Badge
               id="appliance-ai-consent-status"
               variant={hasConsent ? "success" : status === "revoked" ? "error" : "default-muted"}
-              className="gap-fact"
             >
               {hasConsent ? (
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -267,7 +266,6 @@ export default function ApplianceAiSection(): React.JSX.Element {
                     variant="outline"
                     onClick={() => setShowRevokeDialog(true)}
                     disabled={mutating}
-                    className="gap-toolbar"
                   >
                     <ShieldOff className="h-4 w-4" aria-hidden="true" />
                     {t("aiConsent.revoke", { defaultValue: "Revoke consent" })}
@@ -277,7 +275,6 @@ export default function ApplianceAiSection(): React.JSX.Element {
                     id="appliance-ai-consent-accept"
                     onClick={() => setShowAcceptDialog(true)}
                     disabled={mutating}
-                    className="gap-toolbar"
                   >
                     <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                     {t("aiConsent.accept", { defaultValue: "Accept and enable AI" })}
@@ -398,7 +395,7 @@ function BalanceCard({
       actions={(
         <Button
           id="appliance-ai-balance-refresh"
-          variant="ghost"
+          variant="ghost" size="icon"
           onClick={onRefresh}
           aria-label={t("aiBalance.refresh", { defaultValue: "Refresh" })}
           title={t("aiBalance.refresh", { defaultValue: "Refresh" })}
@@ -446,7 +443,7 @@ function BalanceCard({
                   id="appliance-ai-portal-link"
                   asChild
                 >
-                  <a href={portalUrl} target="_blank" rel="noopener noreferrer" className="gap-2">
+                  <a href={portalUrl} target="_blank" rel="noopener noreferrer">
                     <ExternalLink className="h-4 w-4" aria-hidden="true" />
                     {t("aiBalance.upsell.subscribe", {
                       defaultValue: "Subscribe in the store",
@@ -551,7 +548,7 @@ function BalanceCard({
                     variant="outline"
                     asChild
                   >
-                    <a href={portalUrl} target="_blank" rel="noopener noreferrer" className="gap-2">
+                    <a href={portalUrl} target="_blank" rel="noopener noreferrer">
                       <ExternalLink className="h-4 w-4" aria-hidden="true" />
                       {t("aiBalance.manage.openStore", {
                         defaultValue: "Open the store",

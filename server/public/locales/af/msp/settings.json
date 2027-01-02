@@ -1404,7 +1404,7 @@
     },
     "externalSystems": {
       "title": "Eksterne stelsels",
-      "subtitle": "Voeg pasgemaakte eksterne stelsels by om ondersteuningskaartjies aan rekords buite die ingeboude katalogus te koppel.",
+      "subtitle": "Voeg pasgemaakte eksterne stelsels by om ondersteuningskaartjies aan rekords buite die ingeboude katalogus te koppel. Ondersteuningskaartjies en projekte deel hierdie lys.",
       "addButton": "Voeg stelsel by",
       "builtInTitle": "Ingeboude stelsels",
       "builtInSubtitle": "Beskikbaar vir elke huurder. Hul URL’s word uit die stelselsjabloon saamgestel.",

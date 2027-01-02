@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import knexLib from 'knex';
 import type { Knex } from 'knex';
@@ -281,6 +281,13 @@ async function setup(opts: { withSchedule?: boolean; withBlockSchedule?: boolean
     fixedLineId, blockLineId, usageLineId, fixedConfigId, usageConfigId, scheduleId,
   };
 }
+
+// Pin today inside the fixture's 2026 term so fixed-term drafts open the day after
+// 2026-12-31 (not clamped to wall-clock today after a lapse) and evergreen drafts
+// anchor on 2027-01-01. Tests needing another date override with vi.setSystemTime.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T12:00:00Z') });
+});
 
 afterEach(async () => {
   vi.useRealTimers();

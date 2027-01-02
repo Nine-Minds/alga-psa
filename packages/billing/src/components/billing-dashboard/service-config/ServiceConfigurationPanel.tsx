@@ -86,7 +86,7 @@ export function ServiceConfigurationPanel({ serviceId, onUpdate }: ServiceConfig
   if (loading && !service) {
     return (
       <Card className="w-full">
-        <CardContent className="pt-card-y">
+        <CardContent>
           <div className="flex justify-center items-center h-40">
             <p className="text-muted-foreground">
               {t('serviceDetail.loading', { defaultValue: 'Loading service configuration...' })}
@@ -100,7 +100,7 @@ export function ServiceConfigurationPanel({ serviceId, onUpdate }: ServiceConfig
   if (error || !service) {
     return (
       <Card className="w-full">
-        <CardContent className="pt-card-y">
+        <CardContent>
           <div className="flex justify-center items-center h-40">
             <p className="text-red-500">
               {error || t('serviceDetail.errors.notFound', { defaultValue: 'Service not found' })}

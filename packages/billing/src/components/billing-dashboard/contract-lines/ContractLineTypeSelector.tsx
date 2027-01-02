@@ -76,7 +76,7 @@ export function PlanTypeSelector({
                 id={`plan-type-card-${planType.toLowerCase()}`} // Add ID for consistency
                 className={`
                   border rounded-lg p-tile transition-all duration-150 ease-in-out
-                  flex flex-col items-center text-center space-y-2  /* Centered layout */
+                  flex flex-col items-center text-center space-y-head /* Centered layout */
                   ${isSelected
                     ? 'border-primary-500 bg-primary-50 ring-2 ring-primary-200' // Preferred selected style
                     : 'border-border-300'
@@ -93,7 +93,7 @@ export function PlanTypeSelector({
                 tabIndex={isCardDisabled ? -1 : 0} // Make focusable only if not disabled
                 onKeyDown={(e) => { if (!isCardDisabled && (e.key === 'Enter' || e.key === ' ')) onChange(planType); }} // Use isCardDisabled
               >
-                <IconComponent className={`h-8 w-8 mb-1 ${isSelected ? 'text-primary-600' : 'text-muted-foreground'}`} /> {/* Larger icon, dynamic color */}
+                <IconComponent className={`h-8 w-8 mb-fact ${isSelected ? 'text-primary-600' : 'text-muted-foreground'}`} /> {/* Larger icon, dynamic color */}
                 <span className={`font-medium ${isSelected ? 'text-primary-700' : 'text-[rgb(var(--color-text-800))]'}`}>
                   {planLabel}
                 </span>

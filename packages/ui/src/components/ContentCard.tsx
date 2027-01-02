@@ -189,8 +189,8 @@ export function ContentCard({
           <Button
             id={`${id || 'content-card'}-toggle`}
             variant="ghost"
-            size="sm"
-            className="flex items-center gap-1 p-0 h-auto min-w-0 w-full justify-start hover:bg-transparent"
+            size="inline"
+            className="min-w-0 w-full justify-start hover:bg-transparent"
             onClick={() => setIsExpanded(!isExpanded)}
           >
             {isExpanded ? (
@@ -207,7 +207,7 @@ export function ContentCard({
               <span className="truncate">{title}</span>
             </h2>
             {!isExpanded && count != null && count > 0 && (
-              <span className="ml-2 text-xs bg-gray-100 dark:bg-[rgb(var(--color-border-100))] text-gray-600 dark:text-[rgb(var(--color-text-500))] rounded-full px-2 py-0.5 flex-shrink-0">
+              <span className="text-xs bg-gray-100 dark:bg-[rgb(var(--color-border-100))] text-gray-600 dark:text-[rgb(var(--color-text-500))] rounded-full px-2 py-0.5 flex-shrink-0">
                 {count}
               </span>
             )}

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
@@ -252,7 +253,7 @@ export default function DocumentTemplatesSettings() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-32">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        <Spinner size="sm" />
       </div>
     );
   }
@@ -266,10 +267,10 @@ export default function DocumentTemplatesSettings() {
   return (
     <div>
       {/* Explanation banner */}
-      <div className="flex items-start gap-3 p-4 mb-4 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/40">
-        <Info className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+      <div className="flex items-start gap-toolbar p-tile mb-block rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/40">
+        <Info className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-title" />
         <div className="text-sm text-blue-800 dark:text-blue-300">
-          <p className="font-medium mb-1">{t('templatesSettings.help.title', {
+          <p className="font-medium mb-title">{t('templatesSettings.help.title', {
             defaultValue: 'How default folders work',
           })}</p>
           <p>
@@ -277,25 +278,25 @@ export default function DocumentTemplatesSettings() {
               defaultValue: 'These folders are automatically created when documents are first accessed for an entity (e.g. opening a client\'s documents). Each client, ticket, or other entity gets its own copy of these folders — documents are always separated per entity. You don\'t need to create folders like "Client A / Invoices", "Client B / Invoices" — just define "/Invoices" once and every client gets their own.',
             })}
           </p>
-          <p className="mt-1">
+          <p className="mt-fact">
             {visibleNoteStart}<Eye className="w-3.5 h-3.5 inline text-green-600" />{visibleNoteEnd}
           </p>
         </div>
       </div>
 
       {sections.length === 0 ? (
-        <div className="py-12 text-center">
-          <FolderTree className="w-12 h-12 mx-auto mb-4 text-gray-400 dark:text-gray-600 opacity-50" />
-          <p className="text-gray-500 dark:text-[rgb(var(--color-text-400))] mb-4">{t('templatesSettings.empty', {
+        <div className="py-empty text-center">
+          <FolderTree className="w-12 h-12 mx-auto mb-head text-gray-400 dark:text-gray-600 opacity-50" />
+          <p className="text-gray-500 dark:text-[rgb(var(--color-text-400))] mb-block">{t('templatesSettings.empty', {
             defaultValue: 'No default folders configured yet',
           })}</p>
-          <div className="flex gap-2 justify-center">
+          <div className="flex gap-toolbar justify-center">
             <Button
               id="default-folders-load-suggested"
               onClick={handleLoadSuggested}
               disabled={isLoadingSuggested}
             >
-              <Download className="w-4 h-4 mr-2" />
+              <Download className="w-4 h-4" />
               {isLoadingSuggested ? tCommon('status.loading', { defaultValue: 'Loading...' }) : t('templatesSettings.loadSuggested', {
                 defaultValue: 'Load suggested defaults',
               })}
@@ -309,15 +310,18 @@ export default function DocumentTemplatesSettings() {
           </div>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-block">
           {sections.map((section) => (
             <div key={section.entityType} className="border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg">
               {/* Section header */}
-              <button
-                className="w-full flex items-center justify-between p-3 hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-50))] transition-colors rounded-t-lg"
+              <Button
+                id={`document-templates-toggle-${section.entityType}`}
+                variant="ghost"
+                size="row"
+                className="justify-between font-normal"
                 onClick={() => handleToggleExpand(section.entityType)}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   {section.isExpanded ? (
                     <ChevronDown className="w-4 h-4 text-gray-400" />
                   ) : (
@@ -335,23 +339,23 @@ export default function DocumentTemplatesSettings() {
                     </span>
                   )}
                 </div>
-              </button>
+              </Button>
 
               {/* Section body */}
               {section.isExpanded && (
-                <div className="border-t border-gray-200 dark:border-[rgb(var(--color-border-200))] px-3 pb-3">
+                <div className="border-t border-gray-200 dark:border-[rgb(var(--color-border-200))] px-inset-x pb-block">
                   {section.folders.length === 0 ? (
-                    <p className="text-sm text-gray-400 py-3 text-center">{t('templatesSettings.noFolders', {
+                    <p className="text-sm text-gray-400 py-tile-y text-center">{t('templatesSettings.noFolders', {
                       defaultValue: 'No folders yet',
                     })}</p>
                   ) : (
-                    <div className="mt-2 space-y-1">
+                    <div className="mt-head space-y-fact">
                       {section.folders.map((folder) => {
                         const depth = folder.folderPath.split('/').filter(Boolean).length - 1;
                         return (
                           <div
                             key={folder.folderPath}
-                            className="flex items-center gap-2 py-1.5 px-2 rounded hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-50))]"
+                            className="flex items-center gap-toolbar py-list-row px-inset-x rounded hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-50))]"
                             style={{ paddingLeft: `${depth * 16 + 8}px` }}
                           >
                             <FolderTree className="w-4 h-4 text-gray-400 flex-shrink-0" />
@@ -359,7 +363,7 @@ export default function DocumentTemplatesSettings() {
                             {!INTERNAL_ONLY_ENTITY_TYPES.has(section.entityType) && (
                               <button
                                 onClick={() => handleToggleVisibility(section.entityType, folder.folderPath)}
-                                className={`p-1 rounded hover:bg-gray-200 dark:hover:bg-[rgb(var(--color-border-200))] ${
+                                className={`p-fact rounded hover:bg-gray-200 dark:hover:bg-[rgb(var(--color-border-200))] ${
                                   folder.isClientVisible ? 'text-green-600' : 'text-gray-400'
                                 }`}
                                 title={folder.isClientVisible
@@ -373,12 +377,14 @@ export default function DocumentTemplatesSettings() {
                                 {folder.isClientVisible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
                               </button>
                             )}
-                            <button
+                            <Button
+                              id={`document-templates-remove-${section.entityType}-${folder.folderPath}`}
                               onClick={() => handleRemoveFolder(section.entityType, folder.folderPath)}
-                              className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-900/20 text-gray-400 hover:text-red-500"
+                              variant="ghost"
+                              size="icon-xs"
                             >
                               <Trash2 className="w-4 h-4" />
-                            </button>
+                            </Button>
                           </div>
                         );
                       })}
@@ -386,7 +392,7 @@ export default function DocumentTemplatesSettings() {
                   )}
 
                   {/* Add folder input */}
-                  <div className="flex items-center gap-2 mt-3">
+                  <div className="flex items-center gap-toolbar mt-block">
                     <Input
                       value={newFolderInputs[section.entityType] || ''}
                       onChange={(e) =>
@@ -420,7 +426,7 @@ export default function DocumentTemplatesSettings() {
                       size="sm"
                       isSaving={section.isSaving}
                       onSave={() => handleSave(section.entityType)}
-                      className="mt-3"
+                      className="mt-block"
                     />
                   )}
                 </div>
@@ -429,7 +435,7 @@ export default function DocumentTemplatesSettings() {
           ))}
 
           {/* Bottom actions */}
-          <div className="flex gap-2 pt-2">
+          <div className="flex gap-toolbar pt-head">
             <CreateButton
               id="default-folders-add-type"
               onClick={handleAddEntityType}
@@ -444,7 +450,7 @@ export default function DocumentTemplatesSettings() {
               onClick={handleLoadSuggested}
               disabled={isLoadingSuggested}
             >
-              <Download className="w-4 h-4 mr-2" />
+              <Download className="w-4 h-4" />
               {isLoadingSuggested ? tCommon('status.loading', { defaultValue: 'Loading...' }) : t('templatesSettings.loadSuggested', {
                 defaultValue: 'Load suggested defaults',
               })}

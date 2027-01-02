@@ -348,7 +348,7 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                size="icon-xs"
                 id={`tax-threshold-actions-menu-${threshold.tax_rate_threshold_id}`}
                 onClick={(e: React.MouseEvent) => e.stopPropagation()}
                 disabled={isSubmitting}
@@ -402,7 +402,7 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
               <p className="font-medium">
                 {t('tax.thresholds.issuesTitle', { defaultValue: 'Bracket configuration issues:' })}
               </p>
-              <ul className="list-disc list-inside mt-1">
+              <ul className="list-disc list-inside mt-fact">
                 {bracketIssues.map((issue, index) => (
                   <li key={index}>{issue}</li>
                 ))}

@@ -64,8 +64,7 @@ const ChargeExplanationPanel: React.FC<ChargeExplanationPanelProps> = ({
         <Button
           id="close-explanation-panel-button"
           variant="icon"
-          size="icon"
-          className="h-6 w-6 flex-shrink-0"
+          size="icon-xs"
           onClick={onClose}
           aria-label={t('contractSimulator.explanation.close', { defaultValue: 'Close' })}
         >
@@ -90,7 +89,7 @@ const ChargeExplanationPanel: React.FC<ChargeExplanationPanelProps> = ({
                 {explanation.inputs.map((input, index) => (
                   <div
                     key={index}
-                    className="flex justify-between gap-block border-b border-dashed border-[rgb(var(--color-border-200))] py-1.5 text-xs last:border-b-0"
+                    className="flex justify-between gap-block border-b border-dashed border-[rgb(var(--color-border-200))] py-list-row text-xs last:border-b-0"
                   >
                     <span className="text-[rgb(var(--color-text-500))]">{input.label}</span>
                     <span className="text-right tabular-nums font-medium text-[rgb(var(--color-text-900))]">
@@ -112,7 +111,7 @@ const ChargeExplanationPanel: React.FC<ChargeExplanationPanelProps> = ({
                     <div
                       key={index}
                       className={cn(
-                        'mb-1.5 rounded-md border-l-2 px-2.5 py-1.5 tabular-nums text-xs leading-relaxed',
+                        'mb-head rounded-md border-l-2 p-inset tabular-nums text-xs leading-relaxed',
                         isLast
                           ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-50))] font-medium text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.15)]'
                           : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] text-[rgb(var(--color-text-700))]'
@@ -126,7 +125,7 @@ const ChargeExplanationPanel: React.FC<ChargeExplanationPanelProps> = ({
             )}
 
             {displayLine && (
-              <div className="mb-block flex items-baseline justify-between rounded-lg border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3.5 py-tile-y dark:bg-[rgb(var(--color-primary-400)/0.15)]">
+              <div className="mb-block flex items-baseline justify-between rounded-lg border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-inset-x py-tile-y dark:bg-[rgb(var(--color-primary-400)/0.15)]">
                 <span className="text-xs font-semibold text-[rgb(var(--color-primary-700))]">
                   {t('contractSimulator.explanation.amount', { defaultValue: 'Amount' })}
                 </span>

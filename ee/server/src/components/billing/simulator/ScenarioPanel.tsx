@@ -104,9 +104,9 @@ const TYPE_BADGE_CLASSES: Record<string, string> = {
 const TypeBadge: React.FC<{ type: string }> = ({ type }) => {
   const { t } = useTranslation("msp/contracts");
   return (
-    <span
+    <Badge size="sm"
       className={cn(
-        "rounded px-1.5 py-px text-[10px] font-semibold lowercase tracking-wide",
+        "lowercase tracking-wide border-transparent",
         TYPE_BADGE_CLASSES[type] ??
           "bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-600))]",
       )}
@@ -114,7 +114,7 @@ const TypeBadge: React.FC<{ type: string }> = ({ type }) => {
       {t(`contractSimulator.scenario.types.${type.toLowerCase()}`, {
         defaultValue: type,
       })}
-    </span>
+    </Badge>
   );
 };
 
@@ -164,7 +164,7 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
             amount: cents !== null ? fromMinorUnits(cents, undefined, currencyCode) : undefined,
           });
         }}
-        className="ml-auto rounded border border-dashed border-transparent px-1 py-px tabular-nums text-xs text-[rgb(var(--color-text-800))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]"
+        className="ml-auto rounded border border-dashed border-transparent px-fact py-px tabular-nums text-xs text-[rgb(var(--color-text-800))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]"
       >
         {cents !== null
           ? formatCurrency(fromMinorUnits(cents, undefined, currencyCode), currencyCode)
@@ -180,7 +180,7 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
   }
 
   return (
-    <span className="ml-auto inline-flex items-center gap-1">
+    <span className="ml-auto inline-flex items-center gap-toolbar">
       <NumericInput
         id={`${id}-input`}
         aria-label={label}
@@ -311,9 +311,9 @@ function defaultConfiguration(
 }
 
 const fieldClass =
-  "min-w-0 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-1.5 text-xs text-[rgb(var(--color-text-800))]";
+  "min-w-0 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] h-control px-control-x text-xs text-[rgb(var(--color-text-800))]";
 const fieldLabelClass =
-  "flex min-w-0 flex-col gap-1 text-[11px] font-medium text-[rgb(var(--color-text-500))]";
+  "flex min-w-0 flex-col gap-label text-[11px] font-medium text-[rgb(var(--color-text-500))]";
 
 function PoolTermsEditor({ pool, isUsage, currencyCode, onClose, onApply }: {
   pool: ScenarioPoolTerms & { pool_name: string | null };
@@ -707,7 +707,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
         </Button>
       </div>
 
-      <div className="space-y-field p-2">
+      <div className="space-y-field p-inset">
         {lines.map((line) => {
           const modified = modifiedLineKeys.has(line.key);
           const expanded = expandedLineKeys.has(line.key);
@@ -728,20 +728,22 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               key={line.key}
               id={`scenario-line-${line.key}`}
               className={cn(
-                "rounded-lg border p-2.5",
+                "rounded-lg border p-inset",
                 modified
                   ? "border-[rgb(var(--color-primary-300))] bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-primary-400)/0.10)]"
                   : "border-[rgb(var(--color-border-200))]",
               )}
             >
               {!expanded && (
-                <button
-                  type="button"
+                <Button
+                  id={`simulator-line-expand-${line.key}`}
                   aria-expanded={false}
                   onClick={() => toggleLine(line.key)}
-                  className="flex w-full items-start gap-toolbar rounded-md bg-[rgb(var(--color-background))] px-2.5 py-2 text-left hover:bg-[rgb(var(--color-primary-50))]"
+                  variant="ghost"
+                  size="row"
+                  className="items-start bg-[rgb(var(--color-background))] font-normal"
                 >
-                  <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-[rgb(var(--color-text-500))]" />
+                  <ChevronRight className="mt-title h-4 w-4 shrink-0 text-[rgb(var(--color-text-500))]" />
                   <span className="min-w-0 flex-1">
                     <span className="block break-words text-xs font-semibold text-[rgb(var(--color-text-800))]">
                       {line.contract_line_name}
@@ -792,14 +794,14 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       defaultValue: "Edit rules",
                     })}
                   </span>
-                </button>
+                </Button>
               )}
 
               {expanded && (
                 <>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
+                  <div className="flex items-center gap-toolbar">
+                    <Button
+                      id={`simulator-line-collapse-${line.key}`}
                       aria-expanded={true}
                       aria-label={t(
                         "contractSimulator.scenario.collapseDetailsFor",
@@ -809,10 +811,11 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         },
                       )}
                       onClick={() => toggleLine(line.key)}
-                      className="rounded p-1 text-[rgb(var(--color-text-500))] hover:bg-[rgb(var(--color-primary-100))]"
+                      variant="ghost"
+                      size="icon-xs"
                     >
                       <ChevronRight className="h-4 w-4 rotate-90" />
-                    </button>
+                    </Button>
                     <input
                       aria-label={t(
                         "contractSimulator.scenario.fields.lineName",
@@ -875,7 +878,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       })}
                     </Button>
                   </div>
-                  <div className="mt-head grid grid-cols-2 gap-1.5">
+                  <div className="mt-head grid grid-cols-2 gap-fact">
                     <label className={fieldLabelClass}>
                       {t("contractSimulator.scenario.fields.lineType", {
                         defaultValue: "Line type",
@@ -946,7 +949,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           defaultValue: "Billing frequency",
                         })}
                         <span
-                          className="mt-1 block text-sm text-[rgb(var(--color-text-700))]"
+                          className="mt-fact block text-sm text-[rgb(var(--color-text-700))]"
                           data-testid={`scenario-line-client-cycle-${line.key}`}
                         >
                           {line.billing_schedule?.billing_cycle ?? clientBillingCycle
@@ -1047,7 +1050,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         {t("contractSimulator.scenario.fields.billingTiming", {
                           defaultValue: "Billing timing",
                         })}
-                        <span className="mt-1 block text-sm text-[rgb(var(--color-text-700))]">
+                        <span className="mt-fact block text-sm text-[rgb(var(--color-text-700))]">
                           {t("contractSimulator.scenario.timing.arrears", {
                             defaultValue: "Bill in arrears",
                           })}
@@ -1100,7 +1103,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       </select>
                     </label>
                   </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-toolbar text-[11px] text-[rgb(var(--color-text-600))]">
+                  <div className="mt-fact flex flex-wrap items-center gap-toolbar text-[11px] text-[rgb(var(--color-text-600))]">
                     <label className="flex items-center gap-toolbar">
                       <Checkbox
                         id={`scenario-proration-${line.key}`}
@@ -1134,7 +1137,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       </label>
                     )}
                     {line.contract_line_type === "Fixed" && (
-                      <span className="ml-auto inline-flex items-center gap-1 text-[11px]">
+                      <span className="ml-auto inline-flex items-center gap-toolbar text-[11px]">
                         {t("contractSimulator.scenario.recurringLinePrice", {
                           defaultValue: "Recurring line price",
                         })}
@@ -1159,7 +1162,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                   </div>
                   {line.contract_line_type === "Hourly" && (
                     <>
-                      <div className="mt-1.5 grid grid-cols-2 gap-field">
+                      <div className="mt-fact grid grid-cols-2 gap-field">
                         <label className={fieldLabelClass}>
                           {t(
                             "contractSimulator.scenario.fields.lineMinimumBillableMinutes",
@@ -1215,7 +1218,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           />
                         </label>
                       </div>
-                      <p className="mt-1 text-[10px] text-[rgb(var(--color-text-400))]">
+                      <p className="mt-fact text-[10px] text-[rgb(var(--color-text-400))]">
                         {t("contractSimulator.scenario.lineHourlyTermsHint", {
                           defaultValue:
                             "These bill the whole line. Leave blank to use each service's own terms; 0 means no minimum or no rounding.",
@@ -1224,7 +1227,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     </>
                   )}
                   {line.enable_overtime && (
-                    <div className="mt-1.5 grid grid-cols-2 gap-field">
+                    <div className="mt-fact grid grid-cols-2 gap-field">
                       <label className={fieldLabelClass}>
                         {t(
                           "contractSimulator.scenario.fields.overtimeThreshold",
@@ -1379,9 +1382,9 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     return (
                       <div
                         key={`${service.configuration_id ?? service.service_id}:${config.configuration_type}:${serviceIndex}`}
-                        className="mt-2 border-t border-[rgb(var(--color-border-200))] pt-2"
+                        className="mt-head border-t border-[rgb(var(--color-border-200))] pt-line"
                       >
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-toolbar">
                           <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-[rgb(var(--color-text-700))]">
                             {service.service_name}
                           </span>
@@ -1414,7 +1417,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         </div>
                         <div
                           className={cn(
-                            "mt-1.5 grid gap-field",
+                            "mt-fact grid gap-field",
                             // Pricing basis labels are too long to share a row.
                             service.item_kind === "product"
                               ? "grid-cols-2"
@@ -1564,7 +1567,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         </div>
                         {billsPerUnit && unitRateCents(service, currencyCode) === null && (
                           <p
-                            className="mt-1 text-[10px] text-warning"
+                            className="mt-fact text-[10px] text-warning"
                             data-testid={`scenario-no-unit-price-${line.key}-${serviceIndex}`}
                           >
                             {t("wizardFixed.services.noCurrencyPrice", {
@@ -1575,7 +1578,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           </p>
                         )}
                         {config.configuration_type === "Hourly" && (
-                          <div className="mt-1.5 grid grid-cols-2 gap-field">
+                          <div className="mt-fact grid grid-cols-2 gap-field">
                             <label className={fieldLabelClass}>
                               {t(
                                 "contractSimulator.scenario.fields.minimumBillableMinutes",
@@ -1625,7 +1628,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         {config.configuration_type === "Hourly" &&
                           hourlyMinutesOrNull(line.minimum_billable_time) !==
                             null && (
-                            <p className="mt-1 text-[10px] text-[rgb(var(--color-text-400))]">
+                            <p className="mt-fact text-[10px] text-[rgb(var(--color-text-400))]">
                               {t(
                                 "contractSimulator.scenario.hourlyMinimumOverriddenByLine",
                                 {
@@ -1649,7 +1652,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             </p>
                           )}
                         {config.configuration_type === "Usage" && (
-                          <div className="mt-1.5 space-y-1.5">
+                          <div className="mt-fact space-y-fact">
                             <div className="grid grid-cols-2 gap-field">
                               <label className={fieldLabelClass}>
                                 {t(
@@ -1715,7 +1718,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             </label>
                             {config.tiers.map((tier, tierIndex) => (
                               <div key={tierIndex}>
-                                <div className="mb-0.5 grid grid-cols-[1fr_1fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
+                                <div className="mb-title grid grid-cols-[1fr_1fr_1fr_auto] gap-fact text-[9px] text-[rgb(var(--color-text-400))]">
                                   <span>{t("contractSimulator.scenario.columns.minimum", {
                                     defaultValue: "Minimum",
                                   })}</span>
@@ -1725,7 +1728,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                   <span>{t("contractSimulator.scenario.columns.rate", { defaultValue: "Rate" })}</span>
                                   <span className="w-3" />
                                 </div>
-                                <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1">
+                                <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-fact">
                                   <NumericInput
                                     aria-label={t(
                                       "contractSimulator.scenario.fields.tierMinimum",
@@ -1820,7 +1823,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         )}
                         {config.configuration_type === "Bucket" && !service.bucket_membership_only &&
                           lineOwnedBucketPools(line) === undefined && !shadowedBucket && (
-                          <div className="mt-1.5 grid grid-cols-2 gap-field">
+                          <div className="mt-fact grid grid-cols-2 gap-field">
                             <label className={fieldLabelClass}>
                               {t(
                                 line.contract_line_type === "Usage"
@@ -1901,7 +1904,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           <CreateButton
                             id={`simulator-add-included-${service.configuration_id}`}
                             variant="link"
-                            className="mt-1 text-[10px]"
+                            className="mt-fact text-[10px]"
                             onClick={() =>
                               updateLine(line.key, (draft) => {
                                 draft.services.push({
@@ -1933,7 +1936,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       "contractSimulator.scenario.addCatalogService",
                       { defaultValue: "Add catalog service" },
                     )}
-                    className={`${fieldClass} mt-2 w-full`}
+                    className={`${fieldClass} mt-head w-full`}
                     value=""
                     onChange={(event) => {
                       addService(line.key, event.target.value);
@@ -1971,7 +1974,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
           {t("contractSimulator.scenario.advancedChanges", {
             defaultValue: "Advanced contract changes",
           })}
-          <span className="ml-2 font-normal text-[rgb(var(--color-text-400))]">
+          <span className="ml-toolbar font-normal text-[rgb(var(--color-text-400))]">
             {t("contractSimulator.scenario.advancedSummary", {
               defaultValue:
                 "{{schedules}} schedules · {{discounts}} discounts · {{adjustments}} adjustments",
@@ -2024,7 +2027,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               {t("pricingSchedules.dialog.notices.unitPricedExcluded", { defaultValue: "Lines that bill per unit are not listed: a pricing schedule never changes a per-unit price. Change the unit price on the line instead." })}
             </p>}
             {pricingSchedules.length > 0 && (
-              <div className="mt-fact grid grid-cols-[1fr_1fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
+              <div className="mt-fact grid grid-cols-[1fr_1fr_1fr_auto] gap-fact text-[9px] text-[rgb(var(--color-text-400))]">
                 <span>{t("pricingSchedules.list.columns.effectiveDate", { defaultValue: "Effective date" })}</span>
                 <span>{t("pricingSchedules.list.columns.endDate", { defaultValue: "End date" })}</span>
                 <span>{t("pricingSchedules.dialog.fields.lineFee", { defaultValue: "Fee per billing period" })}</span>
@@ -2034,7 +2037,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
             {pricingSchedules.map((schedule, index) => (
               <div
                 key={index}
-                className="mt-1 grid grid-cols-[1fr_1fr_1fr_auto] gap-1"
+                className="mt-fact grid grid-cols-[1fr_1fr_1fr_auto] gap-fact"
               >
                 <div className="col-span-4">
                   <select
@@ -2180,7 +2183,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               />
             </div>
             {discounts.length > 0 && (
-              <div className="mt-help grid grid-cols-[1.4fr_0.8fr_0.8fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
+              <div className="mt-help grid grid-cols-[1.4fr_0.8fr_0.8fr_1fr_auto] gap-fact text-[9px] text-[rgb(var(--color-text-400))]">
                 <span>{t("contractSimulator.scenario.columns.name", { defaultValue: "Name" })}</span>
                 <span>{t("contractSimulator.scenario.columns.type", { defaultValue: "Type" })}</span>
                 <span>{t("contractSimulator.scenario.columns.value", { defaultValue: "Value" })}</span>
@@ -2191,7 +2194,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
             {discounts.map((discount, index) => (
               <div
                 key={discount.discount_id}
-                className="mt-1 grid grid-cols-[1.4fr_0.8fr_0.8fr_1fr_auto] gap-1"
+                className="mt-fact grid grid-cols-[1.4fr_0.8fr_0.8fr_1fr_auto] gap-fact"
               >
                 <input
                   aria-label={t(
@@ -2379,7 +2382,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               />
             </div>
             {adjustments.length > 0 && (
-              <div className="mt-help grid grid-cols-[1.4fr_0.8fr_0.8fr_auto_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
+              <div className="mt-help grid grid-cols-[1.4fr_0.8fr_0.8fr_auto_auto] gap-fact text-[9px] text-[rgb(var(--color-text-400))]">
                 <span>{t("contractSimulator.scenario.columns.description", { defaultValue: "Description" })}</span>
                 <span>{t("contractSimulator.scenario.columns.amount", { defaultValue: "Amount" })}</span>
                 <span>{t("contractSimulator.scenario.columns.billingPeriod", { defaultValue: "Billing period" })}</span>
@@ -2390,7 +2393,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
             {adjustments.map((adjustment, index) => (
               <div
                 key={index}
-                className="mt-1 grid grid-cols-[1.4fr_0.8fr_0.8fr_auto_auto] items-center gap-1"
+                className="mt-fact grid grid-cols-[1.4fr_0.8fr_0.8fr_auto_auto] items-center gap-fact"
               >
                 <input
                   aria-label={t(

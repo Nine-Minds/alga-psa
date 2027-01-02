@@ -3,7 +3,8 @@
 // ceilings of the page-chrome and table column ESLint rules (docs/ui/design_guidelines.md#page-chrome).
 //
 //   npm run lint:ui-chrome:baseline                   lower ceilings to match the tree
-//   npm run lint:ui-chrome:baseline -- --allow-raise  also raise them (reviewed exceptions, moved files)
+//   npm run lint:ui-chrome:baseline -- --allow-raise  also raise them (reviewed exceptions, moved files),
+//                                                     except the spacing ceilings, which never rise
 //   npm run lint:ui-chrome:check                      no linting: dead entries and switched-off rules
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ESLint } from 'eslint';
 import { BASELINE_FILE } from '../eslint-plugin-custom-rules/ui-chrome-ratchet.js';
-import { UI_RULE_GROUPS } from '../eslint-plugin-custom-rules/ui-chrome-scope.js';
+import { UI_CLOSED_RATCHETS, UI_RULE_GROUPS } from '../eslint-plugin-custom-rules/ui-chrome-scope.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The .tsx part of the `npm run lint` glob.
@@ -20,20 +21,21 @@ const RATCHETS = UI_RULE_GROUPS.flatMap((group) => group.ratchets);
 const RULES = UI_RULE_GROUPS.flatMap((group) => group.rules);
 const RATCHET_IDS = new Map(RATCHETS.map((rule) => [`custom-rules/${rule}`, rule]));
 
-/** Returns the next baseline, or the raises that stop it from being written. */
+/** Returns the next baseline, or the raises that stop it from being written. `closed` holds the raises nothing allows. */
 export function nextBaseline(current, counts, { allowRaise = false } = {}) {
   const raises = [];
+  const closed = [];
   const baseline = {};
   for (const file of Object.keys(counts).sort()) {
     for (const rule of RATCHETS) {
       const count = counts[file][rule] ?? 0;
       if (count === 0) continue;
       const ceiling = current[file]?.[rule] ?? 0;
-      if (count > ceiling) raises.push(`${file}: ${rule} ${ceiling} -> ${count}`);
+      if (count > ceiling) (UI_CLOSED_RATCHETS.includes(rule) ? closed : raises).push(`${file}: ${rule} ${ceiling} -> ${count}`);
       (baseline[file] ??= {})[rule] = count;
     }
   }
-  return { baseline, raises, blocked: raises.length > 0 && !allowRaise };
+  return { baseline, raises, closed, blocked: closed.length > 0 || (raises.length > 0 && !allowRaise) };
 }
 
 /** Baseline entries the rules never look at: deleted, moved or out of scope. */
@@ -133,14 +135,22 @@ async function main(args) {
     return 0;
   }
 
-  const { baseline, raises, blocked } = nextBaseline(current, await countOccurrences(), {
+  const { baseline, raises, closed, blocked } = nextBaseline(current, await countOccurrences(), {
     allowRaise: args.includes('--allow-raise'),
   });
   if (blocked) {
-    console.error(
-      `Nothing written: these ceilings would rise.\n  ${raises.join('\n  ')}\n` +
-      'Use the shared control, or pass -- --allow-raise for a moved file or a reviewed exception.',
-    );
+    if (closed.length > 0) {
+      console.error(
+        `Nothing written: a spacing ceiling never rises.\n  ${closed.join('\n  ')}\n` +
+        'Use the named steps (docs/ui/design_guidelines.md#sizes-and-spacing).',
+      );
+    }
+    if (raises.length > 0) {
+      console.error(
+        `Nothing written: these ceilings would rise.\n  ${raises.join('\n  ')}\n` +
+        'Use the shared control, or pass -- --allow-raise for a moved file or a reviewed exception.',
+      );
+    }
     return 1;
   }
   fs.writeFileSync(BASELINE_FILE, `${JSON.stringify(baseline, null, 2)}\n`);

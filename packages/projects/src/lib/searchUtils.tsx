@@ -27,7 +27,7 @@ export const highlightSearchMatch = (
     testRegex.test(part) ? (
       <mark
         key={index}
-        className="chip-primary rounded px-0.5"
+        className="chip-primary rounded px-fact"
       >
         {part}
       </mark>

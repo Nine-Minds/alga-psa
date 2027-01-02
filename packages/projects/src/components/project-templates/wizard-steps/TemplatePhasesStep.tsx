@@ -240,7 +240,7 @@ export function TemplatePhasesStep({
                               }
                             }}
                           >
-                            <Check className="w-4 h-4 mr-1" />
+                            <Check className="w-4 h-4" />
                             {t('templates.wizard.tasks.done', 'Done')}
                           </Button>
                           <Button
@@ -260,7 +260,7 @@ export function TemplatePhasesStep({
                               }
                             }}
                           >
-                            <X className="w-4 h-4 mr-1" />
+                            <X className="w-4 h-4" />
                             {t('common:actions.cancel', 'Cancel')}
                           </Button>
                         </div>
@@ -268,7 +268,7 @@ export function TemplatePhasesStep({
                     </div>
                   ) : (
                     <div className="flex items-start gap-toolbar">
-                      <div className="cursor-move pt-1">
+                      <div className="cursor-move pt-fact">
                         <GripVertical className="w-5 h-5 text-gray-400" />
                       </div>
 
@@ -282,11 +282,11 @@ export function TemplatePhasesStep({
                               <p className="text-sm text-gray-600 mt-title">{phase.description}</p>
                             )}
                           </div>
-                          <div className="flex gap-1">
+                          <div className="flex gap-toolbar">
                             <Button
                               id={`edit-phase-${phase.temp_id}`}
                               variant="ghost"
-                              size="sm"
+                              size="icon"
                               onClick={() => setEditingPhaseId(phase.temp_id)}
                             >
                               <Edit2 className="w-4 h-4" />
@@ -294,7 +294,7 @@ export function TemplatePhasesStep({
                             <Button
                               id={`remove-phase-${phase.temp_id}`}
                               variant="ghost"
-                              size="sm"
+                              size="icon"
                               onClick={() => removePhase(phase.temp_id)}
                             >
                               <Trash2 className="w-4 h-4 text-destructive" />
@@ -353,12 +353,12 @@ export function TemplatePhasesStep({
               variant="outline"
               onClick={handleRecalculateOffsets}
             >
-              <Calculator className="w-4 h-4 mr-1" />
+              <Calculator className="w-4 h-4" />
               {t('templates.wizard.phases.recalculate', 'Recalculate')}
             </Button>
             <Button
               id="dismiss-recalculate"
-              size="sm"
+              size="icon"
               variant="ghost"
               onClick={() => setShowRecalculateHint(false)}
             >
@@ -378,7 +378,7 @@ export function TemplatePhasesStep({
             onClick={handleRecalculateOffsets}
             className="text-gray-600"
           >
-            <Calculator className="w-4 h-4 mr-1" />
+            <Calculator className="w-4 h-4" />
             {t('templates.wizard.phases.recalculateOffsets', 'Recalculate offsets')}
           </Button>
         </div>

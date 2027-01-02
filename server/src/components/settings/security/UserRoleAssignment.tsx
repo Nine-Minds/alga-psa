@@ -176,7 +176,7 @@ export default function UserRoleAssignment() {
           || record.username
           || t('security.userRoles.unnamedUser', { defaultValue: 'Unnamed user' });
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <span>{displayName}</span>
             {record.is_inactive && (
               <span className="text-xs text-[rgb(var(--color-text-500))]">{t('security.userRoles.inactiveTag')}</span>
@@ -216,12 +216,12 @@ export default function UserRoleAssignment() {
         // would leave the user with no role at all.
         const isOnlyRole = (userRoles[userId] || []).length === 1;
         return (
-          <div className="flex gap-2 flex-wrap">
+          <div className="flex gap-toolbar flex-wrap">
             {roles.map((role) => {
               // A capability-owned role is shown read-only; only its owner removes it.
               if (isManagedRole(role)) {
                 return (
-                  <span key={role.role_id} className="flex items-center gap-2 text-sm">
+                  <span key={role.role_id} className="flex items-center gap-toolbar text-sm">
                     {role.role_name}
                     <ManagedRoleBadge role={role} />
                   </span>

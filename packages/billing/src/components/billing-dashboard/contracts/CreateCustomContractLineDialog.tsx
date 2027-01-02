@@ -542,9 +542,9 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 id={`remove-fixed-service-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => handleRemoveFixedService(index)}
-                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -772,9 +772,9 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 id={`remove-hourly-service-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => handleRemoveHourlyService(index)}
-                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -968,9 +968,9 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 id={`remove-usage-service-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => handleRemoveUsageService(index)}
-                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -1276,7 +1276,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   }`}
                 >
                   <div className="flex items-start gap-toolbar">
-                    <Icon className={`h-8 w-8 mt-1 flex-shrink-0 ${accent}`} />
+                    <Icon className={`h-8 w-8 mt-title flex-shrink-0 ${accent}`} />
                     <div>
                       <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-title">{title}</h4>
                       <p className="text-sm text-muted-foreground">{description}</p>

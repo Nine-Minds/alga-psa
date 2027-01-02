@@ -12,7 +12,11 @@ import AsyncSearchableSelect, { type SelectOption } from '@alga-psa/ui/component
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { fromMinorUnits, toMinorUnits } from '@alga-psa/core/formatters';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import { isStockConflictResult, type StockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
+import {
+  hasStockConflictCounts,
+  isStockConflictResult,
+  type StockConflictResult,
+} from '@alga-psa/inventory/lib/stockConflict';
 import type { IServicePrice } from '@alga-psa/types';
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
@@ -179,12 +183,19 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
 
   const conflictMessage = conflict
     ? conflict.reason === 'on_hand'
-      ? st('conflictOnHand', 'Only {{onHand}} on hand, {{requested}} requested. Nothing was reserved.', conflict as never)
-      : st(
-        'conflictFree',
-        'Only {{free}} free: {{reserved}} reserved and {{held}} on hard hold for sales orders or projects. You asked for {{requested}}. Nothing was reserved.',
-        { ...conflict, free: Math.max(0, conflict.free) } as never,
-      )
+      ? hasStockConflictCounts(conflict)
+        ? st('conflictOnHand', 'Only {{onHand}} on hand, {{requested}} requested. Nothing was reserved.', conflict as never)
+        : st('conflictOnHandRedacted', 'Not enough stock is available. Nothing was reserved.')
+      : hasStockConflictCounts(conflict)
+        ? st(
+            'conflictFree',
+            'Only {{free}} free: {{reserved}} reserved and {{held}} on hard hold for sales orders or projects. You asked for {{requested}}. Nothing was reserved.',
+            { ...conflict, free: Math.max(0, conflict.free) } as never,
+          )
+        : st(
+            'conflictFreeRedacted',
+            'Not enough free stock is available because stock is reserved or on hard hold. Nothing was reserved.',
+          )
     : null;
 
   return (
@@ -246,9 +257,9 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
         )}
 
         {serialized && canReadInventory && units.length > 0 && (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <Label>{st('units', 'Units (optional: leave empty to take the oldest)')}</Label>
-            <div className="max-h-40 overflow-y-auto rounded border p-2 space-y-fact">
+            <div className="max-h-40 overflow-y-auto rounded border p-inset space-y-fact">
               {units.map((unit) => (
                 <Checkbox
                   key={unit.unit_id}
@@ -341,7 +352,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
           {t('common:actions.cancel', 'Cancel')}
         </Button>
         <Button id="staging-reserve-submit" onClick={handleReserve} disabled={isSaving || !productId}>
-          {isSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+          {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
           {st('submit', 'Reserve')}
         </Button>
       </DialogFooter>
