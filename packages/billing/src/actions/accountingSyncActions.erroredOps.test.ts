@@ -298,4 +298,225 @@ describe('getInvoiceSyncStatuses', () => {
     expect(statuses['inv-synced'].errorCode).toBeUndefined();
     expect(statuses['inv-synced'].unmappedTaxRegions).toBeUndefined();
   });
+
+  it('compares JS Date timestamps numerically (including processed_at) instead of lexicographical Date.toString()', async () => {
+    resolveSyncTargetMock.mockResolvedValue({
+      integration: { adapterType: 'xero', targetRealm: 'xero-conn-1' },
+      adapter: {}
+    });
+
+    // 2026-06-01 is a Monday ("Mon ...") and 2026-06-05 is a Friday ("Fri ...").
+    // Lexicographical String(Date) comparison wrongly treats "Mon" > "Fri".
+    const monday = new Date('2026-06-01T12:00:00Z');
+    const friday = new Date('2026-06-05T12:00:00Z');
+    const tuesdaySynced = new Date('2026-06-02T12:00:00Z');
+    const wednesdayProcessed = new Date('2026-06-03T12:00:00Z');
+
+    mockTables({
+      tenant_external_entity_mappings: [
+        {
+          alga_entity_id: 'inv-processed-after-sync',
+          external_entity_id: 'xero-inv-2',
+          sync_status: 'synced',
+          last_synced_at: tuesdaySynced,
+          updated_at: tuesdaySynced,
+          created_at: tuesdaySynced,
+          metadata: { doc_number: 'INV-2' }
+        }
+      ],
+      accounting_sync_operations: [
+        {
+          alga_entity_id: 'inv-date-order',
+          operation: 'export_invoice',
+          status: 'failed',
+          attempts: 1,
+          last_error: 'Older Monday error',
+          created_at: monday,
+          processed_at: monday
+        },
+        {
+          alga_entity_id: 'inv-date-order',
+          operation: 'export_invoice',
+          status: 'failed',
+          attempts: 1,
+          last_error: 'Newer Friday error',
+          created_at: friday,
+          processed_at: friday
+        },
+        // Created before mapping sync, but failed afterward (processed_at > last_synced_at).
+        {
+          alga_entity_id: 'inv-processed-after-sync',
+          operation: 'export_invoice',
+          status: 'failed',
+          attempts: 1,
+          last_error: 'Failed after sync',
+          created_at: monday,
+          processed_at: wednesdayProcessed
+        }
+      ],
+      accounting_export_errors: []
+    });
+
+    const statuses = await (getInvoiceSyncStatuses as any)(
+      USER,
+      { tenant: TENANT },
+      ['inv-date-order', 'inv-processed-after-sync']
+    );
+
+    expect(statuses['inv-date-order']).toEqual(expect.objectContaining({
+      state: 'error',
+      error: 'Newer Friday error'
+    }));
+    expect(statuses['inv-processed-after-sync']).toEqual(expect.objectContaining({
+      state: 'error',
+      error: 'Failed after sync'
+    }));
+  });
+
+  it('lets a newer pending op override an older terminal failed/skipped op both with and without an existing mapping', async () => {
+    resolveSyncTargetMock.mockResolvedValue({
+      integration: { adapterType: 'xero', targetRealm: 'xero-conn-1' },
+      adapter: {}
+    });
+
+    const t1 = new Date('2026-06-01T10:00:00Z');
+    const t2 = new Date('2026-06-02T10:00:00Z');
+    const t3 = new Date('2026-06-03T10:00:00Z');
+
+    mockTables({
+      tenant_external_entity_mappings: [
+        {
+          alga_entity_id: 'inv-requeued-with-mapping',
+          external_entity_id: 'xero-inv-10',
+          sync_status: 'synced',
+          last_synced_at: t2,
+          updated_at: t2,
+          created_at: t2,
+          metadata: { doc_number: 'INV-10' }
+        }
+      ],
+      accounting_sync_operations: [
+        // Case (a): failed at T1, synced at T2, re-queued pending at T3 > T2
+        {
+          alga_entity_id: 'inv-requeued-with-mapping',
+          operation: 'export_invoice',
+          status: 'failed',
+          attempts: 1,
+          last_error: 'Stale failure before sync',
+          created_at: t1,
+          processed_at: t1
+        },
+        {
+          alga_entity_id: 'inv-requeued-with-mapping',
+          operation: 'export_invoice',
+          status: 'pending',
+          attempts: 0,
+          last_error: null,
+          created_at: t3,
+          processed_at: null
+        },
+        // Case (b): no mapping yet, failed at T1, re-queued pending at T2 > T1
+        {
+          alga_entity_id: 'inv-requeued-no-mapping',
+          operation: 'export_invoice',
+          status: 'skipped',
+          attempts: 3,
+          last_error: 'Old skipped error',
+          created_at: t1,
+          processed_at: t1
+        },
+        {
+          alga_entity_id: 'inv-requeued-no-mapping',
+          operation: 'export_invoice',
+          status: 'pending',
+          attempts: 0,
+          last_error: null,
+          created_at: t2,
+          processed_at: null
+        }
+      ],
+      accounting_export_errors: []
+    });
+
+    const statuses = await (getInvoiceSyncStatuses as any)(
+      USER,
+      { tenant: TENANT },
+      ['inv-requeued-with-mapping', 'inv-requeued-no-mapping']
+    );
+
+    expect(statuses['inv-requeued-with-mapping']).toEqual(expect.objectContaining({
+      state: 'queued',
+      error: null
+    }));
+    expect(statuses['inv-requeued-no-mapping']).toEqual(expect.objectContaining({
+      state: 'queued',
+      error: null
+    }));
+  });
+
+  it('does not attach stale pre-sync missing_tax_mapping batch diagnostics to a newer unrelated active op error', async () => {
+    resolveSyncTargetMock.mockResolvedValue({
+      integration: { adapterType: 'xero', targetRealm: 'xero-conn-1' },
+      adapter: {}
+    });
+
+    const t1BatchError = new Date('2026-06-01T10:00:00Z');
+    const t2Synced = new Date('2026-06-02T10:00:00Z');
+    const t3UnrelatedOpError = new Date('2026-06-03T10:00:00Z');
+
+    mockTables({
+      tenant_external_entity_mappings: [
+        {
+          alga_entity_id: 'inv-stale-batch-new-503',
+          external_entity_id: 'xero-inv-55',
+          sync_status: 'synced',
+          last_synced_at: t2Synced,
+          updated_at: t2Synced,
+          created_at: t2Synced,
+          metadata: { doc_number: 'INV-55' }
+        }
+      ],
+      accounting_sync_operations: [
+        {
+          alga_entity_id: 'inv-stale-batch-new-503',
+          operation: 'export_invoice',
+          status: 'pending',
+          attempts: 1,
+          last_error: 'Xero API returned HTTP 503 Service Unavailable',
+          created_at: t3UnrelatedOpError,
+          processed_at: t3UnrelatedOpError
+        }
+      ],
+      accounting_export_errors: [
+        {
+          document_id: 'inv-stale-batch-new-503',
+          code: 'missing_tax_mapping',
+          message:
+            'Invoice INV-55 line "Support" cannot be exported to Xero: tax region New York (US-NY) is not mapped to a Xero tax type.',
+          metadata: {
+            invoice_id: 'inv-stale-batch-new-503',
+            tax_region: 'US-NY',
+            tax_region_name: 'New York'
+          },
+          created_at: t1BatchError,
+          batch_id: 'batch-stale-1',
+          batch_created_at: t1BatchError
+        }
+      ]
+    });
+
+    const statuses = await (getInvoiceSyncStatuses as any)(
+      USER,
+      { tenant: TENANT },
+      ['inv-stale-batch-new-503']
+    );
+
+    expect(statuses['inv-stale-batch-new-503']).toEqual(expect.objectContaining({
+      state: 'error',
+      provider: 'xero',
+      error: 'Xero API returned HTTP 503 Service Unavailable'
+    }));
+    expect(statuses['inv-stale-batch-new-503'].errorCode).toBeUndefined();
+    expect(statuses['inv-stale-batch-new-503'].unmappedTaxRegions).toBeUndefined();
+  });
 });

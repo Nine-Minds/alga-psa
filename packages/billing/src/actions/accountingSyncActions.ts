@@ -434,11 +434,17 @@ function parseUnmappedTaxDiagnosticsFromErrorText(errorText: string | null | und
   };
 }
 
+function parseTimestampMs(value: unknown): number {
+  if (!value) return NaN;
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
+  return Date.parse(String(value));
+}
+
 function latestTimestampMs(...values: unknown[]): number {
   let max = NaN;
   for (const value of values) {
-    if (!value) continue;
-    const ms = Date.parse(String(value));
+    const ms = parseTimestampMs(value);
     if (Number.isFinite(ms) && (!Number.isFinite(max) || ms > max)) {
       max = ms;
     }
@@ -446,8 +452,7 @@ function latestTimestampMs(...values: unknown[]): number {
   return max;
 }
 
-function isTimestampNewer(candidate: unknown, ...baselines: unknown[]): boolean {
-  const candidateMs = candidate ? Date.parse(String(candidate)) : NaN;
+function isTimestampNewer(candidateMs: number, ...baselines: unknown[]): boolean {
   if (!Number.isFinite(candidateMs)) return false;
   const baselineMs = latestTimestampMs(...baselines);
   if (!Number.isFinite(baselineMs)) return false;
@@ -512,7 +517,7 @@ export const getInvoiceSyncStatuses = withAuth(async (
       .whereIn('alga_entity_id', ids)
       .where('target_realm', targetRealm)
       .whereIn('status', ['pending', 'in_progress', 'skipped', 'failed'])
-      .select('alga_entity_id', 'status', 'last_error', 'attempts', 'operation', 'created_at'),
+      .select('alga_entity_id', 'status', 'last_error', 'attempts', 'operation', 'created_at', 'processed_at'),
     db.tenantJoin(
       db.tenantJoin(
         db.table('accounting_export_errors as err'),
@@ -545,17 +550,28 @@ export const getInvoiceSyncStatuses = withAuth(async (
 
   const mappingByInvoice = new Map(mappings.map((row: any) => [row.alga_entity_id, row]));
   const isTerminalErrorOp = (status: string) => status === 'skipped' || status === 'failed';
-  const opByInvoice = new Map<string, any>();
+  const opTimestampMs = (op: any): number =>
+    op ? latestTimestampMs(op.processed_at, op.created_at) : NaN;
+
+  // Track the latest active (pending/in_progress) and latest terminal
+  // (failed/skipped) op separately using numeric epoch comparison so JS Date
+  // instances from pg compare chronologically and a newer re-queued op is
+  // never masked by an older dead failure.
+  const latestActiveOpByInvoice = new Map<string, any>();
+  const latestTerminalOpByInvoice = new Map<string, any>();
   for (const op of ops) {
-    // Terminal failures (failed/skipped) outrank queued ops for display purposes.
-    const existing = opByInvoice.get(op.alga_entity_id);
-    if (
-      !existing ||
-      (isTerminalErrorOp(op.status) && !isTerminalErrorOp(existing.status)) ||
-      (isTerminalErrorOp(op.status) === isTerminalErrorOp(existing.status) &&
-        String(op.created_at ?? '') > String(existing.created_at ?? ''))
-    ) {
-      opByInvoice.set(op.alga_entity_id, op);
+    const targetMap = isTerminalErrorOp(op.status)
+      ? latestTerminalOpByInvoice
+      : latestActiveOpByInvoice;
+    const existing = targetMap.get(op.alga_entity_id);
+    if (!existing) {
+      targetMap.set(op.alga_entity_id, op);
+      continue;
+    }
+    const candidateMs = opTimestampMs(op);
+    const existingMs = opTimestampMs(existing);
+    if (Number.isFinite(candidateMs) && (!Number.isFinite(existingMs) || candidateMs > existingMs)) {
+      targetMap.set(op.alga_entity_id, op);
     }
   }
 
@@ -587,38 +603,69 @@ export const getInvoiceSyncStatuses = withAuth(async (
   const result: Record<string, InvoiceSyncStatus> = {};
   for (const invoiceId of ids) {
     const mapping = mappingByInvoice.get(invoiceId);
-    const op = opByInvoice.get(invoiceId);
+    const activeOp = latestActiveOpByInvoice.get(invoiceId);
+    const terminalOp = latestTerminalOpByInvoice.get(invoiceId);
     const batchErrors = batchErrorsByInvoice.get(invoiceId) ?? [];
     const latestBatchError = batchErrors[0] ?? null;
+    const latestBatchErrorMs = latestBatchError
+      ? latestTimestampMs(latestBatchError.created_at, latestBatchError.batch_created_at)
+      : NaN;
     const hasActiveBatchError = Boolean(
       latestBatchError &&
         (!mapping ||
           isTimestampNewer(
-            latestBatchError.created_at ?? latestBatchError.batch_created_at,
+            latestBatchErrorMs,
             mapping.last_synced_at,
             mapping.updated_at,
             mapping.created_at
           ))
     );
 
-    const terminalOp = op && isTerminalErrorOp(op.status);
-    const hasActiveOpError = Boolean(
-      (op?.status === 'skipped' && !mapping) ||
-        (op?.status === 'failed' &&
-          (!mapping ||
+    const activeOpMs = opTimestampMs(activeOp);
+    const terminalOpMs = opTimestampMs(terminalOp);
+    const terminalOpApplies = Boolean(
+      terminalOp &&
+        (terminalOp.status === 'skipped'
+          ? !mapping
+          : !mapping ||
             isTimestampNewer(
-              op.created_at,
+              terminalOpMs,
               mapping.last_synced_at,
               mapping.updated_at,
               mapping.created_at
-            ))) ||
-        (op && !terminalOp && op.status === 'pending' && op.attempts > 0 && op.last_error)
+            ))
+    );
+
+    let effectiveOp: any;
+    if (activeOp && terminalOpApplies) {
+      if (Number.isFinite(activeOpMs) && Number.isFinite(terminalOpMs)) {
+        effectiveOp = activeOpMs > terminalOpMs ? activeOp : terminalOp;
+      } else if (Number.isFinite(activeOpMs)) {
+        effectiveOp = activeOp;
+      } else {
+        effectiveOp = terminalOp;
+      }
+    } else if (activeOp) {
+      effectiveOp = activeOp;
+    } else if (terminalOpApplies) {
+      effectiveOp = terminalOp;
+    }
+
+    const effectiveOpMs = opTimestampMs(effectiveOp);
+    const effectiveOpIsTerminal = Boolean(effectiveOp && isTerminalErrorOp(effectiveOp.status));
+    const hasActiveOpError = Boolean(
+      effectiveOpIsTerminal ||
+        (effectiveOp &&
+          !effectiveOpIsTerminal &&
+          effectiveOp.status === 'pending' &&
+          effectiveOp.attempts > 0 &&
+          effectiveOp.last_error)
     );
 
     let state: InvoiceSyncState = 'not_synced';
     if (hasActiveOpError) {
       state = 'error';
-    } else if (op && !terminalOp) {
+    } else if (effectiveOp && !effectiveOpIsTerminal) {
       state = 'queued';
     } else if (hasActiveBatchError) {
       state = 'error';
@@ -634,37 +681,45 @@ export const getInvoiceSyncStatuses = withAuth(async (
     }
 
     const batchErrorMessage =
-      batchErrors.length > 0
+      hasActiveBatchError && batchErrors.length > 0
         ? Array.from(new Set(batchErrors.map((item) => String(item.message ?? '').trim()).filter(Boolean))).join(' | ')
         : null;
     const errorMessage = hasActiveOpError
-      ? (op?.last_error ?? batchErrorMessage ?? null)
+      ? (effectiveOp?.last_error ?? batchErrorMessage ?? null)
       : state === 'error'
-        ? (batchErrorMessage ?? op?.last_error ?? null)
-        : (op?.last_error ?? null);
+        ? (batchErrorMessage ?? effectiveOp?.last_error ?? null)
+        : (effectiveOp?.last_error ?? null);
 
     let errorCode: string | null = null;
     let unmappedTaxRegions: Array<{ code: string; name?: string | null }> | undefined;
 
     if (state === 'error') {
       const regionsByCode = new Map<string, { code: string; name?: string | null }>();
-      for (const errRow of batchErrors) {
-        if (errRow.code === 'missing_tax_mapping') {
-          errorCode = 'missing_tax_mapping';
-          const meta = errRow.metadata && typeof errRow.metadata === 'object'
-            ? (errRow.metadata as Record<string, unknown>)
-            : null;
-          const code = typeof meta?.tax_region === 'string' && meta.tax_region.trim()
-            ? meta.tax_region.trim()
-            : null;
-          const name = typeof meta?.tax_region_name === 'string' && meta.tax_region_name.trim()
-            ? meta.tax_region_name.trim()
-            : null;
-          if (code && !regionsByCode.has(code)) {
-            regionsByCode.set(code, { code, name });
+      const useBatchErrorDiagnostics =
+        hasActiveBatchError &&
+        (!hasActiveOpError ||
+          !Number.isFinite(effectiveOpMs) ||
+          !Number.isFinite(latestBatchErrorMs) ||
+          latestBatchErrorMs >= effectiveOpMs);
+      if (useBatchErrorDiagnostics) {
+        for (const errRow of batchErrors) {
+          if (errRow.code === 'missing_tax_mapping') {
+            errorCode = 'missing_tax_mapping';
+            const meta = errRow.metadata && typeof errRow.metadata === 'object'
+              ? (errRow.metadata as Record<string, unknown>)
+              : null;
+            const code = typeof meta?.tax_region === 'string' && meta.tax_region.trim()
+              ? meta.tax_region.trim()
+              : null;
+            const name = typeof meta?.tax_region_name === 'string' && meta.tax_region_name.trim()
+              ? meta.tax_region_name.trim()
+              : null;
+            if (code && !regionsByCode.has(code)) {
+              regionsByCode.set(code, { code, name });
+            }
+          } else if (!errorCode && typeof errRow.code === 'string') {
+            errorCode = errRow.code;
           }
-        } else if (!errorCode && typeof errRow.code === 'string') {
-          errorCode = errRow.code;
         }
       }
 
