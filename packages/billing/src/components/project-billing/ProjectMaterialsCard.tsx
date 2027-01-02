@@ -102,8 +102,8 @@ export default function ProjectMaterialsCard({
             <thead>
               <tr className="bg-[rgb(var(--color-border-100))] text-left text-[11px] font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
                 <th className="px-tile-x py-list-row">{t('billing.materials.product', 'Product')}</th>
-                <th className="px-3 py-list-row text-right">{t('billing.materials.quantityRate', 'Qty × rate')}</th>
-                <th className="px-3 py-list-row text-right">{t('billing.materials.extended', 'Extended')}</th>
+                <th className="px-cell-x py-list-row text-right">{t('billing.materials.quantityRate', 'Qty × rate')}</th>
+                <th className="px-cell-x py-list-row text-right">{t('billing.materials.extended', 'Extended')}</th>
                 <th className="px-tile-x py-list-row text-right">{t('billing.materials.status', 'Status')}</th>
               </tr>
             </thead>
@@ -120,19 +120,19 @@ export default function ProjectMaterialsCard({
                         {material.service_name ?? material.description ?? t('billing.materials.unnamed', 'Product')}
                       </div>
                       {material.sku && (
-                        <div className="mt-0.5 font-identifier text-[11px] text-[rgb(var(--color-text-500))]">
+                        <div className="mt-title font-identifier text-[11px] text-[rgb(var(--color-text-500))]">
                           {material.sku}
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
+                    <td className="px-cell-x py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
                       {material.quantity} × {money(material.rate, material.currency_code)}
                     </td>
-                    <td className="px-3 py-list-row text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+                    <td className="px-cell-x py-list-row text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
                       {money(Math.round(material.quantity * material.rate), material.currency_code)}
                     </td>
                     <td className="px-tile-x py-list-row">
-                      <div className="flex items-center justify-end gap-1.5">
+                      <div className="flex items-center justify-end gap-toolbar">
                         {mismatchedCurrency && (
                           <Badge variant="warning" size="sm">
                             {material.currency_code}

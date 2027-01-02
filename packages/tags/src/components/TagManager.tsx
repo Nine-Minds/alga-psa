@@ -10,6 +10,7 @@ import { useTags } from '../context/TagContext';
 import { handleError } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isProvisionalTagId, useReconciledTags, type PendingTagOp } from './useReconciledTags';
+import { invalidateReferenceList, tagReferenceListKey } from '@alga-psa/ui/lib/referenceData';
 
 export interface SharedTagChoices {
   tags: ITag[] | null;
@@ -51,6 +52,12 @@ interface TagManagerProps {
   emptyChoicesMessage?: string;
   /** Display the entity's tags with no add, remove, or edit affordance. */
   readOnly?: boolean;
+}
+
+/** A tag was added to or removed from an entity of this type: refresh that type's cached tag list. */
+function invalidateTagList(entityType: string): void {
+  const key = tagReferenceListKey(entityType);
+  if (key) invalidateReferenceList(key);
 }
 
 export const TagManager: React.FC<TagManagerProps> = ({
@@ -266,6 +273,7 @@ export const TagManager: React.FC<TagManagerProps> = ({
         return { kind: 'add', tag: newTag };
       });
       if (!updatedTags) return;
+      invalidateTagList(entityType);
 
       onTagsChange?.(updatedTags);
 
@@ -293,6 +301,7 @@ export const TagManager: React.FC<TagManagerProps> = ({
       return op;
     });
     if (updatedTags) {
+      invalidateTagList(entityType);
       onTagsChange?.(updatedTags);
       // A seat that removed a definition's last use must still be offered it.
       if (sharedChoices) {
@@ -434,12 +443,10 @@ export const TagManager: React.FC<TagManagerProps> = ({
     && !showEmptyChoices
     && (!existingOnly || (choicesLoaded && hasUnappliedChoice));
 
-  const gapClass = size === 'sm' ? 'gap-0.5' : size === 'lg' ? 'gap-1.5' : 'gap-1';
-
   return (
     <>
-      <div className={`flex flex-wrap items-center ${gapClass} overflow-visible ${className}`}>
-        <div className={`flex flex-wrap ${gapClass}`}>
+      <div className={`flex flex-wrap items-center gap-fact overflow-visible ${className}`}>
+        <div className="flex flex-wrap gap-fact">
           <TagList
             tags={tags}
             readOnly={readOnly}

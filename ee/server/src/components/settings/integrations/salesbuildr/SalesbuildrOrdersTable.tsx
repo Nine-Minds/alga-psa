@@ -95,8 +95,8 @@ export function SalesbuildrOrdersTable({ summary, refreshKey, describeError, for
       ...(result.warnings ?? []).map((code) => t(`integrations.salesbuildr.orders.codes.${code}`)),
     ];
     return (
-      <div className="space-y-1">
-        <div className="flex flex-wrap gap-x-3 gap-y-1">
+      <div className="space-y-fact">
+        <div className="flex flex-wrap gap-x-toolbar gap-y-fact">
           {links.map(({ key, href, label }) => <Link key={key} href={href} className="text-sm text-primary-500 hover:underline">{label}</Link>)}
         </div>
         {notes.map((note) => <p key={note} className="text-xs text-muted-foreground">{note}</p>)}
@@ -128,7 +128,7 @@ export function SalesbuildrOrdersTable({ summary, refreshKey, describeError, for
     {
       title: t('integrations.salesbuildr.orders.columns.status'), dataIndex: 'status', kind: 'status', keep: 1, sortable: false,
       render: (_value, row) => (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <Badge variant={STATUS_VARIANT[row.status]}>{t(`integrations.salesbuildr.orders.statuses.${row.status}`)}</Badge>
           {row.error && <div id={`salesbuildr-order-problem-${row.externalId}`} className="text-xs text-destructive">{reason(row)}</div>}
           {outcome(row)}
@@ -140,7 +140,7 @@ export function SalesbuildrOrdersTable({ summary, refreshKey, describeError, for
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '230px',
       render: (_value, row) => (
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-toolbar">
           {['attention', 'failed', 'ignored'].includes(row.status) && (
             <Button id={`salesbuildr-order-retry-${row.externalId}`} size="xs" variant="outline" disabled={busy} onClick={() => void decide(row, 'retry')}>
               {t(row.status === 'ignored' ? 'integrations.salesbuildr.orders.importAnyway' : 'integrations.salesbuildr.orders.retry')}
@@ -174,12 +174,12 @@ export function SalesbuildrOrdersTable({ summary, refreshKey, describeError, for
           })}
         </p>
       )}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-toolbar">
         <Switch id="salesbuildr-orders-attention" checked={attentionOnly} onCheckedChange={(checked) => { setAttentionOnly(checked); setPage(1); }} />
         <Label htmlFor="salesbuildr-orders-attention">{t('integrations.salesbuildr.orders.attentionOnly')}</Label>
       </div>
       {data && data.rows.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.orders.empty')}</p>
+        <p className="py-empty text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.orders.empty')}</p>
       ) : data && (
         <DataTable
           id="salesbuildr-orders"

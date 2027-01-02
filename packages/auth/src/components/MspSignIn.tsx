@@ -190,7 +190,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
                   rel="noopener noreferrer"
                   className="flex items-start space-x-toolbar hover:opacity-80 transition-opacity"
                 >
-                  <Icon className="w-5 h-5 text-[rgb(var(--color-primary-500))] mt-1 flex-shrink-0" />
+                  <Icon className="w-5 h-5 text-[rgb(var(--color-primary-500))] mt-title flex-shrink-0" />
                   <div>
                     <h3 className="text-[rgb(var(--color-text-800))] font-semibold text-sm">
                       {t(`signIn.features.${key}`, defaultValue)}
@@ -213,7 +213,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
                 {t('signIn.subtitle', 'Access your managed services platform')}
               </CardDescription>
               {scopedTenant && (
-                <div className="text-center space-y-fact pt-2" id="msp-scoped-tenant-banner">
+                <div className="text-center space-y-fact pt-head" id="msp-scoped-tenant-banner">
                   <p className="text-sm font-medium text-[rgb(var(--color-text-800))]">
                     {scopedTenant.name
                       ? t('signIn.scopedTenant.signingInTo', {

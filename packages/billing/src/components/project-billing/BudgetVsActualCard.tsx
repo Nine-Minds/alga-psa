@@ -47,7 +47,7 @@ export default function BudgetVsActualCard({ config, rollup, capUsage, invoiceCu
     ? invoiceCurrency.toUpperCase()
     : null;
   const currencyNotice = staleCurrency && (
-    <p id="project-billing-currency-mismatch" className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+    <p id="project-billing-currency-mismatch" className="mt-head text-xs text-amber-700 dark:text-amber-300">
       {t(
         'billing.budget.currencyStale',
         'Amounts here are in {{projectCurrency}}, but this project\'s invoices bill in {{invoiceCurrency}}, so a budget cap counted here is not applied.',
@@ -163,7 +163,7 @@ export default function BudgetVsActualCard({ config, rollup, capUsage, invoiceCu
       )}
 
       {writtenDown > 0 && (
-        <p className="mt-2 text-xs text-red-600 dark:text-red-400">
+        <p className="mt-head text-xs text-red-600 dark:text-red-400">
           {t('billing.budget.writtenDown', 'Written down past cap: {{amount}}', { amount: money(writtenDown, currency ?? undefined) })}
         </p>
       )}

@@ -678,7 +678,9 @@
       "protectedEndDate": "Data zakończenia musi przypadać {{boundary}} lub później, aby uwzględnić chronioną historię usług.",
       "protectedCadenceOwner": "Ta linia kontraktowa została już zafakturowana lub zablokowana, więc harmonogram, według którego się rozlicza, nie może się zmienić. Jej częstotliwość rozliczeń można nadal potwierdzić jako cykl rozliczeniowy, według którego się rozlicza.",
       "cannotEditWithInvoices": "Nie można edytować linii kontraktowej: ta umowa ma powiązane faktury. Linii kontraktowych nie można edytować po wygenerowaniu faktur.",
-      "reloadLatest": "Wczytaj najnowszą wersję"
+      "reloadLatest": "Wczytaj najnowszą wersję",
+      "ignoredRatesChanged": "Ignorowane ceny usług zmieniły się od momentu wyświetlenia. Nic nie zostało zmienione. Sprawdź je i spróbuj ponownie.",
+      "failedToClearIgnoredRates": "Nie udało się wyczyścić ignorowanych cen usług"
     },
     "loading": {
       "contractLines": "Ładowanie linii kontraktowych",
@@ -708,6 +710,11 @@
       "rateTaxAllocation": "Stawka (do alokacji podatków)",
       "shareOfLineFee": "Udział w opłacie pozycji",
       "title": "Usługi ({{count}})",
+      "configurationRepairNeedsReview": "Wczytaj ponownie pozycję umowy. Jeśli nadal widnieje nieobsługiwany typ, usuń usługę, zapisz pozycję, a następnie dodaj usługę ponownie z właściwym typem rozliczeń i stawkami. Jeśli pozycji nie można edytować, skontaktuj się z pomocą techniczną.",
+      "configurationRepaired": "Naprawiono konfigurację usługi",
+      "unsupportedConfiguration": "Nieobsługiwana konfiguracja rozliczeń ({{type}})",
+      "missingConfigurationType": "brak typu",
+      "repairConfiguration": "Napraw konfigurację usługi",
       "typeLabel": "Usługa {{type}}",
       "unitOfMeasure": "Jednostka miary",
       "unitPlaceholder": "jednostka",
@@ -805,6 +812,12 @@
     "inactive": "Nieaktywna",
     "marketplaceBinding": {
       "openPanel": "Powiązanie marketplace, reguły cenowe i podgląd wpływu"
+    },
+    "ignoredRates": {
+      "notice": "Rozliczanie ignoruje te niestandardowe ceny usług w pakiecie. Ich wyczyszczenie nie zmienia faktury. Dopóki nie zostaną wyczyszczone, tej pozycji nie można odnowić ani skopiować.",
+      "clear": "Wyczyść ignorowane ceny",
+      "resetIntro": "Po zresetowaniu rozliczanie ignoruje te niestandardowe ceny usług w pakiecie. Ich wyczyszczenie nie zmienia faktury.",
+      "alsoClear": "Wyczyść również te ceny"
     }
   },
   "contractLineEdit": {
@@ -2620,7 +2633,15 @@
       "title": "Zakładana aktywność",
       "useRecent": "Użyj średniej z ostatnich 3 okresów rozliczeniowych",
       "varyByPeriod": "Ustaw aktywność dla każdej faktury",
-      "zeroActivity": "Ta usługa nic nie wnosi, dopóki zakładana aktywność nie będzie większa od zera."
+      "zeroActivity": "Ta usługa nic nie wnosi, dopóki zakładana aktywność nie będzie większa od zera.",
+      "advanceTiming": "Z góry",
+      "arrearsTiming": "Z dołu",
+      "entriesPerPeriod": "Wpisy na okres",
+      "afterHoursPercent": "% poza godzinami pracy",
+      "historyLoaded": "Wczytano historyczną aktywność",
+      "invalidEntries": "Wprowadź dodatnią liczbę całkowitą.",
+      "invalidAfterHours": "Wprowadź wartość procentową od 0 do 100.",
+      "shapeHint": "Rozkład dotyczy każdego okresu. Puste pola oznaczają jeden wpis i standardową stawkę zużycia pakietu."
     },
     "compare": {
       "added": "Dodano",
@@ -2649,6 +2670,7 @@
       "title": "Nie można uruchomić symulacji",
       "baselineTitle": "Obecnej umowy nie można zasymulować, więc nie ma z czym porównywać",
       "unsupportedLineType": "Pozycja umowy „{{lineName}}\" ma typ pozycji „{{lineType}}\", którego symulator nie potrafi wycenić. Zmień pozycję na Ryczałt, Godzinową lub Zużycie i zasymuluj ponownie.",
+      "hourlyPricingBlocked": "{{detail}}",
       "unsupportedServiceConfiguration": "Usługa „{{serviceName}}\" w pozycji umowy „{{lineName}}\" ma typ konfiguracji „{{configurationType}}\", którego symulator nie potrafi wycenić. Ustaw usługę jako Ryczałt, Godzinową, Zużycie lub Pakiet i zasymuluj ponownie.",
       "serviceNotInCatalog": "Pozycja umowy „{{lineName}}\" używa usługi, której nie ma już w katalogu usług ({{serviceId}}). Usuń ją z pozycji lub przywróć usługę i zasymuluj ponownie.",
       "poolMissing": "Usługa „{{serviceName}}\" w pozycji umowy „{{lineName}}\" jest skonfigurowana jako pakiet, ale nie ma puli godzin w cenie. Dodaj godziny w cenie puli w pozycji umowy i zasymuluj ponownie.",
@@ -2657,6 +2679,7 @@
       "clientRequired": "Przed symulacją wybierz klienta.",
       "historyRequiresClient": "Założenia historyczne wymagają scenariusza powiązanego z prawdziwym klientem. Wybierz klienta dla tej symulacji i spróbuj ponownie.",
       "invalidReplayRange": "Zakres odtwarzania jest nieprawidłowy. Wybierz zakres, który kończy się po swoim początku i obejmuje nie więcej niż 120 okresów rozliczeniowych.",
+      "invalidActivityShape": "Wzorzec aktywności jest nieprawidłowy. Użyj dodatniej liczby całkowitej wpisów na okres i wartości procentowej poza godzinami pracy od 0 do 100.",
       "scenarioInvalid": "Tego scenariusza nie można zasymulować, ponieważ jego konfiguracja jest niekompletna. Odśwież stronę i spróbuj ponownie.",
       "scenarioReferenceInvalid": "Ten scenariusz odwołuje się do czegoś, co jest już niedostępne, na przykład pozycji umowy, usługi, stawki podatku lub lokalizacji klienta. Odśwież stronę, aby zacząć od bieżącej umowy.",
       "horizonTooLong": "Symulacja może obejmować najwyżej {{maxPeriods}} pełnych okresów rozliczeniowych. Wybierz krótszy horyzont.",
@@ -2878,7 +2901,22 @@
         "hourly": "Godzinowa",
         "usage": "Zużycie"
       },
-      "usageRate": "Stawka za zużycie"
+      "usageRate": "Stawka za zużycie",
+      "editPool": "Edytuj pakiet",
+      "sharedPoolHint": "Te warunki dotyczą wszystkich usług w tym pakiecie.",
+      "poolOveragePerHour": "Przekroczenie za godzinę ({{currency}})",
+      "poolOveragePerUnit": "Przekroczenie za jednostkę ({{currency}})",
+      "poolRollover": "Przenoś niewykorzystany limit",
+      "applyPoolEdit": "Zastosuj w symulacji",
+      "poolEditChanged": "Pakiet wybranej usługi się zmienił. Otwórz ponownie edytor pakietu.",
+      "poolEditUnavailable": "Pakietu tej usługi nie można tutaj edytować. Sprawdź jego konfigurację.",
+      "saveScenario": "Zapisz scenariusz",
+      "reloadScenario": "Wczytaj zapisany scenariusz",
+      "savedInTab": "Scenariusz zapisano w tej karcie.",
+      "saveFailed": "Ta przeglądarka nie mogła zapisać scenariusza.",
+      "noSavedScenario": "W tej karcie nie ma zapisanego scenariusza dla tego kontraktu.",
+      "reloaded": "Wczytano zapisany scenariusz.",
+      "reloadFailed": "Ta przeglądarka nie mogła wczytać zapisanego scenariusza."
     },
     "timeline": {
       "deltaDown": "−{{amount}} względem bieżącego kontraktu",

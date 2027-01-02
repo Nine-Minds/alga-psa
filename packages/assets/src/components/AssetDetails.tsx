@@ -2,6 +2,8 @@
 
 import { useAssetStatusLabel } from '../lib/assetStatus';
 import React from 'react';
+import { useSearchParams } from 'next/navigation';
+import { assetListHref, withReturnFilters } from '../lib/returnFilters';
 import { Card } from '@alga-psa/ui/components/Card';
 import type { Asset, AssetMaintenanceReport, AssetRelationship, NetworkDeviceAsset } from '@alga-psa/types';
 import { getAssetMaintenanceReport } from '../actions/assetActions';
@@ -56,6 +58,7 @@ interface AssetDetailsProps {
 }
 
 export default function AssetDetails({ asset, maintenanceReport: initialMaintenanceReport }: AssetDetailsProps) {
+  const returnFilters = useSearchParams()?.get('returnFilters') ?? null;
   const { t } = useTranslation('msp/assets');
   const notProvided = t('assetDetailDrawer.typeDetails.notProvided', { defaultValue: 'Not provided' });
   const { renderDocuments } = useDocumentsCrossFeature();
@@ -661,7 +664,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
           {asset.relationships.map((rel: AssetRelationship): React.JSX.Element => (
             <div {...withDataAutomationId({ id: `related-asset-${rel.parent_asset_id}-${rel.child_asset_id}` })}
                  key={`${rel.parent_asset_id}-${rel.child_asset_id}`}
-                 className="flex justify-between items-center p-2 bg-[rgb(var(--color-border-50))] rounded">
+                 className="flex justify-between items-center p-inset bg-[rgb(var(--color-border-50))] rounded">
               <div>
                 <div className="text-sm font-medium">
                   {getRelationshipLabel(rel.relationship_type)}
@@ -721,7 +724,6 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
           {renderDocuments({
             id: 'documents',
             documents: [],
-            gridColumns: 3,
             userId: asset.tenant,
             entityId: asset.asset_id,
             entityType: 'asset',
@@ -743,8 +745,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
         </div>
         <div {...withDataAutomationId({ id: 'asset-actions' })} className="flex gap-toolbar">
           <CreateTicketFromAssetButton asset={asset} />
-          <Link href={`/msp/assets/${asset.asset_id}/edit`}>
-            <Button {...withDataAutomationId({ id: 'edit-asset-button' })} variant="outline" className="flex items-center gap-toolbar">
+          <Link href={withReturnFilters(`/msp/assets/${asset.asset_id}/edit`, returnFilters)}>
+            <Button {...withDataAutomationId({ id: 'edit-asset-button' })} variant="outline" className="flex items-center">
               <Edit className="h-4 w-4" />
               {t('common.actions.edit', { defaultValue: 'Edit' })}
             </Button>
@@ -752,7 +754,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
           <DeleteAssetButton
             assetId={asset.asset_id}
             assetName={asset.name}
-            redirectTo="/msp/assets"
+            redirectTo={assetListHref(returnFilters)}
           />
         </div>
       </div>
@@ -761,7 +763,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
         {isLoading && (
           <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center rounded-lg bg-[rgb(var(--color-card))]/70 backdrop-blur-sm">
             <Spinner size="md" className="text-primary-500" />
-            <p className="text-sm mt-2 text-[rgb(var(--color-text-600))]">
+            <p className="text-sm mt-head text-[rgb(var(--color-text-600))]">
               {t('assetDetails.loading.details', { defaultValue: 'Loading details...' })}
             </p>
           </div>

@@ -678,7 +678,9 @@
       "protectedEndDate": "A data de término deve ser {{boundary}} ou posterior para incluir o histórico protegido.",
       "protectedCadenceOwner": "Esta linha de contrato já foi faturada ou bloqueada, portanto o calendário em que ela fatura não pode mudar. A frequência de faturamento ainda pode ser confirmada como o ciclo de faturamento em que ela fatura.",
       "cannotEditWithInvoices": "Não é possível editar a linha de contrato: este contrato tem faturas associadas. As linhas de contrato não podem ser editadas depois que as faturas forem geradas.",
-      "reloadLatest": "Recarregar a versão mais recente"
+      "reloadLatest": "Recarregar a versão mais recente",
+      "ignoredRatesChanged": "Os preços de serviços ignorados mudaram desde que foram exibidos. Nada foi alterado. Revise-os e tente novamente.",
+      "failedToClearIgnoredRates": "Falha ao limpar os preços de serviços ignorados"
     },
     "loading": {
       "contractLines": "Carregando linhas de contrato",
@@ -708,6 +710,11 @@
       "rateTaxAllocation": "Taxa (para alocação de impostos)",
       "shareOfLineFee": "Parcela da tarifa da linha",
       "title": "Serviços ({{count}})",
+      "configurationRepairNeedsReview": "Recarregue a linha do contrato. Se continuar a apresentar um tipo não suportado, remova o serviço, guarde a linha e depois adicione novamente o serviço com o tipo de faturação e as tarifas corretas. Contacte o suporte se não conseguir editar a linha.",
+      "configurationRepaired": "Configuração do serviço reparada",
+      "unsupportedConfiguration": "Configuração de faturação não suportada ({{type}})",
+      "missingConfigurationType": "tipo em falta",
+      "repairConfiguration": "Reparar configuração do serviço",
       "typeLabel": "Serviço {{type}}",
       "unitOfMeasure": "Unidade de medida",
       "unitPlaceholder": "unidade",
@@ -805,6 +812,12 @@
     "inactive": "Inativa",
     "marketplaceBinding": {
       "openPanel": "Associação de marketplace, regras de preços e pré-visualização de impacto"
+    },
+    "ignoredRates": {
+      "notice": "O faturamento ignora esses preços personalizados em serviços do pacote. Limpá-los não altera a fatura. Enquanto não forem limpos, esta linha não pode ser renovada nem copiada.",
+      "clear": "Limpar preços ignorados",
+      "resetIntro": "Após a redefinição, o faturamento ignora esses preços personalizados em serviços do pacote. Limpá-los não altera a fatura.",
+      "alsoClear": "Limpar também esses preços"
     }
   },
   "contractLineEdit": {
@@ -2610,7 +2623,15 @@
       "title": "Atividade prevista",
       "useRecent": "Usar a média dos últimos 3 períodos de faturamento",
       "varyByPeriod": "Definir a atividade de cada fatura",
-      "zeroActivity": "Este serviço não contribui com nada até que a atividade prevista seja maior que zero."
+      "zeroActivity": "Este serviço não contribui com nada até que a atividade prevista seja maior que zero.",
+      "advanceTiming": "Antecipada",
+      "arrearsTiming": "Postecipada",
+      "entriesPerPeriod": "Lançamentos por período",
+      "afterHoursPercent": "% fora do horário",
+      "historyLoaded": "Atividade histórica carregada",
+      "invalidEntries": "Informe um número inteiro positivo.",
+      "invalidAfterHours": "Informe uma porcentagem de 0 a 100.",
+      "shapeHint": "A distribuição se aplica a todos os períodos. Campos vazios usam um único lançamento e a taxa de consumo normal do pacote."
     },
     "compare": {
       "added": "Adicionado",
@@ -2639,6 +2660,7 @@
       "title": "Não é possível executar a simulação",
       "baselineTitle": "O contrato atual não pode ser simulado, então não há nada para comparar",
       "unsupportedLineType": "A linha de contrato \"{{lineName}}\" tem o tipo de linha \"{{lineType}}\", que o simulador não consegue calcular. Altere a linha para Fixa, Por hora ou Uso e simule novamente.",
+      "hourlyPricingBlocked": "{{detail}}",
       "unsupportedServiceConfiguration": "\"{{serviceName}}\" na linha de contrato \"{{lineName}}\" tem o tipo de configuração \"{{configurationType}}\", que o simulador não consegue calcular. Defina o serviço como Fixo, Por hora, Uso ou Pacote e simule novamente.",
       "serviceNotInCatalog": "A linha de contrato \"{{lineName}}\" usa um serviço que não está mais no catálogo de serviços ({{serviceId}}). Remova-o da linha ou restaure o serviço e simule novamente.",
       "poolMissing": "\"{{serviceName}}\" na linha de contrato \"{{lineName}}\" está configurado como pacote, mas não tem um pool de horas incluídas. Adicione as horas incluídas do pool na linha de contrato e simule novamente.",
@@ -2647,6 +2669,7 @@
       "clientRequired": "Selecione um cliente antes de simular.",
       "historyRequiresClient": "As premissas históricas exigem um cenário vinculado a um cliente real. Escolha um cliente para esta simulação e tente novamente.",
       "invalidReplayRange": "O intervalo de reprodução não é válido. Escolha um intervalo que termine depois de começar e abranja no máximo 120 períodos de faturamento.",
+      "invalidActivityShape": "O padrão de atividade não é válido. Use um número inteiro positivo de lançamentos por período e uma porcentagem fora do horário de 0 a 100.",
       "scenarioInvalid": "Este cenário não pode ser simulado porque sua configuração está incompleta. Recarregue a página e tente novamente.",
       "scenarioReferenceInvalid": "Este cenário se refere a algo que não está mais disponível, como uma linha de contrato, um serviço, uma alíquota de imposto ou um local do cliente. Recarregue a página para começar do contrato atual.",
       "horizonTooLong": "Uma simulação pode abranger no máximo {{maxPeriods}} períodos de faturamento completos. Escolha um horizonte mais curto.",
@@ -2864,7 +2887,22 @@
         "timing": "Momento",
         "minimum": "Mínimo",
         "maximum": "Máximo"
-      }
+      },
+      "editPool": "Editar pacote incluído",
+      "sharedPoolHint": "Estas condições se aplicam a todos os serviços deste pacote.",
+      "poolOveragePerHour": "Excedente por hora ({{currency}})",
+      "poolOveragePerUnit": "Excedente por unidade ({{currency}})",
+      "poolRollover": "Transferir o saldo não utilizado",
+      "applyPoolEdit": "Aplicar à simulação",
+      "poolEditChanged": "O pacote do serviço selecionado mudou. Abra o editor do pacote novamente.",
+      "poolEditUnavailable": "O pacote deste serviço não pode ser editado aqui. Verifique a configuração do pacote.",
+      "saveScenario": "Salvar cenário",
+      "reloadScenario": "Carregar cenário salvo",
+      "savedInTab": "Cenário salvo nesta guia.",
+      "saveFailed": "Este navegador não conseguiu salvar o cenário.",
+      "noSavedScenario": "Não há cenário salvo para este contrato nesta guia.",
+      "reloaded": "Cenário salvo carregado.",
+      "reloadFailed": "Este navegador não conseguiu carregar o cenário salvo."
     },
     "timeline": {
       "deltaDown": "−{{amount}} em relação ao contrato atual",

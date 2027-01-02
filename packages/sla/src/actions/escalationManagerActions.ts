@@ -11,7 +11,7 @@
  */
 
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
-import { withAuth } from '@alga-psa/auth';
+import { withAuth, hasPermission } from '@alga-psa/auth';
 import { Knex } from 'knex';
 import {
   IEscalationManager,
@@ -20,6 +20,7 @@ import {
   IBoardEscalationConfig,
   SlaNotificationChannel
 } from '../types';
+import type { IUserWithRoles } from '@alga-psa/types';
 import {
   actionError,
   isAuthorizationThrow,
@@ -27,6 +28,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { slaPermissionError } from './slaActionErrors';
 
 type EscalationManagerActionError = ActionMessageError | ActionPermissionError;
 
@@ -83,6 +85,35 @@ function escalationManagerActionErrorFrom(error: unknown): EscalationManagerActi
   return null;
 }
 
+/**
+ * Every action runs this before any other query. The internal-user check holds
+ * even if a client role or permission row is misconfigured.
+ */
+async function escalationPermissionDenied(
+  user: IUserWithRoles,
+  action: 'read' | 'update',
+  trx: Knex.Transaction
+): Promise<ActionPermissionError | null> {
+  if (user.user_type === 'internal' && await hasPermission(user, 'sla_policy', action, trx)) {
+    return null;
+  }
+  return slaPermissionError(action === 'read' ? 'view' : 'update');
+}
+
+/**
+ * Only an active internal user of the tenant can be an escalation manager. Any
+ * other ID gets the same "not found" error, so the response does not reveal why.
+ */
+async function assertEligibleManager(scopedDb: ReturnType<typeof tenantDb>, userId: string): Promise<void> {
+  const manager = await scopedDb.table('users')
+    .where({ user_id: userId, user_type: 'internal', is_inactive: false })
+    .first();
+
+  if (!manager) {
+    throw new Error(`User ${userId} not found`);
+  }
+}
+
 // ============================================================================
 // Escalation Manager CRUD Operations
 // ============================================================================
@@ -90,11 +121,14 @@ function escalationManagerActionErrorFrom(error: unknown): EscalationManagerActi
 /**
  * Get all escalation manager configurations for the current tenant.
  */
-export const getEscalationManagers = withAuth(async (_user, { tenant }): Promise<IEscalationManagerWithUser[] | EscalationManagerActionError> => {
+export const getEscalationManagers = withAuth(async (user, { tenant }): Promise<IEscalationManagerWithUser[] | EscalationManagerActionError> => {
   const { knex: db } = await createTenantKnex();
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     try {
+      const denied = await escalationPermissionDenied(user, 'read', trx);
+      if (denied) return denied;
+
       const scopedDb = tenantDb(trx, tenant);
       const configsQuery = scopedDb.table<any>('escalation_managers as em');
       scopedDb.tenantJoin(configsQuery, 'users as u', 'em.manager_user_id', 'u.user_id', { type: 'left' });
@@ -122,7 +156,7 @@ export const getEscalationManagers = withAuth(async (_user, { tenant }): Promise
  * Get escalation manager configurations for a specific board.
  */
 export const getEscalationManagersForBoard = withAuth(async (
-  _user,
+  user,
   { tenant },
   boardId: string
 ): Promise<IEscalationManagerWithUser[] | EscalationManagerActionError> => {
@@ -130,6 +164,9 @@ export const getEscalationManagersForBoard = withAuth(async (
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     try {
+      const denied = await escalationPermissionDenied(user, 'read', trx);
+      if (denied) return denied;
+
       const scopedDb = tenantDb(trx, tenant);
       const configsQuery = scopedDb.table<any>('escalation_managers as em');
       scopedDb.tenantJoin(configsQuery, 'users as u', 'em.manager_user_id', 'u.user_id', { type: 'left' });
@@ -158,7 +195,7 @@ export const getEscalationManagersForBoard = withAuth(async (
  * Get the escalation manager for a specific board and level.
  */
 export const getEscalationManagerForLevel = withAuth(async (
-  _user,
+  user,
   { tenant },
   boardId: string,
   level: 1 | 2 | 3
@@ -167,6 +204,9 @@ export const getEscalationManagerForLevel = withAuth(async (
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     try {
+      const denied = await escalationPermissionDenied(user, 'read', trx);
+      if (denied) return denied;
+
       const scopedDb = tenantDb(trx, tenant);
       const configQuery = scopedDb.table<any>('escalation_managers as em');
       scopedDb.tenantJoin(configQuery, 'users as u', 'em.manager_user_id', 'u.user_id', { type: 'left' });
@@ -197,7 +237,7 @@ export const getEscalationManagerForLevel = withAuth(async (
  * If manager_user_id is null, removes the configuration.
  */
 export const setEscalationManager = withAuth(async (
-  _user,
+  user,
   { tenant },
   input: IEscalationManagerInput
 ): Promise<IEscalationManager | null | EscalationManagerActionError> => {
@@ -205,6 +245,9 @@ export const setEscalationManager = withAuth(async (
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     try {
+      const denied = await escalationPermissionDenied(user, 'update', trx);
+      if (denied) return denied;
+
       const scopedDb = tenantDb(trx, tenant);
 
       // Verify board exists
@@ -216,15 +259,8 @@ export const setEscalationManager = withAuth(async (
         throw new Error(`Board ${input.board_id} not found`);
       }
 
-      // Verify user exists if provided
       if (input.manager_user_id) {
-        const user = await scopedDb.table('users')
-          .where({ user_id: input.manager_user_id })
-          .first();
-
-        if (!user) {
-          throw new Error(`User ${input.manager_user_id} not found`);
-        }
+        await assertEligibleManager(scopedDb, input.manager_user_id);
       }
 
       // Check if config exists
@@ -293,7 +329,7 @@ export const setEscalationManager = withAuth(async (
  * Delete an escalation manager configuration by ID.
  */
 export const deleteEscalationManager = withAuth(async (
-  _user,
+  user,
   { tenant },
   configId: string
 ): Promise<void | EscalationManagerActionError> => {
@@ -301,6 +337,9 @@ export const deleteEscalationManager = withAuth(async (
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     try {
+      const denied = await escalationPermissionDenied(user, 'update', trx);
+      if (denied) return denied;
+
       const deleted = await tenantDb(trx, tenant).table('escalation_managers')
         .where({ config_id: configId })
         .delete();
@@ -321,11 +360,14 @@ export const deleteEscalationManager = withAuth(async (
  * Get escalation configurations for all boards (for admin UI).
  * Returns a list of boards with their escalation manager configurations.
  */
-export const getBoardEscalationConfigs = withAuth(async (_user, { tenant }): Promise<IBoardEscalationConfig[] | EscalationManagerActionError> => {
+export const getBoardEscalationConfigs = withAuth(async (user, { tenant }): Promise<IBoardEscalationConfig[] | EscalationManagerActionError> => {
   const { knex: db } = await createTenantKnex();
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     try {
+      const denied = await escalationPermissionDenied(user, 'read', trx);
+      if (denied) return denied;
+
       const scopedDb = tenantDb(trx, tenant);
 
       // Get all active boards
@@ -379,7 +421,7 @@ export const getBoardEscalationConfigs = withAuth(async (_user, { tenant }): Pro
  * Sets all three levels at once.
  */
 export const setBoardEscalationManagers = withAuth(async (
-  _user,
+  user,
   { tenant },
   boardId: string,
   managers: {
@@ -392,6 +434,9 @@ export const setBoardEscalationManagers = withAuth(async (
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     try {
+      const denied = await escalationPermissionDenied(user, 'update', trx);
+      if (denied) return denied;
+
       const scopedDb = tenantDb(trx, tenant);
 
       // Verify board exists
@@ -403,22 +448,19 @@ export const setBoardEscalationManagers = withAuth(async (
         throw new Error(`Board ${boardId} not found`);
       }
 
+      // Validate every supplied manager before the first write: the catch below
+      // returns its error, which commits the transaction.
+      for (const config of Object.values(managers)) {
+        if (config?.user_id) {
+          await assertEligibleManager(scopedDb, config.user_id);
+        }
+      }
+
       // Process each level
       for (const [levelKey, config] of Object.entries(managers)) {
         if (!config) continue;
 
         const level = parseInt(levelKey.replace('level_', '')) as 1 | 2 | 3;
-
-        // Verify user exists if provided
-        if (config.user_id) {
-          const user = await scopedDb.table('users')
-            .where({ user_id: config.user_id })
-            .first();
-
-          if (!user) {
-            throw new Error(`User ${config.user_id} not found`);
-          }
-        }
 
         // Check if config exists
         const existing = await scopedDb.table('escalation_managers')

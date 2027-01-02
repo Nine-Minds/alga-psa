@@ -28,7 +28,7 @@ function WorkCallout() {
       id="co-managed-callout"
       role="status"
       data-testid="co-managed-callout"
-      className="mb-block flex items-center gap-block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-primary-50))] px-3 py-2 text-sm"
+      className="mb-block flex items-center gap-block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-primary-50))] p-inset text-sm"
     >
       <span className="font-medium">{t('coManaged.callout.title', { defaultValue: 'Customer tickets need you' })}</span>
       <div className="flex flex-1 flex-wrap items-center gap-block">

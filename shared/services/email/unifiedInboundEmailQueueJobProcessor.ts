@@ -5,6 +5,7 @@ import type { DKIMVerifyOptions } from 'mailauth';
 import { normalizeTrustedAuthservIds } from '../../lib/email/trustedAuthservIds';
 import { isInboundRetryLaterError } from './inboundRetryLaterError';
 import { nextTicketWaitMs } from './ownerReplyTicketWait';
+import { nextConversationFileWaitMs } from './conversationFileWait';
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import { INBOUND_MIME_PARSE_OPTIONS } from './inboundMimeParseOptions';
@@ -60,6 +61,13 @@ export interface UnifiedInboundEmailQueueProcessResult {
   skippedCount: number;
   reason?: string;
   retryAfterMs?: number;
+  /** What a `deferred` job waits for. Absent means a ticket. */
+  waits?: Array<'ticketWaits' | 'fileWaits'>;
+  /**
+   * Gmail only, when files are waiting: every message of this job still waiting for anything. The
+   * history cursor has passed them, so the deferred job must name them to fetch them again.
+   */
+  retryMessageIds?: string[];
 }
 
 const DEFAULT_IMAP_CONNECTION_TIMEOUT_MS = 10_000;
@@ -824,7 +832,7 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
 
 export async function fetchEmailPayloadsForJob(
   job: UnifiedInboundEmailQueueJob,
-  sourceReaders?: Map<EmailMessageDetails, () => Promise<string>>,
+  sourceReaders?: Map<EmailMessageDetails, () => Promise<Buffer>>,
 ): Promise<EmailMessageDetails[]> {
   if (job.provider === 'microsoft') {
     return [await fetchMicrosoftMessageForPointer(job)];
@@ -850,8 +858,8 @@ export async function fetchEmailPayloadsForJob(
     for (const messageId of messageIds) {
       const details = await adapter.getMessageDetails(messageId);
       detailsList.push(details);
-      sourceReaders?.set(details, async () => createHash('sha256')
-        .update(await adapter.downloadMessageSource(messageId)).digest('hex'));
+      let source: Promise<Buffer> | undefined;
+      sourceReaders?.set(details, () => source ??= adapter.downloadMessageSource(messageId));
     }
     return detailsList;
   }
@@ -931,23 +939,29 @@ async function insertProcessingRecord(params: {
   }
 }
 
+/** The record of an accepted reply that this job will look at again for its files. */
+const WAITING_FOR_FILES = 'waiting:conversation_files';
+
 /**
  * A message put aside for its ticket keeps its record as the skip it ends as if no ticket comes, so
  * losing the job loses nothing. True when that record is this job's own: look at the message again.
  */
 async function hasOwnWaitingRecord(params: { job: UnifiedInboundEmailQueueJob; externalIdentity: string }): Promise<boolean> {
-  if (!params.job.ticketWaits) return false;
+  const waitingAs = [
+    ...(params.job.ticketWaits ? ['skipped:self_notification'] : []),
+    ...(params.job.fileWaits ? [WAITING_FOR_FILES] : []),
+  ];
+  if (!waitingAs.length) return false;
   const db = await getAdminConnection();
   const row = await tenantDb(db, params.job.tenantId).table('email_processed_messages')
     .where({
       message_id: params.externalIdentity,
       provider_id: params.job.providerId,
       processing_status: 'partial',
-      error_message: 'skipped:self_notification',
     })
     .whereRaw("metadata->>'queueJobId' = ?", [params.job.jobId])
-    .first('message_id');
-  return Boolean(row);
+    .first('message_id', 'error_message');
+  return Boolean(row) && waitingAs.includes(row!.error_message);
 }
 
 async function releaseProcessingRecord(params: { job: UnifiedInboundEmailQueueJob; externalIdentity: string }): Promise<void> {
@@ -1060,7 +1074,7 @@ export async function processUnifiedInboundEmailQueueJob(
   }
 
   let payloads: EmailMessageDetails[];
-  const sourceReaders = new Map<EmailMessageDetails, () => Promise<string>>();
+  const sourceReaders = new Map<EmailMessageDetails, () => Promise<Buffer>>();
   try {
     payloads = await fetchEmailPayloadsForJob(job, sourceReaders);
   } catch (error) {
@@ -1191,6 +1205,8 @@ export async function processUnifiedInboundEmailQueueJob(
   let processedCount = 0;
   let dedupedCount = 0;
   let retryAfterMs: number | null = null;
+  const waits = new Set<'ticketWaits' | 'fileWaits'>();
+  const waitingMessageIds: string[] = [];
   for (const emailData of payloads) {
     // The provider identity + MIME digest are the database idempotency key.
     // RFC Message-ID is retained solely as a legacy fallback when a provider
@@ -1222,6 +1238,7 @@ export async function processUnifiedInboundEmailQueueJob(
         providerId: job.providerId,
         rawMimeBase64: emailData.rawMimeBase64,
       });
+      const fileWaitMs = nextConversationFileWaitMs(job.fileWaits ?? 0);
       const result = await processInboundEmailInApp({
         tenantId: job.tenantId,
         providerId: job.providerId,
@@ -1229,10 +1246,12 @@ export async function processUnifiedInboundEmailQueueJob(
         inboundAuthTrust,
       }, {
         collectDiagnostics: true,
-        loadSourceSha256: sourceReaders.get(emailData),
+        loadSourceMime: sourceReaders.get(emailData),
+        mayRetryConversationFiles: fileWaitMs !== null,
       });
+      const filesPending = result.outcome === 'conversation_accepted' && result.filesPending === true;
       // Rule-driven skips are intentional outcomes, not partial failures.
-      const status =
+      const status = filesPending ? 'partial' :
         result.outcome === 'skipped'
           ? result.reason === 'rule_skip'
             ? 'skipped'
@@ -1246,7 +1265,8 @@ export async function processUnifiedInboundEmailQueueJob(
         status,
         emailData: conversationOutcome ? undefined : emailData,
         ticketId: result.outcome === 'created' || result.outcome === 'replied' ? result.ticketId : null,
-        errorMessage: result.outcome === 'skipped' ? `skipped:${result.reason}` : null,
+        errorMessage: filesPending ? WAITING_FOR_FILES
+          : result.outcome === 'skipped' ? `skipped:${result.reason}` : null,
         metadata: conversationOutcome
           ? { ...buildProcessingMetadata({ job }), outcome: {
             kind: result.outcome, ...('reason' in result ? { reason: result.reason } : {}),
@@ -1257,8 +1277,11 @@ export async function processUnifiedInboundEmailQueueJob(
       const ticketWaitMs = result.outcome === 'skipped' && result.ticketMayFollow
         ? nextTicketWaitMs(job.ticketWaits ?? 0)
         : null;
-      if (ticketWaitMs !== null) {
-        retryAfterMs = ticketWaitMs;
+      if (ticketWaitMs !== null || filesPending) {
+        // The longer wait serves both, so neither is looked at early.
+        retryAfterMs = Math.max(retryAfterMs ?? 0, ticketWaitMs ?? fileWaitMs!);
+        waits.add(ticketWaitMs !== null ? 'ticketWaits' : 'fileWaits');
+        waitingMessageIds.push(emailData.id);
         continue; // counted once, when the outcome is final
       }
       // LEVERAGE: pattern inbound-message-outcome-metric — same shape in inboundEmailCoreProcessor.ts
@@ -1302,7 +1325,11 @@ export async function processUnifiedInboundEmailQueueJob(
   }
 
   if (retryAfterMs !== null) {
-    return { outcome: 'deferred', retryAfterMs, processedCount, dedupedCount, skippedCount: 0, reason: 'waiting_for_ticket' };
+    return {
+      outcome: 'deferred', retryAfterMs, waits: [...waits], processedCount, dedupedCount, skippedCount: 0,
+      ...(job.provider === 'google' && waits.has('fileWaits') ? { retryMessageIds: waitingMessageIds } : {}),
+      reason: waits.has('ticketWaits') ? 'waiting_for_ticket' : 'waiting_for_conversation_files',
+    };
   }
 
   return {

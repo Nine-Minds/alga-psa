@@ -19,6 +19,7 @@ import { getErrorMessage, handleError, isActionMessageError, isActionPermissionE
 import { isStockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
 import type { InstallLineResult } from '@alga-psa/inventory/lib/staging';
 import type { IProject } from '@alga-psa/types';
+import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-hot-toast';
 import { FileText, Loader2, Lock, LockOpen, Pencil, Plus, Printer, Trash2, Undo2 } from 'lucide-react';
@@ -140,6 +141,8 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
   const lineById = useMemo(() => new Map(lines.map((l) => [l.staging_line_id, l])), [lines]);
   const selectedLines = [...selected].map((id) => lineById.get(id)).filter(Boolean) as StagingLineView[];
   const canUpdate = Boolean(state?.canUpdate);
+  // Without asset:read, or for an asset the reader may not read, the custody fields are redacted (custody_visible is false): a null state means "unknown", not "not in custody".
+  const canReadAssets = Boolean(state?.canReadAssets);
 
   const counts = useMemo(() => {
     const c = { reserved: 0, staged: 0, installed: 0, client: 0 };
@@ -164,6 +167,18 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
     line.kind === 'stock'
       ? (line.track_stock ? st('kind.stock', 'Stock') : st('kind.untracked', 'Not stock-tracked'))
       : st('kind.client', 'Client-provided');
+
+  /** Where a client asset is now, from its open custody episode: "In custody at Office / PRJ-0042-B03". */
+  const custodyLabel = (line: StagingLineView) => {
+    if (line.custody_state === 'with_vendor') return st('custody.withVendor', 'In custody: with the vendor');
+    if (line.custody_state === 'in_office') {
+      const place = [line.custody_location_name, line.custody_bin].filter(Boolean).join(' / ');
+      return place
+        ? st('custody.inCustody', 'In custody at {{place}}', { place })
+        : st('custody.inOffice', 'In custody in the office');
+    }
+    return st('custody.notInCustody', 'Not in custody');
+  };
 
   const run = async (key: string, work: () => Promise<unknown>, success?: string) => {
     setBusy(key);
@@ -272,12 +287,12 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                 onClick={() => setPrintOpen({ open: true, boxIds: null })}
                 disabled={boxes.length === 0 && !lines.some((l) => l.status === 'staged')}
               >
-                <Printer className="w-4 h-4 mr-1" />
+                <Printer className="w-4 h-4" />
                 {st('printLabels', 'Print labels')}
               </Button>
               {canUpdate && (
                 <Button id="staging-reserve-btn" onClick={() => setReserveOpen(true)}>
-                  <Plus className="w-4 h-4 mr-1" />
+                  <Plus className="w-4 h-4" />
                   {st('reserveStock', 'Reserve stock')}
                 </Button>
               )}
@@ -315,8 +330,14 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                   />
                 </div>
 
+                {state.lines.some((line) => line.kind === 'client_item') && (
+                  <p className="text-xs text-muted-foreground" id="staging-client-item-note">
+                    {st('clientItemNote', 'Items described in free text are tracked on this project only. They are not assets, so they do not enter equipment custody and will not appear in the custody queue. Pick a client asset instead to track it.')}
+                  </p>
+                )}
+
                 {canUpdate && selected.size > 0 && (
-                  <div className="flex flex-wrap items-center gap-toolbar rounded border bg-muted/40 p-2" id="staging-selection-bar">
+                  <div className="flex flex-wrap items-center gap-toolbar rounded border bg-muted/40 p-inset" id="staging-selection-bar">
                     <span className="text-sm">{st('selected', '{{count}} selected', { count: selected.size })}</span>
                     <Button
                       id="staging-stage-selected"
@@ -333,7 +354,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                       disabled={installable.length === 0 || busy !== null}
                       onClick={() => install(installable.map((l) => l.staging_line_id))}
                     >
-                      {busy === 'install' && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+                      {busy === 'install' && <Loader2 className="w-4 h-4 animate-spin" />}
                       {st('install', 'Install')}
                     </Button>
                     <Button
@@ -368,13 +389,13 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                     <table className="w-full text-sm" id="staging-lines-table">
                       <thead>
                         <tr className="border-b text-left bg-muted/40">
-                          <th className="p-2 w-8" />
-                          <th className="p-2 font-medium">{st('col.item', 'Item')}</th>
-                          <th className="p-2 font-medium text-right">{st('col.qty', 'Qty')}</th>
-                          <th className="p-2 font-medium text-right">{st('col.packed', 'Packed')}</th>
-                          <th className="p-2 font-medium">{st('col.where', 'From / task')}</th>
-                          <th className="p-2 font-medium">{st('col.status', 'Status')}</th>
-                          <th className="p-2 w-24" />
+                          <th className="px-cell-x py-list-row w-8" />
+                          <th className="px-cell-x py-list-row font-medium">{st('col.item', 'Item')}</th>
+                          <th className="px-cell-x py-list-row font-medium text-right">{st('col.qty', 'Qty')}</th>
+                          <th className="px-cell-x py-list-row font-medium text-right">{st('col.packed', 'Packed')}</th>
+                          <th className="px-cell-x py-list-row font-medium">{st('col.where', 'From / task')}</th>
+                          <th className="px-cell-x py-list-row font-medium">{st('col.status', 'Status')}</th>
+                          <th className="px-cell-x py-list-row w-24" />
                         </tr>
                       </thead>
                       <tbody>
@@ -382,7 +403,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                           const selectable = canUpdate && isActiveLine(line);
                           return (
                             <tr key={line.staging_line_id} className="border-b last:border-0 align-top" id={`staging-line-${line.staging_line_id}`}>
-                              <td className="p-2">
+                              <td className="px-cell-x py-list-row">
                                 {selectable && (
                                   <Checkbox
                                     id={`staging-select-${line.staging_line_id}`}
@@ -392,7 +413,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                                   />
                                 )}
                               </td>
-                              <td className="p-2">
+                              <td className="px-cell-x py-list-row">
                                 <div className="font-medium">{stagingLineTitle(line)}</div>
                                 <div className="text-xs text-muted-foreground space-x-toolbar">
                                   <span>{kindLabel(line)}</span>
@@ -400,48 +421,59 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                                   {line.serial_number && <span>S/N <span className="font-identifier">{line.serial_number}</span></span>}
                                   {line.asset_tag && <span className="font-identifier">{line.asset_tag}</span>}
                                 </div>
+                                {canReadAssets && line.custody_visible && line.kind === 'client_asset' && line.asset_id && (line.custody_state || isActiveLine(line)) && (
+                                  <div className="text-xs mt-fact" id={`staging-custody-${line.staging_line_id}`}>
+                                    <Link
+                                      href={`/msp/assets/${line.asset_id}`}
+                                      className="text-primary-600 hover:underline"
+                                      title={st('custody.viewAsset', 'Open the asset to see its custody history')}
+                                    >
+                                      {custodyLabel(line)}
+                                    </Link>
+                                  </div>
+                                )}
                                 {line.stock_shortfall > 0 && (
                                   <div className="text-xs text-red-600 mt-fact" id={`staging-shortfall-${line.staging_line_id}`}>
                                     {st('shortfall', '{{count}} short: claims at this location exceed what is on hand (stock was taken by an override).', { count: line.stock_shortfall })}
                                   </div>
                                 )}
                               </td>
-                              <td className="p-2 text-right">{line.quantity}</td>
-                              <td className="p-2 text-right">{line.packed_quantity}</td>
-                              <td className="p-2 text-xs">
+                              <td className="px-cell-x py-list-row text-right">{line.quantity}</td>
+                              <td className="px-cell-x py-list-row text-right">{line.packed_quantity}</td>
+                              <td className="px-cell-x py-list-row text-xs">
                                 {line.location_name && <div>{line.location_name}</div>}
                                 {line.task_name && <div className="text-muted-foreground">{line.task_name}</div>}
                               </td>
-                              <td className="p-2">
+                              <td className="px-cell-x py-list-row">
                                 <Badge variant={STATUS_VARIANT[line.status]}>{statusLabel(line.status)}</Badge>
                               </td>
-                              <td className="p-2 text-right whitespace-nowrap">
-                                {canUpdate && isActiveLine(line) && !isSingletonLine(line) && (
-                                  <Button
-                                    id={`staging-edit-qty-${line.staging_line_id}`}
-                                    variant="ghost"
-                                    size="sm"
-                                    className="p-1 h-auto"
-                                    onClick={() => setEditLine({ line, quantity: line.quantity })}
-                                    aria-label={st('changeQuantity', 'Change quantity')}
-                                  >
-                                    <Pencil className="w-4 h-4" />
-                                  </Button>
-                                )}
-                                {canUpdate && line.status === 'installed' && (
-                                  <Button
-                                    id={`staging-undo-${line.staging_line_id}`}
-                                    variant="ghost"
-                                    size="sm"
-                                    className="p-1 h-auto"
-                                    disabled={busy !== null}
-                                    onClick={() => run('undo', () => undoProjectStagingInstall(projectId, line.staging_line_id), st('undoneToast', 'Install undone. The item is staged again.'))}
-                                    aria-label={st('undoInstall', 'Undo install')}
-                                    title={st('undoInstall', 'Undo install')}
-                                  >
-                                    <Undo2 className="w-4 h-4" />
-                                  </Button>
-                                )}
+                              <td className="px-cell-x py-list-row text-right whitespace-nowrap">
+                                <div className="flex flex-wrap items-center justify-end gap-toolbar">
+                                  {canUpdate && isActiveLine(line) && !isSingletonLine(line) && (
+                                    <Button
+                                      id={`staging-edit-qty-${line.staging_line_id}`}
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      onClick={() => setEditLine({ line, quantity: line.quantity })}
+                                      aria-label={st('changeQuantity', 'Change quantity')}
+                                    >
+                                      <Pencil className="w-4 h-4" />
+                                    </Button>
+                                  )}
+                                  {canUpdate && line.status === 'installed' && (
+                                    <Button
+                                      id={`staging-undo-${line.staging_line_id}`}
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      disabled={busy !== null}
+                                      onClick={() => run('undo', () => undoProjectStagingInstall(projectId, line.staging_line_id), st('undoneToast', 'Install undone. The item is staged again.'))}
+                                      aria-label={st('undoInstall', 'Undo install')}
+                                      title={st('undoInstall', 'Undo install')}
+                                    >
+                                      <Undo2 className="w-4 h-4" />
+                                    </Button>
+                                  )}
+                                </div>
                               </td>
                             </tr>
                           );
@@ -470,7 +502,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                         if (el) boxRefs.current.set(box.container_id, el);
                         else boxRefs.current.delete(box.container_id);
                       }}
-                      className={`rounded border p-tile space-y-2 ${highlighted ? 'ring-2 ring-primary' : ''}`}
+                      className={`rounded border p-tile space-y-head ${highlighted ? 'ring-2 ring-primary' : ''}`}
                     >
                       <div className="flex items-start justify-between gap-toolbar">
                         <div>
@@ -496,7 +528,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                       ) : (
                         <ul className="text-sm divide-y">
                           {box.members.map((member) => (
-                            <li key={member.member_id} className="flex items-center justify-between gap-toolbar py-1">
+                            <li key={member.member_id} className="flex items-center justify-between gap-toolbar py-fact">
                               <span className="min-w-0 truncate">
                                 <span className="font-medium">{member.quantity} ×</span>{' '}
                                 {member.service_name ?? member.asset_name ?? member.description}
@@ -507,8 +539,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                                 <Button
                                   id={`staging-unpack-${member.member_id}`}
                                   variant="ghost"
-                                  size="sm"
-                                  className="p-1 h-auto text-xs"
+                                  size="xs"
                                   disabled={busy !== null}
                                   onClick={() => run('unpack', () => unpackProjectStagingBox(projectId, box.container_id, member.staging_line_id))}
                                 >
@@ -520,15 +551,15 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                         </ul>
                       )}
 
-                      <div className="flex flex-wrap gap-1 pt-1">
+                      <div className="flex flex-wrap gap-toolbar pt-fact">
                         {canUpdate && !sealed && (
                           <Button id={`staging-pack-${box.container_id}`} size="sm" variant="outline" onClick={() => setPackBox(box)}>
-                            <Plus className="w-3 h-3 mr-1" />
+                            <Plus className="w-3 h-3" />
                             {st('packAction', 'Pack')}
                           </Button>
                         )}
                         <Button id={`staging-label-${box.container_id}`} size="sm" variant="outline" onClick={() => setLabelBox(box.container_id)}>
-                          <Printer className="w-3 h-3 mr-1" />
+                          <Printer className="w-3 h-3" />
                           {st('boxLabel', 'Label')}
                         </Button>
                         <Button
@@ -537,7 +568,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                           variant="outline"
                           onClick={() => setPrintOpen({ open: true, boxIds: [box.container_id] })}
                         >
-                          <Printer className="w-3 h-3 mr-1" />
+                          <Printer className="w-3 h-3" />
                           {st('boxAllLabels', 'All labels')}
                         </Button>
                         <Button
@@ -546,7 +577,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                           variant="outline"
                           onClick={() => window.open(`/api/projects/staging/containers/${box.container_id}/manifest`, '_blank', 'noopener')}
                         >
-                          <FileText className="w-3 h-3 mr-1" />
+                          <FileText className="w-3 h-3" />
                           {st('manifest', 'Manifest')}
                         </Button>
                         {canUpdate && (
@@ -558,14 +589,13 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                               disabled={busy !== null}
                               onClick={() => run('seal', () => setProjectStagingBoxSealed(projectId, box.container_id, !sealed))}
                             >
-                              {sealed ? <LockOpen className="w-3 h-3 mr-1" /> : <Lock className="w-3 h-3 mr-1" />}
+                              {sealed ? <LockOpen className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
                               {sealed ? st('reopen', 'Reopen') : st('seal', 'Seal')}
                             </Button>
                             <Button
                               id={`staging-edit-box-${box.container_id}`}
-                              size="sm"
+                              size="icon-xs"
                               variant="ghost"
-                              className="p-1 h-auto"
                               onClick={() => setBoxForm({ open: true, box })}
                               aria-label={st('editBox', 'Edit box')}
                             >
@@ -574,9 +604,8 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                             {box.members.length === 0 && (
                               <Button
                                 id={`staging-delete-box-${box.container_id}`}
-                                size="sm"
+                                size="icon-xs"
                                 variant="ghost"
-                                className="p-1 h-auto"
                                 disabled={busy !== null}
                                 onClick={() => run('delete', () => deleteProjectStagingBox(projectId, box.container_id), st('boxDeleted', 'Box deleted.'))}
                                 aria-label={st('deleteBox', 'Delete box')}

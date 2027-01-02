@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
-import { configureGmailProvider } from '@alga-psa/integrations/actions/email-actions/configureGmailProvider';
+import { configureGmailProvider } from '@alga-psa/integrations/services/email/gmailProviderConfiguration';
 import { requireOutboundEmailAdmin } from '@alga-psa/integrations/actions/email-actions/mspOutboundEmailAccess';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
 

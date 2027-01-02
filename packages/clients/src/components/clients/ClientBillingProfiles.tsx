@@ -6,6 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -48,12 +49,14 @@ interface ClientBillingProfilesProps {
   initialAutopayByProfileId?: Partial<Record<string, AutopayOverviewResult>>;
   /** A profile, its settings or the choice of default was saved. */
   onChanged?: () => void;
+  /** Without billing:update profiles and their settings are shown but cannot be changed. */
+  readOnly?: boolean;
 }
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
-const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId, initialProfiles, initialAutopayByProfileId, onChanged }) => {
+const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId, initialProfiles, initialAutopayByProfileId, onChanged, readOnly = false }) => {
   const { t } = useTranslation('msp/clients');
   const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
   const [profiles, setProfiles] = useState<ClientBillingProfile[]>(initialProfiles ?? []);
@@ -194,13 +197,13 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                       <span className="truncate text-sm font-medium">{profile.name}</span>
                     )}
                     {profile.is_default && (
-                      <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+                      <Badge variant="default-muted" className="shrink-0">
                         {t('clientBillingProfiles.defaultBadge', { defaultValue: 'Default' })}
-                      </span>
+                      </Badge>
                     )}
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex shrink-0 items-center gap-toolbar">
                     {isEditing ? (
                       <>
                         <Button
@@ -225,7 +228,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                       <>
                         <Button
                           id={`settings-billing-profile-${profile.billing_profile_id}`}
-                          size="sm"
+                          size="icon"
                           variant="ghost"
                           title={t('clientBillingProfiles.settings', { defaultValue: 'Billing settings' })}
                           disabled={isBusy}
@@ -241,10 +244,10 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                         </Button>
                         <Button
                           id={`rename-billing-profile-${profile.billing_profile_id}`}
-                          size="sm"
+                          size="icon"
                           variant="ghost"
                           title={t('clientBillingProfiles.rename', { defaultValue: 'Rename' })}
-                          disabled={isBusy}
+                          disabled={isBusy || readOnly}
                           onClick={() => {
                             setEditingProfileId(profile.billing_profile_id);
                             setEditingName(profile.name);
@@ -255,10 +258,10 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                         {!profile.is_default && (
                           <Button
                             id={`default-billing-profile-${profile.billing_profile_id}`}
-                            size="sm"
+                            size="icon"
                             variant="ghost"
                             title={t('clientBillingProfiles.makeDefault', { defaultValue: 'Make default' })}
-                            disabled={isBusy}
+                            disabled={isBusy || readOnly}
                             onClick={() =>
                               void run(
                                 profile.billing_profile_id,
@@ -277,10 +280,10 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                         {!profile.is_default && (
                           <Button
                             id={`archive-billing-profile-${profile.billing_profile_id}`}
-                            size="sm"
+                            size="icon"
                             variant="ghost"
                             title={t('clientBillingProfiles.archive', { defaultValue: 'Archive' })}
-                            disabled={isBusy}
+                            disabled={isBusy || readOnly}
                             onClick={() =>
                               void run(
                                 profile.billing_profile_id,
@@ -299,10 +302,10 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                         {!profile.is_default && (
                           <Button
                             id={`delete-billing-profile-${profile.billing_profile_id}`}
-                            size="sm"
+                            size="icon"
                             variant="ghost"
                             title={t('clientBillingProfiles.delete', { defaultValue: 'Delete' })}
-                            disabled={isBusy}
+                            disabled={isBusy || readOnly}
                             onClick={() =>
                               void run(
                                 profile.billing_profile_id,
@@ -328,6 +331,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                         clientId={clientId}
                         billingProfileId={profile.billing_profile_id}
                         onSaved={onChanged}
+                        readOnly={readOnly}
                       />
                     </div>
                   )}
@@ -359,10 +363,10 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                   <span className="truncate text-sm text-gray-500">{profile.name}</span>
                   <Button
                     id={`restore-billing-profile-${profile.billing_profile_id}`}
-                    size="sm"
+                    size="icon"
                     variant="ghost"
                     title={t('clientBillingProfiles.restore', { defaultValue: 'Restore' })}
-                    disabled={busyProfileId === profile.billing_profile_id}
+                    disabled={readOnly || busyProfileId === profile.billing_profile_id}
                     onClick={() =>
                       void run(
                         profile.billing_profile_id,
@@ -386,6 +390,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
         <div className="flex items-end gap-toolbar">
           <Input
             id="new-billing-profile-name"
+            disabled={readOnly}
             label={t('clientBillingProfiles.addLabel', { defaultValue: 'Add a billing profile' })}
             placeholder={t('clientBillingProfiles.addPlaceholder', { defaultValue: 'e.g. North Plant' })}
             value={newProfileName}
@@ -399,7 +404,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
             id="create-billing-profile-btn"
             type="button"
             variant="secondary"
-            disabled={isCreating || !newProfileName.trim()}
+            disabled={readOnly || isCreating || !newProfileName.trim()}
             onClick={() => void handleCreate()}
             label={t('clientBillingProfiles.addButton', { defaultValue: 'Add profile' })}
           />
@@ -420,7 +425,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
             variant="outline"
             onClick={() => setIsMergeOpen(true)}
           >
-            <Merge className="mr-1 h-4 w-4" />
+            <Merge className="h-4 w-4" />
             {t('clientBillingProfiles.mergeButton', { defaultValue: 'Merge a client in' })}
           </Button>
         </div>

@@ -89,7 +89,7 @@ export function TabsTrigger({
       aria-selected={isSelected}
       disabled={disabled}
       className={cn(
-        'px-4 py-tab-y focus:outline-none transition-colors relative',
+        'inline-flex items-center gap-toolbar px-4 py-tab-y focus:outline-none transition-colors relative',
         isSelected
           ? 'text-[rgb(var(--color-text-900))] font-medium border-b-2 border-primary'
           : 'text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]',

@@ -56,7 +56,7 @@ export function SimulationBlockedCallout({
           })}
       </AlertTitle>
       <AlertDescription>
-        <ul className="space-y-1">
+        <ul className="space-y-fact">
           {diagnostics.map((diagnostic, index) => (
             <li key={`${diagnostic.code ?? "error"}-${index}`}>
               {diagnostic.line_key && onFocusLine ? (

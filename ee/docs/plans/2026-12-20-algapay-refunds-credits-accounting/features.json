@@ -60,7 +60,7 @@
     "prdRefs": [
       "PRD.md §4"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F008",
@@ -483,7 +483,7 @@
     "prdRefs": [
       "PRD.md §5"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F055",
@@ -492,7 +492,7 @@
     "prdRefs": [
       "PRD.md §5"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F056",
@@ -501,7 +501,7 @@
     "prdRefs": [
       "PRD.md §6"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F057",
@@ -510,7 +510,7 @@
     "prdRefs": [
       "PRD.md §6"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F058",
@@ -546,7 +546,7 @@
     "prdRefs": [
       "PRD.md §6"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F062",
@@ -555,7 +555,7 @@
     "prdRefs": [
       "PRD.md §6"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F063",
@@ -645,7 +645,7 @@
     "prdRefs": [
       "PRD.md §7"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F073",
@@ -654,7 +654,7 @@
     "prdRefs": [
       "PRD.md §7"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F074",
@@ -663,7 +663,7 @@
     "prdRefs": [
       "PRD.md §7"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F075",
@@ -681,7 +681,7 @@
     "prdRefs": [
       "PRD.md §7"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F077",
@@ -690,7 +690,7 @@
     "prdRefs": [
       "PRD.md §7"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F078",
@@ -708,7 +708,7 @@
     "prdRefs": [
       "PRD.md §7"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F080",
@@ -717,7 +717,7 @@
     "prdRefs": [
       "PRD.md §7"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F081",
@@ -726,7 +726,7 @@
     "prdRefs": [
       "PRD.md §7"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F082",
@@ -735,7 +735,7 @@
     "prdRefs": [
       "PRD.md §7"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F083",
@@ -744,7 +744,7 @@
     "prdRefs": [
       "PRD.md §2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F084",
@@ -753,7 +753,7 @@
     "prdRefs": [
       "PRD.md §2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F085",
@@ -762,7 +762,7 @@
     "prdRefs": [
       "PRD.md §2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F086",
@@ -771,7 +771,7 @@
     "prdRefs": [
       "PRD.md §2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F087",
@@ -780,7 +780,7 @@
     "prdRefs": [
       "PRD.md §2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F088",
@@ -789,7 +789,7 @@
     "prdRefs": [
       "PRD.md §2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F089",
@@ -825,7 +825,7 @@
     "prdRefs": [
       "PRD.md §8"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F093",
@@ -834,7 +834,7 @@
     "prdRefs": [
       "PRD.md §8"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F094",
@@ -843,7 +843,7 @@
     "prdRefs": [
       "PRD.md §8"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F095",
@@ -870,7 +870,7 @@
     "prdRefs": [
       "PRD.md §8"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F098",

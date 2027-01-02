@@ -53,7 +53,7 @@ function TemplatesListSkeleton() {
             <div className="h-4 w-24 bg-[rgb(var(--color-border-100))] rounded animate-pulse" />
             <div className="h-4 w-20 bg-[rgb(var(--color-border-100))] rounded animate-pulse" />
             <div className="h-4 w-24 bg-[rgb(var(--color-border-100))] rounded animate-pulse" />
-            <div className="h-8 w-8 bg-[rgb(var(--color-border-100))] rounded animate-pulse" />
+            <div className="h-control w-control bg-[rgb(var(--color-border-100))] rounded animate-pulse" />
           </div>
         ))}
       </div>

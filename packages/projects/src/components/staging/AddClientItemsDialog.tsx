@@ -156,6 +156,9 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
                 onChange={setQuantity}
               />
             </div>
+            <p className="col-span-3 text-xs text-muted-foreground" id="staging-client-items-custody-note">
+              {st('clientItemNote', 'Items described in free text are tracked on this project only. They are not assets, so they do not enter equipment custody and will not appear in the custody queue. Pick a client asset instead to track it.')}
+            </p>
           </div>
         )}
         <div className="space-y-label">
@@ -181,7 +184,7 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
           {t('common:actions.cancel', 'Cancel')}
         </Button>
         <Button id="staging-client-items-submit" onClick={handleAdd} disabled={isSaving}>
-          {isSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+          {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
           {st('submit', 'Add')}
         </Button>
       </DialogFooter>

@@ -502,11 +502,11 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wide text-gray-500">
-              <th className="py-1">{t('mergeClients.contactColumn', { defaultValue: 'Contact' })}</th>
-              <th className="py-1">{t('mergeClients.profileColumn', { defaultValue: 'Billing profile' })}</th>
-              <th className="py-1">{t('mergeClients.locationsColumn', { defaultValue: 'Locations' })}</th>
-              <th className="w-20 py-1">{t('mergeClients.managerColumn', { defaultValue: 'Manager' })}</th>
-              <th className="w-32 py-1">
+              <th className="py-list-row">{t('mergeClients.contactColumn', { defaultValue: 'Contact' })}</th>
+              <th className="py-list-row">{t('mergeClients.profileColumn', { defaultValue: 'Billing profile' })}</th>
+              <th className="py-list-row">{t('mergeClients.locationsColumn', { defaultValue: 'Locations' })}</th>
+              <th className="w-20 py-list-row">{t('mergeClients.managerColumn', { defaultValue: 'Manager' })}</th>
+              <th className="w-32 py-list-row">
                 {t('mergeClients.seesTicketsColumn', { defaultValue: 'Sees profile tickets' })}
               </th>
             </tr>
@@ -516,11 +516,11 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
               const assignment = contactProfiles[contact.contactNameId];
               return (
                 <tr key={contact.contactNameId}>
-                  <td className="py-1.5 pr-3">
+                  <td className="py-list-row pr-cell-x">
                     <p className="truncate text-sm font-medium">{contact.fullName}</p>
                     {contact.email && <p className="truncate text-xs text-gray-500">{contact.email}</p>}
                   </td>
-                  <td className="pr-3">
+                  <td className="pr-cell-x">
                     <CustomSelect
                       id={`merge-contact-profile-${contact.contactNameId}`}
                       options={profileOptions}
@@ -532,8 +532,8 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
                       className="w-56"
                     />
                   </td>
-                  <td className="pr-3">
-                    <div id={`merge-contact-locations-${contact.contactNameId}`} className="space-y-1">
+                  <td className="pr-cell-x">
+                    <div id={`merge-contact-locations-${contact.contactNameId}`} className="space-y-fact">
                       {contact.workArrangement === 'remote' && (
                         <Badge id={`merge-contact-remote-${contact.contactNameId}`} variant="secondary">
                           {t('mergeClients.remoteBadge', { defaultValue: 'Remote' })}
@@ -636,7 +636,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
   const renderBillingCycleChanges = () => (preview?.billingCycleChanges.length ?? 0) > 0 && (
     <Alert variant="warning" id="merge-billing-cycle-changes">
       <AlertDescription>
-        <ul className="list-disc space-y-fact pl-5">
+        <ul className="list-disc space-y-fact pl-indent">
           {preview?.billingCycleChanges.map((change) => (
             <LineCycleChangeItems
               key={`${change.previousBillingCycle}-${change.billingCycle}`}
@@ -666,7 +666,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
           {preview?.contracts.map((contract) => {
             const choice = contractChoices[contract.clientContractId];
             return (
-              <li key={contract.clientContractId} className="space-y-2 px-tile-x py-list-row">
+              <li key={contract.clientContractId} className="space-y-head px-tile-x py-list-row">
                 <div className="flex items-center justify-between gap-block">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">
@@ -760,7 +760,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
           </p>
           <ul className="mt-fact space-y-fact text-xs text-gray-600">
             {preview?.visibilityGroupRenames.map((rename) => (
-              <li key={rename.groupId} className="flex items-center gap-1">
+              <li key={rename.groupId} className="flex items-center gap-toolbar">
                 <span>{rename.from}</span>
                 <ArrowRight className="h-3 w-3" />
                 <span>{rename.to}</span>
@@ -793,7 +793,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
           </li>
         </ul>
         {(preview?.assets.byRmmOrganization.length ?? 0) > 0 ? (
-          <ul className="mt-2 space-y-fact border-t border-gray-100 pt-2 text-xs text-gray-600">
+          <ul className="mt-head space-y-fact border-t border-gray-100 pt-line text-xs text-gray-600">
             {preview?.assets.byRmmOrganization.map((organization) => (
               <li
                 key={`${organization.integrationId}:${organization.externalOrganizationId}`}
@@ -812,7 +812,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
       </div>
 
       {/* FR-G3: one choice, governing every moving row with no explicit profile. */}
-      <div id="merge-billing-strategy" className="space-y-2 rounded-md border border-gray-200 p-tile">
+      <div id="merge-billing-strategy" className="space-y-head rounded-md border border-gray-200 p-tile">
         <p className="text-sm font-medium">
           {t('mergeClients.billingStrategyHeading', { defaultValue: 'Bill merged work and devices under' })}
         </p>
@@ -893,7 +893,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
         </p>
         <ul className="mt-fact space-y-fact text-xs text-gray-600">
           {preview?.profiles.map((profile) => (
-            <li key={profile.billingProfileId} className="flex items-center gap-1">
+            <li key={profile.billingProfileId} className="flex items-center gap-toolbar">
               <span>{profile.currentName}</span>
               <ArrowRight className="h-3 w-3" />
               <span className="font-medium">{profile.mergedName}</span>
@@ -969,7 +969,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
     return (
       <div className="space-y-block">
         <div className="flex items-start gap-toolbar rounded-md border border-red-200 bg-red-50 p-tile">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+          <AlertTriangle className="mt-title h-4 w-4 shrink-0 text-red-600" />
           <ul className="space-y-fact text-sm text-red-700">
             {blockers.map((blocker) => (
               <li key={blocker.code}>{blocker.message}</li>

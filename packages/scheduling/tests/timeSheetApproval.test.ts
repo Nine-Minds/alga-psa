@@ -22,7 +22,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => {
 });
 
 vi.mock('@alga-psa/ui/components/Badge', () => ({
-  Badge: ({ children }: { children: React.ReactNode }) => React.createElement('span', null, children),
+  Badge: ({ children, variant: _variant, size: _size, ...props }: React.HTMLAttributes<HTMLSpanElement> & { variant?: string; size?: string }) => React.createElement('span', props, children),
 }), { virtual: true });
 
 vi.mock('@alga-psa/ui/components/Button', () => ({

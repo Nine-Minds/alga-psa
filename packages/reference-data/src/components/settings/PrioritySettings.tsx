@@ -24,8 +24,14 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
+import type { ReferenceListKey } from '@alga-psa/ui/lib/referenceData';
+
+// Priority edits feed the User Activities priority filter (either item type).
+const PRIORITY_LISTS: ReferenceListKey[] = ['priorities:ticket', 'priorities:project_task'];
 
 interface PrioritySettingsProps {
   onShowConflictDialog?: (conflicts: ImportConflict[], type: 'priorities' | 'statuses', resolutions: Record<string, any>) => void;
@@ -110,6 +116,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
         toast.error(getErrorMessage(result));
         return;
       }
+      invalidateReferenceList(PRIORITY_LISTS);
       setPriorities(priorities.map((priority) =>
         'tenant' in priority && priority.priority_id === updatedPriority.priority_id ? updatedPriority : priority
       ));
@@ -163,6 +170,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
         return;
       }
 
+      invalidateReferenceList(PRIORITY_LISTS);
       setPriorities(priorities.filter(p => p.priority_id !== priorityToDelete.priority_id));
       toast.success(t('ticketing.priorities.messages.success.deleted'));
       resetDeleteState();
@@ -242,14 +250,14 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
       dataIndex: 'priority_name',
       kind: 'name',
       render: (value, record) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <div
             className="w-4 h-4 rounded-full"
             style={{ backgroundColor: record.color }}
           />
           <span>{value}</span>
           {'is_from_itil_standard' in record && record.is_from_itil_standard && (
-            <span className="ml-1 px-1.5 py-0.5 text-xs font-medium bg-blue-500/15 text-blue-600 rounded">ITIL</span>
+            <Badge className="ml-toolbar bg-blue-500/15 text-blue-600 border-transparent">ITIL</Badge>
           )}
           {'tenant' in record ? null : (
             !('is_from_itil_standard' in record && record.is_from_itil_standard) && <span className="text-xs text-gray-500 italic">{t('ticketing.priorities.table.standardTag')}</span>
@@ -272,7 +280,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
       kind: 'status',
       keep: 2,
       render: (value) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <div
             className="w-6 h-6 rounded border border-gray-300"
             style={{ backgroundColor: value }}
@@ -322,7 +330,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="ghost"
-                      className="h-8 w-8 p-0"
+                      size="icon-xs"
                       id={`priority-actions-menu-${item.priority_id}`}
                       onClick={(e) => e.stopPropagation()}
                     >
@@ -457,6 +465,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                   toast.error(getErrorMessage(createdPriority));
                   return;
                 }
+                invalidateReferenceList(PRIORITY_LISTS);
               }
 
               // Refresh priorities list
@@ -528,7 +537,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                 </label>
                 <div className="flex items-center gap-toolbar">
                   <div
-                    className="w-10 h-10 rounded border border-gray-300"
+                    className="w-control-lg h-control-lg rounded border border-gray-300"
                     style={{ backgroundColor: priorityColor }}
                   />
                   <ColorPicker
@@ -548,7 +557,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="flex items-center gap-toolbar">
+                        className="flex items-center">
                         <Palette className="h-4 w-4" />
                         <span>{t('ticketing.priorities.fields.color.chooseButton')}</span>
                       </Button>
@@ -605,7 +614,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
 
               <div className="border rounded-md">
                 {/* Table Header */}
-                <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
+                <div className="flex items-center space-x-toolbar p-inset bg-muted/50 font-medium text-sm border-b">
                   <div className="w-8">
                     <Checkbox
                       id="select-all-priorities"
@@ -628,7 +637,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                   {availableReferencePriorities.map((priority) => (
                     <label
                       key={priority.priority_id}
-                      className="flex items-center space-x-toolbar p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
+                      className="flex items-center space-x-toolbar p-inset hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
                     >
                       <div className="w-8">
                         <Checkbox

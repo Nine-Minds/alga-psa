@@ -76,6 +76,16 @@ export async function searchClientsForPicker(
      * before the count and the page are taken, so `total` and paging come from the narrowed query.
      */
     narrowQuery?: (query: Knex.QueryBuilder) => void;
+    /** Record authorization for callers whose policy cannot be expressed entirely in SQL. */
+    filterClientIds?: (
+      ids: string[], trx: Knex.Transaction, nameMatches?: ReadonlySet<string>,
+    ) => Promise<ReadonlySet<string>>;
+    /** Provide independently matched labels so authorization can discard matches on other fields. */
+    includeNameMatches?: boolean;
+    includeLogos?: boolean;
+    requireClientName?: boolean;
+    /** Restrict search to the picker label when other indexed fields may be redacted. */
+    searchNameOnly?: boolean;
   } = {}
 ): Promise<SearchClientsForPickerResult> {
   const {
@@ -93,10 +103,15 @@ export async function searchClientsForPicker(
   const page = Math.max(Math.floor(params.page ?? 0), 0);
   const isLookup = Array.isArray(ids) && ids.length > 0;
 
+  const term = isLookup ? undefined : search?.trim();
+  const nameSearchSql = "c.client_name ILIKE ? ESCAPE E'\\\\'";
+  const nameSearchBindings = term ? [`%${term.replace(/[\\%_]/g, '\\$&')}%`] : [];
+
   const { rows, total } = await withTransaction(db, async (trx: Knex.Transaction) => {
     const scopedDb = tenantDb(trx, tenant);
     let query = scopedDb.table('clients as c');
     options.narrowQuery?.(query);
+    if (options.requireClientName) query.whereRaw("c.client_name ~ '[^[:space:]]'");
 
     if (isLookup) {
       query = query.whereIn('c.client_id', ids.slice(0, CLIENT_PICKER_MAX_LOOKUP_IDS));
@@ -117,23 +132,37 @@ export async function searchClientsForPicker(
 
       // Only client:read content is searched (client rows, names, locations) — passing
       // just that permission keeps interaction/document index legs from matching.
-      query = applyClientListIndexedSearchFilter(trx, query, tenant, user, search, ['client:read']);
+      if (options.searchNameOnly) {
+        if (term) query = query.whereRaw(nameSearchSql, nameSearchBindings);
+      } else {
+        query = applyClientListIndexedSearchFilter(trx, query, tenant, user, search, ['client:read']);
+      }
     }
 
-    let totalCount: number;
-    if (isLookup) {
-      totalCount = 0; // computed from rows below
-    } else {
+    const ordered = query.clone().orderByRaw('LOWER(c.client_name) asc').orderBy('c.client_id', 'asc');
+    let rowsQuery = ordered.clone()
+      .select('c.client_id', 'c.client_name', 'c.client_type', 'c.is_inactive', 'c.lifecycle_status', 'c.default_currency_code');
+    let totalCount = 0;
+    if (options.filterClientIds) {
+      const matchesQuery = ordered.select('c.client_id');
+      const includeNameMatches = Boolean(term && options.includeNameMatches);
+      if (includeNameMatches) {
+        matchesQuery.select(trx.raw(`${nameSearchSql} AS name_matches`, nameSearchBindings));
+      }
+      const matches: Array<{ client_id: string; name_matches?: boolean }> = await matchesQuery;
+      const ids = matches.map(({ client_id }) => client_id);
+      const nameMatches = includeNameMatches
+        ? new Set(matches.filter(row => row.name_matches).map(row => row.client_id))
+        : undefined;
+      const allowed = await options.filterClientIds(ids, trx, nameMatches);
+      const authorizedIds = ids.filter((id) => allowed.has(id));
+      totalCount = authorizedIds.length;
+      rowsQuery = rowsQuery.whereIn('c.client_id', isLookup
+        ? authorizedIds
+        : authorizedIds.slice(page * pageSize, (page + 1) * pageSize));
+    } else if (!isLookup) {
       const countRow = await query.clone().count('c.client_id as count').first();
       totalCount = parseInt((countRow?.count as string | undefined) ?? '0', 10);
-    }
-
-    let rowsQuery = query
-      .clone()
-      .select('c.client_id', 'c.client_name', 'c.client_type', 'c.is_inactive', 'c.lifecycle_status', 'c.default_currency_code')
-      .orderByRaw('LOWER(c.client_name) asc')
-      .orderBy('c.client_id', 'asc');
-    if (!isLookup) {
       rowsQuery = rowsQuery.limit(pageSize).offset(page * pageSize);
     }
     const found = await rowsQuery;
@@ -141,7 +170,7 @@ export async function searchClientsForPicker(
   });
 
   // Logos only for the rows on this page.
-  const logoMap = rows.length > 0
+  const logoMap = options.includeLogos !== false && rows.length > 0
     ? await getClientLogoUrlsBatch(rows.map((r: { client_id: string }) => r.client_id), tenant)
     : new Map<string, string | null>();
 

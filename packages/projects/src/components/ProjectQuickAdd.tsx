@@ -15,9 +15,9 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { createProject, getProjectStatuses } from '../actions/projectActions';
+import { createProject, getProjectStatuses, searchProjectClientsForPicker } from '../actions/projectActions';
 import { getTenantProjectStatuses } from '../actions/projectTaskStatusActions';
-import { loadServiceOptions } from '../lib/serviceOptions';
+import { getServices } from '../actions/serviceCatalogActions';
 import { timeEntryServiceChoices, type TimeEntryServiceChoice } from '@alga-psa/core';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -38,6 +38,7 @@ import ClientPortalConfigEditor from './ClientPortalConfigEditor';
 import { ChevronDown, ChevronRight, Settings } from 'lucide-react';
 import { useClientIntegration } from '../context/ClientIntegrationContext';
 import { useTranslation } from 'react-i18next';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface ProjectQuickAddProps {
   onClose: () => void;
@@ -88,14 +89,19 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [allUsers, projectStatusesResult, projectTaskStatuses, servicesResponse] = await Promise.all([
+        const [allUsers, projectStatusesResult, projectTaskStatuses] = await Promise.all([
           getAllUsersBasic(),
           getProjectStatuses(),
           getTenantProjectStatuses(),
-          loadServiceOptions()
         ]);
         setUsers(allUsers);
-        setServices(servicesResponse);
+        try {
+          const servicesResponse = await getServices(1, 999);
+          setServices(servicesResponse.services);
+        } catch (serviceError) {
+          console.info('Optional project service catalog is unavailable:', serviceError);
+          setServices([]);
+        }
         if (isActionPermissionError(projectStatusesResult)) {
           handleError(projectStatusesResult.permissionError);
           return;
@@ -189,6 +195,9 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
         return;
       }
 
+      // A new project appears in the activities project filter without a reload.
+      invalidateReferenceList('projectsWithPhases');
+
       // Create tags for the new project
       let createdTags: typeof newProject.tags = [];
       if (pendingTags.length > 0) {
@@ -219,7 +228,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
   };
 
   const footer = (
-    <div className="flex w-full justify-between">
+    <div className="flex w-full justify-between gap-toolbar">
       <Button id='cancel-button' variant="ghost" onClick={() => {
         setHasAttemptedSubmit(false);
         setValidationErrors([]);
@@ -259,7 +268,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
             <Alert variant="destructive" className="mb-block">
               <AlertDescription>
                 {t('quickAdd.validationTitle', 'Please fix the following errors:')}
-                <ul className="list-disc pl-5 mt-1 text-sm">
+                <ul className="list-disc pl-indent mt-fact text-sm">
                   {validationErrors.map((err, index) => (
                     <li key={index}>{err}</li>
                   ))}
@@ -273,7 +282,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                 value={projectName}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setProjectName(e.target.value)}
                 placeholder={t('quickAdd.projectNamePlaceholder', 'Project name *')}
-                className={`w-full text-lg font-semibold p-2 border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${hasAttemptedSubmit && projectName.trim() === '' ? 'border-destructive' : 'border-gray-300'}`}
+                className={`w-full text-lg font-semibold border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${hasAttemptedSubmit && projectName.trim() === '' ? 'border-destructive' : 'border-gray-300'}`}
                 rows={1}
                 autoFocus
               />
@@ -281,7 +290,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                 value={description}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
                 placeholder={t('quickAdd.descriptionPlaceholder', 'Description')}
-                className="w-full p-2 border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
+                className="w-full border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
                 rows={3}
               />
               <div>
@@ -303,6 +312,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                 <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.clientLabel', 'Client *')}</label>
                 <ClientPicker
                   id='client-picker'
+                  searchClients={searchProjectClientsForPicker}
                   onSelect={setSelectedClientId}
                   selectedClientId={selectedClientId}
                   filterState={filterState}
@@ -412,7 +422,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                 disabled={isSubmitting}
               />
               {/* Client Portal Visibility - Expandable Section */}
-              <div className="border-t pt-field mt-2">
+              <div className="border-t pt-field mt-head">
                 <button
                   type="button"
                   onClick={() => setShowClientPortalConfig(!showClientPortalConfig)}

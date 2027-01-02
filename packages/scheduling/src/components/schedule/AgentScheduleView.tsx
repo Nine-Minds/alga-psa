@@ -304,8 +304,7 @@ const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({ agentId, workItem
         <Button
           id="agent-schedule-prev"
           variant="ghost"
-          size="sm"
-          className="px-2"
+          size="icon"
           aria-label={t('calendar.toolbar.previousAria', { defaultValue: 'Previous {{view}}', view: currentView })}
           onClick={() => onNavigate('PREV')}
         >
@@ -314,8 +313,7 @@ const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({ agentId, workItem
         <Button
           id="agent-schedule-next"
           variant="ghost"
-          size="sm"
-          className="px-2"
+          size="icon"
           aria-label={t('calendar.toolbar.nextAria', { defaultValue: 'Next {{view}}', view: currentView })}
           onClick={() => onNavigate('NEXT')}
         >

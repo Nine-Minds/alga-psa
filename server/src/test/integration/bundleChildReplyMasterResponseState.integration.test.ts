@@ -283,7 +283,7 @@ describe('Bundled child reply master response_state & return-trip symmetry (T001
     return id;
   }
 
-  async function stageReply(ticketId: string, from: string, text = 'client email reply on child') {
+  async function stageReply(ticketId: string, from: string, text = 'client email reply on child', headers: string[] = []) {
     const { stageInboundSourceMime } = await import('@alga-psa/shared/services/email/inboundEmailSourceStager');
     const { upsertInbox, upsertIngress } = await import('@alga-psa/shared/services/email/inboundEmailDurableStore');
     const { normalizeInboundMessageIdentity } = await import('@alga-psa/shared/services/email/inboundEmailIdentity');
@@ -317,6 +317,7 @@ describe('Bundled child reply master response_state & return-trip symmetry (T001
       `Message-ID: <${messageId}>`,
       `In-Reply-To: <${originalMessageId}>`,
       `References: <${originalMessageId}>`,
+      ...headers,
       'MIME-Version: 1.0',
       'Content-Type: text/plain; charset=utf-8',
       '',
@@ -751,6 +752,34 @@ describe('Bundled child reply master response_state & return-trip symmetry (T001
     expect(siblingAfterPortal.status_id).toBe(closedStatusId);
     expect(siblingAfterPortal.is_closed).toBe(true);
     expect(siblingAfterPortal.response_state).toBeNull();
+  }, HOOK_TIMEOUT);
+
+  it.each([
+    ['inside', 1],
+    ['past', 48],
+  ])('T003d: an automatic reply on a closed child %s the reopen cutoff creates no ticket and leaves the master closed', async (_side, hoursClosed) => {
+    const closedAt = new Date(Date.now() - hoursClosed * 3_600_000);
+    const closed = { status_id: closedStatusId, is_closed: true, closed_at: closedAt };
+    const masterId = await createTicket(null, closed);
+    const childId = await createTicket(null, { ...closed, master_ticket_id: masterId });
+    await setBundleSettings(masterId, 'sync_updates', true);
+    await table('boards').where({ board_id: boardId })
+      .update({ inbound_reply_reopen_enabled: true, inbound_reply_reopen_cutoff_hours: 24 });
+
+    try {
+      const ticketsBefore = (await table('tickets').select('ticket_id')).length;
+      const inboxId = await stageReply(childId, bareContactEmail, 'I am out of the office.', ['Auto-Submitted: auto-replied']);
+      expect(await processInbox(inboxId)).toMatchObject({ outcome: 'replied' });
+
+      expect(await table('tickets').select('ticket_id')).toHaveLength(ticketsBefore);
+      expect(await table('comments').where({ ticket_id: childId })).toHaveLength(1);
+      for (const ticketId of [childId, masterId]) {
+        expect(await getTicketRow(ticketId)).toMatchObject({ status_id: closedStatusId, is_closed: true });
+      }
+    } finally {
+      await table('boards').where({ board_id: boardId })
+        .update({ inbound_reply_reopen_enabled: false, inbound_reply_reopen_cutoff_hours: 168 });
+    }
   }, HOOK_TIMEOUT);
 
   // ---- T004: Return-trip symmetry in mirrorCommentToChild ----

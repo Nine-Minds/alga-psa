@@ -42,6 +42,7 @@ import { createClientUser, getClientPortalRoles, getClientUserRoles } from '../.
 import type { DeletionValidationResult, IUser, IPermission } from '@alga-psa/types';
 import type { IRole as SharedIRole } from '@shared/interfaces/user.interfaces';
 import { useDrawer } from "@alga-psa/ui";
+import { isActionMessageError } from '@alga-psa/ui/lib/errorHandling';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
@@ -169,13 +170,19 @@ export function UserManagementSettings() {
 
     try {
       // 1. Create or find contact using the improved function
-      const { contact, isNew } = await createOrFindContactByEmail({
+      const found = await createOrFindContactByEmail({
         email: newUser.email,
         name: `${newUser.firstName} ${newUser.lastName}`,
         clientId,
         phone: '', // Add phone if available in newUser
         title: '' // Add title/role if available in newUser
       });
+      // A returned error is already user-safe (e.g. it names who holds the address when the caller may know).
+      if (isActionMessageError(found)) {
+        setError(found.actionError);
+        return;
+      }
+      const { contact } = found;
 
       // 2. Create user account
       const result = await createClientUser({
@@ -502,7 +509,7 @@ export function UserManagementSettings() {
               <Button
                 id={`user-actions-menu-${record.user_id}`}
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                size="icon-xs"
               >
                 <span className="sr-only">{tCommon('actions.openMenu', 'Open menu')}</span>
                 <MoreVertical className="h-4 w-4" />
@@ -512,7 +519,7 @@ export function UserManagementSettings() {
               <DropdownMenuItem
                 id={`edit-user-menu-item-${record.user_id}`}
                 onClick={() => handleEditClick(record.user_id)}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
               >
                 <Pencil className="h-4 w-4" />
                 {tCommon('common.edit')}
@@ -520,7 +527,7 @@ export function UserManagementSettings() {
               <DropdownMenuItem
                 id={`delete-user-menu-item-${record.user_id}`}
                 onClick={() => handleDeleteClick(record)}
-                className="flex items-center gap-2 text-red-600"
+                className="flex items-center gap-toolbar text-red-600"
               >
                 <Trash2 className="h-4 w-4" />
                 {tCommon('common.delete')}
@@ -543,7 +550,7 @@ export function UserManagementSettings() {
   if (loading) {
     return (
       <div className="animate-pulse space-y-field">
-        <div className="h-8 w-1/4 rounded bg-[rgb(var(--color-border-200))]"></div>
+        <div className="h-control w-1/4 rounded bg-[rgb(var(--color-border-200))]"></div>
         <div className="h-32 rounded bg-[rgb(var(--color-border-200))]"></div>
       </div>
     );
@@ -598,26 +605,24 @@ export function UserManagementSettings() {
             />
           </SettingsField>
           <SettingsField label={tProfile('auth.password')} htmlFor="password">
-            <div className="relative">
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                value={newUser.password}
-                onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-                className="pr-10"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center"
-              >
-                {showPassword ? (
-                  <Eye className="h-5 w-5 text-gray-400" />
-                ) : (
-                  <EyeOff className="h-5 w-5 text-gray-400" />
-                )}
-              </button>
-            </div>
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              value={newUser.password}
+              onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+              trailingAdornment={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? (
+                    <Eye className="h-5 w-5 text-gray-400" />
+                  ) : (
+                    <EyeOff className="h-5 w-5 text-gray-400" />
+                  )}
+                </button>
+              }
+            />
           </SettingsField>
           <SettingsField label={tProfile('clientSettings.users.roles')} htmlFor="role">
             <CustomSelect
@@ -759,7 +764,7 @@ export function UserManagementSettings() {
                 onChange={(event) =>
                   setDispositionConfirmed(event.target.checked)
                 }
-                className="mt-0.5"
+                className="mt-title"
               />
               <span>
                 {buildDispositionSummary(
@@ -802,8 +807,8 @@ function DispositionBucket({
     ? t("clientSettings.users.deactivate.buckets.tickets", { defaultValue: "Tickets" })
     : t("clientSettings.users.deactivate.buckets.tasks", { defaultValue: "Project tasks" });
   return (
-    <fieldset className="rounded-md border border-[rgb(var(--color-border-200))] p-3">
-      <legend className="px-1 text-sm font-medium text-[rgb(var(--color-text-900))]">
+    <fieldset className="rounded-md border border-[rgb(var(--color-border-200))] p-inset">
+      <legend className="px-fact text-sm font-medium text-[rgb(var(--color-text-900))]">
         {t("clientSettings.users.deactivate.openCount", { defaultValue: "{{count}} open {{label}}", count, label: label.toLowerCase() })}
       </legend>
       <RadioGroup

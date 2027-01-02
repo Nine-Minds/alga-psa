@@ -85,6 +85,8 @@ function InventoryDashboardBody({ data: d, loadError, canOpenValueReport }: Inve
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
   const header = d.header ?? EMPTY.header;
+  // Without any rail tile the attention stream takes the full width.
+  const hasRail = Boolean(d.deployments?.length || d.pipeline || d.receiving_today || d.ghost_week);
 
   const subtitle = t(
     'dashboard.header.subtitle',
@@ -140,14 +142,16 @@ function InventoryDashboardBody({ data: d, loadError, canOpenValueReport }: Inve
 
         <MoneyBand data={d} />
 
-        <div className="grid grid-cols-1 gap-block lg:grid-cols-[1.4fr_1fr] lg:items-start">
+        <div className={`grid grid-cols-1 gap-block lg:items-start ${hasRail ? 'lg:grid-cols-[1.4fr_1fr]' : ''}`}>
           <AttentionStream items={d.attention} urgentCount={header.urgent_count} />
-          <div className="flex min-w-0 flex-col gap-block">
-            {d.deployments.length > 0 ? <DeploymentsTile deployments={d.deployments} /> : null}
-            <PipelineTile pipeline={d.pipeline} />
-            <ReceivingTile receiving={d.receiving_today} />
-            <GhostUsageTile ghost={d.ghost_week} />
-          </div>
+          {hasRail ? (
+            <div className="flex min-w-0 flex-col gap-block">
+              {d.deployments?.length ? <DeploymentsTile deployments={d.deployments} /> : null}
+              {d.pipeline ? <PipelineTile pipeline={d.pipeline} /> : null}
+              {d.receiving_today ? <ReceivingTile receiving={d.receiving_today} /> : null}
+              {d.ghost_week ? <GhostUsageTile ghost={d.ghost_week} /> : null}
+            </div>
+          ) : null}
         </div>
 
         <FooterStrip footer={d.footer} canOpenValueReport={canOpenValueReport} />

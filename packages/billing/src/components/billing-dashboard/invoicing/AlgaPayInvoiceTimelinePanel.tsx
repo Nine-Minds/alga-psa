@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, RotateCcw } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
@@ -19,6 +19,8 @@ import {
   formatMinorAmount,
   isAlgaPayActionFailure,
 } from '../payments/algaPayFormatting';
+import { AlgaPayAdjustmentEntry } from '../payments/AlgaPayAdjustmentEntry';
+import { AlgaPayPaymentRefreshError } from '../payments/AlgaPayPaymentRefreshError';
 import { AlgaPayRefundDialog } from '../payments/AlgaPayRefundDialog';
 
 export interface AlgaPayInvoiceTimelinePanelProps {
@@ -26,6 +28,7 @@ export interface AlgaPayInvoiceTimelinePanelProps {
   isFinalized: boolean;
   readOnly?: boolean;
   refreshKey?: number;
+  /** A parent that refreshes the invoice advances refreshKey here. */
   onUpdated?: () => void;
 }
 
@@ -64,17 +67,24 @@ function eventBadgeVariant(kind: AlgaPayInvoiceTimelineEventKind, status: string
  *
  * Strictly gated behind `alga-pay` (default false): when off, renders nothing and fires zero queries.
  */
-export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelProps> = ({
-  invoiceId,
-  isFinalized,
-  readOnly = false,
-  refreshKey = 0,
-  onUpdated,
-}) => {
-  const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
+export function AlgaPayInvoiceTimelinePanel(props: AlgaPayInvoiceTimelinePanelProps) {
+  const flag = useFeatureFlag('alga-pay', { defaultValue: false });
+  if (!flag.enabled || !props.isFinalized || !props.invoiceId) return null;
+  return <InvoiceTimeline key={JSON.stringify([props.invoiceId, props.readOnly ?? false])} {...props}
+    adjustmentsEnabled={flag.resolved && !flag.loading && !flag.error} />;
+}
+
+function InvoiceTimeline({
+  invoiceId, readOnly = false, refreshKey = 0, onUpdated, adjustmentsEnabled,
+}: AlgaPayInvoiceTimelinePanelProps & { adjustmentsEnabled: boolean }) {
+  const { t: tBilling } = useTranslation('msp/billing');
   const { t } = useTranslation('msp/invoicing');
   const { locale } = useFormatters();
 
+  const version = useRef(0);
+  const scope = useRef(0);
+  const [loading, setLoading] = useState(true);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [data, setData] = useState<AlgaPayInvoiceTimelineResult | null>(null);
   const [expanded, setExpanded] = useState(true);
   const [refundDialogOpen, setRefundDialogOpen] = useState(false);
@@ -131,51 +141,40 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
     ?? status.replace(/_/g, ' ');
 
   const loadTimeline = useCallback(async () => {
-    if (!algaPayEnabled || !isFinalized || !invoiceId) {
-      setData(null);
-      return;
-    }
+    const request = ++version.current;
+    const requestScope = scope.current;
+    setLoading(true);
     try {
       const result = await getAlgaPayInvoiceTimelineAction(invoiceId);
-      if (!result || isAlgaPayActionFailure(result)) {
+      if (requestScope !== scope.current) return;
+      if (!result || isAlgaPayActionFailure(result) || result.timeline.invoiceId !== invoiceId) {
+        version.current++;
+        setLoading(false);
+        setRefreshFailed(false);
         setData(null);
+        setFeedback(null);
+        setRefundDialogOpen(false);
         return;
       }
+      if (request !== version.current) return;
+      setRefreshFailed(false);
       setData(result);
     } catch {
-      setData(null);
+      if (request === version.current) setRefreshFailed(true);
+    } finally {
+      if (request === version.current) setLoading(false);
     }
-  }, [algaPayEnabled, isFinalized, invoiceId]);
+  }, [invoiceId]);
 
-  useEffect(() => {
-    let cancelled = false;
-    if (!algaPayEnabled || !isFinalized || !invoiceId) {
-      setData(null);
-      return () => {
-        cancelled = true;
-      };
-    }
-    void (async () => {
-      try {
-        const result = await getAlgaPayInvoiceTimelineAction(invoiceId);
-        if (cancelled) return;
-        if (!result || isAlgaPayActionFailure(result)) {
-          setData(null);
-          return;
-        }
-        setData(result);
-      } catch {
-        if (!cancelled) setData(null);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [algaPayEnabled, isFinalized, invoiceId, refreshKey]);
+  useLayoutEffect(() => () => { scope.current++; }, []);
+  useLayoutEffect(() => () => { version.current++; }, [refreshKey]);
+  useEffect(() => { void loadTimeline(); }, [loadTimeline, refreshKey]);
 
-  if (!algaPayEnabled || !isFinalized || !data) {
-    return null;
-  }
+  const refreshAfterUpdate = onUpdated ?? (() => void loadTimeline());
+  const refreshError = refreshFailed
+    ? <AlgaPayPaymentRefreshError refreshing={loading} onRetry={() => void loadTimeline()} />
+    : null;
+  if (!data) return refreshError;
 
   const { timeline: view, permissions } = data;
   const eligibleRefundPayments = view.refundablePayments.filter(
@@ -221,23 +220,34 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
             </span>
           ) : null}
 
-          {showRefundButton ? (
-            <Button
-              id="algapay-invoice-refund-button"
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setFeedback(null);
-                setRefundDialogOpen(true);
-              }}
-            >
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-              {t('invoicePreview.algapay.issueRefund', { defaultValue: 'Issue refund' })}
-            </Button>
-          ) : null}
+          {!readOnly && (
+            <AlgaPayAdjustmentEntry
+              enabled={adjustmentsEnabled}
+              invoiceId={invoiceId}
+              eligibilityRefresh={refreshKey}
+              locale={locale}
+              onReserved={refreshAfterUpdate}
+              legacy={showRefundButton ? (
+                <Button
+                  id="algapay-invoice-refund-button"
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setFeedback(null);
+                    setRefundDialogOpen(true);
+                  }}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {t('invoicePreview.algapay.issueRefund', { defaultValue: 'Issue refund' })}
+                </Button>
+              ) : null}
+            />
+          )}
         </div>
       </div>
+
+      {refreshError}
 
       {feedback ? (
         <Alert id="algapay-invoice-timeline-feedback" variant="success">
@@ -271,7 +281,7 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
           {view.payouts.length > 0 ? (
             <div
               id="algapay-invoice-payouts-strip"
-              className="flex flex-wrap items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-xs"
+              className="flex flex-wrap items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-inset text-xs"
             >
               <span className="font-medium text-[rgb(var(--color-text-700))]">
                 {t('invoicePreview.algapay.payoutsLabel', { defaultValue: 'Linked payouts:' })}
@@ -296,12 +306,12 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
 
           <ol
             id="algapay-invoice-timeline-list"
-            className="space-y-head border-l-2 border-[rgb(var(--color-border-200))] pl-3"
+            className="space-y-head border-l-2 border-[rgb(var(--color-border-200))] pl-indent"
           >
             {view.timeline.map((evt) => (
               <li
                 key={evt.eventKey}
-                className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-2.5 text-xs"
+                className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-inset text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-toolbar">
                   <div className="flex flex-wrap items-center gap-label">
@@ -311,7 +321,11 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
                     <span className="font-medium text-[rgb(var(--color-text-900))]">
                       {evt.title}
                     </span>
-                    {evt.reference ? (
+                    {evt.paymentDisplayReference ? (
+                      <span className="text-[rgb(var(--color-text-500))]">
+                        {tBilling('payments.adjustments.paymentReference', { reference: evt.paymentDisplayReference })}
+                      </span>
+                    ) : evt.reference ? (
                       <span className="text-[rgb(var(--color-text-500))]">
                         ({evt.reference})
                       </span>
@@ -364,13 +378,12 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
                 defaultValue: 'AlgaPay refund request submitted.',
               }),
             );
-            void loadTimeline();
-            onUpdated?.();
+            refreshAfterUpdate();
           }}
         />
       ) : null}
     </div>
   );
-};
+}
 
 export default AlgaPayInvoiceTimelinePanel;

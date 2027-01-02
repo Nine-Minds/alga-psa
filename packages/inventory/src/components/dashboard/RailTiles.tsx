@@ -3,15 +3,16 @@
 import React from 'react';
 import { CalendarClock, Ghost, PackageOpen, Route } from 'lucide-react';
 import { BentoTile } from '@alga-psa/ui/components/bento/BentoTile';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { cn } from '@alga-psa/ui/lib/utils';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { InventoryDashboardData } from '../../actions/inventoryDashboardActions';
 import { SectionEmpty, TileLink, clientHref, count, pct, shortDate, useCurrencyFormat, weekdayDate } from './shared';
 
-type Deployment = InventoryDashboardData['deployments'][number];
-type Pipeline = InventoryDashboardData['pipeline'];
-type Receiving = InventoryDashboardData['receiving_today'];
-type Ghost = InventoryDashboardData['ghost_week'];
+type Deployment = NonNullable<InventoryDashboardData['deployments']>[number];
+type Pipeline = NonNullable<InventoryDashboardData['pipeline']>;
+type Receiving = NonNullable<InventoryDashboardData['receiving_today']>;
+type Ghost = NonNullable<InventoryDashboardData['ghost_week']>;
 
 function statusLabel(status: Deployment['status'], t: ReturnType<typeof useTranslation>['t']) {
   switch (status) {
@@ -38,18 +39,26 @@ function statusClasses(status: Deployment['status']): string {
 function DeploymentRow({ deployment }: { deployment: Deployment }) {
   const { t } = useTranslation('features/inventory');
   const fill = Math.min(Math.max(deployment.readiness_pct, 0), 100);
-  const backorder = deployment.ordered > 0 ? Math.min(100 - fill, Math.round((deployment.backordered / deployment.ordered) * 100)) : 0;
-  const scope = deployment.top_line
-    ? t('dashboard.deployments.scope', '{{qty}}× {{name}} — {{staged}} staged · {{backordered}} backordered', {
-        qty: deployment.top_line.qty,
-        name: deployment.top_line.service_name ?? t('dashboard.deployments.itemFallback', 'item'),
-        staged: deployment.staged,
-        backordered: deployment.backordered,
-      })
-    : t('dashboard.deployments.scopeFallback', '{{staged}} staged · {{backordered}} backordered', {
-        staged: deployment.staged,
-        backordered: deployment.backordered,
-      });
+  const { backordered, staged, top_line } = deployment;
+  const backorder =
+    backordered != null && deployment.ordered > 0 ? Math.min(100 - fill, Math.round((backordered / deployment.ordered) * 100)) : 0;
+  const name = top_line?.service_name ?? t('dashboard.deployments.itemFallback', 'item');
+  // Backorder comes from purchase orders; without them the line says nothing about it.
+  let scope: string;
+  if (backordered == null) {
+    scope = top_line
+      ? t('dashboard.deployments.scopeStaged', '{{qty}}× {{name}} — {{staged}} staged', { qty: top_line.qty, name, staged })
+      : t('dashboard.deployments.scopeStagedFallback', '{{staged}} staged', { staged });
+  } else {
+    scope = top_line
+      ? t('dashboard.deployments.scope', '{{qty}}× {{name}} — {{staged}} staged · {{backordered}} backordered', {
+          qty: top_line.qty,
+          name,
+          staged,
+          backordered,
+        })
+      : t('dashboard.deployments.scopeFallback', '{{staged}} staged · {{backordered}} backordered', { staged, backordered });
+  }
   return (
     <div id={`inventory-dashboard-deployment-${deployment.so_id}`} className="border-t border-[rgb(var(--color-border-100))] py-tile-y first:border-t-0 first:pt-0 last:pb-0">
       <div className="flex min-w-0 flex-wrap items-center gap-toolbar">
@@ -61,14 +70,14 @@ function DeploymentRow({ deployment }: { deployment: Deployment }) {
           {deployment.client_name ?? deployment.so_number}
         </a>
         <span className="tabular-nums text-[11px] text-[rgb(var(--color-text-500))]">{shortDate(deployment.ship_date)}</span>
-        <span className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 tabular-nums text-[10px] text-[rgb(var(--color-text-500))]">
+        <Badge variant="default-muted" size="sm" className="tabular-nums">
           {deployment.days_out >= 0
             ? t('dashboard.deployments.countdownBefore', 'T-{{days}}', { days: deployment.days_out })
             : t('dashboard.deployments.countdownAfter', 'T+{{days}}', { days: Math.abs(deployment.days_out) })}
-        </span>
-        <span className={cn('rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide', statusClasses(deployment.status))}>
+        </Badge>
+        <Badge size="sm" className={cn('uppercase tracking-wide', statusClasses(deployment.status))}>
           {statusLabel(deployment.status, t)}
-        </span>
+        </Badge>
         <span
           className={cn(
             'ml-auto flex-shrink-0 text-base font-bold',
@@ -96,7 +105,7 @@ function DeploymentRow({ deployment }: { deployment: Deployment }) {
       </div>
       <p className="mt-fact text-xs text-[rgb(var(--color-text-600))]">{scope}</p>
       {deployment.feeder && deployment.status === 'at_risk' ? (
-        <div className="mt-head rounded-md border border-dashed border-amber-300 bg-amber-50 px-2.5 py-2 text-xs leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
+        <div className="mt-head rounded-md border border-dashed border-amber-300 bg-amber-50 p-inset text-xs leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
           {t('dashboard.deployments.feeder', 'Fed by {{po}} {{vendor}}, ETA {{eta}} — {{slack}}d slack.', {
             po: deployment.feeder.po_number,
             vendor: deployment.feeder.vendor_name ?? t('dashboard.deployments.vendorFallback', 'vendor'),
@@ -118,9 +127,9 @@ export function DeploymentsTile({ deployments }: { deployments: Deployment[] }) 
       subtitle={t('dashboard.deployments.subtitle', '{{count}} dated cutover(s)', { count: deployments.length })}
       icon={<CalendarClock className="h-4 w-4" />}
       action={
-        <span className="chip-primary rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+        <Badge size="sm" className="chip-primary uppercase tracking-wide border-transparent">
           {t('dashboard.deployments.eyebrow', 'This week')}
-        </span>
+        </Badge>
       }
     >
       <div className="space-y-0">
@@ -160,10 +169,10 @@ function FunnelRow({
   }[tone];
   const width = max > 0 ? Math.max(12, Math.round((amount / max) * 100)) : 12;
   return (
-    <div id={id} className="grid grid-cols-[70px_1fr_auto] items-center gap-2 text-xs">
+    <div id={id} className="grid grid-cols-[70px_1fr_auto] items-center gap-board-card text-xs">
       <span className="truncate text-[rgb(var(--color-text-500))]">{label}</span>
       <div className="h-6 rounded-md bg-[rgb(var(--color-border-100))]">
-        <div className={cn('flex h-full items-center rounded-md px-2 text-[10px] font-semibold text-white', toneClass)} style={{ width: `${Math.min(width, 100)}%` }}>
+        <div className={cn('flex h-full items-center rounded-md px-inset-x text-[10px] font-semibold text-white', toneClass)} style={{ width: `${Math.min(width, 100)}%` }}>
           <span className="truncate">{value}</span>
         </div>
       </div>
@@ -175,63 +184,80 @@ function FunnelRow({
 export function PipelineTile({ pipeline }: { pipeline: Pipeline }) {
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
-  const max = Math.max(pipeline.quotes.amount, pipeline.booked.amount, pipeline.fulfilling.amount, pipeline.invoiced_week, 1);
+  const { quotes, booked, fulfilling, invoiced_week } = pipeline;
+  const max = Math.max(quotes?.amount ?? 0, booked?.amount ?? 0, fulfilling?.amount ?? 0, invoiced_week ?? 0, 1);
   return (
     <BentoTile id="inventory-dashboard-pipeline" title={t('dashboard.pipeline.title', 'Sales-order pipeline')} icon={<Route className="h-4 w-4" />}>
       <div>
-        <div className="flex flex-wrap items-baseline gap-toolbar">
-          <span className="tabular-nums text-2xl font-semibold text-[rgb(var(--color-text-900))]">{money(pipeline.booked.amount)}</span>
-          <span className="text-xs text-[rgb(var(--color-text-500))]">
-            {t('dashboard.pipeline.openSos', '{{count}} open SOs', { count: pipeline.booked.count })}
-          </span>
+        {booked ? (
+          <div className="flex flex-wrap items-baseline gap-toolbar">
+            <span className="tabular-nums text-2xl font-semibold text-[rgb(var(--color-text-900))]">{money(booked.amount)}</span>
+            <span className="text-xs text-[rgb(var(--color-text-500))]">
+              {t('dashboard.pipeline.openSos', '{{count}} open SOs', { count: booked.count })}
+            </span>
+          </div>
+        ) : null}
+        <div className="mt-block space-y-head">
+          {quotes ? (
+            <FunnelRow
+              id="inventory-dashboard-pipeline-quotes"
+              label={t('dashboard.pipeline.quotes', 'Quote')}
+              value={t('dashboard.pipeline.quotesValue', '{{count}} open', { count: quotes.count })}
+              amount={quotes.amount}
+              max={max}
+              tone="primary"
+            />
+          ) : null}
+          {booked ? (
+            <FunnelRow
+              id="inventory-dashboard-pipeline-booked"
+              label={t('dashboard.pipeline.booked', 'SO booked')}
+              value={t('dashboard.pipeline.bookedValue', '{{count}} · {{draft}} draft', {
+                count: booked.count,
+                draft: booked.draft_count,
+              })}
+              amount={booked.amount}
+              max={max}
+              tone="primary"
+            />
+          ) : null}
+          {fulfilling ? (
+            <FunnelRow
+              id="inventory-dashboard-pipeline-fulfilling"
+              label={t('dashboard.pipeline.fulfilling', 'Fulfilling')}
+              value={
+                fulfilling.blocked_count == null
+                  ? t('dashboard.money.unbilled.soCount', '{{count}} SOs', { count: fulfilling.count })
+                  : t('dashboard.pipeline.fulfillingValue', '{{count}} backorder', { count: fulfilling.blocked_count })
+              }
+              amount={fulfilling.amount}
+              max={max}
+              tone="amber"
+            />
+          ) : null}
+          {invoiced_week != null ? (
+            <FunnelRow
+              id="inventory-dashboard-pipeline-invoiced"
+              label={t('dashboard.pipeline.invoiced', 'Invoiced')}
+              value={t('dashboard.pipeline.invoicedValue', 'this wk')}
+              amount={invoiced_week}
+              max={max}
+              tone="green"
+            />
+          ) : null}
         </div>
-        <div className="mt-block space-y-2">
-          <FunnelRow
-            id="inventory-dashboard-pipeline-quotes"
-            label={t('dashboard.pipeline.quotes', 'Quote')}
-            value={t('dashboard.pipeline.quotesValue', '{{count}} open', { count: pipeline.quotes.count })}
-            amount={pipeline.quotes.amount}
-            max={max}
-            tone="primary"
-          />
-          <FunnelRow
-            id="inventory-dashboard-pipeline-booked"
-            label={t('dashboard.pipeline.booked', 'SO booked')}
-            value={t('dashboard.pipeline.bookedValue', '{{count}} · {{draft}} draft', {
-              count: pipeline.booked.count,
-              draft: pipeline.booked.draft_count,
-            })}
-            amount={pipeline.booked.amount}
-            max={max}
-            tone="primary"
-          />
-          <FunnelRow
-            id="inventory-dashboard-pipeline-fulfilling"
-            label={t('dashboard.pipeline.fulfilling', 'Fulfilling')}
-            value={t('dashboard.pipeline.fulfillingValue', '{{count}} backorder', { count: pipeline.fulfilling.blocked_count })}
-            amount={pipeline.fulfilling.amount}
-            max={max}
-            tone="amber"
-          />
-          <FunnelRow
-            id="inventory-dashboard-pipeline-invoiced"
-            label={t('dashboard.pipeline.invoiced', 'Invoiced')}
-            value={t('dashboard.pipeline.invoicedValue', 'this wk')}
-            amount={pipeline.invoiced_week}
-            max={max}
-            tone="green"
-          />
-        </div>
-        {pipeline.fulfilling.blocked_count > 0 ? (
+        {fulfilling?.blocked_count ? (
           <p className="mt-block text-xs text-amber-700 dark:text-amber-300">
-            {t('dashboard.pipeline.blocked', '{{count}} SOs blocked on backorder', { count: pipeline.fulfilling.blocked_count })}
+            {t('dashboard.pipeline.blocked', '{{count}} SOs blocked on backorder', { count: fulfilling.blocked_count })}
           </p>
         ) : null}
-        <div className="mt-block">
-          <TileLink id="inventory-dashboard-all-sos-link" href="/msp/inventory/sales-orders">
-            {t('dashboard.pipeline.allSos', 'All SOs')}
-          </TileLink>
-        </div>
+        {booked ? (
+          <div className="mt-block">
+            <TileLink id="inventory-dashboard-all-sos-link" href="/msp/inventory/sales-orders">
+              {t('dashboard.pipeline.allSos', 'All SOs')}
+            </TileLink>
+          </div>
+        ) : null}
       </div>
     </BentoTile>
   );
@@ -257,12 +283,12 @@ export function ReceivingTile({ receiving }: { receiving: Receiving }) {
             <SectionEmpty id="inventory-dashboard-receiving-empty">{t('dashboard.receivingToday.empty', 'No purchase orders land today.')}</SectionEmpty>
           ) : (
             receiving.pos.map((po) => (
-              <div key={po.po_id} className="flex min-w-0 items-center justify-between gap-block py-2 text-xs first:pt-0 last:pb-0">
+              <div key={po.po_id} className="flex min-w-0 items-center justify-between gap-block py-list-row text-xs first:pt-0 last:pb-0">
                 <span className="min-w-0 truncate">
                   <a id={`inventory-dashboard-receiving-po-${po.po_id}`} href="/msp/inventory/purchase-orders" className="font-medium text-[rgb(var(--color-primary-600))] hover:underline">
                     {po.po_number}
                   </a>
-                  <span className="ml-1 text-[rgb(var(--color-text-600))]">{po.vendor_name ?? t('dashboard.receivingToday.vendorFallback', 'Vendor')}</span>
+                  <span className="ml-toolbar text-[rgb(var(--color-text-600))]">{po.vendor_name ?? t('dashboard.receivingToday.vendorFallback', 'Vendor')}</span>
                 </span>
                 <span className="flex-shrink-0 tabular-nums font-medium text-[rgb(var(--color-text-900))]">{money(po.amount)}</span>
               </div>
@@ -270,7 +296,7 @@ export function ReceivingTile({ receiving }: { receiving: Receiving }) {
           )}
         </div>
         {receiving.flag ? (
-          <div className="mt-block rounded-md bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:bg-red-500/15 dark:text-red-300">
+          <div className="mt-block rounded-md bg-red-50 p-inset text-xs leading-5 text-red-800 dark:bg-red-500/15 dark:text-red-300">
             {t('dashboard.receivingToday.flag', 'Flag: {{po}} lands with {{slack}}d slack before {{client}} cutover.', {
               po: receiving.flag.po_number,
               slack: receiving.flag.slack_days,
@@ -305,29 +331,30 @@ export function GhostUsageTile({ ghost }: { ghost: Ghost }) {
         <p className="mt-block text-sm leading-5 text-[rgb(var(--color-text-600))]">
           {t('dashboard.ghostWeek.explainer', 'Hardware tickets closed with no material posted — unbilled labor-only closes by tech.')}
         </p>
-        <div className="mt-block flex flex-wrap gap-1.5 border-t border-[rgb(var(--color-border-100))] pt-block">
+        <div className="mt-block flex flex-wrap gap-toolbar border-t border-[rgb(var(--color-border-100))] pt-block">
           {ghost.techs.length === 0 ? (
             <span className="text-sm text-[rgb(var(--color-text-400))]">{t('dashboard.ghostWeek.empty', 'No ghost usage candidates this week.')}</span>
           ) : (
             ghost.techs.map((tech) => (
-              <span
+              <Badge variant="default-muted"
                 key={tech.name}
-                className="rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-2 py-1 text-[11px] font-medium text-[rgb(var(--color-text-700))]"
               >
                 {t('dashboard.ghostWeek.techChip', '{{name}} · {{count}}{{amount}}', {
                   name: tech.name,
                   count: tech.count,
                   amount: tech.est == null ? '' : ` · ${money(tech.est)}`,
                 })}
-              </span>
+              </Badge>
             ))
           )}
         </div>
-        <div className="mt-block">
-          <TileLink id="inventory-dashboard-ghost-usage-link" href="/msp/inventory/ghost-usage">
-            {t('dashboard.ghostWeek.review', 'Review ghost usage')}
-          </TileLink>
-        </div>
+        {ghost.href && (
+          <div className="mt-block">
+            <TileLink id="inventory-dashboard-ghost-usage-link" href={ghost.href}>
+              {t('dashboard.ghostWeek.review', 'Review ghost usage')}
+            </TileLink>
+          </div>
+        )}
       </div>
     </BentoTile>
   );

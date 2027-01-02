@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Archive, FlaskConical, Layers3, type LucideIcon, MoreVertical, Sparkles, Users } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -59,9 +60,9 @@ import {
   type AuthorizationSimulationDecision,
   type AuthorizationSimulationOption,
 } from 'ee/server/src/lib/actions/auth/authorizationBundleActions';
+import { bundleRuleActionsForResource, isBundleRuleAction } from '@alga-psa/authorization/bundles/catalog';
 import { buildResourceSections, type ResourceSection } from './policyResourceSections';
 
-const ACTION_OPTIONS = ['read', 'create', 'update', 'delete', 'approve'];
 const ASSIGNMENT_TARGET_TYPES = ['role', 'team', 'user', 'api_key'] as const;
 
 type AssignmentTargetType = (typeof ASSIGNMENT_TARGET_TYPES)[number];
@@ -220,8 +221,8 @@ function OverviewMetricCard({
 }) {
   return (
     <div className="rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-1">
+      <div className="flex items-start justify-between gap-block">
+        <div className="space-y-fact">
           <div className="text-sm text-[rgb(var(--color-text-500))]">
             {title}
           </div>
@@ -230,7 +231,7 @@ function OverviewMetricCard({
           </div>
           <p className="text-xs text-[rgb(var(--color-text-500))]">{subtitle}</p>
         </div>
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[rgb(var(--color-primary-100))] dark:bg-[rgb(var(--color-primary-400)/0.22)]">
+        <div className="flex h-control-lg w-control-lg items-center justify-center rounded-lg bg-[rgb(var(--color-primary-100))] dark:bg-[rgb(var(--color-primary-400)/0.22)]">
           <Icon className="h-5 w-5 text-[rgb(var(--color-primary-700))] dark:text-[rgb(var(--color-primary-800))]" />
         </div>
       </div>
@@ -527,10 +528,11 @@ export default function PolicyManagement() {
     return groups;
   }, [assignmentData]);
 
-  const actionOptions = useMemo<SelectOption[]>(
-    () => ACTION_OPTIONS.map((action) => ({ value: action, label: action })),
-    []
-  );
+  const actionOptions = (resourceType: string): SelectOption[] =>
+    bundleRuleActionsForResource(resourceType).map((action) => ({
+      value: action,
+      label: t(`policyManagement.actions.${action}`, { defaultValue: action }),
+    }));
 
   const assignmentTargetTypeOptions = useMemo<SelectOption[]>(
     () =>
@@ -905,7 +907,7 @@ export default function PolicyManagement() {
     // Parameters are lowercased to read naturally mid-sentence; a message that opens with one still starts a sentence.
     const asSentence = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
     return (
-      <ul id={`authorization-bundle-simulator-explanations-${revision}`} className="space-y-1 text-sm text-[rgb(var(--color-text-900))]">
+      <ul id={`authorization-bundle-simulator-explanations-${revision}`} className="space-y-fact text-sm text-[rgb(var(--color-text-900))]">
         {decision.explanations.map((explanation) => (
           <li key={explanation.code} id={`authorization-bundle-simulator-explanation-${revision}-${explanation.kind}`}>
             {asSentence(
@@ -936,8 +938,8 @@ export default function PolicyManagement() {
           ? t('policyManagement.library.statusLabels.active')
           : t('policyManagement.library.statusLabels.archived');
         return (
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="space-y-head">
+            <div className="flex flex-wrap items-center gap-toolbar">
               <div className="font-medium text-[rgb(var(--color-text-900))]">{entry.name}</div>
               {entry.isSystem ? <Badge variant="outline">{t('policyManagement.library.badges.starter')}</Badge> : null}
               {entry.baseline === 'closed' ? (
@@ -1019,7 +1021,7 @@ export default function PolicyManagement() {
               <Button
                 id={`authorization-bundle-actions-${entry.bundleId}`}
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                size="icon-xs"
                 onClick={(event) => event.stopPropagation()}
               >
                 <span className="sr-only">
@@ -1179,7 +1181,7 @@ export default function PolicyManagement() {
         <SettingsSection
           wide
           title={(
-            <span className="flex flex-wrap items-center gap-2">
+            <span className="flex flex-wrap items-center gap-toolbar">
               <BackNav
                 id="authorization-bundle-close-workspace-button"
                 onBack={() => closeWorkspace()}
@@ -1217,9 +1219,9 @@ export default function PolicyManagement() {
         >
           {activeWorkspacePanel === 'editor' ? (
             <div className="space-y-field">
-              <div className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-sm font-medium text-[rgb(var(--color-text-900))]">
+              <div className="flex flex-wrap items-start justify-between gap-block rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
+                <div className="space-y-fact">
+                  <div className="flex items-center gap-toolbar text-sm font-medium text-[rgb(var(--color-text-900))]">
                     <Sparkles className="h-4 w-4 text-[rgb(var(--color-primary-600))]" />
                     {t('policyManagement.editor.header')}
                   </div>
@@ -1260,10 +1262,10 @@ export default function PolicyManagement() {
 
                   <div
                     id="authorization-bundle-baseline-panel"
-                    className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]"
+                    className="space-y-block rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-toolbar">
+                      <div className="space-y-fact">
                         <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
                           {t('policyManagement.editor.baseline.title')}
                         </div>
@@ -1286,7 +1288,7 @@ export default function PolicyManagement() {
                       )}
                     </div>
                     {editorData.draftBaseline === 'closed' ? (
-                      <div id="authorization-bundle-closed-denial-preview" className="space-y-2 text-sm">
+                      <div id="authorization-bundle-closed-denial-preview" className="space-y-head text-sm">
                         <div className="font-medium text-[rgb(var(--color-text-900))]">
                           {t('policyManagement.editor.baseline.previewTitle')}
                         </div>
@@ -1295,12 +1297,12 @@ export default function PolicyManagement() {
                         ) : (
                           <>
                             <p className="text-muted-foreground">{t('policyManagement.editor.baseline.previewIntro')}</p>
-                            <ul className="space-y-1">
+                            <ul className="space-y-fact">
                               {editorData.closedDenialPreview.entries.map((entry) => (
                                 <li
                                   key={entry.resourceType}
                                   id={`authorization-bundle-closed-denial-${entry.resourceType}`}
-                                  className="flex flex-wrap items-center gap-2"
+                                  className="flex flex-wrap items-center gap-toolbar"
                                 >
                                   <span className="font-medium">
                                     {t(`policyManagement.resourceTypes.${entry.resourceType}`, {
@@ -1381,14 +1383,14 @@ export default function PolicyManagement() {
 
                     return (
                       <div key={section.resourceType} className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center justify-between gap-toolbar">
                           <div className="space-y-title">
                             <h4 className="font-semibold leading-5">{sectionLabel}</h4>
                             <p className="text-sm text-muted-foreground">{emptyRulesLabel}</p>
                           </div>
                           <Badge variant="outline">{ruleCountLabel}</Badge>
                         </div>
-                        <div className="space-y-3">
+                        <div className="space-y-block">
                           {sectionRules.length === 0 ? (
                             <div className="rounded-lg border border-dashed border-[rgb(var(--color-border-300))] p-tile text-sm text-muted-foreground">
                               {emptyRulesLabel}
@@ -1399,9 +1401,9 @@ export default function PolicyManagement() {
                                 key={rule.ruleId}
                                 className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]"
                               >
-                                <div className="flex flex-wrap items-start justify-between gap-3">
-                                  <div className="min-w-0 flex-1 space-y-3">
-                                    <div className="flex flex-wrap items-center gap-2">
+                                <div className="flex flex-wrap items-start justify-between gap-toolbar">
+                                  <div className="min-w-0 flex-1 space-y-block">
+                                    <div className="flex flex-wrap items-center gap-toolbar">
                                       <Badge variant="outline">{rule.action}</Badge>
                                       <Badge variant="secondary">{rule.templateKey}</Badge>
                                       {rule.constraintKey ? (
@@ -1412,43 +1414,43 @@ export default function PolicyManagement() {
                                       {summarizeRule(rule)}
                                     </div>
                                     {rule.selectedClientIds.length > 0 ? (
-                                      <div className="space-y-1">
+                                      <div className="space-y-fact">
                                         <div className="text-xs font-medium text-[rgb(var(--color-text-500))]">{t('policyManagement.editor.rule.selectedClientScopes')}</div>
-                                        <div className="flex flex-wrap gap-2">
+                                        <div className="flex flex-wrap gap-toolbar">
                                           {renderNamedIds(rule.selectedClientIds, 'client').map((clientName) => (
-                                            <span key={clientName} className="rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]">
+                                            <Badge key={clientName} className="border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]">
                                               {clientName}
-                                            </span>
+                                            </Badge>
                                           ))}
                                         </div>
                                       </div>
                                     ) : null}
                                     {rule.selectedBoardIds.length > 0 ? (
-                                      <div className="space-y-1">
+                                      <div className="space-y-fact">
                                         <div className="text-xs font-medium text-[rgb(var(--color-text-500))]">{t('policyManagement.editor.rule.selectedBoardScopes')}</div>
-                                        <div className="flex flex-wrap gap-2">
+                                        <div className="flex flex-wrap gap-toolbar">
                                           {renderNamedIds(rule.selectedBoardIds, 'board').map((boardName) => (
-                                            <span key={boardName} className="rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]">
+                                            <Badge key={boardName} className="border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]">
                                               {boardName}
-                                            </span>
+                                            </Badge>
                                           ))}
                                         </div>
                                       </div>
                                     ) : null}
                                     {rule.redactedFields.length > 0 ? (
-                                      <div className="space-y-1">
+                                      <div className="space-y-fact">
                                         <div className="text-xs font-medium text-[rgb(var(--color-text-500))]">{t('policyManagement.editor.rule.redactedFields')}</div>
-                                        <div className="flex flex-wrap gap-2">
+                                        <div className="flex flex-wrap gap-toolbar">
                                           {rule.redactedFields.map((field) => (
-                                            <span key={field} className="rounded-full border border-[rgb(var(--color-accent-200))] bg-[rgb(var(--color-accent-50))] px-3 py-1 text-xs text-[rgb(var(--color-accent-900))] dark:text-[rgb(var(--color-accent-700))]">
+                                            <Badge key={field} className="border-[rgb(var(--color-accent-200))] bg-[rgb(var(--color-accent-50))] text-[rgb(var(--color-accent-900))] dark:text-[rgb(var(--color-accent-700))]">
                                               {field}
-                                            </span>
+                                            </Badge>
                                           ))}
                                         </div>
                                       </div>
                                     ) : null}
                                   </div>
-                                  <div className="flex gap-2">
+                                  <div className="flex gap-toolbar">
                                     <Button
                                       id={`authorization-bundle-edit-rule-${rule.ruleId}`}
                                       size="sm"
@@ -1474,8 +1476,8 @@ export default function PolicyManagement() {
                         </div>
 
                         <div className="space-y-field rounded-lg border border-dashed border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] p-tile">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-toolbar">
+                            <div className="space-y-fact">
                               <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">{ruleFormTitle}</div>
                               {ruleFormHelper ? (
                                 <div className="text-xs text-muted-foreground">{ruleFormHelper}</div>
@@ -1495,7 +1497,7 @@ export default function PolicyManagement() {
                               <div className="mb-label text-muted-foreground">{t('policyManagement.editor.ruleForm.action')}</div>
                               <CustomSelect
                                 id={`authorization-bundle-rule-action-${section.resourceType}`}
-                                options={actionOptions}
+                                options={actionOptions(section.resourceType)}
                                 value={draft.action}
                                 onValueChange={(value) => updateRuleDraft(section.resourceType, { action: value })}
                               />
@@ -1523,7 +1525,7 @@ export default function PolicyManagement() {
                           </div>
 
                           {draft.templateKey === 'selected_clients' ? (
-                            <div className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
+                            <div className="space-y-block rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
                               <div className="text-sm font-medium">{t('policyManagement.editor.scopes.clientTitle')}</div>
                               <SettingsRow>
                                 <ClientPicker
@@ -1552,14 +1554,14 @@ export default function PolicyManagement() {
                                   label={t('policyManagement.editor.scopes.addClientScope')}
                                 />
                               </SettingsRow>
-                              <div className="flex flex-wrap gap-2">
+                              <div className="flex flex-wrap gap-toolbar">
                                 {draft.selectedClientIds.length === 0 ? (
                                   <span className="text-xs text-muted-foreground">{t('policyManagement.editor.scopes.noClientScopes')}</span>
                                 ) : (
                                   draft.selectedClientIds.map((clientId) => (
-                                    <div
+                                    <Badge
                                       key={clientId}
-                                      className="flex items-center gap-2 rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]"
+                                      className="border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]"
                                     >
                                       <span>{clientNameById.get(clientId) ?? clientId}</span>
                                       <button
@@ -1574,7 +1576,7 @@ export default function PolicyManagement() {
                                       >
                                         {t('policyManagement.editor.scopes.remove')}
                                       </button>
-                                    </div>
+                                    </Badge>
                                   ))
                                 )}
                               </div>
@@ -1582,7 +1584,7 @@ export default function PolicyManagement() {
                           ) : null}
 
                           {draft.templateKey === 'selected_boards' ? (
-                            <div className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
+                            <div className="space-y-block rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
                               <div className="text-sm font-medium">{t('policyManagement.editor.scopes.boardTitle')}</div>
                               <SettingsRow>
                                 <CustomSelect
@@ -1607,14 +1609,14 @@ export default function PolicyManagement() {
                                   label={t('policyManagement.editor.scopes.addBoardScope')}
                                 />
                               </SettingsRow>
-                              <div className="flex flex-wrap gap-2">
+                              <div className="flex flex-wrap gap-toolbar">
                                 {draft.selectedBoardIds.length === 0 ? (
                                   <span className="text-xs text-muted-foreground">{t('policyManagement.editor.scopes.noBoardScopes')}</span>
                                 ) : (
                                   draft.selectedBoardIds.map((boardId) => (
-                                    <div
+                                    <Badge
                                       key={boardId}
-                                      className="flex items-center gap-2 rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]"
+                                      className="border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]"
                                     >
                                       <span>{boardNameById.get(boardId) ?? boardId}</span>
                                       <button
@@ -1629,7 +1631,7 @@ export default function PolicyManagement() {
                                       >
                                         {t('policyManagement.editor.scopes.remove')}
                                       </button>
-                                    </div>
+                                    </Badge>
                                   ))
                                 )}
                               </div>
@@ -1649,7 +1651,7 @@ export default function PolicyManagement() {
                                   })
                                 }
                               />
-                              <div className="mt-1 text-xs text-muted-foreground">
+                              <div className="mt-help text-xs text-muted-foreground">
                                 {t('policyManagement.editor.redaction.helper')}
                               </div>
                             </label>
@@ -1674,7 +1676,7 @@ export default function PolicyManagement() {
 
           {activeWorkspacePanel === 'assignments' ? (
             <div className="space-y-field">
-              <div className="flex items-center gap-2 text-sm font-medium text-[rgb(var(--color-text-900))]">
+              <div className="flex items-center gap-toolbar text-sm font-medium text-[rgb(var(--color-text-900))]">
                 <Users className="h-4 w-4 text-[rgb(var(--color-primary-600))]" />
                 {t('policyManagement.assignments.header')}
               </div>
@@ -1687,7 +1689,7 @@ export default function PolicyManagement() {
               ) : (
                 <>
                   <div className="rounded-lg border border-dashed border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] p-tile">
-                    <div className="mb-3 text-sm font-medium text-[rgb(var(--color-text-900))]">{t('policyManagement.assignments.addAssignment')}</div>
+                    <div className="mb-head text-sm font-medium text-[rgb(var(--color-text-900))]">{t('policyManagement.assignments.addAssignment')}</div>
                     <SettingsRow>
                       <CustomSelect
                         id="authorization-bundle-assignment-target-type"
@@ -1749,13 +1751,13 @@ export default function PolicyManagement() {
                       {t('policyManagement.assignments.empty')}
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 gap-field lg:grid-cols-2">
+                    <CardColumns wide>
                       {ASSIGNMENT_TARGET_TYPES.map((targetType) => {
                         const rows = groupedAssignments.get(targetType) ?? [];
                         const targetLabel = t(TARGET_TYPE_LABEL_KEYS[targetType]);
                         return (
                           <div key={targetType} className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
-                            <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center justify-between gap-toolbar">
                               <h4 className="font-semibold leading-5">{targetLabel}</h4>
                               <Badge variant="outline">{rows.length}</Badge>
                             </div>
@@ -1769,8 +1771,8 @@ export default function PolicyManagement() {
                                   : t('policyManagement.assignments.statusLabels.disabled');
                                 return (
                                   <div key={assignment.assignmentId} className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
-                                    <div className="flex items-start justify-between gap-3">
-                                      <div className="space-y-1">
+                                    <div className="flex items-start justify-between gap-toolbar">
+                                      <div className="space-y-fact">
                                         <div className="font-medium text-[rgb(var(--color-text-900))]">{assignment.targetLabel}</div>
                                         <div className="text-xs text-muted-foreground">{assignment.targetId}</div>
                                       </div>
@@ -1778,7 +1780,7 @@ export default function PolicyManagement() {
                                         {statusLabel}
                                       </Badge>
                                     </div>
-                                    <div className="mt-3 flex justify-end">
+                                    <div className="mt-block flex justify-end">
                                       <Button
                                         id={`authorization-bundle-assignment-status-${assignment.assignmentId}`}
                                         size="sm"
@@ -1800,7 +1802,7 @@ export default function PolicyManagement() {
                           </div>
                         );
                       })}
-                    </div>
+                    </CardColumns>
                   )}
                 </>
               )}
@@ -1809,7 +1811,7 @@ export default function PolicyManagement() {
 
           {activeWorkspacePanel === 'simulator' ? (
             <div className="space-y-field">
-              <div className="flex items-center gap-2 text-sm font-medium text-[rgb(var(--color-text-900))]">
+              <div className="flex items-center gap-toolbar text-sm font-medium text-[rgb(var(--color-text-900))]">
                 <FlaskConical className="h-4 w-4 text-[rgb(var(--color-primary-600))]" />
                 {t('policyManagement.simulator.header')}
               </div>
@@ -1829,6 +1831,7 @@ export default function PolicyManagement() {
                         value={simulatorResourceType}
                         onValueChange={(value) => {
                           setSimulatorResourceType(value);
+                          if (!isBundleRuleAction(value, simulatorAction)) setSimulatorAction('read');
                           setSimulatorRecordId('');
                           setSimulationResult(null);
                         }}
@@ -1839,7 +1842,7 @@ export default function PolicyManagement() {
                       <div className="mb-label text-muted-foreground">{t('policyManagement.simulator.action')}</div>
                       <CustomSelect
                         id="authorization-bundle-simulator-action"
-                        options={actionOptions}
+                        options={actionOptions(simulatorResourceType)}
                         value={simulatorAction}
                         onValueChange={setSimulatorAction}
                       />
@@ -1922,30 +1925,30 @@ export default function PolicyManagement() {
                 <div className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
                   <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">{t('policyManagement.simulator.resultTitle')}</div>
                   {simulationResult ? (
-                    <div className="grid gap-3">
-                      <div className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
-                        <div className="flex items-center justify-between gap-2">
+                    <div className="grid gap-block">
+                      <div className="space-y-block rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
+                        <div className="flex items-center justify-between gap-toolbar">
                           <h4 className="font-medium text-[rgb(var(--color-text-900))]">{t('policyManagement.simulator.draftRevision')}</h4>
                           <Badge variant={simulationResult.draft.allowed ? 'default' : 'error'}>
                             {simulationResult.draft.allowed ? t('policyManagement.simulator.allowed') : t('policyManagement.simulator.denied')}
                           </Badge>
                         </div>
                         {renderExplanations(simulationResult.draft, 'draft')}
-                        <div className="space-y-1 text-xs text-muted-foreground">
+                        <div className="space-y-fact text-xs text-muted-foreground">
                           {simulationResult.draft.reasonCodes.map((code) => (
                             <div key={code}>{code}</div>
                           ))}
                         </div>
                       </div>
-                      <div className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
-                        <div className="flex items-center justify-between gap-2">
+                      <div className="space-y-block rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
+                        <div className="flex items-center justify-between gap-toolbar">
                           <h4 className="font-medium text-[rgb(var(--color-text-900))]">{t('policyManagement.simulator.publishedRevision')}</h4>
                           <Badge variant={simulationResult.published.allowed ? 'default' : 'error'}>
                             {simulationResult.published.allowed ? t('policyManagement.simulator.allowed') : t('policyManagement.simulator.denied')}
                           </Badge>
                         </div>
                         {renderExplanations(simulationResult.published, 'published')}
-                        <div className="space-y-1 text-xs text-muted-foreground">
+                        <div className="space-y-fact text-xs text-muted-foreground">
                           {simulationResult.published.reasonCodes.map((code) => (
                             <div key={code}>{code}</div>
                           ))}

@@ -9,7 +9,7 @@ describe('asset authorization kernel contracts', () => {
 
   it('T021: keeps selected asset surfaces on shared kernel with baseline + bundle narrowing composition', () => {
     expect(source).toContain('async function resolveAssetAuthorizationRecords(');
-    expect(source).toContain('async function createAssetReadAuthorizationContext(');
+    expect(source).toContain('const createAssetReadAuthorizationContext = createSharedAssetReadContext;');
     expect(source).toContain('async function authorizeAssetReadDecision(');
     expect(source).toContain('async function assertAssetReadAllowed(');
     expect(source).toContain('export const getAsset = withAuth(async (user, { tenant }, asset_id: string)');
@@ -77,16 +77,14 @@ describe('asset authorization kernel contracts', () => {
 
     const occurrenceGuard = source.slice(
       source.indexOf('async function getOccurrenceForMutation('),
-      source.indexOf('/** Tenant-wide work queue.')
+      source.indexOf('async function loadVisibleMaintenanceOccurrences(')
     );
     expect(occurrenceGuard).toContain('createAuthorizedAssetUpdateContextForUser');
 
     for (const action of [
       'createMaintenanceSchedule',
       'updateMaintenanceSchedule',
-      'deleteMaintenanceSchedule',
       'setSchedulePaused',
-      'setOccurrenceTicketAssignee',
       'recordMaintenanceHistory',
     ]) {
       const start = source.indexOf(`export const ${action} = withAuth(`);
@@ -95,6 +93,14 @@ describe('asset authorization kernel contracts', () => {
       expect(source.slice(start, end === -1 ? undefined : end), action)
         .toContain('createAuthorizedAssetUpdateContextForUser');
     }
+
+    const removal = source.slice(source.indexOf('export const deleteMaintenanceSchedule'), source.indexOf('function asOccurrence'));
+    expect(removal).toContain("existingSchedule.asset_id, 'delete'");
+    const assignment = source.slice(source.indexOf('export const setOccurrenceTicketAssignee'), source.indexOf('export const recordMaintenanceHistory'));
+    expect(assignment).toContain('authorizeAssetLinkedRecord');
+    expect(assignment).toContain("assetAction: 'update'");
+    expect(assignment).toContain("entityAction: 'update'");
+    expect(assignment).toMatch(/authorizeAssetLinkedRecord\([\s\S]*?await setPrimaryTicketAssignee\(/);
   });
 
   it('returns read denials as permission errors instead of letting them escape the action catch', () => {

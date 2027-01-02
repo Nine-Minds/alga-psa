@@ -5,7 +5,8 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { isTrustedOpenerMessage } from '@alga-psa/shared/lib/oauth/openerMessaging';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -77,15 +78,25 @@ export function GoogleCalendarProviderForm({
     }
   }, [provider]);
 
+  // The popup this form opened; only messages from it are trusted.
+  const popupRef = useRef<Window | null>(null);
+
   // Listen for OAuth callback messages
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'oauth-callback' && event.data?.provider === 'google' && event.data?.resource === 'calendar') {
+      if (
+        isTrustedOpenerMessage(event, {
+          origin: window.location.origin,
+          popup: popupRef.current,
+          provider: 'google',
+          resource: 'calendar',
+        })
+      ) {
         if (event.data.success) {
           setOAuthStatus('success');
           setOAuthError(null);
-          if (event.data.data?.calendarProviderId) {
-            setCalendarProviderId(event.data.data.calendarProviderId);
+          if (event.data.providerId) {
+            setCalendarProviderId(event.data.providerId);
           }
           if (onSuccess) {
             onSuccess();
@@ -167,6 +178,7 @@ export function GoogleCalendarProviderForm({
         'width=600,height=700,scrollbars=yes,resizable=yes'
       );
 
+      popupRef.current = popup;
       if (!popup) {
         throw new Error(t('calendar.providers.common.oauth.popupBlocked', { defaultValue: 'Popup blocked. Please allow popups for this site.' }));
       }
@@ -319,7 +331,7 @@ export function GoogleCalendarProviderForm({
             {!googleConfigReady && (
               <Alert variant="destructive">
                 <AlertDescription>
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     <div className="font-medium">{t('calendar.providers.google.configAlert.title', { defaultValue: 'Google is not configured for this tenant.' })}</div>
                     <div
                       className="text-sm"
@@ -355,7 +367,7 @@ export function GoogleCalendarProviderForm({
                     <Badge
                       id="google-oauth-status-badge"
                       variant={getOAuthBadgeVariant()}
-                      className="flex items-center gap-1"
+                      className="flex items-center"
                     >
                       {oauthStatus === 'success' && <CheckCircle className="h-3 w-3" />}
                       {oauthStatus === 'authorizing' && <Clock className="h-3 w-3" />}
@@ -373,19 +385,19 @@ export function GoogleCalendarProviderForm({
                 >
                   {oauthStatus === 'authorizing' && (
                     <>
-                      <Clock className="h-4 w-4 mr-toolbar animate-spin" />
+                      <Clock className="h-4 w-4 animate-spin" />
                       {t('calendar.providers.common.oauth.connecting', { defaultValue: 'Connecting...' })}
                     </>
                   )}
                   {oauthStatus === 'success' && (
                     <>
-                      <CheckCircle className="h-4 w-4 mr-toolbar" />
+                      <CheckCircle className="h-4 w-4" />
                       {t('calendar.providers.common.oauth.connected', { defaultValue: 'Connected' })}
                     </>
                   )}
                   {(oauthStatus === 'idle' || oauthStatus === 'error') && (
                     <>
-                      <ExternalLink className="h-4 w-4 mr-toolbar" />
+                      <ExternalLink className="h-4 w-4" />
                       {t('calendar.providers.common.oauth.connect', { defaultValue: 'Connect' })}
                     </>
                   )}

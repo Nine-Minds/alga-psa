@@ -52,12 +52,12 @@ export function AlgaPayOnboardingReviewCard({
                   ? t('payments.actions.connectAlgaPay', { defaultValue: 'Connect AlgaPay' })
                   : t('payments.actions.startOnboarding', { defaultValue: 'Start hosted onboarding' })}
             </span>
-            <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+            <ArrowUpRight className="h-3.5 w-3.5" />
           </Button>
         </div>
       </CardHeader>
 
-      <CardContent className="pt-0">
+      <CardContent>
         <div className="grid grid-cols-1 gap-block md:grid-cols-3">
           <div
             id="algapay-review-terms"

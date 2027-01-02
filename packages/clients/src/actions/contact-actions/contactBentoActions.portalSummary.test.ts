@@ -19,9 +19,7 @@ const state: {
   portalUser: Row;
   invitation: Row;
   contact: Row;
-  /** Addresses the MSP kept on the contact besides its primary one. */
-  additionalEmails: string[];
-} = { portalUser: undefined, invitation: undefined, contact: undefined, additionalEmails: [] };
+} = { portalUser: undefined, invitation: undefined, contact: undefined };
 
 function builderFor(table: string) {
   const row = table === 'users'
@@ -37,13 +35,6 @@ function builderFor(table: string) {
     },
     select: () => builder,
     first: async () => row,
-    // The additional-address read awaits the query itself, like a knex select.
-    then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
-      Promise.resolve(
-        table === 'contact_additional_email_addresses'
-          ? state.additionalEmails.map((email_address) => ({ email_address }))
-          : [],
-      ).then(resolve, reject),
   };
   return builder;
 }
@@ -78,7 +69,6 @@ beforeEach(() => {
   state.portalUser = undefined;
   state.contact = { email: CONTACT_EMAIL, is_inactive: false };
   state.invitation = undefined;
-  state.additionalEmails = [];
 });
 
 describe('getContactPortalSummary', () => {
@@ -115,13 +105,13 @@ describe('getContactPortalSummary', () => {
     expect((await getContactPortalSummary('contact-1')).invitationState).toBe('expired');
   });
 
-  it('keeps a link in an address the contact still has as pending', async () => {
-    // The primary address changed but the old one is still on the contact, so
-    // the link in that mailbox opens — the tile must not send the MSP chasing.
-    state.invitation = { created_at: PAST, expires_at: FUTURE, email: 'old@acme.test', metadata: {} };
-    state.additionalEmails = ['old@acme.test'];
+  it('shows a main-email revocation as expired', async () => {
+    state.invitation = {
+      created_at: PAST, expires_at: FUTURE, email: 'old@acme.test', used_at: PAST,
+      metadata: { revoked: true, revoked_reason: 'email_changed' },
+    };
 
-    expect((await getContactPortalSummary('contact-1')).invitationState).toBe('pending');
+    expect((await getContactPortalSummary('contact-1')).invitationState).toBe('expired');
   });
 
   it('treats a used or revoked invitation as nothing outstanding', async () => {

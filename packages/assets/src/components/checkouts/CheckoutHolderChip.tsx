@@ -66,8 +66,8 @@ export function CheckoutHolderChip({
     />
   );
 
-  const linkClasses = `inline-flex items-center gap-1.5 font-medium text-[rgb(var(--color-primary-600))] hover:underline min-w-0 max-w-full ${className}`.trim();
-  const staticClasses = `inline-flex items-center gap-1.5 font-medium text-[rgb(var(--color-text-800))] min-w-0 max-w-full ${className}`.trim();
+  const linkClasses = `inline-flex items-center gap-toolbar font-medium text-[rgb(var(--color-primary-600))] hover:underline min-w-0 max-w-full ${className}`.trim();
+  const staticClasses = `inline-flex items-center gap-toolbar font-medium text-[rgb(var(--color-text-800))] min-w-0 max-w-full ${className}`.trim();
 
   if (holderKind === 'contact') {
     if (contactDrawer) {

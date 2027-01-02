@@ -86,6 +86,7 @@ import { useQuickAddRichTextUploadSession } from './useQuickAddRichTextUploadSes
 import { getTicketStatuses } from '@alga-psa/reference-data/actions/status-actions/statusActions';
 import { useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { toCalendarDisplayDate } from '@alga-psa/core';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 export interface QuickAddAssetPickerProps {
   id: string;
@@ -1452,6 +1453,7 @@ export function QuickAddTicket({
       if (pendingTags.length > 0 && newTicket.ticket_id) {
         try {
           createdTags = await createTagsForEntity(newTicket.ticket_id, 'ticket', pendingTags);
+          if (createdTags.length > 0) invalidateReferenceList('ticketTags');
           if (createdTags.length < pendingTags.length) {
             const failedCount = pendingTags.length - createdTags.length;
             toast.error(t('quickAdd.tagCreatePartialFailure', {
@@ -1609,7 +1611,7 @@ export function QuickAddTicket({
                 <div className="flex">
                   <Badge
                     variant="secondary"
-                    className="inline-flex items-center gap-1.5 rounded-full"
+                    className="inline-flex items-center rounded-full"
                     data-testid="quick-add-ticket-duplicate-pill"
                   >
                     <Copy className="h-3 w-3" />
@@ -1631,7 +1633,7 @@ export function QuickAddTicket({
                 <div className="flex">
                   <Badge
                     variant="secondary"
-                    className="inline-flex items-center gap-1.5 rounded-full"
+                    className="inline-flex items-center rounded-full"
                     data-testid="quick-add-ticket-template-pill"
                   >
                     <LayoutTemplate className="h-3 w-3" />
@@ -1679,7 +1681,7 @@ export function QuickAddTicket({
                 <div className="flex">
                   <Badge
                     variant="secondary"
-                    className="inline-flex items-center gap-1.5 rounded-full"
+                    className="inline-flex items-center rounded-full"
                     data-testid="quick-add-ticket-asset-pill"
                   >
                     <Link2 className="h-3 w-3" />
@@ -1862,7 +1864,7 @@ export function QuickAddTicket({
                   {assignedTeamId && (() => {
                     const assignedTeam = teams.find(t => t.team_id === assignedTeamId);
                     return assignedTeam ? (
-                      <div className="flex items-center gap-1.5 mt-1.5">
+                      <div className="flex items-center gap-toolbar mt-fact">
                         <TeamAvatar
                           teamId={assignedTeam.team_id}
                           teamName={assignedTeam.team_name}
@@ -2057,7 +2059,7 @@ export function QuickAddTicket({
                             id={`${id}-priority-matrix-toggle`}
                             type="button"
                             variant="icon"
-                            size="icon"
+                            size="icon-bare"
                             aria-label={t('quickAdd.showPriorityMatrix', 'Show ITIL priority matrix')}
                             aria-expanded={showPriorityMatrix}
                             onClick={() => setShowPriorityMatrix(!showPriorityMatrix)}
@@ -2074,54 +2076,54 @@ export function QuickAddTicket({
                                 <caption className="mb-head text-left text-sm font-medium">{t('itil.matrixTitle', 'ITIL priority matrix (impact × urgency)')}</caption>
                                 <thead>
                                   <tr>
-                                    <th className="px-2 py-1 text-left text-gray-600 border-b"></th>
-                                    <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.1', 'High\nUrgency (1)').split('\n').map((line, index) => <React.Fragment key={`urgency-1-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
-                                    <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.2', 'Medium-high\nUrgency (2)').split('\n').map((line, index) => <React.Fragment key={`urgency-2-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
-                                    <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.3', 'Medium\nUrgency (3)').split('\n').map((line, index) => <React.Fragment key={`urgency-3-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
-                                    <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.4', 'Medium-low\nUrgency (4)').split('\n').map((line, index) => <React.Fragment key={`urgency-4-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
-                                    <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.5', 'Low\nUrgency (5)').split('\n').map((line, index) => <React.Fragment key={`urgency-5-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
+                                    <th className="px-cell-x py-list-row text-left text-gray-600 border-b"></th>
+                                    <th className="px-cell-x py-list-row text-center text-gray-600 border-b">{t('itil.urgencyAxis.1', 'High\nUrgency (1)').split('\n').map((line, index) => <React.Fragment key={`urgency-1-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
+                                    <th className="px-cell-x py-list-row text-center text-gray-600 border-b">{t('itil.urgencyAxis.2', 'Medium-high\nUrgency (2)').split('\n').map((line, index) => <React.Fragment key={`urgency-2-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
+                                    <th className="px-cell-x py-list-row text-center text-gray-600 border-b">{t('itil.urgencyAxis.3', 'Medium\nUrgency (3)').split('\n').map((line, index) => <React.Fragment key={`urgency-3-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
+                                    <th className="px-cell-x py-list-row text-center text-gray-600 border-b">{t('itil.urgencyAxis.4', 'Medium-low\nUrgency (4)').split('\n').map((line, index) => <React.Fragment key={`urgency-4-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
+                                    <th className="px-cell-x py-list-row text-center text-gray-600 border-b">{t('itil.urgencyAxis.5', 'Low\nUrgency (5)').split('\n').map((line, index) => <React.Fragment key={`urgency-5-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
                                   </tr>
                                 </thead>
                                 <tbody>
                                   <tr>
-                                    <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.1', 'High impact (1)')}</td>
-                                    <td className="px-2 py-1 text-center bg-red-500/15 text-red-600 dark:text-red-400 font-semibold">{t('itil.priorityLevels.1', 'Critical (1)')}</td>
-                                    <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
-                                    <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
-                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-cell-x py-list-row text-gray-600 border-r font-medium">{t('itil.impactAxis.1', 'High impact (1)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-red-500/15 text-red-600 dark:text-red-400 font-semibold">{t('itil.priorityLevels.1', 'Critical (1)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
                                   </tr>
                                   <tr>
-                                    <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.2', 'Medium-high impact (2)')}</td>
-                                    <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
-                                    <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
-                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                    <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                                    <td className="px-cell-x py-list-row text-gray-600 border-r font-medium">{t('itil.impactAxis.2', 'Medium-high impact (2)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
                                   </tr>
                                   <tr>
-                                    <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.3', 'Medium impact (3)')}</td>
-                                    <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
-                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                    <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                                    <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                                    <td className="px-cell-x py-list-row text-gray-600 border-r font-medium">{t('itil.impactAxis.3', 'Medium impact (3)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
                                   </tr>
                                   <tr>
-                                    <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.4', 'Medium-low impact (4)')}</td>
-                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                    <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                                    <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                                    <td className="px-2 py-1 text-center bg-gray-500/15 text-gray-600 dark:text-gray-400 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
+                                    <td className="px-cell-x py-list-row text-gray-600 border-r font-medium">{t('itil.impactAxis.4', 'Medium-low impact (4)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-gray-500/15 text-gray-600 dark:text-gray-400 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
                                   </tr>
                                   <tr>
-                                    <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.5', 'Low impact (5)')}</td>
-                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                    <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                                    <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                                    <td className="px-2 py-1 text-center bg-gray-500/15 text-gray-600 dark:text-gray-400 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
-                                    <td className="px-2 py-1 text-center bg-gray-500/15 text-gray-600 dark:text-gray-400 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
+                                    <td className="px-cell-x py-list-row text-gray-600 border-r font-medium">{t('itil.impactAxis.5', 'Low impact (5)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-gray-500/15 text-gray-600 dark:text-gray-400 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
+                                    <td className="px-cell-x py-list-row text-center bg-gray-500/15 text-gray-600 dark:text-gray-400 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
                                   </tr>
                                 </tbody>
                               </table>
@@ -2161,12 +2163,12 @@ export function QuickAddTicket({
                     })}
                   >
                     <FormFieldBoundary>
-                      <ul className="list-disc list-inside mb-head space-y-0.5 text-sm text-muted-foreground">
+                      <ul className="list-disc list-inside mb-head space-y-title text-sm text-muted-foreground">
                         {duplicateSource.checklist.map((item, index) => (
                           <li key={`${index}-${item.item_name}`}>
                             {item.item_name}
                             {item.is_required && (
-                              <span className="ml-1 text-xs text-muted-foreground">
+                              <span className="ml-toolbar text-xs text-muted-foreground">
                                 {t('quickAdd.duplicateChecklistRequired', '(required)')}
                               </span>
                             )}
@@ -2202,12 +2204,12 @@ export function QuickAddTicket({
                     })}
                   >
                     <FormFieldBoundary>
-                      <ul className="list-disc list-inside mb-head space-y-0.5 text-sm text-muted-foreground">
+                      <ul className="list-disc list-inside mb-head space-y-title text-sm text-muted-foreground">
                         {templateSource.checklist.map((item, index) => (
                           <li key={`${index}-${item.item_name}`}>
                             {item.item_name}
                             {item.is_required && (
-                              <span className="ml-1 text-xs text-muted-foreground">
+                              <span className="ml-toolbar text-xs text-muted-foreground">
                                 {t('quickAdd.duplicateChecklistRequired', '(required)')}
                               </span>
                             )}
@@ -2290,7 +2292,7 @@ export function QuickAddTicket({
                                 id={`${id}-attachment-remove-${index}`}
                                 type="button"
                                 variant="icon"
-                                size="icon"
+                                size="icon-bare"
                                 aria-label={t('quickAdd.attachments.remove', { defaultValue: 'Remove {{name}}', name: file.name })}
                                 onClick={() => setAttachments((current) => current.filter((_, candidate) => candidate !== index))}
                                 disabled={isSubmitting}

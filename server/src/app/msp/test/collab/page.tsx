@@ -24,7 +24,7 @@ export default async function CollabTestPage() {
 
   if (!session.user.tenant) {
     return (
-      <Card className="p-4 text-sm text-red-500">
+      <Card className="p-card text-sm text-red-500">
         Missing tenant context for collaborative editing.
       </Card>
     );

@@ -39,6 +39,7 @@ import {
   getTemplatePhaseStatusMappings,
   TEMPLATE_DEFAULT_SCOPE,
 } from '../../lib/templateStatusMappingUtils';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface TemplateStatusManagerProps {
   open: boolean;
@@ -134,6 +135,7 @@ export function TemplateStatusManager({
         { status_id: selectedStatusId },
         selectedTemplatePhaseId
       ));
+      invalidateReferenceList('projectsWithPhases');
       onStatusAdded(newMapping);
       setSelectedStatusId('');
       toast.success(t('templates.statuses.added'));
@@ -157,6 +159,7 @@ export function TemplateStatusManager({
     if (!removeConfirmation) return;
     try {
       unwrapTemplateActionResult(await removeTemplateStatusMapping(removeConfirmation.id));
+      invalidateReferenceList('projectsWithPhases');
       onStatusRemoved(removeConfirmation.id, moveToMappingId);
       toast.success(t('templates.statuses.removed'));
     } catch (error) {
@@ -173,6 +176,7 @@ export function TemplateStatusManager({
   const handleReorderCommit = async (orderedIds: string[]) => {
     try {
       unwrapTemplateActionResult(await reorderTemplateStatusMappings(templateId, orderedIds, selectedTemplatePhaseId));
+      invalidateReferenceList('projectsWithPhases');
     } catch (error) {
       handleError(error, t('templates.statuses.reorder_failed', 'Failed to reorder status columns'));
     }
@@ -195,6 +199,7 @@ export function TemplateStatusManager({
 
     try {
       unwrapTemplateActionResult(await removeTemplatePhaseStatuses(templateId, selectedTemplatePhaseId));
+      invalidateReferenceList('projectsWithPhases');
       onPhaseStatusesRemoved?.(selectedTemplatePhaseId);
       toast.success(t('templates.statuses.reverted'));
     } catch (error) {
@@ -224,6 +229,7 @@ export function TemplateStatusManager({
         { status_id: newStatus.status_id },
         selectedTemplatePhaseId
       ));
+      invalidateReferenceList('projectsWithPhases');
       onStatusAdded(newMapping);
       toast.success(t('templates.statuses.added'));
     } catch (error) {
@@ -316,7 +322,7 @@ export function TemplateStatusManager({
             )}
 
             {selectedTemplatePhaseId && (
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <div className="flex gap-toolbar">
                   <Button
                     variant={isUsingTemplateDefaults ? 'default' : 'outline'}
@@ -381,7 +387,7 @@ export function TemplateStatusManager({
               renderRowExtra={(item, index) => {
                 if (sortedMappings[index]?.statusSource !== 'unresolved') return null;
                 return (
-                  <div className="mt-2 flex items-center gap-toolbar pl-8">
+                  <div className="mt-head flex items-center gap-toolbar pl-indent">
                     <CustomSelect
                       value={replaceTargetByMapping[item.id] || ''}
                       onValueChange={(value) => setReplaceTargetByMapping((prev) => ({

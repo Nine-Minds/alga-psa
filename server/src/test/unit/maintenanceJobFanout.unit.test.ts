@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const tenantHandlerMock = vi.fn();
@@ -69,7 +71,8 @@ import {
   listMaintenanceJobNames,
   registerMaintenanceJob,
 } from '@alga-psa/jobs/fanout';
-import { MAINTENANCE_FANOUT_SCHEDULES } from '@alga-psa/types';
+import { CE_SHARED_MAINTENANCE_JOBS, MAINTENANCE_FANOUT_SCHEDULES } from '@alga-psa/types';
+import { purgeHeldReplySources, tenantsWithHeldReplySources } from '../../../../packages/ee/src/lib/conversations/heldReplySourceCleanup';
 import { SERVER_MAINTENANCE_JOBS, CE_MAINTENANCE_JOBS } from '../../lib/jobs/serverMaintenanceJobNames';
 
 describe('runMaintenanceJob', () => {
@@ -364,6 +367,21 @@ describe('maintenance schedule / fan-out registry parity', () => {
   it('schedules the EE-only marketplace renewal window scan every 15 minutes', () => {
     expect(SERVER_MAINTENANCE_JOBS.marketplaceRenewalWindowScan).toBe('marketplace-renewal-window-scan');
     expect(MAINTENANCE_FANOUT_SCHEDULES).toContainEqual({ jobName: 'marketplace-renewal-window-scan', cron: '*/15 * * * *' });
+  });
+
+  it('schedules held conversation reply retention hourly on EE, never in the CE catalog', () => {
+    expect(SERVER_MAINTENANCE_JOBS.heldReplySourceCleanup).toBe('held-reply-source-cleanup');
+    expect(MAINTENANCE_FANOUT_SCHEDULES).toContainEqual({ jobName: 'held-reply-source-cleanup', cron: '23 * * * *' });
+    expect(CE_SHARED_MAINTENANCE_JOBS).not.toContain('held-reply-source-cleanup');
+  });
+
+  // Retention must reach suspended tenants; Community resolves the module to an inert stub.
+  it('registers held reply retention for suspended tenants and keeps the Community stub inert', async () => {
+    const registry = readFileSync(resolve(__dirname, '../../lib/jobs/registerServerMaintenanceJobs.ts'), 'utf8');
+    expect(registry).toMatch(/heldReplySourceCleanup, \{\s+scope: 'tenant',\s+includeSuspended: true,/);
+    const db = new Proxy({}, { get: () => { throw new Error('Community must not query'); } });
+    expect(await tenantsWithHeldReplySources(db)).toEqual([]);
+    await expect(purgeHeldReplySources(db as never, 'tenant')).resolves.toBeUndefined();
   });
 
   // F009 / T009. A registered pg-boss handler that is recurring but has no

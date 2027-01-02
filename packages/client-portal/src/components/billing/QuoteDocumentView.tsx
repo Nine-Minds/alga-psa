@@ -257,10 +257,10 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
       <table className="min-w-full divide-y text-sm">
         <thead className="bg-muted/50">
           <tr>
-            <th className="px-3 py-list-row text-left font-medium text-muted-foreground">{t('quotes.detail.columns.description', { defaultValue: 'Description' })}</th>
-            <th className="px-3 py-list-row text-left font-medium text-muted-foreground">{t('quotes.detail.columns.qty', { defaultValue: 'Qty' })}</th>
-            <th className="px-3 py-list-row text-left font-medium text-muted-foreground">{t('quotes.detail.columns.rate', { defaultValue: 'Rate' })}</th>
-            <th className="px-3 py-list-row text-left font-medium text-muted-foreground">{t('quotes.detail.columns.amount', { defaultValue: 'Amount' })}</th>
+            <th className="px-cell-x py-list-row text-left font-medium text-muted-foreground">{t('quotes.detail.columns.description', { defaultValue: 'Description' })}</th>
+            <th className="px-cell-x py-list-row text-left font-medium text-muted-foreground">{t('quotes.detail.columns.qty', { defaultValue: 'Qty' })}</th>
+            <th className="px-cell-x py-list-row text-left font-medium text-muted-foreground">{t('quotes.detail.columns.rate', { defaultValue: 'Rate' })}</th>
+            <th className="px-cell-x py-list-row text-left font-medium text-muted-foreground">{t('quotes.detail.columns.amount', { defaultValue: 'Amount' })}</th>
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -269,8 +269,8 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
             const image = images[item.publicRef ?? item.quote_item_id ?? ''];
             return (
               <tr key={item.publicRef ?? item.quote_item_id} className={!isIncluded ? 'opacity-60' : undefined}>
-                <td className="px-3 py-list-row">
-                  <div className="flex flex-col gap-1">
+                <td className="px-cell-x py-list-row">
+                  <div className="flex flex-col gap-fact">
                     {image ? (
                       <div className="flex items-center gap-block">
                         <img
@@ -294,13 +294,13 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
                       </div>
                     )}
                     {item.is_optional && onToggle && (
-                      <div className="pt-1">
+                      <div className="pt-fact">
                         <Switch
                           id={`quote-item-${item.publicRef ?? item.quote_item_id}-selection`}
                           checked={isIncluded}
                           disabled={!canEditSelections || selection?.disabled}
                           onCheckedChange={(checked) => onToggle(item.quote_item_id ?? item.publicRef!, checked)}
-                          className="data-[state=checked]:bg-primary-500"
+                          className="data-[state=checked]:bg-primary-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ring-offset-background"
                           label={isIncluded
                             ? t('quotes.detail.include', { defaultValue: 'Include' })
                             : t('quotes.detail.exclude', { defaultValue: 'Exclude' })}
@@ -310,11 +310,11 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
                     )}
                   </div>
                 </td>
-                <td className="px-3 py-list-row text-muted-foreground">{item.quantity}</td>
-                <td className="px-3 py-list-row text-muted-foreground">
+                <td className="px-cell-x py-list-row text-muted-foreground">{item.quantity}</td>
+                <td className="px-cell-x py-list-row text-muted-foreground">
                   {formatCurrency(item.unit_price || 0, quote.currency_code)}
                 </td>
-                <td className="px-3 py-list-row">
+                <td className="px-cell-x py-list-row">
                   {formatCurrency(
                     preview && item.is_discount
                       ? preview.discountAmountById.get(item.quote_item_id ?? '') ?? 0
@@ -451,7 +451,7 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
         </div>
 
         {/* Totals */}
-        <div className="grid gap-2 md:max-w-sm md:ml-auto">
+        <div className="grid gap-toolbar md:max-w-sm md:ml-auto">
           <div className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">{t('quotes.detail.subtotal', { defaultValue: 'Subtotal' })}</span>
             <span>{formatCurrency(totals.subtotal, quote.currency_code)}</span>
@@ -468,7 +468,7 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
               <span>{formatCurrency(totals.tax, quote.currency_code)}</span>
             </div>
           )}
-          <div className="flex items-center justify-between border-t pt-2 text-sm font-semibold">
+          <div className="flex items-center justify-between border-t pt-line text-sm font-semibold">
             <span>{t('quotes.detail.total', { defaultValue: 'Total' })}</span>
             <span>{formatCurrency(totals.totalAmount, quote.currency_code)}</span>
           </div>
@@ -515,7 +515,7 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
             <a
               id="quote-document-download-pdf"
               href={pdfHref}
-              className="inline-flex items-center text-sm font-medium text-primary-600 hover:underline"
+              className="inline-flex items-center text-sm font-medium text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ring-offset-background"
             >
               <Download className="mr-toolbar h-4 w-4" />
               {t('quotes.detail.downloadPdf', { defaultValue: 'Download PDF' })}

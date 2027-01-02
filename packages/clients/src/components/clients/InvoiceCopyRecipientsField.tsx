@@ -42,6 +42,8 @@ interface InvoiceCopyRecipientsFieldProps {
   emptyHint?: string;
   /** Nobody to address the invoice to, so these copies would not go out either; a warning says so. */
   noMainRecipient?: boolean;
+  /** Shows the list without the controls that change it. */
+  disabled?: boolean;
 }
 
 /**
@@ -57,6 +59,7 @@ export function InvoiceCopyRecipientsField({
   onChange,
   emptyHint,
   noMainRecipient = false,
+  disabled = false,
 }: InvoiceCopyRecipientsFieldProps) {
   const { t } = useTranslation('msp/clients');
   const { t: tContacts } = useTranslation('msp/contacts');
@@ -223,7 +226,7 @@ export function InvoiceCopyRecipientsField({
               <div className="min-w-0 text-sm">
                 <span className="font-medium text-[rgb(var(--color-text-900))]">{row.name || row.email}</span>
                 {row.name && row.email && (
-                  <span className="ml-2 break-all text-[rgb(var(--color-text-500))]">{row.email}</span>
+                  <span className="ml-toolbar break-all text-[rgb(var(--color-text-500))]">{row.email}</span>
                 )}
                 {row.skipReason && (
                   <p className="text-xs text-[rgb(var(--color-text-500))]">{skipText(row.skipReason)}</p>
@@ -232,12 +235,13 @@ export function InvoiceCopyRecipientsField({
               <Button
                 id={`${id}-remove-${index}`}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 aria-label={t('invoiceCopyRecipients.remove', {
                   name: row.name || row.email || '',
                   defaultValue: 'Remove {{name}}',
                 })}
                 onClick={() => onChange(recipients.filter((existing) => existing.recipientId !== row.recipientId))}
+                disabled={disabled}
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -356,7 +360,7 @@ export function InvoiceCopyRecipientsField({
 
       {error && <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{error}</p>}
 
-      {adding ? (
+      {disabled ? null : adding ? (
         <div className="flex gap-toolbar">
           <Button
             id={`${id}-confirm-add`}

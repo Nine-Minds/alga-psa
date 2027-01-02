@@ -41,6 +41,10 @@ const MESSAGES: Record<IntegrationHealthReason, { key: string; defaultValue: str
     key: 'banners.integrationHealth.rmm.reconnectRequired',
     defaultValue: '{{providerName}} needs to be reconnected — its credentials can no longer be refreshed.',
   },
+  rmm_webhook_setup_required: {
+    key: 'banners.integrationHealth.rmm.webhookSetupRequired',
+    defaultValue: '{{providerName}} webhook setup is incomplete, so real-time device and alert updates are not being received. Reconnect to repair it.',
+  },
   accounting_reconnect_required: {
     key: 'banners.integrationHealth.accounting.reconnectRequired',
     defaultValue: '{{providerName}} needs to be reconnected before accounting sync can run again.',
@@ -145,7 +149,7 @@ export function IntegrationHealthBanner({ initialAlerts }: {
                 <Button
                   id={`integration-health-dismiss-${alert.id}`}
                   variant="icon"
-                  size="icon"
+                  size="icon-bare"
                   onClick={() => handleDismiss(alert.id)}
                   aria-label={t('banners.integrationHealth.dismiss', {
                     defaultValue: 'Dismiss integration alert',

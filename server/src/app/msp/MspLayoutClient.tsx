@@ -1,11 +1,13 @@
 "use client";
 
 import React from "react";
+import Spinner from '@alga-psa/ui/components/Spinner';
 import dynamic from "next/dynamic";
 import { AppSessionProvider } from "@alga-psa/auth/client";
 import DefaultLayout from "@/components/layout/DefaultLayout";
 import CoManagedWorkspaceNotice, { type CoManagedWorkspaceNoticeState } from '@/components/co-managed/CoManagedWorkspaceNotice';
 import { TagProvider } from "@alga-psa/tags/context";
+import { MspReferenceDataProvider, referenceDataScope } from '@alga-psa/msp-composition/referenceData/MspReferenceDataProvider';
 import { PostHogUserIdentifier } from "@alga-psa/ui/components/analytics/PostHogUserIdentifier";
 import { ClientUIStateProvider } from "@alga-psa/ui/ui-reflection/ClientUIStateProvider";
 import { I18nWrapper } from "@alga-psa/tenancy/components/i18n/I18nWrapper";
@@ -104,7 +106,7 @@ function OnboardingRedirectFallback() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[rgb(var(--color-background))] px-tile-x">
       <div className="max-w-md text-center" role="status" aria-live="polite">
-        <div className="mx-auto mb-block h-10 w-10 animate-spin rounded-full border-2 border-[rgb(var(--color-border-300))] border-t-[rgb(var(--color-primary-500))]" />
+        <Spinner size="md" className="mb-block" />
         <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
           {t('onboardingRedirect.title')}
         </h1>
@@ -301,6 +303,9 @@ export function MspLayoutClient({
           <MspCallLinkProvider initialState={directoryShell?.callLinkState}>
           <IncomingCallProvider tenant={session?.user?.tenant} userId={session?.user?.id}>
           <PostHogUserIdentifier />
+          {/* The reference-list cache spans every MSP page: lists are edited on screens outside the
+              workspace route layouts (settings, onboarding), and their invalidations must reach it. */}
+          <MspReferenceDataProvider scope={referenceDataScope(session?.user?.tenant, session?.user?.id)}>
           <TagProvider>
             <ClientUIStateProvider
               initialPageState={{
@@ -357,6 +362,7 @@ export function MspLayoutClient({
               </DataTablePreferencesProvider>
             </ClientUIStateProvider>
           </TagProvider>
+          </MspReferenceDataProvider>
           </IncomingCallProvider>
           </MspCallLinkProvider>
         </TierProvider>

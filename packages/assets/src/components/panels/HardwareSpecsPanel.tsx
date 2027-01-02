@@ -1,5 +1,6 @@
 import React from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
+import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import type { RmmCachedData, Asset } from '@alga-psa/types';
 import { UtilizationBar } from '../shared/UtilizationBar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -17,7 +18,7 @@ export const HardwareSpecsPanel: React.FC<HardwareSpecsPanelProps> = ({
 }) => {
   const { t } = useTranslation('msp/assets');
   if (isLoading) {
-    return <Card className="h-64 animate-pulse skeleton-fill" />;
+    return <Skeleton className="h-64" />;
   }
 
   const fallbackData = asset?.workstation || asset?.server

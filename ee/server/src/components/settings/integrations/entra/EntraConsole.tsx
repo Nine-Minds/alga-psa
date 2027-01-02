@@ -157,7 +157,7 @@ function Stat({
           title above it and far louder than "Needs attention", the one thing
           this screen exists to surface. Nothing in a panel outruns the h1. */}
       <p
-        className={`mt-1 text-lg font-semibold tabular-nums ${
+        className={`mt-title text-lg font-semibold tabular-nums ${
           tone === 'danger' ? 'text-destructive' : ''
         }`}
         data-stat-value={typeof value === 'number' ? value : undefined}
@@ -180,7 +180,7 @@ function KeyValue({
   tone?: 'default' | 'danger';
 }): React.JSX.Element {
   return (
-    <div className="flex flex-wrap gap-x-2 text-sm">
+    <div className="flex flex-wrap gap-x-toolbar text-sm">
       <span className="text-muted-foreground">{label}</span>
       <span className={`min-w-0 break-words ${tone === 'danger' ? 'text-destructive' : ''}`}>
         {value}
@@ -221,6 +221,7 @@ export function EntraConsole({
    * attention item and in the tab badge, and an operator planned around it.
    */
   const [reviewQueueAtLimit, setReviewQueueAtLimit] = React.useState(false);
+  const [reviewQueueConflictCount, setReviewQueueConflictCount] = React.useState(0);
   const [fieldSyncConfig, setFieldSyncConfig] = React.useState<EntraFieldSyncConfig>(
     normalizeEntraFieldSyncConfig(null)
   );
@@ -303,9 +304,13 @@ export function EntraConsole({
       if ('error' in queueResult) {
         failures.push(queueResult.error);
       } else {
-        const queuedItems = (queueResult.data?.items || []).length;
+        const queueItems = queueResult.data?.items || [];
+        const queuedItems = queueItems.length;
         const incompleteItems = (queueResult.data?.incompleteReconciliations || []).length;
         setReviewQueueCount(queuedItems + incompleteItems);
+        setReviewQueueConflictCount(
+          queueItems.filter((item) => item.reason === 'email_owned_by_other_client').length
+        );
         setReviewQueueAtLimit(
           queuedItems >= REVIEW_QUEUE_PAGE_SIZE || incompleteItems >= REVIEW_QUEUE_PAGE_SIZE
         );
@@ -369,6 +374,7 @@ export function EntraConsole({
     mappings,
     reviewQueueCount,
     reviewQueueAtLimit,
+    reviewQueueConflictCount,
     schedule,
   });
   const lastRun = findLastRealRun(runs);
@@ -724,7 +730,7 @@ export function EntraConsole({
           {/* Why it failed, where the failure is: "Failed" on its own sends the
               operator hunting through logs. */}
           {result.errorMessage ? (
-            <span className="mt-0.5 block whitespace-normal text-xs text-destructive">
+            <span className="mt-title block whitespace-normal text-xs text-destructive">
               {result.errorMessage}
             </span>
           ) : null}
@@ -827,7 +833,7 @@ export function EntraConsole({
         tone={attentionTone}
       >
         {initialLoad ? (
-          <div className="space-y-2" id="entra-console-attention-loading" aria-busy="true">
+          <div className="space-y-head" id="entra-console-attention-loading" aria-busy="true">
             <Skeleton className="h-4 w-2/3" />
             <Skeleton className="h-4 w-1/2" />
           </div>
@@ -835,8 +841,8 @@ export function EntraConsole({
           // The list below is computed from state the failed reader never
           // filled, so "Nothing needs attention" would be a claim about data
           // this screen does not have.
-          <div className="flex items-start gap-3" id="entra-console-load-error">
-            <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-destructive" aria-hidden="true" />
+          <div className="flex items-start gap-toolbar" id="entra-console-load-error">
+            <AlertCircle className="mt-title h-4 w-4 flex-shrink-0 text-destructive" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">
                 {t('integrations.entra.console.errors.loadFailed')}
@@ -868,9 +874,9 @@ export function EntraConsole({
             {attention.map((item) => {
               const Icon = SEVERITY_ICON[item.severity];
               return (
-                <li key={item.id} className="flex items-start gap-3 py-2">
+                <li key={item.id} className="flex items-start gap-toolbar py-list-row">
                   <Icon
-                    className={`mt-0.5 h-4 w-4 flex-shrink-0 ${SEVERITY_CLASS[item.severity]}`}
+                    className={`mt-title h-4 w-4 flex-shrink-0 ${SEVERITY_CLASS[item.severity]}`}
                     aria-hidden="true"
                   />
                   <div className="min-w-0 flex-1">
@@ -907,7 +913,6 @@ export function EntraConsole({
             size="sm"
             variant="outline"
             onClick={() => setDiagnosticsOpen(true)}
-            className="gap-1"
           >
             <Stethoscope className="h-3.5 w-3.5" />
             {tAdmin('integrations.entra.diagnostics.run', { defaultValue: 'Run diagnostics' })}
@@ -921,7 +926,7 @@ export function EntraConsole({
           description={t('integrations.entra.console.lastRun.description')}
         >
           {initialLoad ? (
-            <div className="space-y-3" id="entra-console-last-run-loading" aria-busy="true">
+            <div className="space-y-block" id="entra-console-last-run-loading" aria-busy="true">
               <Skeleton className="h-4 w-1/3" />
               <Skeleton className="h-16 w-full" />
             </div>
@@ -948,7 +953,7 @@ export function EntraConsole({
                   })}
                 </p>
               ) : (
-              <div className="flex flex-wrap gap-x-8 gap-y-3" id="entra-console-last-run-stats">
+              <div className="flex flex-wrap gap-x-block gap-y-block" id="entra-console-last-run-stats">
                 <Stat
                   id="entra-console-stat-linked"
                   label={t('integrations.entra.console.lastRun.stats.linked')}
@@ -997,9 +1002,9 @@ export function EntraConsole({
                     <Button
                       id="entra-console-last-run-show-all"
                       type="button"
-                      size="sm"
+                      size="inline"
                       variant="link"
-                      className="mt-2 px-0"
+                      className="mt-head"
                       onClick={() => selectTab('history')}
                     >
                       {t('integrations.entra.console.lastRun.showAll', {
@@ -1216,7 +1221,6 @@ export function EntraConsole({
             size="sm"
             variant="outline"
             onClick={() => setDiagnosticsOpen(true)}
-            className="gap-1"
           >
             <Stethoscope className="h-3.5 w-3.5" />
             {tAdmin('integrations.entra.diagnostics.run', { defaultValue: 'Run diagnostics' })}
@@ -1282,7 +1286,7 @@ export function EntraConsole({
           </Button>
         }
       >
-        <div className="grid grid-cols-1 gap-2 text-sm text-muted-foreground sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-toolbar text-sm text-muted-foreground sm:grid-cols-4">
           <p>
             <span className="font-medium text-foreground">
               {t('integrations.entra.settings.mapping.savedLabel')}
@@ -1333,7 +1337,7 @@ export function EntraConsole({
             {skippedTenants.map((tenant) => (
               <div
                 key={tenant.managedTenantId}
-                className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                className="flex items-center justify-between gap-toolbar py-list-row first:pt-0 last:pb-0"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">
@@ -1402,7 +1406,7 @@ export function EntraConsole({
   const tabs: TabContent[] = ENTRA_CONSOLE_TABS.map((candidate) => ({
     id: candidate,
     label: (
-      <span className="flex items-center gap-1.5">
+      <span className="flex items-center gap-toolbar">
         {t(TAB_LABEL_KEYS[candidate])}
         {tabCounts[candidate] ? (
           <Badge

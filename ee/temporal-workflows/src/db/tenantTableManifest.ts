@@ -44,5 +44,8 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'marketplace_external_identities', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_sources', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_connections', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'algapay_accounting_reconciliations', deletion: 'ordered', citus: 'distributed' },
+  { table: 'algapay_accounting_steps', deletion: 'ordered', citus: 'distributed' },
+  { table: 'algapay_accounting_evidence', deletion: 'ordered', citus: 'distributed' },
   ...SHARED_TENANT_TABLE_MANIFEST,
 ];

@@ -530,7 +530,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
               <Button
                 id={`finalized-row-actions-${record.invoice_id}`}
                 variant="ghost"
-                className="h-control w-control p-0"
+                size="icon-xs"
                 aria-label={t('common.actions.openMenu', { defaultValue: 'Open menu' })}
               >
                 <MoreVertical className="h-4 w-4" />
@@ -651,12 +651,12 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
           <AlertDescription>
             {error}
             {explainBlockUsage && (
-              <div className="mt-2">
-                <Button id="explain-used-hour-block-unfinalize" variant="link" className="h-auto p-0" aria-expanded={showBlockExplanation} aria-controls="used-hour-block-explanation" onClick={() => setShowBlockExplanation(!showBlockExplanation)}>
+              <div className="mt-head">
+                <Button id="explain-used-hour-block-unfinalize" variant="link" size="inline" aria-expanded={showBlockExplanation} aria-controls="used-hour-block-explanation" onClick={() => setShowBlockExplanation(!showBlockExplanation)}>
                   {t('finalizedTab.errors.explainThis', { defaultValue: 'Explain this' })}
                 </Button>
                 {showBlockExplanation && (
-                  <p id="used-hour-block-explanation" className="mt-2">
+                  <p id="used-hour-block-explanation" className="mt-head">
                     {t('finalizedTab.errors.usedHourBlockExplanation', { defaultValue: 'Finalizing this invoice made its prepaid hours available for time entries. Time has since been allocated to the block. Reopening the invoice would undo the block while those allocations and any later charges could still depend on it. To keep billing consistent, invoices for blocks that have ever been used cannot be unfinalized, even if the time was later reversed. Consider a separate adjustment or credit note to correct the invoice.' })}
                   </p>
                 )}
@@ -689,16 +689,16 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
                 defaultValue: "Finalize draft invoices to see them here.",
               })}
             </p>
-            <Button id="finalized-empty-view-drafts" onClick={() => router.push('/msp/billing?tab=invoicing&subtab=drafts')} className="flex items-center gap-toolbar">
+            <Button id="finalized-empty-view-drafts" onClick={() => router.push('/msp/billing?tab=invoicing&subtab=drafts')} className="flex items-center">
               {t('finalizedTab.empty.viewDrafts', { defaultValue: 'View drafts' })}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
         </Card>
       ) : (
-        <PanelGroup direction="horizontal" className="min-h-[600px]">
+        <PanelGroup direction="horizontal" className="min-h-[37.5rem]">
           <Panel defaultSize={60} minSize={30} onResize={() => setTableKey(prev => prev + 1)}>
-            <div className="pr-2">
+            <div className="pr-toolbar">
               <DataTable
                 id="invoices-finalized-table"
                 key={`${tableKey}-${currentPage}-${pageSize}`}
@@ -722,7 +722,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
           </PanelResizeHandle>
 
           <Panel defaultSize={40} minSize={30}>
-            <div className="pl-2">
+            <div className="pl-inset-x">
               <InvoicePreviewPanel
                 key={`finalized-${selectedInvoiceId}`}
                 invoiceId={selectedInvoiceId}

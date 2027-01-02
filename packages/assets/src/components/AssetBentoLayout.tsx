@@ -1,7 +1,7 @@
 'use client';
 
 import { useAssetSurfaceControls } from '../context/AssetSurfaceAccessContext';
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity,
@@ -18,6 +18,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import Drawer from '@alga-psa/ui/components/Drawer';
+import { guardActiveDismiss } from '@alga-psa/ui/components/DismissGuard';
+import { TranslatedUnsavedChangesProvider } from '@alga-psa/ui/context/UnsavedChangesContext';
 import { DrawerViewSelect } from '@alga-psa/ui/components/DrawerViewSelect';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
@@ -248,8 +250,14 @@ export function AssetBentoLayout({
     return asset.location || undefined;
   })();
 
+  // Closing or switching the view drops the edit form, so it asks first when that holds unsaved edits.
+  const requestFocusChange = useCallback(
+    (viewId: string | null) => guardActiveDismiss(() => onFocusChange(viewId)),
+    [onFocusChange],
+  );
+
   const closeFooter = (
-    <Button id="asset-bento-focus-done" variant="outline" onClick={() => onFocusChange(null)}>
+    <Button id="asset-bento-focus-done" variant="outline" onClick={() => requestFocusChange(null)}>
       {t('assetBento.close', { defaultValue: 'Close' })}
     </Button>
   );
@@ -267,7 +275,7 @@ export function AssetBentoLayout({
         <AssetFormClient
           assetId={asset.asset_id}
           onSaved={() => onFocusChange(null)}
-          onCancel={() => onFocusChange(null)}
+          onCancel={() => requestFocusChange(null)}
           hideActions
           onSavingChange={setEditSaving}
         />
@@ -277,7 +285,7 @@ export function AssetBentoLayout({
           id="asset-bento-focus"
           mode="edit"
           isSaving={editSaving}
-          onCancel={() => onFocusChange(null)}
+          onCancel={() => requestFocusChange(null)}
           form="asset-edit-form"
         />
       ),
@@ -297,7 +305,7 @@ export function AssetBentoLayout({
         }]
       : []),
     { id: 'documents-passwords', label: t('assetDetailTabs.tabs.documentsPasswords', { defaultValue: 'Documents & passwords' }), icon: Lock, content: <DocumentsPasswordsTab asset={asset} /> },
-  ], [asset, t, onFocusChange, editSaving]);
+  ], [asset, t, onFocusChange, requestFocusChange, editSaving]);
 
   // Editing, maintenance schedules and related-asset links are writes; the documents and credentials view is the
   // documents slice's (S31) and stays closed to a read-only surface until it lands.
@@ -626,7 +634,7 @@ export function AssetBentoLayout({
             id="asset-bento-vitals"
             title={t('assetBento.liveVitals', { defaultValue: 'Live vitals' })}
             icon={<Activity className="h-4 w-4" />}
-            subtitle={rmmData?.last_check_in ? `${t('assetBento.checkedIn', { defaultValue: 'Checked in' })} ${formatAge(rmmData.last_check_in, now, t)}` : t('assetBento.neverCheckedIn', { defaultValue: 'Never checked in' })}
+            subtitle={(rmmData?.last_check_in ?? asset.last_seen_at) ? `${t('assetBento.checkedIn', { defaultValue: 'Checked in' })} ${formatAge(rmmData?.last_check_in ?? asset.last_seen_at, now, t)}` : t('assetBento.neverCheckedIn', { defaultValue: 'Never checked in' })}
           >
             <div className="space-y-field">
               <BentoGauge percent={rmmData?.cpu_utilization_percent} label={t('assetBento.cpu', { defaultValue: 'CPU' })} />
@@ -912,52 +920,56 @@ export function AssetBentoLayout({
         {/* The footer is pinned outside the scrollable body, which is also what
             keeps the panel from scrolling behind the content pane — two nested
             scrollbars for one drawer. */}
-        <Drawer
-          id="asset-bento-focus"
-          isOpen={Boolean(activeView)}
-          onClose={() => onFocusChange(null)}
-          width="min(1200px, 88vw)"
-          title={activeView?.label}
-          closeButtonId="asset-bento-focus-close"
-          footer={activeView?.footer ?? closeFooter}
-        >
-          {activeView ? (
-            <div className="flex flex-col h-full min-w-0">
-              <DrawerViewSelect
-                id="asset-bento-focus-view-select"
-                label={t('assetBento.views', { defaultValue: 'Asset views' })}
-                views={views.map((view) => ({ value: view.id, label: view.label }))}
-                activeViewId={activeView.id}
-                onSelectView={onFocusChange}
-              />
-              {/* On a phone the scroller reaches the panel's edges and brings the padding back. */}
-              <div className="-mx-dialog-x sm:mx-0 flex flex-1 min-h-0 min-w-0">
-                <nav id="asset-bento-focus-rail" aria-label={t('assetBento.views', { defaultValue: 'Asset views' })} className="hidden sm:block w-48 shrink-0 overflow-y-auto border-r border-[rgb(var(--color-border-200))] py-tile-y pr-2">
-                  {views.map((view) => {
-                    const isActive = view.id === activeView.id;
-                    return (
-                      <button
-                        key={view.id}
-                        id={`asset-bento-focus-rail-${view.id}`}
-                        type="button"
-                        onClick={() => { if (!isActive) onFocusChange(view.id); }}
-                        className={`flex w-full items-center gap-toolbar rounded-lg px-2.5 py-1.5 text-left text-sm min-w-0 ${
-                          isActive
-                            ? 'bg-[rgb(var(--color-primary-50))] font-semibold text-[rgb(var(--color-primary-800))]'
-                            : 'text-[rgb(var(--color-text-600))] hover:bg-[rgb(var(--color-border-100))]'
-                        }`}
-                      >
-                        <view.icon className="h-4 w-4 flex-shrink-0" />
-                        <span className="truncate">{view.label}</span>
-                      </button>
-                    );
-                  })}
-                </nav>
-                <div className="flex-1 overflow-y-auto min-w-0 px-dialog-x sm:pl-4 sm:pr-1 pt-block">{activeView.content}</div>
+        {/* Asks on in-app links, reload and tab close. It sits outside the drawer so that its question
+            also opens above a client drawer stacked on the edit form. */}
+        <TranslatedUnsavedChangesProvider>
+          <Drawer
+            id="asset-bento-focus"
+            isOpen={Boolean(activeView)}
+            onClose={() => onFocusChange(null)}
+            width="min(1200px, 88vw)"
+            title={activeView?.label}
+            closeButtonId="asset-bento-focus-close"
+            footer={activeView?.footer ?? closeFooter}
+          >
+            {activeView ? (
+              <div className="flex flex-col h-full min-w-0">
+                <DrawerViewSelect
+                  id="asset-bento-focus-view-select"
+                  label={t('assetBento.views', { defaultValue: 'Asset views' })}
+                  views={views.map((view) => ({ value: view.id, label: view.label }))}
+                  activeViewId={activeView.id}
+                  onSelectView={requestFocusChange}
+                />
+                {/* On a phone the scroller reaches the panel's edges and brings the padding back. */}
+                <div className="-mx-dialog-x sm:mx-0 flex flex-1 min-h-0 min-w-0">
+                  <nav id="asset-bento-focus-rail" aria-label={t('assetBento.views', { defaultValue: 'Asset views' })} className="hidden sm:block w-48 shrink-0 overflow-y-auto border-r border-[rgb(var(--color-border-200))] py-tile-y pr-toolbar">
+                    {views.map((view) => {
+                      const isActive = view.id === activeView.id;
+                      return (
+                        <button
+                          key={view.id}
+                          id={`asset-bento-focus-rail-${view.id}`}
+                          type="button"
+                          onClick={() => { if (!isActive) requestFocusChange(view.id); }}
+                          className={`flex w-full items-center gap-toolbar rounded-lg px-inset-x py-list-row text-left text-sm min-w-0 ${
+                            isActive
+                              ? 'bg-[rgb(var(--color-primary-50))] font-semibold text-[rgb(var(--color-primary-800))]'
+                              : 'text-[rgb(var(--color-text-600))] hover:bg-[rgb(var(--color-border-100))]'
+                          }`}
+                        >
+                          <view.icon className="h-4 w-4 flex-shrink-0" />
+                          <span className="truncate">{view.label}</span>
+                        </button>
+                      );
+                    })}
+                  </nav>
+                  <div className="flex-1 overflow-y-auto min-w-0 px-dialog-x sm:pl-block sm:pr-fact pt-block">{activeView.content}</div>
+                </div>
               </div>
-            </div>
-          ) : null}
-        </Drawer>
+            ) : null}
+          </Drawer>
+        </TranslatedUnsavedChangesProvider>
       </div>
     </ContentCardVariantProvider>
   );

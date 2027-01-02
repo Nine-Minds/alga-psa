@@ -23,6 +23,11 @@ vi.mock('@alga-psa/db', () => ({
     const query: any = {
       where(criteria: Record<string, unknown>) { where = criteria; rows = rows.filter((row) => Object.entries(criteria).every(([k, v]) => row[k] === v)); return query; },
       whereIn(column: string, values: unknown[]) { rows = rows.filter((row) => values.includes(row[column])); return query; },
+      forUpdate() { return query; },
+      modify<Args extends unknown[]>(fn: (builder: any, ...args: Args) => void, ...args: Args) {
+        fn(query, ...args);
+        return query;
+      },
       // These fixtures have no asset associations, so their ordering is immaterial.
       orderBy(_column: string, _direction?: 'asc' | 'desc') { return query; },
       select(...selected: string[]) { columns = selected; return query; },
@@ -48,7 +53,7 @@ vi.mock('@alga-psa/authorization/bundles/service', () => ({
   }),
 }));
 vi.mock('@shared/lib/documentAuthorization', () => ({
-  authorizeAndRedactDocuments: vi.fn(async (_trx: unknown, _tenant: string, _user: unknown, documents: Row[]) => documents),
+  authorizeAndRedactDocumentsForAction: vi.fn(async (_trx: unknown, _tenant: string, _user: unknown, documents: Row[]) => documents),
 }));
 vi.mock('../assetActionErrors', () => ({
   assetActionErrorFrom: (error: Error) => ({ actionError: error.message }),

@@ -116,7 +116,17 @@ let mockFallbackUnsaved = false;
 let mockFallbackContent: Record<string, any> | null = null;
 
 vi.mock('./CollaborativeEditor', () => ({
-  CollaborativeEditor: function CollaborativeEditorMock(props: { onConnectionStatusChange?: (status: string) => void }) {
+  CollaborativeEditor: function CollaborativeEditorMock(props: { onConnectionStatusChange?: (status: string) => void; editorRef?: { current: unknown } }) {
+    React.useEffect(() => {
+      if (!props.editorRef) return;
+      props.editorRef.current = {
+        getJSON: () => ({ type: 'doc', content: [] }),
+        loadedCleanly: () => true,
+        // A room that never reported a connection cannot have synced.
+        hasSynced: () => mockCollabStatus !== null,
+        hasUnsavedEdits: () => false,
+      };
+    }, [props.editorRef]);
     React.useEffect(() => {
       if (mockCollabStatus) {
         props.onConnectionStatusChange?.(mockCollabStatus);
@@ -198,7 +208,7 @@ const NEW_DOC = {
   user_id: 'user-1', order_number: 0, created_by: 'user-1', type_name: 'text/plain', tenant: 'tenant-1',
 };
 const EXISTING_DOC = { ...NEW_DOC, document_id: 'doc-1', document_name: 'Runbook' };
-const entityProps = { id: 'documents', gridColumns: 3, userId: 'user-1', entityId: 'entity-1', entityType: 'asset' as const, isLoading: false };
+const entityProps = { id: 'documents', userId: 'user-1', entityId: 'entity-1', entityType: 'asset' as const, isLoading: false };
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
 
 describe('Documents list refresh after drawer save', () => {
@@ -356,7 +366,7 @@ describe('Documents list refresh after drawer save', () => {
   });
 
   it('bumps the folder tree after a save in folder mode', async () => {
-    render(<Documents id="documents" gridColumns={3} userId="user-1" documents={[]} isLoading={false} />);
+    render(<Documents id="documents" userId="user-1" documents={[]} isLoading={false} />);
     await waitFor(() => expect(mockTreeMounts).toBeGreaterThan(0));
     await startNewDocument();
     await waitFor(() => expect(mockTreeMounts).toBeGreaterThan(1)); // bumped on pre-create

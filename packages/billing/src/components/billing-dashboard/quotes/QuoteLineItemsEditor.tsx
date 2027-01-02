@@ -43,6 +43,7 @@ import {
   isCatalogDescriptionDiverged,
   draftTaxRowKey,
   resolveDraftDiscountAmounts,
+  resolveDraftHiddenAmounts,
   withEditedCatalogDescription,
   type DraftQuoteItem,
 } from './quoteLineItemDraft';
@@ -97,7 +98,7 @@ const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
         type="button"
         onClick={() => !disabled && setIsEditing(true)}
         disabled={disabled}
-        className={`group flex w-full items-center gap-1.5 rounded-md border px-2 py-1.5 text-left text-sm font-medium transition-colors hover:border-border hover:bg-muted/40 disabled:pointer-events-none ${highlight ? 'border-amber-400 bg-amber-50/60 text-amber-700 dark:border-amber-600 dark:bg-amber-950/30 dark:text-amber-400' : 'border-transparent text-foreground'}`}
+        className={`group flex w-full items-center gap-toolbar rounded-md border px-inset-x py-list-row text-left text-sm font-medium transition-colors hover:border-border hover:bg-muted/40 disabled:pointer-events-none ${highlight ? 'border-amber-400 bg-amber-50/60 text-amber-700 dark:border-amber-600 dark:bg-amber-950/30 dark:text-amber-400' : 'border-transparent text-foreground'}`}
       >
         <span>{displayValue}</span>
         {!disabled && <Pencil className="h-3 w-3 shrink-0 text-muted-foreground" />}
@@ -237,17 +238,18 @@ interface QuotePhaseSection {
 }
 
 function computeEffectiveUnitPrice(item: DraftQuoteItem, items: DraftQuoteItem[]): number {
-  if (item.is_discount || item.quantity === 0) return item.unit_price;
+  const price = item.unit_price ?? 0;
+  if (item.is_discount || item.quantity === 0) return price;
 
   const includedBaseItems = items.filter((i) => !i.is_discount && isQuoteItemIncluded(i));
   const itemKey = item.quote_item_id ?? item.local_id;
   const isIncluded = includedBaseItems.some((i) => (i.quote_item_id ?? i.local_id) === itemKey);
-  if (!isIncluded) return item.unit_price;
+  if (!isIncluded) return price;
 
-  const itemTotal = item.quantity * item.unit_price;
-  if (itemTotal === 0) return item.unit_price;
+  const itemTotal = item.quantity * price;
+  if (itemTotal === 0) return price;
 
-  const quoteSubtotal = includedBaseItems.reduce((sum, i) => sum + i.quantity * i.unit_price, 0);
+  const quoteSubtotal = includedBaseItems.reduce((sum, i) => sum + i.quantity * (i.unit_price ?? 0), 0);
 
   let totalReduction = 0;
   for (const d of items) {
@@ -261,7 +263,7 @@ function computeEffectiveUnitPrice(item: DraftQuoteItem, items: DraftQuoteItem[]
       if (!item.service_id || d.applies_to_service_id !== item.service_id) continue;
       baseAmount = includedBaseItems
         .filter((i) => i.service_id === d.applies_to_service_id)
-        .reduce((sum, i) => sum + i.quantity * i.unit_price, 0);
+        .reduce((sum, i) => sum + i.quantity * (i.unit_price ?? 0), 0);
     } else {
       baseAmount = quoteSubtotal;
     }
@@ -270,7 +272,7 @@ function computeEffectiveUnitPrice(item: DraftQuoteItem, items: DraftQuoteItem[]
 
     const discountAmount = d.discount_type === 'percentage'
       ? baseAmount * ((d.discount_percentage ?? 0) / 100)
-      : d.quantity * d.unit_price;
+      : d.quantity * (d.unit_price ?? 0);
 
     totalReduction += discountAmount * (itemTotal / baseAmount);
   }
@@ -425,7 +427,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
     if (!item.service_id) {
       if (!item.catalog_description) return null;
       return (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('quoteLineItems.productDescription.label', { defaultValue: 'Product description' })}
           </div>
@@ -461,13 +463,13 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
         disabled={!canRefresh}
         onClick={() => updateItem(item.local_id, withEditedCatalogDescription(item, currentText ?? null))}
       >
-        <RotateCcw className="mr-1 h-3 w-3" />
+        <RotateCcw className="h-3 w-3" />
         {t('quoteLineItems.productDescription.useCurrent', { defaultValue: 'Use current product description' })}
       </Button>
     );
 
     return (
-      <div className="space-y-1">
+      <div className="space-y-fact">
         <TextArea
           id={`quote-line-product-description-${item.local_id}`}
           label={t('quoteLineItems.productDescription.label', { defaultValue: 'Product description' })}
@@ -486,7 +488,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
         )}
         {!disabled && (
           // A disabled button swallows pointer events, so the tooltip hangs off a wrapper.
-          <div className="flex flex-wrap pt-1">
+          <div className="flex flex-wrap pt-fact">
             {disabledReason ? (
               <Tooltip content={disabledReason}>
                 <span className="inline-block">{refreshButton}</span>
@@ -533,8 +535,11 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
     [items]
   );
 
-  const formatMoney = (minorUnits: number): string => (
-    formatCurrency(fromMinorUnits(minorUnits || 0, undefined, currencyCode), currencyCode)
+  // null is a figure that depends on a price the user cannot read.
+  const formatMoney = (minorUnits: number | null): string => (
+    minorUnits === null
+      ? t('quoteLineItems.labels.hidden', { defaultValue: 'Hidden' })
+      : formatCurrency(fromMinorUnits(minorUnits || 0, undefined, currencyCode), currencyCode)
   );
 
   const updateItem = (localId: string, patch: Partial<DraftQuoteItem>) => {
@@ -666,11 +671,15 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
 
   const renderItemRows = (sectionItems: DraftQuoteItem[]) => {
     const discountAmounts = resolveDraftDiscountAmounts(items);
+    const hiddenAmounts = resolveDraftHiddenAmounts(items);
     return sectionItems.map((item) => {
       const isDiscount = item.is_discount === true;
+      const amountKey = item.quote_item_id ?? item.local_id;
+      // `get` is null for a hidden amount, so only a missing entry means zero.
+      const discountAmount = discountAmounts.has(amountKey) ? discountAmounts.get(amountKey)! : 0;
       const resolvedTotal = isDiscount
-        ? (discountAmounts.get(item.quote_item_id ?? item.local_id) ?? 0)
-        : item.quantity * item.unit_price;
+        ? discountAmount
+        : (item.price_hidden ? null : item.quantity * (item.unit_price ?? 0));
       const dragClass = draggedItemId === item.local_id ? 'opacity-60' : '';
       const discountRowClass = isDiscount ? 'bg-amber-50/60 dark:bg-amber-950/20 border-l-2 border-l-amber-400' : '';
 
@@ -687,7 +696,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
         }}
         className={`${dragClass} ${discountRowClass}`.trim() || undefined}
       >
-        <td className="px-3 py-list-row align-top text-lg text-muted-foreground">
+        <td className="px-cell-x py-list-row align-top text-lg text-muted-foreground">
           {/* Only the handle drags: a draggable row swallows click-drag text
               selection inside the row's inputs. */}
           <span
@@ -707,13 +716,13 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             ⋮⋮
           </span>
         </td>
-        <td className="px-3 py-list-row align-top">
+        <td className="px-cell-x py-list-row align-top">
           <div className="space-y-toolbar">
             {isDiscount && (
-              <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+              <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border-transparent">
                 {t('quoteLineItems.discounts.badge', { defaultValue: 'Discount' })}
                 {item.discount_type === 'percentage' ? ` (${item.discount_percentage}%)` : ''}
-              </span>
+              </Badge>
             )}
             <div className="space-y-help">
               <Input
@@ -771,7 +780,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             )}
           </div>
         </td>
-        <td className="px-3 py-list-row align-top text-muted-foreground">
+        <td className="px-cell-x py-list-row align-top text-muted-foreground">
           {isDiscount ? (
             <span className="text-xs text-amber-600 dark:text-amber-400">
               {item.discount_type === 'percentage'
@@ -789,7 +798,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             </>
           )}
         </td>
-        <td className="px-3 py-list-row align-top">
+        <td className="px-cell-x py-list-row align-top">
           {isDiscount ? (
             <span className="text-xs text-muted-foreground">—</span>
           ) : (
@@ -861,7 +870,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             </div>
           )}
         </td>
-        <td className="px-3 py-list-row align-top text-muted-foreground">
+        <td className="px-cell-x py-list-row align-top text-muted-foreground">
           {isDiscount && item.discount_type === 'percentage' ? (
             <span className="text-xs text-muted-foreground">—</span>
           ) : (
@@ -873,16 +882,18 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             />
           )}
         </td>
-        <td className="px-3 py-list-row align-top text-muted-foreground">
+        <td className="px-cell-x py-list-row align-top text-muted-foreground">
           {isDiscount && item.discount_type === 'percentage' ? (
             <span className="text-xs text-muted-foreground">{item.discount_percentage}%</span>
+          ) : item.price_hidden ? (
+            <span className="text-sm">{formatMoney(null)}</span>
           ) : (
             <div className="space-y-fact">
               <InlineEditableValue
                 displayValue={item.needs_price
                   ? t('quoteLineItems.labels.setPrice', { defaultValue: 'Set price' })
-                  : formatMoney(item.unit_price)}
-                value={Number(minorUnitsToRateText(item.unit_price, currencyCode))}
+                  : formatMoney(item.unit_price ?? 0)}
+                value={Number(minorUnitsToRateText(item.unit_price ?? 0, currencyCode))}
                 currencyCode={currencyCode}
                 disabled={disabled}
                 highlight={item.needs_price}
@@ -901,7 +912,8 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                   })}
                 </p>
               )}
-              {!isDiscount && item.service_item_kind === 'product' && item.cost != null && item.cost !== 0 && (() => {
+              {!isDiscount && item.service_item_kind === 'product' && item.cost != null && item.cost !== 0
+                && !hiddenAmounts.nets.has(amountKey) && (() => {
                 if (item.cost_currency && item.cost_currency !== currencyCode) {
                   return (
                     <Tooltip
@@ -939,10 +951,10 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             </div>
           )}
         </td>
-        <td className={`px-3 py-list-row align-top font-medium ${isDiscount ? 'text-amber-700 dark:text-amber-400' : 'text-foreground'}`}>
-          {isDiscount ? `- ${formatMoney(resolvedTotal)}` : formatMoney(resolvedTotal)}
+        <td className={`px-cell-x py-list-row align-top font-medium ${isDiscount ? 'text-amber-700 dark:text-amber-400' : 'text-foreground'}`}>
+          {isDiscount && resolvedTotal !== null ? `- ${formatMoney(resolvedTotal)}` : formatMoney(resolvedTotal)}
         </td>
-        <td className="px-3 py-list-row align-top">
+        <td className="px-cell-x py-list-row align-top">
           <Button
             id={`quote-line-remove-${item.local_id}`}
             type="button"
@@ -966,9 +978,11 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
 
         return (
           <div key={sectionKey} className="overflow-hidden rounded-md border border-border">
-            <button
-              type="button"
-              className="flex w-full items-center justify-between gap-toolbar bg-muted/40 px-tile-x py-list-row text-left"
+            <Button
+              id={`quote-section-toggle-${sectionKey}`}
+              variant="ghost"
+              size="row"
+              className="justify-between bg-muted/40 font-normal"
               onClick={() => toggleSection(sectionKey)}
             >
               <div>
@@ -988,21 +1002,21 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               }) : t('quoteLineItems.actions.collapse', {
                 defaultValue: 'Collapse',
               })}</span>
-            </button>
+            </Button>
 
             {!isCollapsed ? (
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-border text-sm">
                   <thead className="bg-background text-left">
                     <tr>
-                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.move', { defaultValue: 'Move' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.item', { defaultValue: 'Item' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.billing', { defaultValue: 'Billing' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.flags', { defaultValue: 'Flags' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.unitPrice', { defaultValue: 'Unit price' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.total', { defaultValue: 'Total' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.actions', { defaultValue: 'Actions' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteLineItems.columns.move', { defaultValue: 'Move' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteLineItems.columns.item', { defaultValue: 'Item' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteLineItems.columns.billing', { defaultValue: 'Billing' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteLineItems.columns.flags', { defaultValue: 'Flags' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteLineItems.columns.unitPrice', { defaultValue: 'Unit price' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteLineItems.columns.total', { defaultValue: 'Total' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteLineItems.columns.actions', { defaultValue: 'Actions' })}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border bg-background">
@@ -1125,7 +1139,9 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
         <span className="text-xs uppercase tracking-wide text-muted-foreground">
           {t('quoteLineItems.locations.subtotal', { defaultValue: 'Location subtotal' })}
         </span>
-        <span className="font-semibold">{formatMoney(totals.subtotal - totals.discount_total)}</span>
+        <span className="font-semibold">
+          {formatMoney(totals.subtotal === null || totals.discount_total === null ? null : totals.subtotal - totals.discount_total)}
+        </span>
       </div>
     );
   };
@@ -1266,7 +1282,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               options={serviceTargetOptions}
             />
           ) : (
-            <div className="flex min-h-control items-center rounded-md border border-dashed border-amber-300 dark:border-amber-700 px-3 text-sm text-muted-foreground">
+            <div className="flex min-h-control items-center rounded-md border border-dashed border-amber-300 dark:border-amber-700 px-inset-x text-sm text-muted-foreground">
               {t('quoteLineItems.discounts.fullQuoteSubtotal', {
                 defaultValue: 'Applies to the full quote subtotal',
               })}
