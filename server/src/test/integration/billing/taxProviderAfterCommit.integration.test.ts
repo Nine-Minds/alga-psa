@@ -91,6 +91,9 @@ import {
   queueTaxProviderReopen,
 } from '@alga-psa/billing/lib/tax-provider/queueReopen';
 import { TaxProviderError } from '@alga-psa/billing/lib/tax-provider/errors';
+import { registerTaxProviderRefundHandler } from '@alga-psa/billing/lib/tax-provider/registerRefundHandler';
+import { issueRefundCredit } from '@alga-psa/billing/services/algapay/issueRefundCredit';
+import { postConsumedRefundCorrection } from '@alga-psa/billing/services/algapay/consumedRefundCorrection';
 import { registerWorkflowInvoiceTaxCalculator } from '@alga-psa/shared/workflow/runtime/registries/workflowInvoiceTaxRegistry';
 import { convertQuoteToDraftInvoice as convertInWorkflow } from '@alga-psa/shared/workflow/runtime/actions/businessOperations/crmWorkerDal';
 import { buildContractCadenceDueSelectionInput } from '@alga-psa/shared/billingClients/recurringRunExecutionIdentity';
@@ -111,7 +114,11 @@ import { runTaxProviderOperations } from '@alga-psa/billing/lib/tax-provider/ope
 import { registerTaxProviderCalculateHandler } from '@alga-psa/billing/lib/tax-provider/registerCalculateHandler';
 import { registerTaxProvider } from '@alga-psa/billing/lib/tax-provider/registry';
 import { createFakeTaxProvider } from '@alga-psa/billing/test-utils/fakeTaxProvider';
-import type { TaxProvider, TaxProviderDocumentInput } from '@alga-psa/billing/lib/tax-provider/types';
+import type {
+  TaxProvider,
+  TaxProviderDocumentInput,
+  TaxProviderRefundInput,
+} from '@alga-psa/billing/lib/tax-provider/types';
 
 let db: Knex;
 const tenant = uuidv4();
@@ -120,8 +127,11 @@ let taxRateId: string;
 let ratedService: string;
 let unratedService: string;
 
-/** The fake at 10%, recording each call, with a way to hold or break one. */
-const fake = createFakeTaxProvider();
+/** The fake at 10% (or a test-selected date schedule), recording each call, with a way to hold or break one. */
+let rateByDate: ((date: string) => number) | null = null;
+const fake = createFakeTaxProvider({
+  rateForDate: (date) => (rateByDate ? rateByDate(date) : 10),
+});
 let calls: TaxProviderDocumentInput[] = [];
 let hold: Promise<void> | null = null;
 let holdCommit: Promise<void> | null = null;
@@ -132,6 +142,7 @@ let beforeReopen: (() => void) | null = null;
 let commits: string[] = [];
 let checkReopens: string[] = [];
 let reopens: string[] = [];
+let refunds: TaxProviderRefundInput[] = [];
 const unregister = registerTaxProvider({
   id: 'fake',
   async forTenant(forTenant): Promise<TaxProvider> {
@@ -165,6 +176,10 @@ const unregister = registerTaxProvider({
           throw error;
         }
         return provider.reopen(ref);
+      },
+      async refund(input) {
+        refunds.push(input);
+        return provider.refund(input);
       },
       async calculate(input) {
         calls.push(input);
@@ -370,6 +385,8 @@ beforeEach(async () => {
   commits = [];
   checkReopens = [];
   reopens = [];
+  refunds = [];
+  rateByDate = null;
   state.failAudit = false;
   hold = null;
   holdCommit = null;
@@ -546,23 +563,32 @@ describe('recurring generation, which owns the outer transaction', () => {
 describe('finalizing a provider invoice', () => {
   let removeCommitHandler: () => void;
   let removeCalculateHandler: () => void;
+  let removeRefundHandler: () => void;
   beforeAll(() => {
     removeCalculateHandler = registerTaxProviderCalculateHandler();
     removeCommitHandler = registerTaxProviderCommitHandler();
+    removeRefundHandler = registerTaxProviderRefundHandler();
   });
   afterAll(() => {
     removeCalculateHandler();
     removeCommitHandler();
+    removeRefundHandler();
   });
 
   const draft = async (items: Array<Record<string, unknown>> = oneLine()) => {
     const { clientId } = await insertClient();
     return (await manualInvoice(clientId, items)).invoice_id as string;
   };
-  const finalize = (invoiceId: string) =>
-    finalizeInvoiceWithKnex(invoiceId, db, tenant, userId, { internalValidation: true, skipAutoApply: true });
+  const finalize = (invoiceId: string, extraOptions: { originalInvoiceId?: string | null } = {}) =>
+    finalizeInvoiceWithKnex(invoiceId, db, tenant, userId, {
+      internalValidation: true,
+      skipAutoApply: true,
+      ...extraOptions,
+    });
   const commitOperations = async (invoiceId: string) => (await db('tax_provider_operations')
     .where({ tenant, invoice_id: invoiceId, operation: 'commit' }));
+  const refundOperations = async (invoiceId: string) => (await db('tax_provider_operations')
+    .where({ tenant, invoice_id: invoiceId, operation: 'refund' }));
   const runWorker = async () => {
     await db('tax_provider_operations').where({ tenant, status: 'pending' }).update({ next_attempt_at: db.fn.now() });
     return runTaxProviderOperations(db, tenant);
@@ -690,12 +716,311 @@ describe('finalizing a provider invoice', () => {
     expect(fake.documents(tenant).get(invoiceId)?.status).toBe('committed');
   }, 120_000);
 
-  it('queues a commit for a negative invoice', async () => {
+  it('queues a refund (not commit) for an unlinked negative manual invoice and commits the return at the credit note date', async () => {
     const invoiceId = await draft([{ service_id: ratedService, rate: -5000 }]);
+    await db('invoices').where({ tenant, invoice_id: invoiceId }).update({ invoice_date: '2026-10-20' });
+    // Leave the earlier draft calculate pending to prove finalize cancels it.
+    await db('tax_provider_operations').where({ tenant, invoice_id: invoiceId, operation: 'calculate' })
+      .update({ status: 'pending', next_attempt_at: db.raw("now() + interval '1 hour'") });
 
     await finalize(invoiceId);
 
-    expect(await commitOperations(invoiceId)).toHaveLength(1);
+    const afterFinalize = await saved(invoiceId);
+    expect(afterFinalize.invoice.invoice_type).toBe('credit_note');
+    expect(await commitOperations(invoiceId)).toEqual([]);
+    expect(await refundOperations(invoiceId)).toEqual([
+      expect.objectContaining({ status: 'pending', provider: 'fake', document_code: `${invoiceId}:refund` }),
+    ]);
+    expect(afterFinalize.queued.sort()).toEqual([['calculate', 'cancelled'], ['refund', 'pending']]);
+    expect(refunds).toEqual([]);
+    const headerBeforeWorker = afterFinalize.header;
+    const creditsBeforeWorker = await db('credit_tracking').where({ tenant, client_id: afterFinalize.invoice.client_id });
+
+    await runWorker();
+
+    expect(await refundOperations(invoiceId)).toEqual([expect.objectContaining({ status: 'succeeded' })]);
+    expect(refunds.filter((input) => input.documentCode === `${invoiceId}:refund`)).toEqual([
+      expect.objectContaining({
+        documentCode: `${invoiceId}:refund`,
+        documentDate: '2026-10-20',
+        taxDate: '2026-10-20',
+        taxDateSource: 'credit_note',
+        originalDocumentCode: null,
+        lines: [expect.objectContaining({ amount: 5000, isExempt: false })],
+      }),
+    ]);
+    // Distinct refund code does not collide with the earlier draft SalesInvoice under invoiceId.
+    expect(fake.documents(tenant).get(invoiceId)?.kind).toBe('invoice');
+    expect(fake.documents(tenant).get(`${invoiceId}:refund`)).toMatchObject({
+      kind: 'refund',
+      status: 'committed',
+      calculation: expect.objectContaining({ totalAmount: -5000, taxableAmount: -5000, taxAmount: -500 }),
+    });
+    const afterWorker = await saved(invoiceId);
+    expect(afterWorker.document).toMatchObject({
+      status: 'committed',
+      document_code: `${invoiceId}:refund`,
+      total_amount: '-5000',
+      taxable_amount: '-5000',
+      tax_amount: '-500',
+      tax_date: '2026-10-20',
+      tax_date_source: 'credit_note',
+      original_document_code: null,
+    });
+    expect(afterWorker.document.committed_at).not.toBeNull();
+    expect(await db('tax_provider_line_results').where({ tenant, invoice_id: invoiceId })).toHaveLength(1);
+    // Finalized invoice header and credit_tracking are untouched by the async worker.
+    expect(afterWorker.header).toEqual(headerBeforeWorker);
+    expect(await db('credit_tracking').where({ tenant, client_id: afterFinalize.invoice.client_id }))
+      .toEqual(creditsBeforeWorker);
+  }, 120_000);
+
+  it('uses the original invoice tax date (and earlier rate) when finalizing a linked credit note', async () => {
+    rateByDate = (date) => (date >= '2026-10-01' ? 10 : 6);
+    const { clientId } = await insertClient();
+    const orig = await manualInvoice(clientId, [{ service_id: ratedService, rate: 10000 }]);
+    await db('invoices').where({ tenant, invoice_id: orig.invoice_id }).update({ invoice_date: '2026-06-15' });
+    await recalculateDraftInvoiceProviderTax(orig.invoice_id);
+    await finalize(orig.invoice_id);
+    await runWorker();
+    expect(fake.documents(tenant).get(orig.invoice_id)).toMatchObject({
+      kind: 'invoice',
+      status: 'committed',
+      calculation: expect.objectContaining({ taxAmount: 600 }),
+    });
+
+    const creditNote = await manualInvoice(clientId, [{ service_id: ratedService, rate: -10000 }]);
+    await db('invoices').where({ tenant, invoice_id: creditNote.invoice_id }).update({ invoice_date: '2026-10-20' });
+    await finalize(creditNote.invoice_id, { originalInvoiceId: orig.invoice_id });
+    await runWorker();
+
+    const refundCode = `${creditNote.invoice_id}:refund`;
+    expect(refundCode).not.toBe(orig.invoice_id);
+    expect(fake.documents(tenant).get(refundCode)).toMatchObject({
+      kind: 'refund',
+      status: 'committed',
+      // Taxed at June's 6% (-600), NOT October's 10% (-1000).
+      calculation: expect.objectContaining({ totalAmount: -10000, taxableAmount: -10000, taxAmount: -600 }),
+    });
+    expect((await saved(creditNote.invoice_id)).document).toMatchObject({
+      status: 'committed',
+      document_code: refundCode,
+      total_amount: '-10000',
+      taxable_amount: '-10000',
+      tax_amount: '-600',
+      tax_date: '2026-06-15',
+      tax_date_source: 'original_invoice',
+      original_document_code: orig.invoice_id,
+    });
+  }, 120_000);
+
+  it('queues and drains linked refunds for AlgaPay credit issuance and consumed refund corrections (and nothing without a provider)', async () => {
+    rateByDate = (date) => (date >= '2026-10-01' ? 10 : 6);
+    const seedAdjustmentFor = async (sourceInvoiceId: string, mode: 'credit' | 'refund') => {
+      const invoice = await db('invoices').where({ tenant, invoice_id: sourceInvoiceId }).first();
+      const charge = await db('invoice_charges').where({ tenant, invoice_id: sourceInvoiceId }).first();
+      const gross = Number(invoice.total_amount);
+      const base = Number(invoice.subtotal);
+      const tax = Number(invoice.tax);
+      const connectionId = uuidv4();
+      const txRef = `tx-${connectionId}`;
+      const allocRef = `alloc-${connectionId}`;
+      const provider = { merchant_ref: 'merchant', provider: 'stripe' };
+      await db('algapay_connections').insert({ tenant, connection_id: connectionId, installation_ref: connectionId, tenant_ref: tenant });
+      const [mapping] = await db('algapay_merchant_mappings').insert({ tenant, connection_id: connectionId, ...provider }).returning('mapping_id');
+      const [delegation] = await db('algapay_invoice_delegations').insert({
+        tenant, connection_id: connectionId, ...mapping, ...provider, invoice_id: sourceInvoiceId,
+      }).returning('delegation_id');
+      const [payment] = await db('invoice_payments').insert({
+        tenant, invoice_id: sourceInvoiceId, amount: gross, payment_method: 'algapay', status: 'completed',
+      }).returning('payment_id');
+      const applied = { amount_minor: gross, currency_code: invoice.currency_code, applied_at: db.fn.now() };
+      await db('algapay_transaction_identities').insert({
+        tenant, connection_id: connectionId, ...delegation, transaction_id: txRef, transaction_kind: 'payment', ...applied,
+      });
+      await db('algapay_allocation_identities').insert({
+        tenant, connection_id: connectionId, allocation_id: allocRef, transaction_id: txRef,
+        invoice_id: sourceInvoiceId, alga_payment_id: payment.payment_id, ...applied,
+      });
+      const profile = await db('client_billing_profiles')
+        .where({ tenant, client_id: invoice.client_id, is_default: true }).first('billing_profile_id');
+      if (!invoice.billing_profile_id) {
+        await db('invoices').where({ tenant, invoice_id: sourceInvoiceId })
+          .update({ billing_profile_id: profile.billing_profile_id });
+      }
+      const [adjustment] = await db('algapay_adjustments').insert({
+        tenant, connection_id: connectionId, source_invoice_id: sourceInvoiceId, source_payment_id: payment.payment_id,
+        source_transaction_id: txRef, source_allocation_id: allocRef,
+        client_id: invoice.client_id, billing_profile_id: profile.billing_profile_id, currency_code: invoice.currency_code,
+        mode, reason: 'Adjustment', actor_user_id: userId,
+        gross_minor: gross, cash_minor: mode === 'refund' ? gross : 0, credit_minor: mode === 'credit' ? gross : 0,
+        discounted_base_minor: base, discount_minor: 0, tax_minor: tax,
+        quote_version: 'v1', submission_key: `sub-${connectionId}`, payload_fingerprint: 'fp',
+      }).returning('*');
+      const [leg] = await db('algapay_adjustment_legs').insert({
+        tenant, adjustment_id: adjustment.adjustment_id, connection_id: connectionId,
+        billing_profile_id: profile.billing_profile_id, kind: mode === 'credit' ? 'credit' : 'cash', reserved_minor: gross,
+      }).returning('*');
+      const [attempt] = await db('algapay_adjustment_attempts').insert({
+        tenant, adjustment_id: adjustment.adjustment_id, connection_id: connectionId, leg_id: leg.leg_id, attempt_number: 1,
+      }).returning('*');
+      const taxComponents = JSON.stringify(tax ? [{ code: 'tax', amount: tax }] : []);
+      const [component] = await db('algapay_adjustment_components').insert({
+        tenant, adjustment_id: adjustment.adjustment_id, source_invoice_id: sourceInvoiceId, source_item_id: charge.item_id,
+        quantity: '1', gross_minor: gross, discounted_base_minor: base, discount_minor: 0, tax_minor: tax,
+        tax_components: taxComponents, accounting_dimensions: JSON.stringify({}),
+      }).returning('*');
+      await db('algapay_adjustment_component_allocations').insert({
+        tenant, adjustment_id: adjustment.adjustment_id, component_id: component.component_id, leg_id: leg.leg_id,
+        gross_minor: gross, discounted_base_minor: base, discount_minor: 0, tax_minor: tax,
+        tax_components: taxComponents, accounting_dimensions: JSON.stringify({}),
+      });
+      return { adjustment, leg, attempt, gross };
+    };
+
+    // 1. Provider source invoice -> issueRefundCredit queues linked refund using June 6% rate.
+    const { clientId } = await insertClient();
+    const creditSource = await manualInvoice(clientId, [{ service_id: ratedService, rate: 10000 }]);
+    await db('invoices').where({ tenant, invoice_id: creditSource.invoice_id }).update({ invoice_date: '2026-06-15' });
+    await recalculateDraftInvoiceProviderTax(creditSource.invoice_id);
+    await finalize(creditSource.invoice_id);
+    await runWorker();
+    const creditAdj = await seedAdjustmentFor(creditSource.invoice_id, 'credit');
+    const issued = await issueRefundCredit(db, {
+      tenant, adjustmentId: creditAdj.adjustment.adjustment_id, legId: creditAdj.leg.leg_id, attemptId: creditAdj.attempt.attempt_id,
+    });
+    expect((await saved(issued.creditNoteInvoiceId)).invoice).toMatchObject({
+      tax_provider: 'fake', tax_source: 'internal', invoice_type: 'credit_note',
+    });
+    await runWorker();
+    expect((await saved(issued.creditNoteInvoiceId)).document).toMatchObject({
+      status: 'committed',
+      document_code: `${issued.creditNoteInvoiceId}:refund`,
+      total_amount: '-10000',
+      taxable_amount: '-10000',
+      tax_amount: '-600',
+      tax_date: '2026-06-15',
+      tax_date_source: 'original_invoice',
+      original_document_code: creditSource.invoice_id,
+    });
+
+    // 2. Provider source invoice -> postConsumedRefundCorrection queues linked refund using June 6% rate.
+    const cashSource = await manualInvoice(clientId, [{ service_id: ratedService, rate: 10000 }]);
+    await db('invoices').where({ tenant, invoice_id: cashSource.invoice_id }).update({ invoice_date: '2026-06-15' });
+    await recalculateDraftInvoiceProviderTax(cashSource.invoice_id);
+    await finalize(cashSource.invoice_id);
+    await runWorker();
+    const cashAdj = await seedAdjustmentFor(cashSource.invoice_id, 'refund');
+    const consumed = await db.transaction((trx) => postConsumedRefundCorrection(
+      trx,
+      tenant,
+      { adjustment: cashAdj.adjustment, attempt: cashAdj.attempt } as any,
+      cashAdj.gross,
+      new Date('2026-10-20T12:00:00Z'),
+    ));
+    expect((await saved(consumed.noteInvoiceId)).invoice).toMatchObject({
+      tax_provider: 'fake', tax_source: 'internal', invoice_type: 'credit_note',
+    });
+    await runWorker();
+    expect((await saved(consumed.noteInvoiceId)).document).toMatchObject({
+      status: 'committed',
+      document_code: `${consumed.noteInvoiceId}:refund`,
+      total_amount: '-10000',
+      taxable_amount: '-10000',
+      tax_amount: '-600',
+      tax_date: '2026-06-15',
+      tax_date_source: 'original_invoice',
+      original_document_code: cashSource.invoice_id,
+    });
+
+    // 3. Non-provider source invoices -> AlgaPay refund credit notes queue nothing.
+    const nonProviderCreditSource = await internalDraft();
+    await finalize(nonProviderCreditSource.invoiceId);
+    const npCreditAdj = await seedAdjustmentFor(nonProviderCreditSource.invoiceId, 'credit');
+    const npIssued = await issueRefundCredit(db, {
+      tenant, adjustmentId: npCreditAdj.adjustment.adjustment_id, legId: npCreditAdj.leg.leg_id, attemptId: npCreditAdj.attempt.attempt_id,
+    });
+    const npIssuedSaved = await saved(npIssued.creditNoteInvoiceId);
+    expect([npIssuedSaved.invoice.tax_provider, npIssuedSaved.document, npIssuedSaved.operations])
+      .toEqual([null, undefined, []]);
+
+    const nonProviderCashSource = await internalDraft();
+    await finalize(nonProviderCashSource.invoiceId);
+    const npCashAdj = await seedAdjustmentFor(nonProviderCashSource.invoiceId, 'refund');
+    const npConsumed = await db.transaction((trx) => postConsumedRefundCorrection(
+      trx,
+      tenant,
+      { adjustment: npCashAdj.adjustment, attempt: npCashAdj.attempt } as any,
+      npCashAdj.gross,
+      new Date('2026-10-20T12:00:00Z'),
+    ));
+    const npConsumedSaved = await saved(npConsumed.noteInvoiceId);
+    expect([npConsumedSaved.invoice.tax_provider, npConsumedSaved.document, npConsumedSaved.operations])
+      .toEqual([null, undefined, []]);
+  }, 120_000);
+
+  it.each(['down', 'lost_response'] as const)('recovers a refund after %s and leaves one committed return', async (fault) => {
+    // Drain any pending operations left by earlier tests so the single-shot fault hits this refund.
+    await runWorker();
+    const invoiceId = await draft([{ service_id: ratedService, rate: -5000 }]);
+    await finalize(invoiceId);
+    fake.setFault(fault, { times: 1 });
+
+    await runWorker();
+    expect((await refundOperations(invoiceId))[0].status).toBe('pending');
+    expect((await saved(invoiceId)).document.status).not.toBe('committed');
+
+    await runWorker();
+
+    const refundCode = `${invoiceId}:refund`;
+    expect((await refundOperations(invoiceId))[0].status).toBe('succeeded');
+    expect(refunds.filter((input) => input.documentCode === refundCode)).toHaveLength(2);
+    expect(fake.documents(tenant).get(refundCode)).toMatchObject({ kind: 'refund', status: 'committed' });
+    expect((await saved(invoiceId)).document).toMatchObject({ status: 'committed', document_code: refundCode });
+  }, 120_000);
+
+  it('still refunds at the provider if the document row was deleted and does not overwrite a newer inputVersion', async () => {
+    const deletedDocId = await draft([{ service_id: ratedService, rate: -5000 }]);
+    await finalize(deletedDocId);
+    await db('tax_provider_documents').where({ tenant, invoice_id: deletedDocId }).del();
+
+    await runWorker();
+    expect((await refundOperations(deletedDocId))[0].status).toBe('succeeded');
+    expect(fake.documents(tenant).get(`${deletedDocId}:refund`)).toMatchObject({ kind: 'refund', status: 'committed' });
+
+    const staleId = await draft([{ service_id: ratedService, rate: -5000 }]);
+    await finalize(staleId);
+    await db('tax_provider_documents').where({ tenant, invoice_id: staleId })
+      .update({ input_version: db.raw('input_version + 1') });
+
+    await runWorker();
+    expect((await refundOperations(staleId))[0].status).toBe('succeeded');
+    expect((await saved(staleId)).document.status).toBe('calculated');
+  }, 120_000);
+
+  it('leaves no refund operation or modified document when a negative finalize rolls back', async () => {
+    const invoiceId = await draft([{ service_id: ratedService, rate: -5000 }]);
+    const before = await saved(invoiceId);
+    state.failAudit = true;
+
+    await expect(finalize(invoiceId)).rejects.toThrow('audit unavailable');
+
+    expect(await refundOperations(invoiceId)).toEqual([]);
+    expect((await saved(invoiceId)).document).toEqual(before.document);
+  }, 120_000);
+
+  it('still queues commit for a prepayment provider invoice and queues nothing for a non-provider negative invoice', async () => {
+    const prepaymentId = await draft();
+    await db('invoices').where({ tenant, invoice_id: prepaymentId }).update({ is_prepayment: true });
+    await finalize(prepaymentId);
+    expect(await commitOperations(prepaymentId)).toHaveLength(1);
+    expect(await refundOperations(prepaymentId)).toEqual([]);
+
+    const nonProviderNegative = await internalDraft([{ service_id: ratedService, rate: -5000 }]);
+    await finalize(nonProviderNegative.invoiceId);
+    const afterNonProvider = await saved(nonProviderNegative.invoiceId);
+    expect(afterNonProvider.invoice.invoice_type).toBe('credit_note');
+    expect([afterNonProvider.document, afterNonProvider.operations]).toEqual([undefined, []]);
   }, 120_000);
 
   it('queues nothing without a provider', async () => {

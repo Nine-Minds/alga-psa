@@ -1,6 +1,8 @@
 import type { Knex } from 'knex';
 import { algapayAdjustmentTables, tenantDb } from '@alga-psa/db';
 import { numberCreditNote } from '../../lib/negativeInvoiceCredit';
+import { queueTaxProviderRefund } from '../../lib/tax-provider/queueRefund';
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { minor, sumMinor } from './adjustmentQuoteCalculation';
 import type { MatchedRefund } from './adjustmentRefundEvidence';
 
@@ -15,11 +17,20 @@ export async function postConsumedRefundCorrection(
   const db = tenantDb(trx, tenant);
   const adjustment_id = adjustment.adjustment_id;
   const sourceInvoiceId = adjustment.source_invoice_id;
+  const source = await db.table('invoices')
+    .where({ invoice_id: sourceInvoiceId })
+    .first('tax_provider', 'tax_source') as { tax_provider?: string | null; tax_source?: string | null } | undefined;
+  const sourceUsesTaxProvider = isTaxProviderInvoice(source);
   const allocations = await ledger.componentAllocations().findMany({ adjustment_id, leg_id: attempt.leg_id });
   const components = await ledger.components().findMany({ adjustment_id });
   const sourceItems = new Map(components.map(component => [component.component_id, component.source_item_id]));
   const charges = await db.table('invoice_charges').where({ invoice_id: sourceInvoiceId })
-    .whereIn('item_id', [...sourceItems.values()]).select('item_id', 'description', 'service_id', 'tax_treatment');
+    .whereIn('item_id', [...sourceItems.values()])
+    .select(
+      ...(sourceUsesTaxProvider
+        ? ['item_id', 'description', 'service_id', 'tax_treatment', 'location_id', 'is_taxable', 'tax_region']
+        : ['item_id', 'description', 'service_id', 'tax_treatment']),
+    );
   const chargesById = new Map(charges.map(charge => [charge.item_id, charge]));
   const lines = allocations.map(part => {
     const itemId = sourceItems.get(part.component_id);
@@ -35,6 +46,13 @@ export async function postConsumedRefundCorrection(
       description: original.description,
       service_id: part.accounting_dimensions.adjustmentItemId ?? original.service_id,
       tax_treatment: original.tax_treatment,
+      ...(sourceUsesTaxProvider
+        ? {
+          location_id: original.location_id ?? null,
+          is_taxable: original.is_taxable,
+          tax_region: original.tax_region ?? null,
+        }
+        : {}),
       quantity: 1,
       unit_price: -base,
       net_amount: -base,
@@ -57,6 +75,7 @@ export async function postConsumedRefundCorrection(
   const [note] = await db.table('invoices').insert({
     ...ownership,
     ...await numberCreditNote(trx, tenant),
+    ...(sourceUsesTaxProvider ? { tax_provider: source?.tax_provider, tax_source: 'internal' } : {}),
     total_amount: -amount,
     subtotal: lines.reduce((total, line) => total + line.net_amount, 0),
     tax: lines.reduce((total, line) => total + line.tax_amount, 0),
@@ -120,5 +139,12 @@ export async function postConsumedRefundCorrection(
     amount_minor: amount,
     posted_at: now,
   });
+
+  if (sourceUsesTaxProvider) {
+    await queueTaxProviderRefund(trx, tenant, note.invoice_id, {
+      originalInvoiceId: sourceInvoiceId,
+    });
+  }
+
   return { effect, noteInvoiceId: note.invoice_id as string };
 }

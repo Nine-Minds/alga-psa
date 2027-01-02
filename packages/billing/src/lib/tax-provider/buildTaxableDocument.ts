@@ -27,9 +27,10 @@ interface InvoiceRow {
   billing_profile_id: string | null;
   currency_code: string | null;
   document_date: string | null;
+  refund_origin_leg_id?: string | null;
 }
 
-interface ChargeRow {
+export interface TaxDocumentChargeRow {
   item_id: string;
   billing_profile_id: string | null;
   service_id: string | null;
@@ -40,8 +41,10 @@ interface ChargeRow {
   net_amount: number | string | null;
   tax_region: string | null;
   is_taxable: boolean | null;
+  tax_treatment?: string | null;
   is_discount: boolean | null;
   is_manual: boolean | null;
+  is_manual_credit?: boolean | null;
   discount_type: string | null;
   discount_percentage: number | string | null;
   applies_to_item_id: string | null;
@@ -51,7 +54,9 @@ interface ChargeRow {
   manual_line_metadata: unknown;
 }
 
-interface FixedDetailRow {
+type ChargeRow = TaxDocumentChargeRow;
+
+export interface TaxDocumentFixedDetailRow {
   item_detail_id: string;
   item_id: string;
   service_id: string;
@@ -61,12 +66,16 @@ interface FixedDetailRow {
   tax_region: string | null;
 }
 
-interface ServiceRow {
+type FixedDetailRow = TaxDocumentFixedDetailRow;
+
+export interface TaxDocumentServiceRow {
   service_id: string;
   service_name: string;
   tax_rate_id: string | null;
   provider_tax_code: string | null;
 }
+
+type ServiceRow = TaxDocumentServiceRow;
 
 /** A line before discounts and addresses are applied. */
 interface SourceLine {
@@ -82,8 +91,9 @@ interface SourceLine {
   description: string | null;
 }
 
-const text = (value: unknown): string | null =>
+export const cleanTaxText = (value: unknown): string | null =>
   (typeof value === 'string' && value.trim()) || null;
+const text = cleanTaxText;
 
 /** The client's own tax address: billing, then default, as the invoice view resolves it. */
 export async function fetchClientTaxAddressRow(
@@ -112,7 +122,7 @@ export function toAddress(row: Record<string, unknown> | undefined): TaxProvider
   return Object.values(address).some(Boolean) ? address : null;
 }
 
-const ADDRESS_COLUMNS = [
+export const TAX_ADDRESS_COLUMNS = [
   'location_id',
   'address_line1',
   'address_line2',
@@ -122,9 +132,10 @@ const ADDRESS_COLUMNS = [
   'postal_code',
   'country_code',
 ];
+const ADDRESS_COLUMNS = TAX_ADDRESS_COLUMNS;
 
 /** Exemption and reverse charge as one billing profile answers them. */
-interface TaxIdentity {
+export interface TaxIdentity {
   isExempt: boolean;
   isReverseCharge: boolean;
   certificateNumber: string | null;
@@ -153,7 +164,7 @@ interface ProfileRow {
  * Read here rather than through `resolveEffectiveBillingIdentity`, which may
  * create the client's default profile.
  */
-async function loadCustomer(
+export async function loadTaxCustomer(
   knex: Knex | Knex.Transaction,
   tenant: string,
   clientId: string,
@@ -216,7 +227,7 @@ async function loadCustomer(
  * only when every line is exempt by client or profile; otherwise the lines carry
  * it. There is one certificate field, so differing certificates leave it null.
  */
-function documentExemption(identities: TaxIdentity[]): TaxProviderExemption {
+export function resolveDocumentExemption(identities: TaxIdentity[]): TaxProviderExemption {
   const isExempt = identities.every((identity) => identity.isExempt);
   const certificates = new Set(identities.map((identity) => identity.certificateNumber));
   return {
@@ -367,7 +378,7 @@ export async function buildTaxableDocument(
   const settings = await db.table('tenant_settings').first('default_provider_tax_code');
   const defaultTaxCode = text(settings?.default_provider_tax_code);
 
-  const { name, identityFor } = await loadCustomer(
+  const { name, identityFor } = await loadTaxCustomer(
     knex,
     tenant,
     invoice.client_id,
@@ -376,7 +387,7 @@ export async function buildTaxableDocument(
   );
   const identities = sourceLines.map((line) => identityFor(line.charge.billing_profile_id));
   // A document with no lines takes the invoice's own answer.
-  const exemption = documentExemption(identities.length ? identities : [identityFor(null)]);
+  const exemption = resolveDocumentExemption(identities.length ? identities : [identityFor(null)]);
 
   const customerAddress = toAddress(await fetchClientTaxAddressRow(knex, tenant, invoice.client_id));
 
