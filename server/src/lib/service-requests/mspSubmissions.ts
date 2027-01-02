@@ -13,10 +13,12 @@ import {
 } from './portalCatalog';
 import { getVisiblePublishedServiceRequestDefinitionDetail } from './portalDetail';
 import {
+  getSubmissionPaymentLink,
   submitPortalServiceRequest,
   type ServiceRequestSubmissionAttachmentInput,
   type SubmitPortalServiceRequestResult,
 } from './submissionService';
+import type { ServiceRequestPaymentLink } from './providers/contracts';
 import type { ServiceRequestRequester } from './requester';
 
 export type MspSubmissionErrorCode = 'contact_not_found' | 'definition_not_visible';
@@ -131,4 +133,53 @@ export async function submitOnBehalfOfMsp(
     clientSubmissionKey: input.clientSubmissionKey ?? null,
     deferExecution: input.deferExecution,
   });
+}
+
+function isValidHttpsUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length === 0) return false;
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export type CompletedMspSubmissionResult = SubmitPortalServiceRequestResult & {
+  paymentLink: ServiceRequestPaymentLink | null;
+};
+
+/**
+ * Finishes an MSP submission after its recording transaction has committed: runs deferred
+ * execution when present and resolves any active payment link for `awaiting_payment`
+ * submissions. Never called inside a database transaction.
+ */
+export async function completeMspSubmission(
+  knex: Knex,
+  tenant: string,
+  recorded: SubmitPortalServiceRequestResult
+): Promise<CompletedMspSubmissionResult> {
+  const settled = recorded.runDeferredExecution
+    ? await recorded.runDeferredExecution(knex)
+    : recorded;
+
+  let paymentLink: ServiceRequestPaymentLink | null = null;
+  if (settled.executionStatus === 'awaiting_payment') {
+    if (settled.replayed === true) {
+      paymentLink = await getSubmissionPaymentLink({
+        knex,
+        tenant,
+        submissionId: settled.submissionId,
+      });
+    } else if (isValidHttpsUrl(settled.redirectUrl)) {
+      paymentLink = {
+        url: settled.redirectUrl,
+        expiresAt: settled.redirectUrlExpiresAt?.toISOString() ?? null,
+      };
+    }
+  }
+
+  return {
+    ...settled,
+    paymentLink,
+  };
 }

@@ -355,7 +355,7 @@ export function VisibilityGroupsSettings() {
               onChange={(event) => setDescription(event.target.value)}
               disabled={isSaving || isLoading}
               rows={2}
-              wrapperClassName="mb-0 px-0"
+              wrapperClassName="mb-0"
             />
           </SettingsField>
           <SettingsPart title={t('clientSettings.visibilityGroups.portalSection', 'Portal visibility')}>
@@ -375,7 +375,7 @@ export function VisibilityGroupsSettings() {
             {limitsPortal && (
               <>
               <SettingsField label={t('clientSettings.visibilityGroups.boardLabel', 'Boards')}>
-                <div className="flex flex-col gap-2 rounded-md border p-tile">
+                <div className="flex flex-col gap-head rounded-md border p-tile">
                   {boards.length > 0 ? (
                     boards.map((board) => {
                       if (!board.board_id) {
@@ -408,7 +408,7 @@ export function VisibilityGroupsSettings() {
                   )}
                 </div>
                 {boardIds.length === 0 && (
-                  <Alert id="visibility-group-no-boards-warning" variant="warning" className="mt-2">
+                  <Alert id="visibility-group-no-boards-warning" variant="warning" className="mt-head">
                     <AlertDescription>
                       {t('clientSettings.visibilityGroups.noBoardsWarning', 'This group shows its members no tickets in the client portal.')}
                     </AlertDescription>
@@ -456,7 +456,7 @@ export function VisibilityGroupsSettings() {
               />
               </>
             )}
-            <div className="space-y-1">
+            <div className="space-y-fact">
               <RadioGroup
                 id="portal-visibility-service-request-scope"
                 name="portal-visibility-service-request-scope"
@@ -495,7 +495,7 @@ export function VisibilityGroupsSettings() {
         ) : groups.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('clientSettings.visibilityGroups.empty', 'No contact groups yet.')}</p>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-board-card">
             {groups.map((group) => (
               <div key={group.group_id} className="rounded-md border p-tile">
                 <div className="flex items-start justify-between gap-toolbar">
@@ -517,7 +517,7 @@ export function VisibilityGroupsSettings() {
                         })} · {group.board_count} {t('clientSettings.visibilityGroups.boardCount', 'boards')}</>} · {group.assigned_contact_count} {t('clientSettings.visibilityGroups.assignmentCount', 'assigned contacts')}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-toolbar">
                     <Button
                       id={`visibility-group-members-toggle-${group.group_id}`}
                       type="button"
@@ -574,12 +574,12 @@ export function VisibilityGroupsSettings() {
         onConfirm={deleteGroup}
         title={t('clientSettings.visibilityGroups.deleteDialogTitle', 'Delete contact group')}
         message={(
-          <div className="space-y-2">
+          <div className="space-y-head">
             <p>{t('clientSettings.visibilityGroups.deleteConfirm', 'Delete this contact group?')}</p>
             {deleteImpact && deleteImpact.members.length > 0 && (
               <>
                 <p>{t('clientSettings.visibilityGroups.deleteMembers', 'These contacts are removed from the group:')}</p>
-                <ul id="visibility-group-delete-members" className="list-disc pl-5 max-h-40 overflow-y-auto">
+                <ul id="visibility-group-delete-members" className="list-disc pl-indent max-h-40 overflow-y-auto">
                   {deleteImpact.members.map((member) => <li key={member.contact_name_id}>{member.full_name}</li>)}
                 </ul>
                 {deleteImpact.limitsPortalVisibility && (

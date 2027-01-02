@@ -308,28 +308,28 @@ export default function ClientPortalSignIn({ branding, callbackUrl, portalDomain
             </p>
             <div className="space-y-block">
               <div className="flex items-start space-x-toolbar">
-                <Ticket className="w-6 h-6 mt-1 flex-shrink-0" style={{ color: accentColor }} />
+                <Ticket className="w-6 h-6 mt-title flex-shrink-0" style={{ color: accentColor }} />
                 <div>
                   <h3 className="text-[rgb(var(--color-text-800))] font-semibold">{t('auth.features.submitTickets.title', 'Submit support tickets')}</h3>
                   <p className="text-[rgb(var(--color-text-600))] text-sm">{t('auth.features.submitTickets.description', 'Create and manage your support requests')}</p>
                 </div>
               </div>
               <div className="flex items-start space-x-toolbar">
-                <Eye className="w-6 h-6 mt-1 flex-shrink-0" style={{ color: accentColor }} />
+                <Eye className="w-6 h-6 mt-title flex-shrink-0" style={{ color: accentColor }} />
                 <div>
                   <h3 className="text-[rgb(var(--color-text-800))] font-semibold">{t('auth.features.trackStatus.title', 'Track ticket status')}</h3>
                   <p className="text-[rgb(var(--color-text-600))] text-sm">{t('auth.features.trackStatus.description', 'Monitor progress in real-time')}</p>
                 </div>
               </div>
               <div className="flex items-start space-x-toolbar">
-                <History className="w-6 h-6 mt-1 flex-shrink-0" style={{ color: accentColor }} />
+                <History className="w-6 h-6 mt-title flex-shrink-0" style={{ color: accentColor }} />
                 <div>
                   <h3 className="text-[rgb(var(--color-text-800))] font-semibold">{t('auth.features.ticketHistory.title', 'Ticket history')}</h3>
                   <p className="text-[rgb(var(--color-text-600))] text-sm">{t('auth.features.ticketHistory.description', 'Access your complete support history')}</p>
                 </div>
               </div>
               <div className="flex items-start space-x-toolbar">
-                <FileText className="w-6 h-6 mt-1 flex-shrink-0" style={{ color: accentColor }} />
+                <FileText className="w-6 h-6 mt-title flex-shrink-0" style={{ color: accentColor }} />
                 <div>
                   <h3 className="text-[rgb(var(--color-text-800))] font-semibold">{t('auth.features.documentation.title', 'Documentation access')}</h3>
                   <p className="text-[rgb(var(--color-text-600))] text-sm">{t('auth.features.documentation.description', 'View shared documents and resources')}</p>

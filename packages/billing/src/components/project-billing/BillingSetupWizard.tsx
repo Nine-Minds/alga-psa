@@ -130,7 +130,7 @@ export default function BillingSetupWizard({ projectId, clientId, canManage, onE
 
   return (
     <Card id="project-billing-setup" className="flex flex-col items-center justify-center gap-field p-empty text-center">
-      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary-50 text-primary-600 dark:bg-primary-900/20">
+      <span className="flex h-control-lg w-control-lg items-center justify-center rounded-full bg-primary-50 text-primary-600 dark:bg-primary-900/20">
         <Receipt className="h-5 w-5" />
       </span>
       <div>

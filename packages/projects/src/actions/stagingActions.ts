@@ -19,6 +19,8 @@ import {
 } from '@alga-psa/authorization/recordProjection';
 import {
   addClientLines,
+  authorizeMaterialParent,
+  hasMspMaterialPermission,
   adjustReservation,
   countActiveStockClaims,
   createContainer,
@@ -26,6 +28,7 @@ import {
   deleteContainer,
   installLines,
   InsufficientStockError,
+  insufficientStockMessageFrom,
   listContainers,
   listStaging,
   MaterialValidationError,
@@ -83,20 +86,26 @@ type StagingActionError = ActionMessageError | ActionPermissionError;
 const READ_DENIED = 'Permission denied: project read required';
 const UPDATE_DENIED = 'Permission denied: project update required';
 
-function stagingActionErrorFrom(error: unknown): StagingActionError | StockConflictResult | null {
-  const conflict = stockConflictResultFrom(error);
+function stagingActionErrorFrom(
+  error: unknown,
+  includeStockCounts = false,
+): StagingActionError | StockConflictResult | null {
+  const conflict = stockConflictResultFrom(error, { includeCounts: includeStockCounts });
   if (conflict) return conflict;
   if (error instanceof StagingError && error.code === 'custody_forbidden') {
     return permissionError(error.message, 'projects:staging.errors.permission.assetUpdate');
   }
-  if (error instanceof StagingError || error instanceof MaterialValidationError || error instanceof InsufficientStockError) {
+  if (error instanceof InsufficientStockError) {
+    return actionError(insufficientStockMessageFrom(error, { includeCounts: includeStockCounts }));
+  }
+  if (error instanceof StagingError || error instanceof MaterialValidationError) {
     return actionError(error.message);
   }
   if (error instanceof Error) {
     if (error.message === 'Permission denied: Cannot update project') {
       return permissionError(UPDATE_DENIED, 'projects:staging.errors.permission.update');
     }
-    if (error.message === 'Project not found' || error.message === 'Permission denied: Cannot read project') {
+    if (['Project not found', 'Permission denied: Cannot read project', 'Permission denied: Cannot access project'].includes(error.message)) {
       // Missing and forbidden look the same.
       return actionError('Project not found', 'projects:staging.errors.notFound');
     }
@@ -105,11 +114,17 @@ function stagingActionErrorFrom(error: unknown): StagingActionError | StockConfl
   return null;
 }
 
-async function run<T>(work: () => Promise<T>): Promise<T | StagingActionError | StockConflictResult> {
+async function run<T>(
+  user: IUserWithRoles,
+  work: () => Promise<T>,
+): Promise<T | StagingActionError | StockConflictResult> {
   try {
     return await work();
   } catch (error) {
-    const expected = stagingActionErrorFrom(error);
+    const includeStockCounts = error instanceof InsufficientStockError
+      ? await hasPermission(user, 'inventory', 'read')
+      : false;
+    const expected = stagingActionErrorFrom(error, includeStockCounts);
     if (expected) return expected;
     throw error;
   }
@@ -183,7 +198,7 @@ export const getProjectStaging = withAuth(async (
   user,
   { tenant },
   projectId: string,
-): Promise<ProjectStagingState | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<ProjectStagingState | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'read');
   if (isGateError(g)) return g;
   const [rawLines, containers, canReadInventory, canUpdate, canReadAssets] = await Promise.all([
@@ -269,7 +284,7 @@ export const reserveProjectStaging = withAuth(async (
   user,
   { tenant },
   input: ReserveProjectStagingInput,
-): Promise<IProjectStagingLine[] | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<IProjectStagingLine[] | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, input.project_id, 'update');
   if (isGateError(g)) return g;
   if (input.unit_ids?.length && !(await hasPermission(user, 'inventory', 'read'))) {
@@ -295,7 +310,7 @@ export const adjustProjectStagingLine = withAuth(async (
   projectId: string,
   lineId: string,
   quantity: number,
-): Promise<IProjectStagingLine | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<IProjectStagingLine | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'update');
   if (isGateError(g)) return g;
   await assertLinesInProject(g.db, tenant, projectId, [lineId]);
@@ -308,7 +323,7 @@ export const swapProjectStagingUnit = withAuth(async (
   projectId: string,
   lineId: string,
   unitId: string,
-): Promise<IProjectStagingLine | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<IProjectStagingLine | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'update');
   if (isGateError(g)) return g;
   if (!(await hasPermission(user, 'inventory', 'read'))) {
@@ -323,7 +338,7 @@ export const stageProjectStagingLines = withAuth(async (
   { tenant },
   projectId: string,
   lineIds: string[],
-): Promise<IProjectStagingLine[] | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<IProjectStagingLine[] | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'update');
   if (isGateError(g)) return g;
   await assertLinesInProject(g.db, tenant, projectId, lineIds);
@@ -335,7 +350,7 @@ export const releaseProjectStagingLines = withAuth(async (
   { tenant },
   projectId: string,
   lineIds: string[],
-): Promise<IProjectStagingLine[] | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<IProjectStagingLine[] | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'update');
   if (isGateError(g)) return g;
   await assertLinesInProject(g.db, tenant, projectId, lineIds);
@@ -349,16 +364,27 @@ export const installProjectStagingLines = withAuth(async (
   projectId: string,
   lineIds: string[],
   options: { allowReservedOverride?: boolean } = {},
-): Promise<InstallLineResult[] | StagingActionError | StockConflictResult> => run(async () => {
-  const g = await gate(user, tenant, projectId, 'update');
-  if (isGateError(g)) return g;
-  // Install creates a billable project_materials row: same gate as the billing material wrapper (addMaterial).
-  if (!(await hasPermission(user, 'billing', 'create'))) {
+): Promise<InstallLineResult[] | StagingActionError | StockConflictResult> => run(user, async () => {
+  if (!await hasMspMaterialPermission(user, tenant, 'project', 'update')) {
+    return permissionError(UPDATE_DENIED, 'projects:staging.errors.permission.update');
+  }
+  if (!await hasMspMaterialPermission(user, tenant, 'billing', 'create')) {
     return permissionError('Permission denied: billing create required', 'projects:staging.errors.permission.billing');
   }
+  const g = await gate(user, tenant, projectId, 'update');
+  if (isGateError(g)) return g;
+  const authorizeProject = async (trx: Knex.Transaction, owningProjectId: string) => {
+    await authorizeMaterialParent(trx, tenant, user, 'project', owningProjectId, 'update');
+  };
   await assertLinesInProject(g.db, tenant, projectId, lineIds);
-  return withCustody(user, tenant, (custody) =>
-    installLines(g.db, tenant, lineIds, userId(user), { projectId, allowReservedOverride: options.allowReservedOverride === true, custody }));
+  const includeStockCounts = await hasPermission(user, 'inventory', 'read');
+  return withCustody(user, tenant, (custody) => installLines(g.db, tenant, lineIds, userId(user), {
+    projectId,
+    allowReservedOverride: options.allowReservedOverride === true,
+    includeStockCounts,
+    authorizeProject,
+    custody,
+  }));
 }));
 
 export const undoProjectStagingInstall = withAuth(async (
@@ -366,11 +392,21 @@ export const undoProjectStagingInstall = withAuth(async (
   { tenant },
   projectId: string,
   lineId: string,
-): Promise<IProjectStagingLine | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<IProjectStagingLine | StagingActionError | StockConflictResult> => run(user, async () => {
+  if (!await hasMspMaterialPermission(user, tenant, 'project', 'update')) {
+    return permissionError(UPDATE_DENIED, 'projects:staging.errors.permission.update');
+  }
   const g = await gate(user, tenant, projectId, 'update');
   if (isGateError(g)) return g;
   await assertLinesInProject(g.db, tenant, projectId, [lineId]);
-  return withCustody(user, tenant, (custody) => undoInstall(g.db, tenant, lineId, userId(user), { projectId, custody }));
+  return withCustody(user, tenant, (custody) => undoInstall(g.db, tenant, lineId, userId(user), {
+    projectId,
+    custody,
+    // Decided again inside the stock transaction.
+    authorizeProject: async (trx, owningProjectId) => {
+      await authorizeMaterialParent(trx, tenant, user, 'project', owningProjectId, 'update');
+    },
+  }));
 }));
 
 export const addProjectClientItems = withAuth(async (
@@ -378,7 +414,7 @@ export const addProjectClientItems = withAuth(async (
   { tenant },
   projectId: string,
   input: { task_id?: string | null; items: ClientStagingItem[] },
-): Promise<IProjectStagingLine[] | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<IProjectStagingLine[] | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'update');
   if (isGateError(g)) return g;
   // Staging a client asset receives it into custody (or links its open episode), which is an asset write:
@@ -397,7 +433,7 @@ export const getProjectStagingAvailability = withAuth(async (
   { tenant },
   projectId: string,
   serviceId: string,
-): Promise<{ track_stock: boolean; is_serialized: boolean; default_location_id: string | null; locations: Array<{ location_id: string; name: string; on_hand: number; reserved: number; held: number; free: number }> } | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<{ track_stock: boolean; is_serialized: boolean; default_location_id: string | null; locations: Array<{ location_id: string; name: string; on_hand: number; reserved: number; held: number; free: number }> } | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'update');
   if (isGateError(g)) return g;
   if (!(await hasPermission(user, 'inventory', 'read'))) {
@@ -430,7 +466,7 @@ export const listProjectStagingUnits = withAuth(async (
   { tenant },
   projectId: string,
   serviceId: string,
-): Promise<Array<{ unit_id: string; serial_number: string; location_id: string | null; location_name: string | null }> | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<Array<{ unit_id: string; serial_number: string; location_id: string | null; location_name: string | null }> | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'read');
   if (isGateError(g)) return g;
   if (!(await hasPermission(user, 'inventory', 'read'))) return [];
@@ -452,7 +488,7 @@ export const listProjectClientAssets = withAuth(async (
   { tenant },
   projectId: string,
   search?: string,
-): Promise<Array<{ asset_id: string; asset_tag: string; name: string; serial_number: string | null }> | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<Array<{ asset_id: string; asset_tag: string; name: string; serial_number: string | null }> | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'update');
   if (isGateError(g)) return g;
   if (!(await hasPermission(user, 'asset', 'read'))) return [];
@@ -482,7 +518,7 @@ export const createProjectStagingBox = withAuth(async (
   { tenant },
   projectId: string,
   input: { task_id?: string | null; name?: string | null; stock_location_id?: string | null; location_note?: string | null; notes?: string | null } = {},
-): Promise<IStagingContainer | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<IStagingContainer | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'update');
   if (isGateError(g)) return g;
   return createContainer(g.db, tenant, { ...input, project_id: projectId }, userId(user));
@@ -494,7 +530,7 @@ export const updateProjectStagingBox = withAuth(async (
   projectId: string,
   containerId: string,
   patch: { task_id?: string | null; name?: string | null; stock_location_id?: string | null; location_note?: string | null; notes?: string | null },
-): Promise<IStagingContainer | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<IStagingContainer | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'update');
   if (isGateError(g)) return g;
   await assertContainerInProject(g.db, tenant, projectId, containerId);
@@ -506,7 +542,7 @@ export const deleteProjectStagingBox = withAuth(async (
   { tenant },
   projectId: string,
   containerId: string,
-): Promise<{ deleted: true } | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<{ deleted: true } | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'update');
   if (isGateError(g)) return g;
   await assertContainerInProject(g.db, tenant, projectId, containerId);
@@ -520,7 +556,7 @@ export const setProjectStagingBoxSealed = withAuth(async (
   projectId: string,
   containerId: string,
   sealed: boolean,
-): Promise<IStagingContainer | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<IStagingContainer | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'update');
   if (isGateError(g)) return g;
   await assertContainerInProject(g.db, tenant, projectId, containerId);
@@ -536,7 +572,7 @@ export const packProjectStagingBox = withAuth(async (
   projectId: string,
   containerId: string,
   items: PackItem[],
-): Promise<IStagingContainerMember[] | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<IStagingContainerMember[] | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'update');
   if (isGateError(g)) return g;
   await assertContainerInProject(g.db, tenant, projectId, containerId);
@@ -550,7 +586,7 @@ export const unpackProjectStagingBox = withAuth(async (
   containerId: string,
   lineId: string,
   quantity?: number | null,
-): Promise<{ unpacked: true } | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<{ unpacked: true } | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'update');
   if (isGateError(g)) return g;
   await assertContainerInProject(g.db, tenant, projectId, containerId);
@@ -565,7 +601,7 @@ export const getProjectStagingClaimCount = withAuth(async (
   user,
   { tenant },
   projectId: string,
-): Promise<{ activeClaims: number } | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<{ activeClaims: number } | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'read');
   if (isGateError(g)) return g;
   return { activeClaims: await countActiveStockClaims(g.db, tenant, projectId) };
@@ -575,7 +611,7 @@ export const releaseAllProjectStaging = withAuth(async (
   user,
   { tenant },
   projectId: string,
-): Promise<{ released: number } | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<{ released: number } | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'update');
   if (isGateError(g)) return g;
   return releaseAllProjectClaims(g.db, tenant, projectId, userId(user));
@@ -588,7 +624,7 @@ export const listProjectStagingTasks = withAuth(async (
   user,
   { tenant },
   projectId: string,
-): Promise<Array<{ task_id: string; task_name?: string; phase_name?: string }> | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<Array<{ task_id: string; task_name?: string; phase_name?: string }> | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'read');
   if (isGateError(g)) return g;
   const tasks = await g.db('project_tasks as t')
@@ -608,7 +644,7 @@ export const listProjectStagingLocations = withAuth(async (
   user,
   { tenant },
   projectId: string,
-): Promise<Array<{ location_id: string; name: string }> | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<Array<{ location_id: string; name: string }> | StagingActionError | StockConflictResult> => run(user, async () => {
   const g = await gate(user, tenant, projectId, 'read');
   if (isGateError(g)) return g;
   return g.db('stock_locations').where({ tenant, is_active: true }).select('location_id', 'name').orderBy('name', 'asc');

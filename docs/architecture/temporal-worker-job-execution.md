@@ -159,10 +159,10 @@ of those ten slots for as long as the conversion takes.
 
 ## Build gotchas seen here
 
-- **`cron-parser@4` is CJS with no statically-detectable named exports.** A
-  `import { parseExpression } from 'cron-parser'` works under the Next.js bundler
-  but fails as a built ESM bundle (the worker). Use
-  `import cronParser from 'cron-parser'; const { parseExpression } = cronParser;`.
+- **Parse workflow cron expressions with `parseCronExpression`**
+  (`ee/packages/workflows/src/lib/parseCronExpression.ts`), not with `cron-parser`
+  directly. `cron-parser@5` accepts Jenkins-style `H` fields and resolves them to a
+  random time on each parse; the wrapper rejects them.
 - **`tsup` only emits the files listed in `entry`.** If a package declares an
   `exports` subpath, that subpath's file must be a `tsup` entry or the dist won't
   exist (e.g. `@alga-psa/jobs` must list `src/lib/jobs/jobHandlerRegistry.ts` and

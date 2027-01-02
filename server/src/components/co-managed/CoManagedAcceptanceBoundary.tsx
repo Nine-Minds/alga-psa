@@ -59,7 +59,7 @@ export default function CoManagedAcceptanceBoundary({ children }: { children: Re
           <p>{t('coManaged.acceptance.description', { sponsor: state.scope.sponsorName })}</p>
           <p>{t(state.scope.visibilityMode === 'board_scope'
             ? 'coManaged.acceptance.boardScope' : 'coManaged.acceptance.escalationOnly')}</p>
-          {state.scope.boards.length > 0 && <ul className="list-disc space-y-fact pl-6">
+          {state.scope.boards.length > 0 && <ul className="list-disc space-y-fact pl-indent">
             {state.scope.boards.map(board => <li key={board.id}>{board.name} — {t(board.canCollaborate
               ? 'coManaged.acceptance.collaborate' : 'coManaged.acceptance.readOnly')}</li>)}
           </ul>}
@@ -75,11 +75,13 @@ export default function CoManagedAcceptanceBoundary({ children }: { children: Re
             </Button>
           </div> : <p>{t('coManaged.acceptance.administratorRequired')}</p>}
         </>}
-        {(error || state?.state === 'unavailable' || state?.state === 'destination_unavailable' || (state?.state === 'pending_acceptance' && !state.canAccept)) && <Button id="co-managed-refresh-acceptance" variant="outline"
-          onClick={() => void reload()} disabled={busy}>{t('coManaged.acceptance.refresh')}</Button>}
-        {/* This screen replaces the whole MSP shell, header and user menu included. */}
-        <Button id="co-managed-acceptance-sign-out" variant="ghost" disabled={busy}
-          onClick={() => void signOut({ callbackUrl: '/auth/msp/signin', redirect: true })}>{t('coManaged.acceptance.signOut')}</Button>
+        <div className="flex flex-wrap items-center gap-toolbar">
+          {(error || state?.state === 'unavailable' || state?.state === 'destination_unavailable' || (state?.state === 'pending_acceptance' && !state.canAccept)) && <Button id="co-managed-refresh-acceptance" variant="outline"
+            onClick={() => void reload()} disabled={busy}>{t('coManaged.acceptance.refresh')}</Button>}
+          {/* This screen replaces the whole MSP shell, header and user menu included. */}
+          <Button id="co-managed-acceptance-sign-out" variant="ghost" disabled={busy}
+            onClick={() => void signOut({ callbackUrl: '/auth/msp/signin', redirect: true })}>{t('coManaged.acceptance.signOut')}</Button>
+        </div>
       </CardContent>
     </Card>
     <Dialog id="co-managed-decline-confirm" isOpen={confirmingDecline} onClose={() => { if (!busy) setConfirmingDecline(false); }}

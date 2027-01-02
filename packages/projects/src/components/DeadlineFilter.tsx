@@ -51,7 +51,7 @@ function DeadlineFilter({ id, name, value, onChange }: {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button id={id} variant="outline" className="w-full justify-start gap-toolbar px-3" title={text ? `${name}: ${text}` : undefined}>
+        <Button id={id} variant="outline" className="w-full justify-start" title={text ? `${name}: ${text}` : undefined}>
           <CalendarIcon className="h-4 w-4 shrink-0" />
           <span className="min-w-0 truncate">{text || name}</span>
         </Button>
@@ -90,7 +90,7 @@ function DeadlineFilter({ id, name, value, onChange }: {
             />
           </div>
         )}
-        <Button id={`${id}-clear`} variant="outline" size="sm" onClick={() => onChange(NO_DEADLINE)} disabled={!value.type} className="gap-1">
+        <Button id={`${id}-clear`} variant="outline" size="sm" onClick={() => onChange(NO_DEADLINE)} disabled={!value.type}>
           <X className="h-3 w-3" />
           {t('filters.deadline.clear', 'Clear')}
         </Button>

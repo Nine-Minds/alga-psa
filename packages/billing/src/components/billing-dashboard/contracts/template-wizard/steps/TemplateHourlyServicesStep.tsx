@@ -240,7 +240,7 @@ export function TemplateHourlyServicesStep({
                   />
                 </div>
 
-                <div className="space-y-field pt-2 border-t border-dashed border-blue-100">
+                <div className="space-y-field pt-line border-t border-dashed border-blue-100">
                   <SwitchWithLabel
                     label={t('templateHourly.fields.setBucketOfHours', {
                       defaultValue: 'Set bucket of hours',
@@ -265,9 +265,9 @@ export function TemplateHourlyServicesStep({
                 id={`template-hourly-remove-service-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => handleRemoveService(index)}
-                className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+                className="text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
               >
                 <X className="h-4 w-4" />
               </Button>

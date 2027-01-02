@@ -14,6 +14,7 @@ import TaskDocumentUpload from './TaskDocumentUpload';
 import { IClientPortalConfig, DEFAULT_CLIENT_PORTAL_CONFIG } from '@alga-psa/types';
 import { ChevronRight, ChevronDown, Calendar, Clock, User, CheckCircle2, Circle, AlertCircle } from 'lucide-react';
 import { taskDateText } from './taskDateText';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface Phase {
   phase_id: string;
@@ -80,10 +81,10 @@ function StatusBadge({ status }: { status: string }) {
   }
 
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${bgColor} ${textColor}`}>
+    <Badge className={`border-transparent ${bgColor} ${textColor}`}>
       <Icon className="w-3 h-3" />
       {status}
-    </span>
+    </Badge>
   );
 }
 
@@ -261,7 +262,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
                     <div className="flex items-start gap-toolbar flex-1">
                       {/* Expand/Collapse Icon - only show if there are tasks to show */}
                       {showTasks && phaseTasks.length > 0 && (
-                        <div className="mt-0.5 text-gray-400">
+                        <div className="mt-title text-gray-400">
                           {isExpanded ? (
                             <ChevronDown className="w-5 h-5" />
                           ) : (
@@ -282,20 +283,20 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
 
                         {/* Phase Description - only if phases are shown */}
                         {showPhases && phase.description && (
-                          <p className="text-sm text-gray-600 mt-1">{phase.description}</p>
+                          <p className="text-sm text-gray-600 mt-fact">{phase.description}</p>
                         )}
 
                         {/* Phase Dates - only if phases are shown */}
                         {showPhases && (phase.start_date || phase.end_date) && (
                           <div className="flex items-center gap-block mt-fact text-sm text-gray-500">
                             {phase.start_date && (
-                              <span className="flex items-center gap-1">
+                              <span className="flex items-center gap-toolbar">
                                 <Calendar className="w-3.5 h-3.5" />
                                 {t('startDate', 'Start date')}: {format(new Date(phase.start_date), 'PP', { locale: dateLocale })}
                               </span>
                             )}
                             {phase.end_date && (
-                              <span className="flex items-center gap-1">
+                              <span className="flex items-center gap-toolbar">
                                 <Calendar className="w-3.5 h-3.5" />
                                 {t('endDate', 'End date')}: {format(new Date(phase.end_date), 'PP', { locale: dateLocale })}
                               </span>
@@ -332,7 +333,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
                 <div className="border-t border-gray-200 divide-y divide-gray-100">
                   {phaseTasks.map((task) => (
                     <div key={task.task_id} className="p-tile bg-gray-50/50">
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         {/* Task Header: Name + Status */}
                         <div className="flex items-start justify-between gap-toolbar">
                           <div className="flex-1 min-w-0">
@@ -340,7 +341,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
                               <h5 className="font-medium text-gray-900">{task.task_name}</h5>
                             )}
                             {visibleFields.includes('description') && task.description && (
-                              <RichTextViewer className="text-sm text-gray-600 mt-1" content={task.description} />
+                              <RichTextViewer className="text-sm text-gray-600 mt-fact" content={task.description} />
                             )}
                           </div>
 
@@ -351,7 +352,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
                         </div>
 
                         {/* Task Details */}
-                        <div className="flex flex-wrap items-center gap-x-block gap-y-1 text-sm text-gray-600">
+                        <div className="flex flex-wrap items-center gap-x-block gap-y-fact text-sm text-gray-600">
                           {/* Start / Due Date */}
                           {(() => {
                             const dateText = taskDateText(
@@ -361,7 +362,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
                               (date) => t('tasks.startsOn', 'Starts {{date}}', { date }),
                             );
                             return dateText ? (
-                              <span className="flex items-center gap-1">
+                              <span className="flex items-center gap-toolbar">
                                 <Calendar className="w-3.5 h-3.5 text-gray-400" />
                                 {dateText}
                               </span>
@@ -370,7 +371,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
 
                           {/* Assigned To (primary + additional agents) */}
                           {visibleFields.includes('assigned_to') && (task.assigned_to_name || (task.additional_agents && task.additional_agents.length > 0)) && (
-                            <span className="flex items-center gap-1 flex-wrap">
+                            <span className="flex items-center gap-toolbar flex-wrap">
                               <User className="w-3.5 h-3.5 text-gray-400" />
                               {task.assigned_to_name}
                               {task.additional_agents && task.additional_agents.length > 0 && (
@@ -390,14 +391,14 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
 
                           {/* Hours */}
                           {visibleFields.includes('estimated_hours') && task.estimated_hours != null && (
-                            <span className="flex items-center gap-1">
+                            <span className="flex items-center gap-toolbar">
                               <Clock className="w-3.5 h-3.5 text-gray-400" />
                               {t('tasks.estimatedHours', 'Estimated hours')}: {task.estimated_hours}h
                             </span>
                           )}
 
                           {visibleFields.includes('actual_hours') && task.actual_hours != null && (
-                            <span className="flex items-center gap-1">
+                            <span className="flex items-center gap-toolbar">
                               <Clock className="w-3.5 h-3.5 text-gray-400" />
                               {t('fields.hoursLogged', 'Hours logged')}: {task.actual_hours}h
                             </span>
@@ -414,7 +415,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
                           {visibleFields.includes('checklist_progress') &&
                            task.checklist_total !== undefined &&
                            task.checklist_total > 0 && (
-                            <span className="flex items-center gap-1">
+                            <span className="flex items-center gap-toolbar">
                               <CheckCircle2 className="w-3.5 h-3.5 text-gray-400" />
                               {task.checklist_completed}/{task.checklist_total}
                             </span>

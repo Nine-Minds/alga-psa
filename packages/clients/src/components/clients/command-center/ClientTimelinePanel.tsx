@@ -172,14 +172,14 @@ export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, o
       title={t('clientCommandCenter.cards.timeline', { defaultValue: 'Everything, in order' })}
       className="h-full flex flex-col"
     >
-      <div className="mb-head flex flex-wrap gap-1" data-print-hide>
+      <div className="mb-head flex flex-wrap gap-toolbar" data-print-hide>
         {filters.map((entry) => (
           <button
             key={entry.key}
             id={`${idPrefix}-timeline-filter-${entry.key}`}
             type="button"
             onClick={() => setFilter(entry.key)}
-            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors ${
+            className={`rounded-full px-inset-x py-title text-xs font-semibold transition-colors ${
               filter === entry.key
                 ? 'bg-primary-100 text-primary-800'
                 : 'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-500))] hover:bg-[rgb(var(--color-border-200))]'
@@ -198,7 +198,7 @@ export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, o
         </BentoTileEmpty>
       )}
 
-      <ul className="relative pl-5 flex-1 overflow-y-auto min-h-0">
+      <ul className="relative pl-indent flex-1 overflow-y-auto min-h-0">
         <span className="absolute left-[5px] top-1.5 bottom-1.5 w-0.5 bg-[rgb(var(--color-border-100))]" aria-hidden />
         {events.map((event) => (
           <li key={event.id} className="relative pb-comment text-sm">

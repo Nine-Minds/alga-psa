@@ -216,14 +216,14 @@ export const ClientEquipmentTab: React.FC<ClientEquipmentTabProps> = ({ clientId
 
   return (
     <Card className="p-card space-y-block" id="client-equipment-tab">
-      <section className="space-y-2" id="client-equipment-sales-orders">
+      <section className="space-y-head" id="client-equipment-sales-orders">
         <h3 className="text-lg font-medium">
           {t('clientEquipmentTab.salesOrders', { defaultValue: 'Sales orders' })}
         </h3>
         {loading ? (
-          <div className="space-y-2">
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-8 w-full" />
+          <div className="space-y-head">
+            <Skeleton className="h-control w-full" />
+            <Skeleton className="h-control w-full" />
           </div>
         ) : soError ? (
           <SectionLoadError id="client-equipment-so-retry" message={loadErrorMessage} retryLabel={retryLabel} onRetry={retry} />
@@ -236,14 +236,14 @@ export const ClientEquipmentTab: React.FC<ClientEquipmentTabProps> = ({ clientId
         )}
       </section>
 
-      <section className="space-y-2" id="client-equipment-equipment">
+      <section className="space-y-head" id="client-equipment-equipment">
         <h3 className="text-lg font-medium">
           {t('clientEquipmentTab.deliveredUnits', { defaultValue: 'Delivered units' })}
         </h3>
         {loading ? (
-          <div className="space-y-2">
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-8 w-full" />
+          <div className="space-y-head">
+            <Skeleton className="h-control w-full" />
+            <Skeleton className="h-control w-full" />
           </div>
         ) : equipmentError ? (
           <SectionLoadError id="client-equipment-eq-retry" message={loadErrorMessage} retryLabel={retryLabel} onRetry={retry} />
@@ -256,14 +256,14 @@ export const ClientEquipmentTab: React.FC<ClientEquipmentTabProps> = ({ clientId
         )}
       </section>
 
-      <section className="space-y-2" id="client-equipment-rmas">
+      <section className="space-y-head" id="client-equipment-rmas">
         <h3 className="text-lg font-medium">
           {t('clientEquipmentTab.rmas', { defaultValue: 'RMAs' })}
         </h3>
         {loading ? (
-          <div className="space-y-2">
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-8 w-full" />
+          <div className="space-y-head">
+            <Skeleton className="h-control w-full" />
+            <Skeleton className="h-control w-full" />
           </div>
         ) : rmaError ? (
           <SectionLoadError id="client-equipment-rma-retry" message={loadErrorMessage} retryLabel={retryLabel} onRetry={retry} />

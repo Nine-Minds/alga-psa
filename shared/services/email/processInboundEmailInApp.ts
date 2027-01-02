@@ -25,9 +25,13 @@ import type { InboundReopenRateLimitResult } from './inboundReopenRateLimiter';
 import {
   applyInboundReplyReopenTransition,
   decideInboundReplyReopen,
+  acknowledgementActivityDetails,
+  bundleMasterAcknowledgementApplies,
+  classifyInboundReplyAcknowledgement,
   loadInboundReplyPolicyContext,
   type InboundReplyReopenPolicyContext,
 } from './inboundReplyReopen';
+import type { InboundReplyAckDeciderResult } from './inboundReplyAcknowledgementDecider';
 import { canArchiveOriginalEmail, processInboundEmailArtifactsBestEffort } from './processInboundEmailArtifacts';
 import {
   applyEmbeddedImageUrlMappingsToStoredBodies,
@@ -1830,6 +1834,9 @@ async function processInboundEmail(
       aiSuppression: aiSuppressionDefault,
     };
 
+    // The check's answer for this reply, asked at most once however many tickets it could reopen.
+    let acknowledgement: InboundReplyAckDeciderResult | undefined;
+
     // Automatic mail recorded on a closed ticket must not reopen its bundle master either.
     let keepBundleMasterClosed = false;
 
@@ -1883,6 +1890,7 @@ async function processInboundEmail(
       }
 
       const ackResult = reopen.acknowledgement;
+      acknowledgement = ackResult;
       if (ackResult) {
         decisionMetadata.aiSuppression = {
           enabled: true,
@@ -1919,6 +1927,7 @@ async function processInboundEmail(
           ticketId: params.ticketId,
           statusId: reopen.target.statusId,
           updatedByUserId: matchedSenderIsInternalUser ? senderContact?.user_id : undefined,
+          acknowledgement: ackResult,
           existingConnection: durableExecution?.trx,
           eventPublisher: durableExecution?.eventPublishers?.comment ?? durableExecution?.eventPublishers?.ticket,
         });
@@ -1972,10 +1981,34 @@ async function processInboundEmail(
     const mailboxOwnerReply = isOwnerReply
       ? buildMailboxOwnerReplyMetadata(emailData, await findAddressesOfSameContacts(tenantId, ownerReplyRecipients))
       : null;
+    // A reply on a bundled child can also reopen its closed master. The board of the ticket
+    // that was replied to decides whether a thanks-only reply may do that.
+    const repliedTo = policyContext;
+    const bundleMasterReopenGate = repliedTo && bundleMasterAcknowledgementApplies({
+      policy: repliedTo,
+      automaticMail: isAutomaticMail(automatedSignal),
+      automated: automatedSignal.isAutomated,
+      senderIsInternal: authorIsInternal,
+    })
+      ? async () => {
+        acknowledgement ??= await classifyInboundReplyAcknowledgement({
+          tenantId,
+          boardId: repliedTo.boardId,
+          ticketId: params.ticketId,
+          subject: emailData.subject,
+          text: parsedText ?? '',
+        });
+        return {
+          reopen: acknowledgement.decision !== 'ACK',
+          details: acknowledgementActivityDetails(acknowledgement),
+        };
+      }
+      : undefined;
     const commentId = await createCommentFromEmail(
       {
         ticket_id: params.ticketId,
         content: serializedBlocks,
+        ...(bundleMasterReopenGate ? { bundleMasterReopenGate } : {}),
         // A comment takes the visibility of its parent's thread, so the note never joins a public one.
         parent_comment_id: ownerReplyAsInternalNote || (seatReply && !seatReply.joinThread)
           ? undefined

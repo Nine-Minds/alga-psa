@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Knex } from 'knex';
-import { parseExpression } from 'cron-parser';
+import { CronExpressionParser } from 'cron-parser';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 import { registerMaintenanceJob, runMaintenanceJob } from '@alga-psa/jobs/fanout';
 import { resolveCeMaintenanceSchedules } from '@alga-psa/types';
@@ -24,7 +24,7 @@ const foreignName = `ce-cadence-test-foreign-${randomUUID()}`;
 const scheduleRows = () => db.withSchema('pgboss').from('schedule').where('name', 'like', `${PREFIX}%`);
 
 function fires(cron: string, tz: string, start: string, end: string): number {
-  const it = parseExpression(cron, { tz, currentDate: new Date(new Date(start).getTime() - 1), endDate: new Date(end) });
+  const it = CronExpressionParser.parse(cron, { tz, currentDate: new Date(new Date(start).getTime() - 1), endDate: new Date(end) });
   let n = 0;
   for (;;) {
     try { if (it.next().getTime() >= new Date(end).getTime()) break; n += 1; } catch { break; }

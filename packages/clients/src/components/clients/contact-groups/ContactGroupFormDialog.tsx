@@ -166,7 +166,7 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
 
           {limitsPortal && (
             <>
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <Label>{t('clientDetails.contactGroups.boardsLabel')}</Label>
                 {selectableBoards.length > 0 ? (
                   <div className="space-y-fact rounded-lg border p-tile max-h-56 overflow-y-auto">

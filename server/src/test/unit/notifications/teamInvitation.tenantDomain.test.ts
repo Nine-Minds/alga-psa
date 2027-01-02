@@ -8,7 +8,10 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: (...args: any[]) => unknown) => (params: unknown) =>
-    action({ first_name: 'Pat', last_name: 'Admin' }, { tenant: state.tenant }, params),
+    action({ user_id: 'actor-id', user_type: 'internal', first_name: 'Pat', last_name: 'Admin' }, { tenant: state.tenant }, params),
+}));
+vi.mock('@alga-psa/authorization/roleGrantAuthorization', () => ({
+  assertMspRoleGrantsWithinActorPermissions: async () => undefined,
 }));
 vi.mock('@alga-psa/user-composition/lib/permissions', () => ({ hasPermission: async () => true }));
 vi.mock('@alga-psa/email', () => ({
@@ -37,8 +40,8 @@ vi.mock('@alga-psa/db', () => {
     tenantDb: (_conn: unknown, tenant: string) => ({
       table: (name: string) => {
         const query = {
-          where: () => query, whereNull: () => query,
-          first: async () => name === 'roles' ? { role_name: 'Technician' } : undefined,
+          where: () => query, whereNull: () => query, whereRaw: () => query,
+          first: async () => name === 'roles' ? { role_id: 'test-role', role_name: 'Technician' } : undefined,
           select: () => name === 'portal_domains'
             ? Promise.resolve(state.domains.filter((row) => row.tenant === tenant))
             : query,

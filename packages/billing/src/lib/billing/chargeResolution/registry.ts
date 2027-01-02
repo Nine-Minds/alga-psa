@@ -73,14 +73,6 @@ export interface FamilyEntry {
   handles: {
     configurationTypes: readonly string[];
     lineTypes: readonly string[];
-    /**
-     * Legacy fallback: on a line of one of these types that has no service of
-     * this family's `configurationTypes`, the family still prices the line's
-     * services whatever their stored configuration_type (the engine's hourly
-     * loader falls back to contract_line_services). Those services count as
-     * claimed. Optional; most families have none.
-     */
-    legacyFallbackLineTypes?: readonly string[];
   };
   collect(context: FamilyContext): Promise<PlannedCharge[]>;
 }
@@ -281,7 +273,6 @@ export const CHARGE_FAMILY_REGISTRY: readonly FamilyEntry[] = [
     handles: {
       configurationTypes: ["Hourly"],
       lineTypes: ["Hourly"],
-      legacyFallbackLineTypes: ["Hourly"],
     },
     timing: { policy: "service-driven", stream: LINE_STREAM },
     collect: hourlyCharges,
@@ -335,3 +326,12 @@ export const WINDOW_DRIVEN_CHARGE_FAMILIES: ReadonlySet<ChargeFamily> = new Set(
     (entry) => entry.family,
   ),
 );
+
+
+const supportedServiceConfigurationTypes = new Set(
+  CHARGE_FAMILY_REGISTRY.flatMap((entry) => entry.handles.configurationTypes),
+);
+
+export function isSupportedServiceConfigurationType(type: string | null | undefined): boolean {
+  return supportedServiceConfigurationTypes.has(type ?? "");
+}

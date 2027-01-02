@@ -22,7 +22,7 @@ describe('explicit project payment prerequisite warning contract', () => {
 
   it('derives warnings only from explicitly flagged, linked, unpaid invoices', () => {
     expect(warningAction).toContain(".andWhere('entry.requires_payment_before_work', true)");
-    expect(warningAction).toContain(".join('invoices as invoice'");
+    expect(warningAction).toContain("db.tenantJoin(query, 'invoices as invoice'");
     expect(warningAction).toContain(".whereNot('invoice.status', 'paid')");
   });
 

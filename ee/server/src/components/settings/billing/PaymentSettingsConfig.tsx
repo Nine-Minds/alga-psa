@@ -241,7 +241,7 @@ export const PaymentSettingsConfig: React.FC = () => {
         action={(
           <Link href="/msp/settings?tab=Integrations&category=payments">
             <Button id="go-to-integrations">
-              <CreditCard className="h-4 w-4 mr-2" />
+              <CreditCard className="h-4 w-4" />
               {t('payment.notConnected.connectButton')}
             </Button>
           </Link>

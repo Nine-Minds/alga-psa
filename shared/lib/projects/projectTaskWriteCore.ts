@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import type { ProjectTaskChecklistChanges, ProjectTaskDeletedSnapshot } from '@alga-psa/event-schemas';
 import type { IProjectTask, ITaskChecklistItem } from '@alga-psa/types';
+import { moveTaskLinksToProject } from '../../services/externalLinks/externalLinkPersistence';
 import { assertHumanWorkAssignee } from '../humanWork/assertHumanWorkAssignee';
 import {
   queueTaskChanged,
@@ -401,6 +402,7 @@ export async function moveProjectTaskToPhase(
     status_id: statusId,
   });
   await ticketLinks.update({ project_id: phase.project_id, phase_id: phaseId });
+  await moveTaskLinksToProject(trx, tenant, [taskId], phase.project_id);
   return { before, task };
 }
 

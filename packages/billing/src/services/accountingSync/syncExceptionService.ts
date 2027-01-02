@@ -1,9 +1,14 @@
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import logger from '@alga-psa/core/logger';
-import { tenantDb } from '@alga-psa/db';
+import { resolveMspAdminRoleId, tenantDb } from '@alga-psa/db';
 import { OPEN_STATUSES } from '@shared/workflow/persistence/workflowTaskAccess';
-import type { SyncExceptionInput, SyncExceptionService, SyncExceptionType } from './syncExceptions.types';
+import {
+  SYNC_EXCEPTION_TASK_TYPES,
+  type SyncExceptionInput,
+  type SyncExceptionService,
+  type SyncExceptionType,
+} from './syncExceptions.types';
 
 /**
  * Files sync exceptions as system workflow tasks in the existing task inbox
@@ -15,14 +20,15 @@ import type { SyncExceptionInput, SyncExceptionService, SyncExceptionType } from
 type TaskContext = Record<string, unknown>;
 
 /** `in_progress` is not a task status today, but rows written with it may exist. */
-const OPEN_EXCEPTION_STATUSES = [...OPEN_STATUSES, 'in_progress'];
+export const OPEN_EXCEPTION_STATUSES: readonly string[] = [...OPEN_STATUSES, 'in_progress'];
 
 /**
  * Assigned in place of the MSP Admin role when that cannot be resolved. No role has the nil
  * UUID, so the task is closed to everyone, whereas an unassigned one is open to every
  * internal user. A later occurrence with a resolvable role replaces it.
  */
-const SEALED_ROLES = JSON.stringify(['00000000-0000-0000-0000-000000000000']);
+export const SEALED_ROLE_ID = '00000000-0000-0000-0000-000000000000';
+const SEALED_ROLES = JSON.stringify([SEALED_ROLE_ID]);
 
 /** `cause` says why there is no `roleId`. Not a union: some compiles lack strictNullChecks. */
 interface AdminRoleLookup {
@@ -49,19 +55,17 @@ export class WorkflowTaskSyncExceptionService implements SyncExceptionService {
 
   /**
    * Only assignees may open an assigned task, so exception tasks carry the tenant's
-   * MSP admin role. The client portal has its own role named "Admin".
+   * built-in MSP Admin role (`system_role_key = 'msp_admin'`). Name matching is never used
+   * because the client portal also has an "Admin" role and MSP roles may be renamed.
    * Only a found role is cached; anything else is looked up again next time.
    */
   private getAdminRole(): Promise<AdminRoleLookup> {
     if (!this.adminRolePromise) {
-      this.adminRolePromise = this.scopedDb().table('roles')
-        .where({ msp: true })
-        .whereRaw('LOWER(role_name) = ?', ['admin'])
-        .first<{ role_id: string } | undefined>('role_id')
+      this.adminRolePromise = resolveMspAdminRoleId(this.knex, this.tenantId)
         .then(
-          (row): AdminRoleLookup => row
-            ? { roleId: row.role_id }
-            : { roleId: null, cause: 'no MSP role named Admin' },
+          (roleId): AdminRoleLookup => roleId
+            ? { roleId }
+            : { roleId: null, cause: 'no MSP Admin role with system_role_key=msp_admin' },
           (error): AdminRoleLookup => ({
             roleId: null,
             lookupFailed: true,
@@ -82,7 +86,7 @@ export class WorkflowTaskSyncExceptionService implements SyncExceptionService {
         task_definition_type: 'system',
         system_task_definition_task_type: type
       })
-      .whereIn('status', OPEN_EXCEPTION_STATUSES)
+      .whereIn('status', [...OPEN_EXCEPTION_STATUSES])
       .whereRaw("context_data->>'dedupe_key' = ?", [dedupeKey(entityType, entityId)]);
   }
 
@@ -202,14 +206,8 @@ export class WorkflowTaskSyncExceptionService implements SyncExceptionService {
   async countOpen(targetRealm?: string): Promise<number> {
     const query = this.scopedDb().table('workflow_tasks')
       .where({ task_definition_type: 'system' })
-      .whereIn('system_task_definition_task_type', [
-        'accounting_sync_drift',
-        'accounting_sync_unmapped_payment',
-        'accounting_sync_export_error',
-        'accounting_sync_customer_unlinked',
-        'accounting_connection_expired'
-      ])
-      .whereIn('status', OPEN_EXCEPTION_STATUSES);
+      .whereIn('system_task_definition_task_type', [...SYNC_EXCEPTION_TASK_TYPES])
+      .whereIn('status', [...OPEN_EXCEPTION_STATUSES]);
     if (targetRealm) {
       query.whereRaw("context_data->>'realm' = ?", [targetRealm]);
     }

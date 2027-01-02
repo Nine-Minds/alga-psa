@@ -14,6 +14,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useCapability } from '@alga-psa/ui/hooks/useCapability';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ConversationToolbar as EditionToolbar } from '@enterprise/components/tickets/conversationToolbar';
+import { emailConversationExtension } from './conversation/emailConversationExtension';
 import type { TicketConversationViewDetail } from '../../actions/ticketConversationActions';
 import type { TicketConversationActivityEntry } from '../../lib/conversations/ticketConversationActivity';
 import type { TicketNamedConversationMethods } from '../../lib/ticketDataSource';
@@ -57,6 +58,9 @@ const ConversationToolbar: ComponentType<ConversationToolbarProps> | null = Edit
 
 type Translate = ReturnType<typeof useTranslation>['t'];
 
+// A conversation's kind, not the data source's: the screen never branches on the latter.
+const EMAIL_KIND: Conversation['kind'] = 'email';
+
 function kindLabel(t: Translate, kind: string) {
   if (kind === 'internal') return t('navigator.kind.internal');
   if (kind === 'email') return t('navigator.kind.email');
@@ -68,7 +72,7 @@ function audienceLabel(t: Translate, audience: Conversation['audience']) {
 }
 
 function composerAudienceLabel(t: Translate, kind?: Conversation['kind'], audience?: Conversation['audience']) {
-  if (kind === 'internal' && audience !== undefined) return audienceLabel(t, audience);
+  if ((kind === 'internal' || kind === 'email') && audience !== undefined) return audienceLabel(t, audience);
   return undefined;
 }
 
@@ -383,6 +387,7 @@ function ConversationSurface({
             onChange={changeAttention}
             onAttentionChanged={refreshAttention}
             toolbar={toolbar}
+            emailIds={new Set(rows.filter((row) => row.kind === EMAIL_KIND).map((row) => row.conversationId))}
           />
         ) : <DestinationStatus id={id} status="ready" onReturn={() => onSelect(null)} />
       )}
@@ -571,7 +576,7 @@ type Destination =
 
 function ConversationDestination({
   id, ticketId, conversationId, commentId, isInDrawer, namedConversations, onSelect, onUnavailable,
-  attention, readOnly, pending, onChange, onAttentionChanged, toolbar,
+  attention, readOnly, pending, onChange, onAttentionChanged, toolbar, emailIds,
 }: {
   id: string;
   ticketId: string;
@@ -587,6 +592,7 @@ function ConversationDestination({
   onChange: (conversationId: string, change: AttentionChange) => Promise<void>;
   onAttentionChanged: () => void;
   toolbar?: ReactNode;
+  emailIds: ReadonlySet<string>;
 }) {
   const { t } = useTranslation('features/tickets');
   const activity = conversationId === ALL_ACTIVITY;
@@ -658,6 +664,13 @@ function ConversationDestination({
   const writable = Boolean(conversation?.canPost && !readOnly);
   const Composer = writable ? conversationComposer(view?.composer) : null;
   const empty = <p className="text-sm text-muted-foreground">{t('navigator.noMessages')}</p>;
+  const MessageStatus = emailConversationExtension?.MessageStatus;
+  const renderStatus = (destinationId: string, messageId: string, statusReadOnly?: boolean) => MessageStatus && (
+    <Suspense fallback={null}>
+      <MessageStatus id={`${id}-send-${messageId}`} ticketId={ticketId} conversationId={destinationId}
+        commentId={messageId} readOnly={statusReadOnly} />
+    </Suspense>
+  );
   return (
     <section id={`${id}-destination`} aria-labelledby={`${id}-heading`} className="min-w-0 space-y-block rounded-lg border border-border p-tile">
       <header className="space-y-title">
@@ -675,7 +688,10 @@ function ConversationDestination({
         {toolbar}
       </header>
       {opened.entries && (opened.entries.length === 0 ? empty : (
-        <ActivityEntries id={id} entries={opened.entries} commentId={commentId} isInDrawer={isInDrawer} anchor={ref} onSelect={onSelect} />
+        <ActivityEntries id={id} entries={opened.entries} commentId={commentId} isInDrawer={isInDrawer} anchor={ref} onSelect={onSelect}
+          renderStatus={(entry) => entry.conversationId !== null && emailIds.has(entry.conversationId)
+            // All activity is read-only, so a decision is made in the conversation itself.
+            ? renderStatus(entry.conversationId, entry.commentId, true) : null} />
       ))}
       {view && (view.messages.length === 0 ? empty : (
         <NamedConversationMessages
@@ -691,6 +707,8 @@ function ConversationDestination({
           isInDrawer={isInDrawer}
           focusedId={commentId}
           anchor={ref}
+          renderStatus={conversation?.kind === EMAIL_KIND
+            ? (messageId) => renderStatus(conversationId, messageId, readOnly) : undefined}
         />
       ))}
       {Composer && view && (
@@ -713,13 +731,14 @@ function ConversationDestination({
   );
 }
 
-function ActivityEntries({ id, entries, commentId, isInDrawer, anchor, onSelect }: {
+function ActivityEntries({ id, entries, commentId, isInDrawer, anchor, onSelect, renderStatus }: {
   id: string;
   entries: TicketConversationActivityEntry[];
   commentId: string | null;
   isInDrawer: boolean;
   anchor: RefObject<HTMLLIElement | null>;
   onSelect: SelectDestination;
+  renderStatus: (entry: TicketConversationActivityEntry) => ReactNode;
 }) {
   const { t } = useTranslation('features/tickets');
   const { formatDate } = useFormatters();
@@ -730,7 +749,7 @@ function ActivityEntries({ id, entries, commentId, isInDrawer, anchor, onSelect 
         return (
           <li key={message.commentId} id={ticketConversationMessageAnchorId(id, message.commentId, isInDrawer)} ref={focused ? anchor : undefined}
             tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
-            className={`space-y-line py-list-row ${focused ? '-mx-1 rounded px-1 ring-2 ring-primary' : ''}`}>
+            className={`space-y-line py-list-row ${focused ? '-mx-fact rounded px-fact ring-2 ring-primary' : ''}`}>
             <p className="break-words text-sm font-medium">{message.conversationName ?? t('navigator.ticket')}</p>
             <time className="text-xs text-muted-foreground" dateTime={message.createdAt}>
               {formatDate(message.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
@@ -738,7 +757,8 @@ function ActivityEntries({ id, entries, commentId, isInDrawer, anchor, onSelect 
             {message.authorType === 'ai' && <p className="text-sm font-medium">{t('navigator.messages.aiAuthor')}</p>}
             <ConversationMessageBody content={message.note ?? message.markdownContent} />
             <ConversationFileList id={`${id}-activity-${message.commentId}`} files={message.files}
-              missing={message.missingFiles} />
+              missing={message.missingFiles} refused={message.refusedFiles} />
+            {renderStatus(message)}
             <Button id={`${id}-reply-${message.commentId}`} type="button" variant="ghost" size="sm"
               onClick={() => onSelect(message.conversationId, message.commentId)}>
               {t('navigator.reply')}

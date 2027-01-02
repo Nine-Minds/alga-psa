@@ -511,22 +511,10 @@
     "configurationTitle": "Anmeldung fehlgeschlagen",
     "configurationMessage": "Die Anmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut oder wenden Sie sich an Ihren Dienstleister.",
     "registration": {
-      "messages": {
-        "verified": "Benutzer erfolgreich verifiziert und registriert"
-      },
-      "errors": {
-        "verifyFailed": "Benutzer konnte nicht verifiziert und registriert werden",
-        "invalidToken": "Ungültiges Token",
-        "tokenExpired": "Token abgelaufen",
-        "tokenNotActive": "Token ist noch nicht aktiv",
-        "unknown": "Unbekannter Fehler"
-      },
       "user": "Benutzer",
       "clientPortalUser": "Kundenportal-Benutzer",
       "mspUser": "MSP-Benutzer",
-      "resetExpiration": "1 Stunde",
-      "verificationExpiration": "24 Stunden",
-      "superadminRole": "Superadministratorrolle"
+      "resetExpiration": "1 Stunde"
     },
     "clientLogoAlt": "Unternehmenslogo",
     "logoAlt": "Logo",

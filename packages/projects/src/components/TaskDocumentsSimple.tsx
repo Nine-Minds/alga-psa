@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useState, useRef, useCallback } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { createPortal } from 'react-dom';
 import { Paperclip, Plus, Link, FileText, File, X, ChevronRight, ChevronDown } from 'lucide-react';
 import type { IDocument } from '@alga-psa/types';
@@ -432,7 +433,7 @@ export default function TaskDocumentsSimple({
               }}
               title={docT('uploadFile', 'Upload file')}
             >
-              <Plus className="h-4 w-4 mr-1" />
+              <Plus className="h-4 w-4" />
               <span className="text-xs">{docT('uploadButton', 'Upload')}</span>
             </Button>
             <Button
@@ -448,7 +449,7 @@ export default function TaskDocumentsSimple({
               }}
               title={docT('linkExisting', 'Link existing document')}
             >
-              <Link className="h-4 w-4 mr-1" />
+              <Link className="h-4 w-4" />
               <span className="text-xs">{docT('linkButton', 'Link')}</span>
             </Button>
           </div>
@@ -514,7 +515,7 @@ export default function TaskDocumentsSimple({
         {/* Document list */}
         {loading ? (
           <div className="flex justify-center py-empty">
-            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-gray-900"></div>
+            <Spinner size="xs" />
           </div>
         ) : (isPendingMode ? (pendingDocuments || []).length === 0 : documents.length === 0) ? (
           <div className="text-center py-empty text-gray-500 text-sm">
@@ -526,7 +527,7 @@ export default function TaskDocumentsSimple({
             {(pendingDocuments || []).map(pd => (
               <div
                 key={pd.document_id}
-                className="flex items-center justify-between p-2 hover:bg-gray-50 rounded cursor-pointer group"
+                className="flex items-center justify-between p-inset hover:bg-gray-50 rounded cursor-pointer group"
               >
                 <div className="flex items-center gap-toolbar flex-1 min-w-0">
                   {pd.file_id ? <File className="h-4 w-4 flex-shrink-0" /> : <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />}
@@ -535,7 +536,7 @@ export default function TaskDocumentsSimple({
                 <Button
                   id={`task-document-remove-${pd.document_id}`}
                   type="button"
-                  size="sm"
+                  size="icon"
                   variant="ghost"
                   onClick={() => {
                     const updatedPending = (pendingDocuments || []).filter(d => d.document_id !== pd.document_id);

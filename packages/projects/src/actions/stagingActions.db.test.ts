@@ -29,6 +29,10 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
     testState.permissions.has(`${resource}:${action}`)),
 }));
+vi.mock('@alga-psa/authorization/rbac', () => ({
+  hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
+    testState.permissions.has(`${resource}:${action}`)),
+}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn(async () => undefined) }));
 
@@ -37,8 +41,9 @@ import { stagingContainerIdentifier } from '@alga-psa/inventory/lib';
 import { projectStagingLines } from '../lib/stagingProjection';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
-  createProjectStagingBox,
   addProjectClientItems,
+  adjustProjectStagingLine,
+  createProjectStagingBox,
   getProjectStaging,
   getProjectStagingAvailability,
   installProjectStagingLines,
@@ -48,6 +53,7 @@ import {
   releaseAllProjectStaging,
   reserveProjectStaging,
   stageProjectStagingLines,
+  undoProjectStagingInstall,
 } from './stagingActions';
 import {
   createInventoryTestTenant,
@@ -406,6 +412,27 @@ describe('staging actions: install, availability and client-item gates (repair r
     expect(ok[0]).toMatchObject({ ok: true });
   });
 
+  it('denies undo on a hidden owning project and restores inventory only on an authorized undo', async () => {
+    const projectId = await makeProject(CLIENT_B);
+    const serviceId = await makeProduct(5);
+    const [line]: any = await reserveProjectStaging({ project_id: projectId, service_id: serviceId, quantity: 2, currency_code: 'USD' });
+    const install: any = await installProjectStagingLines(projectId, [line.staging_line_id]);
+    expect(install[0]).toMatchObject({ ok: true });
+    const level = () => trx()('stock_levels').where({ tenant: TENANT, service_id: serviceId, location_id: LOCATION }).first();
+    const before = await level();
+    const initialUser = testState.user;
+    testState.user = { ...initialUser, user_id: RESTRICTED };
+    expect(isActionMessageError(await undoProjectStagingInstall(projectId, line.staging_line_id))).toBe(true);
+    expect(await level()).toEqual(before);
+    expect(await count('project_materials', { project_id: projectId })).toBe(1);
+    expect(await count('stock_movements', { service_id: serviceId })).toBe(1);
+
+    testState.user = initialUser;
+    expect(await undoProjectStagingInstall(projectId, line.staging_line_id)).toMatchObject({ status: 'staged' });
+    expect(await count('project_materials', { project_id: projectId })).toBe(0);
+    expect(Number((await level()).quantity_on_hand)).toBe(5);
+  });
+
   it('availability needs inventory:read', async () => {
     const projectId = await makeProject(CLIENT_A);
     const svc = await makeProduct(5);
@@ -427,5 +454,71 @@ describe('staging actions: install, availability and client-item gates (repair r
     // Free-text items do not need asset:read.
     const ok: any = await addProjectClientItems(projectId, { items: [{ kind: 'client_item', description: 'Rack rails' }] });
     expect(Array.isArray(ok)).toBe(true);
+  });
+});
+
+describe('staging stock conflict redaction without inventory:read', () => {
+  const NUMERIC_KEYS = ['free', 'onHand', 'reserved', 'held', 'requested'] as const;
+
+  it('redacts stock counts in reserve, adjust, and install without inventory:read while preserving override and inventory:read behavior', async () => {
+    const projectId = await makeProject(CLIENT_A);
+    const svc = await makeProduct(4);
+
+    // Without inventory:read: reserveProjectStaging shortfall omits counts
+    testState.permissions = new Set(['project:read', 'project:update', 'billing:create']);
+    const reserveConflict: any = await reserveProjectStaging({
+      project_id: projectId,
+      service_id: svc,
+      quantity: 6,
+      currency_code: 'USD',
+    });
+    expect(reserveConflict).toHaveProperty('stockConflict');
+    expect(reserveConflict.stockConflict.reason).toBe('on_hand');
+    for (const key of NUMERIC_KEYS) {
+      expect(key in reserveConflict.stockConflict).toBe(false);
+    }
+    expect(reserveConflict.stockConflict.message).not.toMatch(/\d/);
+
+    // Reserve 2, then adjust up to 6 -> redacted conflict
+    const [line]: any = await reserveProjectStaging({
+      project_id: projectId,
+      service_id: svc,
+      quantity: 2,
+      currency_code: 'USD',
+    });
+    const adjustConflict: any = await adjustProjectStagingLine(projectId, line.staging_line_id, 6);
+    expect(adjustConflict).toHaveProperty('stockConflict');
+    for (const key of NUMERIC_KEYS) {
+      expect(key in adjustConflict.stockConflict).toBe(false);
+    }
+    expect(adjustConflict.stockConflict.message).not.toMatch(/\d/);
+
+    // Create a soft-reservation shortfall on install: bump reserved_quantity by another claim so free < 2
+    await trx()('stock_levels')
+      .where({ tenant: TENANT, service_id: svc, location_id: LOCATION })
+      .update({ reserved_quantity: 5 });
+    const installRefused: any = await installProjectStagingLines(projectId, [line.staging_line_id]);
+    expect(Array.isArray(installRefused)).toBe(true);
+    expect(installRefused[0].ok).toBe(false);
+    expect(installRefused[0].stockConflict).toMatchObject({ reason: 'reserved', overrideable: true });
+    for (const key of NUMERIC_KEYS) {
+      expect(key in installRefused[0].stockConflict).toBe(false);
+    }
+    expect(installRefused[0].message).not.toMatch(/\d/);
+    expect(installRefused[0].stockConflict.message).not.toMatch(/\d/);
+
+    // With inventory:read: install refusal includes counts
+    testState.permissions = new Set(ALL);
+    const installRefusedWithRead: any = await installProjectStagingLines(projectId, [line.staging_line_id]);
+    expect(installRefusedWithRead[0].ok).toBe(false);
+    for (const key of NUMERIC_KEYS) {
+      expect(typeof installRefusedWithRead[0].stockConflict[key]).toBe('number');
+    }
+    expect(installRefusedWithRead[0].message).toMatch(/\d/);
+
+    // Without inventory:read: allowReservedOverride retry still succeeds
+    testState.permissions = new Set(['project:read', 'project:update', 'billing:create']);
+    const installOk: any = await installProjectStagingLines(projectId, [line.staging_line_id], { allowReservedOverride: true });
+    expect(installOk[0]).toMatchObject({ ok: true });
   });
 });

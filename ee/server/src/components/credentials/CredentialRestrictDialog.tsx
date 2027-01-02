@@ -218,7 +218,7 @@ export function CredentialRestrictDialog({
                       <div
                         key={`${grant.subjectType}:${grant.subjectId}`}
                         id={`credential-restrict-grant-${grant.subjectType}-${grant.subjectId}`}
-                        className="flex items-center justify-between rounded border px-3 py-2 text-sm"
+                        className="flex items-center justify-between rounded border p-inset text-sm"
                       >
                         <span>
                           {grant.subjectType === 'user'

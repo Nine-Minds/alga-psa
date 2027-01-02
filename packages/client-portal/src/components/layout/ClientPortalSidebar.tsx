@@ -291,7 +291,7 @@ export function ClientPortalSidebar({
         </Tooltip.Trigger>
         <Tooltip.Portal>
           <Tooltip.Content
-            className="bg-subMenu-bg text-subMenu-text px-2 py-1 rounded-md text-sm z-50"
+            className="bg-subMenu-bg text-subMenu-text px-inset-x py-fact rounded-md text-sm z-50"
             side="right"
             sideOffset={5}
           >
@@ -368,7 +368,7 @@ export function ClientPortalSidebar({
           ) : (
             <>
               {sidebarLogoUrl ? (
-                <div className="w-8 h-8 rounded-full bg-sidebar-text/5 flex items-center justify-center overflow-hidden flex-shrink-0">
+                <div className="w-control h-control rounded-full bg-sidebar-text/5 flex items-center justify-center overflow-hidden flex-shrink-0">
                   <img
                     src={sidebarLogoUrl}
                     alt={branding?.clientName || t('clientSettings.fields.clientLogo', {
@@ -378,7 +378,7 @@ export function ClientPortalSidebar({
                   />
                 </div>
               ) : (
-                <div className="w-8 h-8 bg-[rgb(var(--color-primary-600))] rounded-full flex items-center justify-center overflow-hidden flex-shrink-0">
+                <div className="w-control h-control bg-[rgb(var(--color-primary-600))] rounded-full flex items-center justify-center overflow-hidden flex-shrink-0">
                   <Image
                     src="/images/avatar-purple-background.png"
                     alt={t('sidebar.logoAlt', 'Client portal logo')}
@@ -397,11 +397,11 @@ export function ClientPortalSidebar({
 
         {/* Organization label — redundant once the wordmark spells the name out. */}
         {sidebarOpen && !showWideLogo && branding?.clientName && (
-          <div className="px-tile-x pb-2">
+          <div className="px-tile-x pb-head">
             <div className="text-[10px] uppercase tracking-wider text-sidebar-text/60">
               {t('nav.organization', 'Organization')}
             </div>
-            <div className="mt-0.5 text-sm font-medium truncate">{branding.clientName}</div>
+            <div className="mt-title text-sm font-medium truncate">{branding.clientName}</div>
           </div>
         )}
 

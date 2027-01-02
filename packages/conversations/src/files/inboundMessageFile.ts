@@ -8,6 +8,7 @@
 import type { Knex } from 'knex';
 import { v5 as uuidv5 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
+import type { InboundFileRefusal } from '@alga-psa/shared/services/email/inboundFileRefusal';
 import { CONVERSATION_FILE_MAX_COUNT } from '../limits';
 import { FILES, PUBLICATIONS } from './access';
 import './conversationOwner';
@@ -40,10 +41,13 @@ const storage: ConversationFileStorage = {
 
 /**
  * A file the sender attached that is not on the message yet. It is recorded with
- * the message, dropped once the file is stored or deliberately refused, and shown
- * to readers as missing from `showAt`.
+ * the message, dropped once the file is stored, moved to the refused list if it is
+ * deliberately refused, and otherwise shown to readers as missing from `showAt`.
  */
 interface InboundMissingFile { id: string; name: string; showAt: string }
+/** A file deliberately refused. That is final, so readers are told at once. */
+interface InboundRefusedFile { id: string; name: string; reason: InboundFileRefusal }
+interface InboundFileLists { missing: InboundMissingFile[]; refused: InboundRefusedFile[] }
 
 /** How long a file may stay unaccounted for before readers are told. Retries that
  * run out say so at once; this covers retries that never get to say anything. */
@@ -55,15 +59,29 @@ export function inboundMissingFilesMetadata(files: ReadonlyArray<{ id: string; n
   return files.length ? { missingFiles: files.map(({ id, name }): InboundMissingFile => ({ id, name, showAt })) } : {};
 }
 
-function missingFiles(metadata: unknown): InboundMissingFile[] {
+function fileLists(metadata: unknown): InboundFileLists {
   const parsed = typeof metadata === 'string' ? JSON.parse(metadata) : metadata;
-  const files = (parsed as { email?: { missingFiles?: unknown } } | null | undefined)?.email?.missingFiles;
-  return Array.isArray(files) ? files : [];
+  const email = (parsed as { email?: { missingFiles?: unknown; refusedFiles?: unknown } } | null | undefined)?.email;
+  return {
+    missing: Array.isArray(email?.missingFiles) ? email.missingFiles : [],
+    refused: Array.isArray(email?.refusedFiles) ? email.refusedFiles : [],
+  };
 }
 
 /** The names to tell a reader about. Pass only metadata of a message they may read. */
 export function missingInboundFileNames(metadata: unknown, now = new Date()): string[] {
-  return missingFiles(metadata).filter((file) => Date.parse(file.showAt) <= now.getTime()).map((file) => file.name);
+  return fileLists(metadata).missing.filter((file) => Date.parse(file.showAt) <= now.getTime()).map((file) => file.name);
+}
+
+const REFUSALS: Record<InboundFileRefusal, true> = {
+  too_large: true, too_many: true, type: true, security: true, invalid: true,
+};
+
+/** The refused files to tell a reader about. Pass only metadata of a message they may read. */
+export function refusedInboundFiles(metadata: unknown): Array<{ name: string; reason: InboundFileRefusal }> {
+  return fileLists(metadata).refused.map(({ name, reason }) => ({
+    name, reason: Object.hasOwn(REFUSALS, reason) ? reason : 'invalid',
+  }));
 }
 
 /** Holds the conversation and message against deletion until `trx` ends. */
@@ -80,10 +98,10 @@ async function holdInboundMessage(trx: Knex.Transaction, message: InboundMessage
     .whereNull('deleted_at').forShare().first('comment_id'));
 }
 
-/** Rewrites one message's list under the same lock as its files. The message's text
- * and timestamps are untouched, and nothing is announced. Returns the ids still listed. */
-async function editMissingFiles(
-  db: Knex, message: InboundMessageRef, edit: (files: InboundMissingFile[]) => InboundMissingFile[],
+/** Rewrites one message's file lists under the same lock as its files. The message's text
+ * and timestamps are untouched, and nothing is announced. Returns the ids still missing. */
+async function editInboundFileLists(
+  db: Knex, message: InboundMessageRef, edit: (lists: InboundFileLists) => InboundFileLists,
 ): Promise<string[]> {
   return db.transaction(async (trx) => {
     if (!await holdInboundMessage(trx, message)) return [];
@@ -92,28 +110,49 @@ async function editMissingFiles(
       .where({ operation_id: message.operationId }).first('comment_id');
     const key = { comment_id: publication!.comment_id };
     const row = await scoped.table('comments').where(key).forUpdate().first('metadata');
-    const before = missingFiles(row?.metadata);
-    if (!before.length) return [];
+    const before = fileLists(row?.metadata);
+    if (!before.missing.length) return [];
     const after = edit(before);
     const metadata = typeof row!.metadata === 'string' ? JSON.parse(row!.metadata) : row!.metadata;
-    const { missingFiles: _replaced, ...email } = metadata.email;
+    const { missingFiles: _missing, refusedFiles: _refused, ...email } = metadata.email;
     await scoped.table('comments').where(key).update({
-      metadata: JSON.stringify({ ...metadata, email: { ...email, ...(after.length ? { missingFiles: after } : {}) } }),
+      metadata: JSON.stringify({ ...metadata, email: {
+        ...email,
+        ...(after.missing.length ? { missingFiles: after.missing } : {}),
+        ...(after.refused.length ? { refusedFiles: after.refused } : {}),
+      } }),
     });
-    return after.map((file) => file.id);
+    return after.missing.map((file) => file.id);
   });
 }
 
-/** These files are accounted for: stored, or refused on purpose. */
+/** These files are accounted for and there is nothing to say about them. */
 export function settleInboundMessageFiles(db: Knex, message: InboundMessageRef, ids: readonly string[]) {
-  return editMissingFiles(db, message, (files) => files.filter((file) => !ids.includes(file.id)));
+  return editInboundFileLists(db, message, ({ missing, refused }) => ({
+    missing: missing.filter((file) => !ids.includes(file.id)), refused,
+  }));
+}
+
+/** These files were refused on purpose. Only a file still listed as missing moves,
+ * so a redelivery cannot repeat the notice. */
+export function refuseInboundMessageFiles(
+  db: Knex, message: InboundMessageRef, files: ReadonlyArray<{ id: string; reason: InboundFileRefusal }>,
+) {
+  const reasons = new Map(files.map((file) => [file.id, file.reason]));
+  return editInboundFileLists(db, message, ({ missing, refused }) => ({
+    missing: missing.filter((file) => !reasons.has(file.id)),
+    refused: [...refused, ...missing.filter((file) => reasons.has(file.id))
+      .map(({ id, name }) => ({ id, name, reason: reasons.get(id)! }))],
+  }));
 }
 
 /** No retry is left for these files, so readers are told now. */
 export function abandonInboundMessageFiles(db: Knex, message: InboundMessageRef, ids: readonly string[]) {
   const now = new Date().toISOString();
-  return editMissingFiles(db, message, (files) => files
-    .map((file) => ids.includes(file.id) && file.showAt > now ? { ...file, showAt: now } : file));
+  return editInboundFileLists(db, message, ({ missing, refused }) => ({
+    missing: missing.map((file) => ids.includes(file.id) && file.showAt > now ? { ...file, showAt: now } : file),
+    refused,
+  }));
 }
 
 /** The ids of the message's files that are neither stored nor refused. */

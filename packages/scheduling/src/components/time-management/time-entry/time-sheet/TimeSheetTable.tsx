@@ -5,6 +5,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { Trash, Check, X, ClipboardList, ArrowRight } from 'lucide-react';
 import { ITimeEntryWithWorkItemString } from '@alga-psa/types';
 import { IExtendedWorkItem } from '@alga-psa/types';
@@ -351,7 +352,7 @@ export function TimeSheetTable({
                         Array.from({ length: 3 }).map((_, rowIndex) => (
                             <tr key={`skeleton-${rowIndex}`} className="border-b border-[rgb(var(--color-border-200))]">
                                 <td className="px-tile-x py-list-row border-b border-r border-[rgb(var(--color-border-200))] sticky left-0 z-10 bg-[rgb(var(--color-card))] min-w-[160px]">
-                                    <div className="animate-pulse space-y-2 pr-6">
+                                    <div className="animate-pulse space-y-head pr-inset-x">
                                         <div className="h-3 w-28 skeleton-fill rounded" />
                                         <div className="h-3 w-20 skeleton-fill rounded" />
                                         <div className="h-4 w-14 skeleton-fill rounded-full" />
@@ -360,10 +361,10 @@ export function TimeSheetTable({
                                 {visibleDates.map((date): React.JSX.Element => (
                                     <td
                                         key={`skeleton-${rowIndex}-${date.toISOString()}`}
-                                        className="px-3 py-list-row border-b border-r border-[rgb(var(--color-border-200))] last:border-r-0 h-20"
+                                        className="px-cell-x py-list-row border-b border-r border-[rgb(var(--color-border-200))] last:border-r-0 h-20"
                                     >
                                         <div className="h-full w-full flex items-center justify-center">
-                                            <div className="animate-pulse w-12 h-12 skeleton-fill rounded-lg" />
+                                            <div className="animate-pulse w-control-lg h-control-lg skeleton-fill rounded-lg" />
                                         </div>
                                     </td>
                                 ))}
@@ -392,7 +393,7 @@ export function TimeSheetTable({
                                             onClick={() => onAddWorkItem()}
                                         >
                                             {t('timeSheetTable.empty.getStarted', { defaultValue: 'Get started' })}
-                                            <ArrowRight className="w-4 h-4 ml-1" />
+                                            <ArrowRight className="w-4 h-4" />
                                         </Button>
                                     </div>
                                 </div>
@@ -417,51 +418,52 @@ export function TimeSheetTable({
                                         data-automation-id={`work-item-${workItem.work_item_id}`}
                                         data-automation-type="work-item-cell"
                                     >
-                                        <div className="flex flex-col pr-6">
-                                            <span className="break-words whitespace-normal text-sm">
-                                                {workItem.type === 'ticket'
-                                                    ? `${workItem.ticket_number} - ${workItem.title || workItem.name}`
-                                                    : workItem.name
-                                                }
-                                            </span>
-                                            {workItem.type === 'project_task' && workItem.project_name && workItem.phase_name && (
-                                                <div className="text-xs text-gray-500 mt-0.5">
-                                                    {workItem.project_name} • {workItem.phase_name}
-                                                </div>
-                                            )}
-                                            {workItem.type === 'interaction' && workItem.client_name && (
-                                                <div className="text-xs text-gray-500 mt-0.5">
-                                                    {workItem.client_name}
-                                                    {workItem.contact_name && ` • ${workItem.contact_name}`}
-                                                </div>
-                                            )}
-                                            <div className="flex flex-wrap items-center gap-1 mt-fact">
-                                                <span className={`inline-flex w-max items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                                                    workItem.type === 'ticket'
-                                                        ? 'chip-primary'
-                                                        : workItem.type === 'project_task'
-                                                            ? 'chip-secondary'
-                                                            : workItem.type === 'interaction'
-                                                                ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                                                                : 'bg-gray-100 dark:bg-gray-800/30 text-gray-700 dark:text-gray-300'
-                                                }`}>
-                                                    {formatWorkItemType(workItem.type)}
+                                        <div className="flex items-center gap-toolbar">
+                                            <div className="flex min-w-0 flex-1 flex-col">
+                                                <span className="break-words whitespace-normal text-sm">
+                                                    {workItem.type === 'ticket'
+                                                        ? `${workItem.ticket_number} - ${workItem.title || workItem.name}`
+                                                        : workItem.name
+                                                    }
                                                 </span>
-                                                {workItem.type === 'ticket' && workItem.master_ticket_id && (
-                                                    <span className="chip-primary inline-flex w-max items-center px-2 py-0.5 rounded-full text-xs font-medium">
-                                                        {workItem.master_ticket_number
-                                                            ? t('timeSheetTable.bundledTo', { defaultValue: 'Bundled → {{ticketNumber}}', ticketNumber: workItem.master_ticket_number })
-                                                            : t('timeSheetTable.bundled', { defaultValue: 'Bundled' })}
-                                                    </span>
+                                                {workItem.type === 'project_task' && workItem.project_name && workItem.phase_name && (
+                                                    <div className="text-xs text-gray-500 mt-title">
+                                                        {workItem.project_name} • {workItem.phase_name}
+                                                    </div>
                                                 )}
-                                            </div>
+                                                {workItem.type === 'interaction' && workItem.client_name && (
+                                                    <div className="text-xs text-gray-500 mt-title">
+                                                        {workItem.client_name}
+                                                        {workItem.contact_name && ` • ${workItem.contact_name}`}
+                                                    </div>
+                                                )}
+                                                <div className="flex flex-wrap items-center gap-toolbar mt-fact">
+                                                    <Badge className={`w-max border-transparent ${
+                                                        workItem.type === 'ticket'
+                                                            ? 'chip-primary'
+                                                            : workItem.type === 'project_task'
+                                                                ? 'chip-secondary'
+                                                                : workItem.type === 'interaction'
+                                                                    ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
+                                                                    : 'bg-gray-100 dark:bg-gray-800/30 text-gray-700 dark:text-gray-300'
+                                                    }`}>
+                                                        {formatWorkItemType(workItem.type)}
+                                                    </Badge>
+                                                    {workItem.type === 'ticket' && workItem.master_ticket_id && (
+                                                        <Badge className="chip-primary w-max border-transparent">
+                                                            {workItem.master_ticket_number
+                                                                ? t('timeSheetTable.bundledTo', { defaultValue: 'Bundled → {{ticketNumber}}', ticketNumber: workItem.master_ticket_number })
+                                                                : t('timeSheetTable.bundled', { defaultValue: 'Bundled' })}
+                                                        </Badge>
+                                                    )}
+                                                </div>
                                         </div>
                                         {isEditable && (
                                             <Button
                                                 id={`delete-workitem-${workItem.work_item_id}`}
                                                 variant="icon"
-                                                size="sm"
-                                                className="absolute right-1 top-1/2 -translate-y-1/2 p-1 opacity-0 group-hover:opacity-100 hover:opacity-100"
+                                                size="icon-xs"
+                                                className="opacity-0 group-hover:opacity-100 hover:opacity-100"
                                                 title={t('timeSheetTable.deleteWorkItem.title', { defaultValue: 'Delete work item' })}
                                                 onClick={(e) => {
                                                     e.stopPropagation();
@@ -472,6 +474,7 @@ export function TimeSheetTable({
                                                 <Trash className="h-4 w-4 text-gray-400 hover:text-red-500" />
                                             </Button>
                                         )}
+                                        </div>
                                     </td>
                                         {visibleDates.map((date): React.JSX.Element => {
                                             const dateKey = formatISO(date, { representation: 'date' });
@@ -523,7 +526,7 @@ export function TimeSheetTable({
 	                                            return (
 	                                                <td
 	                                                    key={formatISO(date)}
-	                                                    className={`px-3 py-list-row text-sm text-gray-500 border-r border-gray-200 transition-all relative h-20 ${
+	                                                    className={`px-cell-x py-list-row text-sm text-gray-500 border-r border-gray-200 transition-all relative h-20 ${
                                                             canOpenCell ? 'cursor-pointer' : 'cursor-default'
                                                         } ${
 	                                                        (isHovered || isQuickAddActive) && isEditable ? 'bg-gray-50' : ''
@@ -559,7 +562,7 @@ export function TimeSheetTable({
 	                                                    {dayEntries.length > 0 ? (
 	                                                        <button
                                                                 type="button"
-                                                                className="absolute inset-2 z-10 flex items-center justify-center rounded-xl p-3 text-xs shadow-sm transition-transform hover:scale-[1.01]"
+                                                                className="absolute inset-2 z-10 flex items-center justify-center rounded-xl p-inset text-xs shadow-sm transition-transform hover:scale-[1.01]"
 	                                                            style={{
 	                                                                backgroundColor: colors.background,
 	                                                                borderColor: colors.border,
@@ -605,7 +608,7 @@ export function TimeSheetTable({
                                                                         id={quickAddTriggerId}
                                                                         type="button"
                                                                         data-automation-id={quickAddTriggerId}
-                                                                        className="flex w-full items-center justify-center rounded border border-dashed border-gray-300 bg-white/95 px-2 py-1 text-xs font-medium text-gray-500 shadow-sm transition hover:border-[rgb(var(--color-primary-300))] hover:text-[rgb(var(--color-primary-600))]"
+                                                                        className="flex w-full items-center justify-center rounded border border-dashed border-gray-300 bg-white/95 px-inset-x py-fact text-xs font-medium text-gray-500 shadow-sm transition hover:border-[rgb(var(--color-primary-300))] hover:text-[rgb(var(--color-primary-600))]"
                                                                         onClick={(e) => {
                                                                             e.stopPropagation();
                                                                             onActivateQuickAdd({
@@ -620,7 +623,7 @@ export function TimeSheetTable({
                                                             )}
                                                             {isQuickAddActive && activeQuickAdd && (
                                                                 <div
-                                                                    className="absolute bottom-2 left-2 right-2 z-20 flex items-center gap-1 rounded border border-gray-200 bg-white px-1 py-1 shadow-sm"
+                                                                    className="absolute bottom-2 left-2 right-2 z-20 flex items-center gap-toolbar rounded border border-gray-200 bg-white px-fact py-fact shadow-sm"
                                                                     onClick={(e) => e.stopPropagation()}
                                                                 >
                                                                     <input
@@ -628,7 +631,7 @@ export function TimeSheetTable({
                                                                         data-automation-id={quickAddInputId}
                                                                         type="text"
                                                                         placeholder="H:MM"
-                                                                        className="h-7 min-h-0 flex-1 rounded border border-gray-200 px-1 py-0.5 text-xs text-gray-900 outline-none focus:border-[rgb(var(--color-primary-400))] focus:ring-1 focus:ring-[rgb(var(--color-primary-400))]"
+                                                                        className="h-control min-h-0 flex-1 rounded border border-gray-200 px-fact text-xs text-gray-900 outline-none focus:border-[rgb(var(--color-primary-400))] focus:ring-1 focus:ring-[rgb(var(--color-primary-400))]"
                                                                         value={activeQuickAdd.value}
                                                                         onChange={(e) => onQuickAddValueChange(sanitizeQuickAddInput(e.target.value))}
                                                                         onClick={(e) => e.stopPropagation()}
@@ -647,11 +650,12 @@ export function TimeSheetTable({
                                                                         }}
                                                                         autoFocus
                                                                     />
-                                                                    <button
+                                                                    <Button
                                                                         id={quickAddSaveId}
-                                                                        type="button"
                                                                         data-automation-id={quickAddSaveId}
-                                                                        className="flex h-6 w-6 items-center justify-center rounded text-green-600 hover:bg-green-50"
+                                                                        variant="ghost"
+                                                                        size="icon-xs"
+                                                                        className="text-green-600"
                                                                         onClick={async (e) => {
                                                                             e.preventDefault();
                                                                             e.stopPropagation();
@@ -660,12 +664,12 @@ export function TimeSheetTable({
                                                                         title={t('timeSheetTable.saveTimeEntry', { defaultValue: 'Save time entry' })}
                                                                     >
                                                                         <Check className="h-3 w-3" />
-                                                                    </button>
-                                                                    <button
+                                                                    </Button>
+                                                                    <Button
                                                                         id={quickAddCancelId}
-                                                                        type="button"
                                                                         data-automation-id={quickAddCancelId}
-                                                                        className="flex h-6 w-6 items-center justify-center rounded text-gray-500 hover:bg-gray-100"
+                                                                        variant="ghost"
+                                                                        size="icon-xs"
                                                                         onClick={(e) => {
                                                                             e.preventDefault();
                                                                             e.stopPropagation();
@@ -674,7 +678,7 @@ export function TimeSheetTable({
                                                                         title={t('common.actions.cancel', { defaultValue: 'Cancel' })}
                                                                     >
                                                                         <X className="h-3 w-3" />
-                                                                    </button>
+                                                                    </Button>
                                                                 </div>
                                                             )}
                                                         </div>
@@ -713,7 +717,7 @@ export function TimeSheetTable({
                             return (
                                 <td
                                     key={formatISO(date)}
-                                    className={`px-3 py-list-row text-center border-t border-r border-gray-200 last:border-r-0 ${
+                                    className={`px-cell-x py-list-row text-center border-t border-r border-gray-200 last:border-r-0 ${
                                         isTodayDate ? 'text-[rgb(var(--color-primary-500))]' : 'text-gray-500'
                                     }`}
                                 >

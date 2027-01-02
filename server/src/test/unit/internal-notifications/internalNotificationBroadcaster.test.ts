@@ -9,11 +9,14 @@ const hoisted = vi.hoisted(() => ({
   redisConfigMock: { prefix: 'test:' },
 }));
 
-vi.mock('@alga-psa/event-bus', () => ({
-  getRedisClient: async () => ({
+vi.mock('@alga-psa/core/redis', () => ({
+  getSharedRedisClient: async () => ({
     publish: hoisted.publishMock,
     disconnect: hoisted.disconnectMock,
   }),
+}));
+
+vi.mock('@alga-psa/event-bus', () => ({
   getRedisConfig: () => hoisted.redisConfigMock,
 }));
 
@@ -80,6 +83,7 @@ describe('internalNotificationBroadcaster', () => {
       'test:internal-notifications:tenant-1:user-1',
       expect.stringContaining('"type":"notification.created"')
     );
+    expect(hoisted.disconnectMock).not.toHaveBeenCalled();
     expect(hoisted.deliverTeamsNotificationMock).toHaveBeenCalledWith(notification);
     expect(hoisted.publishWorkflowEventMock).toHaveBeenCalledWith(
       expect.objectContaining({

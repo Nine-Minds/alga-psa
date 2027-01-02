@@ -48,12 +48,12 @@ export function AssetRuleMatchesPreview({ id, clientId, rule }: AssetRuleMatches
       ) : (
         <details>
           <summary className="cursor-pointer text-[rgb(var(--color-primary-600))]">{summary}</summary>
-          <ul className="mt-head list-disc pl-5 text-[rgb(var(--color-text-600))]">
+          <ul className="mt-head list-disc pl-indent text-[rgb(var(--color-text-600))]">
             {preview.matches.map((asset) => (
               <li key={asset.asset_id}>
                 {formatAssetConditionSummary(asset, {
                   fields: preview.fields,
-                  translate: (key, defaultValue, params) => t(`recurring.assetRule.summary.${key}`, defaultValue, params),
+                  translate: (key, defaultValue, params) => t(`recurring.assetRule.summary.${key}`, defaultValue, params ?? {}),
                 })}
               </li>
             ))}

@@ -233,15 +233,15 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
               onClick={() => fetchStudioContext()}
               disabled={isLoading}
             >
-              <RefreshCw className="mr-toolbar h-4 w-4" />
+              <RefreshCw className="h-4 w-4" />
               {t('runStudio.actions.refresh', { defaultValue: 'Refresh' })}
             </Button>
           </>
         }
       />
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-block overflow-hidden xl:grid-cols-[minmax(28rem,42rem)_minmax(0,1fr)]">
-        <Card className="flex min-h-[32rem] min-w-0 flex-col overflow-hidden p-card">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-block overflow-hidden max-xl:auto-rows-[minmax(32rem,auto)] xl:grid-cols-[minmax(28rem,42rem)_minmax(0,1fr)]">
+        <Card className="flex min-w-0 flex-col overflow-hidden p-card">
           <div className="mb-head flex flex-wrap items-center justify-between gap-toolbar">
             <div>
               <div className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
@@ -303,7 +303,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
                     : t('runStudio.pipeline.states.noSteps', { defaultValue: 'No steps to display.' })}
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-board-card">
                   {orderedSteps.map((step) => (
                     <button
                       id={`workflow-run-studio-step-${step.id}`}
@@ -331,7 +331,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
           )}
         </Card>
 
-        <div className="min-h-0 min-w-0 overflow-y-auto pr-2">
+        <div className="min-h-0 min-w-0 overflow-y-auto pr-toolbar">
           <WorkflowRunDetailsPanel
             runId={runId}
             workflowName={workflowName}

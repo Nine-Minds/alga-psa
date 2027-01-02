@@ -17,6 +17,9 @@ import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndR
 import { AutomationProps, ButtonComponent, FormFieldComponent } from '../ui-reflection/types';
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
 
+type ContactPickerOption = Pick<IContact, 'contact_name_id' | 'full_name' | 'email'>
+  & Partial<Pick<IContact, 'client_id' | 'is_inactive' | 'locations' | 'primaryLocation' | 'work_arrangement' | 'avatarUrl' | 'displayTags'>>;
+
 /**
  * Where the person works, as secondary text beside the tag badges. A remote worker with no links
  * reads "Remote" (translated by the caller); a contact with neither reads as nothing rather than
@@ -24,7 +27,7 @@ import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
  * themselves.
  */
 function contactLocationHint(
-  contact: IContact,
+  contact: ContactPickerOption,
   remoteLabel: string,
 ): string | null {
   const locations = contact.locations ?? [];
@@ -39,7 +42,7 @@ function contactLocationHint(
 
 interface ContactPickerProps {
   id?: string;
-  contacts: IContact[];
+  contacts: ContactPickerOption[];
   value: string;
   onValueChange: (value: string) => void;
   clientId?: string;
@@ -297,11 +300,11 @@ export const ContactPicker = ({
                   setSearchTerm(e.target.value);
                 }}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full px-3 py-2 pl-9 text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
+                leadingAdornment={<Search className="h-4 w-4" />}
+                className="w-full text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
                 autoComplete="off"
                 autoFocus
               />
-              <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             </div>
           </div>
           <div

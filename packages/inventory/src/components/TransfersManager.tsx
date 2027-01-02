@@ -609,28 +609,28 @@ export function TransfersManager({
                   <table className="min-w-full divide-y divide-gray-200 text-sm">
                     <thead className="bg-gray-50">
                       <tr>
-                        <th className="px-3 py-list-row text-left font-medium text-gray-600">{t('transfers.columns.product', 'Product')}</th>
-                        <th className="px-3 py-list-row text-right font-medium text-gray-600">{t('transfers.columns.needed', 'Needed')}</th>
-                        <th className="px-3 py-list-row text-right font-medium text-gray-600">{t('transfers.columns.atSource', 'At source')}</th>
-                        <th className="px-3 py-list-row text-right font-medium text-gray-600">{t('transfers.columns.loadQty', 'Load qty')}</th>
-                        <th className="px-3 py-list-row text-left font-medium text-gray-600">{t('transfers.columns.serials', 'Serials')}</th>
+                        <th className="px-cell-x py-list-row text-left font-medium text-gray-600">{t('transfers.columns.product', 'Product')}</th>
+                        <th className="px-cell-x py-list-row text-right font-medium text-gray-600">{t('transfers.columns.needed', 'Needed')}</th>
+                        <th className="px-cell-x py-list-row text-right font-medium text-gray-600">{t('transfers.columns.atSource', 'At source')}</th>
+                        <th className="px-cell-x py-list-row text-right font-medium text-gray-600">{t('transfers.columns.loadQty', 'Load qty')}</th>
+                        <th className="px-cell-x py-list-row text-left font-medium text-gray-600">{t('transfers.columns.serials', 'Serials')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 bg-white">
                       {loadListResult.rows.map((row) => (
                         <tr key={row.service_id}>
-                          <td className="px-3 py-list-row align-top">
+                          <td className="px-cell-x py-list-row align-top">
                             <div className="font-medium text-gray-900">{row.service_name || row.service_id}</div>
                             {row.sku && <div className="text-xs text-gray-500">{row.sku}</div>}
                           </td>
-                          <td className="px-3 py-list-row text-right align-top">{row.needed}</td>
-                          <td className="px-3 py-list-row text-right align-top">
+                          <td className="px-cell-x py-list-row text-right align-top">{row.needed}</td>
+                          <td className="px-cell-x py-list-row text-right align-top">
                             <div>{row.source_available}</div>
                             {row.short_at_source > 0 && (
                               <div className="text-xs text-amber-700">{t('transfers.shortAtSource', 'short {{n}} at source', { n: row.short_at_source })}</div>
                             )}
                           </td>
-                          <td className="px-3 py-list-row text-right align-top">
+                          <td className="px-cell-x py-list-row text-right align-top">
                             {row.is_serialized ? (
                               <div>
                                 <div>{row.load_qty}</div>
@@ -648,7 +648,7 @@ export function TransfersManager({
                               />
                             )}
                           </td>
-                          <td className="px-3 py-list-row align-top">
+                          <td className="px-cell-x py-list-row align-top">
                             {row.is_serialized ? (
                               row.units.length > 0 ? (
                                 <div className="space-y-fact">

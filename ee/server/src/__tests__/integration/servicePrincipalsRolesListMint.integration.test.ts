@@ -42,6 +42,7 @@ import { mintAgentSessionKey } from '../../lib/mcp/agents';
 let db: Knex;
 let mergedDir: string;
 let tenant: string;
+let actorUserId: string;
 
 async function newTenant(): Promise<string> {
   const id = uuidv4();
@@ -86,6 +87,11 @@ afterAll(async () => {
 
 beforeEach(async () => {
   tenant = await newTenant();
+  actorUserId = uuidv4();
+  await tenantDb(db, tenant).table('users').insert({
+    tenant, user_id: actorUserId, username: actorUserId, email: `${actorUserId}@example.test`,
+    user_type: 'internal', is_inactive: false, hashed_password: 'test',
+  });
 });
 
 describe('updateServicePrincipal roles (F024)', () => {
@@ -93,28 +99,48 @@ describe('updateServicePrincipal roles (F024)', () => {
     const a = await addRole(tenant, 'A', true);
     const b = await addRole(tenant, 'B', true);
     const c = await addRole(tenant, 'C', true);
-    const sp = await createServicePrincipal(db, tenant, { kind: 'api', name: 'r', roleIds: [a, b] });
+    const sp = await createServicePrincipal(db, tenant, { createdBy: actorUserId, kind: 'api', name: 'r', roleIds: [a, b] });
     expect(await userRoleIds(sp.user_id)).toEqual([a, b].sort());
 
-    await updateServicePrincipal(db, tenant, sp.user_id, { roleIds: [b, c] });
+    await updateServicePrincipal(db, tenant, sp.user_id, { roleIds: [b, c] }, actorUserId);
     expect(await userRoleIds(sp.user_id)).toEqual([b, c].sort());
 
-    await updateServicePrincipal(db, tenant, sp.user_id, { name: 'renamed' });
+    await updateServicePrincipal(db, tenant, sp.user_id, { name: 'renamed' }, actorUserId);
     expect(await userRoleIds(sp.user_id)).toEqual([b, c].sort()); // omitted = untouched
 
-    await updateServicePrincipal(db, tenant, sp.user_id, { roleIds: [] });
+    await updateServicePrincipal(db, tenant, sp.user_id, { roleIds: [] }, actorUserId);
     expect(await userRoleIds(sp.user_id)).toEqual([]);
   });
 
   it('also replaces agent_roles for an mcp_agent', async () => {
     const a = await addRole(tenant, 'A', true);
     const b = await addRole(tenant, 'B', true);
-    const sp = await createServicePrincipal(db, tenant, { kind: 'mcp_agent', name: 'agent', roleIds: [a] });
+    const sp = await createServicePrincipal(db, tenant, { createdBy: actorUserId, kind: 'mcp_agent', name: 'agent', roleIds: [a] });
     const agentId = await addAgent(sp.user_id, [a]);
 
-    await updateServicePrincipal(db, tenant, sp.user_id, { roleIds: [b] });
+    await updateServicePrincipal(db, tenant, sp.user_id, { roleIds: [b] }, actorUserId);
     expect(await userRoleIds(sp.user_id)).toEqual([b]);
     expect(await tenantDb(db, tenant).table('agent_roles').where({ agent_id: agentId }).pluck('role_id')).toEqual([b]);
+  });
+
+  it('denies a higher-permission MSP role before provisioning or updating a principal', async () => {
+    const allowed = await addRole(tenant, 'Allowed', true);
+    const elevated = await addRole(tenant, 'Elevated', true);
+    const permissionId = uuidv4();
+    const scope = tenantDb(db, tenant);
+    await scope.table('permissions').insert({ tenant, permission_id: permissionId, resource: 'ticket', action: 'update', msp: true });
+    await scope.table('role_permissions').insert({ tenant, role_id: elevated, permission_id: permissionId });
+    await expect(createServicePrincipal(db, tenant, {
+      kind: 'api', name: 'denied', createdBy: actorUserId, roleIds: [elevated],
+    })).rejects.toMatchObject({ statusCode: 403 });
+    expect(await scope.table('users').where({ user_type: 'service' })).toHaveLength(0);
+
+    const principal = await createServicePrincipal(db, tenant, {
+      kind: 'api', name: 'allowed', createdBy: actorUserId, roleIds: [allowed],
+    });
+    await expect(updateServicePrincipal(db, tenant, principal.user_id, { roleIds: [elevated] }, actorUserId))
+      .rejects.toMatchObject({ statusCode: 403 });
+    expect(await userRoleIds(principal.user_id)).toEqual([allowed]);
   });
 
   it('rejects a client role or a foreign-tenant role and changes nothing', async () => {
@@ -122,12 +148,12 @@ describe('updateServicePrincipal roles (F024)', () => {
     const clientRole = await addRole(tenant, 'Client', false);
     const other = await newTenant();
     const foreign = await addRole(other, 'Foreign', true);
-    const sp = await createServicePrincipal(db, tenant, { kind: 'mcp_agent', name: 'agent', roleIds: [a] });
+    const sp = await createServicePrincipal(db, tenant, { createdBy: actorUserId, kind: 'mcp_agent', name: 'agent', roleIds: [a] });
     const agentId = await addAgent(sp.user_id, [a]);
 
     for (const bad of [clientRole, foreign]) {
       await expect(
-        updateServicePrincipal(db, tenant, sp.user_id, { name: 'should-not-stick', roleIds: [a, bad] }),
+        updateServicePrincipal(db, tenant, sp.user_id, { name: 'should-not-stick', roleIds: [a, bad] }, actorUserId),
       ).rejects.toMatchObject({ code: 'SERVICE_PRINCIPAL_ROLE_INVALID', statusCode: 422 });
     }
     expect(await userRoleIds(sp.user_id)).toEqual([a]);
@@ -141,7 +167,7 @@ describe('listServicePrincipals roles and last used (F029)', () => {
   it('returns role id+name and max(last_used_at), null when never used', async () => {
     const a = await addRole(tenant, 'Alpha', true);
     const b = await addRole(tenant, 'Beta', true);
-    const used = await createServicePrincipal(db, tenant, { kind: 'api', name: 'used', roleIds: [b, a] });
+    const used = await createServicePrincipal(db, tenant, { createdBy: actorUserId, kind: 'api', name: 'used', roleIds: [b, a] });
     const unused = await createServicePrincipal(db, tenant, { kind: 'api', name: 'unused' });
 
     const early = new Date('2026-01-01T00:00:00Z');
