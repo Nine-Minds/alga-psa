@@ -94,13 +94,13 @@ export const NodeOverridesSummary: React.FC<NodeOverridesSummaryProps> = ({ node
           : t('designer.inspector.overrides.title', { defaultValue: 'Set on this block ({{count}}):', count: entries.length })}
       </p>
       {entries.length > 0 && (
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-toolbar">
           {entries.map((entry) => (
             <button
               key={entry.id}
               type="button"
               id={`designer-override-${entry.id.replace(/[^a-zA-Z0-9]+/g, '-')}`}
-              className="max-w-full truncate rounded border border-slate-200 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] px-1.5 py-0.5 text-[10px] text-slate-600 dark:text-slate-300 hover:border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30"
+              className="max-w-full truncate rounded border border-slate-200 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] px-fact py-title text-[10px] text-slate-600 dark:text-slate-300 hover:border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30"
               title={t('designer.inspector.overrides.jump', { defaultValue: 'Edit in the {{tab}} tab', tab: t(`designer.inspector.tabs.${entry.tab}`, { defaultValue: INSPECTOR_TAB_LABELS[entry.tab] }) })}
               onClick={() => onJumpToTab(entry.tab)}
             >

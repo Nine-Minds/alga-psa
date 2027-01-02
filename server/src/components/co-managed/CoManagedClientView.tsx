@@ -51,7 +51,7 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
   return (
     <div id={`${idPrefix}-view`} className="space-y-block">
       <Card id={`${idPrefix}-status`}>
-        <CardContent className="space-y-field pt-card-y">
+        <CardContent className="space-y-field">
         <div className="flex flex-wrap items-center justify-between gap-field">
           <div>
             <p className="text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.client.forClient', { defaultValue: 'Co-managed IT for {{name}}', name: clientName })}</p>

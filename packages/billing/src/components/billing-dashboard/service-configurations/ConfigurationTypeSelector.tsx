@@ -141,7 +141,7 @@ export function ConfigurationTypeSelector({
                       <CheckCircle className="h-5 w-5 text-blue-500" />
                     )}
                   </div>
-                  <p className="text-sm text-muted-foreground mt-1">
+                  <p className="text-sm text-muted-foreground mt-fact">
                     {configurationTypeDescriptions[type]}
                   </p>
                 </div>

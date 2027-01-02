@@ -232,7 +232,7 @@ function SynthesisDialog({
         )}
       </FormActions>}>
       <DialogContent>
-        <div className="space-y-3">
+        <div className="space-y-field">
           <DialogDescription className="break-words">{t('synthesis.description', { source: sourceName })}</DialogDescription>
           <CustomSelect id={`${id}-destination`} value={destination} disabled={Boolean(phase) || status === 'unavailable'}
             label={t('sharing.destination')} placeholder={t('sharing.chooseDestination')}
@@ -246,9 +246,9 @@ function SynthesisDialog({
             <AlertDescription>{t(`synthesis.${status}`)}</AlertDescription>
           </Alert>}
           {confirmation?.draft.payload && (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <p role="status">{t('synthesis.replaceMessage')}</p>
-              <div id={`${id}-saved-draft`} className="max-h-48 overflow-auto rounded border p-2"
+              <div id={`${id}-saved-draft`} className="max-h-48 overflow-auto rounded border p-inset"
                 role="region" tabIndex={0} aria-label={t('synthesis.savedDraft')}>
                 {confirmation.draft.contentFormat === 'plain-text' || chosen?.conversationId === null
                   ? <p className="whitespace-pre-wrap break-words">{confirmation.draft.payload.content}</p>

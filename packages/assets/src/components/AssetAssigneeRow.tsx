@@ -153,8 +153,7 @@ export function AssetAssigneeRow({
             <Button
               id="asset-assign-button"
               variant="ghost"
-              size="sm"
-              className="h-6 px-1.5"
+              size="icon-xs"
               onClick={() => setIsOpen(true)}
             >
               <UserPlus className="h-3.5 w-3.5" />

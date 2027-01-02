@@ -165,7 +165,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
       label={locationLabel}
     >
       <Card className="relative">
-        <CardHeader className="pb-2">
+        <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="text-base flex items-center gap-toolbar">
               <MapPin className="h-4 w-4" />
@@ -182,7 +182,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                     id={`set-default-location-${location.location_id}-button`}
                     data-automation-id={`set-default-location-${location.location_name ? sanitizeIdString(location.location_name) : location.location_id}-button`}
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     disabled={location.redactedFields?.includes('is_default') || location.writeRestrictedFields?.includes('is_default')}
                     onClick={() => onSetDefault(location.location_id)}
                     title={t('clients.locations.card.setDefault', 'Set as default')}
@@ -196,7 +196,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                   id={`edit-location-${location.location_id}-button`}
                   data-automation-id={`edit-location-${location.location_name ? sanitizeIdString(location.location_name) : location.location_id}-button`}
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={() => onEdit(location)}
                   title={t('clients.locations.card.edit', 'Edit location')}
                   aria-label={t('clients.locations.card.edit', 'Edit location')}
@@ -208,7 +208,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                   id={`delete-location-${location.location_id}-button`}
                   data-automation-id={`delete-location-${location.location_name ? sanitizeIdString(location.location_name) : location.location_id}-button`}
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={() => onDelete(location.location_id)}
                   className="text-red-600 hover:text-red-700"
                   title={t('clients.locations.card.delete', 'Delete location')}
@@ -221,7 +221,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
           </div>
         </CardHeader>
         
-        <CardContent className="pt-0">
+        <CardContent>
           <div className="text-sm text-gray-600">
             <LocationDetailField
               id={`address-display-${location.location_name ? sanitizeIdString(location.location_name) : location.location_id}`}
@@ -239,7 +239,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                 value={location.phone}
                 helperText={t('clients.locations.card.phoneHelper', 'Phone number for this location')}
               >
-                <div className="mt-1">
+                <div className="mt-fact">
                   <><span>{t('clients.locations.card.phoneLabel', 'Phone')}: </span><PhoneText value={location.phone} extension={location.phone_extension} defaultCountry={location.country_code ?? undefined} /></>
                 </div>
               </LocationDetailField>
@@ -257,7 +257,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
             )}
 
             {contacts.length > 0 && (
-              <div className="mt-2">
+              <div className="mt-head">
                 <button
                   type="button"
                   id={`client-location-contact-count-${location.location_id}`}
@@ -270,7 +270,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                   })}
                 </button>
                 {areContactsExpanded && (
-                  <ul className="mt-1 space-y-0.5">
+                  <ul className="mt-fact space-y-title">
                     {contacts.map((contact) => (
                       <li key={contact.contact_name_id} className="text-xs">
                         <Link href={`/msp/contacts/${contact.contact_name_id}`} className="text-[rgb(var(--color-primary-600))] hover:underline">
@@ -284,7 +284,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
               </div>
             )}
 
-            <div className="flex gap-toolbar mt-2">
+            <div className="flex gap-toolbar mt-head">
               {location.is_billing_address && (
                 <Badge variant="info" size="sm">
                   {t('clients.locations.card.billingTag', 'Billing')}
@@ -304,19 +304,19 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                 value={location.notes}
                 helperText={t('clients.locations.card.notesHelper', 'Additional notes for this location')}
               >
-                <div className="mt-2 text-xs text-gray-500">
+                <div className="mt-head text-xs text-gray-500">
                   {location.notes}
                 </div>
               </LocationDetailField>
             )}
             {renderEquipment && (
-              <div className="mt-block border-t border-[rgb(var(--color-border-100))] pt-2">
+              <div className="mt-block border-t border-[rgb(var(--color-border-100))] pt-line">
                 <button
                   type="button"
                   id={`client-location-equipment-toggle-${location.location_id}`}
                   data-automation-id={`client-location-equipment-toggle-${location.location_id}`}
                   aria-expanded={isEquipmentExpanded}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+                  className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
                   onClick={() => setIsEquipmentExpanded((previous) => !previous)}
                 >
                   {isEquipmentExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
@@ -338,13 +338,13 @@ const ReadOnlyLocationSummarySkeleton: React.FC = () => {
     <div className="space-y-block" aria-hidden="true">
       {Array.from({ length: 2 }).map((_, index) => (
         <Card key={`location-skeleton-${index}`} className="relative">
-          <CardHeader className="pb-2">
+          <CardHeader>
             <div className="flex items-center gap-toolbar">
               <Skeleton className="h-4 w-4 rounded-full" />
               <Skeleton className="h-5 w-40" />
             </div>
           </CardHeader>
-          <CardContent className="pt-0 space-y-block">
+          <CardContent className="space-y-block">
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-4/5" />
             <div className="flex gap-toolbar">

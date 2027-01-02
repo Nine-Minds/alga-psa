@@ -226,7 +226,7 @@ export default function ServicesSection() {
               <div className="text-sm text-gray-600">
                 {selectedService && billingLabel(selectedService)}
                 {selectedService?.rate && (
-                  <span className="ml-2">{rateLabel(selectedService)}</span>
+                  <span className="ml-toolbar">{rateLabel(selectedService)}</span>
                 )}
               </div>
             </div>

@@ -42,7 +42,7 @@ export function DesignerFocusToggle({ id, className }: DesignerFocusToggleProps)
     <Button
       id={id}
       variant="ghost"
-      size="icon"
+      size="icon-bare"
       className={`shrink-0 ${className ?? ''}`.trim()}
       aria-pressed={surface.isFocused}
       aria-label={label}

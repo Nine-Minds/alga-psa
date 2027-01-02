@@ -261,13 +261,11 @@ export default function ScheduleEntryDialog({
                       'billing.entry.increaseTotal',
                       'Increase project total by this amount',
                     )}
-                  />
-                  <p className="mt-help pl-6 text-xs text-[rgb(var(--color-text-500))]">
-                    {t(
+                    help={t(
                       'billing.entry.increaseTotalHint',
                       'For add-on / scope-change work. The project total increases and existing percentage allocations are recalculated against the new total.',
                     )}
-                  </p>
+                  />
                 </div>
               )}
             </div>
@@ -333,13 +331,11 @@ export default function ScheduleEntryDialog({
                 'billing.entry.requiresPaymentBeforeWork',
                 'Payment required before continuing work',
               )}
-            />
-            <p className="mt-help pl-6 text-xs text-[rgb(var(--color-text-500))]">
-              {t(
+              help={t(
                 'billing.entry.requiresPaymentBeforeWorkHint',
                 'Show a warning to technicians until the linked invoice is paid. This warning does not block work.',
               )}
-            </p>
+            />
           </div>
         </div>
       </DialogContent>

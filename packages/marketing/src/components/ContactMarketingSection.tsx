@@ -54,7 +54,7 @@ export function ContactMarketingSection({ contactId }: { contactId: string }): R
         <span className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
           {t('marketing.contact.title', 'Marketing')}
         </span>
-        <span className="ml-auto flex items-center gap-1.5">
+        <span className="ml-auto flex items-center gap-toolbar">
           <Badge variant={consent ? 'success' : 'default-muted'} size="sm">
             {consent ? t('marketing.contact.consentGiven', 'consent') : t('marketing.contact.noConsent', 'no consent')}
           </Badge>
@@ -79,7 +79,7 @@ export function ContactMarketingSection({ contactId }: { contactId: string }): R
           ) : (
             <ul className="divide-y divide-[rgb(var(--color-border-100))]">
               {profile.activeEnrollments.map((enrollment) => (
-                <li key={enrollment.enrollment_id} className="flex items-center gap-toolbar py-1.5">
+                <li key={enrollment.enrollment_id} className="flex items-center gap-toolbar py-list-row">
                   <span className="truncate text-sm text-[rgb(var(--color-text-700))]">
                     {enrollment.sequence_name}
                   </span>
@@ -106,7 +106,7 @@ export function ContactMarketingSection({ contactId }: { contactId: string }): R
           ) : (
             <ul className="divide-y divide-[rgb(var(--color-border-100))]">
               {profile.engagements.slice(0, 5).map((engagement) => (
-                <li key={engagement.engagement_id} className="flex items-center gap-toolbar py-1.5">
+                <li key={engagement.engagement_id} className="flex items-center gap-toolbar py-list-row">
                   <span className="truncate text-sm text-[rgb(var(--color-text-700))]">
                     {engagement.title || engagement.type_name}
                   </span>

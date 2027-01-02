@@ -101,7 +101,7 @@ export default function ExperimentalFeaturesSettings(): React.JSX.Element {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator layout="stacked" text={t('experimentalFeatures.loading')} spinnerProps={{ size: 'md' }} />
       </div>
     );

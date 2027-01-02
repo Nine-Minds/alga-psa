@@ -79,7 +79,7 @@ const SelectionChips = ({ items, getLabel, onRemove, removeLabel, emptyLabel }: 
       {items.map((id) => {
         const label = getLabel(id);
         return (
-          <Badge key={id} variant="secondary" className="flex items-center gap-1">
+          <Badge key={id} variant="secondary" className="flex items-center">
             <span>{label}</span>
             <button
               type="button"

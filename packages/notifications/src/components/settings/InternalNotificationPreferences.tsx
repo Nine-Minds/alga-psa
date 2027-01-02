@@ -250,7 +250,7 @@ export function InternalNotificationPreferences() {
                 disabled={!category.is_enabled}
               />
             </div>
-            <div className="ml-6 space-y-head">
+            <div className="ml-indent space-y-head">
               {categorySubtypes.map((subtype, index) => {
                 const subtypeEnabled = getSubtypePreference(
                   category.internal_notification_category_id,
@@ -279,7 +279,7 @@ export function InternalNotificationPreferences() {
                         <Button
                           id={`reset-user-internal-subtype-priority-${subtype.internal_notification_subtype_id}`}
                           variant="ghost"
-                          className="h-control w-control p-0"
+                          size="icon"
                           title={t('notifications.preferences.resetPriority', 'Reset')}
                           aria-label={t('notifications.preferences.resetPriority', 'Reset')}
                           onClick={() => handleSubtypePriorityChange(

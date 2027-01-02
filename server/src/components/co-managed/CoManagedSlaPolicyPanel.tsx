@@ -104,7 +104,7 @@ export default function CoManagedSlaPolicyPanel({ initialRelationshipId }: { ini
             options={[{ value: NONE, label: t('coManaged.sla.unmapped', { defaultValue: 'Not mapped' }) },
               ...screen.mspPriorities.map(row => ({ value: row.priority_id, label: row.priority_name }))]}
             onValueChange={value => { setSaved(false); setValues(current => ({ ...current, [priority.priority_id]: value })); }} />)}
-          <FormActions id="co-sla" mode="edit" isSaving={busy} saveDisabled={!screen.canWrite} onSave={() => void save()} className="justify-start pt-2">
+          <FormActions id="co-sla" mode="edit" isSaving={busy} saveDisabled={!screen.canWrite} onSave={() => void save()} className="justify-start pt-head">
             <Button id="co-sla-reload" variant="outline" disabled={busy} onClick={() => { setSaved(false); void load(); }}>{t('coManaged.sla.discard', { defaultValue: 'Discard changes' })}</Button>
           </FormActions>
         </CardContent>
