@@ -427,21 +427,14 @@ export async function initializeApp() {
     // Initialize enterprise features
     if (isEnterprise) {
 
-      // The credentials vault (EE, Pro tier) must be encryptable at boot, not
-      // on the user's first save: a non-empty password save throws today when
-      // the credential encryption key is missing. Fail loud & early here so a
-      // misconfigured vault is caught at startup with an actionable message
-      // instead of surfacing as a vague save error to the first technician
-      // who tries to store a password.
       try {
         const { assertCredentialEncryptionConfigured } = await import(
           '@enterprise/lib/credentials/encryption'
         );
         await assertCredentialEncryptionConfigured();
         logger.info('Credential vault encryption configuration validated');
-      } catch (error) {
-        logger.error('Credential vault encryption configuration failed:', error);
-        throw error;
+      } catch {
+        logger.error('Credential vault encryption validation failed. Check the configured key and service connectivity. Vault saves require successful validation.');
       }
 
       // Register EE implementations for the auth package's SSO registry

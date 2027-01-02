@@ -265,6 +265,7 @@
       "errors.statusUpdate.emailNotConfigured": ["Settings"]
     },
     "features/billing": {
+      "quotes.detail.totalChanged.body": ["Accept"],
       "namedTerms.system": ["Net"],
       "invoices.locations.needMoreLocations": ["Client"],
       "quotes.locations.needMoreLocations": ["Client"]
@@ -1086,6 +1087,7 @@
         "launch.noPeriods": ["Instellings"]
       },
       "features/billing": {
+        "quotes.detail.totalChanged.body": ["Aanvaar"],
         "namedTerms.system": ["Netto"]
       },
       "features/inventory": {
@@ -1546,6 +1548,9 @@
         "groupedAction.disconnected.message": ["Configuración"],
         "graph.errors.switchToList": ["Lista"],
         "textTemplateEditor.placeholder": ["Insertar"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Aceptar"]
       }
     },
     "fr": {
@@ -1858,6 +1863,9 @@
         "graph.errors.switchToList": ["Liste"],
         "textTemplateEditor.placeholder": ["Insérer"],
         "emailRecipientsEditor.placeholder": ["Entrée"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Accepter"]
       }
     },
     "it": {
@@ -2199,6 +2207,9 @@
         "groupedAction.disconnected.message": ["Impostazioni"],
         "textTemplateEditor.placeholder": ["Inserisci"],
         "emailRecipientsEditor.placeholder": ["Invio"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Accetta"]
       }
     },
     "nl": {
@@ -2524,6 +2535,9 @@
         "inputMappingEditor.removeMapping": ["Delete"],
         "groupedAction.disconnected.message": ["Instellingen"],
         "textTemplateEditor.placeholder": ["Veld"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Offerte"]
       }
     },
     "pl": {
@@ -2667,6 +2681,7 @@
         "templateEditor.codeReadonly": ["Visual"]
       },
       "features/billing": {
+        "quotes.detail.totalChanged.body": ["Zaakceptuj"],
         "quotes.detail.rejectPrompt": ["Ci"]
       },
       "msp/integrations": {
@@ -3228,6 +3243,9 @@
         "inputMappingEditor.removeMapping": ["Excluir"],
         "groupedAction.disconnected.message": ["Configurações"],
         "textTemplateEditor.placeholder": ["Inserir"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Aceitar"]
       }
     },
     "sv": {
@@ -3501,6 +3519,9 @@
         "inputMappingEditor.removeMapping": ["Delete"],
         "groupedAction.disconnected.message": ["Inställningar"],
         "textTemplateEditor.placeholder": ["Infoga"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Acceptera"]
       }
     }
   }

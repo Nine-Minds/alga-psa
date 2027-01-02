@@ -71,6 +71,10 @@ function expectPublic(user: any, withRoles = true) {
     phone_extension: '123',
   });
   if (withRoles) expect(user.roles).toEqual(fullUser.roles);
+  expectNoCredentials(user);
+}
+
+function expectNoCredentials(user: unknown) {
   const serialized = JSON.stringify(user);
   for (const [key, value] of Object.entries({
     hashed_password: fullUser.hashed_password, two_factor_secret: fullUser.two_factor_secret,
@@ -187,7 +191,12 @@ describe('sibling user-query responses', () => {
     expectPublic(all[0]);
     const basic = await getAllUsersBasic();
     expect(basic).toHaveLength(1);
-    expectPublic(basic[0], false);
+    expect(basic[0]).toEqual({
+      user_id: fullUser.user_id, tenant: fullUser.tenant, username: fullUser.username,
+      email: fullUser.email, user_type: fullUser.user_type, is_inactive: fullUser.is_inactive,
+      first_name: fullUser.first_name,
+    });
+    expectNoCredentials(basic[0]);
     expectPublic((await getMultipleUsersWithRoles(['user-a']))[0]);
     expectPublic((await getReportsToSubordinates())[0], false);
     expectPublic((await getClientUsersForClient('client-a'))[0], false);

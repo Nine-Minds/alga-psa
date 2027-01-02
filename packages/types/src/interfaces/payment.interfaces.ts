@@ -132,6 +132,7 @@ export interface PaymentDetails {
   /** Provider evidence about the exact Checkout session and its associated intent. */
   checkout?: {
     sessionId: string;
+    url?: string | null;
     status: 'open' | 'complete' | 'expired' | null;
     paymentStatus: 'paid' | 'unpaid' | 'no_payment_required';
     metadata?: Record<string, unknown>;
@@ -204,6 +205,8 @@ export interface WebhookProcessingResult {
   retryable?: boolean;
   /** Error message if processing failed */
   error?: string;
+  /** Whether a failed delivery should be retried by the webhook sender */
+  retryDelivery?: true;
   /** Whether a payment was recorded */
   paymentRecorded?: boolean;
   /** The recorded payment ID if applicable */
@@ -233,6 +236,16 @@ export interface PaymentCustomer {
 // =============================================================================
 // Payment Provider Interface
 // =============================================================================
+
+export interface PaymentLinkExpirationOptions {
+  requirePaymentVerification: true;
+  expectedPaymentIntentId?: string;
+}
+
+/** The provider closed the link, and the associated payment still needs verification. */
+export interface PaymentLinkExpirationResult {
+  paymentIntentId?: string;
+}
 
 /**
  * Abstract interface for payment providers.
@@ -280,7 +293,10 @@ export interface PaymentProvider {
    * Expires an existing hosted payment link when the provider supports it.
    * Used before replacing a link whose payable amount is no longer current.
    */
-  expirePaymentLink?(externalLinkId: string): Promise<void>;
+  expirePaymentLink?(
+    externalLinkId: string,
+    options?: PaymentLinkExpirationOptions,
+  ): Promise<PaymentLinkExpirationResult | void>;
 
   /**
    * Verifies the signature of a webhook payload.
@@ -401,7 +417,7 @@ export interface IInvoicePaymentLink extends TenantEntity {
   currency: string;
   status: PaymentLinkStatus;
   expires_at?: ISO8601String;
-  completed_at?: ISO8601String;
+  completed_at?: ISO8601String | null;
   metadata?: Record<string, unknown>;
   created_at: ISO8601String;
 }
