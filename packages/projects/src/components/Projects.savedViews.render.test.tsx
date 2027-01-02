@@ -56,9 +56,21 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   }),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, options?: any) => options?.defaultValue ?? _key }) }));
-vi.mock('@alga-psa/projects/actions/projectActions', () => ({ deleteProject: vi.fn(), loadProjectListItemsByIds: vi.fn(), searchProjectListIds: vi.fn(async () => searchState.result) }));
+vi.mock('@alga-psa/projects/actions/projectActions', () => ({
+  deleteProject: vi.fn(),
+  loadProjectListItemsByIds: vi.fn(),
+  searchProjectListIds: vi.fn(async () => searchState.result),
+  searchProjectClientsForPicker: vi.fn().mockResolvedValue({ clients: [], total: 0 }),
+  getProjectTableClients: vi.fn().mockResolvedValue([]),
+  isSavedProjectViewClientObsolete: vi.fn(),
+}));
 vi.mock('@alga-psa/user-composition/actions', () => ({ findUserById: vi.fn(), getAllUsersBasic: vi.fn().mockResolvedValue([]), getUserAvatarUrlsBatchAction: vi.fn() }));
-vi.mock('@alga-psa/tags/actions', () => ({ findTagsByEntityIds: vi.fn().mockResolvedValue([]), findAllTagsByType: vi.fn().mockResolvedValue([]), findExistingSavedFilterTagIds: vi.fn(), isTagActionError: () => false }));
+vi.mock('@alga-psa/tags/actions', async () => ({
+  findTagsByEntityIds: vi.fn().mockResolvedValue([]),
+  findAllTagsByType: vi.fn().mockResolvedValue([]),
+  findExistingSavedFilterTagIds: vi.fn(),
+  isTagActionError: (await import('@alga-psa/tags/actions/tagActionErrors')).isTagActionError,
+}));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
 vi.mock('@alga-psa/tags/hooks', () => ({ useListTagPermissions: () => ({ permissions: undefined, loading: false }) }));
 vi.mock('react-hot-toast', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
@@ -66,6 +78,7 @@ vi.mock('@alga-psa/ui/components/SmartSearchResults', () => ({}));
 vi.mock('@alga-psa/auth/lib/preCheckDeletion', () => ({ preCheckDeletion: vi.fn() }));
 vi.mock('./ProjectQuickAdd', () => ({ default: () => null }));
 vi.mock('./ProjectDetailsEdit', () => ({ default: () => null }));
+vi.mock('./ProjectClientCell', () => ({ ProjectClientCell: () => null }));
 vi.mock('./project-templates/ApplyTemplateDialog', () => ({ ApplyTemplateDialog: () => null }));
 vi.mock('../context/ClientIntegrationContext', () => ({ useClientIntegration: () => ({
   getAllContacts: vi.fn().mockResolvedValue([]),
@@ -85,6 +98,7 @@ vi.mock('@alga-psa/list-views/components', () => ({ ListViewMenu: () => null }))
 vi.mock('@enterprise/components/smartSearch/SmartSearchResults', () => ({ SmartSearchResults: () => null }));
 
 import Projects from './Projects';
+import { isSavedProjectViewClientObsolete } from '../actions/projectActions';
 import { findAllTagsByType, findExistingSavedFilterTagIds, findTagsByEntityIds } from '@alga-psa/tags/actions';
 import { listListViews, updateListView } from '../../../list-views/src/actions/listViewActions';
 import { toast } from 'react-hot-toast';
@@ -144,7 +158,27 @@ afterEach(() => {
 });
 
 describe('Projects saved views and tags', () => {
-  it.each(['success', 'failure'] as const)('waits for a delayed tag lookup and handles %s', async (outcome) => {
+  it('starts both lookups together and waits for the client check before applying the default', async () => {
+    const listed = view({ settings: { filters: { clientId: 'deleted-client', tagIds: [KEPT, GONE] } } });
+    vi.mocked(listListViews).mockResolvedValue(collection(listed));
+    let finishClientLookup!: (obsolete: boolean) => void;
+    vi.mocked(isSavedProjectViewClientObsolete).mockReturnValueOnce(new Promise((resolve) => {
+      finishClientLookup = resolve;
+    }));
+    open();
+
+    await waitFor(() => expect(findExistingSavedFilterTagIds).toHaveBeenCalledExactlyOnceWith({ project: [KEPT, GONE] }));
+    expect(isSavedProjectViewClientObsolete).toHaveBeenCalledExactlyOnceWith('deleted-client');
+    expect(address().has('view')).toBe(false);
+    expect(toast).not.toHaveBeenCalled();
+
+    await act(async () => finishClientLookup(true));
+    await waitFor(() => expect(address().get('view')).toBe(listed.view_id));
+    expect(shown()).toEqual(['Tagged project']);
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['success', 'failure', 'refusal'] as const)('waits for a delayed tag lookup and handles %s', async (outcome) => {
     vi.mocked(listListViews).mockResolvedValue(collection(view()));
     let resolveLookup!: (found: { project: string[] }) => void;
     let rejectLookup!: (error: Error) => void;
@@ -162,6 +196,7 @@ describe('Projects saved views and tags', () => {
     const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
     await act(async () => {
       if (outcome === 'success') resolveLookup({ project: [KEPT] });
+      else if (outcome === 'refusal') resolveLookup({ permissionError: 'Lookup refused' } as never);
       else rejectLookup(new Error('lookup unavailable'));
     });
     await waitFor(() => expect(address().get('view')).toBe(view().view_id));

@@ -63,11 +63,11 @@ const InvoiceTemplateManager: React.FC<InvoiceTemplateManagerProps> = ({
           <h3 className="text-xl font-semibold">
             {t('templateManager.sampleInvoices', { defaultValue: 'Sample invoices' })}
           </h3>
-          <div className="grid grid-cols-1 gap-2 mt-head">
+          <div className="grid grid-cols-1 gap-board-card mt-head">
             {sampleInvoices.map((invoice): React.JSX.Element => (
               <div
                 key={invoice.invoice_number}
-                className={`p-2 border rounded cursor-pointer hover:bg-muted ${
+                className={`p-inset border rounded cursor-pointer hover:bg-muted ${
                   selectedSampleInvoice?.invoiceNumber === invoice.invoice_number ? 'bg-primary/10 border-primary/30' : '' // Compare with mapped data
                 }`}
                 onClick={() => handleSampleInvoiceSelect(invoice.invoice_number)}

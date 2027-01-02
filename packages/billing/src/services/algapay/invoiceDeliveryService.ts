@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
+import { listUnresolvedStripeCheckoutLinks } from '../accountingSync/invoiceTerminalStatusHandlers';
 import {
   algapayTables,
   tenantDb,
@@ -8,6 +9,7 @@ import {
   type AlgapayConnectionRow,
   type AlgapayDeliveryRecordRow,
   type AlgapayInvoiceDelegationRow,
+  type AlgapayDelegationCoordinationStateJson,
   type AlgapayPreferencesJson,
 } from '@alga-psa/db';
 import type { CreateDeliveryRequest, DeliveryRecord } from '@alga-psa/shared/lib/algapay';
@@ -266,6 +268,70 @@ function isConnectionLocallyUsableWithoutConfig(conn: AlgapayConnectionRow): boo
   if (conn.capabilities?.writer_fenced) return false;
   if (conn.capabilities?.transfer) return false;
   return true;
+}
+
+export const INITIAL_CREDIT_EMAIL_HOLD_MESSAGE =
+  'Automatic credit is still being resolved for this invoice. Retry sending after resolution completes.';
+
+const STRIPE_CHECKOUT_DELIVERY_HOLD_MESSAGE =
+  'Stripe Checkout is awaiting closure or payment posting for this invoice. Retry sending after it resolves.';
+
+/**
+ * Both local mail templates display an amount even when delivery suppresses
+ * the payment link. Read the hold and its completion marker in one snapshot
+ * so a sender racing recovery either waits or reads the committed balance.
+ * Honor holds already accepted even after a flag change.
+ */
+export async function resolveInitialInvoiceEmailBalance(
+  knex: Knex,
+  tenant: string,
+  invoiceId: string,
+): Promise<{ held: true; reason: 'algapay-credit-resolution-pending' | 'stripe-checkout-pending'; message: string } | {
+  held: false;
+  balanceDueMinor?: number;
+  paidReceiptAmountMinor?: number;
+}> {
+  const db = tenantDb(knex, tenant);
+  const held = db.table('algapay_command_outbox as c')
+    .select('c.command_id')
+    .whereRaw('?? = ??', ['c.tenant', 'd.tenant'])
+    .whereRaw('?? = ??', ['c.delegation_id', 'd.delegation_id'])
+    .whereRaw('?? = ??', ['c.connection_id', 'd.connection_id'])
+    .where({ 'c.status': 'held_for_credit' });
+  const row = await db.table('algapay_invoice_delegations as d')
+    .where({ 'd.invoice_id': invoiceId })
+    .first<{
+      held: boolean;
+      coordination_state: AlgapayDelegationCoordinationStateJson | null;
+    }>('d.coordination_state', knex.raw('exists (?) as held', [held]));
+
+  if (row?.held) return {
+    held: true, reason: 'algapay-credit-resolution-pending', message: INITIAL_CREDIT_EMAIL_HOLD_MESSAGE,
+  };
+  const history = row?.coordination_state;
+  if (!history?.initial_credit_resolved && !history?.initial_credit_released_to_direct) return { held: false };
+
+  // CE can recover credit without the direct Stripe tables. Read Stripe
+  // evidence before the balance so a concurrently posted payment is included.
+  const { rows: [stripeTable] } = await knex.raw('select to_regclass(?) is not null as present', [
+    'public.invoice_payment_links',
+  ]);
+  if (stripeTable.present
+      && await listUnresolvedStripeCheckoutLinks(knex, tenant, invoiceId).first('link.link_id')) {
+    return { held: true, reason: 'stripe-checkout-pending', message: STRIPE_CHECKOUT_DELIVERY_HOLD_MESSAGE };
+  }
+
+  // The invoice passed to either sender can predate recovery. Use fresh
+  // credit and net payment data only for invoices that passed through S11.
+  const invoice = await createKnexAlgaPaySyncStore(knex).getLiveInvoiceState(tenant, invoiceId);
+  if (!invoice) throw new Error('Could not read the resolved invoice balance for email delivery.');
+  return {
+    held: false,
+    balanceDueMinor: Math.max(0, invoice.balance_due),
+    paidReceiptAmountMinor: invoice.status === 'paid'
+      ? invoice.total_amount - invoice.credit_applied
+      : undefined,
+  };
 }
 
 /**

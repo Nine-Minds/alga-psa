@@ -186,6 +186,18 @@
       "import": "./dist/recordCreateAuthorization.js",
       "types": "./src/recordCreateAuthorization.ts"
     },
+    "./clientReadAuthorization": {
+      "types": "./src/clientReadAuthorization.ts",
+      "import": "./dist/clientReadAuthorization.js"
+    },
+    "./redaction": {
+      "types": "./src/redaction.ts",
+      "import": "./dist/redaction.js"
+    },
+    "./clientFieldRedaction": {
+      "types": "./src/clientFieldRedaction.ts",
+      "import": "./dist/clientFieldRedaction.js"
+    },
     "./quoteActionAuthorization": {
       "import": "./dist/quoteActionAuthorization.js",
       "types": "./src/quoteActionAuthorization.ts"

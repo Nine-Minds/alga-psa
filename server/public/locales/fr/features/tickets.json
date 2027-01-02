@@ -3928,6 +3928,15 @@
       "aiAuthor": "IA",
       "unknownAuthor": "Utilisateur inconnu",
       "filesMissing": "Non enregistré : {{names}}. Demandez à l’expéditeur de l’envoyer à nouveau.",
+      "filesRefused": {
+        "title": "Fichiers non acceptés :",
+        "tooLarge": "{{name}} : le fichier est trop volumineux.",
+        "tooMany": "{{name}} : la réponse contenait trop de fichiers.",
+        "type": "{{name}} : ce type de fichier n’est pas autorisé.",
+        "security": "{{name}} : n’a pas pu être conservé pour des raisons de sécurité.",
+        "invalid": "{{name}} : le nom ou le type du fichier n’est pas valide."
+      },
+      "unnamedFile": "Fichier sans nom",
       "reply": "Répondre",
       "replyingTo": "Réponse à {{name}}",
       "replyParentUnavailable": "Réponse à un message qui n'est plus disponible.",

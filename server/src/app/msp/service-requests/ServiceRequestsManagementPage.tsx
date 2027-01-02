@@ -177,7 +177,7 @@ export default function ServiceRequestsManagementPage() {
               <Button
                 id={`service-request-actions-${row.definition_id}`}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 aria-label={t('management.actionsFor', { name: row.name })}
               >
                 <MoreVertical className="h-4 w-4" />
@@ -285,7 +285,7 @@ export default function ServiceRequestsManagementPage() {
                     variant="outline"
                     disabled={!hasTemplates || isPending}
                   >
-                    <Sparkles className="mr-toolbar h-4 w-4" />
+                    <Sparkles className="h-4 w-4" />
                     {t('management.startFromExample')}
                   </Button>
                 </DropdownMenuTrigger>
@@ -317,7 +317,7 @@ export default function ServiceRequestsManagementPage() {
                         })
                       }
                     >
-                      {template.templateName} <span className="ml-2 text-xs opacity-70">({template.providerDisplayName})</span>
+                      {template.templateName} <span className="ml-toolbar text-xs opacity-70">({template.providerDisplayName})</span>
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>

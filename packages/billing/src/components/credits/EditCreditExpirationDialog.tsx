@@ -79,7 +79,7 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
 
         {credit && (
           <div className="space-y-field">
-            <div className="grid grid-cols-2 gap-2 text-sm">
+            <div className="grid grid-cols-2 gap-toolbar text-sm">
               <span className="text-[rgb(var(--color-text-500))]">
                 {t('expirationDialog.creditAmount', { defaultValue: 'Original' })}
               </span>

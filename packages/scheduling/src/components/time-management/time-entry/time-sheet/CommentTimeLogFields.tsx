@@ -152,7 +152,7 @@ export function CommentTimeLogFields({ idPrefix, ticketId, onChange, disabled, s
   ];
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-fact">
       {spansDays && (
         <ul id={`${idPrefix}-days`} className="text-sm text-[rgb(var(--color-text-700))]">
           {plan!.map((day) => (

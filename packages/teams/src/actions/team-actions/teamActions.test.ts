@@ -134,21 +134,11 @@ const approvedTeamMemberKeys = [
   'first_name',
   'last_name',
   'email',
-  'phone',
-  'timezone',
   'user_type',
-  'contact_id',
   'icon',
-  'created_at',
-  'updated_at',
-  'two_factor_enabled',
-  'two_factor_required_new_device',
-  'is_google_user',
   'is_inactive',
   'tenant',
   'reports_to',
-  'last_login_at',
-  'last_login_method',
   'roles',
   'role',
 ].sort();
@@ -206,6 +196,7 @@ function expectSafeTeamMember(member: Record<string, any>): void {
   expect(Object.keys(member).sort()).toEqual(approvedTeamMemberKeys);
   expect(Object.keys(member)).not.toContain('hashed_password');
   expect(Object.keys(member)).not.toContain('two_factor_secret');
+  expect(member).not.toHaveProperty('two_factor_enabled');
   expect(Object.keys(member)).not.toContain('unexpected_column');
   expect(member.roles).toEqual([{
     role_id: 'role-1',
@@ -221,7 +212,6 @@ function expectSafeTeamMember(member: Record<string, any>): void {
     first_name: 'Alex',
     last_name: 'Morgan',
     email: 'alex@example.test',
-    two_factor_enabled: true,
     tenant: 'tenant-1',
     role: 'lead',
     roles: [{ role_id: 'role-1', role_name: 'Technician', msp: true, client: false, tenant: 'tenant-1' }],
@@ -231,7 +221,10 @@ function expectSafeTeamMember(member: Record<string, any>): void {
 
 function expectSafeUserProjection(ops: Op[]): void {
   const userRead = ops.find((op) => op.table === 'users' && op.op === 'select');
-  expect(userRead?.clauses).toContainEqual(['select', USER_RESPONSE_FIELD_NAMES]);
+  expect(userRead?.clauses).toContainEqual(['select',
+    'user_id', 'username', 'first_name', 'last_name', 'email', 'icon',
+    'is_inactive', 'tenant', 'user_type', 'reports_to',
+  ]);
 }
 
 describe('team actions', () => {
@@ -404,5 +397,26 @@ describe('team actions', () => {
         expect.objectContaining({ table: 'teams', op: 'update', args: [{ manager_id: 'user-b' }] })
       );
     });
+  });
+
+  it('projects hydrated team members before returning them to callers', async () => {
+    const credentialCanary = 'synthetic-team-credential-canary';
+    const { conn } = createTrx({
+      teams: { rows: [{ team_id: 'team-1', team_name: 'Alpha', manager_id: 'user-a', tenant: 'tenant-1' }] },
+      team_members: { rows: [{ user_id: 'user-a', role: 'lead' }] },
+      users: { rows: [{ user_id: 'user-a', username: 'alice', first_name: 'Alice', last_name: 'Example', email: 'alice@example.test', icon: 'avatar.png', tenant: 'tenant-1', user_type: 'internal', is_inactive: false, hashed_password: credentialCanary, two_factor_secret: credentialCanary, recovery_codes: [credentialCanary] }] },
+      roles: { rows: [] },
+    });
+    createTenantKnexMock.mockResolvedValue({ knex: conn });
+    withTransactionMock.mockImplementation(async (_db: unknown, callback: (t: unknown) => Promise<unknown>) => callback(conn));
+
+    const { getTeams } = await import('./teamActions');
+    const result = await getTeams();
+    const serialized = JSON.stringify(result);
+
+    expect(serialized).not.toContain(credentialCanary);
+    expect(result).toMatchObject([{ members: [{ user_id: 'user-a', first_name: 'Alice', email: 'alice@example.test', role: 'lead' }] }]);
+    expect(result[0].members[0]).not.toHaveProperty('hashed_password');
+    expect(result[0].members[0]).not.toHaveProperty('two_factor_secret');
   });
 });

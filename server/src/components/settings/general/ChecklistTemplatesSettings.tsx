@@ -643,7 +643,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
       kind: 'status',
       keep: 1,
       render: (value: boolean, record: IChecklistTemplate) => (
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-toolbar">
           <span className="text-sm text-gray-600">
             {value ? t('ticketing.checklistTemplates.statusLabels.active') : t('ticketing.checklistTemplates.statusLabels.inactive')}
           </span>
@@ -674,7 +674,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
       render: (value: string, record: IChecklistTemplate) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button id="checklist-template-actions-menu" variant="ghost" className="h-8 w-8 p-0">
+            <Button id="checklist-template-actions-menu" variant="ghost" size="icon-xs">
               <MoreVertical className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>

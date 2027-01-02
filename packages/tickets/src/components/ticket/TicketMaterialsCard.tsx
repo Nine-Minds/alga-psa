@@ -454,7 +454,7 @@ export default function TicketMaterialsCard({
 
             {/* Price/Currency selection */}
             {selectedProductId && (
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <Label htmlFor={`${id}-currency-select`}>{t('materials.price', 'Price')}</Label>
                 {isLoadingPrices ? (
                   <div className="flex items-center text-sm text-[rgb(var(--color-text-500))]">
@@ -466,7 +466,7 @@ export default function TicketMaterialsCard({
                     {t('materials.noPricesConfigured', 'No prices configured for this product')}
                   </div>
                 ) : productPrices.length === 1 ? (
-                  <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
+                  <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-inset-x text-sm text-[rgb(var(--color-text-700))]">
                     {money(productPrices[0].rate, productPrices[0].currency_code)}
                   </div>
                 ) : (
@@ -484,7 +484,7 @@ export default function TicketMaterialsCard({
             {selectedProductId && (
               <div className="space-y-label">
                 <Label>{t('materials.catalogUnitCost', 'Catalog unit cost')}</Label>
-                <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
+                <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-inset-x text-sm text-[rgb(var(--color-text-700))]">
                   {selectedCatalogCost
                     ? money(selectedCatalogCost.cost, selectedCatalogCost.currency)
                     : t('materials.costNotConfigured', 'Not configured')}
@@ -508,7 +508,7 @@ export default function TicketMaterialsCard({
               </div>
               <div className="space-y-label">
                 <Label>{t('materials.total', 'Total')}</Label>
-                <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
+                <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-inset-x text-sm text-[rgb(var(--color-text-700))]">
                   {selectedPrice
                     ? money(selectedPrice.rate * quantity, selectedPrice.currency_code)
                     : '-'}
@@ -546,7 +546,7 @@ export default function TicketMaterialsCard({
             </div>
 
             {availability?.track_stock && availability.locations.length > 0 && (
-              <div id={`${id}-availability`} className="text-xs text-[rgb(var(--color-text-500))] space-y-0.5">
+              <div id={`${id}-availability`} className="text-xs text-[rgb(var(--color-text-500))] space-y-title">
                 <div className="font-medium text-[rgb(var(--color-text-600))]">{t('materials.availableByLocation', 'Free stock by location')}</div>
                 {availability.locations.map((loc) => (
                   <div key={loc.location_id} className="flex justify-between">
@@ -592,7 +592,7 @@ export default function TicketMaterialsCard({
               >
                 {isAdding ? (
                   <>
-                    <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin" />
                     {t('materials.adding', 'Adding...')}
                   </>
                 ) : (
@@ -623,8 +623,7 @@ export default function TicketMaterialsCard({
               actions: !material.is_billed && !readOnly ? <>
                         {updateTicketMaterial && (
                           <Button {...withDataAutomationId({ id: `ticket-material-${material.ticket_material_id}-edit-button` })}
-                            variant="ghost" size="sm"
-                            className="h-control w-control shrink-0 p-0" disabled={deletingId === material.ticket_material_id}
+                            variant="ghost" size="icon" disabled={deletingId === material.ticket_material_id}
                             data-material-id={material.ticket_material_id} aria-label={t('chargeEdit.edit')}
                             onClick={() => setEditingMaterial(material)}><Pencil className="h-4 w-4" /></Button>
                         )}
@@ -633,10 +632,10 @@ export default function TicketMaterialsCard({
                             data-material-id={material.ticket_material_id}
                             aria-label={t('common:actions.remove', 'Remove')}
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             onClick={() => handleDeleteMaterial(material.ticket_material_id)}
                             disabled={deletingId === material.ticket_material_id}
-                            className="h-control w-control shrink-0 p-0 text-[rgb(var(--badge-error-text))] hover:bg-[rgb(var(--badge-error-bg))] hover:text-[rgb(var(--badge-error-text))]"
+                            className="text-[rgb(var(--badge-error-text))] hover:bg-[rgb(var(--badge-error-bg))] hover:text-[rgb(var(--badge-error-text))]"
                           >
                             {deletingId === material.ticket_material_id ? (
                               <Loader2 className="w-4 h-4 animate-spin" />

@@ -163,7 +163,7 @@ function SavedReceiptButton({ receipt, submissionKey, failed, store, locale }: {
 
   return (
     <>
-      <Button id={`recover-adjustment-${id}`} variant="outline" size="sm" className="h-auto whitespace-normal"
+      <Button id={`recover-adjustment-${id}`} variant="outline" size="xs" className="whitespace-normal"
         onClick={() => { setOpening(true); setOpen(true); void refresh(); }}>
         {t('payments.adjustments.savedReceipt', {
           reference: receipt.paymentDisplayReference,

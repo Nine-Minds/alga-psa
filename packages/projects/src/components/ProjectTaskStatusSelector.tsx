@@ -6,6 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ChevronUp, ChevronDown, X, ChevronRight, Circle } from 'lucide-react';
 import { QuickAddStatus } from '@alga-psa/ui/components/QuickAddStatus';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { createTenantProjectStatus } from '../actions/projectTaskStatusActions';
 import {
   getErrorMessage,
@@ -159,7 +160,7 @@ export function ProjectTaskStatusSelector({
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-field">
       <div className="flex justify-between items-center">
         <label className="block text-sm font-medium text-gray-700">
           {t('settings.statuses.task_statuses_label', 'Task statuses')} *
@@ -172,7 +173,7 @@ export function ProjectTaskStatusSelector({
             onClick={handleExpandCustomize}
             id="customize-statuses-button"
           >
-            <ChevronRight className="w-4 h-4 mr-1" />
+            <ChevronRight className="w-4 h-4" />
             {t('settings.statuses.customize', 'Customize')}
           </Button>
         )}
@@ -189,14 +190,14 @@ export function ProjectTaskStatusSelector({
                 <span key={selected.status_id} className="flex items-center">
                   {status.color && (
                     <Circle
-                      className="w-3 h-3 mr-1"
+                      className="w-3 h-3 mr-toolbar"
                       fill={status.color}
                       stroke={status.color}
                     />
                   )}
                   {status.name}
                   {index < selectedStatuses.length - 1 && (
-                    <ChevronRight className="w-3 h-3 mx-1 text-gray-400" />
+                    <ChevronRight className="w-3 h-3 mx-fact text-gray-400" />
                   )}
                 </span>
               );
@@ -252,7 +253,7 @@ export function ProjectTaskStatusSelector({
                       setShowAvailableList(false);
                     }
                   }}
-                  className="w-full text-left px-3 py-2 text-sm bg-[rgb(var(--color-card))] border rounded hover:bg-primary/10 hover:border-primary/30 transition-colors flex items-center"
+                  className="w-full text-left px-inset-x py-list-row text-sm bg-[rgb(var(--color-card))] border rounded hover:bg-primary/10 hover:border-primary/30 transition-colors flex items-center"
                   id={`add-status-${status.status_id}`}
                 >
                   {status.color && (
@@ -264,9 +265,9 @@ export function ProjectTaskStatusSelector({
                   )}
                   {status.name}
                   {status.is_closed && (
-                    <span className="ml-2 text-xs px-2 py-0.5 bg-gray-200 rounded">
+                    <Badge className="ml-toolbar bg-gray-200 border-transparent">
                       {t('settings.statuses.closed', 'Closed')}
-                    </span>
+                    </Badge>
                   )}
                 </button>
               ))}
@@ -286,27 +287,27 @@ export function ProjectTaskStatusSelector({
                     className="flex items-center gap-toolbar px-tile-x py-list-row bg-white hover:bg-gray-50"
                   >
                     {/* Reorder buttons */}
-                    <div className="flex flex-col gap-0.5">
-                      <button
-                        type="button"
+                    <div className="flex flex-col gap-title">
+                      <Button
                         onClick={() => moveUp(index)}
                         disabled={index === 0}
-                        className="p-0.5 hover:bg-gray-200 rounded disabled:opacity-30 disabled:cursor-not-allowed"
+                        variant="ghost"
+                        size="icon-xs"
                         title={t('settings.statuses.move_up', 'Move up')}
                         id={`move-up-${status.status_id}`}
                       >
                         <ChevronUp className="w-3 h-3" />
-                      </button>
-                      <button
-                        type="button"
+                      </Button>
+                      <Button
                         onClick={() => moveDown(index)}
                         disabled={index === selectedStatuses.length - 1}
-                        className="p-0.5 hover:bg-gray-200 rounded disabled:opacity-30 disabled:cursor-not-allowed"
+                        variant="ghost"
+                        size="icon-xs"
                         title={t('settings.statuses.move_down', 'Move down')}
                         id={`move-down-${status.status_id}`}
                       >
                         <ChevronDown className="w-3 h-3" />
-                      </button>
+                      </Button>
                     </div>
 
                     {/* Status color indicator */}
@@ -322,9 +323,9 @@ export function ProjectTaskStatusSelector({
                     <div className="flex-1 text-sm">
                       <span className="font-medium">{status.name}</span>
                       {status.is_closed && (
-                        <span className="ml-2 text-xs px-2 py-0.5 bg-gray-200 rounded">
+                        <Badge className="ml-toolbar bg-gray-200 border-transparent">
                           {t('settings.statuses.closed', 'Closed')}
-                        </span>
+                        </Badge>
                       )}
                     </div>
 
@@ -334,15 +335,16 @@ export function ProjectTaskStatusSelector({
                     </div>
 
                     {/* Remove button */}
-                    <button
-                      type="button"
+                    <Button
                       onClick={() => removeStatus(selected.status_id)}
-                      className="p-1 hover:bg-destructive/15 rounded text-destructive"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="text-destructive"
                       title={t('settings.statuses.remove', 'Remove status')}
                       id={`remove-status-${status.status_id}`}
                     >
                       <X className="w-4 h-4" />
-                    </button>
+                    </Button>
                   </div>
                 );
               })}
@@ -358,7 +360,7 @@ export function ProjectTaskStatusSelector({
             </div>
           )}
 
-          <p className="text-xs text-gray-500 mt-2">
+          <p className="text-xs text-gray-500 mt-head">
             {t('settings.statuses.arrange_hint', 'Arrange statuses in the order tasks will flow through them.')}
           </p>
         </>

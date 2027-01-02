@@ -181,7 +181,7 @@ const OrgChart = ({ users, onUserUpdated, searchTerm = '' }: OrgChartProps) => {
   }
 
   return (
-    <div className="h-[600px] w-full rounded-lg border border-border-200 bg-white">
+    <div className="h-[37.5rem] w-full rounded-lg border border-border-200 bg-white">
       <OrgChartFlow
         nodes={nodes}
         edges={edges}

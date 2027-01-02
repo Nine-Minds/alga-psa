@@ -11,6 +11,7 @@ import { recoverFileUploads } from '@alga-psa/storage/fileUploadTransaction';
 import { expireUploadSessions } from '@alga-psa/documents/lib/documentUploadSessions';
 import { maintainRecordsImports } from '@alga-psa/jobs/lib/migrations/recordsImport/maintenance';
 import { registerTaxProviderCalculateHandler } from '@alga-psa/billing/lib/tax-provider/registerCalculateHandler';
+import { registerTaxProviderCommitHandler } from '@alga-psa/billing/lib/tax-provider/registerCommitHandler';
 import { tenantsWithDueTaxProviderOperations } from '@alga-psa/billing/lib/tax-provider/operationWorker';
 import { registerMaintenanceJob } from '@alga-psa/jobs/fanout';
 import type { TenantSelector } from '@alga-psa/jobs/fanout';
@@ -38,7 +39,7 @@ import { SERVER_MAINTENANCE_JOBS } from './serverMaintenanceJobNames';
 import { defineScheduleReminderScanJob } from './handlers/scheduleReminderScanJob';
 import { runBoardUnassignedEscalationSweep } from '../notifications/boardUnassignedEscalationSweep';
 import { fulfillAlgaPayAdjustmentCredit, tenantsWithAlgaPayAdjustmentCredit } from './handlers/algapayAdjustmentCreditHandler';
-import { algapaySyncHandler, tenantsWithActiveAlgaPayConnections } from './handlers/algapaySyncHandler';
+import { algapaySyncHandler, tenantsWithAlgaPaySyncWork } from './handlers/algapaySyncHandler';
 import { marketplaceRenewalWindowScanHandler } from './handlers/marketplaceRenewalWindowScanHandler';
 
 // The Temporal worker's maintenance-fanout:<jobName> schedules name these jobs
@@ -169,6 +170,7 @@ export function registerServerMaintenanceJobs(): void {
   });
   // What performs each queued operation type is registered here, where the job runs.
   registerTaxProviderCalculateHandler();
+  registerTaxProviderCommitHandler();
   // Narrow to tenants with queued work: the job runs every minute, and without a provider there is none.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.taxProviderOperations, {
     scope: 'tenant',
@@ -233,11 +235,11 @@ export function registerServerMaintenanceJobs(): void {
     tenants: tenantsWithBoardUnassignedEscalationRules,
     concurrency: 5,
   });
-  // Outbound AlgaPay sync engine: shared CE + EE; narrows to tenants with a non-disconnected connection.
+  // Shared CE + EE AlgaPay sync and credit recovery.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.algapaySync, {
     scope: 'tenant',
     run: (tenantId) => algapaySyncHandler({ tenantId }),
-    tenants: tenantsWithActiveAlgaPayConnections,
+    tenants: tenantsWithAlgaPaySyncWork,
     concurrency: 3,
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.algapayAdjustmentCredit, {

@@ -607,10 +607,10 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
               label={t('integrations.rmm.levelio.webhook.url', { defaultValue: 'Webhook URL' })}
               htmlFor="levelio-webhook-url"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Input id="levelio-webhook-url" value={webhook.url} readOnly containerClassName="flex-1" className="font-identifier text-xs" />
                 <Button id="levelio-copy-webhook-url" type="button" variant="outline" size="sm" onClick={() => handleCopy('url', webhook.url)}>
-                  <Copy className="mr-1 h-4 w-4" />
+                  <Copy className="h-4 w-4" />
                   {copyLabel('url')}
                 </Button>
               </div>
@@ -619,7 +619,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
               label={t('integrations.rmm.levelio.webhook.nativeSigningSecret', { defaultValue: 'Signing secret' })}
               htmlFor="levelio-webhook-signing-secret"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Input
                   id="levelio-webhook-signing-secret"
                   type={showSigningSecret ? 'text' : 'password'}
@@ -632,7 +632,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
                   id="levelio-toggle-webhook-signing-secret"
                   type="button"
                   variant="outline"
-                  size="sm"
+                  size="icon"
                   aria-label={showSigningSecret
                     ? t('integrations.rmm.levelio.webhook.hideSecret', { defaultValue: 'Hide secret' })
                     : t('integrations.rmm.levelio.webhook.showSecret', { defaultValue: 'Show secret' })}
@@ -641,7 +641,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
                   {showSigningSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </Button>
                 <Button id="levelio-copy-webhook-signing-secret" type="button" variant="outline" size="sm" onClick={() => handleCopy('signingSecret', webhook.signingSecret)}>
-                  <Copy className="mr-1 h-4 w-4" />
+                  <Copy className="h-4 w-4" />
                   {copyLabel('signingSecret')}
                 </Button>
                 <Button id="levelio-regenerate-webhook-signing-secret" type="button" variant="outline" size="sm" onClick={() => setConfirmRegenerateOpen(true)} disabled={isRegenerating}>
@@ -655,7 +655,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
                 defaultValue: 'Enable alert_active and alert_resolved. Other events are acknowledged and ignored.',
               })}
             >
-              <ul id="levelio-webhook-event-types" className="list-disc pl-5 font-identifier text-xs">
+              <ul id="levelio-webhook-event-types" className="list-disc pl-indent font-identifier text-xs">
                 {webhook.eventTypes.map((eventType) => (
                   <li key={eventType}>{eventType}</li>
                 ))}
@@ -682,7 +682,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
               label={t('integrations.rmm.levelio.webhook.header', { defaultValue: 'Header: {{name}}', name: webhook.headerName })}
               htmlFor="levelio-webhook-secret"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Input
                   id="levelio-webhook-secret"
                   type={showWebhookSecret ? 'text' : 'password'}
@@ -695,7 +695,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
                   id="levelio-toggle-webhook-secret"
                   type="button"
                   variant="outline"
-                  size="sm"
+                  size="icon"
                   aria-label={showWebhookSecret
                     ? t('integrations.rmm.levelio.webhook.hideSecret', { defaultValue: 'Hide secret' })
                     : t('integrations.rmm.levelio.webhook.showSecret', { defaultValue: 'Show secret' })}
@@ -704,7 +704,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
                   {showWebhookSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </Button>
                 <Button id="levelio-copy-webhook-secret" type="button" variant="outline" size="sm" onClick={() => handleCopy('secret', webhook.secret)}>
-                  <Copy className="mr-1 h-4 w-4" />
+                  <Copy className="h-4 w-4" />
                   {copyLabel('secret')}
                 </Button>
               </div>
@@ -719,7 +719,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
             </SettingsField>
             <SettingsRow>
               <Button id="levelio-copy-webhook-payload" type="button" variant="outline" size="sm" onClick={() => handleCopy('payload', webhook.payloadTemplate)}>
-                <Copy className="mr-1 h-4 w-4" />
+                <Copy className="h-4 w-4" />
                 {copyLabel('payload')}
               </Button>
             </SettingsRow>

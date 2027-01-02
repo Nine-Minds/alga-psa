@@ -293,7 +293,11 @@
       "validUntil": "Valid until",
       "loadFailed": "Failed to load quote details. You may not have access to this quote.",
       "acceptFailed": "Failed to accept the quote. Please try again.",
-      "rejectFailed": "Failed to reject the quote. Please try again."
+      "rejectFailed": "Failed to reject the quote. Please try again.",
+      "totalChanged": {
+        "title": "The total has changed",
+        "body": "The total changed from {{previous}} to {{total}}. This quote has not been accepted. To accept it at the new total, select Accept quote again."
+      }
     },
     "publicDecision": {
       "accepted": {

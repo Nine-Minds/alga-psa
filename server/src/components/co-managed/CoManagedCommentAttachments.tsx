@@ -81,7 +81,7 @@ function Attachments({ resource, comment, actor }: { resource: CoManagedSharedRe
     finally { inFlight.current = false; if (mounted.current) setBusy(false); }
   }
   if ((!state && !readError) || (state && !state.attachments.length && !state.canUpload)) return null;
-  return <section aria-labelledby={`${id}-title`} className="space-y-2 border-t border-[rgb(var(--color-border-200))] pt-block">
+  return <section aria-labelledby={`${id}-title`} className="space-y-head border-t border-[rgb(var(--color-border-200))] pt-block">
     <h4 id={`${id}-title`} className={state && !state.attachments.length && !choosing ? 'sr-only' : 'text-sm font-medium'}>{t('coManaged.attachments.title')}</h4>
     {readError && <div className="flex items-center gap-toolbar"><p role="status" className="text-sm">{t('coManaged.attachments.loadError')}</p>
       <Button id={`${id}-reload`} size="sm" variant="ghost" onClick={() => void refresh()}>{t('coManaged.ticket.reload')}</Button></div>}
@@ -92,7 +92,7 @@ function Attachments({ resource, comment, actor }: { resource: CoManagedSharedRe
           aria-label={t('coManaged.attachments.removeNamed', { name: attachment.fileName })} onClick={() => selectRemoval({ ...attachment })}>{t('coManaged.attachments.remove')}</Button>}
       </li>)}</ul>}
       {state.canUpload && !choosing && !removal && <Button id={`${id}-add`} size="sm" variant="ghost" onClick={() => setChoosing(true)}>{t('coManaged.attachments.add')}</Button>}
-      {state.canUpload && choosing && <div className="space-y-2">
+      {state.canUpload && choosing && <div className="space-y-head">
         <Input key={inputKey} id={`${id}-file`} type="file" preserveCursor={false} label={t('coManaged.attachments.choose')} disabled={frozen}
           aria-describedby={`${id}-help`} onChange={event => { if (!frozen) { setFile(event.target.files?.[0] ?? null); setError(null); submission.current = null; } }} />
         <p id={`${id}-help`} className="text-xs text-muted-foreground">{t('coManaged.attachments.help', { size: formatNumber(state.maxBytes / 1048576, { maximumFractionDigits: 2 }) })}</p>

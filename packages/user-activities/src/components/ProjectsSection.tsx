@@ -33,7 +33,7 @@ export function ProjectsSection({ limit = 5, onViewAll, filters, targetUserId = 
 
   return (
     <Card id="projects-activities-card">
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
+      <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>{t('sections.projects.title', { defaultValue: 'Project tasks' })}</CardTitle>
         <div className="flex items-center gap-toolbar">
           <Button

@@ -19,6 +19,15 @@ import {
   LazyMspRecurringTicketsClientSection as MspRecurringTicketsClientSection,
 } from '../lazyClients';
 import { useTicketDetailsDrawer } from './useTicketDetailsDrawer';
+import {
+  getProjectClientQuickView,
+  getProjectClientQuickViewTags,
+  getProjectClientLocationsQuickView,
+  updateProjectClientQuickView,
+  updateProjectClientLocationQuickView,
+  mutateProjectClientLocationQuickView,
+} from '@alga-psa/projects/actions/projectActions';
+import { loadQuickViewContacts, loadQuickViewLocationContacts } from './quickViewContacts';
 
 const renderNothing = () => null;
 
@@ -91,6 +100,14 @@ export function AlgaDeskClientCrossFeatureProvider({ children }: { children: Rea
 
   const value = useMemo<ClientCrossFeatureCallbacks>(
     () => ({
+      loadClientQuickView: getProjectClientQuickView,
+      loadClientQuickViewTags: getProjectClientQuickViewTags,
+      loadClientQuickViewContacts: loadQuickViewContacts,
+      loadClientQuickViewLocationContacts: loadQuickViewLocationContacts,
+      updateClientQuickView: updateProjectClientQuickView,
+      loadClientQuickViewLocations: getProjectClientLocationsQuickView,
+      updateClientQuickViewLocation: updateProjectClientLocationQuickView,
+      mutateClientQuickViewLocation: mutateProjectClientLocationQuickView,
       renderQuickAddTicket,
       getTicketFormOptions,
       renderSurveySummaryCard: () => null,

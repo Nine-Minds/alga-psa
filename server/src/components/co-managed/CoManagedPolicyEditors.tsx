@@ -123,7 +123,7 @@ function SaveBar({ idPrefix, state, onReload }: { idPrefix: string; state: Retur
     INVALID_POLICY: t('coManaged.policy.invalid', { defaultValue: 'That selection is not valid.' }),
     RESOURCE_NOT_FOUND: t('coManaged.policy.resourceGone', { defaultValue: 'Something you selected is no longer available. Reload and try again.' }),
   } as Record<string, string>)[code] ?? t('coManaged.policy.saveError', { defaultValue: 'Could not save. Reload and try again.' });
-  return <div className="space-y-2">
+  return <div className="space-y-head">
     {state.conflict && <Alert variant="destructive"><AlertDescription id={`${idPrefix}-conflict`}>
       {t('coManaged.policy.conflict', { defaultValue: 'This changed since you opened it. Reload to see the latest, then make your change again.' })}</AlertDescription></Alert>}
     {state.failure && <Alert variant="destructive"><AlertDescription id={`${idPrefix}-save-error`}>{failureText(state.failure)}</AlertDescription></Alert>}

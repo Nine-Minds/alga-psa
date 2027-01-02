@@ -146,7 +146,7 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
               <p className="text-sm text-gray-500">{t('assets.details.status', { defaultValue: 'Status' })}</p>
               {/* A div, not a p: Badge renders a div, and a div inside a p is
                   invalid markup that React reports as a hydration error. */}
-              <div className="mt-1">
+              <div className="mt-fact">
                 {/* A tenant's custom status must read as its label, never as
                     the "in_repair" slug the registry stores — and it must read
                     the same here as in the device list. */}

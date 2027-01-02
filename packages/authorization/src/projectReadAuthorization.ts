@@ -27,7 +27,7 @@ export function toProjectAuthorizationRecord(project: ProjectAuthorizationFields
 
 export interface ProjectReadDecision {
   allowed: boolean;
-  /** Fields the reader may not see for this project (co-managed redactions); empty when nothing is hidden. */
+  /** Field restrictions for this project and action. */
   redactedFields: string[];
   /**
    * A built-in rule resolver governs the reader (a co-managed seat technician). Read from the subject this decision

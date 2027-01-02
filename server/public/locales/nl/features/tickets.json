@@ -3926,6 +3926,15 @@
       "aiAuthor": "AI",
       "unknownAuthor": "Onbekende gebruiker",
       "filesMissing": "Niet opgeslagen: {{names}}. Vraag de afzender om het opnieuw te sturen.",
+      "filesRefused": {
+        "title": "Niet-geaccepteerde bestanden:",
+        "tooLarge": "{{name}}: het bestand is te groot.",
+        "tooMany": "{{name}}: het antwoord bevatte te veel bestanden.",
+        "type": "{{name}}: dit bestandstype is niet toegestaan.",
+        "security": "{{name}}: kon om veiligheidsredenen niet worden bewaard.",
+        "invalid": "{{name}}: de bestandsnaam of het bestandstype is ongeldig."
+      },
+      "unnamedFile": "Naamloos bestand",
       "reply": "Beantwoorden",
       "replyingTo": "Antwoord aan {{name}}",
       "replyParentUnavailable": "Antwoord op een bericht dat niet meer beschikbaar is.",

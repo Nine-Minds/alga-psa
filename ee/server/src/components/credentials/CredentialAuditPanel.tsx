@@ -76,7 +76,7 @@ export function CredentialAuditPanel({ credentialId }: CredentialAuditPanelProps
 
   if (events && events.length === 0) {
     return (
-      <p id="credential-audit-panel-empty" className="text-sm text-[rgb(var(--color-text-500))] py-1">
+      <p id="credential-audit-panel-empty" className="text-sm text-[rgb(var(--color-text-500))] py-fact">
         {t('credentials.audit.empty')}
       </p>
     );
@@ -89,8 +89,8 @@ export function CredentialAuditPanel({ credentialId }: CredentialAuditPanelProps
           const Icon = OPERATION_ICONS[event.operation] ?? Eye;
           const detail = detailLine(event);
           return (
-            <li key={event.auditId} className="flex items-start gap-toolbar py-2">
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-500))]">
+            <li key={event.auditId} className="flex items-start gap-toolbar py-list-row">
+              <span className="mt-title flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-500))]">
                 <Icon className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0 flex-1">
@@ -106,7 +106,7 @@ export function CredentialAuditPanel({ credentialId }: CredentialAuditPanelProps
                   {formatTimestamp(event.timestamp)}
                 </div>
                 {detail && (
-                  <div id={`credential-audit-detail-${event.auditId}`} className="mt-0.5 text-xs text-[rgb(var(--color-text-700))]">
+                  <div id={`credential-audit-detail-${event.auditId}`} className="mt-title text-xs text-[rgb(var(--color-text-700))]">
                     {detail}
                   </div>
                 )}

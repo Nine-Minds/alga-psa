@@ -258,6 +258,8 @@ Temporary surfaces must be precise and interrupt only when needed.
 
 Back controls, page headers, save actions and breadcrumbs look and read the same on every screen. The rules, the shared control for each, and the lint and label ratchets that enforce them are in [Page chrome](docs/ui/design_guidelines.md#page-chrome) in the UI design guidelines.
 
+A new screen starts from [Building a new page](docs/ui/design_guidelines.md#building-a-new-page). It names the shared component for each part of a page and the named step for each distance. Lint fails a hand-set size on a shared control and a page that sets its own edge.
+
 ## 6. Do's and Don'ts
 
 ### Do:

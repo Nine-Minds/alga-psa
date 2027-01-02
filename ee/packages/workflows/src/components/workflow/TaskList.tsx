@@ -2,20 +2,13 @@ import { useState, useEffect } from 'react';
 import { getUserTasks, claimTask, unclaimTask } from '@alga-psa/workflows/actions/workflow-actions/taskInboxActions';
 import { WorkflowTaskStatus } from '@alga-psa/shared/workflow/persistence/workflowTaskStatus';
 import type { TaskDetails, TaskQueryParams } from '@alga-psa/workflows/persistence';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge, BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useRouter } from 'next/navigation';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-
-// Simple Spinner component
-function Spinner({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const sizeClass = size === "sm" ? "h-4 w-4" : size === "lg" ? "h-8 w-8" : "h-6 w-6";
-  return (
-    <div className={`animate-spin rounded-full border-2 border-gray-300 border-t-primary-500 ${sizeClass}`}></div>
-  );
-}
 
 // Simple Pagination component
 function Pagination({
@@ -198,7 +191,7 @@ export function TaskList({
     }
     
     return (
-      <Badge variant={variant} className="ml-2">
+      <Badge variant={variant} className="ml-toolbar">
         {priority}
       </Badge>
     );
@@ -267,7 +260,7 @@ export function TaskList({
           }}
           disabled={isActionDisabled}
         >
-          {isThisTaskInProgress ? <Spinner size="sm" /> : t('taskList.actions.claim', { defaultValue: 'Claim' })}
+          {isThisTaskInProgress ? <Spinner size="button" /> : t('taskList.actions.claim', { defaultValue: 'Claim' })}
         </Button>
       );
     }
@@ -284,7 +277,7 @@ export function TaskList({
           }}
           disabled={isActionDisabled}
         >
-          {isThisTaskInProgress ? <Spinner size="sm" /> : t('taskList.actions.unclaim', { defaultValue: 'Unclaim' })}
+          {isThisTaskInProgress ? <Spinner size="button" /> : t('taskList.actions.unclaim', { defaultValue: 'Unclaim' })}
         </Button>
       );
     }
@@ -311,7 +304,7 @@ export function TaskList({
       
       {loading ? (
         <div className="flex justify-center p-empty">
-          <Spinner size="lg" />
+          <Spinner size="sm" />
         </div>
       ) : (
         <>
@@ -329,7 +322,7 @@ export function TaskList({
                       {renderPriorityBadge(task.priority)}
                     </div>
                     {task.description && (
-                      <p className="text-gray-600 mt-1 line-clamp-2">{task.description}</p>
+                      <p className="text-gray-600 mt-fact line-clamp-2">{task.description}</p>
                     )}
                     <div className="mt-fact flex flex-wrap gap-toolbar">
                       {renderTaskStatus(task.status)}
