@@ -26,7 +26,7 @@ describe('KB article lifecycle tenant-scoped query contract', () => {
     );
 
     expect(source).toContain("import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db'");
-    expect(source).toContain('function tenantScopedTable(');
+    expect(source).toContain('function tenantScopedTable<T extends string>(');
     expect(source).not.toContain('createTenantScopedQuery');
     expect(lifecycleSection).toContain("tenantScopedTable(trx, 'kb_articles', tenant)");
     expect(lifecycleSection).toContain("tenantScopedTable(trx, 'documents', tenant)");
@@ -46,7 +46,7 @@ describe('KB article lifecycle tenant-scoped query contract', () => {
 
   it('keeps the shared creation model tenant-scoped and session-free', () => {
     expect(modelSource).toContain("import { tenantDb } from '@alga-psa/db'");
-    expect(modelSource).toContain('function tenantScopedTable(');
+    expect(modelSource).toContain('function tenantScopedTable<T extends string>(');
     expect(modelSource).toContain("tenantScopedTable(knex, 'kb_articles', tenant)");
     expect(modelSource).toContain("tenantScopedTable(knex, 'documents', tenant)");
     expect(modelSource).toContain("tenantScopedTable(knex, 'document_block_content', tenant)");

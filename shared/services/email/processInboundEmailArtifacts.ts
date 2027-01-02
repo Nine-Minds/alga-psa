@@ -1,4 +1,8 @@
 import { v4 as uuidv4 } from 'uuid';
+import type { AudienceColumns } from '@alga-psa/types';
+import type { ContentAudience } from '../../lib/contentAudience';
+import { folderAudienceForCreation, visibilityAudienceColumns } from '../../lib/documentCreationAudience';
+import { resolveAudienceForAuthor } from '../../lib/documentAudienceWriter';
 import { type TenantDb, tenantDb } from '@alga-psa/db';
 import { buildMicrosoftEmailProviderConfig as resolveMicrosoftEmailProviderConfig } from './microsoftEmailProviderConfig';
 import { withTenantAdminTransaction } from './tenantAdminTransaction';
@@ -856,6 +860,19 @@ async function markProcessedAttachmentFailedIfProcessing(
   }
 }
 
+const visibilityAudience = (visible: boolean): ContentAudience => (visible ? 'requester' : 'organization_private');
+
+async function resolveInboundDocumentAudience(
+  tenantId: string,
+  override: boolean | undefined,
+  folderAudience: ContentAudience | null,
+): Promise<AudienceColumns> {
+  if (override !== undefined) return visibilityAudienceColumns(override);
+  const resolved = await resolveAudienceForAuthor(tenantId, 'staff', { folderAudience });
+  // Deliberate system-writer deviation from the S3 rule (which refuses): ingestion must not fail, so a shared_it folder the tenant cannot hold files the document as organization_private.
+  return resolved.ok === false ? visibilityAudienceColumns(false) : resolved.columns;
+}
+
 async function resolveTicketAttachmentFolder(
   trx: any,
   args: {
@@ -863,14 +880,14 @@ async function resolveTicketAttachmentFolder(
     ticketId: string;
     createdByUserId: string;
   }
-): Promise<{ folderPath: string | null; isClientVisible: boolean }> {
+): Promise<{ folderPath: string | null; isClientVisible: boolean; folderAudience: ContentAudience | null }> {
   const db = tenantDb(trx, args.tenantId);
   const existingFolders = await db.table('document_folders')
     .where({
       entity_id: args.ticketId,
       entity_type: 'ticket',
     })
-    .select('folder_id', 'folder_path', 'is_client_visible');
+    .select('folder_id', 'folder_path', 'is_client_visible', 'audience');
 
   const existingAttachmentFolder = existingFolders.find(
     (folder: { folder_path?: string }) => folder.folder_path === '/Tickets/Attachments'
@@ -879,6 +896,7 @@ async function resolveTicketAttachmentFolder(
     return {
       folderPath: existingAttachmentFolder.folder_path,
       isClientVisible: Boolean(existingAttachmentFolder.is_client_visible),
+      folderAudience: folderAudienceForCreation(existingAttachmentFolder),
     };
   }
 
@@ -914,8 +932,8 @@ async function resolveTicketAttachmentFolder(
           parent_folder_id: parentPath ? pathToFolderId.get(parentPath) ?? null : null,
           entity_id: args.ticketId,
           entity_type: 'ticket',
-          is_client_visible: folder.is_client_visible,
           created_by: args.createdByUserId,
+          ...visibilityAudienceColumns(folder.is_client_visible === true),
         };
       });
 
@@ -936,6 +954,8 @@ async function resolveTicketAttachmentFolder(
       return {
         folderPath: attachmentDefault.folder_path,
         isClientVisible: Boolean(attachmentDefault.is_client_visible),
+        // Seeded from the defaults table's boolean, exactly as the folder rows above were written.
+        folderAudience: visibilityAudience(Boolean(attachmentDefault.is_client_visible)),
       };
     }
   }
@@ -946,19 +966,21 @@ async function resolveTicketAttachmentFolder(
       entity_type: 'ticket',
       folder_path: '/Tickets/Attachments',
     })
-    .select('folder_path', 'is_client_visible')
+    .select('folder_path', 'is_client_visible', 'audience')
     .first();
 
   if (refreshedAttachmentFolder) {
     return {
       folderPath: refreshedAttachmentFolder.folder_path,
       isClientVisible: Boolean(refreshedAttachmentFolder.is_client_visible),
+      folderAudience: folderAudienceForCreation(refreshedAttachmentFolder),
     };
   }
 
   return {
     folderPath: null,
     isClientVisible: false,
+    folderAudience: null,
   };
 }
 
@@ -1089,7 +1111,9 @@ async function persistDocumentForBuffer(args: {
         ticketId: args.ticketId,
         createdByUserId: args.systemUserId,
       });
-      const isClientVisible = args.clientVisibleOverride ?? ticketFolder.isClientVisible;
+      // Inbound email has no human author: it files as staff. An explicit staffOnly/visible override is an explicit
+      // choice; otherwise the audience is the ticket attachment folder's (never shared_it unless the tenant can hold it).
+      const audienceColumns = await resolveInboundDocumentAudience(args.tenantId, args.clientVisibleOverride, ticketFolder.folderAudience);
 
       await trxDb.table('external_files').insert({
         tenant: args.tenantId,
@@ -1120,7 +1144,7 @@ async function persistDocumentForBuffer(args: {
         mime_type: storedMime,
         file_size: storedSize,
         folder_path: ticketFolder.folderPath,
-        is_client_visible: isClientVisible,
+        ...audienceColumns,
       });
 
       await trxDb.table('document_associations').insert({

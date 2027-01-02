@@ -6,12 +6,13 @@ import { StorageService } from '@alga-psa/storage/StorageService';
 import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransaction';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildDocumentAssociatedPayload } from '@alga-psa/workflow-streams';
-import type { IDocument, IDocumentAssociationInput, IUser } from '@alga-psa/types';
+import type { InsertedDocument, DocumentInsert, IDocument, IDocumentAssociationInput, IUser } from '@alga-psa/types';
+import { resolveToggleAudience } from '@shared/lib/documentAudienceWriter';
 import { getDocumentTypeId } from '../actions/documentActions';
 import { scheduleDocumentPreviews } from './documentPreviewJob';
 
 type Target = Pick<IDocumentAssociationInput, 'entity_id' | 'entity_type'>;
-type UploadedDocument = IDocument & Required<Pick<IDocument, 'file_id' | 'mime_type' | 'file_size' | 'storage_path'>>;
+type UploadedDocument = InsertedDocument & Required<Pick<IDocument, 'file_id' | 'mime_type' | 'file_size' | 'storage_path'>>;
 
 /**
  * Server-owned uploads composed with a domain write. Documents and associations become visible only
@@ -49,6 +50,8 @@ export async function withPrivateDocumentUploads<T>(
       const folder = target
         ? await db.table('document_folders').where(target).orderBy('folder_path').first('folder_path')
         : undefined;
+      const privateAudience = await resolveToggleAudience(trx, tenant, user, false);
+      if (privateAudience.ok === false) throw new Error(`Permission denied: Cannot store this document's audience (${privateAudience.refusal})`);
       const document = {
         tenant,
         document_id: randomUUID(),
@@ -63,8 +66,8 @@ export async function withPrivateDocumentUploads<T>(
         mime_type: file.type,
         file_size: file.size,
         folder_path: folder?.folder_path,
-        // Private uploads never inherit a target folder's client visibility.
-        is_client_visible: false,
+        // Private uploads never inherit a target folder's visibility: the author's own default (a toggle-off).
+        ...privateAudience.columns,
       } as UploadedDocument;
       await db.table('documents').insert(document);
       if (targets.length) {
@@ -82,7 +85,7 @@ export async function withPrivateDocumentUploads<T>(
       }
       documents.push(document);
     }
-    const value = await run(trx, documents);
+    const value = await run(trx, documents as IDocument[]);
     return {
       value,
       // Previews are generated after commit by the background job, which stores its own derivatives.

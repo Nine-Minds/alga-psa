@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { visibilityAudienceColumns } from './documentCreationAudience';
 import type { IUser, IUserWithRoles } from '@alga-psa/types';
 import { tenantDb, registerAfterCommit } from '@alga-psa/db';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -148,7 +149,7 @@ export async function commitTaskDescriptionImages(
     ? await db.table('documents').whereIn('document_id', session.document_ids).orderBy('document_id').forUpdate().select('*')
     : [];
   if (documents.length !== session.document_ids.length) throw new Error('A pending description image is no longer available');
-  const referenced = documents.filter(doc => ids.has(doc.file_id?.toLowerCase()) || ids.has(doc.document_id.toLowerCase()));
+  const referenced = documents.filter(doc => (doc.file_id != null && ids.has(doc.file_id.toLowerCase())) || ids.has(doc.document_id.toLowerCase()));
   if (referenced.length && session.state === 'discarded') throw new Error('Description images were discarded');
   if (referenced.length && !await hasPermission(user, 'document', 'update', trx)) {
     throw new Error('Permission denied: Cannot associate description images');
@@ -211,7 +212,7 @@ async function associateDescriptionImage(
     tenant, document_id: documentId, entity_id: taskId, entity_type: entityType,
   }).onConflict().ignore().returning('association_id');
   // Copies preserve the existing document visibility policy.
-  if (makeClientVisible) await db.table('documents').where({ document_id: documentId }).update({ is_client_visible: true });
+  if (makeClientVisible) await db.table('documents').where({ document_id: documentId }).update({ ...visibilityAudienceColumns(true) });
   if (association) {
     const occurredAt = new Date().toISOString();
     registerAfterCommit(trx, () => publishWorkflowEvent({
@@ -394,7 +395,7 @@ async function transferDescriptionImages(
   // An unrelated text edit must preserve unchanged, missing legacy images.
   // Newly introduced missing images still fail, including a discard/save race.
   const previousIds = descriptionImageIds(previousContent);
-  const hasMissingImage = (documents: { document_id: string; file_id: string }[]) =>
+  const hasMissingImage = (documents: { document_id: string; file_id?: string | null }[]) =>
     ids.some(id => !previousIds.has(id) && !documents.some(doc => doc.document_id === id || doc.file_id === id));
   const findDocuments = () => db.table('documents')
     .where(builder => builder.whereIn('document_id', ids).orWhereIn('file_id', ids));

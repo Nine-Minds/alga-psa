@@ -22,11 +22,11 @@ export async function resolveQuoteLineImageFiles(
 ): Promise<Map<string, string>> {
   const pending = [...new Set(items.flatMap((item) =>
     !item.image_file_id && item.image_document_id ? [item.image_document_id] : []))];
-  const previews = new Map<string, string | null>(pending.length === 0 ? [] : (await tenantDb(conn, tenant)
+  const previews = new Map<string, string | null | undefined>(pending.length === 0 ? [] : (await tenantDb(conn, tenant)
     .table('documents')
     .whereIn('document_id', pending)
     .select('document_id', 'preview_file_id'))
-    .map((row: { document_id: string; preview_file_id: string | null }) => [row.document_id, row.preview_file_id]));
+    .map((row): [string, string | null | undefined] => [row.document_id, row.preview_file_id]));
 
   return new Map(items.flatMap((item): Array<[string, string]> => {
     const fileId = item.image_file_id ?? previews.get(item.image_document_id ?? '');

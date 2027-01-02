@@ -81,6 +81,7 @@ import { resetCredentialAesKeyCache } from '../../lib/credentials/encryption';
 import { createTestDbConnection } from '../../../../../server/test-utils/dbConfig';
 import { describeWithDb } from '../../../../../server/test-utils/requireDb';
 import { createClient, createTenant, createUser } from '../../../../../server/test-utils/testDataFactory';
+import { visibilityAudienceColumns } from '@alga-psa/types';
 
 const DAY = 86_400_000;
 const describeDb = await describeWithDb();
@@ -108,7 +109,7 @@ describeDb('T040: a seat technician and documents, the knowledge base and creden
     f.doc[key] = documentId;
     await db('documents').insert({
       tenant, document_id: documentId, document_name: `${key}-${documentId.slice(0, 6)}`, user_id: f.msp, created_by: f.msp,
-      is_client_visible: clientVisible,
+      ...visibilityAudienceColumns(clientVisible),
     });
     for (const [entityType, entityId] of associations) {
       await db('document_associations').insert({ tenant, association_id: randomUUID(), document_id: documentId, entity_id: entityId, entity_type: entityType });
@@ -120,7 +121,7 @@ describeDb('T040: a seat technician and documents, the knowledge base and creden
     f.article[audience] = articleId;
     await db('documents').insert({
       tenant, document_id: documentId, document_name: `kb-${audience}`, user_id: f.msp, created_by: f.msp,
-      is_client_visible: audience !== 'internal', folder_path: '/Knowledge Base',
+      ...visibilityAudienceColumns(audience !== 'internal'), folder_path: '/Knowledge Base',
     });
     await db('kb_articles').insert({
       tenant, article_id: articleId, document_id: documentId, slug: `kb-${audience}-${articleId.slice(0, 6)}`,

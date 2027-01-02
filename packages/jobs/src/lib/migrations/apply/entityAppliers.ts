@@ -1,4 +1,5 @@
 import { ticketIndexer } from '@alga-psa/search/indexers/ticket';
+import { visibilityAudienceColumns } from '@alga-psa/shared/lib/documentCreationAudience';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
 import { WORKSPACE_APPLIERS } from './workspaceAppliers';
 import { createHash, randomUUID } from 'node:crypto';
@@ -250,6 +251,7 @@ async function upsertPlainTextAssetNotesDocument(
     tenant,
     type_id: null,
     order_number: 0,
+    ...visibilityAudienceColumns(false),
   });
   await db.table('document_block_content').insert({
     content_id: randomUUID(),

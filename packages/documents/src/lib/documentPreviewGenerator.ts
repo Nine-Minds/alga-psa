@@ -140,7 +140,7 @@ export async function generatePreviewsForDocument(documentId: string): Promise<P
   }
   const db = tenantDb(knex, tenant);
 
-  const document = await db.table<IDocument>('documents').where({ document_id: documentId }).first();
+  const document = await db.table('documents').where({ document_id: documentId }).first();
   if (!document) {
     console.warn(`[generatePreviewsForDocument] Document not found: ${documentId}`);
     return emptyResult();
@@ -225,7 +225,7 @@ async function persistPreviewResult(
 
   const db = tenantDb(trx, tenant);
   const current = await db
-    .table<IDocument>('documents')
+    .table('documents')
     .where({ document_id: document.document_id })
     .forUpdate()
     .first();
@@ -597,7 +597,7 @@ export async function batchGeneratePreviews(limit: number = 50): Promise<number>
     console.log(`[batchGeneratePreviews] Starting batch preview generation (limit: ${limit})`);
 
     // Find documents without previews that have files
-    const documents = await tenantDb(knex, tenant).table<IDocument>('documents')
+    const documents = await tenantDb(knex, tenant).table('documents')
       .whereNotNull('file_id')
       .whereNull('preview_file_id')
       .limit(limit)
@@ -640,7 +640,7 @@ export async function regenerateDocumentPreview(documentId: string): Promise<boo
     console.log(`[regenerateDocumentPreview] Regenerating preview for document ${documentId}`);
     const { knex, tenant } = await createTenantKnex();
     const document = tenant
-      ? await tenantDb(knex, tenant).table<IDocument>('documents').where({ document_id: documentId }).first('file_id')
+      ? await tenantDb(knex, tenant).table('documents').where({ document_id: documentId }).first('file_id')
       : null;
     if (!document?.file_id) {
       console.error(`[regenerateDocumentPreview] Document not found or has no file: ${documentId}`);

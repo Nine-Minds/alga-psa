@@ -3,6 +3,7 @@
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { tenantDb } from '@alga-psa/db';
+import type { TenantTable } from '@alga-psa/db';
 import { TIER_FEATURES } from '@alga-psa/types';
 import { createTenantKnex } from '@/lib/db';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
@@ -159,7 +160,7 @@ const SIMULATION_RECORD_LOADER_TYPES: ReadonlySet<string> = new Set([
   'billing',
 ]);
 
-function tenantScopedTable(knexOrTrx: Knex | Knex.Transaction, tenant: string, table: string): Knex.QueryBuilder {
+function tenantScopedTable<T extends string>(knexOrTrx: Knex | Knex.Transaction, tenant: string, table: T): TenantTable<T> {
   return tenantDb(knexOrTrx, tenant).table(table);
 }
 
@@ -913,7 +914,7 @@ async function loadSimulationRecord(
   if (resourceType === 'document') {
     const row = await tenantScopedTable(knex, tenant, 'documents').where('document_id', resourceId).first();
     if (!row) throw new Error('Document not found.');
-    return toAuthorizationRecord(row);
+    return toAuthorizationRecord(row as unknown as Record<string, unknown>);
   }
   if (resourceType === 'time_entry') {
     const row = await tenantScopedTable(knex, tenant, 'time_entries').where('entry_id', resourceId).first();

@@ -1,5 +1,6 @@
 'use server';
 
+import { resolveWriterAudience } from '@alga-psa/shared/lib/documentAudienceWriter';
 import { createTenantKnex } from '@alga-psa/db';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -594,6 +595,9 @@ export const uploadClientTaskDocument = withAuth(async (
     // 3. Create document + association in transaction (matches documentActions.ts pattern)
     const documentId = await withTransaction(knex, async (trx: Knex.Transaction) => {
       const docId = uuidv4();
+      // Client-uploaded docs are always visible to the client portal: a requester author's only audience.
+      const audience = await resolveWriterAudience(trx, tenant, user, { explicit: 'requester' });
+      if (audience.ok === false) throw new Error(`Cannot store this document's audience (${audience.refusal})`);
       await tenantDb(trx, tenant).table('documents').insert({
         document_id: docId,
         document_name: file.name,
@@ -607,7 +611,7 @@ export const uploadClientTaskDocument = withAuth(async (
         entered_at: new Date(),
         updated_at: new Date(),
         folder_path: folderPath ?? null,
-        is_client_visible: true,               // Client-uploaded docs are always visible to client portal
+        ...audience.columns,
       });
 
       await tenantDb(trx, tenant).table('document_associations').insert({

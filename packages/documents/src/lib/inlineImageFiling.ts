@@ -1,6 +1,8 @@
 import type { Knex } from 'knex';
+import type { DocumentFolderInsert } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
+import { visibilityAudienceColumns } from '@shared/lib/documentCreationAudience';
 // The path itself lives in the editor-side module so a client bundle can name
 // it without dragging knex in behind it.
 import { INLINE_IMAGE_FOLDER_PATH } from './editorImageUpload';
@@ -36,7 +38,7 @@ export async function ensureInlineImageFolder(
   if (byPath.has(INLINE_IMAGE_FOLDER_PATH)) return INLINE_IMAGE_FOLDER_PATH;
 
   const parentId = byPath.get(INLINE_IMAGE_PARENT_PATH) ?? uuidv4();
-  const inserts: Array<Record<string, unknown>> = [];
+  const inserts: DocumentFolderInsert[] = [];
 
   if (!byPath.has(INLINE_IMAGE_PARENT_PATH)) {
     inserts.push({
@@ -47,7 +49,7 @@ export async function ensureInlineImageFolder(
       parent_folder_id: null,
       entity_id: null,
       entity_type: null,
-      is_client_visible: FOLDER_IS_CLIENT_VISIBLE,
+      ...visibilityAudienceColumns(FOLDER_IS_CLIENT_VISIBLE),
       created_by: createdBy ?? null,
     });
   }
@@ -60,7 +62,7 @@ export async function ensureInlineImageFolder(
     parent_folder_id: parentId,
     entity_id: null,
     entity_type: null,
-    is_client_visible: FOLDER_IS_CLIENT_VISIBLE,
+    ...visibilityAudienceColumns(FOLDER_IS_CLIENT_VISIBLE),
     created_by: createdBy ?? null,
   });
 

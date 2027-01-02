@@ -9,12 +9,13 @@ import {
   resolveCommentAudienceForRead,
   resolveCommentAudienceReader,
 } from '@alga-psa/shared/lib/commentAudience';
+import { audienceColumns } from '@alga-psa/shared/lib/documentCreationAudience';
 import { isContentAudienceVisible, type ContentAudienceReader } from '@alga-psa/shared/lib/contentAudience';
 import { registerCapabilityParticipation, serves } from '@alga-psa/core/capability';
 import { clearCapabilityCache, resetCapabilityRegistry } from '@alga-psa/core/capability/testing';
 import { coManagedParticipants } from '@alga-psa/co-managed/capability';
 import { createTicketReadScope, readableTicketIds } from '@alga-psa/authorization/ticketReadAuthorization';
-import { canReadCommentAttachment, filterReadableCommentAttachments } from '@alga-psa/shared/lib/ticketCommentAttachments';
+import { applyPublicCommentAttachmentFilter, canReadCommentAttachment, filterReadableCommentAttachments } from '@alga-psa/shared/lib/ticketCommentAttachments';
 import { buildUnifiedTicketTimeline, readTicketActivity, writeTicketActivity } from '@alga-psa/shared/lib/ticketActivity';
 import { ticketCommentIndexer } from '@alga-psa/search/indexers/ticket_comment';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
@@ -277,6 +278,69 @@ describe('comment audience in attachments, activity and search (integration)', (
       } finally {
         await t('co_managed_seat_arrangements').where({ arrangement_id: arrangementId }).update({ state: 'active', ended_at: null });
       }
+    });
+  });
+
+  describe('T011 a comment attachment is requester by audience and governed by its comment', () => {
+    // A comment-attachment document is stored `requester` (S4, F022). What hides it from a seat technician is the comment
+    // gate in canReadCommentAttachment, which this test leaves untouched: the document's own audience never widens it.
+    const stored = async (documentId: string) => t('documents').where({ document_id: documentId }).first('audience', 'is_client_visible');
+
+    it('a document attached to a private note stays hidden from the seat although its own audience is requester', async () => {
+      const documentId = attachments.get(privateNotes[0])!;
+      await t('documents').where({ document_id: documentId }).update({ ...audienceColumns('requester') });
+      expect(await stored(documentId)).toEqual({ audience: 'requester', is_client_visible: true });
+      expect(await canReadCommentAttachment(knex, tenant, seatUser, documentId)).toBe(false);
+      expect(await filterReadableCommentAttachments(knex, tenant, seatUser, [{ document_id: documentId }])).toEqual([]);
+      expect(await canReadCommentAttachment(knex, tenant, mspUser, documentId)).toBe(true);
+    });
+
+    it('the same requester audience on a document attached to a comment the seat can read is readable', async () => {
+      for (const commentId of [sharedNote, requesterComment]) {
+        const documentId = attachments.get(commentId)!;
+        await t('documents').where({ document_id: documentId }).update({ ...audienceColumns('requester') });
+        expect(await canReadCommentAttachment(knex, tenant, seatUser, documentId)).toBe(true);
+      }
+    });
+  });
+
+  describe('T011 a client-portal reader cannot read a requester attachment on an internal comment', () => {
+    // The portal path: canReadCommentAttachment decides a client user by the parent comment being public, not by the
+    // document's own audience; applyPublicCommentAttachmentFilter is the same rule as SQL for the portal document lists.
+    let portalUser: string;
+    let portalContact: string;
+
+    beforeAll(async () => {
+      portalContact = randomUUID();
+      portalUser = randomUUID();
+      await t('contacts').insert({ tenant, contact_name_id: portalContact, full_name: `${TERM} portal`, client_id: clientId, email: `${TERM}-portal@example.com` });
+      await t('users').insert({ tenant, user_id: portalUser, username: `${TERM}-portal`, hashed_password: 'not-used',
+        email: `${TERM}-portal@example.com`, user_type: 'client', is_inactive: false, contact_id: portalContact });
+    });
+
+    afterAll(async () => {
+      if (portalUser) await t('users').where({ user_id: portalUser }).delete().catch(() => undefined);
+      if (portalContact) await t('contacts').where({ contact_name_id: portalContact }).delete().catch(() => undefined);
+    });
+
+    it('a portal user cannot read a requester attachment on an internal note, but can read one on a public comment', async () => {
+      const privateDocument = attachments.get(privateNotes[0])!;
+      const publicDocument = attachments.get(requesterComment)!;
+      for (const documentId of [privateDocument, publicDocument]) {
+        await t('documents').where({ document_id: documentId }).update({ ...audienceColumns('requester') });
+      }
+      expect(await t('documents').where({ document_id: privateDocument }).first('audience', 'is_client_visible'))
+        .toEqual({ audience: 'requester', is_client_visible: true });
+
+      expect(await canReadCommentAttachment(knex, tenant, portalUser, privateDocument)).toBe(false);
+      expect(await filterReadableCommentAttachments(knex, tenant, portalUser, [{ document_id: privateDocument }])).toEqual([]);
+      // The control: the same reader, on a comment the portal may see, reads its attachment (the gate is not closed to every portal read).
+      expect(await canReadCommentAttachment(knex, tenant, portalUser, publicDocument)).toBe(true);
+
+      // The portal document-list filter agrees.
+      const listed = await applyPublicCommentAttachmentFilter(t('documents').whereIn('document_id', [privateDocument, publicDocument]).select('document_id') as any,
+        knex, tenant, portalUser, null, 'documents');
+      expect((listed as any[]).map(row => row.document_id)).toEqual([publicDocument]);
     });
   });
 

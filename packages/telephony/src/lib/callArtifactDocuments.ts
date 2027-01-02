@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { visibilityAudienceColumns } from '@alga-psa/shared/lib/documentCreationAudience';
 import { type TenantDb, tenantDb, withTransaction } from '@alga-psa/db';
 import { isCurrentCallContact } from './callMatching';
 import type { CallArtifactPayload, TelephonyCallRecordRow } from '../types';
@@ -52,7 +53,8 @@ export async function createCallTranscriptDocument(
       tenant: input.tenantId,
       type_id: null,
       order_number: 0,
-      is_client_visible: input.isClientVisible,
+      // System writer: requester when the tenant exposes call artifacts in the portal, otherwise organization_private.
+      ...visibilityAudienceColumns(Boolean(input.isClientVisible)),
       entered_at: new Date(),
       updated_at: new Date(),
     });

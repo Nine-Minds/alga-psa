@@ -13,6 +13,7 @@
 import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { associateTaskCommentDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
 import { registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
+import type { TenantTable } from '@alga-psa/db';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { getEntityImageUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import { publishCommentEvent } from '@alga-psa/db/commentEventRegistry';
@@ -83,11 +84,11 @@ export type TaskCommentRow = {
 
 export type TaskCommentReactionsBatch = IReactionsBatchResult;
 
-function tenantScopedTable(
+function tenantScopedTable<T extends string>(
   conn: Knex | Knex.Transaction,
-  table: string,
+  table: T,
   tenant: string,
-): Knex.QueryBuilder {
+): TenantTable<T> {
   return tenantDb(conn, tenant).table(table);
 }
 

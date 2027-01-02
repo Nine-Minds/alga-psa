@@ -11,20 +11,20 @@
  * client-callable server actions.
  */
 import { DESCRIPTION_SESSIONS, lockTaskDescriptionSession, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
-import { serves } from '@alga-psa/core/capability';
 import type { ContentAudience } from '@shared/lib/contentAudience';
-import { folderAudienceForCreation, resolveDocumentCreationAudience, type DocumentAuthorKind } from '@shared/lib/documentCreationAudience';
-import { liveSeatClientId } from '@shared/lib/humanWork/seatAssigneeAudience';
+import { folderAudienceForCreation, visibilityAudienceColumns } from '@shared/lib/documentCreationAudience';
+import { resolveAudienceForAuthor, resolveDocumentAuthorKind } from '@shared/lib/documentAudienceWriter';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { tenantDb, withTransaction } from '@alga-psa/db';
+import type { TenantTable } from '@alga-psa/db';
 import DocumentAssociation from '@alga-psa/documents/models/documentAssociation';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildDocumentAssociatedPayload } from '@alga-psa/workflow-streams';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import type { IDocument, IDocumentAssociation, IDocumentAssociationInput, IUser } from '@alga-psa/types';
+import type { DocumentFolderInsert, InsertedDocument, DocumentInsert, IDocument, IDocumentAssociation, IDocumentAssociationInput, IUser } from '@alga-psa/types';
 import { INLINE_IMAGE_FOLDER_PATH } from './editorImageUpload';
 import { ensureInlineImageFolder } from './inlineImageFiling';
 import { authorizeAssetAssociationWrite } from './assetAssociationAuthorization';
@@ -38,11 +38,11 @@ export function isActionPermissionErrorResult(value: unknown): value is ActionPe
 }
 
 // LEVERAGE: pattern tenant-scoped-table — document actions and shared authorization repeat this typed facade.
-function tenantScopedTable(
+function tenantScopedTable<T extends string>(
   conn: Knex | Knex.Transaction,
-  table: string,
+  table: T,
   tenant: string,
-): Knex.QueryBuilder {
+): TenantTable<T> {
   return tenantDb(conn, tenant).table(table);
 }
 
@@ -109,7 +109,8 @@ export async function ensureEntityFoldersInitializedInternal(
       const segments = item.folder_path.split('/').filter(Boolean);
       const parentPath = segments.length > 1 ? '/' + segments.slice(0, -1).join('/') : null;
 
-      return {
+      // The defaults table carries only the boolean, so a default folder is `requester` or `organization_private`.
+      const folder: DocumentFolderInsert = {
         tenant,
         folder_id: folderId,
         folder_path: item.folder_path,
@@ -117,9 +118,10 @@ export async function ensureEntityFoldersInitializedInternal(
         parent_folder_id: parentPath ? pathToFolderId.get(parentPath) ?? null : null,
         entity_id: entityId,
         entity_type: entityType,
-        is_client_visible: item.is_client_visible,
         created_by: createdBy ?? null,
+        ...visibilityAudienceColumns(item.is_client_visible === true),
       };
+      return folder;
     });
 
   if (foldersToInsert.length > 0) {
@@ -283,9 +285,7 @@ export async function createDocumentFromCommittedFile(
     // is_client_visible is derived from it. The legacy "force client-visible" inputs (the isClientVisible flag, a
     // comment-attachment draft, a seat's unattached document) are an explicit `requester` choice, which every
     // author may make, so today's values do not change.
-    const authorKind: DocumentAuthorKind = user.user_type === 'client'
-      ? 'requester'
-      : (seatClientId ?? await liveSeatClientId(trx, tenant, user)) ? 'seat' : 'staff';
+    const authorKind = await resolveDocumentAuthorKind(trx, tenant, user, seatClientId);
     // Product files are internal, whatever the caller or the target folder says.
     // A comment-attachment draft stays client-visible even with a product, as before (its flag overrode the product reset).
     const forcedVisible = options.commentAttachmentDraft === true
@@ -315,7 +315,8 @@ export async function createDocumentFromCommittedFile(
         }
 
         const targetFolder = await folderQuery.first();
-        // The folder toggle still writes only is_client_visible (S4 moves it to audience); honour both.
+        // Every folder writer now stores audience with is_client_visible (S4), so folderAudienceForCreation is redundant
+        // for new rows; S5 removes it. It stays for rows written before S4 whose two columns were never reconciled.
         folderAudience = folderAudienceForCreation(targetFolder);
       } catch {
         // Silent failure — best-effort, never fails the upload
@@ -330,25 +331,11 @@ export async function createDocumentFromCommittedFile(
     const explicitAudience: ContentAudience | null = forcedVisible
       ? 'requester'
       : (options.productId ? null : input.audience ?? null);
-    // Ask the capability only when shared_it can be the result: a seat author (default), a shared_it folder, or an
-    // explicit shared_it choice (e.g. staff). shared_it is holdable where EITHER co-managed capability is served:
-    // 'co-managed' (relationship, entitlement or product) or 'co-managed-seat' (any seat arrangement; also admits
-    // hosted trial sponsors that have no entitlement row). A cancelled explicit choice does not ask.
-    const canHoldSharedIt = authorKind === 'seat' || folderAudience === 'shared_it' || explicitAudience === 'shared_it'
-      ? (await serves('co-managed', tenant)).served || (await serves('co-managed-seat', tenant)).served
-      : false;
-    const resolved = resolveDocumentCreationAudience({
-      author: authorKind,
-      explicit: explicitAudience,
-      folderAudience,
-      canHoldSharedIt,
-    });
-    // `=== false`, not `!resolved.ok`: ee/server type-checks this file with strict off, where truthiness does not narrow the union.
+    const resolved = await resolveAudienceForAuthor(tenant, authorKind, { explicit: explicitAudience, folderAudience });
     if (resolved.ok === false) {
       return permissionError(`Permission denied: Cannot store this document's audience (${resolved.refusal})`);
     }
-    const audience = resolved.audience;
-    const document: IDocument = {
+    const document: InsertedDocument = {
       document_id: uuidv4(),
       document_name: name,
       type_id: isShared ? null : typeId,
@@ -362,8 +349,7 @@ export async function createDocumentFromCommittedFile(
       mime_type: mimeType,
       file_size: size,
       folder_path: resolvedFolderPath,
-      audience,
-      is_client_visible: audience === 'requester',
+      ...resolved.columns,
     };
 
     await tenantScopedTable(trx, 'documents', tenant).insert(document);
@@ -495,12 +481,12 @@ export async function createDocumentFromCommittedFile(
     }
 
     if (input.withinTransaction) {
-      await input.withinTransaction(trx, documentWithId);
+      await input.withinTransaction(trx, documentWithId as IDocument);
     }
 
     return {
       success: true as const,
-      document: documentWithId
+      document: documentWithId as IDocument
     };
   });
 

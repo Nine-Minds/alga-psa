@@ -41,6 +41,7 @@ export * from './dataTable.interfaces';
 export * from './listView.interfaces';
 export * from './document-association.interface';
 export * from './document.interface';
+export * from './documentKnexTables'; // type-only: the knex `Tables` declaration for documents / document_folders
 export * from './documentBlockContent.interface';
 export * from './drag.interfaces';
 export * from './diagnostics.interfaces';

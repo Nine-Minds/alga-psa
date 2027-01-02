@@ -198,6 +198,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     await db.schema.createTable('documents', t => {
       t.uuid('tenant'); t.uuid('document_id'); t.uuid('file_id'); t.uuid('created_by'); t.text('mime_type');
       t.boolean('is_client_visible').defaultTo(false);
+      t.text('audience').notNullable().defaultTo('organization_private');
       t.text('folder_path'); t.text('document_name'); t.bigInteger('file_size'); t.timestamp('entered_at'); t.timestamp('created_at');
       t.uuid('preview_file_id'); t.uuid('thumbnail_file_id'); t.primary(['tenant', 'document_id']);
     });
@@ -264,7 +265,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     await db.schema.createTable('clients', t => { t.uuid('tenant'); t.uuid('client_id'); t.uuid('merged_into_client_id'); t.boolean('is_inactive'); });
     await db.schema.createTable('telephony_call_artifacts', t => { t.uuid('tenant'); t.uuid('artifact_id'); t.uuid('call_record_id'); t.uuid('document_id'); });
     await db.schema.createTable('contracts', t => { t.uuid('tenant'); t.uuid('contract_id'); t.uuid('owner_client_id'); t.boolean('is_template'); });
-    await db.schema.createTable('document_folders', t => { t.uuid('tenant'); t.uuid('entity_id'); t.text('entity_type'); t.text('folder_path'); t.boolean('is_client_visible'); });
+    await db.schema.createTable('document_folders', t => { t.uuid('tenant'); t.uuid('entity_id'); t.text('entity_type'); t.text('folder_path'); t.boolean('is_client_visible'); t.text('audience').notNullable().defaultTo('organization_private'); });
     await db.schema.createTable('comment_attachment_drafts', t => {
       t.uuid('tenant'); t.uuid('document_id'); t.uuid('file_id'); t.uuid('draft_id').defaultTo(db.raw('gen_random_uuid()'));
       t.uuid('entity_id'); t.uuid('created_by'); t.uuid('comment_id'); t.text('entity_type'); t.text('state').defaultTo('draft'); t.timestamp('expires_at');

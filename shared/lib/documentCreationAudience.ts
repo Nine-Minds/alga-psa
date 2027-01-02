@@ -64,6 +64,9 @@ export type DocumentCreationAudienceResult =
  * requester case: a client-visible folder is `requester` even if its `audience` was never updated, and a hidden
  * folder is never `requester` even if a stale `audience` says so. `shared_it` and `organization_private` come
  * from `audience`. When both columns agree this is exactly `audience`.
+ *
+ * S4: every folder writer now stores both columns through `audienceColumns`, so for rows written from here on the
+ * two always agree and this reconciliation is redundant. It stays for rows written before S4 (S5 removes it).
  */
 export function folderAudienceForCreation(
   folder: { audience?: unknown; is_client_visible?: unknown } | null | undefined,
@@ -95,3 +98,7 @@ export function resolveDocumentCreationAudience(input: DocumentCreationAudienceI
   if (audience === 'shared_it' && !canHoldSharedIt) return { ok: false, refusal: 'shared_it_unavailable' };
   return { ok: true, audience };
 }
+
+// The one place the audience pair is built lives in `@alga-psa/types` (so storage can use it without
+// depending on shared). Re-exported here so existing importers keep working; no second implementation.
+export { audienceColumns, visibilityAudienceColumns } from '@alga-psa/types';

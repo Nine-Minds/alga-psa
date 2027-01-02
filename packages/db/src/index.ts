@@ -82,7 +82,7 @@ export type {
   AlgapayTransactionIdentityRow,
   DirectAutopayEnrollmentBinding,
 } from './lib/algapayPersistence';
-export type { TenantDb, TenantJoinOptions } from './lib/tenantDb';
+export type { TenantDb, TenantJoinOptions, TenantTable, TenantTableBuilder } from './lib/tenantDb';
 export { advanceSeatTicketWork, liveSeatArrangement, prepareTicketAssigneeChange, recordSeatTicketCreated, recordTicketAssigneeChange, registerSeatResponsibilityObserver, releaseSeatTicketOnMove, seatTicketWork } from './lib/seatTicketWork';
 export type { SeatResponsibilityChange } from './lib/seatTicketWork';
 export type { SeatArrangementRow, SeatTicketResponsibility, SeatTicketWork, SeatTicketWorkRow } from './lib/seatTicketWork';

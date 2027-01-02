@@ -4,6 +4,7 @@
  * using shared database patterns to avoid cross-package dependencies.
  */
 
+import { visibilityAudienceColumns } from '../../lib/documentCreationAudience';
 import { ticketCreationWithActor } from '../../lib/tickets/ticketLifecycleEvents';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -931,13 +932,17 @@ export async function processEmailAttachment(
       const now = new Date();
 
       // Create document record for the attachment
-      await db.table('documents').insert({
+      // LEVERAGE: friction document-table-typing — this legacy path (`processEmailAttachment`, slated for removal by
+      // another card) writes columns `documents` does not have (`name`, `content_type`, `source`, `metadata`), so it
+      // cannot satisfy the typed `documents` table; it is untyped on purpose and still pinned by the contract scan.
+      await db.table<Record<string, unknown>>('documents').insert({
         document_id: documentId,
         tenant,
         name: input.attachmentData.name,
         file_size: input.attachmentData.size,
         content_type: input.attachmentData.contentType,
         source: 'email_attachment',
+        ...visibilityAudienceColumns(false),
         metadata: JSON.stringify({
           emailId: input.emailId,
           attachmentId: input.attachmentId,

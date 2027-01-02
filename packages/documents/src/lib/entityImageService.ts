@@ -2,6 +2,7 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { getEntityImageUrl, EntityType } from '@alga-psa/formatting/avatarUtils';
+import { visibilityAudienceColumns } from '@shared/lib/documentCreationAudience';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { deleteDocument, getDocumentTypeId } from '../actions/documentActions';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -76,7 +77,8 @@ async function ensureImageFolder(
       parent_folder_id: null,
       entity_id: entityId,
       entity_type: entityType,
-      is_client_visible: false,
+      // Entity image folders are internal.
+      ...visibilityAudienceColumns(false),
     });
   }
 
@@ -140,6 +142,8 @@ export async function uploadEntityImage(
       storage_path: externalFileRecord.storage_path,
       mime_type: file.type,
       file_size: file.size,
+      // Entity images are internal.
+      ...visibilityAudienceColumns(false),
     };
 
     const createdDocument = await withTransaction(knex, async (trx: Knex.Transaction) => {

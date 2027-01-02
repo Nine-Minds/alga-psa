@@ -38,6 +38,7 @@ import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, AMP_OPTIONAL_DOMAIN_TABLES, 
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { nativeJson } from '@alga-psa/jobs/lib/migrations/apply/workspaceAppliers';
 import type { WorkspaceExclusionNote } from '@alga-psa/jobs/lib/migrations/workspaceExport';
+import { audienceColumns } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { isParentScoped, ownRows } from '@alga-psa/jobs/lib/migrations/ownRows';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
@@ -99,12 +100,12 @@ beforeAll(async () => {
   await db('online_meetings').insert({ tenant: source, meeting_id: ids.meeting, subject: 'Review meeting', start_time: '2026-11-03T10:00:00Z', end_time: '2026-11-03T11:00:00Z', interaction_id: ids.interaction, provider: 'teams', provider_meeting_id: 'SECRET-PROVIDER-BINDING' });
   const storagePath = `${source}/uploads/${ids.file}`; objects.set(storagePath, bytes);
   await db('external_files').insert({ tenant: source, file_id: ids.file, file_name: ids.file, original_name: 'guide.txt', mime_type: 'text/plain', file_size: bytes.length, storage_path: storagePath, uploaded_by_id: ids.person });
-  await db('documents').insert({ tenant: source, document_id: ids.document, document_name: 'Runbook', user_id: ids.person, created_by: ids.person, file_id: ids.file, content: `Runbook [download](/api/documents/download/${ids.file}?temporary=secret#guide) and \`/api/documents/download/${ids.file}\`` });
+  await db('documents').insert({ tenant: source, document_id: ids.document, document_name: 'Runbook', user_id: ids.person, created_by: ids.person, file_id: ids.file, ...audienceColumns('organization_private'), content: `Runbook [download](/api/documents/download/${ids.file}?temporary=secret#guide) and \`/api/documents/download/${ids.file}\`` });
   await db('kb_articles').insert({ tenant: source, article_id: ids.article, document_id: ids.document, slug: 'runbook', audience: 'internal', status: 'draft' });
   await db('workflow_definitions').insert({ tenant: source, workflow_id: ids.workflow, name: 'Review procedure', payload_schema_ref: 'payload.Empty.v1', draft_definition: { steps: [] }, trigger: { type: 'event', eventName: 'TICKET_CREATED' }, is_paused: false });
   const folderParent = `ffffffff-${randomUUID().slice(9)}`, folderChild = `00000000-${randomUUID().slice(9)}`;
-  await db('document_folders').insert({ tenant: source, folder_id: folderParent, folder_name: 'Parent folder', folder_path: 'Parent' });
-  await db('document_folders').insert({ tenant: source, folder_id: folderChild, parent_folder_id: folderParent, folder_name: 'Child folder', folder_path: 'Parent/Child' });
+  await db('document_folders').insert({ tenant: source, folder_id: folderParent, folder_name: 'Parent folder', folder_path: 'Parent', ...audienceColumns('organization_private') });
+  await db('document_folders').insert({ tenant: source, folder_id: folderChild, parent_folder_id: folderParent, folder_name: 'Child folder', folder_path: 'Parent/Child', ...audienceColumns('organization_private') });
   await db('teams').insert({ tenant: source, team_id: ids.team, team_name: 'Customer IT' });
   await db('team_members').insert({ tenant: source, team_id: ids.team, user_id: ids.person });
   await db('roles').insert({ tenant: source, role_id: ids.role, role_name: 'Workspace admin', msp: true });
@@ -620,7 +621,7 @@ describe('AMP workspace replacement', () => {
     expect(await db('tenants').where({ tenant: target }).first()).toMatchObject({ suspended_reason: 'amp_workspace_review' });
     expect(await db('projects').where({ tenant: target }).first()).toMatchObject({ project_name: 'Deployment' });
     const folders = await db('document_folders').where({ tenant: target });
-    expect(folders.find(row => row.folder_name === 'Child folder').parent_folder_id).toBe(folders.find(row => row.folder_name === 'Parent folder').folder_id);
+    expect(folders.find(row => row.folder_name === 'Child folder')!.parent_folder_id).toBe(folders.find(row => row.folder_name === 'Parent folder')!.folder_id);
     const task = await db('project_tasks').where({ tenant: target }).first();
     const time = await db('time_entries').where({ tenant: target }).first();
     expect(time.work_item_id).toBe(task.task_id); expect(time.user_id).not.toBe(ids.person); expect(time.billable_duration).toBe(0);
@@ -666,11 +667,11 @@ describe('AMP workspace replacement', () => {
     expect(await db('comments').where({ tenant: target, note: 'Future message' }).first()).toMatchObject({ publish_state: 'canceled' });
     const conversationFile = await db('ticket_comment_attachments').where({ tenant: target }).first();
     expect(conversationFile.state).toBe('attached');
-    const document = await db('documents').where({ tenant: target, document_name: 'Runbook' }).first();
+    const document = (await db('documents').where({ tenant: target, document_name: 'Runbook' }).first())!;
     const file = await db('external_files').where({ tenant: target, file_id: document.file_id }).first();
     expect(file.file_id).not.toBe(ids.file); expect(objects.get(file.storage_path)).toEqual(bytes);
-    expect(document.content).toContain(`[download](/api/documents/download/${file.file_id}#guide)`);
-    expect(document.content).toContain(`\`/api/documents/download/${ids.file}\``);
+    expect((document as { content?: string | null }).content).toContain(`[download](/api/documents/download/${file.file_id}#guide)`);
+    expect((document as { content?: string | null }).content).toContain(`\`/api/documents/download/${ids.file}\``);
     const inspection = await db('migration_reports').where({ tenant: target, migration_job_id: result.migrationJobId, report_type: 'inspection' }).first();
     expect(inspection.summary.exclusions).toContainEqual(expect.objectContaining({ reason: 'secret' }));
     // The retired restore tables survive this release for N-1 compatibility, but the AMP restore never writes them.
@@ -815,7 +816,7 @@ describe('AMP workspace replacement', () => {
     } finally { reader.close(); }
     const targetTenant = randomUUID();
     expect((await new AmpWorkspaceImportService(db).importPackage({ packagePath: path, targetTenant, name: 'Other consumer', email: 'consumer@example.invalid' })).state).toBe('completed');
-    const document = await db('documents').where({ tenant: targetTenant, document_name: 'project.txt' }).first();
+    const document = (await db('documents').where({ tenant: targetTenant, document_name: 'project.txt' }).first())!;
     const link = await db('document_associations').where({ tenant: targetTenant, document_id: document.document_id, entity_type: 'project' }).first();
     expect(link).toBeTruthy();
     const file = await db('external_files').where({ tenant: targetTenant, file_id: document.file_id }).first();
@@ -856,7 +857,7 @@ describe('AMP workspace replacement', () => {
     const targetTenant = randomUUID();
     expect(validateAmpPackage(path).diagnostics).toEqual([]);
     expect((await new AmpWorkspaceImportService(db).importPackage({ packagePath: path, targetTenant, name: 'Attachments only', email: 'attachments@example.invalid' })).state).toBe('completed');
-    const document = await db('documents').where({ tenant: targetTenant, document_name: 'note.txt' }).first();
+    const document = (await db('documents').where({ tenant: targetTenant, document_name: 'note.txt' }).first())!;
     expect(document).toBeTruthy();
     const file = await db('external_files').where({ tenant: targetTenant, file_id: document.file_id }).first();
     expect(objects.get(file.storage_path)).toEqual(added);

@@ -1,4 +1,5 @@
 import { nativeCreditProvenance } from '../workspaceCredit';
+import { visibilityAudienceColumns } from '@alga-psa/shared/lib/documentCreationAudience';
 import { assetOrigin, assetOriginFields, billingProfileReference, clientBillingContact, restoredReversalReference, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
 import { IMMUTABLE_ENTITIES, jsonReferenceDocuments, nativeJsonDocument } from '../workspaceJsonReferences';
 import { nativeQuoteSnapshot } from '../quoteSnapshot';
@@ -689,7 +690,7 @@ export class MigrationDomainApplier {
             await own.table('documents').where({ document_id: owner }).update({ file_id: file });
           } else {
             documentId = randomUUID();
-            await own.table('documents').insert({ tenant: this.tenant, document_id: documentId, document_name: payload.name, user_id: context.actorUserId, created_by: context.actorUserId, file_id: file, mime_type: payload.media_type });
+            await own.table('documents').insert({ tenant: this.tenant, document_id: documentId, document_name: payload.name, user_id: context.actorUserId, created_by: context.actorUserId, file_id: file, mime_type: payload.media_type, ...visibilityAudienceColumns(false) });
             if (payload.attachmentOwner.entityType === 'ticket_comments') {
               const comment = await own.table('comments').where({ comment_id: owner }).first('ticket_id');
               if (!comment) throw new Error('Conversation attachment has no applied ticket');

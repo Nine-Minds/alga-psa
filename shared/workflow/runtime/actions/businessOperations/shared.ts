@@ -1,4 +1,5 @@
 import { isValidInteractionType } from '../../../../lib/interactions/interactionType';
+import { visibilityAudienceColumns } from '../../../../lib/documentCreationAudience';
 import { isClientCadenceFrequencyNotAllowedError, clientCadenceFrequencyErrorTranslation } from '../../../../billingClients/clientCadenceFrequencyRule';
 import { z } from 'zod';
 import type { Knex } from 'knex';
@@ -642,7 +643,9 @@ export async function attachDocumentToTicket(
       file_id: fileRecord.file_id,
       storage_path: fileRecord.storage_path,
       mime_type: fileRecord.mime_type,
-      file_size: fileRecord.file_size
+      file_size: fileRecord.file_size,
+      // Workflow attachments are internal, as the column default always made them.
+      ...visibilityAudienceColumns(false),
     });
 
     await db.table('document_associations').insert({

@@ -8,7 +8,9 @@
  * receive the same record-level protection.
  */
 
+import { resolveToggleAudience } from '@alga-psa/shared/lib/documentAudienceWriter';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import type { TenantTable } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { v4 as uuidv4 } from 'uuid';
@@ -27,8 +29,8 @@ export interface AssetNoteContent {
   lastUpdated: string | null;
 }
 
-function tenantScopedTable(conn: Knex | Knex.Transaction, tenant: string, table: string): Knex.QueryBuilder<any, any> {
-  return tenantDb(conn, tenant).table(table) as Knex.QueryBuilder<any, any>;
+function tenantScopedTable<T extends string>(conn: Knex | Knex.Transaction, tenant: string, table: T): TenantTable<T> {
+  return tenantDb(conn, tenant).table(table);
 }
 
 type AssetNoteOperation = 'read' | 'update' | 'delete';
@@ -173,6 +175,11 @@ export const saveAssetNote = withAuth(async (
         return denied('Permission denied: Cannot create asset note document');
       }
       const documentId = uuidv4();
+      // Asset notes are internal (today's false): the author's own default, never client-visible.
+      const noteAudience = await resolveToggleAudience(trx, tenant, user, false);
+      if (noteAudience.ok === false) {
+        return denied(`Permission denied: Cannot store this document's audience (${noteAudience.refusal})`);
+      }
       await tenantScopedTable(trx, tenant, 'documents').insert({
         document_id: documentId,
         document_name: `${asset.name} Notes`,
@@ -181,6 +188,7 @@ export const saveAssetNote = withAuth(async (
         tenant,
         type_id: null,
         order_number: 0,
+        ...noteAudience.columns,
       });
       await tenantScopedTable(trx, tenant, 'document_block_content').insert({
         content_id: uuidv4(), document_id: documentId,

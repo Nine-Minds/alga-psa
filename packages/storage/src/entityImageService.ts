@@ -1,10 +1,13 @@
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import type { TenantTable } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { getEntityImageUrl, type EntityLogoVariant, type EntityType } from '@alga-psa/formatting/avatarUtils';
+import { visibilityAudienceColumns } from '@alga-psa/types';
 import { StorageService } from './StorageService';
 import type { LogoCropRect } from './imageCrop';
 
+// LEVERAGE: pattern entity-image-service-twin — packages/documents/src/lib/entityImageService.ts is a near copy; both folder writers now call visibilityAudienceColumns.
 export type { EntityLogoVariant, EntityType };
 
 interface UploadResult {
@@ -50,12 +53,12 @@ function getImageFolderName(entityType: EntityType): string {
   }
 }
 
-function tenantScopedTable<Row extends object = Record<string, any>>(
+function tenantScopedTable<T extends string>(
   conn: Knex | Knex.Transaction,
-  table: string,
+  table: T,
   tenant: string,
-): Knex.QueryBuilder<Row, Row[]> {
-  return tenantDb(conn, tenant).table<Row>(table);
+): TenantTable<T> {
+  return tenantDb(conn, tenant).table(table);
 }
 
 async function ensureImageFolder(
@@ -83,7 +86,8 @@ async function ensureImageFolder(
       parent_folder_id: null,
       entity_id: entityId,
       entity_type: entityType,
-      is_client_visible: false,
+      // Entity image folders are internal.
+      ...visibilityAudienceColumns(false),
     });
   }
 
@@ -281,6 +285,8 @@ async function storeEntityImageVariant({
     storage_path: externalFileRecord.storage_path,
     mime_type: bytes.mimeType,
     file_size: bytes.size,
+    // Entity images are internal files (stored not-client-visible, as before the audience columns).
+    ...visibilityAudienceColumns(false),
   };
 
   const createdDocument = await withTransaction(knex, async (trx: Knex.Transaction) => {

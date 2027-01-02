@@ -2,6 +2,7 @@
 // must never call withAuth server actions (their getCurrentUser reads request
 // headers). Everything here talks to the database and storage directly, acting
 // as the requester recorded in the job data.
+import { visibilityAudienceColumns } from '@alga-psa/shared/lib/documentCreationAudience';
 import { JobService, JobStepResult } from 'server/src/services/job.service';
 import { runAsJobActingUser } from './jobActingUser';
 import { getConnection, tenantDb, withTransaction } from '@alga-psa/db';
@@ -294,8 +295,9 @@ export class InvoiceZipJobHandler {
           storage_path: storedFile.storage_path,
           mime_type: 'application/zip',
           file_size: storedFile.file_size,
-          is_client_visible: false,
-        } as IDocument);
+          // System writer: the invoice archive is internal.
+          ...visibilityAudienceColumns(false),
+        });
 
         if (bundleClientId) {
           await DocumentAssociation.create(trx, {

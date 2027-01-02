@@ -25,7 +25,7 @@ describe('ticket service detail tenant-scoped query contract', () => {
     const linkSection = sectionBetween('async linkAsset', '  /**\n   * Remove the asset_associations');
     const unlinkSection = sectionBetween('async unlinkAsset', '  async uploadTicketDocument');
 
-    expect(source).toContain('function tenantScopedTable(');
+    expect(source).toContain('function tenantScopedTable<T extends string>(');
 
     expect(deleteSection).toContain("tenantScopedTable(trx, 'tickets', tenant)");
     expect(deleteSection).not.toContain('.where({ ticket_id: id, tenant })');

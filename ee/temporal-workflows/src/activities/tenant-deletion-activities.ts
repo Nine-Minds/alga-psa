@@ -1476,7 +1476,7 @@ export async function collectTenantStats(tenantId: string): Promise<TenantStats>
         .catch(() => ({ count: 0 })),
       tenantScopedDb.table('invoices').count('* as count').first().catch(() => ({ count: 0 })),
       tenantScopedDb.table('projects').count('* as count').first().catch(() => ({ count: 0 })),
-      tenantScopedDb.table('documents').count('* as count').first().catch(() => ({ count: 0 })),
+      tenantScopedDb.table('documents').count<{ count: string | number }[]>('* as count').first().catch(() => ({ count: 0 })),
       tenantScopedDb.table('clients').count('* as count').first().catch(() => ({ count: 0 })),
       tenantScopedDb.table('contacts').count('* as count').first().catch(() => ({ count: 0 })),
       tenantScopedDb.table('tenants').select('licensed_user_count').first(),

@@ -5,6 +5,7 @@ import { randomUUID } from 'crypto';
 import { canReadKnowledgeBase } from '@alga-psa/auth/lib/knowledgeBasePermissions';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import type { TenantTable } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { canMutateKnowledgeBaseArticles, resolveKnowledgeBaseReadScope } from '@alga-psa/authorization/knowledgeBaseReadAuthorization';
 import {
@@ -106,6 +107,8 @@ export interface IKBArticleCategory {
   aliasIds?: string[];
 }
 
+function tenantScopedTable<T extends string>(conn: Knex | Knex.Transaction, table: T, tenant: string): TenantTable<T>;
+function tenantScopedTable(conn: Knex | Knex.Transaction, table: string, tenant: string, alias: string): Knex.QueryBuilder;
 function tenantScopedTable(
   conn: Knex | Knex.Transaction,
   table: string,

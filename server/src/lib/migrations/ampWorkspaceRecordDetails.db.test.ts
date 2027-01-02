@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { audienceColumns } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -257,8 +258,8 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
         is_client_visible: true, audience: 'requester',
       });
       await db('document_folders').insert([
-        { tenant: source.tenant, folder_id: randomUUID(), folder_name: 'Shared guides', folder_path: '/Shared guides', is_client_visible: true, audience: 'requester' },
-        { tenant: source.tenant, folder_id: randomUUID(), folder_name: 'Internal guides', folder_path: '/Internal guides', is_client_visible: false, audience: 'organization_private' },
+        { tenant: source.tenant, folder_id: randomUUID(), folder_name: 'Shared guides', folder_path: '/Shared guides', ...audienceColumns('requester') },
+        { tenant: source.tenant, folder_id: randomUUID(), folder_name: 'Internal guides', folder_path: '/Internal guides', ...audienceColumns('organization_private') },
       ]);
     }
     const { record, bytes, path } = await exportPackage(source);
@@ -298,13 +299,13 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
     if (hasAudience) {
       expect(await rows('documents', target.tenant, { document_name: 'Cleaning a screen' }).first())
-        .toMatchObject({ is_client_visible: true, audience: 'requester' });
+        .toMatchObject({ ...audienceColumns('requester') });
       expect(await rows('documents', target.tenant, { document_name: 'Client notes' }).first())
-        .toMatchObject({ is_client_visible: false, audience: 'organization_private' });
+        .toMatchObject({ ...audienceColumns('organization_private') });
       expect(await rows('document_folders', target.tenant, { folder_path: '/Shared guides' }).first())
-        .toMatchObject({ is_client_visible: true, audience: 'requester' });
+        .toMatchObject({ ...audienceColumns('requester') });
       expect(await rows('document_folders', target.tenant, { folder_path: '/Internal guides' }).first())
-        .toMatchObject({ is_client_visible: false, audience: 'organization_private' });
+        .toMatchObject({ ...audienceColumns('organization_private') });
     }
 
     // Field by field. Two things differ on purpose: a running clock is paused, and a default that is here stays the default.

@@ -6,9 +6,11 @@
  * an explicit knex/tenant/user context instead of a request session.
  */
 
+import { visibilityAudienceColumns } from '../lib/documentCreationAudience';
 import { randomUUID } from 'crypto';
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import type { TenantTable } from '@alga-psa/db';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import {
   KB_ARTICLE_CLIENTS_TABLE,
@@ -72,11 +74,11 @@ export const KB_ARTICLE_SELECT_COLUMNS = [
 export const KB_ARTICLE_TITLE_REQUIRED = 'Title is required';
 export const KB_ARTICLE_SLUG_TAKEN = 'An article with this slug already exists';
 
-function tenantScopedTable(
+function tenantScopedTable<T extends string>(
   conn: Knex | Knex.Transaction,
-  table: string,
+  table: T,
   tenant: string,
-): Knex.QueryBuilder {
+): TenantTable<T> {
   return tenantDb(conn, tenant).table(table);
 }
 
@@ -109,7 +111,7 @@ export async function syncKbArticleClientVisibility(
   const updated = await tenantScopedTable(trx, 'documents', tenant)
     .where({ document_id: article.document_id })
     .whereRaw('is_client_visible is distinct from ?', [visible])
-    .update({ is_client_visible: visible, updated_at: trx.fn.now() });
+    .update({ ...visibilityAudienceColumns(visible), updated_at: trx.fn.now() });
   return updated > 0;
 }
 
@@ -236,7 +238,7 @@ export async function createKbArticle(
     created_by: userId,
     order_number: 0,
     folder_path: '/Knowledge Base',
-    is_client_visible: false,
+    ...visibilityAudienceColumns(false),
     entered_at: now,
     updated_at: now,
   });

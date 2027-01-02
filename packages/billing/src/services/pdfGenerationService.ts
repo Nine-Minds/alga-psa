@@ -1,6 +1,7 @@
 import { isQuoteExternallyViewable } from '@alga-psa/shared/lib/quotes/quoteStatusTransitions';
 import { loadQuoteDecisionSnapshot } from './quoteDecisionSnapshots';
 import { v4 as uuidv4 } from 'uuid';
+import { visibilityAudienceColumns } from '@alga-psa/shared/lib/documentCreationAudience';
 import type { BrowserContext, Page } from 'puppeteer';
 import type { Knex } from 'knex';
 
@@ -730,7 +731,8 @@ export class PDFGenerationService {
         mime_type: 'application/pdf',
         file_size: fileRecord.file_size,
         folder_path: target.folderPath,
-        is_client_visible: target.isClientVisible,
+        // System writer: the filing target decides visibility (invoices and sales orders internal; quotes client-visible).
+        ...visibilityAudienceColumns(target.isClientVisible),
         source_template_id: rendered.templateId,
         source_template_version: rendered.templateVersion,
         rendered_locale: renderedLocale,
@@ -1599,7 +1601,7 @@ ${PDF_FONT_FACE_CSS}
     });
   }
 
-  private async getDocumentRecord(documentId: string): Promise<{ document_id: string; document_name: string; mime_type?: string; tenant: string } | null> {
+  private async getDocumentRecord(documentId: string): Promise<{ document_id: string; document_name: string; mime_type?: string; tenant?: string } | null> {
     const { knex } = await createTenantKnex();
     return (await tenantDb(knex, this.tenant).table('documents')
       .where({ document_id: documentId })
@@ -1673,7 +1675,7 @@ export async function publishGeneratedDocumentsToClientWithDb(
 
   return db.table('documents')
     .whereIn('document_id', associations)
-    .update({ is_client_visible: true });
+    .update({ ...visibilityAudienceColumns(true) });
 }
 
 /**

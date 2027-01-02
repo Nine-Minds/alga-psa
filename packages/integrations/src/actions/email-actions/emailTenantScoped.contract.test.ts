@@ -70,8 +70,10 @@ describe('email action tenant-scoped query contract', () => {
     const text = source('emailActions.ts');
 
     expect(text).toContain("import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';");
+    // The legacy `processEmailAttachment` insert opts out of the typed `documents` table on purpose (it writes
+    // columns `documents` does not have; see its LEVERAGE marker), so its root names the row type.
+    expect(text).toContain("tenantDb(trx, tenant).table<Record<string, unknown>>('documents')");
     for (const table of [
-      'documents',
       'document_associations',
       'email_client_associations',
       'comments',

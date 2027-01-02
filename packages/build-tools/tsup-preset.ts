@@ -42,7 +42,10 @@ export function getAllSourceFiles(dir: string, base: string = dir): Record<strin
   return entries;
 }
 
-/** Rewrite relative imports in dist/ to add .js extensions for Node.js ESM. */
+/**
+ * Rewrite relative imports in dist/ to add .js extensions for Node.js ESM: `from './x'` (imports and
+ * re-exports) and bare side-effect imports (`import './x'`, e.g. a module that only augments types).
+ */
 function addJsExtensions(dir: string) {
   for (const file of readdirSync(dir)) {
     const fullPath = join(dir, file);
@@ -51,7 +54,7 @@ function addJsExtensions(dir: string) {
     } else if (file.endsWith('.js')) {
       const content = readFileSync(fullPath, 'utf-8');
       const fixed = content.replace(
-        /(from\s+["'])(\.\.?\/[^"']+)(["'])/g,
+        /((?:\bfrom|^\s*import)\s*["'])(\.\.?\/[^"']+)(["'])/gm,
         (match, pre, path, post) => {
           if (path.endsWith('.js') || path.endsWith('.json')) return match;
           const resolved = join(dirname(fullPath), path);

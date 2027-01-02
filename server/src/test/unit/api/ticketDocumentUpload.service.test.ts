@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Readable } from 'node:stream';
 
-const { validateFileUploadMock, uploadFileMock, withTransactionMock, scheduleDocumentPreviewsMock, externalFiles } = vi.hoisted(() => ({
+const { validateFileUploadMock, uploadFileMock, withTransactionMock, scheduleDocumentPreviewsMock, externalFiles, hasApiContextPermissionMock } = vi.hoisted(() => ({
   validateFileUploadMock: vi.fn(),
   uploadFileMock: vi.fn(),
   withTransactionMock: vi.fn(),
   scheduleDocumentPreviewsMock: vi.fn(),
+  hasApiContextPermissionMock: vi.fn(),
   externalFiles: [] as Array<{ tenant: string; file_id: string; is_deleted: boolean; metadata: Record<string, unknown> }>,
+}));
+
+vi.mock('../../../lib/api/middleware/apiContextPermission', () => ({
+  hasApiContextPermission: (...args: unknown[]) => hasApiContextPermissionMock(...args),
 }));
 
 vi.mock('@alga-psa/documents/lib/documentPreviewJob', () => ({
@@ -90,6 +95,7 @@ describe('TicketService.uploadTicketDocument', () => {
       file_size: 11,
     });
     scheduleDocumentPreviewsMock.mockResolvedValue(true);
+    hasApiContextPermissionMock.mockResolvedValue(false); // fail closed unless a test grants it
   });
 
   it.each([undefined, 'delegating-user'])('uploads and records activity with via attribution %s', async (viaPrincipalUserId) => {
@@ -155,6 +161,11 @@ describe('TicketService.uploadTicketDocument', () => {
         return createTypeBuilder({ type_id: 'shared-pdf' });
       }
 
+      if (table === 'co_managed_seat_assignments') {
+        // Staff upload: the author holds no live co-managed seat.
+        return createSelectBuilder(null);
+      }
+
       if (table === 'documents') {
         return {
           where: vi.fn(() => ({
@@ -194,6 +205,8 @@ describe('TicketService.uploadTicketDocument', () => {
       }),
     );
     expect(insertedDocuments).toHaveLength(1);
+    // A staff upload that is not client-visible is private to the organization.
+    expect(insertedDocuments[0]).toMatchObject({ audience: 'organization_private', is_client_visible: false });
     expect(insertedAssociations).toEqual([
       expect.objectContaining({
         document_id: insertedDocuments[0]?.document_id,
@@ -237,6 +250,7 @@ describe('TicketService.uploadTicketDocument', () => {
       if (table === 'document_folders') return createSelectBuilder(null);
       if (table === 'document_types') return createTypeBuilder(null);
       if (table === 'shared_document_types') return createTypeBuilder({ type_id: 'shared-img' });
+      if (table === 'co_managed_seat_assignments') return createSelectBuilder(null); // staff: no live seat
       throw new Error(`Unexpected table ${table}`);
     }) as any;
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex });
@@ -261,6 +275,7 @@ describe('TicketService.uploadTicketDocument', () => {
       if (table === 'document_folders') return createSelectBuilder(null);
       if (table === 'document_types') return createTypeBuilder(null);
       if (table === 'shared_document_types') return createTypeBuilder({ type_id: 'shared-pdf' });
+      if (table === 'co_managed_seat_assignments') return createSelectBuilder(null); // staff: no live seat
       throw new Error(`Unexpected table ${table}`);
     }) as any;
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex });
@@ -272,7 +287,34 @@ describe('TicketService.uploadTicketDocument', () => {
     expect(uploadFileMock).not.toHaveBeenCalled();
     // The default stays internal.
     await service.uploadTicketDocument(ticketId, file, context);
-    expect(insertedDocuments[0]).not.toHaveProperty('is_client_visible');
+    expect(insertedDocuments[0]).toMatchObject({ audience: 'organization_private', is_client_visible: false });
+  });
+
+  it('stores requester/true on the inserted document when a staff upload is toggled client-visible', async () => {
+    const service = new TicketService();
+    hasApiContextPermissionMock.mockResolvedValue(true);
+    const insertedDocuments: Record<string, unknown>[] = [];
+    withTransactionMock.mockImplementation(async (_knex: unknown, callback: (trxArg: unknown) => unknown) =>
+      callback((table: string) => ({
+        insert: vi.fn(async (record: Record<string, unknown>) => { if (table === 'documents') insertedDocuments.push(record); }),
+        where: vi.fn(() => ({ first: vi.fn().mockResolvedValue(null) })),
+      })),
+    );
+    const knex = vi.fn((table: string) => {
+      if (table === 'tickets') return createSelectBuilder({ ticket_id: ticketId });
+      if (table === 'document_folders') return createSelectBuilder(null);
+      if (table === 'document_types') return createTypeBuilder(null);
+      if (table === 'shared_document_types') return createTypeBuilder({ type_id: 'shared-pdf' });
+      if (table === 'co_managed_seat_assignments') return createSelectBuilder(null); // staff: no live seat
+      throw new Error(`Unexpected table ${table}`);
+    }) as any;
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex });
+    vi.spyOn(service as any, 'getDocumentById').mockResolvedValue({ document_id: 'doc-4' });
+
+    const file = new File([Buffer.from('hello')], 'report.pdf', { type: 'application/pdf' });
+    await service.uploadTicketDocument(ticketId, file, context, { isClientVisible: true });
+    expect(insertedDocuments).toHaveLength(1);
+    expect(insertedDocuments[0]).toMatchObject({ audience: 'requester', is_client_visible: true });
   });
 
   it('T015: rejects uploads that omit the file payload', async () => {

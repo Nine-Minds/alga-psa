@@ -721,4 +721,68 @@ describe('Document Entity-Scoped Folders Integration Tests', () => {
       expect(folderNames).toContain('EntityOnly');
     });
   });
+
+  describe('S4: every writer stores audience with is_client_visible (F013, F014)', () => {
+    const pair = (row: { audience: string; is_client_visible: boolean }) => ({ audience: row.audience, is_client_visible: row.is_client_visible });
+
+    async function document(fields: Record<string, unknown> = {}) {
+      const documentId = uuidv4();
+      await scopedDb().table('documents').insert({
+        tenant: tenantId, document_id: documentId, document_name: `S4 ${documentId.slice(0, 6)}`,
+        created_by: userId, user_id: userId, entered_at: new Date(), updated_at: new Date(), ...fields,
+      });
+      createdIds.documentIds.push(documentId);
+      return documentId;
+    }
+    const documentRow = (documentId: string) => scopedDb().table('documents').where({ document_id: documentId }).first('audience', 'is_client_visible');
+    const folderRow = (folderPath: string, entityId: string | null) => {
+      const query = scopedDb().table('document_folders').where({ folder_path: folderPath });
+      return (entityId ? query.where({ entity_id: entityId }) : query.whereNull('entity_id')).first('audience', 'is_client_visible');
+    };
+
+    it('the document toggle: true is requester, false is the author default (staff organization_private)', async () => {
+      const documentId = await document({ audience: 'organization_private', is_client_visible: false });
+      await toggleDocumentVisibility([documentId], true);
+      expect(pair(await documentRow(documentId))).toEqual({ audience: 'requester', is_client_visible: true });
+      await toggleDocumentVisibility([documentId], false);
+      expect(pair(await documentRow(documentId))).toEqual({ audience: 'organization_private', is_client_visible: false });
+    });
+
+    it('createFolder stores both columns, agreeing', async () => {
+      await createFolder('/S4 Visible', null, null, true);
+      await createFolder('/S4 Hidden', null, null, false);
+      expect(pair(await folderRow('/S4 Visible', null))).toEqual({ audience: 'requester', is_client_visible: true });
+      expect(pair(await folderRow('/S4 Hidden', null))).toEqual({ audience: 'organization_private', is_client_visible: false });
+    });
+
+    it('the folder toggle, with cascade, stores both columns on the folder and its documents', async () => {
+      await createFolder('/S4 Toggled', null, null, false);
+      const folder = await scopedDb().table('document_folders').where({ folder_path: '/S4 Toggled' }).whereNull('entity_id').first('folder_id');
+      const documentId = await document({ folder_path: '/S4 Toggled', audience: 'organization_private', is_client_visible: false });
+      await toggleFolderVisibility(folder.folder_id, true, true);
+      expect(pair(await folderRow('/S4 Toggled', null))).toEqual({ audience: 'requester', is_client_visible: true });
+      expect(pair(await documentRow(documentId))).toEqual({ audience: 'requester', is_client_visible: true });
+      await toggleFolderVisibility(folder.folder_id, false, true);
+      expect(pair(await folderRow('/S4 Toggled', null))).toEqual({ audience: 'organization_private', is_client_visible: false });
+      expect(pair(await documentRow(documentId))).toEqual({ audience: 'organization_private', is_client_visible: false });
+    });
+
+    it('default entity folders are seeded with an audience that agrees with the default\'s visibility (F014)', async () => {
+      const { ensureEntityFoldersInitializedInternal } = await import('@alga-psa/documents/lib/createDocumentFromCommittedFile');
+      const clientId = await createClient(db, tenantId, 'S4 Seeding Client');
+      createdIds.clientIds.push(clientId);
+      const defaults = [
+        { default_folder_id: uuidv4(), folder_path: '/S4 Seed Visible', folder_name: 'S4 Seed Visible', is_client_visible: true, sort_order: 0 },
+        { default_folder_id: uuidv4(), folder_path: '/S4 Seed Hidden', folder_name: 'S4 Seed Hidden', is_client_visible: false, sort_order: 1 },
+      ];
+      await scopedDb().table('document_default_folders').insert(defaults.map(d => ({ tenant: tenantId, entity_type: 'client', ...d })));
+      try {
+        await db.transaction(trx => ensureEntityFoldersInitializedInternal(trx, tenantId, clientId, 'client', userId));
+        expect(pair(await folderRow('/S4 Seed Visible', clientId))).toEqual({ audience: 'requester', is_client_visible: true });
+        expect(pair(await folderRow('/S4 Seed Hidden', clientId))).toEqual({ audience: 'organization_private', is_client_visible: false });
+      } finally {
+        await scopedDb().table('document_default_folders').whereIn('default_folder_id', defaults.map(d => d.default_folder_id)).del();
+      }
+    });
+  });
 });

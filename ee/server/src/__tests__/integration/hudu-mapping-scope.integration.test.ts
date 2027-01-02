@@ -29,6 +29,7 @@ import {
   HUDU_KB_GLOBAL_REALM,
 } from '../../lib/integrations/hudu/kbMapping';
 import { HUDU_MAPPING_TABLE } from '../../lib/integrations/hudu/contracts';
+import { audienceColumns } from '@alga-psa/types';
 
 const repoRoot = path.resolve(process.cwd(), '..', '..');
 
@@ -114,6 +115,7 @@ describe('hudu mapping client scope — DB integration', () => {
           order_number: 0,
           user_id: author.user_id,
           created_by: author.user_id,
+          ...audienceColumns('organization_private'),
         },
         {
           tenant: tenantId,
@@ -121,6 +123,7 @@ describe('hudu mapping client scope — DB integration', () => {
           order_number: 0,
           user_id: author.user_id,
           created_by: author.user_id,
+          ...audienceColumns('organization_private'),
         },
       ])
       .returning(['document_id', 'document_name']);

@@ -33,7 +33,7 @@ const typeDefinitionSection = sectionBetween(
 describe('contact model tenant-scoped query contract', () => {
   it('uses the structural tenant-scoped query helper for contact model roots', () => {
     expect(source).toContain("import { auditLog, tenantDb } from '@alga-psa/db';");
-    expect(source).toContain('function tenantScopedTable(trx: Knex.Transaction, table: string, tenant: string)');
+    expect(source).toContain('function tenantScopedTable<T extends string>(trx: Knex.Transaction, table: T, tenant: string)');
     expect(source).toContain('tenantDb(trx, tenant).table(table)');
     expect(source).toContain('function tenantJoin(');
     expect(source).toContain('tenantDb(trx, tenant).tenantJoin(query, table, left, right, options)');

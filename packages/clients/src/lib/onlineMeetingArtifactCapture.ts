@@ -1,4 +1,5 @@
 import { revalidatePath } from 'next/cache';
+import { visibilityAudienceColumns } from '@alga-psa/shared/lib/documentCreationAudience';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -190,7 +191,8 @@ export async function createTranscriptDocument(input: CreateTranscriptDocumentIn
       tenant: input.tenantId,
       type_id: null,
       order_number: 0,
-      is_client_visible: input.isClientVisible,
+      // System writer: requester when the tenant exposes meeting artifacts in the portal, otherwise organization_private.
+      ...visibilityAudienceColumns(Boolean(input.isClientVisible)),
       entered_at: new Date(),
       updated_at: new Date(),
     });

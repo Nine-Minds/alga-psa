@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import type { DocumentInsert } from '@alga-psa/types';
+import { visibilityAudienceColumns } from '../../../../lib/documentCreationAudience';
 import { tenantDb } from '@alga-psa/db';
+import type { TenantTable } from '@alga-psa/db';
 import { isEnterprise } from '@alga-psa/core';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { getActionRegistryV2 } from '../../registries/actionRegistry';
@@ -39,18 +42,18 @@ import {
   type TenantTxContext,
 } from './shared';
 
-function tenantScopedTable(
+function tenantScopedTable<T extends string>(
   tx: Pick<TenantTxContext, 'tenantId' | 'trx'>,
-  table: string
-): Knex.QueryBuilder {
+  table: T
+): TenantTable<T> {
   return tenantDb(tx.trx, tx.tenantId).table(table);
 }
 
-function tenantScopedTableForTenant(
+function tenantScopedTableForTenant<T extends string>(
   trx: Knex.Transaction,
   tenantId: string,
-  table: string
-): Knex.QueryBuilder {
+  table: T
+): TenantTable<T> {
   return tenantDb(trx, tenantId).table(table);
 }
 
@@ -586,7 +589,7 @@ async function appendContactNoteBlock(
     .orderBy('type_name', 'asc')
     .first();
 
-  const documentInsert: Record<string, unknown> = {
+  const documentInsert: DocumentInsert = {
     tenant: tx.tenantId,
     document_id: documentId,
     document_name: `${contact.full_name ?? 'Contact'} Notes`,
@@ -594,6 +597,8 @@ async function appendContactNoteBlock(
     user_id: tx.actorUserId,
     updated_at: nowIso,
     entered_at: nowIso,
+    // Stored as before audiences existed (the column defaults: not client-visible), now written explicitly.
+    ...visibilityAudienceColumns(false),
   };
 
   const documentColumns = await getTableColumns(tx, 'documents');

@@ -15,7 +15,10 @@ import { v4 as uuidv4 } from 'uuid';
 import { isEnterprise } from '@alga-psa/core';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { assertClientPatchKeepsSeatArrangement, ClientSeatArrangementError } from '@alga-psa/core/config/deletion';
+import type { DocumentInsert } from '@alga-psa/types';
+import { visibilityAudienceColumns } from '../../../../lib/documentCreationAudience';
 import { tenantDb } from '@alga-psa/db';
+import type { TenantTable } from '@alga-psa/db';
 import { releaseSeatTicketOnMove } from '@alga-psa/db';
 import {
   createClientWithDefaults,
@@ -338,11 +341,11 @@ async function getTableColumns(tx: TenantTxContext, tableName: string): Promise<
   return new Set(rows.map((row: { column_name: string }) => row.column_name));
 }
 
-function tenantScopedTable(tx: TenantTxContext, table: string): Knex.QueryBuilder {
+function tenantScopedTable<T extends string>(tx: TenantTxContext, table: T): TenantTable<T> {
   return tenantDb(tx.trx, tx.tenantId).table(table);
 }
 
-function tenantScopedTableForTenant(trx: Knex.Transaction, tenant: string, table: string): Knex.QueryBuilder {
+function tenantScopedTableForTenant<T extends string>(trx: Knex.Transaction, tenant: string, table: T): TenantTable<T> {
   return tenantDb(trx, tenant).table(table);
 }
 
@@ -973,7 +976,7 @@ async function appendClientNoteBlock(
     .orderBy('type_name', 'asc')
     .first();
 
-  const documentInsert: Record<string, unknown> = {
+  const documentInsert: DocumentInsert = {
     tenant: tx.tenantId,
     document_id: documentId,
     document_name: `${client.client_name ?? 'Client'} Notes`,
@@ -981,6 +984,8 @@ async function appendClientNoteBlock(
     user_id: tx.actorUserId,
     updated_at: nowIso,
     entered_at: nowIso,
+    // Stored as before audiences existed (the column defaults: not client-visible), now written explicitly.
+    ...visibilityAudienceColumns(false),
   };
 
   const documentColumns = await getTableColumns(tx, 'documents');

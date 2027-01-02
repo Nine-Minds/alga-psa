@@ -8,6 +8,7 @@ import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { z } from 'zod';
 import { auditLog, tenantDb } from '@alga-psa/db';
+import type { TenantTable } from '@alga-psa/db';
 // A separate import on purpose: contactModelTenantScoped.contract.test pins the line above.
 import { withSavepoint } from '@alga-psa/db';
 import { isEnterprise } from '@alga-psa/core';
@@ -464,7 +465,7 @@ type ContactWithPhones = ContactRecord & Pick<IContact, 'phone_numbers' | 'defau
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function tenantScopedTable(trx: Knex.Transaction, table: string, tenant: string): Knex.QueryBuilder {
+function tenantScopedTable<T extends string>(trx: Knex.Transaction, table: T, tenant: string): TenantTable<T> {
   return tenantDb(trx, tenant).table(table);
 }
 
