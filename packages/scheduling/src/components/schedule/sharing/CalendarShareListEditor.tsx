@@ -134,7 +134,7 @@ const CalendarShareListEditor: React.FC<CalendarShareListEditorProps> = ({
                 <Button
                   id={`${id}-remove-${share.grantee_id}`}
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={() => onChange(shares.filter((s) => `${s.grantee_type}:${s.grantee_id}` !== key))}
                   disabled={disabled}
                   aria-label={t('sharing.removeRecipient', {

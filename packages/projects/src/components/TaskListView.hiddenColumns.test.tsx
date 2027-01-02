@@ -96,21 +96,20 @@ it('has no button while every column fits, also after all were shown', () => {
   act(() => resized());
   expect(headers()).toHaveLength(COLUMN_COUNT);
   expect(toggle()).toBeNull();
-  expect(headers().at(-1)?.className).not.toContain('pr-14');
+  expect(headers().at(-1)?.querySelector('.truncate')).toBeNull();
 });
 
 it('keeps the last label clear of the button', () => {
   // Three columns: the handle (64 px), the name and the status.
   const view = renderAt(64 + 540 + 110 + 20, { name: 540, status: 110 });
   expect(headers()).toHaveLength(3);
-  expect(headers().at(-1)?.className).toContain('pr-14');
-  expect(headers().at(-1)?.querySelector('.truncate')).not.toBeNull();
+  expect(headers().at(-1)?.querySelector('.truncate')?.className).toContain('max-w-[calc(100%-2.75rem)]');
   view.unmount();
 
   // Priority at its narrowest has no room for a label beside the button.
   renderAt(64 + 540 + 110 + 90 + 20, { name: 540, status: 110, priority: 90 });
   const last = headers().at(-1);
   expect(headers()).toHaveLength(4);
-  expect(last?.className).not.toContain('pr-14');
+  expect(last?.querySelector('.truncate')).toBeNull();
   expect(last?.querySelector('.sr-only')?.textContent).toBeTruthy();
 });

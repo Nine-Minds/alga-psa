@@ -127,7 +127,7 @@ export function AssetSignedInUserRow({
         <span className="text-[rgb(var(--color-text-500))] flex-shrink-0">
           {t('assetBento.signedIn', { defaultValue: 'Signed in' })}
         </span>
-        <span className="flex flex-wrap items-center justify-end gap-1.5 min-w-0">
+        <span className="flex flex-wrap items-center justify-end gap-toolbar min-w-0">
           <span className="font-medium text-[rgb(var(--color-text-800))] truncate">{signedInUser}</span>
           {showSuggestion && suggestion?.contactId ? (
             <>
@@ -140,8 +140,7 @@ export function AssetSignedInUserRow({
               <Button
                 id="asset-rmm-user-assign"
                 variant="ghost"
-                size="sm"
-                className="h-6 px-1.5 text-xs"
+                size="xs"
                 disabled={saving}
                 onClick={() => void acceptSuggestion()}
               >
@@ -152,8 +151,7 @@ export function AssetSignedInUserRow({
             <Button
               id="asset-rmm-user-map"
               variant="ghost"
-              size="sm"
-              className="h-6 px-1.5 text-xs"
+              size="xs"
               disabled={saving}
               onClick={() => void openPicker()}
             >

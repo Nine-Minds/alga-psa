@@ -58,7 +58,7 @@ vi.mock('@alga-psa/ui/components', () => {
     React.createElement('div', props, children);
   const label = ({ children, htmlFor, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) =>
     React.createElement('label', { htmlFor, ...props }, children);
-  const input = (props: React.InputHTMLAttributes<HTMLInputElement>) =>
+  const input = ({ trailingAdornment: _trailingAdornment, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { trailingAdornment?: React.ReactNode }) =>
     React.createElement('input', props);
   const button = (props: React.ButtonHTMLAttributes<HTMLButtonElement>) =>
     React.createElement('button', props);

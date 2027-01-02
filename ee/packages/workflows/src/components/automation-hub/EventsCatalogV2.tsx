@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card } from '@alga-psa/ui/components/Card';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
@@ -120,15 +121,18 @@ const formatDurationMs = (value: number | null | undefined) => {
   return `${minutes}m ${rem}s`;
 };
 
+const EventCards: React.FC<{ viewMode: ViewMode; children: React.ReactNode }> = ({ viewMode, children }) =>
+  viewMode === 'grid' ? <CardColumns>{children}</CardColumns> : <div className="space-y-block">{children}</div>;
+
 const EventCardSkeleton: React.FC<{ viewMode: ViewMode }> = ({ viewMode }) => {
   if (viewMode === 'list') {
     return (
       <Card className="p-card">
         <div className="flex items-start justify-between gap-block">
-          <div className="min-w-0 flex-1 space-y-2">
+          <div className="min-w-0 flex-1 space-y-head">
             <div className="flex items-center gap-toolbar">
-              <Skeleton className="h-8 w-8 rounded-lg" />
-              <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton className="h-control w-control rounded-lg" />
+              <div className="min-w-0 flex-1 space-y-head">
                 <Skeleton className="h-4 w-56" />
                 <Skeleton className="h-3 w-44" />
               </div>
@@ -152,27 +156,27 @@ const EventCardSkeleton: React.FC<{ viewMode: ViewMode }> = ({ viewMode }) => {
       <div className="flex items-start justify-between gap-toolbar">
         <div className="flex items-start gap-toolbar min-w-0">
           <Skeleton className="h-control w-control rounded-lg" />
-          <div className="min-w-0 space-y-2">
+          <div className="min-w-0 space-y-head">
             <Skeleton className="h-4 w-40" />
             <Skeleton className="h-3 w-32" />
           </div>
         </div>
         <Skeleton className="h-5 w-16 rounded-full" />
       </div>
-      <div className="mt-block space-y-2">
+      <div className="mt-block space-y-head">
         <Skeleton className="h-3 w-full" />
         <Skeleton className="h-3 w-2/3" />
       </div>
-      <div className="mt-block grid grid-cols-3 gap-2">
-        <div className="space-y-2">
+      <div className="mt-block grid grid-cols-3 gap-toolbar">
+        <div className="space-y-head">
           <Skeleton className="h-5 w-16 mx-auto" />
           <Skeleton className="h-3 w-20 mx-auto" />
         </div>
-        <div className="space-y-2">
+        <div className="space-y-head">
           <Skeleton className="h-5 w-16 mx-auto" />
           <Skeleton className="h-3 w-20 mx-auto" />
         </div>
-        <div className="space-y-2">
+        <div className="space-y-head">
           <Skeleton className="h-5 w-16 mx-auto" />
           <Skeleton className="h-3 w-20 mx-auto" />
         </div>
@@ -632,10 +636,10 @@ const SchemaForm: React.FC<{
     if (type === 'object') {
       const required = new Set(resolved.required ?? []);
       return (
-        <div className="rounded border border-gray-200 bg-white p-tile space-y-2">
+        <div className="rounded border border-gray-200 bg-white p-tile space-y-head">
           {commonHeader}
           {resolved.description && <div className="text-[11px] text-gray-500">{resolved.description}</div>}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-toolbar">
             {Object.entries(resolved.properties ?? {}).map(([key, child]) => (
               <div key={`${fieldPath}.${key}`}>
                 {renderField(child, rootSchema, (currentValue as any)?.[key], [...path, key], required)}
@@ -649,7 +653,7 @@ const SchemaForm: React.FC<{
     if (type === 'array') {
       const items = Array.isArray(currentValue) ? currentValue : [];
       return (
-        <div className="rounded border border-gray-200 bg-white p-tile space-y-2">
+        <div className="rounded border border-gray-200 bg-white p-tile space-y-head">
           {commonHeader}
           {resolved.description && <div className="text-[11px] text-gray-500">{resolved.description}</div>}
           {items.map((item, index) => (
@@ -686,7 +690,7 @@ const SchemaForm: React.FC<{
 
     if (pickerField) {
       return (
-        <div className="space-y-1 rounded border border-gray-200 bg-white p-tile">
+        <div className="space-y-fact rounded border border-gray-200 bg-white p-tile">
           {commonHeader}
           <WorkflowActionInputFixedPicker
             field={pickerField}
@@ -706,7 +710,7 @@ const SchemaForm: React.FC<{
 
     if (resolved.enum) {
       return (
-        <div className="rounded border border-gray-200 bg-white p-tile space-y-1">
+        <div className="rounded border border-gray-200 bg-white p-tile space-y-fact">
           {commonHeader}
           <CustomSelect
             id={`simulate-form-${fieldPath}`}
@@ -724,7 +728,7 @@ const SchemaForm: React.FC<{
 
     if (type === 'boolean') {
       return (
-        <div className="rounded border border-gray-200 bg-white p-tile space-y-1">
+        <div className="rounded border border-gray-200 bg-white p-tile space-y-fact">
           {commonHeader}
           <div className="flex items-center gap-toolbar">
             <Switch
@@ -753,7 +757,7 @@ const SchemaForm: React.FC<{
       };
 
       return (
-        <div className="rounded border border-gray-200 bg-white p-tile space-y-1">
+        <div className="rounded border border-gray-200 bg-white p-tile space-y-fact">
           {commonHeader}
           {dateFormat === 'date-time' ? (
             <DateTimePicker
@@ -783,7 +787,7 @@ const SchemaForm: React.FC<{
     }
 
     return (
-      <div className="rounded border border-gray-200 bg-white p-tile space-y-1">
+      <div className="rounded border border-gray-200 bg-white p-tile space-y-fact">
         {commonHeader}
         {isNumeric ? (
           <NumericInput
@@ -821,7 +825,7 @@ const SchemaForm: React.FC<{
             // ignore parse errors
           }
         }}
-        className="font-code text-xs min-h-[220px]"
+        minLines="many" className="font-code text-xs"
       />
     );
   }
@@ -879,7 +883,7 @@ const SchemaBadge: React.FC<{ status: WorkflowEventCatalogEntryV2['payload_schem
 };
 
 const MiniMetric: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div className="flex flex-col items-center justify-center rounded-md border border-gray-200 bg-white px-3 py-2">
+  <div className="flex flex-col items-center justify-center rounded-md border border-gray-200 bg-white p-inset">
     <div className="text-sm font-semibold text-gray-900">{value}</div>
     <div className="text-[11px] text-gray-500">{label}</div>
   </div>
@@ -899,7 +903,7 @@ const EventCard: React.FC<{
     <Card className="p-card hover:shadow-sm transition-shadow cursor-pointer" onClick={onSelect}>
       <div className="flex items-start justify-between gap-toolbar">
         <div className="flex items-start gap-toolbar min-w-0">
-          <div className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 ${cls}`}>
+          <div className={`h-control w-control rounded-lg flex items-center justify-center shrink-0 ${cls}`}>
             <Icon className="h-5 w-5" />
           </div>
           <div className="min-w-0">
@@ -931,22 +935,22 @@ const EventCard: React.FC<{
         )}
       </div>
 
-      <div className="mt-block grid grid-cols-3 gap-2">
+      <div className="mt-block grid grid-cols-3 gap-toolbar">
         <MiniMetric label={t('automation.eventsCatalog.card.metrics.executions', { defaultValue: 'Executions' })} value={entry.metrics_7d.executions == null ? '—' : formatNumber(entry.metrics_7d.executions)} />
         <MiniMetric label={t('automation.eventsCatalog.card.metrics.successRate', { defaultValue: 'Success rate' })} value={formatPercent(entry.metrics_7d.successRate)} />
         <MiniMetric label={t('automation.eventsCatalog.card.metrics.avgLatency', { defaultValue: 'Avg latency' })} value={formatDurationMs(entry.metrics_7d.avgLatencyMs)} />
       </div>
 
-      <div className="mt-block flex items-center gap-toolbar" onClick={(e) => e.stopPropagation()}>
+      <div className="mt-block flex flex-wrap items-center gap-toolbar" onClick={(e) => e.stopPropagation()}>
         <Button id={`workflow-event-card-${entry.event_id}-simulate`} variant="outline" size="sm" onClick={onSimulate} disabled={!canManage}>
-          <Bell className="h-4 w-4 mr-toolbar" />
+          <Bell className="h-4 w-4" />
           {t('automation.eventsCatalog.card.actions.simulate', { defaultValue: 'Simulate' })}
         </Button>
         <Button id={`workflow-event-card-${entry.event_id}-metrics`} variant="outline" size="sm" onClick={onMetrics}>
-          <BarChart3 className="h-4 w-4 mr-toolbar" />
+          <BarChart3 className="h-4 w-4" />
           {t('automation.eventsCatalog.card.actions.metrics', { defaultValue: 'Metrics' })}
         </Button>
-        <Button id={`workflow-event-card-${entry.event_id}-attach`} size="sm" className="ml-auto" onClick={onAttach} disabled={!canManage} title={t('automation.eventsCatalog.card.actions.attachTitle', { defaultValue: 'Attach (new workflow)' })}>
+        <Button id={`workflow-event-card-${entry.event_id}-attach`} size="icon" className="ml-auto" onClick={onAttach} disabled={!canManage} title={t('automation.eventsCatalog.card.actions.attachTitle', { defaultValue: 'Attach (new workflow)' })}>
           <Plus className="h-4 w-4" />
         </Button>
       </div>
@@ -1219,7 +1223,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
             disabled={!permissions.canManage}
             title={!permissions.canManage ? t('automation.eventsCatalog.header.managePermissionTitle', { defaultValue: 'Requires workflow:manage permission' }) : undefined}
           >
-            <Plus className="h-4 w-4 mr-toolbar" />
+            <Plus className="h-4 w-4" />
             {t('automation.eventsCatalog.header.defineCustomEvent', { defaultValue: 'Define custom event' })}
           </Button>
         </div>
@@ -1267,11 +1271,11 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
       </Card>
 
       {isLoading && (
-        <div className={viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-block' : 'space-y-block'}>
+        <EventCards viewMode={viewMode}>
           {Array.from({ length: viewMode === 'grid' ? 9 : 10 }).map((_, idx) => (
             <EventCardSkeleton key={idx} viewMode={viewMode} />
           ))}
-        </div>
+        </EventCards>
       )}
 
       {!isLoading && events.length === 0 && (
@@ -1283,7 +1287,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
       )}
 
       {!isLoading && events.length > 0 && (
-        <div className={viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-block' : 'space-y-block'}>
+        <EventCards viewMode={viewMode}>
           {events.map((entry) => (
             <EventCard
               key={entry.event_id}
@@ -1295,7 +1299,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
               canManage={permissions.canManage}
             />
           ))}
-        </div>
+        </EventCards>
       )}
 
       <div className="flex items-center justify-between text-sm text-gray-500">
@@ -1400,12 +1404,12 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                 {selectedSchemaPreview?.properties && (
                   <div className="mt-block">
                     <div className="text-xs font-semibold text-gray-700 mb-head">{t('automation.eventsCatalog.details.schema.topLevelFields', { defaultValue: 'Top-level fields' })}</div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-board-card">
                       {Object.entries(selectedSchemaPreview.properties as Record<string, any>).slice(0, 12).map(([key, prop]) => {
                         const required = Array.isArray(selectedSchemaPreview.required) && selectedSchemaPreview.required.includes(key);
                         const type = Array.isArray(prop?.type) ? prop.type[0] : prop?.type;
                         return (
-                          <div key={key} className="rounded border border-gray-200 bg-white px-2 py-2">
+                          <div key={key} className="rounded border border-gray-200 bg-white p-inset">
                             <div className="flex items-center gap-toolbar">
                               <div className="text-xs font-code text-gray-900 truncate">{key}</div>
                               {required && <Badge variant="error" size="sm">{t('automation.eventsCatalog.details.schema.required', { defaultValue: 'required' })}</Badge>}
@@ -1419,7 +1423,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                       })}
                     </div>
                     {Object.keys(selectedSchemaPreview.properties as Record<string, any>).length > 12 && (
-                      <div className="mt-2 text-[11px] text-gray-500">
+                      <div className="mt-head text-[11px] text-gray-500">
                         {t('automation.eventsCatalog.details.schema.moreFieldsHint', { defaultValue: 'Showing first 12 fields. Use "View full schema" for more.' })}
                       </div>
                     )}
@@ -1434,14 +1438,14 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                     {selectedEvent.attached_workflows_count}
                   </Badge>
                 </div>
-                {attachedLoading && <div className="mt-2 text-sm text-gray-500">{t('automation.eventsCatalog.details.attached.loading', { defaultValue: 'Loading…' })}</div>}
+                {attachedLoading && <div className="mt-head text-sm text-gray-500">{t('automation.eventsCatalog.details.attached.loading', { defaultValue: 'Loading…' })}</div>}
                 {!attachedLoading && attachedWorkflows && attachedWorkflows.length === 0 && (
                   <div className="mt-fact text-sm text-gray-500">{t('automation.eventsCatalog.details.attached.empty', { defaultValue: 'No workflows attached.' })}</div>
                 )}
                 {!attachedLoading && attachedWorkflows && attachedWorkflows.length > 0 && (
                   <div className="mt-head space-y-board-card">
                     {attachedWorkflows.map((wf: any) => (
-                      <div key={wf.workflow_id} className="flex items-center justify-between gap-toolbar rounded border border-gray-200 bg-white px-3 py-2">
+                      <div key={wf.workflow_id} className="flex items-center justify-between gap-toolbar rounded border border-gray-200 bg-white p-inset">
                         <div className="min-w-0">
                           <div className="flex items-center gap-toolbar flex-wrap">
                             <div className="text-sm font-medium text-gray-900 truncate">{wf.name}</div>
@@ -1455,7 +1459,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                         <div className="flex items-center gap-toolbar shrink-0">
                           <Button id={`workflow-event-details-open-workflow-${wf.workflow_id}`} asChild variant="outline" size="sm">
                             <Link href={`/msp/workflow-editor/${encodeURIComponent(wf.workflow_id)}`}>
-                              <ExternalLink className="h-4 w-4 mr-toolbar" />
+                              <ExternalLink className="h-4 w-4" />
                               {t('automation.eventsCatalog.details.attached.open', { defaultValue: 'Open' })}
                             </Link>
                           </Button>
@@ -1516,7 +1520,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                     }
                   }}
                 >
-                  <Copy className="h-4 w-4 mr-toolbar" />
+                  <Copy className="h-4 w-4" />
                   {t('automation.eventsCatalog.schemaModal.copy', { defaultValue: 'Copy' })}
                 </Button>
               </div>
@@ -1631,7 +1635,7 @@ const MetricsDialog: React.FC<{ open: boolean; eventType: string | null; onClose
               />
             </div>
             <Button id="workflow-event-metrics-refresh" variant="outline" onClick={() => void load()} disabled={loading}>
-              <RefreshCw className="h-4 w-4 mr-toolbar" />
+              <RefreshCw className="h-4 w-4" />
               {t('automation.eventsCatalog.metricsDialog.refresh', { defaultValue: 'Refresh' })}
             </Button>
             {eventType && (
@@ -1647,14 +1651,14 @@ const MetricsDialog: React.FC<{ open: boolean; eventType: string | null; onClose
 
           {!loading && data && (
             <>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-toolbar">
                 <MiniMetric label={t('automation.eventsCatalog.metricsDialog.totals.totalEvents', { defaultValue: 'Total events' })} value={formatNumber(data.summary?.total ?? null)} />
                 <MiniMetric label={t('automation.eventsCatalog.metricsDialog.totals.matched', { defaultValue: 'Matched' })} value={formatNumber(data.summary?.matched ?? null)} />
                 <MiniMetric label={t('automation.eventsCatalog.metricsDialog.totals.unmatched', { defaultValue: 'Unmatched' })} value={formatNumber(data.summary?.unmatched ?? null)} />
                 <MiniMetric label={t('automation.eventsCatalog.metricsDialog.totals.errors', { defaultValue: 'Errors' })} value={formatNumber(data.summary?.error ?? null)} />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-toolbar">
                 <MiniMetric label={t('automation.eventsCatalog.metricsDialog.totals.runsStarted', { defaultValue: 'Runs started' })} value={formatNumber(data.runStats?.total ?? null)} />
                 <MiniMetric label={t('automation.eventsCatalog.metricsDialog.totals.runSuccessRate', { defaultValue: 'Run success rate' })} value={formatPercent(data.runStats?.successRate ?? null)} />
                 <MiniMetric label={t('automation.eventsCatalog.metricsDialog.totals.avgRunDuration', { defaultValue: 'Avg run duration' })} value={formatDurationMs(data.runStats?.avgDurationMs ?? null)} />
@@ -1676,9 +1680,9 @@ const MetricsDialog: React.FC<{ open: boolean; eventType: string | null; onClose
                     </Button>
                   )}
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-head">
                   {(data.recent ?? []).map((row: any) => (
-                    <div key={row.event_id} className="rounded border border-gray-200 bg-white px-3 py-2">
+                    <div key={row.event_id} className="rounded border border-gray-200 bg-white p-inset">
                       <div className="flex items-center justify-between gap-toolbar">
                         <div className="min-w-0">
                           <div className="text-xs text-gray-500 font-identifier truncate">{row.event_id}</div>
@@ -1971,7 +1975,7 @@ const SimulateDialog: React.FC<{
               label={t('automation.eventsCatalog.simulateDialog.fields.payloadJson', { defaultValue: 'Payload (JSON)' })}
               value={payloadText}
               onChange={(e) => setPayloadText(e.target.value)}
-              className="font-code text-xs min-h-[220px]"
+              minLines="many" className="font-code text-xs"
             />
           )}
 
@@ -1986,12 +1990,12 @@ const SimulateDialog: React.FC<{
             <Alert variant="destructive">
               <AlertDescription>
                 <div className="text-sm font-semibold mb-label">{t('automation.eventsCatalog.simulateDialog.errors.schemaValidationTitle', { defaultValue: 'Schema validation errors' })}</div>
-                <ul className="list-disc pl-4 space-y-fact text-xs">
+                <ul className="list-disc pl-indent space-y-fact text-xs">
                   {errors.slice(0, 8).map((err, idx) => (
                     <li key={`${err.path}-${idx}`}>{err.path ? `${err.path}: ` : ''}{err.message}</li>
                   ))}
                 </ul>
-                {errors.length > 8 && <div className="text-[11px] mt-1">{t('automation.eventsCatalog.simulateDialog.errors.moreErrors', { defaultValue: '+{{count}} more', count: errors.length - 8 })}</div>}
+                {errors.length > 8 && <div className="text-[11px] mt-fact">{t('automation.eventsCatalog.simulateDialog.errors.moreErrors', { defaultValue: '+{{count}} more', count: errors.length - 8 })}</div>}
               </AlertDescription>
             </Alert>
           )}
@@ -2008,7 +2012,7 @@ const SimulateDialog: React.FC<{
           {result && (
             <Card className="p-tile">
               <div className="text-sm font-semibold text-gray-800 mb-head">{t('automation.eventsCatalog.simulateDialog.result.title', { defaultValue: 'Result' })}</div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-toolbar text-sm">
                 <div>
                   <div className="text-xs text-gray-500">{t('automation.eventsCatalog.simulateDialog.result.status', { defaultValue: 'Status' })}</div>
                   <div>{String((result as any)?.status ?? '—')}</div>
@@ -2019,10 +2023,10 @@ const SimulateDialog: React.FC<{
                 </div>
               </div>
               {Array.isArray((result as any)?.startedRuns) && (result as any).startedRuns.length > 0 && (
-                <div className="mt-2 space-y-fact">
+                <div className="mt-head space-y-fact">
                   <div className="text-xs text-gray-500">{t('automation.eventsCatalog.simulateDialog.result.startedRuns', { defaultValue: 'Started runs' })}</div>
                   {(result as any).startedRuns.slice(0, 5).map((id: string) => (
-                    <div key={id} className="flex items-center justify-between gap-toolbar rounded border border-gray-200 bg-white px-2 py-1">
+                    <div key={id} className="flex items-center justify-between gap-toolbar rounded border border-gray-200 bg-white px-inset-x py-fact">
                       <div className="font-identifier text-xs truncate">{id}</div>
                       <Button id={`workflow-event-simulate-open-run-${id}`} asChild variant="outline" size="sm">
                         <Link href={`/msp/workflows/runs/${encodeURIComponent(id)}`}>{t('automation.eventsCatalog.simulateDialog.result.open', { defaultValue: 'Open' })}</Link>
@@ -2032,7 +2036,7 @@ const SimulateDialog: React.FC<{
                 </div>
               )}
               {String((result as any)?.runId ?? '').length > 0 && (
-                <div className="mt-2">
+                <div className="mt-head">
                   <div className="text-xs text-gray-500">{t('automation.eventsCatalog.simulateDialog.result.resumedRun', { defaultValue: 'Resumed run' })}</div>
                   <Button id="workflow-event-simulate-open-resumed-run" asChild variant="outline" size="sm">
                     <Link href={`/msp/workflows/runs/${encodeURIComponent((result as any).runId)}`}>{t('automation.eventsCatalog.simulateDialog.result.openResumedRun', { defaultValue: 'Open resumed run' })}</Link>
@@ -2164,7 +2168,7 @@ const DefineCustomEventDialog: React.FC<{ open: boolean; schemaRefs: string[]; o
               label={t('automation.eventsCatalog.defineEventDialog.fields.payloadSchemaJson', { defaultValue: 'Payload schema (JSON)' })}
               value={schemaJson}
               onChange={(e) => setSchemaJson(e.target.value)}
-              className="font-code text-xs min-h-[220px]"
+              minLines="many" className="font-code text-xs"
             />
           )}
 

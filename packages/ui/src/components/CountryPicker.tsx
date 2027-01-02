@@ -232,7 +232,7 @@ const CountryPicker = ({
         onClick={toggleDropdown}
         disabled={disabled}
         variant="outline"
-        className={`inline-flex items-center justify-between rounded-lg px-3 py-0 h-control text-sm font-medium ${
+        className={`justify-between rounded-lg ${
           buttonWidth === 'full' ? 'w-full' : 'w-fit min-w-[200px]'
         }`}
       >
@@ -271,10 +271,10 @@ const CountryPicker = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full px-3 py-2 pl-9 text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
+                  leadingAdornment={<Search className="h-4 w-4" />}
+                  className="w-full text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
                   autoComplete="off"
                 />
-                <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
               </div>
             </div>
             

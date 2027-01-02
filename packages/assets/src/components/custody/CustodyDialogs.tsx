@@ -153,7 +153,7 @@ export function DialogShell({
               ref={alertRef}
               role="alert"
               tabIndex={-1}
-              className="sticky top-0 z-10 rounded-md border border-destructive bg-alert-destructive-bg px-3 py-2 text-sm text-[rgb(var(--color-text-800))] outline-none"
+              className="sticky top-0 z-10 rounded-md border border-destructive bg-alert-destructive-bg p-inset text-sm text-[rgb(var(--color-text-800))] outline-none"
             >
               {error.message}
             </div>

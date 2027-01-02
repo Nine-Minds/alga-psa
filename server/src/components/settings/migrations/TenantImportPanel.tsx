@@ -130,7 +130,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
             ) : (
               <Section title={t('importExport.tenantImport.blocked.title', { defaultValue: 'This package cannot be imported' })}
                 text={t('importExport.tenantImport.blocked.description', { defaultValue: 'Nothing was imported and this workspace is unchanged.' })}>
-                <ul className="list-disc space-y-fact pl-5 text-sm">
+                <ul className="list-disc space-y-fact pl-indent text-sm">
                   {[...new Set(review.blockers.map(blocker => tenantImportBlockerMessage(blocker, t)))].map(message => <li key={message}>{message}</li>)}
                 </ul>
               </Section>
@@ -160,7 +160,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
             <GapList gaps={review.gaps} title={t('importExport.tenantImport.review.gaps', { defaultValue: 'What will not come across as it was' })} />
             <Counts title={t('importExport.tenantImport.review.counts', { defaultValue: 'What will be imported' })} counts={review.counts} />
             <Section title={t('importExport.tenantImport.review.people', { defaultValue: 'People and access' })}>
-              <ul className="list-disc space-y-fact pl-5 text-sm">
+              <ul className="list-disc space-y-fact pl-indent text-sm">
                 <li>{t('importExport.tenantImport.review.arriving', { defaultValue: 'People who arrive inactive, until you activate them: {{number}}.', number: count(review.people.arriving) })}</li>
                 {review.people.matched.length > 0 && (
                   <li>{t('importExport.tenantImport.review.matched', { defaultValue: 'Already have an account here, which stays as it is and takes over their imported work: {{names}}.', names: review.people.matched.join(', ') })}</li>
@@ -181,7 +181,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
             )}
             {review.replaces && <Replacements replaces={review.replaces} />}
             <Section title={t('importExport.tenantImport.review.before', { defaultValue: 'Before you start' })}>
-              <ul className="list-disc space-y-fact pl-5 text-sm">
+              <ul className="list-disc space-y-fact pl-indent text-sm">
                 <li>{t('importExport.tenantImport.review.noUndo', { defaultValue: 'An import cannot be undone. If it stops, you resume it and nothing is imported twice.' })}</li>
                 <li>{t('importExport.tenantImport.review.hold', { defaultValue: 'From the start until you confirm the result, this workspace sends no emails and runs no scheduled jobs, API keys or webhooks. Everyone signed in sees a notice.' })}</li>
                 <li>{t('importExport.tenantImport.review.ownCompany', { defaultValue: 'The company that owns the exported workspace arrives as an ordinary client. Your own company record stays.' })}</li>
@@ -333,7 +333,7 @@ const Section = ({ title, text, children }: { title: string; text?: string; chil
 const RecordsList = ({ records }: { records: NamedRecords[] }): React.JSX.Element => {
   const { t, i18n } = useTranslation('msp/settings');
   return (
-    <ul className="list-disc space-y-fact pl-5 text-sm">
+    <ul className="list-disc space-y-fact pl-indent text-sm">
       {records.map(({ area, count, names }) => (
         <li key={area}>
           <span className="font-medium">{tenantImportAreaLabel(area, t)}: {formatMigrationCount(count, i18n.language)}</span>
@@ -374,7 +374,7 @@ const Replacements = ({ replaces: { records, codes } }: { replaces: TenantImport
             {groups.filter(([, lines]) => lines.length > 0).map(([label, lines]) => (
               <div key={label}>
                 <p className="font-medium">{label}</p>
-                <ul className="mt-help max-h-64 list-disc space-y-fact overflow-y-auto break-words pl-5">
+                <ul className="mt-help max-h-64 list-disc space-y-fact overflow-y-auto break-words pl-indent">
                   {lines.map((line, index) => <li key={index}>{line}</li>)}
                 </ul>
               </div>
@@ -423,7 +423,7 @@ const GapList = ({ gaps, title, text }: { gaps: TransferGap[]; title: string; te
         const list = (
           <>
             <p className="font-medium">{label}</p>
-            <ul className="mt-help list-disc space-y-fact pl-5">
+            <ul className="mt-help list-disc space-y-fact pl-indent">
               {items.map((gap, index) => (
                 <li key={index}>
                   {category === 'unknown' ? gap.detail : exportExclusionDetailMessage(gap, t)}
@@ -486,13 +486,13 @@ const StopFindings = ({ stop }: { stop: TenantImportStop }): React.JSX.Element =
     <>
       {message && <p className="text-sm text-foreground">{message}</p>}
       {stop.blockers.length > 0 && (
-        <ul className="list-disc space-y-fact pl-5 text-sm">
+        <ul className="list-disc space-y-fact pl-indent text-sm">
           {[...new Set(stop.blockers.map(blocker => tenantImportBlockerMessage(blocker, t)))].map(text => <li key={text}>{text}</li>)}
         </ul>
       )}
       {types.length > 0 && (
         <Section title={t('importExport.tenantImport.failures.title', { defaultValue: 'Records not imported yet' })}>
-          <ul className="list-disc space-y-fact pl-5 text-sm" data-testid="tenant-import-failures">
+          <ul className="list-disc space-y-fact pl-indent text-sm" data-testid="tenant-import-failures">
             {types.map(entity => {
               const named = stop.records.filter(record => record.entity === entity);
               const more = (stop.failed[entity] ?? named.length) - named.length;
@@ -500,7 +500,7 @@ const StopFindings = ({ stop }: { stop: TenantImportStop }): React.JSX.Element =
                 <li key={entity}>
                   <span className="font-medium">{tenantImportAreaLabel(entity, t)}: {formatMigrationCount(stop.failed[entity] ?? named.length, i18n.language)}</span>
                   {named.length > 0 && (
-                    <ul className="mt-help list-disc space-y-fact break-words pl-5 text-muted-foreground">
+                    <ul className="mt-help list-disc space-y-fact break-words pl-indent text-muted-foreground">
                       {named.map((record, index) => <li key={index}>{record.name}: {tenantImportFailureMessage(record, t)}</li>)}
                       {more > 0 && <li>{t('importExport.tenantImport.failures.more', { defaultValue: 'Not named here: {{number}}', number: formatMigrationCount(more, i18n.language) })}</li>}
                     </ul>
@@ -693,7 +693,7 @@ const Adjustments = ({ report }: { report: TenantImportReport }): React.JSX.Elem
   const access = SET_ASIDE.length - versions - rates;
   return (
     <Section title={t('importExport.tenantImport.adjustments.title', { defaultValue: 'Changed to fit this workspace' })}>
-      <ul className="list-disc space-y-fact pl-5 text-sm">
+      <ul className="list-disc space-y-fact pl-indent text-sm">
         {CLIENT_RENAMED.length > 0 && (
           <li>{t('importExport.tenantImport.adjustments.clients', { defaultValue: 'Clients whose name is taken here were imported with “(imported)” after it: {{names}}.', names: CLIENT_RENAMED.join(', ') })}</li>
         )}
@@ -743,7 +743,7 @@ const NextSteps = ({ arriving, activeElsewhere, gaps }: { arriving: number; acti
   );
   return (
     <Section title={t('importExport.tenantImport.next.title', { defaultValue: 'What to do next' })}>
-      <ul className="list-disc space-y-fact pl-5 text-sm">
+      <ul className="list-disc space-y-fact pl-indent text-sm">
         {arriving > 0 && (
           <li>
             {link('tenant-import-next-users-link', '/msp/settings/users', t('importExport.tenantImport.next.users', { defaultValue: 'Activate the people you need' }))}

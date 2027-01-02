@@ -19,6 +19,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -189,7 +190,7 @@ const ExternalSystemsSettings: React.FC = () => {
               id={`external-system-actions-${record.key.replace(':', '-')}`}
               variant="ghost"
               aria-label={t('ticketing.externalSystems.table.actions')}
-              className="h-8 w-8 p-0"
+              size="icon-xs"
             >
               <MoreVertical className="h-4 w-4" />
             </Button>
@@ -248,14 +249,14 @@ const ExternalSystemsSettings: React.FC = () => {
         title={t('ticketing.externalSystems.builtInTitle')}
         description={t('ticketing.externalSystems.builtInSubtitle')}
       >
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-toolbar">
           {builtInSystems.map((system) => (
-            <span
+            <Badge
               key={system.key}
-              className="rounded-md border border-[rgb(var(--color-border-200))] px-2 py-1 text-xs text-[rgb(var(--color-text-600))]"
+              className="border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))]"
             >
               {system.labelKey ? tTickets(system.labelKey, { defaultValue: system.label }) : system.label}
-            </span>
+            </Badge>
           ))}
         </div>
       </SettingsSection>
