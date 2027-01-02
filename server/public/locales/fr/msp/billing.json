@@ -409,7 +409,8 @@
       "creating": "Création...",
       "cancelBatch": "Annuler le lot",
       "retry": "Réessayer",
-      "resolveUnmapped": "Résoudre les éléments non associés"
+      "resolveUnmapped": "Résoudre les éléments non associés",
+      "openXeroTaxMappings": "Configurer les associations de codes de taxe Xero"
     },
     "states": {
       "loadingBatches": "Chargement des lots...",

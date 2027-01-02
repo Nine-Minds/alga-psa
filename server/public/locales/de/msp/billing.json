@@ -409,7 +409,8 @@
       "creating": "Erstellen...",
       "cancelBatch": "Stapel stornieren",
       "retry": "Erneut versuchen",
-      "resolveUnmapped": "Nicht zugeordnete Einträge auflösen"
+      "resolveUnmapped": "Nicht zugeordnete Einträge auflösen",
+      "openXeroTaxMappings": "Xero-Steuercode-Zuordnungen konfigurieren"
     },
     "states": {
       "loadingBatches": "Stapel werden geladen...",

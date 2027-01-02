@@ -180,4 +180,26 @@ describe('XeroIntegrationSettings loaded-locale copy', () => {
       screen.queryByText('No live Xero organisation is connected yet. Save credentials, then click Connect Xero.')
     ).not.toBeInTheDocument();
   });
+
+  it('defines all Xero unmapped tax-region warning and inactive-suffix keys with valid tokens across all 12 locales', () => {
+    const locales = ['af', 'de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy'];
+    for (const locale of locales) {
+      const resource = JSON.parse(
+        fs.readFileSync(path.join(localeRoot, locale, 'msp/integrations.json'), 'utf8')
+      );
+      const inactiveSuffix = resolveKey(resource, 'integrations.accounting.modules.alga.inactiveSuffix');
+      const title = resolveKey(resource, 'integrations.accounting.modules.xero.taxCodes.unmappedWarningTitle');
+      const description = resolveKey(resource, 'integrations.accounting.modules.xero.taxCodes.unmappedWarningDescription');
+      const action = resolveKey(resource, 'integrations.accounting.modules.xero.taxCodes.unmappedWarningAction');
+      const tabBadge = resolveKey(resource, 'integrations.accounting.modules.xero.taxCodes.unmappedTabBadge');
+      const tabSummary = resolveKey(resource, 'integrations.accounting.modules.xero.taxCodes.unmappedTabSummary');
+
+      expect(inactiveSuffix, `${locale}:inactiveSuffix`).toBeTruthy();
+      expect(title, `${locale}:unmappedWarningTitle`).toContain('{{count}}');
+      expect(description, `${locale}:unmappedWarningDescription`).toContain('{{regions}}');
+      expect(action, `${locale}:unmappedWarningAction`).toBeTruthy();
+      expect(tabBadge, `${locale}:unmappedTabBadge`).toContain('{{count}}');
+      expect(tabSummary, `${locale}:unmappedTabSummary`).toContain('{{count}}');
+    }
+  });
 });

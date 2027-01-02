@@ -198,6 +198,26 @@ export type AccountingMappingAlgaSearch = {
   loadAll(context: AccountingMappingContext): Promise<AccountingMappingEntityOption[]>;
 };
 
+export type AccountingMappingUnmappedActiveWarning = {
+  alertId: string;
+  title: (count: number) => string;
+  description: (regions: Array<{ id: string; name: string }>) => string;
+  actionLabel?: string;
+  tabBadge?: (count: number) => string;
+  summaryAlertId?: string;
+  summaryDescription?: (count: number) => string;
+  summaryActionLabel?: string;
+  /**
+   * Optional lightweight DB-only loader so AccountingMappingManager can display
+   * cross-tab warning badges/banners before this module's tab mounts (without
+   * triggering external provider catalog API calls).
+   */
+  loadSummary?: (context: AccountingMappingContext) => Promise<{
+    algaEntities: AccountingMappingEntityOption[];
+    mappings: ExternalEntityMapping[];
+  }>;
+};
+
 export interface AccountingMappingModule {
   id: string;
   adapterType: string;
@@ -207,6 +227,8 @@ export interface AccountingMappingModule {
   metadata?: AccountingMetadataConfig;
   /** Present when the external side spans multiple provider catalogs. */
   externalTarget?: AccountingMappingTargetConfig;
+  /** Opt-in warning banner and cross-tab indicator for unmapped active entities. */
+  unmappedActiveWarning?: AccountingMappingUnmappedActiveWarning;
   /**
    * The external value is typed by hand: file-based exports (QuickBooks CSV,
    * QuickBooks Desktop, Xero CSV) have no provider catalog to pick from. Bulk

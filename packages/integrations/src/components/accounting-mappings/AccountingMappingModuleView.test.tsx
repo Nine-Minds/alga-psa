@@ -6,6 +6,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import '@testing-library/jest-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams()
+}));
+
 import { AccountingMappingModuleView } from './AccountingMappingModuleView';
 import type { AccountingMappingModule } from './types';
 
@@ -450,5 +455,213 @@ describe('AccountingMappingModuleView metadata handling on save', () => {
       externalEntityId: '4',
       metadata: { classId: 'CLASS-1', externalDisplayName: 'NY State (8.875%)' }
     });
+  });
+
+  it('surfaces unmapped active tax regions, excludes inactive ones in add mode, and clears/restores on save/delete', async () => {
+    let currentMappings = [
+      {
+        id: 'map-default',
+        alga_entity_id: 'DEFAULT',
+        external_entity_id: 'OUTPUT',
+        deleted_at: null,
+        metadata: null
+      },
+      {
+        id: 'map-inactive',
+        alga_entity_id: 'US-OLD',
+        external_entity_id: 'NONE',
+        deleted_at: null,
+        metadata: null
+      }
+    ];
+    const algaEntities = [
+      { id: 'DEFAULT', name: 'Default', baseName: 'Default', active: true },
+      { id: 'US-NY', name: 'New York', baseName: 'New York', active: true },
+      { id: 'US-OLD', name: 'Old Region', baseName: 'Old Region', active: false },
+      { id: 'US-DEAD', name: 'Dead Region', baseName: 'Dead Region', active: false }
+    ];
+    const externalEntities = [
+      { id: 'OUTPUT', name: 'Sales Tax (OUTPUT)' },
+      { id: 'OUTPUT2', name: 'NY Sales Tax (OUTPUT2)' },
+      { id: 'NONE', name: 'Tax Exempt (NONE)' }
+    ];
+
+    loadMock.mockImplementation(async () => ({
+      mappings: [...currentMappings],
+      algaEntities,
+      externalEntities
+    }));
+
+    const removeMock = vi.fn(async (_ctx, mappingId: string) => {
+      currentMappings = currentMappings.filter((m) => m.id !== mappingId);
+    });
+    createMock.mockImplementation(async (_ctx, input: { algaEntityId: string; externalEntityId: string }) => {
+      const created = {
+        id: `map-${input.algaEntityId}`,
+        alga_entity_id: input.algaEntityId,
+        external_entity_id: input.externalEntityId,
+        deleted_at: null,
+        metadata: null
+      };
+      currentMappings = [...currentMappings, created];
+      return created;
+    });
+
+    const onCountChange = vi.fn();
+    const xeroTaxModule = buildModule({
+      id: 'xero-live-tax-code-mappings',
+      adapterType: 'xero',
+      algaEntityType: 'tax_code',
+      elements: {
+        addButton: 'add-xero-live-taxcode-mapping-button',
+        table: 'xero-live-taxcode-mappings-table',
+        dialog: 'xero-live-taxcode-mapping-dialog',
+        deleteDialogPrefix: 'confirm-delete-xero-live-taxcode-mapping-dialog',
+        editMenuPrefix: 'edit-xero-live-taxcode-mapping-menu-item-',
+        deleteMenuPrefix: 'delete-xero-live-taxcode-mapping-menu-item-'
+      },
+      unmappedActiveWarning: {
+        alertId: 'xero-live-tax-code-unmapped-warning',
+        title: (count) => `${count} active tax region(s) not mapped to Xero`,
+        description: (regions) =>
+          `Active tax regions without a Xero tax type mapping: ${regions.map((r) => `${r.name} (${r.id})`).join(', ')}. Draft and finalized Xero invoice exports referencing these regions will fail validation until mapped.`,
+        actionLabel: 'Map missing tax regions'
+      },
+      remove: removeMock
+    });
+
+    render(
+      <AccountingMappingModuleView
+        module={xeroTaxModule}
+        context={context}
+        onUnmappedActiveCountChange={onCountChange}
+      />
+    );
+
+    const warning = await waitFor(() => {
+      const el = document.getElementById('xero-live-tax-code-unmapped-warning');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(warning.textContent).toContain('New York (US-NY)');
+    expect(warning.textContent).not.toContain('Old Region');
+    expect(warning.textContent).not.toContain('Dead Region');
+    expect(await screen.findByText('Old Region (Inactive)')).toBeInTheDocument();
+    expect(onCountChange).toHaveBeenCalledWith('xero-live-tax-code-mappings', 1);
+
+    // Clicking the inline action button with 1 unmapped region opens the add dialog
+    // with that region pre-selected and excludes inactive entities from the picker.
+    fireEvent.click(document.getElementById('xero-live-tax-code-unmapped-warning-action')!);
+    expect(await screen.findByRole('heading', { name: 'Add Tax Code Mapping' })).toBeInTheDocument();
+    expect(screen.queryByText('Dead Region (Inactive)')).not.toBeInTheDocument();
+
+    // Pick a Xero tax rate and save -> warning clears immediately without reload.
+    fireEvent.click(await screen.findByText('Select QuickBooks Tax Code...'));
+    fireEvent.click(await screen.findByText('NY Sales Tax (OUTPUT2)'));
+    fireEvent.click(document.getElementById('xero-live-taxcode-mapping-dialog-save-button')!);
+
+    await waitFor(() => {
+      expect(document.getElementById('xero-live-tax-code-unmapped-warning')).toBeNull();
+    });
+    expect(onCountChange).toHaveBeenLastCalledWith('xero-live-tax-code-mappings', 0);
+
+    // Deleting the newly created mapping restores the warning immediately.
+    const actionsBtn = document.getElementById('xero-live-tax-code-mappings-actions-map-US-NY')!;
+    actionsBtn.focus();
+    fireEvent.keyDown(actionsBtn, { key: 'Enter', code: 'Enter' });
+    const deleteItem = await screen.findByRole('menuitem', { name: /^Delete$/i });
+    fireEvent.click(deleteItem);
+    const confirmButton = await screen.findByRole('button', { name: 'Delete' });
+    fireEvent.click(confirmButton);
+
+    await waitFor(() => {
+      expect(document.getElementById('xero-live-tax-code-unmapped-warning')).toBeTruthy();
+    });
+    expect(onCountChange).toHaveBeenLastCalledWith('xero-live-tax-code-mappings', 1);
+  });
+
+  it('clears the unmapped tax-region warning immediately after bulk save without reload', async () => {
+    let currentMappings = [
+      { id: 'map-default', alga_entity_id: 'DEFAULT', external_entity_id: 'OUTPUT', deleted_at: null, metadata: null }
+    ];
+    const algaEntities = [
+      { id: 'DEFAULT', name: 'Default', baseName: 'Default', active: true },
+      { id: 'US-CA', name: 'California', baseName: 'California', active: true },
+      { id: 'US-NY', name: 'New York', baseName: 'New York', active: true }
+    ];
+    const externalEntities = [
+      { id: 'OUTPUT', name: 'Sales Tax (OUTPUT)' },
+      { id: 'OUTPUT2', name: 'State Tax (OUTPUT2)' }
+    ];
+
+    loadMock.mockImplementation(async () => ({
+      mappings: [...currentMappings],
+      algaEntities,
+      externalEntities
+    }));
+
+    const createManyMock = vi.fn(async (_ctx, inputs: Array<{ algaEntityId: string; externalEntityId: string }>) => {
+      for (const input of inputs) {
+        currentMappings = [
+          ...currentMappings,
+          {
+            id: `map-${input.algaEntityId}`,
+            alga_entity_id: input.algaEntityId,
+            external_entity_id: input.externalEntityId,
+            deleted_at: null,
+            metadata: null
+          }
+        ];
+      }
+      return inputs.map((input) => ({ algaEntityId: input.algaEntityId, ok: true }));
+    });
+
+    const onCountChange = vi.fn();
+    const xeroTaxModule = buildModule({
+      id: 'xero-live-tax-code-mappings',
+      adapterType: 'xero',
+      algaEntityType: 'tax_code',
+      createMany: createManyMock,
+      unmappedActiveWarning: {
+        alertId: 'xero-live-tax-code-unmapped-warning',
+        title: (count) => `${count} active tax region(s) not mapped to Xero`,
+        description: (regions) => regions.map((r) => `${r.name} (${r.id})`).join(', '),
+        actionLabel: 'Map missing tax regions'
+      }
+    });
+
+    render(
+      <AccountingMappingModuleView
+        module={xeroTaxModule}
+        context={context}
+        onUnmappedActiveCountChange={onCountChange}
+      />
+    );
+
+    const warning = await waitFor(() => {
+      const el = document.getElementById('xero-live-tax-code-unmapped-warning');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(warning.textContent).toContain('California (US-CA)');
+    expect(warning.textContent).toContain('New York (US-NY)');
+
+    // With 2+ unmapped regions, clicking the warning action opens bulk mode.
+    fireEvent.click(document.getElementById('xero-live-tax-code-unmapped-warning-action')!);
+    expect(await screen.findByTestId('xero-live-tax-code-mappings-bulk-grid')).toBeInTheDocument();
+
+    for (const regionId of ['US-CA', 'US-NY']) {
+      const picker = document.getElementById(`xero-live-tax-code-mappings-bulk-external-${regionId}`)!;
+      fireEvent.click(picker);
+      const options = await screen.findAllByText('State Tax (OUTPUT2)');
+      fireEvent.click(options[options.length - 1]);
+    }
+
+    fireEvent.click(document.getElementById('xero-live-tax-code-mappings-bulk-save-all')!);
+
+    await waitFor(() => {
+      expect(document.getElementById('xero-live-tax-code-unmapped-warning')).toBeNull();
+    });
+    expect(onCountChange).toHaveBeenLastCalledWith('xero-live-tax-code-mappings', 0);
   });
 });

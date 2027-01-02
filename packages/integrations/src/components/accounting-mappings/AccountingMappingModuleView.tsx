@@ -3,7 +3,7 @@ import { paymentRuleCompatibility, fileTermRule } from '@alga-psa/shared/billing
 import { paymentTermsLabels } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
 import { MoreVertical } from 'lucide-react';
 
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SettingsList, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
@@ -29,6 +29,7 @@ import {
 import { AccountingMappingDialog } from './AccountingMappingDialog';
 import { AccountingMappingBulkGrid } from './AccountingMappingBulkGrid';
 import { bulkSaveErrorMessage, isConnectionLostError } from './bulkSaveErrorMessage';
+import { findUnmappedActiveTaxRegions } from '../xero/xeroTaxMappingGaps';
 import type { ColumnDefinition } from '@alga-psa/types';
 
 type DisplayMapping = ExternalEntityMapping & {
@@ -48,12 +49,14 @@ type AccountingMappingModuleViewProps = {
   module: AccountingMappingModule;
   context: AccountingMappingContext;
   realmLabel?: string;
+  onUnmappedActiveCountChange?: (moduleId: string, count: number) => void;
 };
 
 export function AccountingMappingModuleView({
   module,
   context,
-  realmLabel
+  realmLabel,
+  onUnmappedActiveCountChange
 }: AccountingMappingModuleViewProps) {
   const { t } = useTranslation('msp/integrations');
   const { t: tBilling } = useTranslation('features/billing');
@@ -73,6 +76,7 @@ export function AccountingMappingModuleView({
   const [reloadError, setReloadError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingMapping, setEditingMapping] = useState<DisplayMapping | null>(null);
+  const [initialAlgaEntityId, setInitialAlgaEntityId] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
@@ -96,6 +100,9 @@ export function AccountingMappingModuleView({
       const paymentLabels = module.algaEntityType === 'payment_term'
         ? paymentTermsLabels(tBilling)
         : null;
+      const inactiveSuffix = t('integrations.accounting.modules.alga.inactiveSuffix', {
+        defaultValue: 'Inactive'
+      });
       const labeledEntities = module.algaEntityType === 'payment_term'
         ? algaEntities.map(term => {
             const baseName = paymentLabels?.[term.id] ?? term.name;
@@ -103,7 +110,16 @@ export function AccountingMappingModuleView({
               ? { ...term, name: `${baseName} (${tBilling('namedTerms.archived', { defaultValue: 'Archived' })})` }
               : { ...term, name: baseName };
           })
-        : algaEntities;
+        : algaEntities.map(entity => {
+            if (entity.active !== false) return entity;
+            const suffixToken = `(${inactiveSuffix})`;
+            const baseName = entity.baseName ?? entity.name;
+            return {
+              ...entity,
+              baseName,
+              name: entity.name.endsWith(suffixToken) ? entity.name : `${entity.name} ${suffixToken}`
+            };
+          });
       setAlgaOptions(labeledEntities);
       setExternalOptions(result.externalEntities);
 
@@ -311,6 +327,29 @@ export function AccountingMappingModuleView({
     [mappings]
   );
 
+  const unmappedActiveEntities = useMemo(() => {
+    if (!module.unmappedActiveWarning) return [];
+    return findUnmappedActiveTaxRegions(algaOptions, mappings);
+  }, [module.unmappedActiveWarning, algaOptions, mappings]);
+
+  useEffect(() => {
+    if (!module.unmappedActiveWarning || isLoading || error) return;
+    onUnmappedActiveCountChange?.(module.id, unmappedActiveEntities.length);
+  }, [
+    module.id,
+    module.unmappedActiveWarning,
+    isLoading,
+    error,
+    unmappedActiveEntities.length,
+    onUnmappedActiveCountChange
+  ]);
+
+  const bulkEntities = useMemo(() => {
+    const source = algaSearch ? bulkAlgaOptions ?? [] : algaOptions;
+    if (module.algaEntityType === 'payment_term') return source;
+    return source.filter((entity) => entity.active !== false || mappedAlgaIds.has(entity.id));
+  }, [algaSearch, bulkAlgaOptions, algaOptions, module.algaEntityType, mappedAlgaIds]);
+
   const handleDelete = useCallback(async () => {
     if (!pendingDeleteId) return;
     try {
@@ -409,6 +448,7 @@ export function AccountingMappingModuleView({
                   onClick={(event) => {
                     event.stopPropagation();
                     setEditingMapping(record);
+                    setInitialAlgaEntityId(null);
                     setDialogOpen(true);
                   }}
                 >
@@ -458,6 +498,42 @@ export function AccountingMappingModuleView({
       {module.labels.description && (
         <p className="text-sm text-muted-foreground">{module.labels.description}</p>
       )}
+      {module.unmappedActiveWarning && unmappedActiveEntities.length > 0 ? (
+        <Alert id={module.unmappedActiveWarning.alertId} variant="warning">
+          <AlertTitle>
+            {module.unmappedActiveWarning.title(unmappedActiveEntities.length)}
+          </AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-toolbar">
+            <span>
+              {module.unmappedActiveWarning.description(
+                unmappedActiveEntities.map((region) => ({
+                  id: region.regionCode,
+                  name: region.regionName
+                }))
+              )}
+            </span>
+            {!bulkMode && module.unmappedActiveWarning.actionLabel ? (
+              <Button
+                id={`${module.unmappedActiveWarning.alertId}-action`}
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (unmappedActiveEntities.length === 1) {
+                    setEditingMapping(null);
+                    setInitialAlgaEntityId(unmappedActiveEntities[0].regionCode);
+                    setDialogOpen(true);
+                  } else {
+                    setBulkMode(true);
+                  }
+                }}
+              >
+                {module.unmappedActiveWarning.actionLabel}
+              </Button>
+            ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <SettingsList>
         <SettingsRow className="justify-end">
           <Button
@@ -473,6 +549,7 @@ export function AccountingMappingModuleView({
             id={addButtonId}
             onClick={() => {
               setEditingMapping(null);
+              setInitialAlgaEntityId(null);
               setDialogOpen(true);
             }}
             label={module.labels.addButton}
@@ -502,7 +579,7 @@ export function AccountingMappingModuleView({
             ) : null}
             <AccountingMappingBulkGrid
               module={module}
-              algaEntities={algaSearch ? bulkAlgaOptions ?? [] : algaOptions}
+              algaEntities={bulkEntities}
               externalEntities={externalOptions}
               mappings={mappings}
               onSave={handleBulkSave}
@@ -528,7 +605,11 @@ export function AccountingMappingModuleView({
           context={context}
           isOpen={dialogOpen}
           existingMapping={editingMapping ?? undefined}
-          onClose={() => setDialogOpen(false)}
+          initialAlgaEntityId={initialAlgaEntityId}
+          onClose={() => {
+            setDialogOpen(false);
+            setInitialAlgaEntityId(null);
+          }}
           onSubmit={handleCreateOrUpdate}
           algaEntities={algaOptions}
           externalEntities={externalOptions}

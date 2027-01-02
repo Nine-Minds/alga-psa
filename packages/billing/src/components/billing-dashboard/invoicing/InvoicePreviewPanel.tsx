@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -63,8 +64,42 @@ import {
   resolveAccountingDriftReExport,
   resolveAccountingDriftAccept,
   resolveAccountingDriftAcceptTax,
+  type InvoiceSyncStatus,
 } from '../../../actions/accountingSyncActions';
 import { isInvoiceSyncBlockedStatus } from '../../../lib/invoiceSyncEligibility';
+
+const XERO_TAX_MAPPINGS_HREF =
+  '/msp/settings/integrations?category=accounting&accounting_integration=xero&xeroMappingTab=xero-live-tax-code-mappings';
+
+function formatUnmappedTaxRegions(
+  regions: Array<{ code: string; name?: string | null }> | undefined
+): string {
+  if (!regions || regions.length === 0) return '';
+  return regions
+    .map((region) => {
+      const code = region.code.trim();
+      const name = region.name?.trim() ?? '';
+      return name && name !== code ? `${name} (${code})` : code;
+    })
+    .filter(Boolean)
+    .join(', ');
+}
+
+function isXeroTaxMappingFailure(
+  status: Pick<InvoiceSyncStatus, 'provider' | 'errorCode' | 'unmappedTaxRegions' | 'error'> | undefined,
+  message?: string | null
+): boolean {
+  if (status?.provider !== 'xero') return false;
+  if (status.errorCode === 'missing_tax_mapping') return true;
+  if (status.unmappedTaxRegions && status.unmappedTaxRegions.length > 0) return true;
+  const text = `${status.error ?? ''} ${message ?? ''}`;
+  return (
+    /not mapped to a Xero tax type/i.test(text) ||
+    /no tax type is configured/i.test(text) ||
+    /no tax region or Xero tax type is configured/i.test(text) ||
+    /Settings\s*→\s*Integrations\s*→\s*Accounting\s*→\s*Xero\s*→\s*Tax codes/i.test(text)
+  );
+}
 
 interface InvoicePreviewPanelProps {
   invoiceId: string | null;
@@ -146,6 +181,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
   const [highlightedAnchor, setHighlightedAnchor] = useState<string | null>(null);
   const [syncActionLoading, setSyncActionLoading] = useState(false);
   const [syncActionFeedback, setSyncActionFeedback] = useState<{ type: 'success' | 'error' | 'warning'; message: string } | null>(null);
+  const [syncStatusRefreshKey, setSyncStatusRefreshKey] = useState(0);
   // "Accept <provider> tax" on drift the sync refused because the client already has the invoice.
   const [acceptTaxDialogOpen, setAcceptTaxDialogOpen] = useState(false);
   const [acceptTaxLoading, setAcceptTaxLoading] = useState(false);
@@ -215,6 +251,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
       setTaxSource('pending_external');
       setDelegateTaxDialogOpen(false);
       setPreviewRefreshCounter((prev) => prev + 1);
+      setSyncStatusRefreshKey((prev) => prev + 1);
     } catch (err) {
       setDelegateTaxError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -275,11 +312,27 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
 
   const accountingCapabilities = useAccountingCapabilities();
 
-  // QBO sync status for this invoice
+  // Accounting sync status for this invoice
   const syncIds = invoiceId ? [invoiceId] : [];
-  const { statuses: syncStatuses, hidden: syncHidden } = useInvoiceSyncStatuses(syncIds);
+  const { statuses: syncStatuses, hidden: syncHidden } = useInvoiceSyncStatuses(syncIds, syncStatusRefreshKey);
   const syncStatus = invoiceId ? syncStatuses[invoiceId] : undefined;
   const syncProviderLabel = syncStatus?.provider === 'xero' ? 'Xero' : 'QuickBooks';
+  const hasPersistedSyncError = Boolean(!syncHidden && syncStatus?.state === 'error' && syncStatus.error);
+  // Deduplicate error banners when Sync Now feedback and refreshed syncStatus report the same failure.
+  const showSyncActionFeedback = Boolean(
+    syncActionFeedback && !(syncActionFeedback.type === 'error' && hasPersistedSyncError)
+  );
+  const showXeroTaxMappingLinkForPersisted = hasPersistedSyncError && isXeroTaxMappingFailure(syncStatus);
+  const showXeroTaxMappingLinkForFeedback = Boolean(
+    showSyncActionFeedback &&
+      syncActionFeedback?.type === 'error' &&
+      isXeroTaxMappingFailure(syncStatus, syncActionFeedback.message)
+  );
+  const formattedUnmappedTaxRegions = formatUnmappedTaxRegions(syncStatus?.unmappedTaxRegions);
+
+  useEffect(() => {
+    setSyncActionFeedback(null);
+  }, [invoiceId]);
   // A remote document exists for this invoice: it carries an external id, so a
   // normal void would be pushed to the provider.
   const isInvoiceMappedToAccounting = Boolean(syncStatus?.externalId);
@@ -556,6 +609,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
     });
 
     setPreviewRefreshCounter((current) => current + 1);
+    setSyncStatusRefreshKey((current) => current + 1);
     await onDraftInvoiceUpdated?.(updated);
   };
 
@@ -579,6 +633,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
       setVoidedHere(true);
       setSyncActionFeedback(null);
       setPreviewRefreshCounter((c) => c + 1);
+      setSyncStatusRefreshKey((c) => c + 1);
       await onInvoiceVoided?.();
     } catch (err) {
       setVoidError(err instanceof Error ? err.message : t('invoicePreview.errors.voidFailed', {
@@ -659,6 +714,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
               // after the operator deselects and reselects this invoice.
               await onDraftInvoiceUpdated?.();
               setPreviewRefreshCounter((current) => current + 1);
+              setSyncStatusRefreshKey((current) => current + 1);
             }}
           />
         ) : null}
@@ -721,16 +777,58 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
           </Alert>
         )}
 
-        {syncActionFeedback && (
-          <Alert variant={syncActionFeedback.type === 'success' ? 'success' : syncActionFeedback.type === 'warning' ? 'warning' : 'destructive'} className="mb-block">
-            <AlertDescription className="text-sm">{syncActionFeedback.message}</AlertDescription>
+        {showSyncActionFeedback && syncActionFeedback && (
+          <Alert
+            id="invoice-sync-action-feedback-alert"
+            variant={syncActionFeedback.type === 'success' ? 'success' : syncActionFeedback.type === 'warning' ? 'warning' : 'destructive'}
+            className="mb-block"
+          >
+            <AlertDescription className="space-y-fact text-sm">
+              <div>{syncActionFeedback.message}</div>
+              {showXeroTaxMappingLinkForFeedback ? (
+                <div>
+                  <Link
+                    id="invoice-sync-xero-tax-mappings-link"
+                    href={XERO_TAX_MAPPINGS_HREF}
+                    className="inline-block font-medium underline underline-offset-4"
+                  >
+                    {t('invoicePreview.syncFeedback.openXeroTaxMappings', {
+                      defaultValue: 'Configure Xero tax-code mappings',
+                    })}
+                  </Link>
+                </div>
+              ) : null}
+            </AlertDescription>
           </Alert>
         )}
 
-        {!syncHidden && syncStatus?.state === 'error' && syncStatus.error && (
+        {hasPersistedSyncError && syncStatus?.error && (
           <Alert id="invoice-sync-failed-alert" variant="destructive" className="mb-block">
-            <AlertDescription className="text-sm">
-              {t('invoicePreview.syncFeedback.failed', { provider: syncProviderLabel, reason: syncStatus.error, defaultValue: '{{provider}} sync failed: {{reason}}' })}
+            <AlertDescription className="space-y-fact text-sm">
+              <div>
+                {t('invoicePreview.syncFeedback.failed', { provider: syncProviderLabel, reason: syncStatus.error, defaultValue: '{{provider}} sync failed: {{reason}}' })}
+              </div>
+              {showXeroTaxMappingLinkForPersisted && formattedUnmappedTaxRegions ? (
+                <div className="font-medium">
+                  {t('invoicePreview.syncFeedback.unmappedTaxRegionHint', {
+                    regions: formattedUnmappedTaxRegions,
+                    defaultValue: 'Unmapped tax region(s): {{regions}}',
+                  })}
+                </div>
+              ) : null}
+              {showXeroTaxMappingLinkForPersisted ? (
+                <div>
+                  <Link
+                    id="invoice-sync-xero-tax-mappings-link"
+                    href={XERO_TAX_MAPPINGS_HREF}
+                    className="inline-block font-medium underline underline-offset-4"
+                  >
+                    {t('invoicePreview.syncFeedback.openXeroTaxMappings', {
+                      defaultValue: 'Configure Xero tax-code mappings',
+                    })}
+                  </Link>
+                </div>
+              ) : null}
             </AlertDescription>
           </Alert>
         )}
@@ -835,6 +933,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                   });
                 } finally {
                   setSyncActionLoading(false);
+                  setSyncStatusRefreshKey((prev) => prev + 1);
                 }
               }}
             >
@@ -861,6 +960,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                       }) });
                     } finally {
                       setSyncActionLoading(false);
+                      setSyncStatusRefreshKey((prev) => prev + 1);
                     }
                   }}
                 >
@@ -897,6 +997,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                       }) });
                     } finally {
                       setSyncActionLoading(false);
+                      setSyncStatusRefreshKey((prev) => prev + 1);
                     }
                   }}
                 >

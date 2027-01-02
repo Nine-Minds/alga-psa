@@ -339,7 +339,7 @@ export class AccountingExportService {
         });
       } catch (error) {
         for (const cleanup of scopedService?.afterRollback ?? []) await cleanup();
-        const validationErrors = error instanceof AppError && Array.isArray(error.details?.validationErrors)
+        const explicitValidationErrors = error instanceof AppError && Array.isArray(error.details?.validationErrors)
           ? error.details.validationErrors.flatMap((candidate: unknown) => {
               if (typeof candidate !== 'object' || candidate === null) return [];
               const item = candidate as Record<string, unknown>;
@@ -355,9 +355,14 @@ export class AccountingExportService {
             })
           : [];
         const recorded = scopedService?.recordedExecutionFailure;
+        const fallbackDiagnosticErrors =
+          explicitValidationErrors.length === 0 && !(recorded?.errors?.length)
+            ? extractTransformDiagnosticError(error, batch.adapter_type, batch.target_realm)
+            : [];
         const errorsToPersist = [
-          ...validationErrors,
-          ...(recorded?.errors ?? [])
+          ...explicitValidationErrors,
+          ...(recorded?.errors ?? []),
+          ...fallbackDiagnosticErrors
         ];
         const failedLines = recorded?.failedLines ?? [];
         const failureNotes = recorded?.notes ?? buildExportFailureSummary(error);
@@ -844,38 +849,57 @@ export class AccountingExportService {
     };
 
     if (details.length === 0) {
-      const rawProviderMessage =
-        typeof errorDetails.providerMessage === 'string' && errorDetails.providerMessage.trim().length > 0
-          ? errorDetails.providerMessage.trim()
-          : undefined;
-      const sanitizedProviderMessage =
-        rawProviderMessage && rawProviderMessage !== 'Unknown provider error'
-          ? sanitizeProviderMessage(rawProviderMessage)
-          : undefined;
-      const batchFailureMessage = capExportErrorSummary(
-        sanitizedProviderMessage && sanitizedProviderMessage !== 'Unknown provider error'
-          ? sanitizedProviderMessage
-          : sanitizeProviderMessage(error.message)
-      );
-
-      const metadata = sanitizeExportErrorMetadata({
+      const diagnosticErrors = extractTransformDiagnosticError(
+        error,
         adapterType,
-        adapterCode: error.code,
-        correlationId: correlationId ?? null,
-        ...(providerErrorCode !== undefined ? { providerErrorCode } : {}),
-        ...(status !== undefined ? { status } : {})
-      });
+        context.batch.target_realm
+      );
+      if (diagnosticErrors.length > 0) {
+        for (const diagnostic of diagnosticErrors) {
+          errorsToPersist.push({
+            line_id: diagnostic.line_id,
+            code: diagnostic.code,
+            message: diagnostic.message,
+            metadata: diagnostic.metadata
+          });
+          if (diagnostic.line_id) {
+            recordFailedLine(diagnostic.line_id, diagnostic.message);
+          }
+        }
+      } else {
+        const rawProviderMessage =
+          typeof errorDetails.providerMessage === 'string' && errorDetails.providerMessage.trim().length > 0
+            ? errorDetails.providerMessage.trim()
+            : undefined;
+        const sanitizedProviderMessage =
+          rawProviderMessage && rawProviderMessage !== 'Unknown provider error'
+            ? sanitizeProviderMessage(rawProviderMessage)
+            : undefined;
+        const batchFailureMessage = capExportErrorSummary(
+          sanitizedProviderMessage && sanitizedProviderMessage !== 'Unknown provider error'
+            ? sanitizedProviderMessage
+            : sanitizeProviderMessage(error.message)
+        );
 
-      errorsToPersist.push({
-        line_id: null,
-        code: error.code,
-        message: batchFailureMessage,
-        metadata
-      });
+        const metadata = sanitizeExportErrorMetadata({
+          adapterType,
+          adapterCode: error.code,
+          correlationId: correlationId ?? null,
+          ...(providerErrorCode !== undefined ? { providerErrorCode } : {}),
+          ...(status !== undefined ? { status } : {})
+        });
 
-      for (const line of context.lines ?? []) {
-        if (line.status !== 'delivered') {
-          recordFailedLine(line.line_id, batchFailureMessage);
+        errorsToPersist.push({
+          line_id: null,
+          code: error.code,
+          message: batchFailureMessage,
+          metadata
+        });
+
+        for (const line of context.lines ?? []) {
+          if (line.status !== 'delivered') {
+            recordFailedLine(line.line_id, batchFailureMessage);
+          }
         }
       }
     } else {
@@ -1123,7 +1147,13 @@ const ALLOWED_EXPORT_ERROR_METADATA_KEYS = new Set([
   'externalInvoiceId',
   'xeroNumber',
   'linkedInvoiceId',
-  'xeroInvoiceIds'
+  'xeroInvoiceIds',
+  'adapter_type',
+  'target_realm',
+  'invoice_id',
+  'invoice_charge_id',
+  'service_id',
+  'tax_region'
 ]);
 
 function capExportErrorSummary(message: string, maxLength = MAX_EXPORT_ERROR_SUMMARY_LENGTH): string {
@@ -1275,6 +1305,47 @@ function resolveEntityOutcome(
     if (entityId && !failed.has(entityId)) delivered.add(entityId);
   }
   return { deliveredEntityIds: Array.from(delivered), failedEntities: Array.from(failed.values()) };
+}
+
+function extractTransformDiagnosticError(
+  error: unknown,
+  adapterType: string,
+  targetRealm?: string | null
+): Array<{
+  line_id: string | null;
+  code: string;
+  message: string;
+  metadata: Record<string, unknown> | null;
+}> {
+  if (!(error instanceof AppError) || !error.details || typeof error.details !== 'object') {
+    return [];
+  }
+  const details = error.details as Record<string, unknown>;
+  if (Array.isArray(details.errors)) {
+    return [];
+  }
+  if (typeof details.invoiceId !== 'string' && typeof details.taxRegion !== 'string') {
+    return [];
+  }
+  const code = error.code === 'XERO_TAX_TYPE_UNRESOLVED' ? 'missing_tax_mapping' : error.code;
+  const metadata = sanitizeExportErrorMetadata({
+    adapter_type: adapterType,
+    target_realm: targetRealm ?? null,
+    ...(typeof details.invoiceId === 'string' ? { invoice_id: details.invoiceId } : {}),
+    ...(typeof details.itemId === 'string' ? { invoice_charge_id: details.itemId } : {}),
+    ...(typeof details.serviceId === 'string' || details.serviceId === null
+      ? { service_id: details.serviceId }
+      : {}),
+    ...(typeof details.taxRegion === 'string' || details.taxRegion === null
+      ? { tax_region: details.taxRegion }
+      : {})
+  });
+  return [{
+    line_id: typeof details.lineId === 'string' ? details.lineId : null,
+    code,
+    message: sanitizeProviderMessage(error.message),
+    metadata
+  }];
 }
 
 function collectTransactionIds(lines: AccountingExportLine[]): string[] {

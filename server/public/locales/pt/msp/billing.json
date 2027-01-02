@@ -409,7 +409,8 @@
       "creating": "Criando...",
       "cancelBatch": "Cancelar lote",
       "retry": "Tentar novamente",
-      "resolveUnmapped": "Resolver itens sem mapeamento"
+      "resolveUnmapped": "Resolver itens sem mapeamento",
+      "openXeroTaxMappings": "Configurar mapeamentos de códigos fiscais do Xero"
     },
     "states": {
       "loadingBatches": "Carregando lotes...",

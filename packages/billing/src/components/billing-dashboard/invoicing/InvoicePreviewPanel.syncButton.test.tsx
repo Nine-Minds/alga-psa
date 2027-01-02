@@ -10,6 +10,10 @@ const queueMock = vi.hoisted(() => vi.fn());
 const runMock = vi.hoisted(() => vi.fn());
 const outcomeMock = vi.hoisted(() => vi.fn());
 const voidMock = vi.hoisted(() => vi.fn());
+const syncStatusesSpy = vi.hoisted(() => vi.fn());
+const syncStatusFactory = vi.hoisted(() => ({
+  current: (_refreshKey: number) => ({ state: 'not_synced', provider: 'quickbooks_online' }) as Record<string, unknown>
+}));
 
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => ({ enabled: false, value: false, loading: false }) }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
@@ -23,7 +27,10 @@ vi.mock('../../../actions/accountingSyncActions', () => ({
   resolveAccountingDriftAccept: vi.fn(),
 }));
 vi.mock('../../invoices/useInvoiceSyncStatuses', () => ({
-  useInvoiceSyncStatuses: () => ({ statuses: { 'inv-1': { state: 'not_synced', provider: 'quickbooks_online' } }, hidden: false }),
+  useInvoiceSyncStatuses: (ids: string[], refreshKey = 0) => {
+    syncStatusesSpy(ids, refreshKey);
+    return { statuses: { 'inv-1': syncStatusFactory.current(refreshKey) }, hidden: false };
+  },
 }));
 vi.mock('../../invoices/InvoiceSyncBadge', () => ({ InvoiceSyncBadge: () => null, qboInvoiceDeepLink: vi.fn(), xeroInvoiceDeepLink: vi.fn() }));
 vi.mock('@alga-psa/billing/actions/invoiceQueries', () => ({
@@ -67,6 +74,8 @@ describe('InvoicePreviewPanel Sync to <provider> button', () => {
     queueMock.mockReset();
     runMock.mockReset();
     outcomeMock.mockReset();
+    syncStatusesSpy.mockReset();
+    syncStatusFactory.current = () => ({ state: 'not_synced', provider: 'quickbooks_online' });
     queueMock.mockResolvedValue({ queued: true, opId: 'op-1' });
     runMock.mockResolvedValue({ ran: true, status: 'succeeded' });
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
@@ -168,5 +177,37 @@ describe('InvoicePreviewPanel Sync to <provider> button', () => {
     await waitFor(() => expect(voidMock).toHaveBeenCalledWith('inv-1', 'duplicate'));
     await waitFor(() => expect(screen.queryByRole('button', { name: /Sync to QuickBooks/ })).toBeNull());
     expect(onInvoiceVoided).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes sync status after Sync to Xero fails on an unmapped tax region and renders a single deduplicated alert with settings link', async () => {
+    const xeroValidationError =
+      'Export validation failed: Invoice INV-1 line "Support" cannot be exported to Xero: tax region New York (US-NY) is not mapped to a Xero tax type. Map it in Settings → Integrations → Accounting → Xero → Tax codes, or mark the line explicitly non-taxable.';
+    syncStatusFactory.current = (refreshKey: number) =>
+      refreshKey === 0
+        ? { invoiceId: 'inv-1', state: 'not_synced', provider: 'xero' }
+        : {
+            invoiceId: 'inv-1',
+            state: 'error',
+            provider: 'xero',
+            error: xeroValidationError,
+            errorCode: 'missing_tax_mapping',
+            unmappedTaxRegions: [{ code: 'US-NY', name: 'New York' }],
+          };
+    outcomeMock.mockResolvedValue({ outcome: 'failed', reason: xeroValidationError });
+
+    renderPanel('finalized');
+    fireEvent.click(await screen.findByRole('button', { name: /Sync to Xero/ }));
+
+    await waitFor(() => {
+      expect(document.getElementById('invoice-sync-failed-alert')).toBeTruthy();
+    });
+    expect(syncStatusesSpy).toHaveBeenCalledWith(['inv-1'], 1);
+    // Deduplicated: only the refreshed persisted error alert renders, not a duplicate feedback banner.
+    expect(document.getElementById('invoice-sync-action-feedback-alert')).toBeNull();
+    const link = document.getElementById('invoice-sync-xero-tax-mappings-link') as HTMLAnchorElement | null;
+    expect(link).toBeTruthy();
+    expect(link!.getAttribute('href')).toBe(
+      '/msp/settings/integrations?category=accounting&accounting_integration=xero&xeroMappingTab=xero-live-tax-code-mappings'
+    );
   });
 });

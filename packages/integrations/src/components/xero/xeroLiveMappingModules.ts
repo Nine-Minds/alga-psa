@@ -46,6 +46,7 @@ import {
   translate,
   type ModuleTranslate
 } from '../accounting-mappings/moduleText';
+import { formatTaxRegionDisplayLabel } from './xeroTaxMappingGaps';
 
 /** Shared-policy answer for a Xero target kind (item = exclusive, account = shareable). */
 const xeroKindIsShareable = (kindId: string) =>
@@ -410,6 +411,17 @@ function createDiscountModule(tabLabel: string, t?: ModuleTranslate): Accounting
   };
 }
 
+function mapTaxRegionToOption(region: ITaxRegion): AccountingMappingEntityOption {
+  const displayName = region.region_name ?? region.region_code;
+  return {
+    id: region.region_code,
+    name: displayName,
+    active: Boolean(region.is_active),
+    code: region.region_code,
+    baseName: displayName
+  };
+}
+
 function createTaxCodeModule(tabLabel: string, t?: ModuleTranslate): AccountingMappingModule {
   return {
     id: 'xero-live-tax-code-mappings',
@@ -445,6 +457,69 @@ function createTaxCodeModule(tabLabel: string, t?: ModuleTranslate): AccountingM
     metadata: {
       enableJsonEditor: true
     },
+    unmappedActiveWarning: {
+      alertId: 'xero-live-tax-code-unmapped-warning',
+      title: (count) =>
+        translate(
+          t,
+          'integrations.accounting.modules.xero.taxCodes.unmappedWarningTitle',
+          '{{count}} active tax region(s) not mapped to Xero',
+          { count }
+        ),
+      description: (regions) =>
+        translate(
+          t,
+          'integrations.accounting.modules.xero.taxCodes.unmappedWarningDescription',
+          'Active tax regions without a Xero tax type mapping: {{regions}}. Draft and finalized Xero invoice exports referencing these regions will fail validation until mapped.',
+          {
+            regions: regions.map((region) => formatTaxRegionDisplayLabel(region.id, region.name)).join(', ')
+          }
+        ),
+      actionLabel: translate(
+        t,
+        'integrations.accounting.modules.xero.taxCodes.unmappedWarningAction',
+        'Map missing tax regions'
+      ),
+      tabBadge: (count) =>
+        translate(
+          t,
+          'integrations.accounting.modules.xero.taxCodes.unmappedTabBadge',
+          '{{count}} unmapped',
+          { count }
+        ),
+      summaryAlertId: 'xero-mapping-unmapped-tax-regions-summary',
+      summaryDescription: (count) =>
+        translate(
+          t,
+          'integrations.accounting.modules.xero.taxCodes.unmappedTabSummary',
+          '{{count}} active Alga tax region(s) are not mapped to Xero. Draft and finalized invoice exports referencing them will fail validation until mapped.',
+          { count }
+        ),
+      summaryActionLabel: translate(
+        t,
+        'integrations.accounting.modules.xero.taxCodes.unmappedWarningAction',
+        'Map missing tax regions'
+      ),
+      async loadSummary(context) {
+        const externalRealmId = context.realmId ?? null;
+        const [mappingsResult, regionsResult] = await Promise.all([
+          getExternalEntityMappings({
+            integrationType: ADAPTER_TYPE,
+            algaEntityType: 'tax_code',
+            externalRealmId
+          }),
+          getTaxRegions()
+        ]);
+        throwIfActionError(mappingsResult);
+        throwIfActionError(regionsResult);
+        const mappings = Array.isArray(mappingsResult) ? (mappingsResult as ExternalEntityMapping[]) : [];
+        const regions = Array.isArray(regionsResult) ? (regionsResult as ITaxRegion[]) : [];
+        return {
+          mappings,
+          algaEntities: regions.map(mapTaxRegionToOption)
+        };
+      }
+    },
     elements: {
       addButton: 'add-xero-live-taxcode-mapping-button',
       table: 'xero-live-taxcode-mappings-table',
@@ -467,10 +542,7 @@ function createTaxCodeModule(tabLabel: string, t?: ModuleTranslate): AccountingM
             name: taxRate.taxType ? `${taxRate.name} (${taxRate.taxType})` : taxRate.name
           }));
         },
-        mapAlga: (region) => ({
-          id: region.region_code,
-          name: region.region_name ?? region.region_code
-        })
+        mapAlga: mapTaxRegionToOption
       });
     },
     create(context, input) {

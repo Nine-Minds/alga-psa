@@ -223,7 +223,8 @@
           "taxRegion": "Alga-skatteregion",
           "paymentTerm": "Alga-betalningsvillkor",
           "automaticDiscounts": "Automatiska avtalsrabatter",
-          "product": "[Produkt] {{name}}"
+          "product": "[Produkt] {{name}}",
+          "inactiveSuffix": "Inaktiv"
         },
         "xeroCsv": {
           "clients": {
@@ -333,7 +334,12 @@
             "addTitle": "Lägg till skattemappning för direktanslutning till Xero",
             "editTitle": "Redigera skattemappning för direktanslutning till Xero",
             "helpText": "Välj den Xero-skattetyp som ska exporteras för den här Alga-skatteregionen.",
-            "deleteTitle": "Radera skattekodsmappning"
+            "deleteTitle": "Radera skattekodsmappning",
+            "unmappedWarningTitle": "{{count}} aktiv(a) skatteregion(er) inte mappade till Xero",
+            "unmappedWarningDescription": "Aktiva skatteregioner utan mappning till Xero-skattetyp: {{regions}}. Utkast och slutförda Xero-fakturaexporter som hänvisar till dessa regioner misslyckas i valideringen tills de mappas.",
+            "unmappedWarningAction": "Mappa saknade skatteregioner",
+            "unmappedTabBadge": "{{count}} omappade",
+            "unmappedTabSummary": "{{count}} aktiv(a) Alga-skatteregion(er) är inte mappade till Xero. Utkast och slutförda fakturaexporter som hänvisar till dem misslyckas i valideringen tills de mappas."
           },
           "target": {
             "label": "Mappa till",

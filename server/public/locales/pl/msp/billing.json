@@ -409,7 +409,8 @@
       "creating": "Tworzenie...",
       "cancelBatch": "Anuluj partię",
       "retry": "Ponów",
-      "resolveUnmapped": "Rozwiąż niezmapowane pozycje"
+      "resolveUnmapped": "Rozwiąż niezmapowane pozycje",
+      "openXeroTaxMappings": "Skonfiguruj mapowania kodów podatkowych Xero"
     },
     "states": {
       "loadingBatches": "Ładowanie partii...",

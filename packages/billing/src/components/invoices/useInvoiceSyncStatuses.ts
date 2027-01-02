@@ -21,12 +21,16 @@ export interface UseInvoiceSyncStatusesResult {
  * If the action reports the capability unavailable or throws, the `hidden` flag is set and
  * the caller should render no QuickBooks column.
  */
-export function useInvoiceSyncStatuses(invoiceIds: string[]): UseInvoiceSyncStatusesResult {
+export function useInvoiceSyncStatuses(
+  invoiceIds: string[],
+  refreshKey = 0
+): UseInvoiceSyncStatusesResult {
   const [statuses, setStatuses] = useState<Record<string, InvoiceSyncStatus>>({});
   const [loadedKey, setLoadedKey] = useState('');
   const [hidden, setHidden] = useState(false);
 
   const stableKey = invoiceIds.slice().sort().join(',');
+  const requestKey = `${stableKey}:${refreshKey}`;
 
   useEffect(() => {
     if (invoiceIds.length === 0) {
@@ -42,22 +46,24 @@ export function useInvoiceSyncStatuses(invoiceIds: string[]): UseInvoiceSyncStat
         if (!isMounted) return;
         if (invoiceIds.length > 0 && Object.keys(result).length === 0) {
           setHidden(true);
+        } else {
+          setHidden(false);
         }
         setStatuses(result);
-        setLoadedKey(stableKey);
+        setLoadedKey(requestKey);
       })
       .catch(() => {
         if (!isMounted) return;
         // Any error (Forbidden, Enterprise Edition, network) → hide the column
         setHidden(true);
-        setLoadedKey(stableKey);
+        setLoadedKey(requestKey);
       });
 
     return () => {
       isMounted = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stableKey]);
+  }, [stableKey, refreshKey]);
 
-  return { statuses, loading: loadedKey !== stableKey, hidden };
+  return { statuses, loading: invoiceIds.length > 0 && loadedKey !== requestKey, hidden };
 }

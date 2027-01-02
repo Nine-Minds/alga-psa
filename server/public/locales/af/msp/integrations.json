@@ -223,7 +223,8 @@
           "taxRegion": "Alga-belastingstreek",
           "paymentTerm": "Alga-betalingsvoorwaarde",
           "automaticDiscounts": "Outomatiese kontrakafslag",
-          "product": "[Produk] {{name}}"
+          "product": "[Produk] {{name}}",
+          "inactiveSuffix": "Onaktief"
         },
         "xeroCsv": {
           "clients": {
@@ -333,7 +334,12 @@
             "addTitle": "Voeg regstreekse Xero-belastingkartering by",
             "editTitle": "Wysig regstreekse Xero-belastingkartering",
             "helpText": "Kies die Xero-belastingtipe wat vir hierdie Alga-belastingstreek uitgevoer moet word.",
-            "deleteTitle": "Skrap belastingkodekartering"
+            "deleteTitle": "Skrap belastingkodekartering",
+            "unmappedWarningTitle": "{{count}} aktiewe belastingstreek(streke) nie aan Xero gekarteer nie",
+            "unmappedWarningDescription": "Aktiewe belastingstreke sonder 'n Xero-belastingtipekartering: {{regions}}. Konsep- en gefinaliseerde Xero-faktuuruitvoere wat na hierdie streke verwys, sal validering druip totdat dit gekarteer is.",
+            "unmappedWarningAction": "Karteer ontbrekende belastingstreke",
+            "unmappedTabBadge": "{{count}} ongekarteer",
+            "unmappedTabSummary": "{{count}} aktiewe Alga-belastingstreek(streke) is nie aan Xero gekarteer nie. Konsep- en gefinaliseerde faktuuruitvoere wat daarna verwys, sal validering druip totdat dit gekarteer is."
           },
           "target": {
             "label": "Karteer na",

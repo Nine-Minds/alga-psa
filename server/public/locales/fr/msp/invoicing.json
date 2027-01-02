@@ -985,7 +985,9 @@
       "acceptTaxRefusedCredit": "La taxe n’a pas été modifiée : un crédit a été appliqué à cette facture.",
       "acceptTaxRefusedExport": "La taxe n’a pas été modifiée : un export comptable de cette facture est en cours. Réessayez une fois terminé.",
       "driftReexportFailed": "Échec de la réexportation.",
-      "driftAcceptFailed": "Échec de l’acceptation."
+      "driftAcceptFailed": "Échec de l’acceptation.",
+      "openXeroTaxMappings": "Configurer les associations de codes de taxe Xero",
+      "unmappedTaxRegionHint": "Région(s) fiscale(s) non associée(s) : {{regions}}"
     },
     "paymentLink": {
       "copy": "Copier le lien de paiement",
@@ -2477,11 +2479,11 @@
             "labelFontWeight": {
               "label": "Graisse",
               "options": {
-                "default": "Par défaut",
                 "400": "Normal (400)",
                 "500": "Moyen (500)",
                 "600": "Demi-gras (600)",
-                "700": "Gras (700)"
+                "700": "Gras (700)",
+                "default": "Par défaut"
               }
             },
             "labelFontSize": {

@@ -223,7 +223,8 @@
           "taxRegion": "Région fiscale Alga",
           "paymentTerm": "Conditions de paiement Alga",
           "automaticDiscounts": "Remises automatiques sur les contrats",
-          "product": "[Produit] {{name}}"
+          "product": "[Produit] {{name}}",
+          "inactiveSuffix": "Inactif"
         },
         "xeroCsv": {
           "clients": {
@@ -333,7 +334,12 @@
             "addTitle": "Ajouter un mappage de taxes Xero live",
             "editTitle": "Modifier le mappage de taxes Xero live",
             "helpText": "Sélectionnez le type de taxe Xero à exporter pour cette région fiscale Alga.",
-            "deleteTitle": "Supprimer le mappage de code fiscal"
+            "deleteTitle": "Supprimer le mappage de code fiscal",
+            "unmappedWarningTitle": "{{count}} région(s) fiscale(s) active(s) non associée(s) à Xero",
+            "unmappedWarningDescription": "Régions fiscales actives sans association de type de taxe Xero : {{regions}}. Les exports de factures Xero en brouillon et finalisées faisant référence à ces régions échoueront à la validation tant qu’elles ne seront pas associées.",
+            "unmappedWarningAction": "Associer les régions fiscales manquantes",
+            "unmappedTabBadge": "{{count}} non associée(s)",
+            "unmappedTabSummary": "{{count}} région(s) fiscale(s) Alga active(s) ne sont pas associées à Xero. Les exports de factures en brouillon et finalisées qui y font référence échoueront à la validation tant qu’elles ne seront pas associées."
           },
           "target": {
             "label": "Associer à",

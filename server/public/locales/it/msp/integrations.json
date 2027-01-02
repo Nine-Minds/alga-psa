@@ -223,7 +223,8 @@
           "taxRegion": "Regione fiscale Alga",
           "paymentTerm": "Termine di pagamento Alga",
           "automaticDiscounts": "Sconti automatici dei contratti",
-          "product": "[Prodotto] {{name}}"
+          "product": "[Prodotto] {{name}}",
+          "inactiveSuffix": "Inattivo"
         },
         "xeroCsv": {
           "clients": {
@@ -333,7 +334,12 @@
             "addTitle": "Aggiungi mappatura imposte Xero live",
             "editTitle": "Modifica mappatura imposte Xero live",
             "helpText": "Seleziona il tipo di imposta Xero da esportare per questa regione fiscale Alga.",
-            "deleteTitle": "Elimina mappatura codice d'imposta"
+            "deleteTitle": "Elimina mappatura codice d'imposta",
+            "unmappedWarningTitle": "{{count}} regione/i fiscale/i attiva/e non mappata/e in Xero",
+            "unmappedWarningDescription": "Regioni fiscali attive senza mappatura del tipo di imposta Xero: {{regions}}. Le esportazioni di fatture Xero in bozza e finalizzate che fanno riferimento a queste regioni non supereranno la convalida finché non saranno mappate.",
+            "unmappedWarningAction": "Mappa le regioni fiscali mancanti",
+            "unmappedTabBadge": "{{count}} non mappate",
+            "unmappedTabSummary": "{{count}} regione/i fiscale/i Alga attiva/e non sono mappate in Xero. Le esportazioni di fatture in bozza e finalizzate che vi fanno riferimento non supereranno la convalida finché non saranno mappate."
           },
           "target": {
             "label": "Associa a",

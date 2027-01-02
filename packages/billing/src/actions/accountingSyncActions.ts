@@ -374,6 +374,10 @@ export interface InvoiceSyncStatus {
   docNumber?: string | null;
   lastSyncedAt?: string | null;
   error?: string | null;
+  /** Structured error code (e.g. 'missing_tax_mapping') when state is 'error'. */
+  errorCode?: string | null;
+  /** Unmapped tax regions reported by pre-export validation when state is 'error'. */
+  unmappedTaxRegions?: Array<{ code: string; name?: string | null }>;
   /** Intuit environment of the connection — drives the View-in-QuickBooks deep link. */
   environment?: 'sandbox' | 'production';
   /** Accounting provider that owns this mapping; gates provider-specific links. */
@@ -386,6 +390,73 @@ export interface InvoiceSyncStatus {
    * tax" would apply. Absent for any other drift.
    */
   pendingExternalTax?: number | null;
+}
+
+function parseUnmappedTaxDiagnosticsFromErrorText(errorText: string | null | undefined): {
+  errorCode: string | null;
+  unmappedTaxRegions: Array<{ code: string; name?: string | null }>;
+} {
+  if (!errorText) {
+    return { errorCode: null, unmappedTaxRegions: [] };
+  }
+  const regionsByCode = new Map<string, { code: string; name?: string | null }>();
+  const namedRegionRe = /tax region ([^.()]+?)\s*\(([^)]+)\)\s+is not mapped to a Xero tax type/gi;
+  for (const match of errorText.matchAll(namedRegionRe)) {
+    const name = match[1]?.trim() || null;
+    const code = match[2]?.trim();
+    if (code && !regionsByCode.has(code)) {
+      regionsByCode.set(code, { code, name });
+    }
+  }
+  const bareRegionRe = /tax region ([^\s.,;:()]+)\s+is not mapped to a Xero tax type/gi;
+  for (const match of errorText.matchAll(bareRegionRe)) {
+    const code = match[1]?.trim();
+    if (code && !regionsByCode.has(code)) {
+      regionsByCode.set(code, { code, name: null });
+    }
+  }
+  const legacyRegionRe = /no tax type is configured for tax region ([^\s.,;:()]+)/gi;
+  for (const match of errorText.matchAll(legacyRegionRe)) {
+    const code = match[1]?.trim();
+    if (code && !regionsByCode.has(code)) {
+      regionsByCode.set(code, { code, name: null });
+    }
+  }
+
+  const matchesGenericXeroTaxError =
+    regionsByCode.size > 0 ||
+    /no tax region or Xero tax type is configured/i.test(errorText) ||
+    /no tax type is configured/i.test(errorText);
+
+  return {
+    errorCode: matchesGenericXeroTaxError ? 'missing_tax_mapping' : null,
+    unmappedTaxRegions: Array.from(regionsByCode.values())
+  };
+}
+
+function parseTimestampMs(value: unknown): number {
+  if (!value) return NaN;
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
+  return Date.parse(String(value));
+}
+
+function latestTimestampMs(...values: unknown[]): number {
+  let max = NaN;
+  for (const value of values) {
+    const ms = parseTimestampMs(value);
+    if (Number.isFinite(ms) && (!Number.isFinite(max) || ms > max)) {
+      max = ms;
+    }
+  }
+  return max;
+}
+
+function isTimestampNewer(candidateMs: number, ...baselines: unknown[]): boolean {
+  if (!Number.isFinite(candidateMs)) return false;
+  const baselineMs = latestTimestampMs(...baselines);
+  if (!Number.isFinite(baselineMs)) return false;
+  return candidateMs > baselineMs;
 }
 
 function pendingExternalTaxFor(metadata: Record<string, any> | null | undefined): number | null {
@@ -422,30 +493,102 @@ export const getInvoiceSyncStatuses = withAuth(async (
   const integrationType = integration.adapterType;
   const targetRealm = integration.targetRealm;
 
-  const [mappings, ops] = await Promise.all([
-    tenantDb(knex, tenant).table('tenant_external_entity_mappings')
+  const db = tenantDb(knex, tenant);
+  const [mappings, ops, openBatchErrors] = await Promise.all([
+    db.table('tenant_external_entity_mappings')
       .where({ integration_type: integrationType, alga_entity_type: 'invoice' })
       .whereIn('alga_entity_id', ids)
       // Organisation-scoped and tombstones excluded: another company's or an
       // unlinked mapping must never determine the displayed status.
       .where('external_realm_id', targetRealm)
       .whereNull('deleted_at')
-      .select('alga_entity_id', 'external_entity_id', 'sync_status', 'last_synced_at', 'metadata'),
-    tenantDb(knex, tenant).table('accounting_sync_operations')
-      .where({ adapter_type: integrationType, operation: 'export_invoice', alga_entity_type: 'invoice' })
+      .select(
+        'alga_entity_id',
+        'external_entity_id',
+        'sync_status',
+        'last_synced_at',
+        'updated_at',
+        'created_at',
+        'metadata'
+      ),
+    db.table('accounting_sync_operations')
+      .where({ adapter_type: integrationType, alga_entity_type: 'invoice' })
+      .whereIn('operation', ['export_invoice', 'export_credit_memo'])
       .whereIn('alga_entity_id', ids)
       .where('target_realm', targetRealm)
-      .whereIn('status', ['pending', 'in_progress', 'skipped'])
-      .select('alga_entity_id', 'status', 'last_error', 'attempts')
+      .whereIn('status', ['pending', 'in_progress', 'skipped', 'failed'])
+      .select('alga_entity_id', 'status', 'last_error', 'attempts', 'operation', 'created_at', 'processed_at'),
+    db.tenantJoin(
+      db.tenantJoin(
+        db.table('accounting_export_errors as err'),
+        'accounting_export_lines as line',
+        'err.line_id',
+        'line.line_id'
+      ),
+      'accounting_export_batches as batch',
+      'err.batch_id',
+      'batch.batch_id'
+    )
+      .where({
+        'batch.adapter_type': integrationType,
+        'batch.target_realm': targetRealm,
+        'err.resolution_state': 'open'
+      })
+      .where('batch.status', '!=', 'cancelled')
+      .whereIn('line.document_id', ids)
+      .orderBy('err.created_at', 'desc')
+      .select(
+        'line.document_id',
+        'err.code',
+        'err.message',
+        'err.metadata',
+        'err.created_at',
+        'batch.batch_id',
+        'batch.created_at as batch_created_at'
+      )
   ]);
 
   const mappingByInvoice = new Map(mappings.map((row: any) => [row.alga_entity_id, row]));
-  const opByInvoice = new Map<string, any>();
+  const isTerminalErrorOp = (status: string) => status === 'skipped' || status === 'failed';
+  const opTimestampMs = (op: any): number =>
+    op ? latestTimestampMs(op.processed_at, op.created_at) : NaN;
+
+  // Track the latest active (pending/in_progress) and latest terminal
+  // (failed/skipped) op separately using numeric epoch comparison so JS Date
+  // instances from pg compare chronologically and a newer re-queued op is
+  // never masked by an older dead failure.
+  const latestActiveOpByInvoice = new Map<string, any>();
+  const latestTerminalOpByInvoice = new Map<string, any>();
   for (const op of ops) {
-    // skipped (terminal failure) outranks queued for display purposes
-    const existing = opByInvoice.get(op.alga_entity_id);
-    if (!existing || op.status === 'skipped') {
-      opByInvoice.set(op.alga_entity_id, op);
+    const targetMap = isTerminalErrorOp(op.status)
+      ? latestTerminalOpByInvoice
+      : latestActiveOpByInvoice;
+    const existing = targetMap.get(op.alga_entity_id);
+    if (!existing) {
+      targetMap.set(op.alga_entity_id, op);
+      continue;
+    }
+    const candidateMs = opTimestampMs(op);
+    const existingMs = opTimestampMs(existing);
+    if (Number.isFinite(candidateMs) && (!Number.isFinite(existingMs) || candidateMs > existingMs)) {
+      targetMap.set(op.alga_entity_id, op);
+    }
+  }
+
+  // Group open batch errors by invoice, keeping only errors from each
+  // invoice's most recent non-cancelled batch (rows arrive newest-first).
+  const latestBatchIdByInvoice = new Map<string, string>();
+  const batchErrorsByInvoice = new Map<string, any[]>();
+  for (const errRow of openBatchErrors as any[]) {
+    const docId = errRow?.document_id;
+    if (!docId) continue;
+    const rowBatchId = String(errRow.batch_id ?? '');
+    const latestBatchId = latestBatchIdByInvoice.get(docId);
+    if (latestBatchId === undefined) {
+      latestBatchIdByInvoice.set(docId, rowBatchId);
+      batchErrorsByInvoice.set(docId, [errRow]);
+    } else if (latestBatchId === rowBatchId) {
+      batchErrorsByInvoice.get(docId)!.push(errRow);
     }
   }
 
@@ -460,20 +603,72 @@ export const getInvoiceSyncStatuses = withAuth(async (
   const result: Record<string, InvoiceSyncStatus> = {};
   for (const invoiceId of ids) {
     const mapping = mappingByInvoice.get(invoiceId);
-    const op = opByInvoice.get(invoiceId);
+    const activeOp = latestActiveOpByInvoice.get(invoiceId);
+    const terminalOp = latestTerminalOpByInvoice.get(invoiceId);
+    const batchErrors = batchErrorsByInvoice.get(invoiceId) ?? [];
+    const latestBatchError = batchErrors[0] ?? null;
+    const latestBatchErrorMs = latestBatchError
+      ? latestTimestampMs(latestBatchError.created_at, latestBatchError.batch_created_at)
+      : NaN;
+    const hasActiveBatchError = Boolean(
+      latestBatchError &&
+        (!mapping ||
+          isTimestampNewer(
+            latestBatchErrorMs,
+            mapping.last_synced_at,
+            mapping.updated_at,
+            mapping.created_at
+          ))
+    );
+
+    const activeOpMs = opTimestampMs(activeOp);
+    const terminalOpMs = opTimestampMs(terminalOp);
+    const terminalOpApplies = Boolean(
+      terminalOp &&
+        (terminalOp.status === 'skipped'
+          ? !mapping
+          : !mapping ||
+            isTimestampNewer(
+              terminalOpMs,
+              mapping.last_synced_at,
+              mapping.updated_at,
+              mapping.created_at
+            ))
+    );
+
+    let effectiveOp: any;
+    if (activeOp && terminalOpApplies) {
+      if (Number.isFinite(activeOpMs) && Number.isFinite(terminalOpMs)) {
+        effectiveOp = activeOpMs > terminalOpMs ? activeOp : terminalOp;
+      } else if (Number.isFinite(activeOpMs)) {
+        effectiveOp = activeOp;
+      } else {
+        effectiveOp = terminalOp;
+      }
+    } else if (activeOp) {
+      effectiveOp = activeOp;
+    } else if (terminalOpApplies) {
+      effectiveOp = terminalOp;
+    }
+
+    const effectiveOpMs = opTimestampMs(effectiveOp);
+    const effectiveOpIsTerminal = Boolean(effectiveOp && isTerminalErrorOp(effectiveOp.status));
+    const hasActiveOpError = Boolean(
+      effectiveOpIsTerminal ||
+        (effectiveOp &&
+          !effectiveOpIsTerminal &&
+          effectiveOp.status === 'pending' &&
+          effectiveOp.attempts > 0 &&
+          effectiveOp.last_error)
+    );
 
     let state: InvoiceSyncState = 'not_synced';
-    if (op?.status === 'skipped' && !mapping) {
-      // A terminal skipped op only matters while the invoice has never been
-      // exported — once a mapping exists, a later export succeeded and the
-      // mapping is the live truth.
+    if (hasActiveOpError) {
       state = 'error';
-    } else if (op && op.status !== 'skipped' && op.status === 'pending' && op.attempts > 0 && op.last_error) {
-      // The export was attempted and failed; the op stays pending only so a
-      // later cycle can retry it. Say so instead of presenting it as queued.
-      state = 'error';
-    } else if (op && op.status !== 'skipped') {
+    } else if (effectiveOp && !effectiveOpIsTerminal) {
       state = 'queued';
+    } else if (hasActiveBatchError) {
+      state = 'error';
     } else if (mapping?.sync_status === MAPPING_SYNC_STATUS.drift) {
       state = 'drift';
     } else if (
@@ -485,13 +680,75 @@ export const getInvoiceSyncStatuses = withAuth(async (
       state = 'synced';
     }
 
+    const batchErrorMessage =
+      hasActiveBatchError && batchErrors.length > 0
+        ? Array.from(new Set(batchErrors.map((item) => String(item.message ?? '').trim()).filter(Boolean))).join(' | ')
+        : null;
+    const errorMessage = hasActiveOpError
+      ? (effectiveOp?.last_error ?? batchErrorMessage ?? null)
+      : state === 'error'
+        ? (batchErrorMessage ?? effectiveOp?.last_error ?? null)
+        : (effectiveOp?.last_error ?? null);
+
+    let errorCode: string | null = null;
+    let unmappedTaxRegions: Array<{ code: string; name?: string | null }> | undefined;
+
+    if (state === 'error') {
+      const regionsByCode = new Map<string, { code: string; name?: string | null }>();
+      const useBatchErrorDiagnostics =
+        hasActiveBatchError &&
+        (!hasActiveOpError ||
+          !Number.isFinite(effectiveOpMs) ||
+          !Number.isFinite(latestBatchErrorMs) ||
+          latestBatchErrorMs >= effectiveOpMs);
+      if (useBatchErrorDiagnostics) {
+        for (const errRow of batchErrors) {
+          if (errRow.code === 'missing_tax_mapping') {
+            errorCode = 'missing_tax_mapping';
+            const meta = errRow.metadata && typeof errRow.metadata === 'object'
+              ? (errRow.metadata as Record<string, unknown>)
+              : null;
+            const code = typeof meta?.tax_region === 'string' && meta.tax_region.trim()
+              ? meta.tax_region.trim()
+              : null;
+            const name = typeof meta?.tax_region_name === 'string' && meta.tax_region_name.trim()
+              ? meta.tax_region_name.trim()
+              : null;
+            if (code && !regionsByCode.has(code)) {
+              regionsByCode.set(code, { code, name });
+            }
+          } else if (!errorCode && typeof errRow.code === 'string') {
+            errorCode = errRow.code;
+          }
+        }
+      }
+
+      if (!errorCode || (errorCode === 'missing_tax_mapping' && regionsByCode.size === 0)) {
+        const parsed = parseUnmappedTaxDiagnosticsFromErrorText(errorMessage);
+        if (!errorCode && parsed.errorCode) {
+          errorCode = parsed.errorCode;
+        }
+        for (const region of parsed.unmappedTaxRegions) {
+          if (!regionsByCode.has(region.code)) {
+            regionsByCode.set(region.code, region);
+          }
+        }
+      }
+
+      if (regionsByCode.size > 0) {
+        unmappedTaxRegions = Array.from(regionsByCode.values());
+      }
+    }
+
     result[invoiceId] = {
       invoiceId,
       state,
       externalId: mapping?.external_entity_id ?? null,
       docNumber: mapping?.metadata?.doc_number ?? null,
       lastSyncedAt: mapping?.last_synced_at ?? null,
-      error: op?.last_error ?? null,
+      error: errorMessage,
+      ...(errorCode ? { errorCode } : {}),
+      ...(unmappedTaxRegions ? { unmappedTaxRegions } : {}),
       environment,
       provider: integrationType === 'xero' ? 'xero' : 'qbo',
       pendingExternalTax: state === 'drift' ? pendingExternalTaxFor(mapping?.metadata) : null
