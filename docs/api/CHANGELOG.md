@@ -2,6 +2,15 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2027-01-01 — Billing profile writes and invoice layouts on clients are checked
+
+**Affected endpoints:** `POST`, `PUT` and `DELETE` on `/api/v1/clients/{id}/billing-profiles` and below, `POST /api/v1/clients`, `PUT /api/v1/clients/{id}`
+
+- **Billing profiles.** Every write, including rename, archive and delete, needs `billing:update` as well as `client:update`; otherwise it returns `403`. Before, only changes to a billing setting did.
+- **Invoice layout.** An `invoice_template_id` that is neither one of the tenant's layouts nor a standard layout returns `400`. Sending the stored value again is not checked, and an empty string is stored as `null`.
+
+**Migration note:** Integrations that manage billing profiles with `client:update` alone need `billing:update` added to their role.
+
 ## 2027-01-01 — Exported drafts cannot be deleted
 
 **Affected endpoints:** `DELETE /api/v1/invoices/{id}`

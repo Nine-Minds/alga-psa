@@ -149,7 +149,7 @@ Three defaults catch people out:
 
 ## Clients, contacts, interactions and opportunities
 
-Opening a client needs both `client:read` and `contact:read`. A client's billing settings, contracts and tax assignment are saved with `client:update`, not with the `billing` permissions.
+Opening a client needs both `client:read` and `contact:read`. A client's contracts and tax assignment are saved with `client:update`. Its billing settings need `billing:update` too: payment terms, billing cycle and schedule, credit limit, invoice delivery and layout, billing contact and email, invoice copy recipients, and billing profiles. Tax region and currency do not.
 
 **Clients list**
 
@@ -157,12 +157,12 @@ Opening a client needs both `client:read` and `contact:read`. A client's billing
 | --- | --- | --- |
 | See the clients list | `client:read` | The list is empty, with no error |
 | See open ticket counts | `ticket:read` | The counts are missing |
-| Add a client | `client:create` | The save is refused |
+| Add a client | `client:create`. Billing values also need `billing:update`. | The save is refused. Without `billing:update`, the client is saved with default billing settings and a warning. |
 | Add a location while creating a client | `client:update` | The client is saved without the location |
 | Add a contact while creating a client | `contact:create` | The client is saved without the contact |
 | Pick an account manager | `user:read` | The picker is empty |
 | Tag a client | `client:update`. A new tag also needs `tag:create`. | The tag is refused |
-| Import clients from CSV | `client:read` and `client:create`. Updating existing clients also needs `client:update`. | Every row fails |
+| Import clients from CSV | `client:read` and `client:create`. Updating existing clients also needs `client:update`, and billing columns need `billing:update`. | Every row fails; without `billing:update`, only rows with billing values |
 | Export clients | `client:read` | The export is refused |
 | Deactivate or reactivate a client | `client:update`. Including its contacts also needs `contact:update`. | The action is refused |
 | Delete a client | `client:delete` | The delete is refused |
@@ -197,6 +197,8 @@ Opening a client needs both `client:read` and `contact:read`. A client's billing
 | Edit a contact, notes or avatar | `contact:update` | The save is refused |
 | Deactivate a contact | `contact:update` | The action is refused |
 | Delete a contact | `contact:delete` | The delete is refused |
+| Change billing settings, invoice copy recipients or the billing schedule | `client:update` and `billing:update` | The fields are read-only |
+| Create, change, archive or delete a billing profile | `client:update` and `billing:update` | The change is refused |
 | Import contacts | `contact:read`, `client:read` and `contact:create` | The import is refused |
 | See the client portal section on a contact | `client:read` | The section is hidden |
 | See the contact's portal user and invitation history | `user:read` | They do not show |
