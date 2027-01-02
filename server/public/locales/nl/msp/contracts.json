@@ -679,7 +679,9 @@
       "protectedEndDate": "De einddatum moet op of na {{boundary}} liggen om beschermde servicehistorie mee te nemen.",
       "protectedCadenceOwner": "Deze contractregel is al gefactureerd of vastgezet, dus het schema waarop deze factureert kan niet wijzigen. De facturatiefrequentie kan nog wel worden bevestigd als de facturatiecyclus waarop de regel factureert.",
       "cannotEditWithInvoices": "Kan contractregel niet bewerken: dit contract heeft bijbehorende facturen. Contractregels kunnen niet worden bewerkt zodra facturen zijn gegenereerd.",
-      "reloadLatest": "Laatste versie laden"
+      "reloadLatest": "Laatste versie laden",
+      "ignoredRatesChanged": "De genegeerde serviceprijzen zijn gewijzigd sinds ze werden getoond. Er is niets gewijzigd. Controleer ze en probeer het opnieuw.",
+      "failedToClearIgnoredRates": "De genegeerde serviceprijzen konden niet worden gewist"
     },
     "loading": {
       "contractLines": "Contractregels laden",
@@ -709,6 +711,11 @@
       "rateTaxAllocation": "Tarief (voor belastingtoewijzing)",
       "shareOfLineFee": "Aandeel in het regeltarief",
       "title": "Services ({{count}})",
+      "configurationRepairNeedsReview": "Laad de contractregel opnieuw. Als er nog steeds een niet-ondersteund type staat, verwijdert u de service, slaat u de regel op en voegt u de service daarna opnieuw toe met het juiste factureringstype en de juiste tarieven. Neem contact op met support als u de regel niet kunt bewerken.",
+      "configurationRepaired": "Serviceconfiguratie hersteld",
+      "unsupportedConfiguration": "Niet-ondersteunde factureringsconfiguratie ({{type}})",
+      "missingConfigurationType": "type ontbreekt",
+      "repairConfiguration": "Serviceconfiguratie herstellen",
       "typeLabel": "{{type}}-service",
       "unitOfMeasure": "Meeteenheid",
       "unitPlaceholder": "eenheid",
@@ -806,6 +813,12 @@
     "inactive": "Inactief",
     "marketplaceBinding": {
       "openPanel": "Marketplace-koppeling, prijsregels & impactvoorbeeld"
+    },
+    "ignoredRates": {
+      "notice": "De facturering negeert deze aangepaste prijzen van services in de bundel. Wissen verandert de factuur niet. Zolang ze niet zijn gewist, kan deze regel niet worden verlengd of gekopieerd.",
+      "clear": "Genegeerde prijzen wissen",
+      "resetIntro": "Na het herstellen negeert de facturering deze aangepaste prijzen van services in de bundel. Wissen verandert de factuur niet.",
+      "alsoClear": "Deze prijzen ook wissen"
     }
   },
   "contractLineEdit": {
@@ -2611,7 +2624,15 @@
       "title": "Verwachte activiteit",
       "useRecent": "Gemiddelde van de laatste 3 factureringsperioden gebruiken",
       "varyByPeriod": "Activiteit per factuur instellen",
-      "zeroActivity": "Deze service draagt niets bij totdat de verwachte activiteit groter is dan nul."
+      "zeroActivity": "Deze service draagt niets bij totdat de verwachte activiteit groter is dan nul.",
+      "advanceTiming": "Vooraf",
+      "arrearsTiming": "Achteraf",
+      "entriesPerPeriod": "Registraties per periode",
+      "afterHoursPercent": "% buiten kantooruren",
+      "historyLoaded": "Historische activiteit geladen",
+      "invalidEntries": "Voer een positief geheel getal in.",
+      "invalidAfterHours": "Voer een percentage van 0 tot 100 in.",
+      "shapeHint": "De verdeling geldt voor elke periode. Lege velden gebruiken één registratie en het normale verbruikstarief van de bundel."
     },
     "compare": {
       "added": "Toegevoegd",
@@ -2640,6 +2661,7 @@
       "title": "De simulatie kan niet worden uitgevoerd",
       "baselineTitle": "Het huidige contract kan niet worden gesimuleerd, dus er is niets om mee te vergelijken",
       "unsupportedLineType": "Contractregel \"{{lineName}}\" heeft het regeltype \"{{lineType}}\", dat de simulator niet kan berekenen. Wijzig de regel naar Vast, Per uur of Gebruik en simuleer opnieuw.",
+      "hourlyPricingBlocked": "{{detail}}",
       "unsupportedServiceConfiguration": "\"{{serviceName}}\" op contractregel \"{{lineName}}\" heeft het configuratietype \"{{configurationType}}\", dat de simulator niet kan berekenen. Stel de dienst in op Vast, Per uur, Gebruik of Bundel en simuleer opnieuw.",
       "serviceNotInCatalog": "Contractregel \"{{lineName}}\" gebruikt een dienst die niet meer in de dienstencatalogus staat ({{serviceId}}). Verwijder de dienst van de regel of herstel de dienst en simuleer opnieuw.",
       "poolMissing": "\"{{serviceName}}\" op contractregel \"{{lineName}}\" is ingesteld als bundel, maar heeft geen pool met inbegrepen uren. Voeg de inbegrepen uren van de pool toe aan de contractregel en simuleer opnieuw.",
@@ -2648,6 +2670,7 @@
       "clientRequired": "Selecteer een klant voordat u simuleert.",
       "historyRequiresClient": "Historische aannames vereisen een scenario dat aan een echte klant is gekoppeld. Kies een klant voor deze simulatie en probeer het opnieuw.",
       "invalidReplayRange": "Het afspeelbereik is ongeldig. Kies een bereik dat eindigt na het begin en niet meer dan 120 factureringsperiodes beslaat.",
+      "invalidActivityShape": "Het activiteitenpatroon is ongeldig. Gebruik een positief geheel getal voor registraties per periode en een percentage buiten kantooruren van 0 tot 100.",
       "scenarioInvalid": "Dit scenario kan niet worden gesimuleerd omdat de opzet onvolledig is. Laad de pagina opnieuw en probeer het opnieuw.",
       "scenarioReferenceInvalid": "Dit scenario verwijst naar iets dat niet meer beschikbaar is, zoals een contractregel, dienst, belastingtarief of klantlocatie. Laad de pagina opnieuw om met het huidige contract te beginnen.",
       "horizonTooLong": "Een simulatie kan maximaal {{maxPeriods}} volledige factureringsperioden beslaan. Kies een kortere horizon.",
@@ -2865,7 +2888,22 @@
         "timing": "Moment",
         "minimum": "Minimumwaarde",
         "maximum": "Maximumwaarde"
-      }
+      },
+      "editPool": "Inbegrepen bundel bewerken",
+      "sharedPoolHint": "Deze voorwaarden gelden voor elke dienst in deze bundel.",
+      "poolOveragePerHour": "Overschrijding per uur ({{currency}})",
+      "poolOveragePerUnit": "Overschrijding per eenheid ({{currency}})",
+      "poolRollover": "Ongebruikt tegoed overdragen",
+      "applyPoolEdit": "Toepassen op simulatie",
+      "poolEditChanged": "De bundel van de geselecteerde dienst is gewijzigd. Open de bundeleditor opnieuw.",
+      "poolEditUnavailable": "De bundel van deze dienst kan hier niet worden bewerkt. Controleer de bundelconfiguratie.",
+      "saveScenario": "Scenario opslaan",
+      "reloadScenario": "Opgeslagen scenario laden",
+      "savedInTab": "Scenario opgeslagen in dit tabblad.",
+      "saveFailed": "Deze browser kon het scenario niet opslaan.",
+      "noSavedScenario": "Er is in dit tabblad geen opgeslagen scenario voor dit contract.",
+      "reloaded": "Opgeslagen scenario geladen.",
+      "reloadFailed": "Deze browser kon het opgeslagen scenario niet laden."
     },
     "timeline": {
       "deltaDown": "−{{amount}} ten opzichte van het huidige contract",

@@ -185,6 +185,7 @@ export function buildAlgaPayConfirmationReconcileIdempotencyKey(
 // ── Pure Precondition Evaluation ─────────────────────────────────────────────
 
 export type AlgaPayConfirmationDeferReason =
+  | 'repayment_collection_held'
   | 'connection_not_usable'
   | 'connection_repair_required'
   | 'missing_confirmations_grant'
@@ -313,6 +314,16 @@ export function evaluateAlgaPayConfirmationPreconditions(
     };
   }
 
+  if (delegation?.coordination_state?.repayment_hold_adjustment_id ||
+      delegation?.coordination_state?.repayment_manual_request_revision) {
+    return {
+      decision: 'defer',
+      reason: 'repayment_collection_held',
+      shouldReconcile: false,
+      recordDiscrepancy: false,
+    };
+  }
+
   // 2. Delegation exists, matches request_id (and external_reference if mapped), active & within authority.
   if (!delegation || delegation.remote_request_id !== request.request_id) {
     return {
@@ -411,6 +422,15 @@ export function evaluateAlgaPayConfirmationPreconditions(
     return {
       decision: 'defer',
       reason: 'invoice_not_collectible',
+      shouldReconcile: true,
+      recordDiscrepancy: false,
+    };
+  }
+
+  if (liveInvoice.external_refund_hold) {
+    return {
+      decision: 'defer',
+      reason: 'pending_local_changes',
       shouldReconcile: true,
       recordDiscrepancy: false,
     };

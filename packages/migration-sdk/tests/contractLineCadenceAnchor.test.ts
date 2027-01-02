@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { AMP_218_COLUMNS, packageFormatVersion, workspaceFields, type AmpPackageRows } from '@alga-psa/migration-spec';
+import { AMP_220_COLUMNS, packageFormatVersion, workspaceFields, type AmpPackageRows } from '@alga-psa/migration-spec';
 import { AmpPackageBuilder, AmpSqliteReader, sampleEntityRows, sampleManifest, validateAmpPackage } from '../src/index';
 
 const workDir = mkdtempSync(join(tmpdir(), 'amp-contract-line-cadence-anchor-'));
@@ -26,34 +26,36 @@ function build(rows: AmpPackageRows, version: string) {
 }
 
 describe('the contract line cadence anchor', () => {
-  it('is the one column of 2.18', () => {
-    expect(AMP_218_COLUMNS).toEqual({ contract_lines: ['cadence_anchor'] });
+  it('is the one column of 2.20', () => {
+    expect(AMP_220_COLUMNS).toEqual({ contract_lines: ['cadence_anchor'] });
   });
 
-  it('stamps 2.18 only on a package in which a line anchors on its own start', () => {
+  it('stamps 2.20 only on a package in which a line anchors on its own start', () => {
     expect(packageFormatVersion({ contract_lines: [] })).toBe('2.13.0');
     expect(packageFormatVersion(holding('assignment', 'assignment'))).toBe('2.13.0');
     expect(packageFormatVersion({ contract_lines: [{}] })).toBe('2.13.0');
-    expect(packageFormatVersion(holding('assignment', 'line'))).toBe('2.18.0');
+    expect(packageFormatVersion(holding('assignment', 'line'))).toBe('2.20.0');
     // The highest minor any row needs.
-    expect(packageFormatVersion({ ...holding('line'), quote_items: [{ catalog_description_edited: 1 }] } as never)).toBe('2.18.0');
+    expect(packageFormatVersion({ ...holding('line'), quote_items: [{ catalog_description_edited: 1 }] } as never)).toBe('2.20.0');
     expect(packageFormatVersion({ ...holding('assignment'), quote_items: [{ catalog_description_edited: 1 }] } as never)).toBe('2.17.0');
+    expect(packageFormatVersion({ ...holding('line'), time_sheets: [{ reversal_reason: 'Wrong week' }] } as never)).toBe('2.20.0');
+    expect(packageFormatVersion({ ...holding('assignment'), time_sheets: [{ reversal_reason: 'Wrong week' }] } as never)).toBe('2.19.0');
   });
 
   it('is refused in an older package that holds a line anchored on its own start', () => {
-    expect(() => build(written('line'), '2.17.0')).toThrow('Column "contract_lines.cadence_anchor" requires AMP 2.18.0 or later.');
+    expect(() => build(written('line'), '2.19.0')).toThrow('Column "contract_lines.cadence_anchor" requires AMP 2.20.0 or later.');
   });
 
   it('is left out of an older package whose lines anchor on the assignment', () => {
-    const path = build(written('assignment'), '2.17.0');
+    const path = build(written('assignment'), '2.19.0');
     // The line's contract is not in the package; nothing else may be wrong, least of all the content hash.
     expect(validateAmpPackage(path).diagnostics.filter(d => d.code !== 'AMP_INVALID_REFERENCE')).toEqual([]);
     const reader = new AmpSqliteReader(path);
     try { expect(reader.columnNames('contract_lines')).not.toContain('cadence_anchor'); } finally { reader.close(); }
   });
 
-  it('is kept in a 2.18 package', () => {
-    const path = build(written('line'), '2.18.0');
+  it('is kept in a 2.20 package', () => {
+    const path = build(written('line'), '2.20.0');
     expect(validateAmpPackage(path).diagnostics.filter(d => d.code !== 'AMP_INVALID_REFERENCE')).toEqual([]);
     const reader = new AmpSqliteReader(path);
     try { expect(reader.columnNames('contract_lines')).toContain('cadence_anchor'); } finally { reader.close(); }

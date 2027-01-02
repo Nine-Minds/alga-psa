@@ -24,6 +24,9 @@ import { getClientBillingCycle } from '@alga-psa/shared/billingClients/clientCad
 import { getPermittedBillingProfileIds } from './client-portal-actions/clientBillingProfileAccess';
 import { assertSavedPaymentMethodDefaultEligible, completeSavedPaymentMethodSetup, disableBillingProfileAutopay, enrollBillingProfileAutopay, getAutopayProfileOverview, getInvoiceAutopayContextsForTenant, inspectSavedPaymentMethodSetup, removeSavedPaymentMethod as removeSavedMethod, startSavedPaymentMethodSetup } from '@alga-psa/billing/services/autopayBridge';
 import { headers } from 'next/headers';
+import { resolvePortalInvoiceScope, restrictToInvoiceScope } from '@alga-psa/shared/billingClients/portalInvoiceScope';
+import { isPortalAlgaPayEnabled } from '@alga-psa/billing/lib/portalInvoiceScope';
+import { hasClientBillingReadPermission } from './client-portal-actions/clientBillingPermissions';
 
 export type ClientPortalAccountActionError = ActionMessageError;
 
@@ -572,11 +575,19 @@ export const getInvoices = withAuth(async (user, { tenant }): Promise<Invoice[] 
   const clientId = await getClientIdFromUser(knex, user, tenant);
   if (!clientId) return noClientForUserError();
 
+  const algaPayEnabled = await isPortalAlgaPayEnabled(tenant, user.user_id);
+  if (algaPayEnabled && !await hasClientBillingReadPermission(knex, user, tenant)) return [];
+
   const invoices = await withTransaction(knex, async (trx: Knex.Transaction): Promise<InvoiceRow[]> => {
-    return await tenantDb(trx, tenant).table('invoices')
+    const query = tenantDb(trx, tenant).table('invoices')
       .where({
         client_id: clientId
       })
+      // Not client-facing until the accounting system has numbered it.
+      .where('invoice_number_source', '<>', 'pending_external');
+    const scope = algaPayEnabled ? await resolvePortalInvoiceScope(trx, tenant, user) : null;
+    if (scope) restrictToInvoiceScope(query, scope, 'billing_profile_id');
+    return await query
       .orderBy('created_at', 'desc')
       .limit(10)
       .select('*') as unknown as InvoiceRow[];

@@ -174,6 +174,44 @@ async function resolveAllocations(
   return { allocations, unmappedExternalIds };
 }
 
+/** Rolls the change back; the caller records it instead of blocking the cursor. */
+class LinkedPaymentReversalRefused extends Error {
+  constructor(readonly allocation: RecordedAllocation, message: string) {
+    super(message);
+  }
+}
+
+async function recordRefusedReversal(
+  deps: PaymentApplierDeps,
+  change: AccountingExternalChange,
+  refusal: LinkedPaymentReversalRefused
+): Promise<void> {
+  const providerLabel = providerForAdapterType(deps.adapterType) === 'xero' ? 'Xero' : 'QuickBooks';
+  deps.stats.paymentsSkipped += 1;
+  const result = await deps.exceptions.createOrUpdate({
+    type: 'accounting_sync_unmapped_payment',
+    entityType: 'external_payment',
+    entityId: change.externalId,
+    title: `${providerLabel} changed a payment linked to an AlgaPay refund`,
+    context: {
+      external_payment_id: change.externalId,
+      reason: 'linked_adjustment_payment',
+      detail: refusal.message,
+      alga_invoice_id: refusal.allocation.invoiceId,
+      alga_payment_id: refusal.allocation.algaPaymentId,
+      realm: deps.targetRealm
+    }
+  });
+  if (result.created) {
+    deps.stats.exceptionsCreated += 1;
+  }
+  logger.warn('[accountingSync] Refused to reverse a payment linked to an AlgaPay adjustment', {
+    tenantId: deps.tenantId,
+    externalPaymentId: change.externalId,
+    invoiceId: refusal.allocation.invoiceId
+  });
+}
+
 async function reverseRecordedAllocations(
   trx: Knex,
   deps: PaymentApplierDeps,
@@ -195,6 +233,9 @@ async function reverseRecordedAllocations(
         realm: deps.targetRealm
       }
     });
+    if (result.errorCode === 'linked_adjustment_payment') {
+      throw new LinkedPaymentReversalRefused(allocation, result.error ?? 'Linked payment');
+    }
     if (!result.success) {
       throw new Error(`Failed to reverse payment allocation for invoice ${allocation.invoiceId}: ${result.error}`);
     }
@@ -351,6 +392,46 @@ async function matchExistingAlgaPayAllocations(
   }
 }
 
+/**
+ * Our own repayment correction relinks part of a recorded payment from its
+ * invoice to a correcting entry. The books already hold that reversal, so the
+ * change is absorbed only when the remaining allocations plus the verified
+ * corrections equal exactly what was recorded, with the same payment total.
+ */
+async function isOwnRelink(
+  deps: PaymentApplierDeps,
+  change: AccountingExternalChange,
+  allocations: PaymentAllocation[],
+  existing: { alga_entity_id: string; metadata?: Record<string, any> | null },
+): Promise<boolean> {
+  const normalized = isNormalizedPaymentPayload(change.normalized) ? change.normalized : null;
+  if (!normalized?.correctionAllocations?.length) return false;
+  // Restored per invoice: a partial relink splits one recorded allocation in two.
+  const restored = new Map(allocations.map(allocation => [allocation.invoiceId, { ...allocation, amountCents: 0 }]));
+  for (const allocation of allocations) restored.get(allocation.invoiceId)!.amountCents += allocation.amountCents;
+  for (const correction of normalized.correctionAllocations) {
+    const mapping = await deps.ledger.findByExternalId('invoice', correction.externalInvoiceId, deps.targetRealm);
+    if (!mapping) return false;
+    restored.set(mapping.alga_entity_id, {
+      externalInvoiceId: correction.externalInvoiceId,
+      invoiceId: mapping.alga_entity_id,
+      amountCents: (restored.get(mapping.alga_entity_id)?.amountCents ?? 0) + correction.amountCents
+    });
+  }
+  let recorded: RecordedAllocation[] = existing.metadata?.allocations ?? [];
+  if (!recorded.length) {
+    // A mapping saved without allocations still names the local payment.
+    const row = await tenantDb(deps.knex, deps.tenantId).table('invoice_payments')
+      .where({ payment_id: existing.alga_entity_id }).first('invoice_id', 'amount');
+    if (!row) return false;
+    recorded = [{ invoiceId: row.invoice_id as string, externalInvoiceId: '', amountCents: Number(row.amount),
+      algaPaymentId: existing.alga_entity_id }];
+  }
+  const total = recorded.reduce((sum, allocation) => sum + allocation.amountCents, 0) +
+    Number(existing.metadata?.unapplied_cents ?? 0);
+  return normalized.totalCents === total && allocationsMatchRecorded([...restored.values()], recorded);
+}
+
 async function loadTargetInvoices(
   deps: PaymentApplierDeps,
   allocations: PaymentAllocation[]
@@ -404,14 +485,20 @@ export async function applyExternalPaymentChange(
     }
 
     const recorded: RecordedAllocation[] = existing.metadata?.allocations ?? [];
-    await deps.knex.transaction(async (trx) => {
-      await reverseRecordedAllocations(trx, deps, recorded, change.externalId, `Payment deleted in ${providerLabel}`);
-      await deps.ledger.withKnex(trx).update(existing.id, {
-        syncStatus: 'reversed',
-        metadata: { ...(existing.metadata ?? {}), deleted: true, reversed_at: new Date().toISOString() },
-        touchSyncedAt: true
+    try {
+      await deps.knex.transaction(async (trx) => {
+        await reverseRecordedAllocations(trx, deps, recorded, change.externalId, `Payment deleted in ${providerLabel}`);
+        await deps.ledger.withKnex(trx).update(existing.id, {
+          syncStatus: 'reversed',
+          metadata: { ...(existing.metadata ?? {}), deleted: true, reversed_at: new Date().toISOString() },
+          touchSyncedAt: true
+        });
       });
-    });
+    } catch (error) {
+      if (!(error instanceof LinkedPaymentReversalRefused)) throw error;
+      await recordRefusedReversal(deps, change, error);
+      return;
+    }
 
     deps.stats.paymentsReversed += 1;
     logger.info('[accountingSync] Reversed deleted external payment', {
@@ -488,6 +575,20 @@ export async function applyExternalPaymentChange(
     if (result.created) {
       deps.stats.exceptionsCreated += 1;
     }
+    return;
+  }
+
+  if (existing && !existing.metadata?.deleted && await isOwnRelink(deps, change, allocations, existing)) {
+    await deps.ledger.update(existing.id, {
+      syncStatus: 'synced',
+      metadata: { ...(existing.metadata ?? {}), sync_token: change.syncToken ?? existing.metadata?.sync_token ?? null },
+      touchSyncedAt: true,
+    });
+    deps.stats.paymentsSkipped += 1;
+    logger.info('[accountingSync] Absorbed the echo of an AlgaPay repayment correction', {
+      tenantId: deps.tenantId,
+      externalPaymentId: change.externalId,
+    });
     return;
   }
 
@@ -659,42 +760,48 @@ export async function applyExternalPaymentChange(
   const previousAllocations: RecordedAllocation[] =
     existing && !existing.metadata?.deleted ? existing.metadata?.allocations ?? [] : [];
 
-  await deps.knex.transaction(async (trx) => {
-    if (previousAllocations.length > 0) {
-      await reverseRecordedAllocations(
-        trx,
-        deps,
-        previousAllocations,
-        change.externalId,
-        `Payment changed in ${providerLabel} — reapplying current allocations`
-      );
-    }
+  try {
+    await deps.knex.transaction(async (trx) => {
+      if (previousAllocations.length > 0) {
+        await reverseRecordedAllocations(
+          trx,
+          deps,
+          previousAllocations,
+          change.externalId,
+          `Payment changed in ${providerLabel} — reapplying current allocations`
+        );
+      }
 
-    const recorded = await applyAllocations(trx, deps, change, allocations);
+      const recorded = await applyAllocations(trx, deps, change, allocations);
 
-    const metadata = {
-      sync_token: change.syncToken ?? null,
-      allocations: recorded,
-      total_cents: recorded.reduce((sum, allocation) => sum + allocation.amountCents, 0),
-      unapplied_cents: toCents((change.payload as any)?.UnappliedAmt, paymentCurrency(change) ?? 'USD'),
-      reference: changeReference(change),
-      ...((isNormalizedPaymentPayload(change.normalized) ? change.normalized.providerMetadata : undefined) ?? {})
-    };
+      const metadata = {
+        sync_token: change.syncToken ?? null,
+        allocations: recorded,
+        total_cents: recorded.reduce((sum, allocation) => sum + allocation.amountCents, 0),
+        unapplied_cents: toCents((change.payload as any)?.UnappliedAmt, paymentCurrency(change) ?? 'USD'),
+        reference: changeReference(change),
+        ...((isNormalizedPaymentPayload(change.normalized) ? change.normalized.providerMetadata : undefined) ?? {})
+      };
 
-    const trxLedger = deps.ledger.withKnex(trx);
-    if (existing) {
-      await trxLedger.update(existing.id, { syncStatus: 'synced', metadata, touchSyncedAt: true });
-    } else {
-      await trxLedger.insert({
-        algaEntityType: PAYMENT_MAPPING_ENTITY_TYPE,
-        algaEntityId: recorded[0].algaPaymentId,
-        externalEntityId: change.externalId,
-        targetRealm: deps.targetRealm,
-        syncStatus: 'synced',
-        metadata
-      });
-    }
-  });
+      const trxLedger = deps.ledger.withKnex(trx);
+      if (existing) {
+        await trxLedger.update(existing.id, { syncStatus: 'synced', metadata, touchSyncedAt: true });
+      } else {
+        await trxLedger.insert({
+          algaEntityType: PAYMENT_MAPPING_ENTITY_TYPE,
+          algaEntityId: recorded[0].algaPaymentId,
+          externalEntityId: change.externalId,
+          targetRealm: deps.targetRealm,
+          syncStatus: 'synced',
+          metadata
+        });
+      }
+    });
+  } catch (error) {
+    if (!(error instanceof LinkedPaymentReversalRefused)) throw error;
+    await recordRefusedReversal(deps, change, error);
+    return;
+  }
 
   if (previousAllocations.length > 0) {
     deps.stats.paymentsReversed += 1;

@@ -27,6 +27,11 @@ vi.mock('@alga-psa/auth', async () => {
   return createAuthModuleMock();
 });
 
+vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/rbac')>()),
+  hasPermission: vi.fn(async () => true),
+}));
+
 let getServices: typeof import('@alga-psa/billing/actions/serviceActions')['getServices'];
 
 describe('service catalog management search', () => {

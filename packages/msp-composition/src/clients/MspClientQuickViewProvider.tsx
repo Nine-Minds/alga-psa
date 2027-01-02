@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { ClientCrossFeatureProvider } from '@alga-psa/clients/context/ClientCrossFeatureContext';
 import { useOptionalClientCrossFeature } from '@alga-psa/clients/context/ClientCrossFeatureContext';
@@ -9,10 +10,19 @@ import type {
   QuickAddTicketRenderProps,
   TicketFormOptions,
 } from '@alga-psa/clients/context/ClientCrossFeatureContext';
-import { getSlaPolicies } from '@alga-psa/sla/actions/slaActions';
+import { loadClientSlaPolicies } from './loadClientSlaPolicies';
 import { buildCreateTicketHref } from '@alga-psa/tickets/lib/createTicketRoute';
+import {
+  getProjectClientQuickView,
+  getProjectClientQuickViewTags,
+  getProjectClientLocationsQuickView,
+  updateProjectClientQuickView,
+  updateProjectClientLocationQuickView,
+  mutateProjectClientLocationQuickView,
+} from '@alga-psa/projects/actions/projectActions';
+import { loadQuickViewContacts, loadQuickViewLocationContacts } from './quickViewContacts';
 
-// Lightweight cross-feature provider for the read-only client quick-view drawer
+// Lightweight cross-feature provider for the client quick-view drawer
 // (ClientQuickView), the only client surface the tickets list mounts. The full
 // MspClientCrossFeatureProvider statically pulls the rich-text editor, billing
 // contract wizard, assets, contact/client ticket lists, and scheduling actions into
@@ -24,6 +34,8 @@ import { buildCreateTicketHref } from '@alga-psa/tickets/lib/createTicketRoute';
 // provider keeps the real survey card.
 // "Add ticket" routes through the shared create-ticket route, exactly like every
 // other create surface, instead of mounting the editor inline.
+
+const QuickViewLocationEquipment = dynamic(() => import('./MspQuickViewLocationEquipment'));
 
 function QuickAddTicketRouteBridge({
   open,
@@ -73,9 +85,18 @@ export function MspClientQuickViewProvider({ children }: { children: ReactNode }
 
   const value = useMemo<ClientCrossFeatureCallbacks>(
     () => ({
+      loadClientQuickView: getProjectClientQuickView,
+      loadClientQuickViewTags: getProjectClientQuickViewTags,
+      loadClientQuickViewContacts: loadQuickViewContacts,
+      loadClientQuickViewLocationContacts: loadQuickViewLocationContacts,
+      updateClientQuickView: updateProjectClientQuickView,
+      loadClientQuickViewLocations: getProjectClientLocationsQuickView,
+      renderQuickViewLocationEquipment: (props) => <QuickViewLocationEquipment {...props} />,
+      updateClientQuickViewLocation: updateProjectClientLocationQuickView,
+      mutateClientQuickViewLocation: mutateProjectClientLocationQuickView,
       renderQuickAddTicket,
       renderSurveySummaryCard: noopRender,
-      getSlaPolicies,
+      getSlaPolicies: loadClientSlaPolicies,
       renderClientCoManagedIntegration,
       // The quick-view never invokes these — stubbed so the editor form options,
       // assets, and ticket-list implementations stay out of the host page's bundle.

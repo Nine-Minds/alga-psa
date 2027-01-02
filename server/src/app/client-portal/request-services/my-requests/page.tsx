@@ -30,6 +30,12 @@ export default async function MyServiceRequestsPage() {
         : submission.submitted_at,
     created_ticket_id: submission.created_ticket_id,
     ticket_number: submission.ticket_number,
+    ticket_status_name: submission.ticket_status_name,
+    ticket_status_is_closed: submission.ticket_status_is_closed,
+    ticket_updated_at: submission.ticket_updated_at instanceof Date
+      ? submission.ticket_updated_at.toISOString()
+      : submission.ticket_updated_at,
+    can_view_ticket_link: submission.can_view_ticket_link,
   }));
 
   return (
@@ -61,11 +67,15 @@ export default async function MyServiceRequestsPage() {
             view: t('myRequests.view'),
             viewTicket: t('ticketReference.viewTicket'),
             unknownDate: t('myRequests.unknownDate'),
+            lastUpdated: t('myRequests.columns.lastUpdated'),
+            unknownTicketStatus: t('myRequests.unknownTicketStatus'),
             statuses: {
               pending: t('myRequests.statuses.pending'),
               succeeded: t('myRequests.statuses.succeeded'),
               failed: t('myRequests.statuses.failed'),
               cancelled: t('myRequests.statuses.cancelled'),
+              awaiting_payment: t('myRequests.statuses.awaiting_payment'),
+              unpaid: t('myRequests.statuses.unpaid'),
             },
           }}
         />

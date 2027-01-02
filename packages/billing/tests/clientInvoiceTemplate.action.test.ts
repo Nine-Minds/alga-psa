@@ -7,7 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  currentUser: { user_id: 'u', user_type: 'internal' } as any,
+  currentUser: { user_id: 'u', user_type: 'internal', tenant: 'tenant-1' } as any,
   hasPermission: vi.fn(async (..._args: unknown[]) => true),
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
   assignments: {} as Record<string, string | null>,
@@ -55,7 +55,7 @@ const templates = [
 describe('getClientInvoiceTemplate', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.currentUser = { user_id: 'u', user_type: 'internal' };
+    mocks.currentUser = { user_id: 'u', user_type: 'internal', tenant: 'tenant-1' };
     mocks.hasPermission.mockResolvedValue(true);
     mocks.permits.mockResolvedValue(true);
     mocks.assignments = { 'client-override': 'by-location' };
@@ -84,10 +84,16 @@ describe('getClientInvoiceTemplate', () => {
   });
 
   it('refuses client-portal users, even with billing:read, before touching data', async () => {
-    mocks.currentUser = { user_id: 'u', user_type: 'client' };
+    mocks.currentUser = { user_id: 'u', user_type: 'client', tenant: 'tenant-1' };
     await expect(getClientInvoiceTemplate('client-override')).resolves.toHaveProperty('permissionError');
     expect(mocks.createTenantKnex).not.toHaveBeenCalled();
     expect(mocks.getAllTemplates).not.toHaveBeenCalled();
+  });
+
+  it('refuses a user of another tenant before touching data', async () => {
+    mocks.currentUser = { user_id: 'u', user_type: 'internal', tenant: 'tenant-2' };
+    await expect(getClientInvoiceTemplate('client-override')).resolves.toHaveProperty('permissionError');
+    expect(mocks.createTenantKnex).not.toHaveBeenCalled();
   });
 
   it("returns nothing for a client outside the caller's read scope, without looking it up", async () => {
@@ -101,7 +107,7 @@ describe('getClientInvoiceTemplate', () => {
   it('requires billing:read', async () => {
     mocks.hasPermission.mockResolvedValue(false);
     await expect(getClientInvoiceTemplate(null)).resolves.toHaveProperty('permissionError');
-    expect(mocks.hasPermission).toHaveBeenCalledWith(mocks.currentUser, 'billing', 'read');
+    expect(mocks.hasPermission).toHaveBeenCalledWith(mocks.currentUser, 'billing', 'read', undefined);
     expect(mocks.createTenantKnex).not.toHaveBeenCalled();
   });
 });

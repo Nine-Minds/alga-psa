@@ -390,7 +390,9 @@
       "customLayout": "Personalizado",
       "tenantDefault": "Predeterminado del tenant",
       "changeLayout": "Cambiar",
-      "totalsError": "No se pudieron calcular los impuestos y los totales, y se ocultan hasta la siguiente actualización correcta: edite de nuevo las partidas o recargue la página."
+      "savedTotalReason": "Total guardado: {{amount}}. Al guardar, esta cotización se vuelve a calcular con las partidas y los tipos impositivos actuales.",
+      "totalsError": "No se pudieron calcular los impuestos y los totales, y se ocultan hasta la siguiente actualización correcta: edite de nuevo las partidas o recargue la página.",
+      "hidden": "Oculto"
     },
     "sectionTitles": {
       "title": "Títulos de sección de cotización agrupada",
@@ -557,6 +559,9 @@
         "viewed": "Vista",
         "contractDeleted": "Contrato convertido eliminado"
       }
+    },
+    "banners": {
+      "convertedTitle": "Cotización convertida"
     }
   },
   "quoteLineItems": {
@@ -597,7 +602,8 @@
       "taxable": "Sujeto a impuestos",
       "ungroupedItems": "Artículos desagrupados",
       "itemCount_one": "{{count}} artículo",
-      "itemCount_other": "{{count}} artículos"
+      "itemCount_other": "{{count}} artículos",
+      "hidden": "Oculto"
     },
     "placeholders": {
       "phaseSection": "p.ej. Descubrimiento, implementación, en curso",
@@ -972,6 +978,7 @@
       "formInvalid": "El formulario de cotización contiene valores no válidos. Revíselo e inténtelo de nuevo.",
       "notFoundRefresh": "No se encontró la cotización. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",
       "itemNotFoundRefresh": "No se encontró la línea de la cotización. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",
+      "linesChangedRefresh": "Las líneas de la cotización cambiaron desde que se cargó. Actualice la página e inténtelo de nuevo.",
       "templateNotFoundRefresh": "No se encontró la plantilla de cotización. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",
       "invalidValue": "Uno de los valores de cotización seleccionados no es válido. Actualice la página e inténtelo de nuevo.",
       "referenceMissing": "La cotización, cliente, contacto o servicio seleccionado ya no existe. Actualice la página e inténtelo de nuevo.",
@@ -981,7 +988,11 @@
       "missingFieldNamed": "Falta un campo obligatorio de la cotización: {{field}}.",
       "templateCannotBeAccepted": "Las plantillas de cotización no se pueden marcar como aceptadas",
       "onlySentCanBeAccepted": "Solo las cotizaciones enviadas se pueden marcar como aceptadas",
-      "priceRequired": "Introduzca un precio explícito para el artículo en la moneda de la cotización antes de guardar. Escriba 0 si el cero es intencional."
+      "priceRequired": "Introduzca un precio explícito para el artículo en la moneda de la cotización antes de guardar. Escriba 0 si el cero es intencional.",
+      "hiddenPriceNotEditable": "Un precio o coste de esta cotización está oculto para usted, por lo que no se puede cambiar. Actualice la página y vuelva a guardar.",
+      "hiddenPriceTemplateUnmatched": "Algunos precios o costes de esta plantilla están ocultos para usted y estas líneas no se pueden asociar con ella. Actualice la página y vuelva a elegir la plantilla. Si sigue ocurriendo, pida a alguien que pueda verlos que cree la cotización.",
+      "templateLinesMismatch": "Estas líneas ya no coinciden con la plantilla. Actualice la página y vuelva a elegir la plantilla.",
+      "hiddenPriceCurrency": "Los precios de esta plantilla están ocultos para usted, por lo que no se pueden copiar a esta moneda. Use la moneda de la plantilla o pida a alguien que pueda ver los precios que cree la cotización."
     },
     "emailLinkReview": {
       "invalidLifetime": "La duración del enlace debe ser un número entero de horas entre 24 y 2160"

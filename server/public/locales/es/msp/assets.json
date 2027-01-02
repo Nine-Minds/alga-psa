@@ -1643,7 +1643,8 @@
       "noChecklistPrefix": "Este plan no tiene una lista de verificación —",
       "addStepsLink": "agregue pasos en el activo",
       "noChecklistSuffix": "para guiar a los técnicos.",
-      "timeline": "Cronología"
+      "timeline": "Cronología",
+      "ticketRestricted": "Hay un ticket vinculado, pero usted no tiene acceso a él."
     },
     "timeline": {
       "created": "Ocurrencia creada",
@@ -2017,6 +2018,10 @@
       "shippedVendor": "Enviado al proveedor",
       "returnedTo": "Devuelto al cliente ({{counterparty}})",
       "returned": "Devuelto al cliente",
+      "sealed": "Sellado en {{box}}",
+      "unsealed": "Caja reabierta: {{box}}",
+      "installedAtClient": "Instalado en las instalaciones del cliente",
+      "aBox": "una caja de preparación",
       "updated": "Detalles de custodia actualizados",
       "fields": {
         "purpose": "finalidad",
@@ -2118,7 +2123,10 @@
       "workspaceMember": "Este activo pertenece a un espacio de trabajo compartido, por lo que no se puede asignar a una sola persona.",
       "billingProfileUnavailable": "El perfil de facturación seleccionado no está disponible para este cliente.",
       "mspDefaultCompanyMissing": "No se puede guardar un activo propiedad del MSP porque este inquilino no tiene una empresa predeterminada configurada.",
-      "mspClientMismatch": "Los activos propiedad del MSP deben pertenecer al registro de cliente de su propia empresa."
+      "mspClientMismatch": "Los activos propiedad del MSP deben pertenecer al registro de cliente de su propia empresa.",
+      "ticketUpdateDenied": "No tiene permiso para actualizar este ticket.",
+      "projectUpdateDenied": "No tiene permiso para actualizar este proyecto.",
+      "removeLinkDenied": "No tiene permiso para quitar este vínculo del activo."
     },
     "assetGroup": {
       "not_found": "Grupo de activos no encontrado.",
@@ -2806,6 +2814,7 @@
       "location": "Esta ubicación no tiene equipamiento asignado actualmente."
     },
     "errors": {
+      "load": "No se pudo cargar el equipamiento.",
       "permissionDenied": "No tiene permiso para ver el equipamiento asignado."
     },
     "sheet": {
@@ -3132,5 +3141,10 @@
     "loadError": "No se pudo cargar el registro de entregas.",
     "exportFailed": "No se pudo exportar el registro de entregas.",
     "exportTruncated": "Solo se exportaron las primeras {{cap}} de {{total}} entregas. Acote los filtros para exportar el resto."
+  },
+  "assetTagPreview": {
+    "loading": "Cargando la siguiente etiqueta…",
+    "notAllowed": "No tiene permiso para crear activos para este cliente.",
+    "failed": "No se pudo cargar la siguiente etiqueta."
   }
 }

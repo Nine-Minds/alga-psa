@@ -68,10 +68,10 @@ them in the background, so a refusal that used to be an upload response is now a
 | --- | --- |
 | Create a job from a file not ending in `.amp` for source type `amp` | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". No job is created. |
 | Upload an AMP 1 bare SQLite file renamed `.amp` | The job fails with `failure_code` `unsupported_format`: the prepare job recognises the SQLite header and refuses before validation. The detail view says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
-| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.18.x` are accepted. |
+| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.20.x` are accepted. |
 | Create an upload session or a job without `import_export:manage` | `403` (`FORBIDDEN` from the upload API, `IMPORT_EXPORT_PERMISSION_DENIED` from the job endpoint) |
 | A file type that is not a migration source (`.csv`, `.xlsx`, `.json`, `.amp`) | `415 {"error":{"code":"UPLOAD_TYPE_NOT_ALLOWED"}}` when the session is created, before any byte is sent. |
-| `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.13 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
+| `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP ZIP (2.13, or the higher minor its data needs) named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
 
 **Deployment prerequisite.** In Enterprise the `migration_prepare` job runs in the Temporal
 worker, which reads the uploaded sources and writes the converted package with *its own*
@@ -195,12 +195,17 @@ worker log counts them. A layout assignment of a deleted client is left out whol
 the assignment of a discount or of portal access when one of its sides is gone, and the dated prices, quantity changes and
 usage of a contract, contract line or client assignment that was deleted. One that an invoice was made from, or an amount
 that lost only its price configuration, is declared instead (`PARENT_UNAVAILABLE`). The co-managed profile still leaves out every billing
-document, product detail and everything AMP 2.8 to 2.13 added, and the tax provider settings of AMP 2.16.
+document, product detail and everything AMP 2.8 to 2.13 added, the tax provider settings of AMP 2.16, and the signed quote content of AMP 2.18.
 
 **Record details.** AMP 2.10 adds the fields that clients, locations, contacts, tickets, comments, assets, projects,
 boards and the other carried records were missing, and tags, tag display rules, invoice custom fields and attribute
 definitions. The named values of a ticket (`attributes`) and of a client (`properties`) travel as `custom_field_values`.
 Only the tenant-owner profile writes any of this. A tag on a record that is deleted or not carried is left out.
+
+**Signed quotes.** AMP 2.18 carries what a client was shown when accepting or rejecting a quote. Export and import check it
+against the hash made at signing. The destination points it at its own records and files and hashes it again, so its hash
+differs from the original; keep the package if you need the original. Damaged or oversized content, and content naming a
+record that stays behind, blocks the transfer. Decisions from packages before 2.18 arrive without signed content.
 
 **What the audit log holds.** AMP 2.13 adds the log of recorded changes: when, who, what was done and to which record.
 An entry stays in when its record or its author was deleted, with the original ids. Entries about credentials, passwords,
@@ -354,9 +359,9 @@ every line as not edited: the column is left to the destination's default, `fals
 older than 2.17 refuses a package that holds an edited line.
 
 **Contract line cadence anchors.** A contract line keeps what its contract cadence counts from
-(`contract_lines.cadence_anchor`, AMP 2.18): the assignment's start or the line's own. A package older than 2.18, or
+(`contract_lines.cadence_anchor`, AMP 2.20): the assignment's start or the line's own. A package older than 2.20, or
 one without the column, restores every line with `assignment`, the destination's default, never `NULL`. A value other
-than `assignment` or `line` fails the line. A destination older than 2.18 refuses a package that holds a line anchored
+than `assignment` or `line` fails the line. A destination older than 2.20 refuses a package that holds a line anchored
 on its own start.
 
 **Tax provider settings.** The workspace's tax provider and default tax code, each client's choice (including `none`),
@@ -818,7 +823,7 @@ blocked. Check the version pair, limits, package counts, staged counts
 (including direct attachment files and associations), exclusions and domain
 diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.18 from
 `alga-export` 1.0.0 with files and complete financial tables is eligible.
-A package older than 2.13 is checked against the tables and columns of its own version.
+A package older than 2.17 is checked against the tables and columns of its own version.
 Package claims grant no authority. Versions 2.0–2.3 remain readable for
 compatible legacy operations. Upgrade an older destination or re-export from
 a compatible source. Never edit the manifest, strip records or remove exclusions.

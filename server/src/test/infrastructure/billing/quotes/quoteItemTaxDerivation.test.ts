@@ -6,6 +6,7 @@
  * charges do, and an explicit caller choice still wins.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { randomUUID } from 'node:crypto';
 
 const mockedTenantConnection = vi.hoisted(() => ({
   db: null as any,
@@ -319,7 +320,14 @@ describe('Quote item tax derivation from the service catalog', () => {
   // never sent" exactly as a third-party caller produces it.
   it('POST /quotes/{id}/items without is_taxable leaves a no-rate service untaxed, and PUT re-enables it', async () => {
     const service = new QuoteService();
-    const ctx = { userId: context.userId, tenant: context.tenantId, user: { user_id: context.userId } };
+    const { db, tenantId: tenant, userId, user } = context;
+    const roleId = randomUUID();
+    const permissionId = randomUUID();
+    await db('roles').insert({ tenant, role_id: roleId, role_name: 'Quote tax editor', msp: true, client: false });
+    await db('permissions').insert({ tenant, permission_id: permissionId, resource: 'billing', action: 'update', msp: true, client: false });
+    await db('user_roles').insert({ tenant, user_id: userId, role_id: roleId });
+    await db('role_permissions').insert({ tenant, role_id: roleId, permission_id: permissionId });
+    const ctx = { userId, tenant, user };
 
     const quote = await createQuote('REST derivation quote');
     const serviceId = await createService('Project Management');

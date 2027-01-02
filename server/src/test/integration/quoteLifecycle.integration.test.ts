@@ -1,6 +1,7 @@
 /** Real quote writes, transaction owners, durable receipts and signed HTTP delivery; no app server. */
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -14,6 +15,11 @@ import type { Knex } from 'knex';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { EventSchemas, WORKFLOW_EVENT_CATALOG } from '@alga-psa/event-schemas';
 import { withTransaction } from '@alga-psa/db';
+import { computeQuoteTotals } from '@alga-psa/core';
+import {
+  recalculateQuoteFinancials,
+  reconcileQuoteTotalsWithEngine,
+} from '../../../../packages/billing/src/services/quoteCalculationService';
 import Quote from '../../../../packages/billing/src/models/quote';
 import QuoteItem from '../../../../packages/billing/src/models/quoteItem';
 import { searchServiceCatalogForPicker } from '../../../../packages/billing/src/actions/serviceActions';
@@ -32,6 +38,7 @@ const state = vi.hoisted(() => ({
   db: null as any,
   tenant: '',
   userId: '',
+  userType: 'client',
   contactId: '',
   events: [] as any[],
   jobs: [] as any[],
@@ -56,7 +63,7 @@ vi.mock('@alga-psa/auth', async (original) => ({
         {
           user_id: state.userId,
           tenant: state.tenant,
-          user_type: 'client',
+          user_type: state.userType,
           contact_id: state.contactId,
           roles: [],
         },
@@ -64,9 +71,13 @@ vi.mock('@alga-psa/auth', async (original) => ({
         ...args
       ),
 }));
-// The catalog picker requires an internal user with service/billing read. This suite drives it
-// with the shared portal-style principal above and only asserts price resolution, so grant the
-// commercial read here rather than weakening the guard itself (covered by pickerAuthz tests).
+// The catalog picker requires an internal user with service/billing read. The picker case switches
+// the shared principal to internal and only asserts price resolution, so grant the read here
+// (the guard itself is covered by pickerAuthz tests).
+vi.mock('@alga-psa/authorization/rbac', async (original) => ({
+  ...(await original<any>()),
+  hasPermission: async (_user: unknown, resource: string, action: string) => resource === 'service' && action === 'read',
+}));
 vi.mock('@alga-psa/auth/lib/commercialAccess', async (original) => ({
   ...(await original<any>()),
   hasCommercialReadPermission: async () => true,
@@ -221,6 +232,7 @@ describe('quote lifecycle operational paths', () => {
     state.events.length = 0;
     state.jobs.length = 0;
     state.sub = null;
+    state.userType = 'client';
     requests.length = 0;
   });
   afterAll(async () => {
@@ -232,7 +244,8 @@ describe('quote lifecycle operational paths', () => {
   });
 
   it('captures final totals, selected optional IDs and contact actor after commit; rollback publishes nothing', async () => {
-    const id = await seedQuote('sent');
+    // Decision totals are persisted before the transition, which publishes them unchanged.
+    const id = await seedQuote('sent', { subtotal: 2400, total_amount: 2400 });
     const itemId = randomUUID();
     await db('quote_items').insert({
       tenant,
@@ -345,6 +358,7 @@ describe('quote lifecycle operational paths', () => {
   });
 
   it('uses one current picker rate through ordinary quote creation and keeps a retired rate unresolved', async () => {
+    state.userType = 'internal';
     const serviceType = await db('service_types').where({ tenant }).first();
     const typeId = serviceType?.id ?? randomUUID();
     if (!serviceType) {
@@ -415,7 +429,7 @@ describe('quote lifecycle operational paths', () => {
     const id = await seedQuote('sent', { contact_id: contactId });
     await Promise.all([getClientQuoteById(id), getClientQuoteById(id)]);
     expect(state.events.map((e) => e.eventType)).toEqual(['QUOTE_VIEWED']);
-    await acceptClientQuote(id, []);
+    await acceptClientQuote(id, [], 0);
     expect(state.events[1]).toMatchObject({
       eventType: 'QUOTE_ACCEPTED',
       payload: {
@@ -445,7 +459,7 @@ describe('quote lifecycle operational paths', () => {
       }))
     );
     const results = await Promise.all(
-      options.map((option) => acceptClientQuote(id, [option]))
+      options.map((option) => acceptClientQuote(id, [option], 500))
     );
     expect(
       results.filter((result: any) => result.status === 'accepted')
@@ -495,13 +509,14 @@ describe('quote lifecycle operational paths', () => {
     expect(state.events).toHaveLength(0);
   });
 
-  it('serializes competing transitions and suppresses resend and ordinary edits on root connections', async () => {
+  it('serializes competing transitions and suppresses resend; a published quote refuses ordinary edits', async () => {
     const id = await seedQuote();
     await Promise.all([
       Quote.update(db, tenant, id, { status: 'sent', updated_by: userId }),
       Quote.update(db, tenant, id, { status: 'sent', updated_by: userId }),
     ]);
-    await Quote.update(db, tenant, id, { title: 'Edited quote' });
+    await expect(Quote.update(db, tenant, id, { title: 'Edited quote' }))
+      .rejects.toThrow('Quote content can only be edited in draft status');
     expect(state.events.map((e) => e.eventType)).toEqual(['QUOTE_SENT']);
   });
 
@@ -886,5 +901,168 @@ describe('quote lifecycle operational paths', () => {
           .map(([key, value]) => [key, value.schemaRef])
       )
     );
+  });
+
+  describe('portal accept when the total changed after it was shown', () => {
+    let regionCode: string;
+    let taxRateId: string;
+
+    beforeEach(async () => {
+      regionCode = `R${randomUUID().slice(0, 8)}`;
+      taxRateId = randomUUID();
+      await db('tax_regions').insert({ tenant, region_code: regionCode, region_name: regionCode, is_active: true });
+      await db('tax_rates').insert({
+        tenant, tax_rate_id: taxRateId, region_code: regionCode, tax_percentage: 10,
+        description: 'Reconfirm tax', start_date: '2025-01-01T00:00:00.000Z', is_active: true,
+      });
+      await db('clients').where({ tenant, client_id: clientId }).update({ region_code: regionCode, is_tax_exempt: false });
+    });
+    afterEach(async () => {
+      await db('clients').where({ tenant, client_id: clientId }).update({ region_code: null });
+    });
+
+    const portal = () =>
+      import('../../../../packages/client-portal/src/actions/client-portal-actions/client-billing');
+    const setRate = (tax_percentage: number) =>
+      db('tax_rates').where({ tenant, tax_rate_id: taxRateId }).update({ tax_percentage });
+
+    function line(unitPrice: number, extra: object = {}) {
+      return {
+        quote_item_id: randomUUID(), description: 'Taxable line', quantity: 1, unit_price: unitPrice,
+        is_optional: false, is_selected: true, is_taxable: true, ...extra,
+      };
+    }
+
+    /** A sent quote whose stored totals are what the MSP's last save computed. */
+    async function sentQuote(lines: Array<ReturnType<typeof line>>) {
+      const id = await seedQuote('sent', { contact_id: contactId });
+      await db('quote_items').insert(
+        lines.map((item, display_order) => ({ tenant, quote_id: id, display_order, ...item }))
+      );
+      await recalculateQuoteFinancials(db, tenant, id);
+      return id;
+    }
+
+    const quoteRow = (id: string) => db('quotes').where({ tenant, quote_id: id }).first();
+    const total = async (id: string) => Number((await quoteRow(id)).total_amount);
+    const decisions = (id: string) => db('quote_decisions').where({ tenant, quote_id: id });
+    const acceptedActivities = (id: string) =>
+      db('quote_activities').where({ tenant, quote_id: id, activity_type: 'accepted' });
+    const acceptedEvents = () => state.events.filter((e) => e.eventType === 'QUOTE_ACCEPTED');
+    const selection = async (id: string) =>
+      Object.fromEntries(
+        (await db('quote_items').where({ tenant, quote_id: id, is_optional: true }))
+          .map((item) => [item.quote_item_id, item.is_selected])
+      );
+
+    it('refuses the old total, saves the new one, and accepts it on the second try', async () => {
+      const { getClientQuoteById, acceptClientQuote } = await portal();
+      const id = await sentQuote([line(20000)]);
+      expect(Number(((await getClientQuoteById(id)) as any).total_amount)).toBe(22000);
+      await setRate(12);
+
+      const refused: any = await acceptClientQuote(id, [], 22000);
+      expect(refused).toMatchObject({ status: 'changed', totals: { total_amount: 22400 } });
+      expect(refused.quote.status).toBe('sent');
+      expect((await quoteRow(id)).status).toBe('sent');
+      expect(await total(id)).toBe(22400);
+      expect(await decisions(id)).toHaveLength(0);
+      expect(await acceptedActivities(id)).toHaveLength(0);
+      expect(acceptedEvents()).toHaveLength(0);
+
+      expect(await acceptClientQuote(id, [], 22400)).toMatchObject({ status: 'accepted' });
+      expect(await decisions(id)).toHaveLength(1);
+      expect(await total(id)).toBe(22400);
+    });
+
+    it('accepts an unchanged total in one call', async () => {
+      const { acceptClientQuote } = await portal();
+      const id = await sentQuote([line(20000)]);
+      expect(await acceptClientQuote(id, [], 22000)).toMatchObject({ status: 'accepted' });
+      expect(await decisions(id)).toHaveLength(1);
+      expect(await total(id)).toBe(22000);
+    });
+
+    it.each([
+      ['selected', true, 27500],
+      ['unselected', false, 22000],
+    ])('accepts the total for the %s optional line', async (_label, selected, expected) => {
+      const { acceptClientQuote } = await portal();
+      const optional = line(5000, { is_optional: true, is_selected: !selected });
+      const id = await sentQuote([line(20000), optional]);
+      const chosen = selected ? [optional.quote_item_id] : [];
+      expect(await acceptClientQuote(id, chosen, expected)).toMatchObject({ status: 'accepted' });
+      expect(await total(id)).toBe(expected);
+    });
+
+    it('returns the total for the submitted selection and keeps the stored selection until accepted', async () => {
+      const { acceptClientQuote } = await portal();
+      const optional = line(5000, { is_optional: true, is_selected: false });
+      const id = await sentQuote([line(20000), optional]);
+      await setRate(12);
+
+      const refused: any = await acceptClientQuote(id, [optional.quote_item_id], 27500);
+      expect(refused).toMatchObject({ status: 'changed', totals: { subtotal: 25000, tax: 3000, total_amount: 28000 } });
+      expect(await selection(id)).toEqual({ [optional.quote_item_id]: false });
+      // The stored total is the corrected one for the MSP's selection.
+      expect(await total(id)).toBe(22400);
+
+      expect(await acceptClientQuote(id, [optional.quote_item_id], 28000)).toMatchObject({ status: 'accepted' });
+      expect(await selection(id)).toEqual({ [optional.quote_item_id]: true });
+      expect(await total(id)).toBe(28000);
+    });
+
+    it('refuses the old total when the stored total was already corrected elsewhere', async () => {
+      const { acceptClientQuote } = await portal();
+      const id = await sentQuote([line(20000)]);
+      await setRate(12);
+      expect(await reconcileQuoteTotalsWithEngine(db, tenant, id)).toBe(true);
+      expect(await total(id)).toBe(22400);
+
+      expect(await acceptClientQuote(id, [], 22000)).toMatchObject({ status: 'changed' });
+      expect((await quoteRow(id)).status).toBe('sent');
+    });
+
+    it('does not alter an accepted quote on a later accept', async () => {
+      const { acceptClientQuote } = await portal();
+      const id = await sentQuote([line(20000)]);
+      await acceptClientQuote(id, [], 22000);
+      const before = { quote: await quoteRow(id), decisions: await decisions(id) };
+      await setRate(12);
+
+      for (const shown of [22000, 22400]) {
+        expect(await acceptClientQuote(id, [], shown)).toEqual({
+          actionError: 'Quote is not in a valid state for this action',
+          messageKey: 'client-portal:errors.billing.quoteInvalidState',
+        });
+      }
+      expect(await quoteRow(id)).toEqual(before.quote);
+      expect(await decisions(id)).toEqual(before.decisions);
+    });
+
+    it('accepts the returned total when a discount and a capped rate make the preview disagree', async () => {
+      const { getClientQuoteById, acceptClientQuote } = await portal();
+      await db('tax_rates').where({ tenant, tax_rate_id: taxRateId }).update({ cap_amount: 1500, currency_code: 'USD' });
+      const id = await sentQuote([
+        line(20000),
+        line(5000, { is_optional: true, is_selected: false }),
+        line(10000, { description: 'Discount', is_discount: true, discount_type: 'fixed', is_taxable: false }),
+      ]);
+      const shown: any = await getClientQuoteById(id);
+      const previewTotal = computeQuoteTotals(
+        shown.quote_items.map((item: any) => ({
+          ...item,
+          id: item.quote_item_id,
+          taxAmountIfIncluded: item.tax_amount_if_included ?? 0,
+          taxRateIfIncluded: item.tax_rate_if_included ?? 0,
+        }))
+      ).totalAmount;
+      expect(previewTotal).toBe(11500);
+
+      const refused: any = await acceptClientQuote(id, [], previewTotal);
+      expect(refused).toMatchObject({ status: 'changed', totals: { total_amount: 11000 } });
+      expect(await acceptClientQuote(id, [], refused.totals.total_amount)).toMatchObject({ status: 'accepted' });
+      expect(await total(id)).toBe(11000);
+    });
   });
 });

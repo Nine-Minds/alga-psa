@@ -40,8 +40,8 @@ Contract line creation also omitted any line-anchored option.
 
 | Path | Change |
 | --- | --- |
-| `server/migrations/20261231161000_add_cadence_anchor_to_contract_lines.cjs` | Adds the column and the `NOT VALID` check. |
-| `server/migrations/20261231161100_validate_contract_lines_cadence_anchor_check.cjs` | Validates the check, outside a transaction (Citus). |
+| `server/migrations/20270101140000_add_cadence_anchor_to_contract_lines.cjs` | Adds the column and the `NOT VALID` check. |
+| `server/migrations/20270101140100_validate_contract_lines_cadence_anchor_check.cjs` | Validates the check, outside a transaction (Citus). |
 | `packages/types/src/interfaces/recurringTiming.interfaces.ts`, `billing.interfaces.ts` | Add `CADENCE_ANCHORS` and `CadenceAnchor`, and `IContractLine.cadence_anchor`. |
 | `packages/billing/src/lib/billing/contractLineWindow.ts` | Adds `normalizeCadenceAnchor` and `resolveContractCadenceAnchorStart`. `resolveContractLineBillingWindow` uses them. |
 | `packages/billing/src/lib/billing/billingEngine.ts`, `seatRevisions.ts` | Anchor contract-owned periods through the resolver. |

@@ -489,7 +489,7 @@ state and accounting bindings.
 | `services` | `billing_method`, `default_rate`, `tax_rate_package_record_id`, `category_package_record_id` |
 | `billing_contracts` | `currency_code`, `state`, `template`, `organization_package_record_id`, `starts_at`, `ends_at`, `renewal_of_package_record_id`, `system_default` |
 | `client_contracts` | `billing_profile_package_record_id`, `state`, `purchase_order_number`, `purchase_order_required`, `purchase_order_amount`, `credit_drawdown_opt_out`, `renewal_mode`, `renewal_term_months`, `notice_period_days` |
-| `contract_lines` | `billing_profile_package_record_id`, `location_package_record_id`, `category_package_record_id`, `billing_timing`, `cadence_owner`, `cadence_anchor` (2.18), `billing_cycle_alignment`, `enable_proration`, `custom_rate`, `minimum_billable_time`, `round_up_to_nearest`, `template`, `position`, `starts_on`, `ends_on` |
+| `contract_lines` | `billing_profile_package_record_id`, `location_package_record_id`, `category_package_record_id`, `billing_timing`, `cadence_owner`, `cadence_anchor` (2.20), `billing_cycle_alignment`, `enable_proration`, `custom_rate`, `minimum_billable_time`, `round_up_to_nearest`, `template`, `position`, `starts_on`, `ends_on` |
 | `tax_rates` | `currency_code`, `tax_type`, `country_code`, `active`, `composite`, `reverse_charge`, `cap_amount` |
 | `service_prices` | `retired`, `position` |
 | `invoices` | `project_package_record_id`, `ticket_package_record_id`, `invoice_type`, `prepayment`, `payment_method`, `billing_period_start`, `billing_period_end`, `exchange_rate_basis_points` |
@@ -552,7 +552,7 @@ These entities are restored by a full transfer like the other billing entities.
 | `invoice_charge_fixed_details` | `invoice_charge_fixed_details` | `detail_package_record_id`, `base_rate`, `prorated`, `fair_value_minor`, `proportion`, `allocated_minor`, `tax_minor`, `tax_rate`, `taxable`, `tax_region` |
 | `invoice_notes` | `invoice_annotations` | `invoice_package_record_id`, `author_package_record_id`, `body`, `internal` |
 | `quote_activities` | `quote_activities` | `quote_package_record_id`, `kind`, `description`, `actor_package_record_id`, `details` |
-| `quote_decisions` | `quote_decisions` | `quote_package_record_id`, `decision`, `method`, `actor_package_record_id`, `contact_package_record_id`, `signer_name`, `signer_email`, `signer_title`, `comment`, `selections`, `agreement_hash`, `agreement_version`, `content_fingerprint`, `ip_address`, `user_agent`, `decided_at` |
+| `quote_decisions` | `quote_decisions` | `quote_package_record_id`, `decision`, `method`, `actor_package_record_id`, `contact_package_record_id`, `signer_name`, `signer_email`, `signer_title`, `comment`, `selections`, `agreement_hash`, `agreement_version`, `content_fingerprint`, `ip_address`, `user_agent`, `decided_at`, `snapshot_id`, `snapshot_version`, `snapshot_content`, `snapshot_hash`, `snapshot_standard_layout_code` |
 | `hour_blocks` | `hour_blocks` | `organization_package_record_id`, `service_package_record_id`, `contract_line_package_record_id`, `client_contract_package_record_id`, `invoice_package_record_id`, `charge_package_record_id`, `period_package_record_id`, `source_kind`, `state`, `total_minutes`, `remaining_minutes`, `hourly_rate_minor`, `purchase_amount_minor`, `currency_code`, `purchased_at`, `valid_from`, `expires_on`, `first_allocated_at`, `voided_at`, `voided_by_package_record_id`, `void_reason`, `notes` |
 | `hour_block_allocations` | `hour_block_time_allocations` | `block_package_record_id`, `time_package_record_id`, `minutes` |
 | `hour_block_services` | `hour_block_service_scopes` | `block_package_record_id`, `service_package_record_id` |
@@ -808,7 +808,7 @@ Fields 2.10 added to workspace and billing entities:
 | `projects` | `number`, `contact_package_record_id`, `inactive`, `client_view` |
 | `project_phases` | `completed_at` |
 | `work_items` | `starts_at`, `team_package_record_id`, `kind`, `rich_description` |
-| `time_sheets` | `approver_package_record_id` |
+| `time_sheets` | `approver_package_record_id`, `reversal_reason` (2.19), `reversed_at` (2.19), `reversed_by_package_record_id` (2.19) |
 | `calendar_entries` | `all_day` |
 | `interactions` | `duration_minutes`, `state_package_record_id`, `labels` |
 | `appointments` | `approver_package_record_id`, `approved_at`, `decline_reason`, `requester_phone`, `preferred_person_package_record_id`, `company_name` |
@@ -1004,16 +1004,6 @@ the package. The entries are in no particular order: sort them by `occurred_at`.
 (the client's own IT) or `organization_private` (the workspace's own staff). The tenant-owner and co-managed exports
 write it for `shared_it` only, because `client_visible` says the rest.
 
-### Contract line cadence anchor (AMP 2.18)
-
-| Entity | Field | Type | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `contract_lines` | `cadence_anchor` | text | `assignment` | What a contract-owned cadence counts from: `assignment` (the client's contract assignment start) or `line` (the line's own `starts_on`) |
-
-A package in which every line anchors on `assignment` declares an earlier version and has no such column, in the
-package and in the CSV bundle. A package without the column restores every line with `assignment`. Any other value
-than `assignment` or `line` fails the line.
-
 ### Quote line description edited (AMP 2.17)
 
 | Entity | Field | Type | Default | Meaning |
@@ -1047,7 +1037,7 @@ not on it is held back.
 
 | `record_type` | Operations that travel |
 | --- | --- |
-| `invoices` | `invoice_finalized`, `invoice_unfinalized`, `invoice_deleted`, `invoice_tax_refreshed_external`, `bulk_invoice_operation`, and changes made through the API (`CREATE`, `UPDATE`) without replaced invoice lines |
+| `invoices` | `invoice_finalized`, `invoice_auto_finalize_refused` (without its `reason`), `invoice_unfinalized`, `invoice_deleted`, `invoice_tax_refreshed_external`, `bulk_invoice_operation`, and changes made through the API (`CREATE`, `UPDATE`) without replaced invoice lines |
 | `transactions` | `transaction_created`, `bulk_transaction_operation` |
 | `credit_tracking` | `credit_expiration`, `credit_expiration_update`, `credit_manual_expiration`, `credit_transfer`, `bulk_credit_operation` |
 | `client_contracts` | `contract_auto_renewal_extension` |
@@ -1071,6 +1061,37 @@ Up to three statements in `exclusions` have fixed ids. They say how many entries
 
 A field whose name looks like a secret (`password`, `token`, `api_key` and the like) is left out at any depth, even from
 an entry that travels.
+
+### Signed quote content (AMP 2.18)
+
+| `quote_decisions` field | Meaning |
+| --- | --- |
+| `snapshot_id` | Identity of the captured copy, carried as it is |
+| `snapshot_version` | Shape of the content; 1 |
+| `snapshot_content` | JSON of what the signer was shown: text, amounts, images, agreement and layout. Ids in it are those of the source |
+| `snapshot_hash` | SHA-256 of the canonical JSON of `snapshot_content`, as made at signing |
+| `snapshot_standard_layout_code` | Code of the built-in layout named by the content, when it is one. Not covered by the hash |
+
+The first four travel together or not at all. The [spec](spec.md#signed-quote-content-amp-218) says what the import
+rewrites; the hash of the restored content differs from `snapshot_hash`.
+
+### Time sheet reversal audit (AMP 2.19)
+
+| `time_sheets` field | Meaning |
+| --- | --- |
+| `reversal_reason` | Why an approval was reversed |
+| `reversed_at` | When it was reversed |
+| `reversed_by_package_record_id` | The person who reversed it; a reference to `people` |
+
+### Contract line cadence anchor (AMP 2.20)
+
+| Entity | Field | Type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `contract_lines` | `cadence_anchor` | text | `assignment` | What a contract-owned cadence counts from: `assignment` (the client's contract assignment start) or `line` (the line's own `starts_on`) |
+
+A package in which every line anchors on `assignment` declares an earlier version and has no such column, in the
+package and in the CSV bundle. A package without the column restores every line with `assignment`. Any other value
+than `assignment` or `line` fails the line.
 
 ### Price book, cadence and work item fields
 

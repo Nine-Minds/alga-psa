@@ -285,6 +285,7 @@
     "matchMode": "Correspondência",
     "excludingLabel": "Excluindo {{label}}",
     "droppedFromLink": "Alguns filtros deste link não são válidos e foram ignorados.",
+    "invalidReportLink": "Este link do relatório é inválido. Abra o relatório para obter um novo link.",
     "clearFilters": "Limpar filtros",
     "location": "Localização",
     "requesterLocation": "Localização do solicitante"
@@ -725,6 +726,19 @@
     "uploadFile": "Carregar arquivo"
   },
   "dashboard": {
+    "stats": {
+      "title": "Estatísticas dos tickets",
+      "open": "Abertos",
+      "unassigned": "Não atribuídos",
+      "slaAtRisk": "SLA em risco",
+      "slaBreached": "SLA violado",
+      "awaitingCustomer": "Aguardando cliente",
+      "clear": "Limpar filtro «{{filter}}»",
+      "loading": "Carregando contagens de tickets…",
+      "unavailable": "As contagens de tickets não estão disponíveis nesta vista.",
+      "reports": "Relatórios",
+      "reportFilter": "Filtro de relatório aplicado"
+    },
     "title": "Painel de tickets",
     "addTicket": "Novo ticket",
     "shareTooltip": "Imprimir, importar e exportar",
@@ -1004,7 +1018,10 @@
       "childrenDescription": "Os tickets filhos mantêm seu status atual. Os campos de fluxo de trabalho ficam bloqueados somente no modo \"Sincronizar atualizações\". As respostas recebidas dos filhos são exibidas abaixo como somente leitura.",
       "checkingMasters": "Verificando pacotes existentes...",
       "existingMasterSuffix": "(mestre existente)",
-      "existingMasterLocked": "Um ticket selecionado já é um pacote master. Ele será usado como mestre; os outros serão adicionados como filhos.",
+      "existingMasterChangeable": "Um dos tickets selecionados já é o principal de um pacote. Escolher outro ticket como principal torna esse ticket o principal, move as configurações do pacote (modo, reabrir na resposta de um filho) para ele e faz do principal atual um filho.",
+      "changeMasterSummary": "{{newMaster}} passará a ser o principal do pacote e {{oldMaster}} passará a ser um filho. As configurações do pacote passam para {{newMaster}}.",
+      "closedStateMismatch": "{{oldMaster}} e {{newMaster}} devem estar ambos abertos ou ambos fechados para que {{newMaster}} possa se tornar o principal. Reabra ou feche um deles primeiro.",
+      "syncUpdatesKeptHelp": "O modo do pacote existente é mantido e passa para o novo principal.",
       "multipleExistingMasters": "Vários tickets selecionados já são pacotes master ({{count}}). Desempacote todos, exceto um, antes de agrupar.",
       "propagationSummary": "{{masters}} ticket(s) selecionado(s) são mestres de pacote em modo de sincronização; esta alteração fechará/reabrirá {{children}} ticket(s) filho(s).",
       "masterSummary": "{{children}} ticket(s) filho(s)",
@@ -1891,7 +1908,8 @@
       "closedMasterChoiceNotAllowed": "Essa opção não é permitida para este ticket principal. Escolha uma destas: {{choices}}.",
       "choiceOnOpenMaster": "Essa opção só se aplica quando o ticket principal do pacote está fechado.",
       "closeRuleFailed": "Este ticket ainda não pode ser fechado: {{reason}}",
-      "reopenUnavailable": "Não é possível reabrir o ticket principal porque nenhum status de ticket aberto está configurado."
+      "reopenUnavailable": "Não é possível reabrir o ticket principal porque nenhum status de ticket aberto está configurado.",
+      "masterClosedStateMismatch": "O principal atual do pacote e o ticket escolhido como novo principal devem estar ambos abertos ou ambos fechados. Reabra ou feche um deles primeiro."
     },
     "ticket": {
       "validationDetails": "Corrija os dados do ticket: {{details}}",
@@ -2075,6 +2093,10 @@
       "masterBanner": "Este ticket é o mestre de um pacote ({{count}} filhos). Modo: {{mode}}.",
       "childLockedNotice": "Os campos de fluxo de trabalho estão bloqueados; trabalhe a partir do ticket mestre.",
       "childLinkedNotice": "Ele está vinculado ao mestre e é gerenciado de forma independente.",
+      "makeMaster": "Tornar principal",
+      "promoteConfirmTitle": "Alterar o principal do pacote?",
+      "promoteConfirmMessage": "Tornar {{newMaster}} o principal deste pacote? As configurações do pacote (modo, reabrir na resposta de um filho) passam para {{newMaster}} e o principal atual {{oldMaster}} passa a ser um filho.",
+      "promoteConfirmLabel": "Tornar principal",
       "multipleClients": "Vários clientes",
       "mode": "Modo: {{mode}}",
       "unbundle": "Desagrupar",
@@ -2480,7 +2502,7 @@
     },
     "timeline": {
       "subtitle": "Respostas, tempo e alterações do sistema em um só lugar",
-      "fieldCleared": "limpou {{field}}",
+      "fieldCleared": "{{actor}} limpou {{field}}",
       "field": {
         "title": "título",
         "status": "status",
@@ -2498,7 +2520,12 @@
         "response_state": "estado de resposta",
         "closed_at": "data de fechamento",
         "closed_by": "fechado por",
-        "url": "URL"
+        "url": "URL",
+        "location": "localização",
+        "itil_impact": "impacto ITIL",
+        "itil_urgency": "urgência ITIL",
+        "description": "descrição",
+        "master_ticket": "ticket principal do pacote"
       },
       "event": {
         "created": "criado",
@@ -2526,7 +2553,12 @@
         "close_rules_overridden": "regras de fechamento substituídas",
         "close_rules_bypassed": "regras de fechamento ignoradas",
         "auto_close_warning_sent": "aviso de fechamento automático enviado",
-        "bundle_child_added": "ticket filho adicionado ao pacote"
+        "bundle_child_added": "ticket filho adicionado ao pacote",
+        "watcher_added": "observador adicionado",
+        "watcher_paused": "observador pausado",
+        "watcher_resumed": "observador retomado",
+        "watcher_removed": "observador removido",
+        "bundle_membership_changed": "associação ao pacote alterada"
       },
       "filterEverything": "Tudo",
       "filterReplies": "Respostas",
@@ -2544,7 +2576,7 @@
       "someone": "Alguém",
       "ticketUpdated": "Ticket atualizado",
       "fieldChanged": "{{actor}} alterou {{field}}: {{from}} → {{to}}",
-      "fieldSet": "{{field}} definido como {{to}}",
+      "fieldSet": "{{actor}} definiu {{field}} como {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} alterou o status do mestre do pacote (tickets filhos não atualizados)",
       "bundleStatusClosed": "{{actor}} fechou o mestre do pacote e {{count}} ticket(s) filho(s)",
@@ -2573,7 +2605,19 @@
       "showAllActivity": "Mostrar toda a atividade",
       "collapseActivity": "Recolher atividade anterior",
       "replyingToComment": "Respondendo a {{name}}",
-      "createdFromTemplate": "{{actor}} criou este ticket a partir do modelo \"{{name}}\""
+      "createdFromTemplate": "{{actor}} criou este ticket a partir do modelo \"{{name}}\"",
+      "watcherAdded": "{{actor}} adicionou {{watcher}} à lista de observação",
+      "watcherPaused": "{{actor}} pausou {{watcher}} na lista de observação",
+      "watcherResumed": "{{actor}} retomou {{watcher}} na lista de observação",
+      "watcherRemoved": "{{actor}} removeu {{watcher}} da lista de observação",
+      "watcherFallback": "um observador",
+      "descriptionEdited": "{{actor}} editou a descrição",
+      "fieldChangedPlain": "{{actor}} alterou {{field}}",
+      "bundleJoined": "{{actor}} adicionou este ticket ao pacote sob {{master}}",
+      "bundleLeft": "{{actor}} removeu este ticket do pacote (estava sob {{master}})",
+      "bundlePromoted": "{{actor}} tornou este ticket o principal do pacote (estava sob {{master}})",
+      "bundleMasterChanged": "{{actor}} alterou o ticket principal do pacote de {{from}} para {{to}}",
+      "bundleMasterFallback": "outro ticket"
     },
     "board": {
       "conversation": "Conversa",
@@ -3486,13 +3530,20 @@
       "subcategory": "subcategoria",
       "client": "cliente",
       "contact": "contato",
+      "location": "local",
+      "billingProfile": "perfil de faturamento",
       "contactGroup": "grupo de contatos",
       "dueDate": "data de vencimento",
       "responseState": "estado de resposta",
       "closedAt": "data de fechamento",
       "closedBy": "fechado por",
       "title": "título",
-      "url": "URL"
+      "url": "URL",
+      "location": "localização",
+      "itilImpact": "impacto ITIL",
+      "itilUrgency": "urgência ITIL",
+      "description": "descrição",
+      "bundleMaster": "ticket principal do pacote"
     },
     "externalSystemFallback": "um sistema externo",
     "annotation": {
@@ -3542,6 +3593,17 @@
       "externalLinkUpdated": "{{actor}} atualizou o link de {{reference}}",
       "externalLinkRemoved": "{{actor}} desvinculou {{reference}}",
       "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} editou a descrição",
+      "watcherFallback": "um observador",
+      "watcherAdded": "{{actor}} adicionou {{watcher}} à lista de observação",
+      "watcherPaused": "{{actor}} pausou {{watcher}} na lista de observação",
+      "watcherResumed": "{{actor}} retomou {{watcher}} na lista de observação",
+      "watcherRemoved": "{{actor}} removeu {{watcher}} da lista de observação",
+      "bundleJoined": "{{actor}} adicionou este ticket ao pacote sob {{master}}",
+      "bundleLeft": "{{actor}} removeu este ticket do pacote (estava sob {{master}})",
+      "bundlePromoted": "{{actor}} tornou este ticket o principal do pacote (estava sob {{master}})",
+      "bundleMasterChanged": "{{actor}} alterou o ticket principal do pacote de {{from}} para {{to}}",
+      "bundleMasterFallback": "outro ticket",
       "contactGroupNotified_one": "Grupo de contatos {{group}} notificado: {{count}} membro",
       "contactGroupNotified_few": "Grupo de contatos {{group}} notificado: {{count}} membros",
       "contactGroupNotified_many": "Grupo de contatos {{group}} notificado: {{count}} membros",
@@ -3586,6 +3648,7 @@
         "duplicatedTo": "Duplicado para",
         "bundleReopened": "Pacote reaberto",
         "bundleStatusPropagated": "Status do pacote propagado",
+        "bundleMembershipChanged": "Associação ao pacote alterada",
         "contactGroupNotified": "Grupo de contatos notificado"
       },
       "sources": {
@@ -3636,7 +3699,9 @@
     "boardFieldAdjusted": {
       "none": "nenhum",
       "unknownValue": "um valor que já não existe"
-    }
+    },
+    "fieldCleared": "limpou {{field}}",
+    "fieldChangedPlain": "alterou {{field}}"
   },
   "bundle": {
     "toggleChildren": "Mostrar/ocultar tickets filhos do pacote",
@@ -3860,6 +3925,16 @@
     "messages": {
       "aiAuthor": "IA",
       "unknownAuthor": "Usuário desconhecido",
+      "filesMissing": "Não foi salvo: {{names}}. Peça ao remetente para enviar novamente.",
+      "filesRefused": {
+        "title": "Arquivos não aceitos:",
+        "tooLarge": "{{name}}: o arquivo é muito grande.",
+        "tooMany": "{{name}}: a resposta tinha arquivos demais.",
+        "type": "{{name}}: este tipo de arquivo não é permitido.",
+        "security": "{{name}}: não foi possível manter por motivos de segurança.",
+        "invalid": "{{name}}: o nome ou o tipo do arquivo não é válido."
+      },
+      "unnamedFile": "Arquivo sem nome",
       "reply": "Responder",
       "replyingTo": "Respondendo a {{name}}",
       "replyParentUnavailable": "Respondendo a uma mensagem que não está mais disponível.",

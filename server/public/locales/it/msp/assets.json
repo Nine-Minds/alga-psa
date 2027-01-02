@@ -1643,7 +1643,8 @@
       "noChecklistPrefix": "Questo piano non ha una lista di controllo —",
       "addStepsLink": "aggiungi passaggi nell'asset",
       "noChecklistSuffix": "per guidare i tecnici.",
-      "timeline": "Cronologia"
+      "timeline": "Cronologia",
+      "ticketRestricted": "È collegato un ticket, ma non hai accesso ad esso."
     },
     "timeline": {
       "created": "Occorrenza creata",
@@ -2017,6 +2018,10 @@
       "shippedVendor": "Spedito al fornitore",
       "returnedTo": "Restituito al cliente ({{counterparty}})",
       "returned": "Restituito al cliente",
+      "sealed": "Sigillato in {{box}}",
+      "unsealed": "Scatola riaperta: {{box}}",
+      "installedAtClient": "Installato presso il cliente",
+      "aBox": "una scatola di preparazione",
       "updated": "Dettagli di custodia aggiornati",
       "fields": {
         "purpose": "scopo",
@@ -2118,7 +2123,10 @@
       "workspaceMember": "Questo asset appartiene a una postazione condivisa, quindi non può essere assegnato a una sola persona.",
       "billingProfileUnavailable": "Il profilo di fatturazione selezionato non è disponibile per questo cliente.",
       "mspDefaultCompanyMissing": "Impossibile salvare un asset di proprietà MSP perché questo tenant non ha un’azienda predefinita configurata.",
-      "mspClientMismatch": "Gli asset di proprietà MSP devono appartenere al record cliente della tua azienda."
+      "mspClientMismatch": "Gli asset di proprietà MSP devono appartenere al record cliente della tua azienda.",
+      "ticketUpdateDenied": "Non hai l’autorizzazione per modificare questo ticket.",
+      "projectUpdateDenied": "Non hai l’autorizzazione per modificare questo progetto.",
+      "removeLinkDenied": "Non hai l’autorizzazione per rimuovere questo collegamento all’asset."
     },
     "assetGroup": {
       "not_found": "Gruppo di asset non trovato.",
@@ -2806,6 +2814,7 @@
       "location": "Nessuna dotazione attualmente presente in questa sede."
     },
     "errors": {
+      "load": "Impossibile caricare la dotazione.",
       "permissionDenied": "Non disponi dell'autorizzazione per visualizzare la dotazione in uso."
     },
     "sheet": {
@@ -3132,5 +3141,10 @@
     "loadError": "Impossibile caricare il registro delle assegnazioni.",
     "exportFailed": "Impossibile esportare il registro delle assegnazioni.",
     "exportTruncated": "Sono state esportate solo le prime {{cap}} assegnazioni su {{total}}. Restringi i filtri per esportare le altre."
+  },
+  "assetTagPreview": {
+    "loading": "Caricamento della prossima etichetta…",
+    "notAllowed": "Non hai l’autorizzazione per creare asset per questo cliente.",
+    "failed": "Impossibile caricare la prossima etichetta."
   }
 }

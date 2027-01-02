@@ -59,9 +59,16 @@ import {
   removeContractLine,
   updateContractLineAssociation,
 } from '@alga-psa/billing/actions/contractLineMappingActions';
-import { resetContractLineRateToStandard, previewContractLineRateReset } from '@alga-psa/billing/actions/rateReviewActions';
+import {
+  resetContractLineRateToStandard,
+  previewContractLineRateReset,
+  clearContractLineIgnoredRates,
+} from '@alga-psa/billing/actions/rateReviewActions';
+import type { IgnoredBundledServiceRate } from '@alga-psa/shared/billingClients/bundledServiceRateError';
+import { IgnoredMemberRateList } from './IgnoredMemberRateList';
 import {
   getContractLineServicesWithConfigurations,
+  repairContractLineServiceConfiguration,
   getTemplateLineServicesWithConfigurations,
 } from '@alga-psa/billing/actions/contractLineServiceActions';
 import {
@@ -72,6 +79,7 @@ import {
   type BillingLocationSummary,
 } from '@alga-psa/billing/actions/billingClientLocationActions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { AlertCircle } from 'lucide-react';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -181,6 +189,8 @@ interface DetailedContractLineMapping {
   /** Derived label kind: 'PrepaidBlock' for Hourly lines with a prepaid block config. */
   display_kind?: string;
   default_rate?: number | null;
+  /** Member prices billing ignores on this line today. */
+  ignored_member_rates?: IgnoredBundledServiceRate[];
   minimum_billable_time?: number | null;
   round_up_to_nearest?: number | null;
   location_id?: string | null;
@@ -398,6 +408,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     setExpandedLines((current) => ({ ...current, [focusContractLineId]: true }));
     requestAnimationFrame(() => document.getElementById(`contract-line-card-${focusContractLineId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   }, [contractLines, focusContractLineId]);
+  const [repairingConfigId, setRepairingConfigId] = useState<string | null>(null);
   const [lineServices, setLineServices] = useState<Record<string, ServiceConfiguration[]>>({});
   const [loadingServices, setLoadingServices] = useState<Record<string, boolean>>({});
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -438,7 +449,10 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     line: DetailedContractLineMapping;
     currentRateCents: number | null;
     targetRateCents: number | null;
+    ignoredRates: IgnoredBundledServiceRate[];
   } | null>(null);
+  const [alsoClearIgnoredRates, setAlsoClearIgnoredRates] = useState(false);
+  const [clearingRatesLineId, setClearingRatesLineId] = useState<string | null>(null);
   const [isPreparingReset, setIsPreparingReset] = useState(false);
   const [isResettingLine, setIsResettingLine] = useState(false);
 
@@ -707,6 +721,23 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     }
   };
 
+  const repairServiceConfiguration = async (contractLineId: string, configId: string) => {
+    setRepairingConfigId(configId);
+    try {
+      const result = await repairContractLineServiceConfiguration(contractLineId, configId);
+      if (isReturnedActionError(result)) {
+        toast.error(getErrorMessage(result));
+      } else {
+        await loadServicesForLine(contractLineId, true);
+        toast.success(t('contractLines.services.configurationRepaired', { defaultValue: 'Service configuration repaired' }));
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setRepairingConfigId(null);
+    }
+  };
+
   const toggleExpand = async (contractLineId: string) => {
     const isExpanded = expandedLines[contractLineId];
 
@@ -880,7 +911,9 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
         line,
         currentRateCents: preview.currentRateCents,
         targetRateCents: preview.targetRateCents,
+        ignoredRates: preview.ignoredRates ?? [],
       });
+      setAlsoClearIgnoredRates(false);
     } catch (err) {
       console.error('Error preparing line rate reset:', err);
       setError(err instanceof Error
@@ -895,7 +928,19 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     if (!resetConfirmation) return;
     setIsResettingLine(true);
     try {
-      const result = await resetContractLineRateToStandard(resetConfirmation.line.contract_line_id);
+      const lineId = resetConfirmation.line.contract_line_id;
+      const result = alsoClearIgnoredRates
+        ? await resetContractLineRateToStandard(lineId, { clearIgnoredRates: resetConfirmation.ignoredRates })
+        : await resetContractLineRateToStandard(lineId);
+      if ('refused' in result && result.refused[0]?.code === 'ignored_rates_changed') {
+        // The dialog's list is stale: close it so reopening reads the new one.
+        setResetConfirmation(null);
+        await fetchData({ keepMounted: true });
+        setError(t('contractLines.errors.ignoredRatesChanged', {
+          defaultValue: 'The ignored service prices changed since they were shown. Nothing was changed. Review them and try again.',
+        }));
+        return;
+      }
       if ('refused' in result && result.refused.length > 0) {
         setError(result.refused[0].reason);
         return;
@@ -905,6 +950,9 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
         return;
       }
       await fetchData();
+      if (alsoClearIgnoredRates && lineServices[lineId]) {
+        await refreshServicesForLine(lineId);
+      }
       onContractLinesChanged?.();
       setResetConfirmation(null);
     } catch (err) {
@@ -914,6 +962,32 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
         : t('contractLines.errors.failedToResetRate', { defaultValue: 'Failed to reset the line rate' }));
     } finally {
       setIsResettingLine(false);
+    }
+  };
+
+  const handleClearIgnoredRates = async (line: DetailedContractLineMapping) => {
+    const lineId = line.contract_line_id;
+    const failed = t('contractLines.errors.failedToClearIgnoredRates', {
+      defaultValue: 'Failed to clear the ignored service prices',
+    });
+    setClearingRatesLineId(lineId);
+    try {
+      const result = await clearContractLineIgnoredRates(lineId, line.ignored_member_rates ?? []);
+      const refusal = isReturnedActionError(result) ? getErrorMessage(result) : null;
+      await fetchData({ keepMounted: true });
+      if (lineServices[lineId]) {
+        await refreshServicesForLine(lineId);
+      }
+      if (refusal) {
+        setError(refusal);
+        return;
+      }
+      onContractLinesChanged?.();
+    } catch (err) {
+      console.error('Error clearing ignored member prices:', err);
+      setError(failed);
+    } finally {
+      setClearingRatesLineId(null);
     }
   };
 
@@ -1926,6 +2000,37 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                     </div>
                   </div>
 
+                  {(line.ignored_member_rates?.length ?? 0) > 0 && (
+                    <div className="px-card-x pb-card-y">
+                      <Alert variant="warning" id={`ignored-member-rates-${line.contract_line_id}`}>
+                        <AlertDescription>
+                          <p>
+                            {t('contractLines.ignoredRates.notice', {
+                              defaultValue: 'Billing ignores these custom prices on services in the bundle. Clearing them does not change the invoice. Until they are cleared, this line cannot be renewed or copied.',
+                            })}
+                          </p>
+                          <IgnoredMemberRateList
+                            rates={line.ignored_member_rates ?? []}
+                            formatCents={formatRate}
+                          />
+                          {!isReadOnly && (
+                            <Button
+                              id={`clear-ignored-member-rates-${line.contract_line_id}`}
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="mt-head"
+                              disabled={clearingRatesLineId !== null || editingLineId === line.contract_line_id}
+                              onClick={() => void handleClearIgnoredRates(line)}
+                            >
+                              {t('contractLines.ignoredRates.clear', { defaultValue: 'Clear ignored prices' })}
+                            </Button>
+                          )}
+                        </AlertDescription>
+                      </Alert>
+                    </div>
+                  )}
+
                   {/* Expanded Content */}
                   {isExpanded && (
                     <div className="p-card bg-card border-t">
@@ -2441,6 +2546,42 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   const isRecurringProduct = serviceConfig.service.item_kind === 'product';
                                   const isEditing = editingLineId === line.contract_line_id && (!pricingOnly || isUnitPriced || isRecurringProduct || serviceConfig.configuration.configuration_type === 'Usage');
                                   const configId = serviceConfig.configuration.config_id;
+                                  const type = serviceConfig.configuration.configuration_type;
+                                  if (!['Fixed', 'Hourly', 'Usage'].includes(type)) {
+                                    return (
+                                      <div key={configId} className="rounded-lg border border-warning p-card space-y-field">
+                                        <p className="font-semibold">{serviceConfig.service.service_name}</p>
+                                        <p className="text-sm">
+                                          {t('contractLines.services.unsupportedConfiguration', {
+                                            defaultValue: 'Unsupported billing configuration ({{type}})',
+                                            type: type || t('contractLines.services.missingConfigurationType', { defaultValue: 'missing type' }),
+                                          })}
+                                        </p>
+                                        {!contract.is_template && !isReadOnly && !editingLineId && (
+                                          <Button
+                                            id={`repair-service-configuration-${line.contract_line_id}-${idx}`}
+                                            type="button"
+                                            variant="outline"
+                                            disabled={repairingConfigId !== null}
+                                            onClick={() => void repairServiceConfiguration(line.contract_line_id, configId)}
+                                          >
+                                            {t('contractLines.services.repairConfiguration', { defaultValue: 'Repair service configuration' })}
+                                          </Button>
+                                        )}
+                                        {isEditing && !pricingOnly && (
+                                          <Button
+                                            id={`remove-service-${configId}`}
+                                            type="button"
+                                            variant="ghost"
+                                            disabled={isSavingLine}
+                                            onClick={() => handleRemoveService(line.contract_line_id, serviceConfig.service.service_id, configId)}
+                                          >
+                                            {t('common.actions.remove', { defaultValue: 'Remove' })}
+                                          </Button>
+                                        )}
+                                      </div>
+                                    );
+                                  }
                                   const editData = editServiceConfigs[configId] || {};
                                   const productCatalogLookup = isRecurringProduct
                                     ? productCatalogRates[serviceConfig.service.service_id]
@@ -2908,6 +3049,22 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                 {formatRate(resetConfirmation.currentRateCents)} &rarr;{' '}
                 {formatRate(resetConfirmation.targetRateCents)}
               </p>
+            )}
+            {resetConfirmation && resetConfirmation.ignoredRates.length > 0 && (
+              <div className="space-y-text">
+                <p>
+                  {t('contractLines.ignoredRates.resetIntro', {
+                    defaultValue: 'After the reset, billing ignores these custom prices on services in the bundle. Clearing them does not change the invoice.',
+                  })}
+                </p>
+                <IgnoredMemberRateList rates={resetConfirmation.ignoredRates} formatCents={formatRate} />
+                <Checkbox
+                  id="reset-line-rate-clear-ignored-rates"
+                  label={t('contractLines.ignoredRates.alsoClear', { defaultValue: 'Also clear these prices' })}
+                  checked={alsoClearIgnoredRates}
+                  onChange={(event) => setAlsoClearIgnoredRates(event.target.checked)}
+                />
+              </div>
             )}
           </div>
         }

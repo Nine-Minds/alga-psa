@@ -11,6 +11,7 @@ import { hasUnreconciledStripeRefund, hasUnresolvedDirectCollection } from '../d
 import { computeBalanceDue } from '../../lib/balanceDue';
 import { ALGAPAY_FEATURE_FLAG } from './connectionConfig';
 import { isAlgaPayCollectibleInvoice, isValidAlgaPayHostedUrl } from './publishPolicy';
+import { hasAlgaPayExternalRefundHold } from './externalRefundHold';
 import { isInvoicePaidReceipt, type InvoiceEmailCommunicationKind } from '../../lib/invoiceEmailJobPayload';
 
 /**
@@ -118,6 +119,13 @@ export async function hasAlgaPayPendingPayment(
   }
 }
 
+/** Accepted repayments continue to suppress collection when the admission flag is off. */
+export async function hasAlgaPayRepaymentHold(conn: Knex, tenant: string, invoiceId: string): Promise<boolean> {
+  const delegation = await algapayTables(conn, tenant).invoiceDelegations()
+    .where({ invoice_id: invoiceId }).first('coordination_state');
+  return Boolean(delegation?.coordination_state?.repayment_hold_adjustment_id);
+}
+
 function minorOrNull(value: unknown): number | null {
   if (value === null || value === undefined) return null;
   const num = Number(value);
@@ -187,7 +195,7 @@ export async function verifyDirectDelegatedCollection(
     if (!invoice || !isAlgaPayCollectibleInvoice(invoice)) return null;
     const delegation = await algapayTables(trx, tenant).invoiceDelegations()
       .where({ invoice_id: invoiceId }).forUpdate().first<AlgapayInvoiceDelegationRow>();
-    if (!delegation) return null;
+    if (!delegation || delegation.coordination_state?.repayment_manual_request_revision) return null;
     const amounts = await readCurrentInvoiceAmounts(trx, tenant, invoiceId, invoice);
     if (!amounts) return null;
     const block = await verifyAlgaPayCollection(trx, tenant, delegation, amounts.balanceDue, undefined, options);
@@ -202,6 +210,7 @@ export function getAlgaPayCollectionBlock(
   now = new Date(),
 ): AlgaPayHostedLinkUnavailableReason | null {
   if (balanceDue <= 0) return 'nothing_due';
+  if (row.coordination_state?.repayment_hold_adjustment_id) return 'reconciliation_required';
   if (isAlgaPayPaymentPending(row)) return 'payment_pending';
   const coord = row.coordination_state;
   if (requiresAlgaPayReconciliation(coord)) return 'reconciliation_required';
@@ -360,6 +369,9 @@ export async function verifyAlgaPayCollection(
   now?: Date,
   options?: { ownAttemptId?: string; allowDirectCheckoutRecovery?: boolean },
 ): Promise<AlgaPayHostedLinkUnavailableReason | 'direct_payment_pending' | null> {
+  if (balanceDue > 0 && await hasAlgaPayExternalRefundHold(conn, tenant, delegation.invoice_id)) {
+    return 'reconciliation_required';
+  }
   const block = getAlgaPayCollectionBlock(delegation, balanceDue, now);
   if (block) return block;
   if (await hasLiveAlgaPayReservation(conn, tenant, delegation)) return 'payment_pending';
@@ -405,9 +417,7 @@ export async function lookupAlgaPayInvoiceHostedLink(
     .forUpdate()
     .first<AlgapayInvoiceDelegationRow>();
 
-  if (!row || TERMINAL_DELEGATION_STATES.has(row.state)) {
-    return { status: 'not_found' };
-  }
+  if (!row) return { status: 'not_found' };
 
   const validExpiry = row.authority_expires_at ? new Date(row.authority_expires_at) : null;
   const unavailable = {
@@ -416,6 +426,15 @@ export async function lookupAlgaPayInvoiceHostedLink(
     connectionId: row.connection_id,
     authorityExpiresAt: validExpiry,
   } as const;
+
+  // Before the terminal-state exit: a status read can report the request paid
+  // while the reversal it cannot see is still awaiting finance.
+  if (await hasAlgaPayExternalRefundHold(conn, tenantId, invoiceId)) {
+    return { ...unavailable, reason: 'reconciliation_required' };
+  }
+  if (TERMINAL_DELEGATION_STATES.has(row.state) && !row.coordination_state?.repayment_hold_adjustment_id) {
+    return { status: 'not_found' };
+  }
 
   try {
     if (!invoice) return { ...unavailable, reason: 'balance_refresh_pending' };
