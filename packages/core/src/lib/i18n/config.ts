@@ -266,6 +266,8 @@ export const ROUTE_NAMESPACES = {
   '/msp/settings/opportunities': ['common', 'msp/core', 'msp/settings', 'msp/opportunities', 'features/documents'],
   // The SLA dashboard tab mounts the reports hub's SlaDashboardView, which translates through msp/reports.
   '/msp/settings/sla': ['common', 'msp/core', 'msp/settings', 'msp/reports', 'features/tickets'],
+  // The notice preview renders the portal's own notice bar, which translates through client-portal.
+  '/msp/settings/client-portal': ['common', 'msp/core', 'msp/settings', 'msp/extensions', 'msp/keyboard-shortcuts', 'msp/admin', 'msp/email-providers', 'features/projects', 'features/tickets', 'msp/billing-settings', 'msp/service-catalog', 'features/billing', 'msp/calendar', 'msp/integrations', 'features/documents', 'client-portal'],
   '/msp/settings': ['common', 'msp/core', 'msp/settings', 'msp/extensions', 'msp/keyboard-shortcuts', 'msp/admin', 'msp/email-providers', 'features/projects', 'features/tickets', 'msp/billing-settings', 'msp/service-catalog', 'features/billing', 'msp/calendar', 'msp/integrations', 'features/documents'],
   '/msp/profile': ['common', 'msp/core', 'msp/settings', 'msp/profile', 'msp/calendar', 'msp/schedule'],
   '/msp/security-settings': ['common', 'msp/core', 'msp/settings', 'msp/profile'],

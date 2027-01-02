@@ -766,7 +766,8 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: manualSorting ? undefined : getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
+    // With pagination off the table shows every row; pageSize only applies to a paged table.
+    getPaginationRowModel: pagination ? getPaginationRowModel() : undefined,
     pageCount: totalItemsExact ? totalPages : -1,
     enableSortingRemoval: false,
     manualSorting,

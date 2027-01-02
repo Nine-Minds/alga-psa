@@ -79,7 +79,6 @@ export default function CoManagedRelationshipHistory({ idPrefix, clientId, relat
             {t('coManaged.history.empty', { defaultValue: 'No relationship events yet.' })}
           </p>
         ) : (
-          // LEVERAGE: friction datatable-pagination-false — pagination={false} only hides the pager; rows still slice to pageSize (default 10). Other pagination={false} call sites with >10 rows are latently truncated; engine should skip the pagination row model when disabled.
           <DataTable
             id={`${idPrefix}-history-table`}
             data={entries ?? []}

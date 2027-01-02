@@ -5840,6 +5840,117 @@
     "unsetHint": "Aby usunąć nadpisanie portalu klienta, zmień domyślny język organizacji w Ustawienia → Język.",
     "updated": "Domyślny język portalu klienta zaktualizowany na {{language}}"
   },
+  "clientPortalNotices": {
+    "title": "Komunikaty",
+    "description": "Wyświetlaj okna serwisowe, awarie i inne ogłoszenia na pasku u góry portalu klienta.",
+    "severity": {
+      "info": "Informacja",
+      "warning": "Ostrzeżenie",
+      "critical": "Krytyczny"
+    },
+    "status": {
+      "live": "Aktywny",
+      "scheduled": "Zaplanowany",
+      "expired": "Wygasły"
+    },
+    "table": {
+      "message": "Wiadomość",
+      "severity": "Ważność",
+      "audience": "Odbiorcy",
+      "schedule": "Harmonogram",
+      "status": "Status",
+      "actions": "Akcje",
+      "loading": "Ładowanie komunikatów...",
+      "empty": "Brak komunikatów. Dodaj jeden, aby wyświetlić wiadomość klientom w portalu.",
+      "noAudience": "Brak pasujących celów",
+      "audienceMore": "{{names}} +{{more}} więcej",
+      "audienceTags": "Z tagiem: {{names}}",
+      "startsImmediately": "Natychmiast",
+      "noEnd": "Bez daty zakończenia"
+    },
+    "actions": {
+      "add": "Dodaj komunikat",
+      "edit": "Edytuj",
+      "delete": "Usuń",
+      "retry": "Spróbuj ponownie"
+    },
+    "delete": {
+      "title": "Usuń komunikat",
+      "message": "Ten komunikat natychmiast przestanie być wyświetlany w portalu klienta. Tej operacji nie można cofnąć.",
+      "success": "Komunikat został usunięty."
+    },
+    "dialog": {
+      "addTitle": "Dodaj komunikat",
+      "editTitle": "Edytuj komunikat",
+      "loading": "Ładowanie komunikatu..."
+    },
+    "fields": {
+      "severity": "Ważność",
+      "linkUrl": "Adres URL linku (opcjonalnie)",
+      "linkUrlHelp": "Adres https:// lub ścieżka w tej witrynie, na przykład /client-portal/billing.",
+      "startsAt": "Początek",
+      "startsAtPlaceholder": "Natychmiast",
+      "endsAt": "Koniec",
+      "endsAtPlaceholder": "Bez daty zakończenia",
+      "dismissible": "Klienci mogą zamknąć ten komunikat",
+      "dismissibleHelp": "Zamknięcie ukrywa go dla danego użytkownika do czasu zmiany treści, linku lub odbiorców.",
+      "dismissibleCriticalHelp": "Komunikatów krytycznych nie można zamknąć."
+    },
+    "content": {
+      "defaultHeading": "Wiadomość domyślna",
+      "locale": "Język",
+      "removeTranslation": "Usuń tłumaczenie",
+      "message": "Wiadomość",
+      "translatedMessage": "Przetłumaczona wiadomość",
+      "characterCount": "{{length}} / {{max}}",
+      "linkLabel": "Etykieta linku (opcjonalnie)",
+      "linkLabelPlaceholder": "Dowiedz się więcej",
+      "addTranslation": "Dodaj tłumaczenie"
+    },
+    "audience": {
+      "label": "Odbiorcy",
+      "all": "Wszyscy klienci",
+      "clients": "Wybrani klienci",
+      "tags": "Klienci z tagami",
+      "clientsPlaceholder": "Wybierz klientów",
+      "tagsPlaceholder": "Wybierz tagi klientów",
+      "tagsSearch": "Szukaj tagów...",
+      "tagsLoadError": "Nie udało się załadować tagów klientów.",
+      "reach": "Obejmuje: {{names}}",
+      "reachMore": "Obejmuje klientów: {{total}} ({{names}} i {{more}} więcej)",
+      "reachNone": "Żaden klient jeszcze nie pasuje."
+    },
+    "preview": {
+      "heading": "Podgląd",
+      "locale": "Podgląd w języku",
+      "defaultLocale": "Domyślny (bez tłumaczenia)",
+      "dismissed": "Zamknięto. Zmień komunikat, aby wyświetlić go ponownie.",
+      "empty": "Wprowadź wiadomość domyślną, aby zobaczyć podgląd komunikatu."
+    },
+    "errors": {
+      "permissionDenied": "Nie masz uprawnień do zarządzania komunikatami portalu klienta.",
+      "listPermissionDenied": "Nie masz uprawnień do wyświetlania komunikatów portalu klienta.",
+      "listFailed": "Nie udało się załadować komunikatów.",
+      "notFound": "Ten komunikat już nie istnieje.",
+      "loadFailed": "Nie udało się załadować tego komunikatu.",
+      "invalidTargets": "Niektórzy wybrani klienci lub tagi już nie istnieją. Sprawdź odbiorców i spróbuj ponownie.",
+      "invalidAudienceType": "Wybierz prawidłowych odbiorców.",
+      "saveFailed": "Nie udało się zapisać komunikatu. Spróbuj ponownie.",
+      "deleteFailed": "Nie udało się usunąć komunikatu. Spróbuj ponownie.",
+      "validation": {
+        "required": "To pole jest wymagane.",
+        "invalid_type": "Ta wartość ma nieprawidłowy typ.",
+        "invalid_value": "Ta wartość jest nieprawidłowa.",
+        "too_long": "Ten tekst jest zbyt długi.",
+        "invalid_url": "Wprowadź adres https:// lub ścieżkę zaczynającą się od pojedynczego /.",
+        "link_label_requires_url": "Etykieta linku wymaga adresu URL linku.",
+        "unsupported_locale": "Ten język nie jest obsługiwany.",
+        "invalid_date": "Wprowadź prawidłową datę i godzinę.",
+        "ends_before_start": "Koniec musi być późniejszy niż początek.",
+        "audience_empty": "Wybierz co najmniej jeden cel dla tych odbiorców."
+      }
+    }
+  },
   "language": {
     "selectLanguage": "Wybierz język",
     "languagesUpdated": "Dostępne języki zaktualizowane"

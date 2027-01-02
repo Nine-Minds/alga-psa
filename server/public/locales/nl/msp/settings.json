@@ -5808,6 +5808,117 @@
     "unsetHint": "Om de klantportaaloverschrijving te verwijderen, wijzig de organisatiestandaard onder Instellingen → Taal.",
     "updated": "Standaardtaal klantportaal bijgewerkt naar {{language}}"
   },
+  "clientPortalNotices": {
+    "title": "Mededelingen",
+    "description": "Toon onderhoudsvensters, storingen en andere aankondigingen in een balk bovenaan het klantenportaal.",
+    "severity": {
+      "info": "Info",
+      "warning": "Waarschuwing",
+      "critical": "Kritiek"
+    },
+    "status": {
+      "live": "Actief",
+      "scheduled": "Gepland",
+      "expired": "Verlopen"
+    },
+    "table": {
+      "message": "Bericht",
+      "severity": "Ernst",
+      "audience": "Doelgroep",
+      "schedule": "Planning",
+      "status": "Status",
+      "actions": "Acties",
+      "loading": "Mededelingen laden...",
+      "empty": "Nog geen mededelingen. Voeg er een toe om een bericht aan uw klanten te tonen in het portaal.",
+      "noAudience": "Geen overeenkomende doelen",
+      "audienceMore": "{{names}} +{{more}} meer",
+      "audienceTags": "Getagd: {{names}}",
+      "startsImmediately": "Onmiddellijk",
+      "noEnd": "Geen einddatum"
+    },
+    "actions": {
+      "add": "Mededeling toevoegen",
+      "edit": "Bewerken",
+      "delete": "Verwijderen",
+      "retry": "Opnieuw proberen"
+    },
+    "delete": {
+      "title": "Mededeling verwijderen",
+      "message": "Deze mededeling wordt direct niet meer getoond in het klantenportaal. Dit kan niet ongedaan worden gemaakt.",
+      "success": "Mededeling verwijderd."
+    },
+    "dialog": {
+      "addTitle": "Mededeling toevoegen",
+      "editTitle": "Mededeling bewerken",
+      "loading": "Mededeling laden..."
+    },
+    "fields": {
+      "severity": "Ernst",
+      "linkUrl": "Link-URL (optioneel)",
+      "linkUrlHelp": "Een https://-adres of een pad op deze site, zoals /client-portal/billing.",
+      "startsAt": "Begint",
+      "startsAtPlaceholder": "Onmiddellijk",
+      "endsAt": "Eindigt",
+      "endsAtPlaceholder": "Geen einddatum",
+      "dismissible": "Klanten kunnen deze mededeling sluiten",
+      "dismissibleHelp": "Sluiten verbergt de mededeling voor die gebruiker totdat het bericht, de link of de doelgroep verandert.",
+      "dismissibleCriticalHelp": "Kritieke mededelingen kunnen niet worden gesloten."
+    },
+    "content": {
+      "defaultHeading": "Standaardbericht",
+      "locale": "Taal",
+      "removeTranslation": "Vertaling verwijderen",
+      "message": "Bericht",
+      "translatedMessage": "Vertaald bericht",
+      "characterCount": "{{length}} / {{max}}",
+      "linkLabel": "Linklabel (optioneel)",
+      "linkLabelPlaceholder": "Meer informatie",
+      "addTranslation": "Vertaling toevoegen"
+    },
+    "audience": {
+      "label": "Doelgroep",
+      "all": "Alle klanten",
+      "clients": "Specifieke klanten",
+      "tags": "Klanten met tags",
+      "clientsPlaceholder": "Klanten selecteren",
+      "tagsPlaceholder": "Klanttags kiezen",
+      "tagsSearch": "Tags zoeken...",
+      "tagsLoadError": "Klanttags konden niet worden geladen.",
+      "reach": "Bereikt: {{names}}",
+      "reachMore": "Bereikt {{total}} klanten: {{names}} en {{more}} meer",
+      "reachNone": "Er komen nog geen klanten overeen."
+    },
+    "preview": {
+      "heading": "Voorbeeld",
+      "locale": "Voorbeeld in taal",
+      "defaultLocale": "Standaard (geen vertaling)",
+      "dismissed": "Gesloten. Wijzig de mededeling om deze opnieuw te tonen.",
+      "empty": "Voer een standaardbericht in om de mededeling te bekijken."
+    },
+    "errors": {
+      "permissionDenied": "U hebt geen toestemming om mededelingen van het klantenportaal te beheren.",
+      "listPermissionDenied": "U hebt geen toestemming om mededelingen van het klantenportaal te bekijken.",
+      "listFailed": "Mededelingen konden niet worden geladen.",
+      "notFound": "Deze mededeling bestaat niet meer.",
+      "loadFailed": "Deze mededeling kon niet worden geladen.",
+      "invalidTargets": "Sommige geselecteerde klanten of tags bestaan niet meer. Controleer de doelgroep en probeer het opnieuw.",
+      "invalidAudienceType": "Kies een geldige doelgroep.",
+      "saveFailed": "De mededeling kon niet worden opgeslagen. Probeer het opnieuw.",
+      "deleteFailed": "De mededeling kon niet worden verwijderd. Probeer het opnieuw.",
+      "validation": {
+        "required": "Dit veld is verplicht.",
+        "invalid_type": "Deze waarde heeft het verkeerde type.",
+        "invalid_value": "Deze waarde is ongeldig.",
+        "too_long": "Deze tekst is te lang.",
+        "invalid_url": "Voer een https://-adres in of een pad dat met één / begint.",
+        "link_label_requires_url": "Een linklabel heeft een link-URL nodig.",
+        "unsupported_locale": "Deze taal wordt niet ondersteund.",
+        "invalid_date": "Voer een geldige datum en tijd in.",
+        "ends_before_start": "Het einde moet na het begin liggen.",
+        "audience_empty": "Kies ten minste één doel voor deze doelgroep."
+      }
+    }
+  },
   "language": {
     "selectLanguage": "Selecteer een taal",
     "languagesUpdated": "Beschikbare talen bijgewerkt"

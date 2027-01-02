@@ -60,6 +60,7 @@ import ClientPortalDomainSettings from './ClientPortalDomainSettings';
 import { CopyClientPortalLinkButton } from './CopyClientPortalLinkButton';
 import { InvitationValiditySelect, useInvitationValidity } from './InvitationValidity';
 import SignInPagePreview from './SignInPagePreview';
+import ClientPortalNoticesSettings from './ClientPortalNoticesSettings';
 import { getPortalDomainStatusAction } from '@alga-psa/tenancy/actions/tenant-actions/portalDomainActions';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -778,6 +779,8 @@ const ClientPortalSettings = () => {
         </SettingsField>
         <LanguageHierarchyTable />
       </SettingsSection>
+
+      <ClientPortalNoticesSettings />
 
       <SettingsSection
         title={t('clientPortal.branding.title')}

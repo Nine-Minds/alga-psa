@@ -287,6 +287,34 @@ export async function setupAuthSession(
   console.log('[Test Auth] Session cookie set');
 }
 
+/**
+ * Grants extra MSP permissions to the tenant's "Test Admin" role (createTestTenant only seeds
+ * ticket, client and user permissions). Idempotent.
+ */
+export async function grantTestAdminPermissions(
+  db: Knex,
+  tenantId: string,
+  grants: Array<{ resource: string; action: string }>,
+): Promise<void> {
+  const role = await tenantTable(db, tenantId, 'roles').where({ role_name: 'Test Admin' }).first(['role_id']);
+  if (!role?.role_id) throw new Error('Test Admin role not found for tenant');
+  for (const { resource, action } of grants) {
+    const existing = await tenantTable(db, tenantId, 'permissions')
+      .where({ resource, action, msp: true, client: false })
+      .first(['permission_id']);
+    const permissionId = existing?.permission_id ?? uuidv4();
+    if (!existing) {
+      await tenantTable(db, tenantId, 'permissions').insert({
+        permission_id: permissionId, tenant: tenantId, resource, action, msp: true, client: false,
+      });
+    }
+    await tenantTable(db, tenantId, 'role_permissions')
+      .insert({ tenant: tenantId, role_id: role.role_id, permission_id: permissionId })
+      .onConflict(['tenant', 'role_id', 'permission_id'])
+      .ignore();
+  }
+}
+
 // Combined helper to create tenant and set up auth
 export async function createTenantAndLogin(
   db: Knex,
