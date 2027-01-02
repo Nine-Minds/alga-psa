@@ -52,6 +52,8 @@ import {
   registerAlgaPayMoneyPostingHandlers,
   registerAlgaPayRefundHandlers,
   registerAlgaPayDelegationMutationHandlers,
+  replayRefundsAwaitingFlag,
+  resolveAlgaPayFlag,
   getAlgaPayInvoiceTimeline,
   getAlgaPayInvoiceEmailCollection,
   getAlgaPayPortalInvoiceContexts,
@@ -108,6 +110,7 @@ import { QboSimulator } from '@alga-psa/billing/testing/qboSimulator';
 import { normalizeQboChange, QuickBooksOnlineAdapter } from '@alga-psa/billing/adapters/accounting/quickBooksOnlineAdapter';
 import { QboClientService } from '@alga-psa/integrations/lib/qbo/qboClientService';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
+import logger from '@alga-psa/core/logger';
 import { getSecret } from '../../lib/utils/getSecret';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -173,7 +176,14 @@ const publishedWorkflowEvents: Array<{
 const connectedQboByTenant = new Map<string, string>();
 
 // One identity, tenant and flag for the staff server actions and the adjustment services.
-const admission = vi.hoisted(() => ({ enabled: true, tenant: '' }));
+const admission = vi.hoisted(() => ({
+  enabled: true,
+  tenant: '',
+  evaluation: null as
+    | null
+    | { status: 'evaluated'; enabled: boolean }
+    | { status: 'unavailable'; enabled: boolean; reason?: 'not_configured' | 'lookup_failed' },
+}));
 const staff = vi.hoisted(() => ({
   user: null as any,
   engine: null as any,
@@ -184,9 +194,10 @@ const staff = vi.hoisted(() => ({
 vi.mock('@alga-psa/core/server', async original => ({
   ...await original<object>(),
   featureFlagsAreDisabled: () => false,
-  featureFlags: { isEnabled: async () => admission.enabled, evaluate: async () => ({
-    status: 'evaluated', enabled: admission.enabled,
-  }) },
+  featureFlags: {
+    isEnabled: async () => admission.enabled,
+    evaluate: async () => admission.evaluation ?? { status: 'evaluated', enabled: admission.enabled },
+  },
 }));
 
 // T002 drives the real generic mutation actions and services against this
@@ -614,8 +625,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     staff.allowAll = false;
     staff.user = null;
     admission.enabled = true;
+    admission.evaluation = null;
     publishedWorkflowEvents.length = 0;
-    admission.enabled = true;
     connectedQboByTenant.clear();
     host.clock.resetOffset();
     await control('algapay/faults/lost-response/disarm').catch(() => undefined);
@@ -1348,7 +1359,11 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     }
 
     async function send(
-      f: Settled, type: string, payload: Record<string, unknown>, collectionEnabled: boolean | undefined = true,
+      f: Settled,
+      type: string,
+      payload: Record<string, unknown>,
+      collectionEnabled: boolean | undefined = true,
+      collectionUnknown = false,
     ) {
       const event = {
         event_id: randomUUID(), sequence: ++sequence, schema_version: ALGAPAY_SCHEMA_VERSION, revision: 1,
@@ -1365,10 +1380,12 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         });
         const result = await f.registry.resolveEventHandler(event.type)!({
           tenant: f.tenant, connectionId: f.connectionId, event, tx, clock: () => host.clock.now(),
-          collectionEnabled, onAfterCommit: callback => { callbacks.push(callback); },
+          collectionEnabled, collectionUnknown, onAfterCommit: callback => { callbacks.push(callback); },
         });
         if (result?.status === 'applied') {
           await tx.updateEventInboxStatus(f.tenant, f.connectionId, event.event_id, 'applied', host.clock.now());
+        } else if (result?.status === 'ignored') {
+          await tx.updateEventInboxStatus(f.tenant, f.connectionId, event.event_id, 'ignored', host.clock.now());
         }
         return result;
       });
@@ -1377,14 +1394,16 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     }
 
     function sendRefund(
-      f: Settled, refund: Refund, options: { status?: 'succeeded' | 'failed'; collectionEnabled?: boolean } = {},
+      f: Settled,
+      refund: Refund,
+      options: { status?: 'succeeded' | 'failed'; collectionEnabled?: boolean; collectionUnknown?: boolean } = {},
     ) {
       const status = options.status ?? 'succeeded';
       return send(f, `refund.${status}`, {
         refund_id: refund.refund_id, transaction_id: refund.transaction_id, allocation_id: refund.allocation_id,
         original_transaction_id: refund.original_transaction_id, payment_id: refund.payment_id,
         amount: refund.amount, currency: refund.currency, reason: refund.reason, status,
-      }, options.collectionEnabled ?? true);
+      }, options.collectionEnabled ?? (options.collectionUnknown ? false : true), options.collectionUnknown ?? false);
     }
 
     function sendReturn(f: Settled, amount: number, collectionEnabled = true, currency = 'USD') {
@@ -1962,6 +1981,596 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         invoiceId: a.invoiceId, connectionId: a.connectionId,
         paymentId: a.source.payment_id, allocationId: a.sourceAllocation.allocation_id,
       }))).rejects.toThrow('exceeds its original invoice allocation');
+    });
+
+    describe('alga-pay flag outage deferral and recovery replay', () => {
+      function makeFlagEngine(
+        f: Settled,
+        isCollectionEnabled: (tenant: string) => Promise<boolean | 'unknown'>,
+      ) {
+        return makeMoneyEngine({
+          registry: f.registry,
+          isCollectionEnabled,
+          externalReferenceResolver: f.externalReferenceResolver,
+        });
+      }
+
+      const txnIdentity = (f: Settled, transactionId: string) =>
+        db('algapay_transaction_identities')
+          .where({ tenant: f.tenant, connection_id: f.connectionId, transaction_id: transactionId })
+          .first();
+
+      const refundedWorkflowEvents = (tenant: string) =>
+        publishedWorkflowEvents.filter(
+          (e) => e.eventType === 'PAYMENT_REFUNDED' && e.ctx.tenantId === tenant,
+        );
+
+      it('defers an unmatched refund during a flag outage and posts + holds once before dispatching outbox on recovery (flag ON)', async () => {
+        const f = await scenario();
+        const refund = await dashboardRefund(f, 10000);
+        let flagState: boolean | 'unknown' = 'unknown';
+        const engine = makeFlagEngine(f, async () => flagState);
+
+        const cursorBefore = await db('algapay_event_cursors')
+          .where({ tenant: f.tenant, connection_id: f.connectionId })
+          .first();
+        await engine.runConnectionSync(f.tenant, f.connectionId);
+
+        // Cursor advances without posting reversal or review item while awaiting flag.
+        const cursorAfterOutage = await db('algapay_event_cursors')
+          .where({ tenant: f.tenant, connection_id: f.connectionId })
+          .first();
+        expect(Number(cursorAfterOutage.last_sequence)).toBeGreaterThan(Number(cursorBefore?.last_sequence ?? 0));
+        expect(await amounts(f)).toEqual([50000]);
+        expect(await reviews(f)).toEqual([]);
+        expect(refundedWorkflowEvents(f.tenant)).toHaveLength(0);
+
+        const deferredRow = await txnIdentity(f, refund.transaction_id);
+        expect(deferredRow).toMatchObject({
+          transaction_kind: 'refund_awaiting_identity',
+          applied_at: null,
+          original_transaction_id: refund.original_transaction_id,
+          delegation_id: f.delegationId,
+        });
+        expect(deferredRow.metadata.deferred_refund).toMatchObject({
+          awaiting: 'flag',
+          flagDeferredAt: expect.any(String),
+          eventId: expect.any(String),
+        });
+        const deferredEventId = deferredRow.metadata.deferred_refund.eventId as string;
+        const inboxBeforeRecovery = await db('algapay_event_inbox')
+          .where({ tenant: f.tenant, connection_id: f.connectionId, event_id: deferredEventId })
+          .first();
+        expect(inboxBeforeRecovery.status).toBe('ignored');
+
+        // Queue amend & renew commands before recovery; replayRefundsAwaitingFlag must hold them.
+        await reopened(f, 10000);
+        const remoteBefore = await providerClient(f).getPaymentRequest(f.requestId);
+        const { command: amendCmd } = await syncStore.connectionTransaction(f.tenant, f.connectionId, (tx) =>
+          tx.insertCommand(f.tenant, {
+            connectionId: f.connectionId,
+            delegationId: f.delegationId,
+            operation: 'payment_request.amend',
+            idempotencyKey: `amend_${randomUUID()}`,
+            payload: {
+              version: 1,
+              invoice_id: f.invoiceId,
+              if_match_revision: remoteBefore.revision,
+              amount: 10000,
+              expected_amount_paid: 40000,
+              reason: 'balance_adjustment',
+            },
+          }),
+        );
+        const { command: renewCmd } = await syncStore.connectionTransaction(f.tenant, f.connectionId, (tx) =>
+          tx.insertCommand(f.tenant, {
+            connectionId: f.connectionId,
+            delegationId: f.delegationId,
+            operation: 'payment_request.renew',
+            idempotencyKey: `renew_${randomUUID()}`,
+            payload: {
+              version: 1,
+              invoice_id: f.invoiceId,
+              if_match_revision: remoteBefore.revision,
+            },
+          }),
+        );
+        await db('algapay_invoice_delegations')
+          .where({ tenant: f.tenant, delegation_id: f.delegationId })
+          .update({ pending_amount_minor: 10000 });
+
+        flagState = true;
+        await engine.runConnectionSync(f.tenant, f.connectionId);
+
+        expect(await amounts(f)).toEqual([-10000, 50000]);
+        expect(await holds(f)).toEqual([refund.transaction_id]);
+        expect(refundedWorkflowEvents(f.tenant)).toHaveLength(1);
+
+        const appliedRow = await txnIdentity(f, refund.transaction_id);
+        expect(appliedRow.transaction_kind).toBe('refund');
+        expect(appliedRow.applied_at).not.toBeNull();
+
+        const inboxAfterRecovery = await db('algapay_event_inbox')
+          .where({ tenant: f.tenant, connection_id: f.connectionId, event_id: deferredEventId })
+          .first();
+        expect(inboxAfterRecovery.status).toBe('applied');
+        expect(inboxAfterRecovery.applied_at).not.toBeNull();
+
+        expect(
+          await db('algapay_command_outbox').where({ tenant: f.tenant, command_id: amendCmd.command_id }).first(),
+        ).toMatchObject({ status: 'pending', last_error_code: 'external_refund_held' });
+        expect(
+          await db('algapay_command_outbox').where({ tenant: f.tenant, command_id: renewCmd.command_id }).first(),
+        ).toMatchObject({ status: 'pending', last_error_code: 'external_refund_held' });
+        expect(await providerClient(f).getPaymentRequest(f.requestId)).toEqual(remoteBefore);
+
+        await reopened(f, 10000);
+        expect(await gates(f)).toEqual(HELD);
+
+        // Re-running sync, replaying the event, and snapshot repair remain strictly exact-once.
+        await engine.runConnectionSync(f.tenant, f.connectionId);
+        await expect(sendRefund(f, refund)).resolves.toEqual({ status: 'applied' });
+        await engine.repairFromSnapshot(f.tenant, f.connectionId);
+        expect(await amounts(f)).toEqual([-10000, 50000]);
+        expect(await reviews(f)).toHaveLength(1);
+        expect(refundedWorkflowEvents(f.tenant)).toHaveLength(1);
+      });
+
+      it('defers snapshot reversals when flag lookup throws and recovers locally even when skipPoll is true', async () => {
+        const f = await scenario();
+        const refund = await dashboardRefund(f, 10000);
+        let shouldThrow = true;
+        const engine = makeFlagEngine(f, async () => {
+          if (shouldThrow) throw new Error('PostHog timeout');
+          return true;
+        });
+
+        await engine.repairFromSnapshot(f.tenant, f.connectionId);
+        expect(await amounts(f)).toEqual([50000]);
+        expect(await reviews(f)).toEqual([]);
+        const deferredRow = await txnIdentity(f, refund.transaction_id);
+        expect(deferredRow).toMatchObject({
+          transaction_kind: 'refund_awaiting_identity',
+          applied_at: null,
+        });
+        expect(deferredRow.metadata.deferred_refund.awaiting).toBe('flag');
+
+        shouldThrow = false;
+        await engine.runConnectionSync(f.tenant, f.connectionId, { skipPoll: true });
+        expect(await amounts(f)).toEqual([-10000, 50000]);
+        expect(await holds(f)).toEqual([refund.transaction_id]);
+        expect(refundedWorkflowEvents(f.tenant)).toHaveLength(1);
+      });
+
+      it('replays a deferred refund without review or hold when the flag recovers to OFF', async () => {
+        const f = await scenario();
+        const refund = await dashboardRefund(f, 10000);
+        let flagState: boolean | 'unknown' = 'unknown';
+        const engine = makeFlagEngine(f, async () => flagState);
+
+        await engine.runConnectionSync(f.tenant, f.connectionId);
+        expect(await amounts(f)).toEqual([50000]);
+        const deferredRow = await txnIdentity(f, refund.transaction_id);
+        expect(deferredRow.metadata.deferred_refund.awaiting).toBe('flag');
+        const deferredEventId = deferredRow.metadata.deferred_refund.eventId as string;
+
+        flagState = false;
+        await engine.runConnectionSync(f.tenant, f.connectionId);
+
+        expect(await amounts(f)).toEqual([-10000, 50000]);
+        expect(await reviews(f)).toEqual([]);
+        expect(await holds(f)).toEqual([]);
+        expect(refundedWorkflowEvents(f.tenant)).toHaveLength(1);
+        const inboxRow = await db('algapay_event_inbox')
+          .where({ tenant: f.tenant, connection_id: f.connectionId, event_id: deferredEventId })
+          .first();
+        expect(inboxRow.status).toBe('applied');
+      });
+
+      it('preserves a single deferred row and flagDeferredAt across duplicate event and snapshot deliveries, detects conflicts, and no-ops already-applied refunds during a later outage', async () => {
+        const f = await scenario();
+        const refund = await dashboardRefund(f, 10000);
+        let flagState: boolean | 'unknown' = 'unknown';
+        const engine = makeFlagEngine(f, async () => flagState);
+
+        await expect(sendRefund(f, refund, { collectionUnknown: true })).resolves.toEqual({ status: 'ignored' });
+        const initialRow = await txnIdentity(f, refund.transaction_id);
+        const initialFlagDeferredAt = initialRow.metadata.deferred_refund.flagDeferredAt as string;
+
+        host.clock.advance(15 * 60 * 1000);
+        await engine.repairFromSnapshot(f.tenant, f.connectionId);
+        await expect(sendRefund(f, refund, { collectionUnknown: true })).resolves.toEqual({ status: 'ignored' });
+
+        const rows = await db('algapay_transaction_identities')
+          .where({ tenant: f.tenant, connection_id: f.connectionId, transaction_id: refund.transaction_id });
+        expect(rows).toHaveLength(1);
+        expect(rows[0].metadata.deferred_refund.flagDeferredAt).toBe(initialFlagDeferredAt);
+        expect(rows[0].metadata.deferred_refund.evidence.snapshotReversalId).toBeTruthy();
+
+        // Conflicting amount on the same transaction_id during an outage is quarantined.
+        await expect(
+          sendRefund(f, { ...refund, amount: 9999 }, { collectionUnknown: true }),
+        ).resolves.toMatchObject({ status: 'quarantined', discrepancyCode: 'refund_identity_conflict' });
+        await db('algapay_reconciliation_discrepancies')
+          .where({ tenant: f.tenant, dedupe_key: `refund_identity:${refund.transaction_id}` })
+          .delete();
+
+        // Recover and post once.
+        flagState = true;
+        await engine.runConnectionSync(f.tenant, f.connectionId);
+        expect(await amounts(f)).toEqual([-10000, 50000]);
+        expect(await holds(f)).toEqual([refund.transaction_id]);
+
+        // Replaying the already-applied refund during a later outage is an idempotent no-op.
+        flagState = 'unknown';
+        await expect(sendRefund(f, refund, { collectionUnknown: true })).resolves.toEqual({ status: 'applied' });
+        await engine.repairFromSnapshot(f.tenant, f.connectionId);
+        expect(await amounts(f)).toEqual([-10000, 50000]);
+        expect(await reviews(f)).toHaveLength(1);
+        expect(refundedWorkflowEvents(f.tenant)).toHaveLength(1);
+      });
+
+      it('defers provisional-legacy refunds during an outage and settles ownership accurately across all command outcomes on recovery', async () => {
+        // Case 1: Command still pending on recovery -> claims legacy_refund_command_id, holds when command later fails.
+        const f1 = await scenario();
+        const cmd1 = await legacyCommand(f1, 10000);
+        await cmd1.sent();
+        const external1 = await dashboardRefund(f1, 10000);
+        await expect(sendRefund(f1, external1, { collectionUnknown: true })).resolves.toEqual({ status: 'ignored' });
+        expect((await txnIdentity(f1, external1.transaction_id)).metadata.deferred_refund.awaiting).toBe('flag');
+        expect(await amounts(f1)).toEqual([50000]);
+
+        const engine1 = makeFlagEngine(f1, async () => true);
+        await engine1.runConnectionSync(f1.tenant, f1.connectionId, { skipPoll: true, skipOutbox: true });
+        expect(await amounts(f1)).toEqual([-10000, 50000]);
+        expect(await holds(f1)).toEqual([]);
+        const claimedRow = await txnIdentity(f1, external1.transaction_id);
+        expect(claimedRow.metadata.legacy_refund_command_id).toBe((await cmd1.row().first()).command_id);
+
+        await failRefundCall(404, 'not_found');
+        await cmd1.dispatch();
+        expect(await holds(f1)).toEqual([external1.transaction_id]);
+
+        // Case 2: Command already failed before flag recovery -> holds immediately on recovery.
+        const f2 = await scenario();
+        const cmd2 = await legacyCommand(f2, 10000);
+        await cmd2.sent();
+        const external2 = await dashboardRefund(f2, 10000);
+        await expect(sendRefund(f2, external2, { collectionUnknown: true })).resolves.toEqual({ status: 'ignored' });
+        await failRefundCall(404, 'not_found');
+        await cmd2.dispatch();
+        expect((await cmd2.row().first()).status).toBe('failed');
+        expect(await amounts(f2)).toEqual([50000]);
+
+        const engine2 = makeFlagEngine(f2, async () => true);
+        await engine2.runConnectionSync(f2.tenant, f2.connectionId, { skipPoll: true, skipOutbox: true });
+        expect(await amounts(f2)).toEqual([-10000, 50000]);
+        expect(await holds(f2)).toEqual([external2.transaction_id]);
+
+        // Case 3: Command already acknowledged THIS refund before flag recovery -> posts unheld.
+        const f3 = await scenario();
+        const cmd3 = await legacyCommand(f3, 10000);
+        await cmd3.sent();
+        const own3 = await cmd3.remoteRefund();
+        await expect(sendRefund(f3, own3, { collectionUnknown: true })).resolves.toEqual({ status: 'ignored' });
+        await cmd3.dispatch();
+        expect((await cmd3.row().first()).status).toBe('succeeded');
+
+        const engine3 = makeFlagEngine(f3, async () => true);
+        await engine3.runConnectionSync(f3.tenant, f3.connectionId, { skipPoll: true, skipOutbox: true });
+        expect(await amounts(f3)).toEqual([-10000, 50000]);
+        expect(await holds(f3)).toEqual([]);
+        expect(await reviews(f3)).toEqual([]);
+      });
+
+      it('does not defer confirmed legacy refunds, adjustment-matched refunds, or failed unmatched refunds during a flag outage', async () => {
+        // Confirmed legacy refund (already acknowledged with remote_transaction_id).
+        const fLegacy = await scenario();
+        const cmd = await legacyCommand(fLegacy, 10000);
+        await cmd.sent();
+        const own = await cmd.remoteRefund();
+        await cmd.dispatch();
+        await expect(sendRefund(fLegacy, own, { collectionUnknown: true })).resolves.toEqual({ status: 'applied' });
+        expect(await amounts(fLegacy)).toEqual([-10000, 50000]);
+        expect((await txnIdentity(fLegacy, own.transaction_id)).transaction_kind).toBe('refund');
+        expect(await holds(fLegacy)).toEqual([]);
+
+        // Failed unmatched refund.
+        const fFailed = await scenario();
+        const failedRefund = await dashboardRefund(fFailed, 10000);
+        await expect(
+          sendRefund(fFailed, failedRefund, { status: 'failed', collectionUnknown: true }),
+        ).resolves.toEqual({ status: 'applied' });
+        expect(await amounts(fFailed)).toEqual([50000]);
+        expect((await txnIdentity(fFailed, failedRefund.transaction_id)).transaction_kind).toBe('refund_failed');
+        expect(await reviews(fFailed)).toEqual([]);
+
+        // Adjustment-matched refund.
+        const a = await adjustmentFixture(50000, 10000, 'refund');
+        const adjRefund = await a.providerRefund();
+        await a.ack(adjRefund);
+        const outageEngine = makeMoneyEngine({
+          registry: a.engine.registry,
+          isCollectionEnabled: async () => 'unknown',
+        });
+        await outageEngine.runConnectionSync(a.tenant, a.connectionId, { skipOutbox: true });
+        expect((await a.payments()).map((r) => Number(r.amount)).sort((x, y) => x - y)).toEqual([-10000, 50000]);
+        expect(await a.effects()).not.toEqual([]);
+        const adjTxn = await db('algapay_transaction_identities')
+          .where({ tenant: a.tenant, connection_id: a.connectionId, transaction_id: adjRefund.transaction_id })
+          .first();
+        expect(adjTxn.transaction_kind).toBe('refund');
+      });
+
+      it('transitions an unmatched refund from awaiting identity to awaiting flag inside replayDeferredRefund during an outage and recovers on sync', async () => {
+        const a = await adjustmentFixture(50000, 10000, 'refund');
+        await a.commandQuery().update({ status: 'in_flight' });
+        const external = await a.providerRefund({ idempotencyKey: randomUUID() });
+        await expect(a.deliver(external)).resolves.toEqual({ status: 'ignored' });
+
+        const beforeAck = await db('algapay_transaction_identities')
+          .where({ tenant: a.tenant, connection_id: a.connectionId, transaction_id: external.transaction_id })
+          .first();
+        expect(beforeAck.metadata.deferred_refund.awaiting).toBe('identity');
+
+        // Dispatch adjustment command during a flag outage: replayDeferredRefund must NOT post unheld.
+        let flagState: boolean | 'unknown' = 'unknown';
+        const engine = makeMoneyEngine({
+          registry: a.engine.registry,
+          isCollectionEnabled: async () => flagState,
+        });
+        await a.commandQuery().update({ status: 'pending', next_attempt_at: host.clock.now() });
+        await engine.dispatchOutbox(a.tenant, a.connectionId);
+
+        const afterAck = await db('algapay_transaction_identities')
+          .where({ tenant: a.tenant, connection_id: a.connectionId, transaction_id: external.transaction_id })
+          .first();
+        expect(afterAck).toMatchObject({
+          transaction_kind: 'refund_awaiting_identity',
+          applied_at: null,
+        });
+        expect(afterAck.metadata.deferred_refund).toMatchObject({
+          awaiting: 'flag',
+          flagDeferredAt: expect.any(String),
+        });
+        expect((await a.payments()).map((r) => Number(r.amount))).toEqual([50000]);
+        expect(await db('algapay_reconciliation_discrepancies').where({ tenant: a.tenant })).toEqual([]);
+
+        // Once the flag recovers to ON, runConnectionSync replays and holds the external refund.
+        flagState = true;
+        await engine.runConnectionSync(a.tenant, a.connectionId, { skipPoll: true, skipOutbox: true });
+        expect((await a.payments()).map((r) => Number(r.amount)).sort((x, y) => x - y)).toEqual([-10000, 50000]);
+        expect(await db('algapay_reconciliation_discrepancies').where({ tenant: a.tenant })).toEqual([
+          expect.objectContaining({ dedupe_key: `external_refund:${external.transaction_id}`, status: 'open' }),
+        ]);
+      });
+
+      it('posts immediately with no deferral when alga-pay is genuinely off or PostHog is not configured', async () => {
+        // Evaluated false
+        const fOff = await scenario();
+        const refundOff = await dashboardRefund(fOff, 10000);
+        const offEngine = makeFlagEngine(fOff, async () => false);
+        await offEngine.runConnectionSync(fOff.tenant, fOff.connectionId);
+        expect(await amounts(fOff)).toEqual([-10000, 50000]);
+        expect((await txnIdentity(fOff, refundOff.transaction_id)).transaction_kind).toBe('refund');
+        expect(await reviews(fOff)).toEqual([]);
+
+        // PostHog not_configured resolved through resolveAlgaPayFlag
+        const fUnconfigured = await scenario();
+        const refundUnconfigured = await dashboardRefund(fUnconfigured, 10000);
+        admission.evaluation = { status: 'unavailable', enabled: false, reason: 'not_configured' };
+        const unconfiguredEngine = makeFlagEngine(fUnconfigured, (tenantId) => resolveAlgaPayFlag({ tenantId }));
+        await unconfiguredEngine.runConnectionSync(fUnconfigured.tenant, fUnconfigured.connectionId);
+        expect(await amounts(fUnconfigured)).toEqual([-10000, 50000]);
+        expect((await txnIdentity(fUnconfigured, refundUnconfigured.transaction_id)).transaction_kind).toBe('refund');
+        expect(await reviews(fUnconfigured)).toEqual([]);
+      });
+
+      it('waits without a time limit while flag stays unknown, logs a warning once waiting reaches 1 hour, and still recovers cleanly', async () => {
+        const f = await scenario();
+        const refund = await dashboardRefund(f, 10000);
+        let flagState: boolean | 'unknown' = 'unknown';
+        const engine = makeFlagEngine(f, async () => flagState);
+        const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
+
+        try {
+          await engine.runConnectionSync(f.tenant, f.connectionId);
+          expect(await amounts(f)).toEqual([50000]);
+          expect(warnSpy).not.toHaveBeenCalled();
+
+          // Below 1 hour (59 minutes): still waiting, no warning.
+          host.clock.advance(59 * 60 * 1000);
+          await engine.runConnectionSync(f.tenant, f.connectionId);
+          expect(await amounts(f)).toEqual([50000]);
+          expect(warnSpy).not.toHaveBeenCalled();
+
+          // Past 1 hour (61 minutes): still waiting, structured warning logged.
+          host.clock.advance(2 * 60 * 1000);
+          await engine.runConnectionSync(f.tenant, f.connectionId);
+          expect(await amounts(f)).toEqual([50000]);
+          expect(warnSpy).toHaveBeenCalledWith(
+            expect.stringContaining('alga-pay'),
+            expect.objectContaining({
+              tenant: f.tenant,
+              connectionId: f.connectionId,
+              count: 1,
+              oldestWaitingMs: expect.any(Number),
+              transactionIds: [refund.transaction_id],
+            }),
+          );
+          expect((warnSpy.mock.calls[0][1] as { oldestWaitingMs: number }).oldestWaitingMs).toBeGreaterThanOrEqual(
+            61 * 60 * 1000,
+          );
+
+          // Past 24 hours: still deferred (never dropped, quarantined, or posted unheld).
+          warnSpy.mockClear();
+          host.clock.advance(24 * 60 * 60 * 1000);
+          await engine.runConnectionSync(f.tenant, f.connectionId);
+          expect(await amounts(f)).toEqual([50000]);
+          expect(await reviews(f)).toEqual([]);
+          expect(warnSpy).toHaveBeenCalledWith(
+            expect.stringContaining('alga-pay'),
+            expect.objectContaining({
+              tenant: f.tenant,
+              connectionId: f.connectionId,
+              count: 1,
+              oldestWaitingMs: expect.any(Number),
+              transactionIds: [refund.transaction_id],
+            }),
+          );
+          expect((warnSpy.mock.calls[0][1] as { oldestWaitingMs: number }).oldestWaitingMs).toBeGreaterThanOrEqual(
+            (24 * 60 + 61) * 60 * 1000,
+          );
+
+          // Direct call to replayRefundsAwaitingFlag after flag recovery posts and holds cleanly.
+          flagState = true;
+          const summary = await replayRefundsAwaitingFlag({
+            tenant: f.tenant,
+            connectionId: f.connectionId,
+            store: syncStore,
+            clock: () => host.clock.now(),
+            resolveCollectionFlag: async () => ({ collectionEnabled: true, collectionUnknown: false }),
+          });
+          expect(summary).toEqual({ replayed: 1, waiting: 0 });
+          expect(await amounts(f)).toEqual([-10000, 50000]);
+          expect(await holds(f)).toEqual([refund.transaction_id]);
+        } finally {
+          warnSpy.mockRestore();
+        }
+      });
+
+      it('quarantines a flag-deferred snapshot refund once on recovery without replaying, duplicating discrepancy history, or warning on later syncs', async () => {
+        const f = await scenario();
+        const refund = await dashboardRefund(f, 10000);
+        let flagState: boolean | 'unknown' = 'unknown';
+        const engine = makeFlagEngine(f, async () => flagState);
+        const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
+
+        try {
+          // Defer via snapshot repair so eventId is null (worst case for duplicate discrepancy history).
+          await engine.repairFromSnapshot(f.tenant, f.connectionId);
+          const deferredRow = await txnIdentity(f, refund.transaction_id);
+          expect(deferredRow).toMatchObject({
+            transaction_kind: 'refund_awaiting_identity',
+            applied_at: null,
+          });
+          expect(deferredRow.metadata.deferred_refund).toMatchObject({
+            awaiting: 'flag',
+            eventId: null,
+          });
+
+          // Induce a currency mismatch on the invoice before recovery so replay quarantines.
+          await db('invoices')
+            .where({ tenant: f.tenant, invoice_id: f.invoiceId })
+            .update({ currency_code: 'EUR' });
+
+          flagState = true;
+          await engine.runConnectionSync(f.tenant, f.connectionId, { skipPoll: true, skipOutbox: true });
+
+          expect(await amounts(f)).toEqual([50000]);
+          const quarantinedRow = await txnIdentity(f, refund.transaction_id);
+          expect(quarantinedRow).toMatchObject({
+            transaction_kind: 'refund_quarantined',
+            applied_at: null,
+          });
+          expect(quarantinedRow.metadata.deferred_refund).toBeUndefined();
+          expect(quarantinedRow.metadata).toMatchObject({
+            discrepancy_code: 'currency_mismatch',
+            quarantined_at: expect.any(String),
+          });
+
+          const initialDiscrepancies = await reviews(f);
+          expect(initialDiscrepancies).toHaveLength(1);
+          expect(initialDiscrepancies[0]).toMatchObject({
+            conflict_kind: 'currency',
+            dedupe_key: `currency:${refund.transaction_id}`,
+            status: 'open',
+          });
+          expect(initialDiscrepancies[0].history).toHaveLength(1);
+
+          // Repeated sync cycles, snapshot repairs, and duplicate event deliveries (both recovered
+          // and during a later prolonged outage) must never replay, re-post, append history, or warn.
+          for (let i = 0; i < 3; i += 1) {
+            await engine.runConnectionSync(f.tenant, f.connectionId, { skipPoll: true, skipOutbox: true });
+          }
+          await engine.repairFromSnapshot(f.tenant, f.connectionId);
+          await expect(sendRefund(f, refund)).resolves.toMatchObject({
+            status: 'quarantined',
+            discrepancyCode: 'currency_mismatch',
+          });
+
+          flagState = 'unknown';
+          host.clock.advance(2 * 60 * 60 * 1000);
+          await engine.runConnectionSync(f.tenant, f.connectionId, { skipPoll: true, skipOutbox: true });
+          await expect(sendRefund(f, refund, { collectionUnknown: true })).resolves.toMatchObject({
+            status: 'quarantined',
+            discrepancyCode: 'currency_mismatch',
+          });
+
+          expect(warnSpy).not.toHaveBeenCalled();
+          expect(await amounts(f)).toEqual([50000]);
+          const finalDiscrepancies = await reviews(f);
+          expect(finalDiscrepancies).toHaveLength(1);
+          expect(finalDiscrepancies[0].history).toHaveLength(1);
+          expect(await replayRefundsAwaitingFlag({
+            tenant: f.tenant,
+            connectionId: f.connectionId,
+            store: syncStore,
+            clock: () => host.clock.now(),
+            resolveCollectionFlag: async () => ({ collectionEnabled: true, collectionUnknown: false }),
+          })).toEqual({ replayed: 0, waiting: 0 });
+        } finally {
+          warnSpy.mockRestore();
+        }
+      });
+
+      it('quarantines a malformed refund reusing an applied payment or failed-refund transaction_id during a flag outage instead of returning applied', async () => {
+        const f = await scenario(50000);
+        const refund = await dashboardRefund(f, 50000);
+
+        // Reuse the applied settled payment's transaction_id (where original_transaction_id is null)
+        // with matching amount and currency during a flag outage.
+        await expect(
+          sendRefund(
+            f,
+            {
+              ...refund,
+              transaction_id: f.payment.transaction_id,
+              amount: 50000,
+              currency: 'USD',
+            },
+            { collectionUnknown: true },
+          ),
+        ).resolves.toMatchObject({
+          status: 'quarantined',
+          discrepancyCode: 'refund_identity_conflict',
+        });
+        expect(await amounts(f)).toEqual([50000]);
+        expect(
+          await db('algapay_reconciliation_discrepancies')
+            .where({ tenant: f.tenant, dedupe_key: `refund_identity:${f.payment.transaction_id}` }),
+        ).toHaveLength(1);
+
+        // Also reject a succeeded refund reusing an applied refund_failed transaction_id with matching amount/currency.
+        const f2 = await scenario(50000);
+        const failedRefund = await dashboardRefund(f2, 10000);
+        await expect(
+          sendRefund(f2, failedRefund, { status: 'failed', collectionUnknown: true }),
+        ).resolves.toEqual({ status: 'applied' });
+        expect((await txnIdentity(f2, failedRefund.transaction_id)).transaction_kind).toBe('refund_failed');
+
+        await expect(
+          sendRefund(f2, failedRefund, { status: 'succeeded', collectionUnknown: true }),
+        ).resolves.toMatchObject({
+          status: 'quarantined',
+          discrepancyCode: 'refund_identity_conflict',
+        });
+        expect(await amounts(f2)).toEqual([50000]);
+        expect(
+          await db('algapay_reconciliation_discrepancies')
+            .where({ tenant: f2.tenant, dedupe_key: `refund_identity:${failedRefund.transaction_id}` }),
+        ).toHaveLength(1);
+      });
     });
   });
 
