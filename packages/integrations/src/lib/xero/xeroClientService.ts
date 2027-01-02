@@ -14,7 +14,7 @@ import {
   resolveXeroDefaultSelection,
   type XeroDefaultSelection
 } from './xeroRealmIdentity';
-import { AppError, fromMinorUnits, sanitizeProviderMessage, toMinorUnits, toSafeProviderError } from '@alga-psa/core';
+import { AppError, fromMinorUnits, sanitizeLogString, sanitizeProviderMessage, toMinorUnits, toSafeProviderError } from '@alga-psa/core';
 import type {
   ExternalCompanyRecord,
   NormalizedCompanyPayload
@@ -1210,67 +1210,234 @@ export class XeroClientService {
     if (axios.isAxiosError(error)) {
       const axiosError = error as AxiosError;
       const status = axiosError.response?.status;
-      const data = axiosError.response?.data as Record<string, any> | undefined;
-      const correlationId = axiosError.response?.headers?.['xero-correlation-id'];
+      const rawData = axiosError.response?.data;
+      const data =
+        rawData && typeof rawData === 'object' && !Array.isArray(rawData)
+          ? (rawData as Record<string, any>)
+          : undefined;
+      const correlationId = readResponseHeader(axiosError.response?.headers, 'xero-correlation-id');
 
-      if (status === 400 && data && Array.isArray(data.Elements)) {
-        const elements = data.Elements.map((element: Record<string, any>, index: number) => {
-          const invoiceNumber =
-            element?.Invoice?.InvoiceNumber ??
-            payloads?.[index]?.invoiceId ??
-            element?.Invoice?.InvoiceID ??
-            null;
-          const validationErrors = Array.isArray(element?.ValidationErrors)
-            ? element.ValidationErrors.map((validation: Record<string, any>) => ({
-                message: sanitizeProviderMessage(validation.Message ?? 'Validation error'),
-                field: validation.Message?.includes(':')
-                  ? validation.Message.split(':')[0]?.trim()
-                  : undefined
-              }))
+      if (status === 400 && data && isXeroValidationPayload(data)) {
+        const providerErrorType = firstNonEmptyString(data.Type);
+        const providerErrorCode =
+          typeof data.ErrorNumber === 'number' ||
+          (typeof data.ErrorNumber === 'string' && data.ErrorNumber.trim().length > 0)
+            ? sanitizeLogString(String(data.ErrorNumber).trim())
+            : providerErrorType
+              ? sanitizeLogString(providerErrorType)
+              : undefined;
+        const rawTopLevelMessage = firstNonEmptyString(data.Message, data.Detail, data.Title);
+        const topLevelProviderMessage = rawTopLevelMessage
+          ? capXeroErrorSummary(sanitizeProviderMessage(rawTopLevelMessage))
+          : undefined;
+
+        const submittedInvoiceNumbers = new Set(
+          (payloads ?? [])
+            .map((payload) => firstNonEmptyString(payload?.invoiceNumber))
+            .filter((value): value is string => Boolean(value))
+        );
+        const rawElements = Array.isArray(data.Elements) ? data.Elements : [];
+        const elements = rawElements.map((element: unknown, index: number) => {
+          const entry =
+            element && typeof element === 'object' && !Array.isArray(element)
+              ? (element as Record<string, any>)
+              : {};
+          const providerInvoiceNumber = firstNonEmptyString(
+            entry?.Invoice?.InvoiceNumber,
+            entry?.InvoiceNumber
+          );
+          // When payloads carry submitted invoice numbers, only trust a provider-echoed
+          // InvoiceNumber that matches a submitted invoice; otherwise fall back to our own
+          // payload invoiceId so untrusted/unexpected provider identifiers never leak.
+          const trustedInvoiceNumber =
+            providerInvoiceNumber &&
+            (submittedInvoiceNumbers.size === 0 || submittedInvoiceNumbers.has(providerInvoiceNumber))
+              ? providerInvoiceNumber
+              : undefined;
+          const resolvedDocumentId = firstNonEmptyString(
+            trustedInvoiceNumber,
+            payloads?.[index]?.invoiceId,
+            entry?.Invoice?.InvoiceID,
+            entry?.InvoiceID
+          );
+          const documentId = resolvedDocumentId ? sanitizeLogString(resolvedDocumentId) : undefined;
+          const validationErrors = Array.isArray(entry?.ValidationErrors)
+            ? entry.ValidationErrors.map((validation: unknown) => {
+                const item =
+                  validation && typeof validation === 'object' && !Array.isArray(validation)
+                    ? (validation as Record<string, any>)
+                    : {};
+                const rawMessage = firstNonEmptyString(item.Message) ?? 'Validation error';
+                const sanitizedMessage = sanitizeProviderMessage(rawMessage);
+                const rawField = rawMessage.includes(':') ? rawMessage.split(':')[0]?.trim() : undefined;
+                return {
+                  message: sanitizedMessage,
+                  field: rawField ? sanitizeProviderMessage(rawField) : undefined
+                };
+              })
             : [];
+
+          const uniqueElementMessages = Array.from(
+            new Set(validationErrors.map((item) => item.message).filter(Boolean))
+          );
 
           // Allowlisted fields only — never attach the raw provider element:
           // it carries the full invoice (customer, line items, amounts).
           return {
-            documentId: invoiceNumber ?? undefined,
+            documentId,
             validationErrors,
-            message: sanitizeProviderMessage(
-              validationErrors.length > 0
-                ? validationErrors.map((item) => item.message).join('; ')
-                : 'Validation error'
+            message: capXeroErrorSummary(
+              uniqueElementMessages.length > 0
+                ? uniqueElementMessages.join('; ')
+                : (topLevelProviderMessage ?? 'Validation error')
             )
           };
         });
 
-        return new AppError('XERO_VALIDATION_ERROR', 'Xero rejected one or more invoices', {
+        const uniqueValidationMessages = Array.from(
+          new Set(
+            elements.flatMap((element) =>
+              element.validationErrors.map((item) => item.message).filter(Boolean)
+            )
+          )
+        );
+        const providerMessage =
+          uniqueValidationMessages.length > 0
+            ? capXeroErrorSummary(uniqueValidationMessages.join('; '))
+            : topLevelProviderMessage;
+
+        const baseMessage = 'Xero rejected one or more invoices';
+        const errorMessage = providerMessage
+          ? capXeroErrorSummary(`${baseMessage}: ${providerMessage}`)
+          : baseMessage;
+        const errorCount = elements.reduce(
+          (total, element) => total + element.validationErrors.length,
+          0
+        );
+
+        logger.warn('[XeroClientService] Xero rejected request', {
           status,
           correlationId,
+          providerErrorCode,
+          providerMessage,
+          errorCount
+        });
+
+        return new AppError('XERO_VALIDATION_ERROR', errorMessage, {
+          status,
+          correlationId,
+          providerErrorCode,
+          ...(providerErrorType ? { providerErrorType: sanitizeLogString(providerErrorType) } : {}),
+          providerMessage,
           errors: elements
         });
       }
 
       if (status === 401) {
+        const safe = toSafeProviderError('xero', error, { correlationId });
+        logger.warn('[XeroClientService] Xero rejected request', {
+          status,
+          correlationId: safe.correlationId,
+          providerErrorCode: safe.providerErrorCode,
+          providerMessage: safe.message,
+          errorCount: 0
+        });
         return new AppError('XERO_UNAUTHORIZED', 'Xero authentication failed', {
           status,
-          correlationId
+          correlationId: safe.correlationId,
+          providerErrorCode: safe.providerErrorCode,
+          providerMessage: safe.message
         });
       }
 
       // Reduce the provider response to allowlisted fields; the body itself
       // can contain tokens, contact data, and invoice contents.
       const safe = toSafeProviderError('xero', error, { correlationId });
-      return new AppError('XERO_API_ERROR', 'Unexpected Xero API error', {
+      const apiProviderMessage =
+        safe.message && safe.message !== 'Unknown provider error' ? safe.message : undefined;
+      logger.warn('[XeroClientService] Xero rejected request', {
         status,
         correlationId: safe.correlationId,
         providerErrorCode: safe.providerErrorCode,
-        providerMessage: safe.message
+        providerMessage: safe.message,
+        errorCount: 0
       });
+      return new AppError(
+        'XERO_API_ERROR',
+        apiProviderMessage
+          ? capXeroErrorSummary(`Unexpected Xero API error: ${apiProviderMessage}`)
+          : 'Unexpected Xero API error',
+        {
+          status,
+          correlationId: safe.correlationId,
+          providerErrorCode: safe.providerErrorCode,
+          providerMessage: safe.message
+        }
+      );
     }
 
     return new AppError('XERO_UNKNOWN_ERROR', 'Unknown Xero client error', {
       originalError: toSafeProviderError('xero', error)
     });
   }
+}
+
+const MAX_XERO_ERROR_SUMMARY_LENGTH = 500;
+
+function firstNonEmptyString(...candidates: unknown[]): string | undefined {
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string') {
+      const trimmed = candidate.trim();
+      if (trimmed.length > 0) {
+        return trimmed;
+      }
+    }
+  }
+  return undefined;
+}
+
+function readResponseHeader(headers: unknown, name: string): string | undefined {
+  if (!headers || typeof headers !== 'object') {
+    return undefined;
+  }
+  const target = name.toLowerCase();
+  for (const [key, value] of Object.entries(headers as Record<string, unknown>)) {
+    if (key.toLowerCase() === target && typeof value === 'string' && value.trim().length > 0) {
+      return value.trim();
+    }
+  }
+  return undefined;
+}
+
+function capXeroErrorSummary(value: string, maxLength = MAX_XERO_ERROR_SUMMARY_LENGTH): string {
+  const trimmed = value.trim();
+  if (trimmed.length <= maxLength) {
+    return trimmed;
+  }
+  return `${trimmed.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`;
+}
+
+function isXeroValidationPayload(data: Record<string, any>): boolean {
+  if (Array.isArray(data.Elements)) {
+    return true;
+  }
+  // OAuth token-endpoint 400 responses ({ error: 'invalid_grant', error_description: ... })
+  // must stay on the API/OAuth error path so providerErrorCode and refresh classification remain intact.
+  if (
+    typeof data.error === 'string' &&
+    data.ErrorNumber === undefined &&
+    typeof data.Type !== 'string' &&
+    typeof data.Message !== 'string'
+  ) {
+    return false;
+  }
+  return (
+    data.ErrorNumber !== undefined ||
+    typeof data.Type === 'string' ||
+    typeof data.Message === 'string' ||
+    typeof data.Detail === 'string' ||
+    typeof data.Title === 'string'
+  );
 }
 
 const TERMINAL_XERO_OAUTH_ERRORS = new Set([

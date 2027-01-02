@@ -161,9 +161,9 @@ export default function AppointmentsPage() {
             >
               <a href={href} target="_blank" rel="noopener noreferrer">
                 {artifact.artifact_type === 'transcript' ? (
-                  <FileText className="h-4 w-4 mr-toolbar" />
+                  <FileText className="h-4 w-4" />
                 ) : (
-                  <Download className="h-4 w-4 mr-toolbar" />
+                  <Download className="h-4 w-4" />
                 )}
                 {label}
               </a>
@@ -204,11 +204,11 @@ export default function AppointmentsPage() {
 
         return (
           <div className="text-sm">
-            <div className="flex items-center gap-1 text-gray-900">
+            <div className="flex items-center gap-toolbar text-gray-900">
               <Calendar className="h-3 w-3" />
               {display}
             </div>
-            <div className="flex items-center gap-1 text-gray-600 mt-fact">
+            <div className="flex items-center gap-toolbar text-gray-600 mt-fact">
               <Clock className="h-3 w-3" />
               {record.requested_duration} {t('table.minutes')}
             </div>
@@ -245,8 +245,7 @@ export default function AppointmentsPage() {
             <Button
               id={`appointment-row-actions-${value}`}
               variant="ghost"
-              size="sm"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
               aria-label={t('table.rowActionsLabel', 'Row actions')}
             >
@@ -291,7 +290,7 @@ export default function AppointmentsPage() {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-[400px]">
+      <div className="flex justify-center items-center min-h-96">
         <Spinner size="sm" />
         <span className="ml-block text-gray-600">{tCommon('common.loading')}</span>
       </div>
@@ -344,7 +343,7 @@ export default function AppointmentsPage() {
                 id={`filter-${status}-button`}
                 onClick={() => list.setFilter('status', status)}
                 className={`
-                  px-4 py-2 text-sm font-medium border-b-2 transition-colors
+                  px-tile-x py-list-row text-sm font-medium border-b-2 transition-colors
                   ${filterStatus === status
                     ? 'border-[rgb(var(--color-primary-500))] text-[rgb(var(--color-primary-600))]'
                     : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300'
@@ -353,9 +352,9 @@ export default function AppointmentsPage() {
               >
                 {t(`filters.${status}`)}
                 {status !== 'all' && (
-                  <span className="ms-label px-2 py-0.5 rounded-full bg-gray-100 text-xs">
+                  <Badge variant="default-muted" className="ms-label">
                     {appointments.filter(apt => apt.status === status).length}
-                  </span>
+                  </Badge>
                 )}
               </button>
             ))}
@@ -463,7 +462,7 @@ export default function AppointmentsPage() {
               {/* Appointment Details */}
               <div className="space-y-block">
                 <div className="flex items-start gap-toolbar">
-                  <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
+                  <FileText className="h-5 w-5 text-gray-500 mt-title" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
                       {t('details.reference')}
@@ -473,7 +472,7 @@ export default function AppointmentsPage() {
                 </div>
 
                 <div className="flex items-start gap-toolbar">
-                  <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
+                  <FileText className="h-5 w-5 text-gray-500 mt-title" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
                       {t('details.service')}
@@ -483,7 +482,7 @@ export default function AppointmentsPage() {
                 </div>
 
                 <div className="flex items-start gap-toolbar">
-                  <Calendar className="h-5 w-5 text-gray-500 mt-0.5" />
+                  <Calendar className="h-5 w-5 text-gray-500 mt-title" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
                       {t('details.dateTime')}
@@ -511,7 +510,7 @@ export default function AppointmentsPage() {
 
                 {selectedAppointment.online_meeting_url && (
                   <div className="flex items-start gap-toolbar">
-                    <ExternalLink className="h-5 w-5 text-gray-500 mt-0.5" />
+                    <ExternalLink className="h-5 w-5 text-gray-500 mt-title" />
                     <div className="flex-1">
                       <div className="text-sm font-medium text-gray-700">
                         {t('details.teamsMeeting', 'Teams meeting')}
@@ -522,7 +521,7 @@ export default function AppointmentsPage() {
                         onClick={() => window.open(selectedAppointment.online_meeting_url!, '_blank', 'noopener,noreferrer')}
                         className="mt-head"
                       >
-                        <ExternalLink className="h-4 w-4 mr-toolbar" />
+                        <ExternalLink className="h-4 w-4" />
                         {t('details.joinTeamsMeeting', 'Join Teams meeting')}
                       </Button>
                       {renderOnlineMeetingArtifacts(
@@ -535,7 +534,7 @@ export default function AppointmentsPage() {
 
                 {selectedAppointment.preferred_assigned_user_name && (
                   <div className="flex items-start gap-toolbar">
-                    <User className="h-5 w-5 text-gray-500 mt-0.5" />
+                    <User className="h-5 w-5 text-gray-500 mt-title" />
                     <div className="flex-1">
                       <div className="text-sm font-medium text-gray-700">
                         {t('details.technician')}
@@ -549,7 +548,7 @@ export default function AppointmentsPage() {
 
                 {selectedAppointment.ticket_number && (
                   <div className="flex items-start gap-toolbar">
-                    <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
+                    <FileText className="h-5 w-5 text-gray-500 mt-title" />
                     <div className="flex-1">
                       <div className="text-sm font-medium text-gray-700">
                         {t('details.linkedTicket')}
@@ -561,7 +560,7 @@ export default function AppointmentsPage() {
 
                 {selectedAppointment.description && (
                   <div className="flex items-start gap-toolbar">
-                    <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
+                    <FileText className="h-5 w-5 text-gray-500 mt-title" />
                     <div className="flex-1">
                       <div className="text-sm font-medium text-gray-700">
                         {t('details.description')}
@@ -592,7 +591,7 @@ export default function AppointmentsPage() {
                       const date = new Date(selectedAppointment.approved_at);
                       if (!isNaN(date.getTime())) {
                         return (
-                          <div className="text-xs text-gray-500 mt-1">
+                          <div className="text-xs text-gray-500 mt-fact">
                             {t('details.approved')}: {formatDate(date, { dateStyle: 'medium', timeStyle: 'short' })}
                           </div>
                         );

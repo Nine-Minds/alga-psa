@@ -191,7 +191,7 @@ const WeeklyScheduleEvent: React.FC<WeeklyScheduleEventProps> = ({
           <Button
             id={`delete-entry-${event.entry_id}-btn`}
             variant="icon"
-            size="icon"
+            size="icon-bare"
             className={`${compactClasses.button} delete-button`}
             onClick={(e) => {
               e.stopPropagation();

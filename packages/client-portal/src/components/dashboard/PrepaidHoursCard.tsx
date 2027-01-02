@@ -80,7 +80,7 @@ export function PrepaidHoursCard() {
       action={(
         <Link
           href="/client-portal/billing"
-          className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-600))]"
+          className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-600))]"
         >
           {t('dashboard.viewBilling', 'View billing')}
           <ArrowRight className="h-3 w-3" />
@@ -100,7 +100,7 @@ export function PrepaidHoursCard() {
           return (
             <li
               key={`${bucket.contract_line_id}-${bucket.service_id}-${index}`}
-              className="rounded-md border border-[rgb(var(--color-border-100))] p-2.5"
+              className="rounded-md border border-[rgb(var(--color-border-100))] p-inset"
             >
               <div className="flex items-baseline justify-between gap-toolbar">
                 <span className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
@@ -122,7 +122,7 @@ export function PrepaidHoursCard() {
                   </span>
                 )}
               </div>
-              <div className="mt-1.5 h-1.5 w-full rounded-full bg-gray-200">
+              <div className="mt-fact h-1.5 w-full rounded-full bg-gray-200">
                 <div
                   className={`h-1.5 rounded-full ${meterColors.bg}`}
                   style={{ width: `${fillPercent}%` }}
@@ -138,7 +138,7 @@ export function PrepaidHoursCard() {
           return (
             <li
               key={block.block_id}
-              className="rounded-md border border-[rgb(var(--color-border-100))] p-2.5"
+              className="rounded-md border border-[rgb(var(--color-border-100))] p-inset"
             >
               <div className="flex items-baseline justify-between gap-toolbar">
                 <span className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
@@ -182,7 +182,7 @@ export function PrepaidHoursCard() {
                   })}
                 </p>
               )}
-              <div className="mt-1.5 h-1.5 w-full rounded-full bg-gray-200">
+              <div className="mt-fact h-1.5 w-full rounded-full bg-gray-200">
                 <div
                   className="h-1.5 rounded-full bg-[rgb(var(--color-primary-500))]"
                   style={{ width: `${fillPercent}%` }}

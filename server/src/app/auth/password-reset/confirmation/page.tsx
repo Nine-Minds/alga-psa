@@ -40,14 +40,14 @@ export default async function PasswordResetConfirmation({
                 alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Logo')}
                 width={60}
                 height={60}
-                className="mx-auto h-[60px] w-[60px] rounded-full object-contain dark:hidden"
+                className="mx-auto h-14 w-[60px] rounded-full object-contain dark:hidden"
               />
               <img
                 src={branding.logoDarkUrl}
                 alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Logo')}
                 width={60}
                 height={60}
-                className="mx-auto h-[60px] w-[60px] rounded-full object-contain hidden dark:block"
+                className="mx-auto h-14 w-[60px] rounded-full object-contain hidden dark:block"
               />
             </>
           ) : branding?.logoUrl ? (
@@ -56,7 +56,7 @@ export default async function PasswordResetConfirmation({
               alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Logo')}
               width={60}
               height={60}
-              className="mx-auto h-[60px] w-[60px] rounded-full object-contain"
+              className="mx-auto h-14 w-[60px] rounded-full object-contain"
             />
           ) : (
             <Image

@@ -28,6 +28,7 @@ export {
   type QuoteDecisionResult,
   type QuoteDecisionSelections,
   type QuoteDecisionSigner,
+  type QuoteDecisionTotals,
   type PortalQuoteAccessResult,
 } from './quoteDecisionService';
 export {

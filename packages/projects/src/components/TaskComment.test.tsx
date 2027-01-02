@@ -63,4 +63,22 @@ describe('TaskComment', () => {
     expect(deletedPlaceholder).toHaveClass('opacity-70');
     expect(screen.queryByRole('button', { name: 'Reply to comment' })).not.toBeInTheDocument();
   });
+
+  it('shows the outside record a comment is linked to', () => {
+    render(
+      <TaskComment
+        comment={buildTaskComment()}
+        onUpdate={() => undefined}
+        onDelete={() => undefined}
+        externalLinks={[{
+          link_id: 'l1', system: 'jira', external_id: 'OPS-42', realm: null, title: null, external_status: 'To Do',
+          display: { label: 'Jira', icon: 'Kanban', href: 'https://acme.atlassian.net/browse/OPS-42' },
+        }]}
+      />
+    );
+    const chip = document.querySelector('[id$="-external-link-l1"]');
+    expect(chip).toHaveTextContent('Jira · OPS-42');
+    expect(chip).toHaveAttribute('href', 'https://acme.atlassian.net/browse/OPS-42');
+    expect(chip).toHaveAttribute('target', '_blank');
+  });
 });

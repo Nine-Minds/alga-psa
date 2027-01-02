@@ -26,10 +26,10 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-block">
         {[...Array(4)].map((_, i) => (
           <Card key={i}>
-            <CardContent className="pt-card-y">
+            <CardContent>
               <div className="animate-pulse">
-                <div className="h-4 bg-muted rounded w-1/2 mb-2"></div>
-                <div className="h-8 bg-muted rounded w-3/4"></div>
+                <div className="h-4 bg-muted rounded w-1/2 mb-head"></div>
+                <div className="h-control bg-muted rounded w-3/4"></div>
               </div>
             </CardContent>
           </Card>
@@ -110,14 +110,14 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-block">
       {metrics.map((metric, index) => (
         <Card key={index}>
-          <CardContent className="pt-card-y">
+          <CardContent>
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">{metric.title}</p>
                 <p className={`text-2xl font-bold mt-label ${metric.color}`}><SlaReportTicketLink href={metric.href}>{metric.value}</SlaReportTicketLink></p>
                 <p className="text-xs text-muted-foreground mt-title">{metric.subtitle}</p>
               </div>
-              <div className={`p-2 rounded-lg ${metric.bgColor}`}>
+              <div className={`p-toolbar rounded-lg ${metric.bgColor}`}>
                 <metric.icon className={`h-5 w-5 ${metric.color}`} />
               </div>
             </div>

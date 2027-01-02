@@ -222,7 +222,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps): React.JS
             id="command-palette-mode-toggle"
             role="tablist"
             aria-label={t('commandPalette.modes.ariaLabel', { defaultValue: 'Search mode' })}
-            className="inline-flex rounded-md border border-[rgb(var(--color-border-200))] p-0.5 text-xs"
+            className="inline-flex rounded-md border border-[rgb(var(--color-border-200))] p-title text-xs"
           >
             <button
               id="command-palette-mode-navigation"
@@ -230,7 +230,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps): React.JS
               role="tab"
               aria-selected={mode === 'navigation'}
               onClick={() => setMode('navigation')}
-              className={`flex items-center gap-1 rounded px-2 py-1 transition-colors ${
+              className={`flex items-center gap-toolbar rounded px-inset-x py-fact transition-colors ${
                 mode === 'navigation'
                   ? 'chip-primary'
                   : 'text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))]'
@@ -245,7 +245,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps): React.JS
               role="tab"
               aria-selected={mode === 'fulltext'}
               onClick={() => setMode('fulltext')}
-              className={`flex items-center gap-1 rounded px-2 py-1 transition-colors ${
+              className={`flex items-center gap-toolbar rounded px-inset-x py-fact transition-colors ${
                 mode === 'fulltext'
                   ? 'chip-primary'
                   : 'text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))]'
@@ -300,7 +300,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps): React.JS
                 type="button"
                 role="option"
                 aria-selected={index === activeIndex}
-                className={`flex w-full items-center justify-between gap-block px-3 py-2 text-left text-sm ${index === activeIndex ? 'bg-muted' : ''}`}
+                className={`flex w-full items-center justify-between gap-block px-inset-x py-list-row text-left text-sm ${index === activeIndex ? 'bg-muted' : ''}`}
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => activate(result)}
               >

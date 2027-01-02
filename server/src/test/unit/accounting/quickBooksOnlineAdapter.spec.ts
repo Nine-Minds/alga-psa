@@ -1937,3 +1937,204 @@ describe('QuickBooksOnlineAdapter invoice copy recipients', () => {
     expect(again.payload).not.toHaveProperty('BillEmailCc');
   });
 });
+
+describe('QuickBooksOnlineAdapter tax provider invoices', () => {
+  const mockResolver = {
+    resolveServiceMapping: vi.fn(),
+    resolveTaxCodeMapping: vi.fn(),
+    resolveProviderTaxCodeMapping: vi.fn(),
+    resolveDiscountMapping: vi.fn()
+  };
+
+  function makeLine(lineId: string, chargeId: string, amountCents: number): MinimalLine {
+    const now = new Date().toISOString();
+    return {
+      line_id: lineId,
+      batch_id: 'batch-qbo-spec',
+      document_id: INVOICE_ID,
+      document_line_id: chargeId,
+      client_id: CLIENT_ID,
+      amount_cents: amountCents,
+      currency_code: 'USD',
+      status: 'ready',
+      payload: null,
+      mapping_resolution: null,
+      service_period_start: null,
+      service_period_end: null,
+      created_at: now,
+      updated_at: now
+    };
+  }
+
+  beforeEach(() => {
+    mockResolver.resolveServiceMapping.mockReset();
+    mockResolver.resolveTaxCodeMapping.mockReset();
+    mockResolver.resolveProviderTaxCodeMapping.mockReset();
+    mockResolver.resolveDiscountMapping.mockReset();
+    isQboAutomatedSalesTaxEnabledMock.mockResolvedValue(false);
+    getQboCompanyCountryMock.mockResolvedValue('US');
+    getAccountingSyncSettingsMock.mockResolvedValue({
+      autoSyncEnabled: false,
+      autoSyncStartDate: null,
+      depositAccountRef: null,
+      defaultClassRef: null,
+      defaultDepartmentRef: null,
+      defaultRealm: null
+    });
+    vi.spyOn(dbModule, 'createTenantKnex').mockResolvedValue({ knex: makeKnexMock() as any, tenant: TENANT_ID });
+    vi.spyOn(AccountingMappingResolver, 'create').mockResolvedValue(
+      mockResolver as unknown as AccountingMappingResolver
+    );
+    mockResolver.resolveServiceMapping.mockResolvedValue({ external_entity_id: 'ITEM-1', metadata: null });
+    mockResolver.resolveDiscountMapping.mockResolvedValue({ external_entity_id: 'DISC-1', metadata: null });
+    mockResolver.resolveTaxCodeMapping.mockResolvedValue({ external_entity_id: 'REGION-TAX', metadata: null });
+    mockResolver.resolveProviderTaxCodeMapping.mockResolvedValue({ external_entity_id: 'TAX', metadata: null });
+  });
+
+  afterEach(() => {
+    vi.resetAllMocks();
+    vi.restoreAllMocks();
+  });
+
+  function setupAdapter(invoice: Record<string, any>, charges: Array<Record<string, any>>) {
+    const adapter = new QuickBooksOnlineAdapter();
+    vi.spyOn(adapter as any, 'loadInvoices').mockResolvedValue(new Map([[INVOICE_ID, invoice]]));
+    vi.spyOn(adapter as any, 'loadCharges').mockResolvedValue(new Map(charges.map((c) => [c.item_id, c])));
+    vi.spyOn(adapter as any, 'loadClients').mockResolvedValue({
+      clients: new Map([[CLIENT_ID, { client_id: CLIENT_ID, client_name: 'Acme', billing_email: 'ap@acme.test', payment_terms: null }]]),
+      mappings: new Map([[CLIENT_ID, {
+        id: 'm-1',
+        integration_type: 'quickbooks_online',
+        alga_entity_type: 'client',
+        alga_entity_id: CLIENT_ID,
+        external_entity_id: 'qb-cust-1',
+        metadata: null
+      }]])
+    });
+    return adapter;
+  }
+
+  it('uses the single provider tax mapping, applies NON to exempt lines on US AST, and sends stored provider TotalTax', async () => {
+    isQboAutomatedSalesTaxEnabledMock.mockResolvedValue(true);
+    getQboCompanyCountryMock.mockResolvedValue('US');
+
+    const adapter = setupAdapter(
+      {
+        invoice_id: INVOICE_ID,
+        invoice_number: 'INV-QBO-PROV-1',
+        invoice_date: '2026-03-01',
+        due_date: '2026-03-31',
+        total_amount: 14_873,
+        client_id: CLIENT_ID,
+        currency_code: 'USD',
+        tax_source: 'internal',
+        tax_provider: 'fake'
+      },
+      [
+        {
+          item_id: 'c-taxable',
+          invoice_id: INVOICE_ID,
+          service_id: 'svc-1',
+          description: 'Managed Services',
+          quantity: 1,
+          unit_price: 10_000,
+          net_amount: 10_000,
+          tax_amount: 873, // provider tax differing from nominal rate
+          total_price: 10_873,
+          tax_region: 'US-NY',
+          is_taxable: true
+        },
+        {
+          item_id: 'c-discount',
+          invoice_id: INVOICE_ID,
+          service_id: null,
+          description: 'Partner Discount',
+          quantity: 1,
+          unit_price: -1_000,
+          net_amount: -1_000,
+          tax_amount: 0,
+          total_price: -1_000,
+          tax_region: null,
+          is_taxable: false,
+          is_discount: true,
+          applies_to_item_id: 'c-taxable'
+        },
+        {
+          item_id: 'c-exempt',
+          invoice_id: INVOICE_ID,
+          service_id: 'svc-1',
+          description: 'Exempt Equipment',
+          quantity: 1,
+          unit_price: 5_000,
+          net_amount: 5_000,
+          tax_amount: 0,
+          total_price: 5_000,
+          tax_region: 'US-CA',
+          is_taxable: false
+        }
+      ]
+    );
+
+    const context = buildContext([
+      makeLine('l-1', 'c-taxable', 10_873),
+      makeLine('l-2', 'c-discount', -1_000),
+      makeLine('l-3', 'c-exempt', 5_000)
+    ]);
+    context.taxDelegationMode = 'none';
+    context.excludeTaxFromExport = false;
+
+    const result = await adapter.transform(context);
+    expect(result.metadata).toMatchObject({
+      taxDelegationMode: 'none',
+      taxExcluded: false
+    });
+
+    const qboInvoice = (result.documents[0].payload as any).invoice;
+    expect(qboInvoice.TxnTaxDetail).toEqual({ TotalTax: 8.73 });
+    expect(qboInvoice.Line[0].SalesItemLineDetail.TaxCodeRef).toEqual({ value: 'TAX' });
+    expect(qboInvoice.Line[1].SalesItemLineDetail.TaxCodeRef).toEqual({ value: 'TAX' });
+    expect(qboInvoice.Line[2].SalesItemLineDetail.TaxCodeRef).toEqual({ value: 'NON' });
+    expect(mockResolver.resolveProviderTaxCodeMapping).toHaveBeenCalledTimes(1);
+    expect(mockResolver.resolveTaxCodeMapping).not.toHaveBeenCalled();
+  });
+
+  it('keeps non-provider invoices on per-region tax mapping without calling resolveProviderTaxCodeMapping', async () => {
+    const adapter = setupAdapter(
+      {
+        invoice_id: INVOICE_ID,
+        invoice_number: 'INV-QBO-INT-1',
+        invoice_date: '2026-03-01',
+        due_date: '2026-03-31',
+        total_amount: 10_800,
+        client_id: CLIENT_ID,
+        currency_code: 'USD',
+        tax_source: 'internal',
+        tax_provider: null
+      },
+      [
+        {
+          item_id: 'c-1',
+          invoice_id: INVOICE_ID,
+          service_id: 'svc-1',
+          description: 'Managed Services',
+          quantity: 1,
+          unit_price: 10_000,
+          net_amount: 10_000,
+          tax_amount: 800,
+          total_price: 10_800,
+          tax_region: 'US-NY',
+          is_taxable: true
+        }
+      ]
+    );
+
+    const result = await adapter.transform(buildContext([makeLine('l-1', 'c-1', 10_800)]));
+    const qboInvoice = (result.documents[0].payload as any).invoice;
+    expect(qboInvoice.Line[0].SalesItemLineDetail.TaxCodeRef).toEqual({ value: 'REGION-TAX' });
+    expect(qboInvoice.TxnTaxDetail).toEqual({ TotalTax: 8 });
+    expect(mockResolver.resolveTaxCodeMapping).toHaveBeenCalledWith(
+      expect.objectContaining({ taxRegionId: 'US-NY' })
+    );
+    expect(mockResolver.resolveProviderTaxCodeMapping).not.toHaveBeenCalled();
+  });
+});

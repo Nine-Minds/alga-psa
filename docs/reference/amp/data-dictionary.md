@@ -1037,7 +1037,7 @@ not on it is held back.
 
 | `record_type` | Operations that travel |
 | --- | --- |
-| `invoices` | `invoice_finalized`, `invoice_unfinalized`, `invoice_deleted`, `invoice_tax_refreshed_external`, `bulk_invoice_operation`, and changes made through the API (`CREATE`, `UPDATE`) without replaced invoice lines |
+| `invoices` | `invoice_finalized`, `invoice_auto_finalize_refused` (without its `reason`), `invoice_unfinalized`, `invoice_deleted`, `invoice_tax_refreshed_external`, `bulk_invoice_operation`, and changes made through the API (`CREATE`, `UPDATE`) without replaced invoice lines |
 | `transactions` | `transaction_created`, `bulk_transaction_operation` |
 | `credit_tracking` | `credit_expiration`, `credit_expiration_update`, `credit_manual_expiration`, `credit_transfer`, `bulk_credit_operation` |
 | `client_contracts` | `contract_auto_renewal_extension` |

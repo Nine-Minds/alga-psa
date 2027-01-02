@@ -118,7 +118,7 @@ export function BucketOverlayFields({
 
       <div className="space-y-toolbar">
         <div className="flex items-center gap-toolbar">
-          <Label className="font-medium flex items-center gap-1">
+          <Label className="font-medium flex items-center gap-toolbar">
             <Coins className="h-4 w-4 text-primary-500" />
             {t('bucketOverlay.overageRateLabel', { defaultValue: 'Overage rate' })}
             <span className="text-xs text-muted-foreground">
@@ -149,7 +149,7 @@ export function BucketOverlayFields({
         />
       </div>
 
-      <div className="flex items-start gap-toolbar pt-1">
+      <div className="flex items-start gap-toolbar pt-fact">
         <Checkbox
           id={automationId ? `${automationId}-rollover` : 'allow-rollover'}
           checked={value.allow_rollover ?? false}

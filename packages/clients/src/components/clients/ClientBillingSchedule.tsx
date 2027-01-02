@@ -568,7 +568,7 @@ export function ClientBillingSchedule(props: {
               <div className="font-medium">
                 {t('clientBillingSchedule.impact.title', { defaultValue: 'Review before you apply' })}
               </div>
-              <ul className="mt-fact list-disc space-y-0.5 pl-5 text-gray-700">
+              <ul className="mt-fact list-disc space-y-title pl-indent text-gray-700">
                 <li>
                   {t('clientBillingSchedule.impact.periods', {
                     count: cadenceImpact.unbilledPeriodsToRegenerate,
@@ -646,7 +646,7 @@ export function ClientBillingSchedule(props: {
           )}
 
           {(billingCycle === 'bi-weekly') && (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className="text-sm font-medium">{t('clientBillingSchedule.firstCycleStartDate', { defaultValue: 'First cycle start date (UTC)' })}</div>
               <DatePicker
                 id="client-billing-anchor-reference-date"
@@ -685,7 +685,7 @@ export function ClientBillingSchedule(props: {
             </div>
           )}
 
-          <div className="space-y-2 border-t pt-field">
+          <div className="space-y-head border-t pt-field">
             <div className="text-sm font-medium">{t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}</div>
             <DatePicker
               id="client-billing-history-start-date"
@@ -730,7 +730,7 @@ export function ClientBillingSchedule(props: {
             ) : null}
           </div>
 
-          <div className="pt-2 border-t">
+          <div className="pt-line border-t">
             <div className="text-sm font-medium mb-fact">{cadenceContext.previewHeading}</div>
             {profileCycleNote ? (
               <div className="mb-head text-sm text-[rgb(var(--color-text-600))]" data-automation-id="client-billing-preview-profile-cycles">

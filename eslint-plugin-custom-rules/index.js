@@ -4,6 +4,7 @@ import noLegacyExtImports from "./no-legacy-ext-imports.js";
 import migrationFilename from "./migration-filename.js";
 import noFeatureToFeatureImports from "./no-feature-to-feature-imports.js";
 import uiBackNav from "./ui-back-nav.js";
+import uiControlSize from "./ui-control-size.js";
 import uiCreateButton from "./ui-create-button.js";
 import uiDialogFooter from "./ui-dialog-footer.js";
 import uiDialogHeading from "./ui-dialog-heading.js";
@@ -23,6 +24,7 @@ import uiRawLabel from "./ui-raw-label.js";
 import uiRawNumberField from "./ui-raw-number-field.js";
 import uiRecordSpacing from "./ui-record-spacing.js";
 import uiRequiredMark from "./ui-required-mark.js";
+import uiRoutePageEdge from "./ui-route-page-edge.js";
 import uiSettingsGroup from "./ui-settings-group.js";
 import uiSettingsSpacing from "./ui-settings-spacing.js";
 import uiTableColumnFixedWidth from "./ui-table-column-fixed-width.js";
@@ -39,6 +41,7 @@ export default {
     "no-feature-to-feature-imports": noFeatureToFeatureImports,
     "migration-filename": migrationFilename,
     "ui-back-nav": uiBackNav,
+    "ui-control-size": uiControlSize,
     "ui-create-button": uiCreateButton,
     "ui-dialog-footer": uiDialogFooter,
     "ui-dialog-heading": uiDialogHeading,
@@ -58,6 +61,7 @@ export default {
     "ui-raw-number-field": uiRawNumberField,
     "ui-record-spacing": uiRecordSpacing,
     "ui-required-mark": uiRequiredMark,
+    "ui-route-page-edge": uiRoutePageEdge,
     "ui-settings-group": uiSettingsGroup,
     "ui-settings-spacing": uiSettingsSpacing,
     "ui-table-column-fixed-width": uiTableColumnFixedWidth,

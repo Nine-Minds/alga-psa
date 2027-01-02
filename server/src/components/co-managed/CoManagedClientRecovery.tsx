@@ -50,7 +50,7 @@ export default function CoManagedClientRecovery({ operationId, state, canRetry, 
   const retryLabel = state === 'cleanup_requested' ? t('coManaged.provisioning.retryCleanup', { defaultValue: 'Retry cleanup' })
     : t('coManaged.provisioning.retry', { defaultValue: 'Retry' });
   return (
-    <div className="space-y-2">
+    <div className="space-y-head">
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {deliveryFailed && <p className="text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.provisioning.deliveryFailed', { defaultValue: 'Invitation delivery failed; retry to send it.' })}</p>}
       <div className="flex flex-wrap gap-toolbar">

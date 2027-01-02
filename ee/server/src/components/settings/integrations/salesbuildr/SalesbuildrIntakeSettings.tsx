@@ -23,8 +23,8 @@ export function SalesbuildrIntakeSettings({ intake, status, opportunitiesSynced,
   const { t } = useTranslation('msp/integrations');
   const options = (rows: Array<{ id: string; name: string }>) => rows.map(({ id, name }) => ({ value: id, label: name }));
   return (
-    <div className="space-y-3">
-      <div className="flex items-start gap-3">
+    <div className="space-y-field">
+      <div className="flex items-start gap-toolbar">
         <Switch id="salesbuildr-intake-enabled" checked={intake.enabled} onCheckedChange={(enabled) => onChange({ enabled })} />
         <div>
           <Label htmlFor="salesbuildr-intake-enabled">{t('integrations.salesbuildr.settings.intake.enabled')}</Label>
@@ -32,7 +32,7 @@ export function SalesbuildrIntakeSettings({ intake, status, opportunitiesSynced,
         </div>
       </div>
       {intake.enabled && (
-        <div className="max-w-xl space-y-4 pl-12">
+        <div className="max-w-xl space-y-field pl-indent">
           <SalesbuildrFeatureUserNote id="salesbuildr-intake-user" user={status.users.intake} />
           <CustomSelect
             id="salesbuildr-intake-products"

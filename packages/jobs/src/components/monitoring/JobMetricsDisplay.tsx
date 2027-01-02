@@ -54,7 +54,7 @@ export default function JobMetricsDisplay({ metrics }: JobMetricsDisplayProps) {
 
         <div
           id="failed-jobs-metric"
-          className={`flex items-center gap-toolbar rounded px-2 py-0.5 ${hasFailures ? 'bg-[rgb(var(--color-accent-50))]' : ''}`}
+          className={`flex items-center gap-toolbar rounded px-inset-x py-title ${hasFailures ? 'bg-[rgb(var(--color-accent-50))]' : ''}`}
         >
           <XCircle className={`h-4 w-4 ${hasFailures ? 'text-[rgb(var(--color-accent-500))]' : 'text-[rgb(var(--color-text-400))]'}`} />
           <span className={`font-semibold tabular-nums ${hasFailures ? 'text-[rgb(var(--color-accent-600))]' : 'text-[rgb(var(--color-text-900))]'}`}>
@@ -70,7 +70,7 @@ export default function JobMetricsDisplay({ metrics }: JobMetricsDisplayProps) {
             <span className="text-[rgb(var(--color-text-500))]">
               <span className="font-semibold tabular-nums text-[rgb(var(--color-text-700))]">{metrics.byRunner.pgboss}</span>
               {' '}{t('metrics.labels.pgboss', { defaultValue: 'PG Boss' })}
-              <span className="mx-2 text-[rgb(var(--color-border-300))]">·</span>
+              <span className="mx-toolbar text-[rgb(var(--color-border-300))]">·</span>
               <span className="font-semibold tabular-nums text-[rgb(var(--color-text-700))]">{metrics.byRunner.temporal}</span>
               {' '}{t('metrics.labels.temporal', { defaultValue: 'Temporal' })}
             </span>

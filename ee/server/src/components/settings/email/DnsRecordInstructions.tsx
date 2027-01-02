@@ -140,7 +140,7 @@ function CopyField({
         <Button
           id={buttonId}
           variant="ghost"
-          size="sm"
+          size="icon"
           onClick={() => onCopy(value)}
           aria-label={ariaLabel}
           data-automation-id={automationId}
@@ -270,7 +270,6 @@ export default function DnsRecordInstructions({ records, emptyMessage, detection
             <div className="flex flex-wrap items-center gap-toolbar">
               <Badge
                 variant={statusStyle.variant}
-                className="gap-fact"
                 data-automation-id="managed-domain-dns-status"
                 data-status={status}
               >

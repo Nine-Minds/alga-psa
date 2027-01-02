@@ -195,7 +195,7 @@ export default function SearchPalette({
           id="app-search-collapsed-button"
           type="button"
           onClick={onCollapsedClick}
-          className="mx-3 my-2 flex h-nav-item w-10 shrink-0 items-center justify-center rounded-md border border-sidebar-text/20 bg-sidebar-text/5 text-sidebar-icon hover:bg-sidebar-text/10"
+          className="mx-inset-x my-head flex h-nav-item w-10 shrink-0 items-center justify-center rounded-md border border-sidebar-text/20 bg-sidebar-text/5 text-sidebar-icon hover:bg-sidebar-text/10"
           aria-label={t('search.placeholder')}
         >
           <Search className="h-5 w-5" aria-hidden="true" />
@@ -208,8 +208,11 @@ export default function SearchPalette({
     <div className="px-tile-x py-list-row">
       {commandPalette}
       <Command shouldFilter={false} className="relative">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sidebar-icon" aria-hidden="true" />
+        <div
+          className="flex h-nav-item items-center gap-toolbar rounded-md border border-sidebar-text/20 bg-sidebar-text/5 px-inset-x focus-within:border-primary-400 focus-within:ring-2 focus-within:ring-primary-500/30"
+          onClick={() => inputRef.current?.focus()}
+        >
+          <Search className="h-4 w-4 shrink-0 text-sidebar-icon" aria-hidden="true" />
           <Command.Input
             ref={inputRef}
             id="app-search-input"
@@ -223,16 +226,16 @@ export default function SearchPalette({
             onValueChange={handleQueryChange}
             onKeyDown={handleInputKeyDown}
             placeholder={t('search.placeholder')}
-            className="app-sidebar-search-input h-nav-item w-full rounded-md border border-sidebar-text/20 bg-sidebar-text/5 py-2 pl-8 pr-3 text-sm text-sidebar-text outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-500/30"
+            className="app-sidebar-search-input h-full min-w-0 flex-1 bg-transparent text-sm text-sidebar-text outline-none"
           />
         </div>
         {isOpen && (
           <Command.List
             id="app-search-typeahead-list"
-            className="absolute left-0 right-0 top-10 z-50 max-h-72 overflow-y-auto rounded-md border border-gray-700 bg-subMenu-bg p-1 text-sm text-subMenu-text shadow-xl"
+            className="absolute left-0 right-0 top-10 z-50 max-h-72 overflow-y-auto rounded-md border border-gray-700 bg-subMenu-bg p-fact text-sm text-subMenu-text shadow-xl"
           >
             {isPending && (
-              <Command.Loading className="px-3 py-2 text-gray-400">
+              <Command.Loading className="px-inset-x py-list-row text-gray-400">
                 {t('search.loading')}
               </Command.Loading>
             )}
@@ -259,7 +262,7 @@ export default function SearchPalette({
                 <a
                   id="app-search-option-see-all-results"
                   href={seeAllUrl}
-                  className={`mt-1 block cursor-pointer rounded border-t border-gray-700 px-tile-x py-list-row text-primary-300 aria-selected:bg-white/10 ${
+                  className={`mt-fact block cursor-pointer rounded border-t border-gray-700 px-tile-x py-list-row text-primary-300 aria-selected:bg-white/10 ${
                     activeIndex === visibleResults.length ? 'bg-white/10' : ''
                   }`}
                 >

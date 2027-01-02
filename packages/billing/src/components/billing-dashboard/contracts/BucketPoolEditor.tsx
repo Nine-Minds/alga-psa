@@ -367,7 +367,7 @@ function PoolCard({
               ? t('bucketPools.labels.catchAll', { defaultValue: 'All services on this line' })
               : pool.members[0]?.service_name ?? t('bucketPools.labels.pool', { defaultValue: 'Bucket pool' }))}
             {pool.dormant && (
-              <span className="ml-2 inline-flex items-center gap-1 text-xs text-amber-700">
+              <span className="ml-toolbar inline-flex items-center gap-toolbar text-xs text-amber-700">
                 <AlertTriangle className="h-3 w-3" />
                 {t('bucketPools.badges.dormant', {
                   defaultValue: 'no services attached — nothing burns from this pool',
@@ -381,7 +381,7 @@ function PoolCard({
               : t('bucketPools.labels.scopeMembers', { defaultValue: 'Member services only' })}
           </p>
         </div>
-        <Button id="delete-bucket-pool-button" type="button" variant="ghost" size="sm" onClick={onDelete} className="text-[rgb(var(--color-destructive))]">
+        <Button id="delete-bucket-pool-button" type="button" variant="ghost" size="icon" onClick={onDelete} className="text-[rgb(var(--color-destructive))]">
           <Trash2 className="h-4 w-4" />
         </Button>
       </div>
@@ -416,7 +416,7 @@ function PoolCard({
       </div>
 
       {/* After-hours rule */}
-      <div className="space-y-field pt-2 border-t border-dashed border-[rgb(var(--color-border-200))]">
+      <div className="space-y-field pt-line border-t border-dashed border-[rgb(var(--color-border-200))]">
         <SwitchWithLabel
           label={t('bucketPools.labels.afterHours', { defaultValue: 'After-hours burn multiplier' })}
           checked={ruleEnabled}
@@ -447,7 +447,7 @@ function PoolCard({
             <div className="space-y-label">
               <Label className="text-xs">{t('bucketPools.labels.schedule', { defaultValue: 'Business hours schedule' })}</Label>
               <select
-                className="w-full h-control rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
+                className="w-full h-control rounded-md border border-[rgb(var(--color-border-200))] bg-background px-control-x text-sm"
                 value={effectiveScheduleId}
                 onChange={(e) => setRuleScheduleId(e.target.value)}
               >
@@ -502,7 +502,7 @@ function PoolCard({
         {!pool.covers_all_services && unpooledServices.length > 0 && (
           <div className="flex items-center gap-toolbar">
             <select
-              className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
+              className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-control-x text-sm"
               value={selectedServiceId}
               onChange={(e) => setSelectedServiceId(e.target.value)}
             >
@@ -527,7 +527,7 @@ function PoolCard({
               id="add-pool-member-button"
               type="button"
               variant="outline"
-              size="sm"
+              size="icon"
               disabled={!selectedServiceId}
               onClick={() => {
                 onAddMember(selectedServiceId, newMultiplier > 0 ? newMultiplier : 1);
@@ -652,7 +652,7 @@ function CreatePoolForm({
       )}
 
       {!coversAll && (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <Label className="text-xs font-semibold">
             {t('bucketPools.labels.members', { defaultValue: 'Member services' })}
           </Label>
@@ -669,7 +669,7 @@ function CreatePoolForm({
           ))}
           <div className="flex items-center gap-toolbar">
             <select
-              className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
+              className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-control-x text-sm"
               value={selectedServiceId}
               onChange={(e) => setSelectedServiceId(e.target.value)}
             >
@@ -691,7 +691,7 @@ function CreatePoolForm({
               id="create-pool-member-button"
               type="button"
               variant="outline"
-              size="sm"
+              size="icon"
               disabled={!selectedServiceId}
               onClick={() => {
                 setMembers([...members, { service_id: selectedServiceId, burn_multiplier: multiplier > 0 ? multiplier : 1 }]);
@@ -735,7 +735,7 @@ function CreatePoolForm({
             <div className="space-y-label">
               <Label className="text-xs">{t('bucketPools.labels.schedule', { defaultValue: 'Business hours schedule' })}</Label>
               <select
-                className="w-full h-control rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
+                className="w-full h-control rounded-md border border-[rgb(var(--color-border-200))] bg-background px-control-x text-sm"
                 value={scheduleId}
                 onChange={(e) => setScheduleId(e.target.value)}
               >
@@ -750,7 +750,7 @@ function CreatePoolForm({
         )}
       </div>
 
-      <div className="flex items-center gap-toolbar pt-1">
+      <div className="flex items-center gap-toolbar pt-fact">
         <Button id="create-bucket-pool-submit" type="button" size="sm" disabled={(!coversAll && members.length === 0)} onClick={submit}>
           {t('bucketPools.actions.create', { defaultValue: 'Create pool' })}
         </Button>

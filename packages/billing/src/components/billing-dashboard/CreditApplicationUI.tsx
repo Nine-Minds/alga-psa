@@ -266,7 +266,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
       </p>
 
       {loading && availableCredits.length === 0 ? (
-        <div className="animate-pulse space-y-2">
+        <div className="animate-pulse space-y-head">
           <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-3/4"></div>
           <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-1/2"></div>
         </div>

@@ -9,12 +9,9 @@ const h = vi.hoisted(() => ({
   getContacts: vi.fn(async () => []),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, fallback: string) => fallback ?? key }) }));
-vi.mock('../actions/projectActions', () => ({ updateProject: h.update, getProjectStatuses: async () => [] }));
+vi.mock('../actions/projectActions', () => ({ updateProject: h.update, getProjectStatuses: async () => [], getProjectContactOptions: h.getContacts, getProjectEditAccess: async () => ({ restrictedFields: [] }), searchProjectClientsForPicker: vi.fn() }));
 vi.mock('../actions/stagingActions', () => ({ releaseAllProjectStaging: vi.fn() }));
 vi.mock('../lib/serviceOptions', () => ({ loadServiceOptions: async () => [] }));
-vi.mock('../context/ClientIntegrationContext', () => ({
-  useClientIntegration: () => ({ getContactsByClient: h.getContacts, getAllContacts: h.getContacts }),
-}));
 vi.mock('@alga-psa/user-composition/actions', () => ({ getAllUsersBasic: async () => [], getUserAvatarUrlsBatchAction: vi.fn() }));
 vi.mock('@alga-psa/tags/actions', () => ({ findTagsByEntityId: async () => [], isTagActionError: () => false }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
@@ -49,10 +46,11 @@ it('saves visible edits while hidden inputs and their lookups stay absent', asyn
   expect(screen.queryByLabelText('Budgeted hours')).toBeNull();
   expect(screen.queryByLabelText('Description')).toBeNull();
 
+  await waitFor(() => expect((name as HTMLTextAreaElement).disabled).toBe(false));
   fireEvent.change(name, { target: { value: 'Renamed project' } });
   fireEvent.submit(view.container.querySelector('form')!);
   await waitFor(() => expect(onSave).toHaveBeenCalled());
-  expect(h.update).toHaveBeenCalledExactlyOnceWith('project-1', { project_name: 'Renamed project' });
+  expect(h.update).toHaveBeenCalledExactlyOnceWith('project-1', { project_name: 'Renamed project' }, undefined);
   expect(h.getContacts).not.toHaveBeenCalled();
 });
 
@@ -63,6 +61,7 @@ it('still requires a visible client and permits an intentional budget clear', as
     onSave={onSave}
     onCancel={vi.fn()}
   />);
+  await waitFor(() => expect((screen.getByLabelText('Project name *') as HTMLTextAreaElement).disabled).toBe(false));
   fireEvent.submit(view.container.querySelector('form')!);
   expect(screen.getByText('Please fill in the required fields:')).toBeTruthy();
   expect(h.update).not.toHaveBeenCalled();
@@ -73,8 +72,9 @@ it('still requires a visible client and permits an intentional budget clear', as
     onSave={onSave}
     onCancel={vi.fn()}
   />);
+  await waitFor(() => expect((screen.getByLabelText('Budgeted hours') as HTMLInputElement).disabled).toBe(false));
   fireEvent.change(screen.getByLabelText('Budgeted hours'), { target: { value: '' } });
   fireEvent.submit(allowed.container.querySelector('form')!);
   await waitFor(() => expect(onSave).toHaveBeenCalled());
-  expect(h.update).toHaveBeenCalledExactlyOnceWith('project-1', { budgeted_hours: null });
+  expect(h.update).toHaveBeenCalledExactlyOnceWith('project-1', { budgeted_hours: null }, undefined);
 });

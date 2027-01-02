@@ -38,14 +38,14 @@ export function MoneyFoundCard({ item, onAccept, onDismiss, onSnooze, onViewEvid
           {value.recurring ? t('opportunities.perMonthSuffix', '/mo') : ` ${t('opportunities.oneTime', 'one-time')}`}
         </span>
       </div>
-      <div className="mt-0.5 text-[13px] font-semibold text-[rgb(var(--color-text-900))]">
+      <div className="mt-title text-[13px] font-semibold text-[rgb(var(--color-text-900))]">
         {t(item.title.key, item.title.params)}
       </div>
       <p className="mt-title mb-block flex-1 text-xs leading-relaxed text-[rgb(var(--color-text-500))]">
         {t(item.how.key, item.how.params)}
       </p>
       <WhySentenceText why={item.why} className="mb-block text-xs text-[rgb(var(--color-text-600))]" />
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-toolbar">
         {showEvidence ? (
           <Button id={`${idBase}-evidence`} size="xs" variant="soft" onClick={() => onViewEvidence(item.suggestion_id)}>
             {t('opportunities.suggestions.seeNumbers', 'See the numbers')}

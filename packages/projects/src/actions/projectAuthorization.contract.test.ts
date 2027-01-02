@@ -40,22 +40,24 @@ describe('project authorization kernel contracts', () => {
     // The per-project read authorization of getProjectsWithPhases lives in the shared body, so the action and
     // loadReferenceLists redact identically (alga-2026-0003109).
     const projectsWithPhasesSource = readSource('../lib/projectsWithPhases.ts');
-    expect(projectsWithPhasesSource).toContain('const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);');
-    expect(projectsWithPhasesSource).toContain('decision?.allowed && !isWholeProjectRedacted(decision.redactedFields ?? [])');
-    expect(projectsWithPhasesSource).toContain('projectRecord(project, decision.redactedFields ?? [])');
-    expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(p.__decision.redactedFields, 'project_phases', 'phase_name')");
-    expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(p.__decision.redactedFields, 'project_phases', 'wbs_code') ? '' : phase.wbs_code");
-    expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(p.__decision.redactedFields, 'project_status_mappings', 'custom_name')");
-    expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(p.__decision.redactedFields, 'statuses', 'is_closed')");
+    expect(projectsWithPhasesSource).toContain('const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user);');
+    expect(projectsWithPhasesSource).toContain('decision.allowed ? projectReadProjection(project, decision.redactedFields) : null');
+    expect(projectsWithPhasesSource).toContain(".whereIn('project_id', projectIds)");
+    expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(decision.redactedFields, 'project_phases', 'phase_name')");
+    expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(decision.redactedFields, 'project_phases', 'wbs_code') ? '' : projected.wbs_code");
+    expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(decision.redactedFields, 'project_status_mappings', 'custom_name')");
+    expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(decision.redactedFields, 'statuses', 'is_closed')");
     expect(projectsWithPhasesSource).toContain('export async function loadProjectsWithPhases(');
     expect(projectActionsSource).toContain('return await loadProjectsWithPhases(knex, tenant, user);');
     expect(projectsWithPhasesSource).not.toContain('createProjectReadDecider');
-    expect(projectActionsSource).toContain('async function assertProjectReadAllowed(');
+    expect(projectActionsSource).toContain('await readProjectRecord(trx, tenant, user as IUserWithRoles, projectId);');
     expect(projectActionsSource).toContain('async function resolveProjectIdForPhase(');
     expect(projectActionsSource).toContain('async function resolveProjectIdsForStatus(');
     expect(projectActionsSource).toContain('const authorizedProjects = validProjects.flatMap((originalProject, index) => {');
-    expect(projectActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);');
-    expect(projectActionsSource).toContain("const beforeProject = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');");
+    expect(projectActionsSource).toContain('await readProjectRecord(trx, tenant, user as IUserWithRoles, projectId);');
+    expect(projectActionsSource).toContain('await authorizeProjectEdit(trx, tenant, user, projectId);');
+    expect(projectActionsSource).toContain('await authorizeProjectEdit(trx, tenant, user, projectId, true);');
+    expect(projectActionsSource).toContain("const project = await ProjectModel.getById(trx, tenant, projectId, lockForUpdate);");
     expect(projectActionsSource).toContain('const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);');
     expect(projectActionsSource).toContain('const projectIds = await resolveProjectIdsForStatus(trx, tenant, statusId);');
   });

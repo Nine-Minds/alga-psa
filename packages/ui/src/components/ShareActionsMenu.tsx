@@ -32,19 +32,11 @@ type ShareActionsMenuProps = {
   tooltip?: string;
   'aria-label'?: string;
   triggerVariant?: ButtonProps['variant'];
-  triggerSize?: ButtonProps['size'];
+  triggerSize?: 'icon' | 'icon-xs';
   triggerClassName?: string;
   /** Disable the trigger entirely (e.g. when no rows loaded). */
   disabled?: boolean;
   align?: 'start' | 'center' | 'end';
-};
-
-const SIZE_SQUARE_CLASSES: Record<NonNullable<ButtonProps['size']>, string> = {
-  default: 'w-control px-0',
-  sm: 'w-control-sm px-0',
-  xs: 'w-control-xs px-0',
-  lg: 'w-control-lg px-0',
-  icon: '',
 };
 
 export function ShareActionsMenu({
@@ -53,7 +45,7 @@ export function ShareActionsMenu({
   tooltip,
   'aria-label': ariaLabel,
   triggerVariant = 'outline',
-  triggerSize = 'default',
+  triggerSize = 'icon',
   triggerClassName,
   disabled = false,
   align = 'end',
@@ -61,7 +53,6 @@ export function ShareActionsMenu({
   const { t } = useTranslation('common');
   const tooltipText = tooltip ?? t('actions.moreActions', { defaultValue: 'More actions' });
   const accessibleName = ariaLabel ?? tooltipText;
-  const sizeClass = SIZE_SQUARE_CLASSES[triggerSize ?? 'default'] ?? '';
 
   const trigger = (
     <DropdownMenuTrigger asChild disabled={disabled}>
@@ -69,7 +60,7 @@ export function ShareActionsMenu({
         id={id}
         variant={triggerVariant}
         size={triggerSize}
-        className={[sizeClass, triggerClassName].filter(Boolean).join(' ')}
+        className={triggerClassName}
         label={accessibleName}
         aria-label={accessibleName}
       >

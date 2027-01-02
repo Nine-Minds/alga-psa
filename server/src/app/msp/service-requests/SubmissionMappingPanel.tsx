@@ -268,7 +268,7 @@ export function SubmissionMappingPanel({
     );
 
   return (
-    <div id={`service-request-submission-mapping-${submissionId}`} className="space-y-block pt-2">
+    <div id={`service-request-submission-mapping-${submissionId}`} className="space-y-block pt-head">
       <div className="text-sm font-semibold">{t('editor.submissions.mapping.title')}</div>
       <p className="text-sm text-[rgb(var(--color-text-600))]">{t('editor.submissions.mapping.description')}</p>
       <div className="flex gap-toolbar">
@@ -308,7 +308,7 @@ export function SubmissionMappingPanel({
         </div>
       )}
 
-      <div className="space-y-2">
+      <div className="space-y-head">
         <div className="text-sm font-medium">{t('editor.submissions.mapping.resultsTitle')}</div>
         {runs.length === 0 ? (
           <div className="text-sm text-[rgb(var(--color-text-600))]">{t('editor.submissions.mapping.noRuns')}</div>

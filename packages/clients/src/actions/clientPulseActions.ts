@@ -15,6 +15,7 @@ import type { IUserWithRoles } from '@alga-psa/types';
 import { commercialTimeEntrySql } from '@alga-psa/types';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTicketReadScope, type TicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
+import { readRmaCases } from '@alga-psa/inventory/lib/rma/rmaReadAccess';
 import { resolveDocumentReadScope, type DocumentReadScope } from '@alga-psa/shared/lib/documentAuthorization';
 import { toClientSinceDate } from '../lib/clientSince';
 import { getContactAvatarUrlsBatchAsync } from '../lib/documentsHelpers';
@@ -916,6 +917,7 @@ async function fetchMoney(
 async function fetchInstallBase(
   trx: Knex.Transaction,
   tenant: string,
+  user: IUserWithRoles,
   clientId: string,
   canReadAssets: boolean,
   nowMs: number,
@@ -942,11 +944,12 @@ async function fetchInstallBase(
       )
       .orderByRaw('u.delivered_at DESC NULLS LAST')
       .limit(3),
-    trx('rma_cases')
-      .where({ tenant, client_id: clientId })
-      .whereNotIn('status', TERMINAL_RMA_STATUSES)
-      .select('rma_id', 'rma_reference', 'status', 'opened_at')
-      .orderBy('opened_at', 'asc'),
+    readRmaCases(trx, tenant, user, { unitCases: true }, (query) =>
+      query
+        .andWhere({ 'r.client_id': clientId })
+        .whereNotIn('r.status', TERMINAL_RMA_STATUSES)
+        .orderBy('r.opened_at', 'asc'),
+    ),
     canReadAssets
       ? trx('assets')
         .where({ tenant, client_id: clientId })
@@ -1237,7 +1240,7 @@ export const getClientPulse = withAuth(async (
       ? await optionalSection(trx, 'money', () => fetchMoney(trx, tenant, clientId, nowMs, user.user_id, clientRow.default_currency_code || 'USD'))
       : null;
     const installBaseResult = canReadInventory
-      ? await optionalSection(trx, 'install_base', () => fetchInstallBase(trx, tenant, clientId, canReadAssets, nowMs))
+      ? await optionalSection(trx, 'install_base', () => fetchInstallBase(trx, tenant, user as IUserWithRoles, clientId, canReadAssets, nowMs))
       : null;
     const documents = canReadDocuments
       ? await optionalSection(trx, 'documents', async () => fetchDocuments(trx, tenant, clientId, await resolveDocumentReadScope(trx, tenant, user as IUserWithRoles)))

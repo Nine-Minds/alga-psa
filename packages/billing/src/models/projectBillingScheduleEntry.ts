@@ -67,6 +67,15 @@ export interface ReadyQueueRow {
   currency: string | null;
 }
 
+export interface ReadyQueueRowWithProject {
+  row: ReadyQueueRow;
+  project: {
+    project_id: string;
+    client_id: string;
+    assigned_to: string | null;
+  };
+}
+
 const ALLOWED_STATUS_TRANSITIONS: Readonly<Record<
   ProjectBillingScheduleStatus,
   readonly ProjectBillingScheduleStatus[]
@@ -246,10 +255,10 @@ const ProjectBillingScheduleEntry = {
     return rows.map((row) => normalizeProjectBillingScheduleEntry(row as Record<string, unknown>));
   },
 
-  listReadyQueue: async (
+  listReadyQueueWithProjectFields: async (
     trx?: ProjectBillingDbConnection,
     now: Date = new Date()
-  ): Promise<ReadyQueueRow[]> => {
+  ): Promise<ReadyQueueRowWithProject[]> => {
     const { connection, tenant } = await resolveProjectBillingDb(trx);
     const db = tenantDb(connection, tenant);
     const query = db.table('project_billing_schedule_entries as e')
@@ -264,6 +273,7 @@ const ProjectBillingScheduleEntry = {
         'p.project_name',
         'p.project_number',
         'p.client_id',
+        'p.assigned_to as project_assigned_to',
         'client.client_name',
         'phase.phase_name',
         'phase.end_date as phase_end_date',
@@ -318,7 +328,7 @@ const ProjectBillingScheduleEntry = {
       entries.forEach((entry, index) => computedByEntryId.set(entry.schedule_entry_id, amounts[index]));
     }
 
-    return queueRows.map((row): ReadyQueueRow => {
+    return queueRows.map((row): ReadyQueueRowWithProject => {
       const {
         config_total_price: _totalPrice,
         invoice_mode,
@@ -328,6 +338,7 @@ const ProjectBillingScheduleEntry = {
         project_name,
         project_number,
         client_id,
+        project_assigned_to,
         client_name,
         phase_name,
         phase_end_date,
@@ -337,30 +348,45 @@ const ProjectBillingScheduleEntry = {
       const entry = normalizeProjectBillingScheduleEntry(entryData);
 
       return {
-        entry: {
-          ...entry,
-          computed_amount: computedByEntryId.get(entry.schedule_entry_id) ?? 0,
-          phase_name: typeof phase_name === 'string' ? phase_name : null,
-          phase_end_date: phase_end_date instanceof Date || typeof phase_end_date === 'string'
-            ? phase_end_date
-            : null,
-          invoice_number: typeof invoice_number === 'string' ? invoice_number : null,
-          phase_deleted: entry.phase_id !== null && !phase_name
+        row: {
+          entry: {
+            ...entry,
+            computed_amount: computedByEntryId.get(entry.schedule_entry_id) ?? 0,
+            phase_name: typeof phase_name === 'string' ? phase_name : null,
+            phase_end_date: phase_end_date instanceof Date || typeof phase_end_date === 'string'
+              ? phase_end_date
+              : null,
+            invoice_number: typeof invoice_number === 'string' ? invoice_number : null,
+            phase_deleted: entry.phase_id !== null && !phase_name
+          },
+          project_id: String(project_id),
+          project_name: String(project_name),
+          project_number: String(project_number),
+          client_id: String(client_id),
+          client_name: String(client_name),
+          invoice_mode: invoice_mode as ReadyQueueRow['invoice_mode'],
+          days_waiting: elapsedWholeDays(entry.ready_at, now),
+          currency: typeof config_currency === 'string' && config_currency.trim()
+            ? config_currency.trim().toUpperCase()
+            : typeof client_default_currency_code === 'string' && client_default_currency_code.trim()
+              ? client_default_currency_code.trim().toUpperCase()
+              : null
         },
-        project_id: String(project_id),
-        project_name: String(project_name),
-        project_number: String(project_number),
-        client_id: String(client_id),
-        client_name: String(client_name),
-        invoice_mode: invoice_mode as ReadyQueueRow['invoice_mode'],
-        days_waiting: elapsedWholeDays(entry.ready_at, now),
-        currency: typeof config_currency === 'string' && config_currency.trim()
-          ? config_currency.trim().toUpperCase()
-          : typeof client_default_currency_code === 'string' && client_default_currency_code.trim()
-            ? client_default_currency_code.trim().toUpperCase()
-            : null
+        project: {
+          project_id: String(project_id),
+          client_id: String(client_id),
+          assigned_to: typeof project_assigned_to === 'string' ? project_assigned_to : null
+        }
       };
     });
+  },
+
+  listReadyQueue: async (
+    trx?: ProjectBillingDbConnection,
+    now: Date = new Date()
+  ): Promise<ReadyQueueRow[]> => {
+    const rows = await ProjectBillingScheduleEntry.listReadyQueueWithProjectFields(trx, now);
+    return rows.map((item) => item.row);
   }
 };
 

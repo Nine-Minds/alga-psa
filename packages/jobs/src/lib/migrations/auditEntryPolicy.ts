@@ -38,7 +38,7 @@ const SELF_APPROVAL: CarriedFields = { changes: ['operation', 'self_approved', '
 
 export const CARRIED_AUDIT_OPERATIONS: readonly CarriedOperation[] = [
   ...on('invoices', {
-    invoice_finalized: INVOICE_STATE, invoice_unfinalized: INVOICE_STATE, invoice_deleted: INVOICE_STATE, invoice_tax_refreshed_external: INVOICE_STATE,
+    invoice_finalized: INVOICE_STATE, invoice_auto_finalize_refused: INVOICE_STATE, invoice_unfinalized: INVOICE_STATE, invoice_deleted: INVOICE_STATE, invoice_tax_refreshed_external: INVOICE_STATE,
     bulk_invoice_operation: { changes: ['operation', 'invoice_ids'], details: [...BULK_COUNTS, 'results'] },
   }),
   { table: 'invoices', operation: 'CREATE', actions: {

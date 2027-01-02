@@ -43,7 +43,7 @@ export function TrialBanner() {
       // On the directory lists the banner's account route is not prefetched: it would be a speculative
       // route-tree request on the screen-open path for a link most visits never click.
       prefetch={onDirectoryRoute ? false : undefined}
-      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+      className={`inline-flex items-center gap-toolbar rounded-full px-inset-x py-fact text-xs font-medium transition-colors ${
         isUrgent
           ? 'bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-700'
           : 'bg-blue-100 text-blue-800 border border-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-700'

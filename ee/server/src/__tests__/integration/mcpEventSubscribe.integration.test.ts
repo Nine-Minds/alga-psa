@@ -88,7 +88,7 @@ async function oauthClient(userId?: string): Promise<Client> {
 
 async function agentClient(): Promise<Client> {
   const { tenant, adminRoleId } = harness();
-  const agent = await createAgent({ tenant, name: `agent ${crypto.randomUUID()}`, roleIds: [adminRoleId] });
+  const agent = await createAgent({ tenant, name: `agent ${crypto.randomUUID()}`, roleIds: [adminRoleId], createdBy: await createHuman() });
   state.agent = { tenant, agent, backingUserId: agent.service_user_id };
   return {
     headers: { authorization: 'Bearer idp.agent.token' },
@@ -271,7 +271,7 @@ describe('the tenant switch', () => {
     const capabilities = { tools: {}, events: {}, extensions: { 'io.modelcontextprotocol/events': {} } };
     expect((await rpc(client, 'initialize', {})).result.capabilities).toEqual(capabilities);
     expect((await rpc(client, 'server/discover')).result).toMatchObject({ resultType: 'complete', capabilities });
-    expect((await rpc(client, 'events/list')).result.events).toHaveLength(11);
+    expect((await rpc(client, 'events/list')).result.events).toHaveLength(14);
     const { result: { id } } = await rpc(client, 'events/subscribe', params);
     const { result: { id: failing } } = await rpc(client, 'events/subscribe', subscribeParams());
     await scoped().table('webhooks').where({ subscription_key: failing }).update({ is_active: false, auto_disabled_at: new Date() });

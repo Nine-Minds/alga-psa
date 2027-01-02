@@ -258,8 +258,8 @@ const InteractionStatusSettings = (): React.JSX.Element => {
       kind: 'status',
       keep: 1,
       render: (value, record) => (
-        <div className="flex items-center space-x-2 text-gray-500">
-          <span className="text-sm mr-2">
+        <div className="flex items-center space-x-toolbar text-gray-500">
+          <span className="text-sm mr-toolbar">
             {record.is_closed ? t('ticketing.statuses.statusLabels.closed') : t('ticketing.statuses.statusLabels.open')}
           </span>
           <Switch
@@ -267,7 +267,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
             onCheckedChange={() => updateStatusItem({ ...record, is_closed: !record.is_closed })}
             className="data-[state=checked]:bg-primary-500"
           />
-          <span className="text-xs text-gray-400 ml-2">
+          <span className="text-xs text-gray-400 ml-toolbar">
             {record.is_closed
               ? t('interactions.statuses.statusLabels.closedHelp')
               : t('interactions.statuses.statusLabels.openHelp')
@@ -282,7 +282,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
       kind: 'status',
       keep: 2,
       render: (_, record) => (
-        <div className="flex items-center space-x-2 text-gray-500">
+        <div className="flex items-center space-x-toolbar text-gray-500">
           <Switch
             id={`interaction-status-default-${record.status_id}`}
             checked={!!record.is_default}
@@ -314,7 +314,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               id={`interaction-status-actions-menu-${item.status_id}`}
               onClick={(e) => e.stopPropagation()}
             >
