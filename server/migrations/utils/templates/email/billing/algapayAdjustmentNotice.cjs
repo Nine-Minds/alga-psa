@@ -397,14 +397,14 @@ const COPY = {
       "repaymentRequested": "Betaling versoek"
     },
     "sentence": {
-      "refundPending": "’n Terugbetaling van {amount} is op pad na jou oorspronklike betaalmetode. Dit is nog nie voltooi nie.",
-      "fundsReturned": "{amount} is na jou oorspronklike betaalmetode terugbetaal.",
-      "refundFailed": "Die terugbetaling van {amount} na jou oorspronklike betaalmetode het nie deurgegaan nie. Daardie geld is nie terugbetaal nie.",
-      "creditAvailable": "{amount} is nou as krediet op jou rekening beskikbaar.",
-      "creditFailed": "Ons kon nie {amount} se krediet by jou rekening voeg nie. Daardie krediet is nog nie beskikbaar nie.",
-      "creditUsed": "{amount} van jou terugbetalingskrediet is op ’n faktuur toegepas.",
+      "refundPending": "’n Terugbetaling van {amount} is op pad na u oorspronklike betaalmetode. Dit is nog nie voltooi nie.",
+      "fundsReturned": "{amount} is na u oorspronklike betaalmetode terugbetaal.",
+      "refundFailed": "Die terugbetaling van {amount} na u oorspronklike betaalmetode het nie deurgegaan nie. Daardie geld is nie terugbetaal nie.",
+      "creditAvailable": "{amount} is nou as krediet op u rekening beskikbaar.",
+      "creditFailed": "Ons kon nie {amount} se krediet by u rekening voeg nie. Daardie krediet is nog nie beskikbaar nie.",
+      "creditUsed": "{amount} van u terugbetalingskrediet is op ’n faktuur toegepas.",
       "creditRestored": "{amount} se terugbetalingskrediet is van ’n faktuur verwyder en is weer beskikbaar.",
-      "repaymentDue": "{amount} is na jou oorspronklike betaalmetode terugbetaal en die verskuldigde bedrag op die oorspronklike faktuur is herstel. Niks word nog gevorder nie en jy hoef nie nou te betaal nie.",
+      "repaymentDue": "{amount} is na u oorspronklike betaalmetode terugbetaal en die verskuldigde bedrag op die oorspronklike faktuur is herstel. Niks word nog gevorder nie en u hoef nie nou te betaal nie.",
       "repaymentRequested": "Betaling van {amount} word nou vir die oorspronklike faktuur versoek."
     },
     "header": "Opdatering oor terugbetaling en krediet",
@@ -427,7 +427,7 @@ const COPY = {
     "retryingNote": "Ons probeer die terugbetaling weer.",
     "retryResultNote": "Dit is die uitslag van ’n nuwe poging.",
     "convertedNote": "Hierdie bedrag is in krediet omgeskakel omdat die terugbetaling nie deurgegaan het nie.",
-    "earlierReturnedNote": "Die vorige terugbetaling is na jou oorspronklike betaalmetode terugbetaal.",
+    "earlierReturnedNote": "Die vorige terugbetaling is na u oorspronklike betaalmetode terugbetaal.",
     "nonExpiringNote": "Terugbetalingskrediet verval nie."
   },
   "sv": {

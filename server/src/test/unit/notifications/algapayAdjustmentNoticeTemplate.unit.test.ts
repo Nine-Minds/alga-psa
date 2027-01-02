@@ -170,4 +170,13 @@ describe('algapay-adjustment-notice email template (F098)', () => {
       expect(singleText).not.toContain('{{');
     }
   });
+
+  it('uses formal Afrikaans register (u) without informal jy/jou pronouns', () => {
+    const af = template.translations.find((t: { language: string }) => t.language === 'af');
+    expect(af).toBeDefined();
+    const combined = `${af.subject}\n${af.htmlContent}\n${af.textContent}`;
+    expect(combined).not.toMatch(/\b(jy|jou|julle)\b/i);
+    expect(af.htmlContent).toMatch(/\bu\b/i);
+    expect(af.textContent).toMatch(/\bu\b/i);
+  });
 });
