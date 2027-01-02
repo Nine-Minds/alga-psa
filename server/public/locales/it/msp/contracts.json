@@ -678,7 +678,9 @@
       "protectedEndDate": "La data di fine deve essere il {{boundary}} o successiva per includere la cronologia protetta.",
       "protectedCadenceOwner": "Questa linea contrattuale è già stata fatturata o bloccata, quindi il calendario in base al quale fattura non può cambiare. La sua frequenza di fatturazione può comunque essere confermata come il ciclo di fatturazione in base al quale fattura.",
       "cannotEditWithInvoices": "Impossibile modificare la linea contrattuale: questo contratto ha fatture associate. Le linee contrattuali non possono essere modificate una volta generate le fatture.",
-      "reloadLatest": "Ricarica l'ultima versione"
+      "reloadLatest": "Ricarica l'ultima versione",
+      "ignoredRatesChanged": "I prezzi dei servizi ignorati sono cambiati da quando sono stati mostrati. Nulla è stato modificato. Controllali e riprova.",
+      "failedToClearIgnoredRates": "Impossibile cancellare i prezzi dei servizi ignorati"
     },
     "loading": {
       "contractLines": "Caricamento linee contrattuali",
@@ -708,6 +710,11 @@
       "rateTaxAllocation": "Tariffa (per allocazione fiscale)",
       "shareOfLineFee": "Quota del canone della riga",
       "title": "Servizi ({{count}})",
+      "configurationRepairNeedsReview": "Ricarica la riga del contratto. Se mostra ancora un tipo non supportato, rimuovi il servizio, salva la riga e poi aggiungi di nuovo il servizio con il tipo di fatturazione e le tariffe corretti. Contatta l’assistenza se non puoi modificare la riga.",
+      "configurationRepaired": "Configurazione del servizio riparata",
+      "unsupportedConfiguration": "Configurazione di fatturazione non supportata ({{type}})",
+      "missingConfigurationType": "tipo mancante",
+      "repairConfiguration": "Ripara configurazione del servizio",
       "typeLabel": "Servizio {{type}}",
       "unitOfMeasure": "Unità di misura",
       "unitPlaceholder": "unità",
@@ -805,6 +812,12 @@
     "inactive": "Inattiva",
     "marketplaceBinding": {
       "openPanel": "Collegamento marketplace, regole di prezzo e anteprima impatto"
+    },
+    "ignoredRates": {
+      "notice": "La fatturazione ignora questi prezzi personalizzati sui servizi del pacchetto. Cancellarli non modifica la fattura. Finché non vengono cancellati, questa riga non può essere rinnovata o copiata.",
+      "clear": "Cancella i prezzi ignorati",
+      "resetIntro": "Dopo il ripristino, la fatturazione ignora questi prezzi personalizzati sui servizi del pacchetto. Cancellarli non modifica la fattura.",
+      "alsoClear": "Cancella anche questi prezzi"
     }
   },
   "contractLineEdit": {
@@ -2647,6 +2660,7 @@
       "title": "Impossibile eseguire la simulazione",
       "baselineTitle": "Il contratto attuale non può essere simulato, quindi non c'è nulla con cui confrontare",
       "unsupportedLineType": "La riga di contratto \"{{lineName}}\" ha il tipo di riga \"{{lineType}}\", che il simulatore non è in grado di calcolare. Cambia la riga in Fisso, Orario o Utilizzo, poi simula di nuovo.",
+      "hourlyPricingBlocked": "{{detail}}",
       "unsupportedServiceConfiguration": "\"{{serviceName}}\" nella riga di contratto \"{{lineName}}\" ha il tipo di configurazione \"{{configurationType}}\", che il simulatore non è in grado di calcolare. Imposta il servizio su Fisso, Orario, Utilizzo o Pacchetto, poi simula di nuovo.",
       "serviceNotInCatalog": "La riga di contratto \"{{lineName}}\" usa un servizio che non è più nel catalogo servizi ({{serviceId}}). Rimuovilo dalla riga o ripristina il servizio, poi simula di nuovo.",
       "poolMissing": "\"{{serviceName}}\" nella riga di contratto \"{{lineName}}\" è configurato come pacchetto ma non ha un pool di ore incluse. Aggiungi le ore incluse del pool nella riga di contratto, poi simula di nuovo.",

@@ -22,6 +22,7 @@ import {
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import type { AlgaPayPortalInvoiceContext } from '@alga-psa/billing/services/algapay';
+import InvoiceCreditHistory from './InvoiceCreditHistory';
 import ClientInvoicePreview from './ClientInvoicePreview';
 import { triggerInvoicePdfDownload } from './invoicePdfDownload';
 import {
@@ -445,7 +446,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             <Button
               id={`invoice-${record.invoice_number}-actions-menu`}
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{tCommon('actions.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -456,7 +457,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             {isVoidedInvoice(record) ? (
               <div
                 id={`voided-invoice-${record.invoice_number}-note`}
-                className="px-2 py-1.5 text-sm text-muted-foreground"
+                className="px-inset-x py-list-row text-sm text-muted-foreground"
               >
                 {t('invoice.voidedNotPayable', 'Voided – not payable')}
               </div>
@@ -576,7 +577,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             <Button
               id="close-invoice-details"
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={() => updateUrlParams({ invoiceId: null })}
             >
               <X className="h-4 w-4" />
@@ -601,6 +602,13 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 </p>
               </div>
             )}
+
+            <InvoiceCreditHistory
+              invoiceId={selectedInvoice.invoice_id}
+              className="mx-card-x mb-block"
+              formatCurrency={formatCurrency}
+              formatDate={formatDate}
+            />
 
             {selectedInvoiceServicePeriodSummary ? (
               <div className="mx-card-x mb-block rounded-md bg-slate-50 p-card">
@@ -646,7 +654,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                           disabled={approvingInvoices.has(selectedInvoice.invoice_id)}
                           onClick={() => void handleApproveAlgaPayInvoice(selectedInvoice.invoice_id)}
                         >
-                          <CheckCircle2 className="mr-toolbar h-4 w-4" />
+                          <CheckCircle2 className="h-4 w-4" />
                           {approvalLabel(selectedInvoice.invoice_id)}
                         </Button>
                       )}
@@ -663,7 +671,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 disabled={sendingEmails.has(selectedInvoice.invoice_id)}
                 onClick={() => handleSendEmail(selectedInvoice.invoice_id)}
               >
-                <Mail className="mr-toolbar h-4 w-4" />
+                <Mail className="h-4 w-4" />
                 {sendingEmails.has(selectedInvoice.invoice_id)
                   ? t('invoice.sending', { defaultValue: 'Sending...' })
                   : t('invoice.sendEmail', { defaultValue: 'Send as email' })}
@@ -674,7 +682,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 disabled={downloadingInvoices.has(selectedInvoice.invoice_id)}
                 onClick={() => handleDownloadPdf(selectedInvoice.invoice_id)}
               >
-                <Download className="mr-toolbar h-4 w-4" />
+                <Download className="h-4 w-4" />
                 {downloadingInvoices.has(selectedInvoice.invoice_id)
                   ? t('invoice.preparing', { defaultValue: 'Preparing...' })
                   : t('invoice.download', { defaultValue: 'Download PDF' })}
@@ -689,7 +697,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                   disabled={!canPayInvoice(selectedInvoice)}
                   onClick={() => handlePayInvoice(selectedInvoice.invoice_id)}
                 >
-                  <CreditCard className="mr-toolbar h-4 w-4" />
+                  <CreditCard className="h-4 w-4" />
                   {t('invoice.pay', { defaultValue: 'Pay now' })}
                 </Button>
               )}

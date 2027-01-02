@@ -5,7 +5,11 @@ vi.mock('@alga-psa/core/logger', () => ({
 }));
 const dbMocks = vi.hoisted(() => ({
   tenantDb: vi.fn(),
-  algapayTables: vi.fn(),
+  // No outside-refund review is open unless a test says otherwise.
+  algapayTables: vi.fn((): unknown => {
+    const query = { where: () => query, whereNot: () => query, first: async () => undefined };
+    return { reconciliationDiscrepancies: () => query };
+  }),
   startInvoiceAutopay: vi.fn(async () => undefined),
 }));
 vi.mock('@alga-psa/db', () => ({
@@ -36,9 +40,10 @@ const base = {
 
 function deps(overrides: Partial<CollectionOwnerDeps> = {}): Partial<CollectionOwnerDeps> {
   return {
-    hasDelegation: vi.fn(async () => false),
+    getDelegationCollectionState: vi.fn(async () => undefined),
     hasOutstandingDirect: vi.fn(async () => false),
     hasDirectMandate: vi.fn(async () => false),
+    hasAlgaPayAutopayAuthorization: vi.fn(async () => false),
     getPaymentService: vi.fn(async () => ({ hasEnabledProvider: vi.fn(async () => true) })),
     isEnterpriseBuild: () => true,
     ...overrides,
@@ -99,19 +104,19 @@ describe('resolveInvoiceCollectionOwner', () => {
 
   describe('algapay branch (stubbed delegation row)', () => {
     it('a delegation row resolves algapay and never probes the direct provider', async () => {
-      const d = deps({ hasDelegation: async () => true });
+      const d = deps({ getDelegationCollectionState: async () => 'legacy' });
       const r = await resolve(base, d);
       expect(r.owner).toBe('algapay');
       expect(d.getPaymentService).not.toHaveBeenCalled();
     });
 
     it('delegation beats the offline snapshot', async () => {
-      const r = await resolve({ ...base, payment_method: 'check' }, deps({ hasDelegation: async () => true }));
+      const r = await resolve({ ...base, payment_method: 'check' }, deps({ getDelegationCollectionState: async () => 'legacy' }));
       expect(r.owner).toBe('algapay');
     });
 
     it('an outstanding direct attempt / active link session beats the delegation row', async () => {
-      const r = await resolve(base, deps({ hasDelegation: async () => true, hasOutstandingDirect: async () => true }));
+      const r = await resolve(base, deps({ getDelegationCollectionState: async () => 'legacy', hasOutstandingDirect: async () => true }));
       expect(r).toMatchObject({ owner: 'direct', reason: 'pinned-direct' });
       // Link builders (MSP copy link, invoice email) need the provider service.
       expect(r.paymentService).toBeDefined();
@@ -119,7 +124,7 @@ describe('resolveInvoiceCollectionOwner', () => {
 
     it('pinned direct with the provider since disabled resolves none, never algapay', async () => {
       const r = await resolve(base, deps({
-        hasDelegation: async () => true,
+        getDelegationCollectionState: async () => 'legacy',
         hasOutstandingDirect: async () => true,
         getPaymentService: async () => ({ hasEnabledProvider: async () => false }),
       }));
@@ -128,14 +133,17 @@ describe('resolveInvoiceCollectionOwner', () => {
 
     it('pinned direct with skipProviderProbe stays direct without probing', async () => {
       const getPaymentService = vi.fn();
-      const r = await resolve(base, deps({ hasDelegation: async () => true, hasOutstandingDirect: async () => true, getPaymentService }), { skipProviderProbe: true });
+      const r = await resolve(base, deps({ getDelegationCollectionState: async () => 'legacy', hasOutstandingDirect: async () => true, getPaymentService }), { skipProviderProbe: true });
       expect(r).toMatchObject({ owner: 'direct', reason: 'pinned-direct' });
       expect(getPaymentService).not.toHaveBeenCalled();
     });
 
-    it('a failing delegation lookup degrades to today\'s behavior', async () => {
-      const r = await resolve(base, deps({ hasDelegation: async () => { throw new Error('no table'); } }));
-      expect(r.owner).toBe('direct');
+    it.each(['checkout', 'autopay'])('fails closed on a delegation lookup error for %s', async (purpose) => {
+      const error = new Error('delegation lookup failed');
+      const d = deps({ getDelegationCollectionState: async () => { throw error; } });
+      const r = await resolve(base, d, { purpose });
+      expect(r).toEqual({ owner: 'none', reason: 'provider-error', providerError: error });
+      expect(d.getPaymentService).not.toHaveBeenCalled();
     });
   });
 
@@ -148,27 +156,40 @@ describe('resolveInvoiceCollectionOwner', () => {
     });
     it('strict direct autopay fails closed on unreadable ownership and recovers without a delegation', async () => {
       const failure = new Error('Delegation lookup failed');
-      const hasDelegation = vi.fn<CollectionOwnerDeps['hasDelegation']>()
-        .mockRejectedValueOnce(failure).mockResolvedValue(false);
-      const d = deps({ hasDelegation, hasAlgaPayAutopayAuthorization: async () => false });
+      const getDelegationCollectionState = vi.fn<CollectionOwnerDeps['getDelegationCollectionState']>()
+        .mockRejectedValueOnce(failure).mockResolvedValue(undefined);
+      const d = deps({ getDelegationCollectionState, hasAlgaPayAutopayAuthorization: async () => false });
       const options = { purpose: 'autopay', directAutopay: {}, failClosedOnDirectLookupError: true };
       expect(await resolve(base, d, options)).toEqual({
         owner: 'none', reason: 'provider-error', providerError: failure,
       });
-      const query = { where: () => query, first: async () => undefined };
-      dbMocks.tenantDb.mockReturnValueOnce({ table: () => query })
-        .mockReturnValueOnce({ table: () => query })
-        .mockReturnValueOnce({ table: () => query });
+      const query = {
+        where: () => query, whereIn: () => query, whereNot: () => query, whereRaw: () => query,
+        select: () => query, first: async () => undefined,
+      };
+      dbMocks.tenantDb.mockImplementation(() => ({ table: () => query }));
       expect(await resolve(base, d, options)).toEqual({ owner: 'direct', reason: 'direct-assumed' });
       expect(d.hasOutstandingDirect).not.toHaveBeenCalled();
     });
 
-    it('is none in CE and algapay when delegated', async () => {
-      expect((await resolveInvoiceCollectionOwner({ tenantId: 't', invoiceId: 'i', purpose: 'autopay', deps: deps({ isEnterpriseBuild: () => false }) })).owner).toBe('none');
-      const r = await resolveInvoiceCollectionOwner({ tenantId: 't', invoiceId: 'i', purpose: 'autopay', deps: deps({ hasDelegation: async () => true }) });
+    it('is none without an edition, still permitted as direct-assumed, and algapay when delegated', async () => {
+      const ce = await resolveInvoiceCollectionOwner({ tenantId: 't', invoiceId: 'i', purpose: 'autopay', deps: deps({ isEnterpriseBuild: () => false }) });
+      expect(ce).toEqual({ owner: 'none', reason: 'direct-assumed' });
+      expect(ownerPermitsDirectAutopay(ce)).toBe(true);
+      const r = await resolveInvoiceCollectionOwner({ tenantId: 't', invoiceId: 'i', purpose: 'autopay', deps: deps({ getDelegationCollectionState: async () => 'legacy' }) });
       expect(r.owner).toBe('algapay');
       expect(ownerPermitsDirectAutopay(r)).toBe(false);
     });
+  });
+
+  it('ownerPermitsDirectAutopay accepts direct or direct-assumed and blocks every other none', () => {
+    expect(ownerPermitsDirectAutopay({ owner: 'direct', reason: 'pinned-direct' })).toBe(true);
+    expect(ownerPermitsDirectAutopay({ owner: 'none', reason: 'direct-assumed' })).toBe(true);
+    for (const reason of ['provider-error', 'credit-held', 'collection-pending', 'algapay-collection-conflict', 'not-eligible', 'no-provider'] as const) {
+      expect(ownerPermitsDirectAutopay({ owner: 'none', reason })).toBe(false);
+    }
+    expect(ownerPermitsDirectAutopay({ owner: 'offline', reason: 'offline-method' })).toBe(false);
+    expect(ownerPermitsDirectAutopay({ owner: 'algapay', reason: 'delegated' })).toBe(false);
   });
 
   it('allows undelegated direct autopay and rejects a manual-only repayment even with a direct mandate', async () => {
@@ -177,7 +198,7 @@ describe('resolveInvoiceCollectionOwner', () => {
     const ce = await resolve(base, deps({ isEnterpriseBuild: () => false }), { purpose: 'autopay' });
     expect(ownerPermitsDirectAutopay(ce)).toBe(true);
     const manual = await resolve(base, deps({
-      hasDelegation: async () => ({ manualOnly: true }),
+      getDelegationCollectionState: async () => ({ manualOnly: true }),
       hasDirectMandate: async () => true,
     }), { purpose: 'autopay' });
     expect(manual).toEqual({ owner: 'none', reason: 'algapay-collection-conflict' });
@@ -185,8 +206,31 @@ describe('resolveInvoiceCollectionOwner', () => {
   });
 });
 
+describe('outside-refund hold on a delegated invoice', () => {
+  const pinned = () => deps({
+    getDelegationCollectionState: async () => 'legacy',
+    hasDirectMandate: async () => true,
+  });
+
+  it.each(['checkout', 'autopay'] as const)('keeps AlgaPay as owner over a direct pin (%s)', async (purpose) => {
+    const query = { where: () => query, whereNot: () => query, first: async () => ({ discrepancy_id: 'x' }) };
+    dbMocks.algapayTables.mockImplementationOnce(() => ({ reconciliationDiscrepancies: () => query }));
+    const r = await resolve(base, pinned(), { purpose });
+    expect(r).toEqual({ owner: 'algapay', reason: 'delegated' });
+    expect(ownerPermitsDirectAutopay(r)).toBe(false);
+  });
+
+  it.each(['checkout', 'autopay'] as const)('refuses collection when the hold cannot be read (%s)', async (purpose) => {
+    const failure = new Error('refund-hold lookup failed');
+    dbMocks.algapayTables.mockImplementationOnce(() => { throw failure; });
+    const r = await resolve(base, pinned(), { purpose });
+    expect(r).toEqual({ owner: 'none', reason: 'provider-error', providerError: failure });
+    expect(ownerPermitsDirectAutopay(r)).toBe(false);
+  });
+});
+
 describe('existing direct mandate pins a delegated invoice to direct', () => {
-  const delegated = (o: Partial<CollectionOwnerDeps> = {}) => deps({ hasDelegation: vi.fn(async () => true), ...o });
+  const delegated = (o: Partial<CollectionOwnerDeps> = {}) => deps({ getDelegationCollectionState: async () => 'legacy', ...o });
 
   it('autopay purpose: mandate, no outstanding attempt -> direct/pinned-direct without probing', async () => {
     const d = delegated({ hasDirectMandate: vi.fn(async () => true) });
@@ -214,30 +258,103 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
     expect(d.hasDirectMandate).not.toHaveBeenCalled();
   });
 
-  it('a throwing injected mandate lookup degrades to algapay', async () => {
+  it('a throwing injected mandate lookup leaves ownership indeterminate', async () => {
     const d = delegated({ hasDirectMandate: vi.fn(async () => { throw new Error('boom'); }) });
-    expect((await resolve(base, d)).owner).toBe('algapay');
+    expect(await resolve(base, d)).toMatchObject({ owner: 'none', reason: 'provider-error' });
   });
 
   describe('default lookup (stubbed tenantDb)', () => {
     function stubDb(rows: Record<string, any>, failOn?: string) {
       dbMocks.tenantDb.mockImplementation(() => ({
-        table: (name: string) => ({
-          where: () => ({
+        table: (name: string) => collectionTable(name, () => {
+          const query = {
+            where: () => query,
+            whereIn: () => query,
+            whereRaw: () => query,
+            select: () => query,
             first: async () => {
+              if (name === 'invoice_payment_links as link' && failOn === 'invoice_payments') {
+                throw Object.assign(new Error('relation "invoice_payments" does not exist'), { code: '42P01' });
+              }
               if (failOn === name) throw new Error(`relation "${name}" does not exist`);
               return rows[name];
             },
-          }),
+          };
+          return query;
         }),
       }));
     }
     beforeEach(() => {
       dbMocks.tenantDb.mockReset();
       dbMocks.algapayTables.mockReset();
-      dbMocks.algapayTables.mockImplementation(() => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => ({ delegation_id: 'd1' }) }) }) }));
+      dbMocks.algapayTables.mockImplementation(() => ({
+        invoiceDelegations: () => ({ where: () => ({ first: async () => ({ delegation_id: 'd1' }) }) }),
+        // No outside-refund review is open in these fixtures.
+        reconciliationDiscrepancies: () => {
+          const query = { where: () => query, whereNot: () => query, first: async () => undefined };
+          return query;
+        },
+      }));
       dbMocks.startInvoiceAutopay.mockClear();
       process.env.EDITION = 'ee';
+    });
+
+    function collectionTable(
+      name: string, fallback: (name: string) => object, delegation: object = { state: 'published' },
+    ) {
+      if (name === 'algapay_invoice_delegations as d') {
+        return { where: () => ({ first: async () => delegation }) };
+      }
+      if (name === 'algapay_command_outbox as c') {
+        const query = {
+          whereRaw: () => query, where: () => query, select: () => query, limit: () => query, as: () => query,
+        };
+        return query;
+      }
+      return fallback(name);
+    }
+
+    // Every competing direct claim is present: an enrolled mandate and a
+    // processing attempt. A repayment hold must still outrank all of them.
+    function stubRepayment(delegation: object) {
+      const rows: Record<string, object> = {
+        invoices: { billing_profile_id: 'bp1', client_id: 'c1' },
+        billing_profile_autopay: { billing_profile_id: 'bp1' },
+        invoice_autopay_attempts: { attempt_id: 'a1' },
+      };
+      dbMocks.tenantDb.mockImplementation(() => ({
+        table: (name: string) => collectionTable(name, () => {
+          const query = { where: () => query, whereIn: () => query, first: async () => rows[name] };
+          return query;
+        }, delegation),
+      }));
+    }
+
+    const held = { repayment_hold_adjustment_id: 'adj-1' };
+    const releasedManually = { repayment_manual_request_revision: 3 };
+    const releasedToDirect = { initial_credit_resolved: true, initial_credit_released_to_direct: true };
+
+    it.each([
+      ['a direct mandate', { state: 'open', coordination_state: held }, false],
+      ['credit released to direct', { state: 'withdrawn', coordination_state: { ...releasedToDirect, ...held } }, true],
+      ['resolved credit', { state: 'open', coordination_state: { initial_credit_resolved: true, ...releasedManually } }, true],
+      ['a pending collection after credit', {
+        state: 'collection_pending', coordination_state: { initial_credit_resolved: true, ...held },
+      }, true],
+    ])('a repayment hold over %s is manual-only', async (_case, delegation, history) => {
+      stubRepayment(delegation);
+      const credit = history ? { initialCreditResolved: true } : {};
+      const autopay = await resolveInvoiceCollectionOwner({ tenantId: 't1', invoiceId: 'inv-1', purpose: 'autopay' });
+      expect(autopay).toStrictEqual({ owner: 'none', reason: 'algapay-collection-conflict', ...credit });
+      expect(ownerPermitsDirectAutopay(autopay)).toBe(false);
+      expect(await resolveInvoiceCollectionOwner({ tenantId: 't1', invoiceId: 'inv-1', invoice: base }))
+        .toStrictEqual({ owner: 'algapay', reason: 'delegated', ...credit });
+    });
+
+    it('an unresolved credit hold still outranks the repayment hold', async () => {
+      stubRepayment({ state: 'pending', coordination_state: held, initial_credit_hold: 'cmd-1' });
+      expect(await resolveInvoiceCollectionOwner({ tenantId: 't1', invoiceId: 'inv-1', purpose: 'autopay' }))
+        .toStrictEqual({ owner: 'algapay', reason: 'credit-held' });
     });
 
     it('invoice profile with an enabled mandate -> direct', async () => {
@@ -264,6 +381,12 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
       expect(r).toEqual({ owner: 'algapay', reason: 'delegated' });
     });
 
+    it('fails closed when the Checkout query cannot read posted payments', async () => {
+      stubDb({}, 'invoice_payments');
+      expect(await resolveInvoiceCollectionOwner({ tenantId: 't1', invoiceId: 'inv-1', purpose: 'autopay' }))
+        .toMatchObject({ owner: 'none', reason: 'provider-error' });
+    });
+
     it('startInvoiceAutopay still reaches the EE scheduler for delegation + mandate', async () => {
       stubDb({ invoices: { billing_profile_id: 'bp1', client_id: 'c1' }, billing_profile_autopay: { billing_profile_id: 'bp1' } });
       const { startInvoiceAutopay } = await import('../src/services/autopayBridge');
@@ -281,7 +404,7 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
     it('CE transaction safety: checks to_regclass before querying missing EE tables and never aborts trx', async () => {
       const queriedTables: string[] = [];
       dbMocks.tenantDb.mockImplementation(() => ({
-        table: (name: string) => {
+        table: (name: string) => collectionTable(name, () => {
           queriedTables.push(name);
           return {
             where: () => ({
@@ -295,7 +418,7 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
               },
             }),
           };
-        },
+        }),
       }));
 
       const rawMock = vi.fn(async (_sql: string, bindings: string[]) => {
@@ -322,10 +445,10 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
       expect(queriedTables).toEqual([]);
     });
 
-    it('failClosedOnDirectLookupError returns none/provider-error on unexpected EE DB failure', async () => {
+    it.each([false, true])('returns none/provider-error on unexpected EE DB failure (strict %s)', async (strict) => {
       const boom = Object.assign(new Error('connection reset by peer'), { code: '08006' });
       dbMocks.tenantDb.mockImplementation(() => ({
-        table: (name: string) => ({
+        table: (name: string) => collectionTable(name, () => ({
           where: () => ({
             whereIn: () => ({
               first: async () => {
@@ -335,7 +458,7 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
             }),
             first: async () => undefined,
           }),
-        }),
+        })),
       }));
       const eeTrx = Object.assign(() => undefined, {
         raw: vi.fn(async () => ({ rows: [{ exists: true }] })),
@@ -346,7 +469,7 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
         invoiceId: 'inv-1',
         purpose: 'autopay',
         knex: eeTrx,
-        failClosedOnDirectLookupError: true,
+        failClosedOnDirectLookupError: strict,
       });
 
       expect(r).toEqual({ owner: 'none', reason: 'provider-error', providerError: boom });

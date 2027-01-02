@@ -415,7 +415,7 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
             <Button
               id="client-contract-actions-menu"
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('clientContractAssignment.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -501,7 +501,7 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
               <Button
                 id="quick-add-contract-button"
                 variant="outline"
-                className="inline-flex items-center gap-toolbar"
+                className="inline-flex items-center"
                 onClick={() => setIsQuickAddOpen(true)}
                 disabled={!renderContractQuickAdd}
               >

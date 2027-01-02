@@ -813,7 +813,9 @@
       "lineNotFound": "Vertragslinie nicht gefunden oder ist eine Vorlage.",
       "linePreviewFailed": "Der Tarif der Vertragslinie konnte nicht geprüft werden. Bitte versuchen Sie es erneut.",
       "applyFailed": "Die Tarifüberprüfung konnte nicht angewendet werden. Es wurden keine Änderungen vorgenommen.",
-      "resetFailed": "Der Tarif der Vertragslinie konnte nicht zurückgesetzt werden. Es wurden keine Änderungen vorgenommen."
+      "resetFailed": "Der Tarif der Vertragslinie konnte nicht zurückgesetzt werden. Es wurden keine Änderungen vorgenommen.",
+      "ignoredRatesChanged": "Die ignorierten Servicepreise haben sich seit der Anzeige geändert. Prüfen Sie sie erneut.",
+      "clearIgnoredRatesFailed": "Die ignorierten Servicepreise konnten nicht entfernt werden. Es wurden keine Änderungen vorgenommen."
     },
     "rollout": {
       "usageFailed": "Die Dienstnutzung konnte nicht geladen werden. Bitte versuchen Sie es erneut.",

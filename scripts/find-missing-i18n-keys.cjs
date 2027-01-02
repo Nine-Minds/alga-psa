@@ -91,7 +91,7 @@ function resolvesKey(obj, dotted) {
 // Both helpers take a single namespace or an array of them. Matching only a
 // quote right after `(` skipped the array form outright, so a file that also
 // held a string-form call was checked against that one pack alone — which is how
-// RegisterForm's 22 client-portal keys were reported missing from common.
+// one component's client-portal keys were all reported missing from common.
 const RE_USE_TRANSLATION = /useTranslation\(\s*(?:undefined\s*,\s*)?(\[[^\]]*\]|['"`][^'"`]+['"`])/g;
 // Server components declare their namespace through getServerTranslation(locale, ns)
 // instead of the hook. Without this they looked namespace-less, so a route that

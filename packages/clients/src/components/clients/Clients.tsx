@@ -15,6 +15,7 @@ import {
   ListToolbarSelectAll,
 } from '@alga-psa/ui/components/ListToolbar';
 import { cn } from '@alga-psa/ui/lib/utils';
+import { DEFAULT_CARD_PAGE_SIZE, toCardPageSize } from '@alga-psa/ui/lib/cardPageSizes';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter, tagsFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
@@ -87,9 +88,7 @@ import {
   COMPANY_VIEW_MODE_SETTING,
   CLIENTS_GRID_PAGE_SIZE_SETTING,
   CLIENTS_LIST_PAGE_SIZE_SETTING,
-  DEFAULT_CLIENTS_GRID_PAGE_SIZE,
   DEFAULT_CLIENTS_LIST_PAGE_SIZE,
-  toClientsGridPageSize,
 } from '../../lib/clientListPreferences';
 
 type ClientListPage = Awaited<ReturnType<typeof loadClientListPage>>;
@@ -286,7 +285,7 @@ const ClientResults = memo(({
 
   if (isLoading) {
     return (
-      <div className="flex-1 flex items-center justify-center min-h-[400px]">
+      <div className="flex-1 flex items-center justify-center min-h-96">
         <LoadingIndicator
           text={t('clientsPage.loadingClients', { defaultValue: 'Loading clients...' })}
           spinnerProps={{ size: 'lg' }}
@@ -444,7 +443,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   } = useUserPreference<number>(
     CLIENTS_GRID_PAGE_SIZE_SETTING,
     {
-      defaultValue: DEFAULT_CLIENTS_GRID_PAGE_SIZE,
+      defaultValue: DEFAULT_CARD_PAGE_SIZE,
       userId: initial?.userId,
       initialServerValue: initial?.gridPageSize,
       localStorageKey: CLIENTS_GRID_PAGE_SIZE_SETTING,
@@ -468,7 +467,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   );
 
   // Current page size based on view mode
-  const pageSize = viewMode === 'grid' ? toClientsGridPageSize(storedGridPageSize) : listPageSize;
+  const pageSize = viewMode === 'grid' ? toCardPageSize(storedGridPageSize) : listPageSize;
   const areClientPreferencesLoading = isViewModeLoading || isGridPageSizeLoading || isListPageSizeLoading;
 
   const [selectedClients, setSelectedClients] = useState<string[]>([]);
@@ -1655,10 +1654,10 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                       <table className="w-full text-sm">
                         <thead className="bg-[rgb(var(--color-border-50))] sticky top-0">
                           <tr>
-                            <th className="text-left p-2 font-medium text-[rgb(var(--color-text-700))]">
+                            <th className="text-left px-cell-x py-list-row font-medium text-[rgb(var(--color-text-700))]">
                               {t('clientsPage.table.client', { defaultValue: 'Client' })}
                             </th>
-                            <th className="text-left p-2 font-medium text-[rgb(var(--color-text-700))]">
+                            <th className="text-left px-cell-x py-list-row font-medium text-[rgb(var(--color-text-700))]">
                               {t('clientsPage.associatedRecords', { defaultValue: 'Associated records' })}
                             </th>
                           </tr>
@@ -1666,8 +1665,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                         <tbody className="divide-y">
                           {multiDeleteResults.failedClients.map((client) => (
                             <tr key={client.clientId} className="hover:bg-[rgb(var(--color-border-50))]">
-                              <td className="p-2 font-medium text-[rgb(var(--color-text-900))]">{client.clientName}</td>
-                              <td className="p-2 text-[rgb(var(--color-text-600))]">{client.reason}</td>
+                              <td className="px-cell-x py-list-row font-medium text-[rgb(var(--color-text-900))]">{client.clientName}</td>
+                              <td className="px-cell-x py-list-row text-[rgb(var(--color-text-600))]">{client.reason}</td>
                             </tr>
                           ))}
                         </tbody>

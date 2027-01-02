@@ -74,7 +74,7 @@ export function ServicePrincipalKeyRevealDialog({ keyValue, rotated, onClose }: 
           <div className="p-tile bg-gray-50 rounded-md">
             <Code className="text-sm break-all" data-testid="service-principal-key-value">{keyValue}</Code>
           </div>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid gap-toolbar sm:grid-cols-3">
             <Button id="service-principal-key-copy" onClick={handleCopy} className="w-full">
               {t('servicePrincipals.keyReveal.copy', { defaultValue: 'Copy to clipboard' })}
             </Button>

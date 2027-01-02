@@ -107,6 +107,15 @@ Taken from Xero's documentation and OpenAPI files, or assumed:
 - `where` filtering on `Reference` and `CreditNoteNumber`.
 - The note's `UpdatedDateUTC` moves when it is paid, allocated or unallocated.
 - Insufficient scope answers 401.
+- A deleted payment stays readable by `GET /Payments/{id}` with its amount,
+  account and invoice. Manual repayment evidence depends on this.
+- Removing a paid invoice's only payment returns it to `AUTHORISED` with the
+  full `AmountDue`.
+- A `Reference` typed when a person records a payment in Xero is the API's
+  `Payment.Reference`.
+- Whether bank reconciliation moves a payment's `UpdatedDateUTC`, which would
+  send a closed repayment exception back to review.
+- Deleting reconciled or batch payments is not refused here.
 - Period locks, rounding on non-base currencies, exchange rates and
   region-specific tax behaviour are not modelled.
 - All error messages other than the two idempotency ones are the emulator's own.

@@ -953,7 +953,8 @@
         "invoice_finalized": "Finalizzata",
         "invoice_unfinalized": "Riaperta",
         "invoice_deleted": "Eliminata",
-        "invoice_tax_refreshed_external": "Imposta aggiornata"
+        "invoice_tax_refreshed_external": "Imposta aggiornata",
+        "invoice_auto_finalize_refused": "Non finalizzata automaticamente"
       },
       "change": "{{from}} → {{to}}",
       "none": "nessuno",
@@ -4032,6 +4033,7 @@
       "clientScopeDenied": "Autorizzazione negata: non hai accesso a questo cliente.",
       "withdrawPermissionDenied": "Autorizzazione negata: per ritirare l’incasso da AlgaPay è richiesto algapay:withdraw.",
       "notFound": "Fattura non trovata.",
+      "externalRefundReviewRequired": "Risolvi il rimborso effettuato al di fuori di Alga nella coda di revisione AlgaPay prima di riconciliare questa fattura.",
       "notDelegated": "Questa fattura non è delegata ad AlgaPay.",
       "loadFailed": "Impossibile caricare la delega AlgaPay.",
       "alreadyWithdrawn": "Questa fattura è già stata ritirata da AlgaPay.",

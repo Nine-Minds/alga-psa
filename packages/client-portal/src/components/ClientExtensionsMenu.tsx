@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import Link from 'next/link';
 import { listClientPortalMenuItemsForTenant, type ClientPortalMenuItem } from '../lib/actions/clientPortalExtActions';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
@@ -33,25 +34,25 @@ export function ClientExtensionsMenu() {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button
+        <Button
           id="client-extensions-menu-trigger"
-          className="px-3 py-2 text-sm font-medium text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-primary-500))] flex items-center gap-1 outline-none"
+          variant="ghost"
         >
           <span>{t('nav.sections.apps', { defaultValue: 'Apps' })}</span>
           <ChevronDown className="h-4 w-4 opacity-50" />
-        </button>
+        </Button>
       </DropdownMenu.Trigger>
 
       <DropdownMenu.Portal>
         <DropdownMenu.Content
-          className="min-w-[180px] bg-subMenu-bg rounded-md p-1 shadow-md z-50"
+          className="min-w-[180px] bg-subMenu-bg rounded-md p-fact shadow-md z-50"
           sideOffset={5}
           align="start"
         >
           {items.map((item) => (
              <DropdownMenu.Item
                 key={item.id}
-                className="text-[13px] leading-none text-subMenu-text rounded-[3px] flex items-center h-[25px] px-[5px] relative pl-[25px] select-none outline-none cursor-pointer hover:bg-gray-100 focus:bg-gray-100"
+                className="text-[13px] leading-none text-subMenu-text rounded-[3px] flex items-center h-6 px-fact relative pl-indent select-none outline-none cursor-pointer hover:bg-gray-100 focus:bg-gray-100"
                 asChild
               >
                 <Link

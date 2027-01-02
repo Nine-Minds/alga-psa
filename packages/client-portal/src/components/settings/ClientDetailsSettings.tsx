@@ -209,7 +209,7 @@ export function ClientDetailsSettings() {
   if (!clientDetails) {
     return (
       <div className="animate-pulse space-y-field">
-        <div className="h-8 bg-[rgb(var(--color-border-200))] rounded w-1/4"></div>
+        <div className="h-control bg-[rgb(var(--color-border-200))] rounded w-1/4"></div>
         <div className="h-32 bg-[rgb(var(--color-border-200))] rounded"></div>
       </div>
     );

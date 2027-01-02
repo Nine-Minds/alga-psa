@@ -96,7 +96,7 @@ The mailbox stamp is a nullable column set when a mailbox first accepts a conver
 
 ## 8. Closed-ticket policy
 
-One decision function serves both native and conversation replies, in today's order: ticket closed, master switch, side switch, cutoff, automated mail, internal sender, acknowledgment, rate limit, target status. Follow-up tickets are created once per source conversation, are linked, copy no private history and no watch list, and fall back to quarantine if creation fails.
+One decision function serves both native and conversation replies, in this order: ticket closed, master switch, side switch, automatic mail, cutoff, other automated signals, internal sender, acknowledgment, rate limit, target status. Automatic mail means `Auto-Submitted` other than `no`, a null `Return-Path`, or a delivery or read report. It is recorded where it was addressed and never reopens or creates a ticket, however late it arrives. Other automated signals (list, bulk and auto-responder headers) apply to native replies only: they stop a reopen inside the cutoff, but a late reply that carries only these still opens a ticket, because a person may have sent it. Follow-up tickets are created once per source conversation, are linked, copy no private history and no watch list, and fall back to quarantine if creation fails.
 
 ## 9. AI
 

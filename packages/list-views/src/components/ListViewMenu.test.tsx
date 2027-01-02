@@ -59,6 +59,7 @@ function controller(overrides: Partial<ListViewsController> = {}): ListViewsCont
     defaultViewId: MINE.view_id,
     canShare: false,
     isChanged: false,
+    canSaveMigratedSettings: false,
     isSaving: false,
     currentSearch: '',
     keeps: { columns: false, density: false },
@@ -129,6 +130,18 @@ describe('ListViewMenu', () => {
     expect(save.textContent).toContain('Save changes to "My overdue P1s"');
     fireEvent.click(save);
     expect(ctrl.saveChanges).toHaveBeenCalled();
+  });
+
+  it('offers to save a migration without showing an edit or offering discard', () => {
+    const ctrl = controller({ activeView: MINE, canSaveMigratedSettings: true });
+    render(<ListViewMenu id="tickets-view-picker" controller={ctrl} />);
+    expect(dot()).toBeNull();
+    openMenu();
+
+    expect(automation('changed-note')).toBeNull();
+    expect(byId('tickets-view-picker-discard-changes-button')).toBeNull();
+    fireEvent.click(byId('tickets-view-picker-save-changes-button')!);
+    expect(ctrl.saveChanges).toHaveBeenCalledOnce();
   });
 
   it('marks a change before the name, with a view and without one, and says what changed', () => {
@@ -431,7 +444,7 @@ describe('the columns, density and defaults in ListViewMenu', () => {
     act(() => screen.getByLabelText('Pin header').focus());
     await user.keyboard(' ');
     expect(look.display[0].onChange).toHaveBeenCalledWith(true);
-    expect(screen.getByLabelText('Pin header').getAttribute('aria-describedby')).toBe('project-view-menu-pin-header-hint');
+    expect(screen.getByLabelText('Pin header').getAttribute('aria-describedby')).toBe('project-view-menu-pin-header-help');
   });
 
   it('puts display beside the columns without saved views, and marks a hidden column', () => {

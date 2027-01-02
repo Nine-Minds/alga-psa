@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ClientPicker } from './ClientPicker';
 import { AsyncClientPicker, type PickerClientOption } from './AsyncClientPicker';
 import { ClientTagsProvider } from '../context/ClientTagsContext';
@@ -272,6 +272,35 @@ describe('ClientPicker', () => {
     expect(searchClients).toHaveBeenCalled();
   });
 
+  it('keeps unavailable selections out of the UI and displays a newly selected visible client', async () => {
+    const unavailable = 'private-client-id';
+    const visible = mk(1);
+    const searchClients = vi.fn(async ({ ids, search }: { ids?: string[]; search?: string }) =>
+      ids?.includes(unavailable) || search ? { clients: [], total: 0 } : { clients: visible, total: 1 }
+    );
+
+    function Picker() {
+      const [selected, setSelected] = React.useState<string | null>(unavailable);
+      return <ClientPicker id="restricted-picker" searchClients={searchClients} onSelect={setSelected} selectedClientId={selected} />;
+    }
+
+    await act(async () => { render(<Picker />); });
+    expect(searchClients).toHaveBeenCalledWith({ ids: [unavailable] });
+    expect(screen.getByRole('combobox').textContent).toBe('Select client');
+    open();
+    const list = within(screen.getByRole('listbox'));
+    const options = await list.findAllByRole('option');
+    expect(options).toHaveLength(1);
+    expect(options[0].textContent).toContain(visible[0].client_name);
+    fireEvent.change(screen.getByPlaceholderText('Search clients...'), { target: { value: 'restricted' } });
+    await screen.findByText('No clients found.');
+    expect(within(screen.getByRole('listbox')).queryAllByRole('option')).toHaveLength(0);
+    expect(document.body.textContent).not.toContain(unavailable);
+    fireEvent.change(screen.getByPlaceholderText('Search clients...'), { target: { value: '' } });
+    fireEvent.click(await within(screen.getByRole('listbox')).findByRole('option'));
+    await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain(visible[0].client_name));
+  });
+
   it('keeps the deprecated in-memory clients prop working, with tags only for the given ids', async () => {
     const fetchClientTags = vi.fn(async () => []);
     const onSelect = vi.fn();
@@ -370,10 +399,9 @@ describe('ClientPicker', () => {
   ])('keeps the %s trigger as tall as a field once a client is selected', async (_mode, source) => {
     render(<ClientPicker id="cp8" {...source} onSelect={vi.fn()} selectedClientId="Client-0" />);
     const trigger = document.getElementById('cp8-trigger')!;
-    // 24px picture + 4px padding + 2px border. The height is a minimum, so a larger picture would stretch it.
+    // 24px picture + 8px padding + 2px border = 34px. The height is a minimum, so a larger picture would stretch it.
     expect((await within(trigger).findByTestId('avatar')).dataset.size).toBe('xs');
-    expect(trigger.className.split(/\s+/)).toContain('py-0.5');
-    expect(trigger.className.split(/\s+/)).not.toContain('py-1');
+    expect(trigger.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-h-control', 'py-1']));
     // On the text baseline the picture makes the box 1.8px taller, and a button in the same row drops by that much.
     expect(trigger.className.split(/\s+/)).toContain('align-middle');
   });

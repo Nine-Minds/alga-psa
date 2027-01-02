@@ -376,7 +376,7 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
                     <Button
                       id={`remove-tier-${tier.id}`}
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => removeTier(tier.id)}
                       disabled={tiers.length <= 1}
                     >

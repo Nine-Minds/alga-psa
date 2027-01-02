@@ -380,7 +380,7 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
 
   return (
     <Card id="notifications-activities-card">
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
+      <CardHeader className="flex flex-row items-center justify-between">
         <div className="flex items-center gap-toolbar">
           <CardTitle>{t('sections.notifications.title', { defaultValue: 'Notifications' })}</CardTitle>
           {realTimeHook.unreadCount > 0 && (

@@ -764,15 +764,15 @@ export function TicketDetails({
                         </div>
                       }
                     >
-                      <span
-                        className="px-1.5 py-0.5 text-xs font-medium rounded-full cursor-help"
+                      <Badge
+                        className="cursor-help border-transparent"
                         style={{
                           color: 'rgb(var(--color-primary-500))',
                           backgroundColor: 'rgb(var(--color-primary-50))'
                         }}
                       >
                         +{additionalAgents.length}
-                      </span>
+                      </Badge>
                     </Tooltip>
                   );
                 })()}
@@ -861,7 +861,7 @@ export function TicketDetails({
                         >
                           <Badge
                             variant="secondary"
-                            className="inline-flex items-center gap-1.5 rounded-full hover:opacity-80"
+                            className="inline-flex items-center rounded-full hover:opacity-80"
                             data-testid={`ticket-linked-asset-${asset.asset_id}`}
                           >
                             <Link2 className="h-3 w-3" />
@@ -889,22 +889,17 @@ export function TicketDetails({
                 const isMidnight = dueDate.getHours() === 0 && dueDate.getMinutes() === 0;
                 const displayFormat = isMidnight ? 'MMM d, yyyy' : 'MMM d, yyyy h:mm a';
 
-                // Determine styling based on due date status
-                let textColorClass = 'text-gray-700';
-                let bgColorClass = '';
+                const dueDateText = format(dueDate, displayFormat, { locale: dateLocale });
 
-                if (hoursUntilDue < 0) {
-                  textColorClass = 'text-red-700';
-                  bgColorClass = 'bg-destructive/10';
-                } else if (hoursUntilDue <= 24) {
-                  textColorClass = 'text-orange-700';
-                  bgColorClass = 'bg-warning/10';
+                // Only an overdue or due-soon date is a chip
+                if (hoursUntilDue > 24) {
+                  return <span className="text-sm text-gray-700">{dueDateText}</span>;
                 }
 
                 return (
-                  <span className={`text-sm inline-block ${textColorClass} ${bgColorClass ? `${bgColorClass} px-2 py-0.5 rounded-full` : ''}`}>
-                    {format(dueDate, displayFormat, { locale: dateLocale })}
-                  </span>
+                  <Badge className={`border-transparent ${hoursUntilDue < 0 ? 'bg-destructive/10 text-red-700' : 'bg-warning/10 text-orange-700'}`}>
+                    {dueDateText}
+                  </Badge>
                 );
               })() : (
                 <span className="text-sm text-gray-500">-</span>

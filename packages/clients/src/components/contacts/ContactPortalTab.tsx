@@ -715,7 +715,7 @@ export function ContactPortalTab({
                     id="send-invite-button"
                     onClick={handleSendInvitation}
                     disabled={!currentUserPermissions.canInvite || isSendingInvitation}
-                    className="flex items-center gap-toolbar"
+                    className="flex items-center"
                     >
                       <Mail className="h-4 w-4" />
                     {isSendingInvitation
@@ -743,7 +743,7 @@ export function ContactPortalTab({
                   <Label>{t('contactPortalTab.roles.label', { defaultValue: 'Portal roles' })}</Label>
 
                   {/* Display current roles */}
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     {userRoles.length > 0 ? (
                       userRoles.map((role) => {
                         // The server refuses to leave a user with no role; don't offer it.
@@ -769,7 +769,7 @@ export function ContactPortalTab({
                           </Button>
                         );
                         return (
-                          <div key={role.role_id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+                          <div key={role.role_id} className="flex items-center justify-between p-inset bg-gray-50 rounded">
                             <span className="text-sm">{role.role_name}</span>
                             {isOnlyRole
                               ? (
@@ -982,7 +982,7 @@ export function ContactPortalTab({
                   size="sm"
                   onClick={handleRefreshInvitationHistory}
                   disabled={isRefreshingInvitationHistory}
-                  className="flex items-center gap-toolbar"
+                  className="flex items-center"
                   >
                   <RefreshCw className={`h-4 w-4 ${isRefreshingInvitationHistory ? 'animate-spin' : ''}`} />
                   {isRefreshingInvitationHistory

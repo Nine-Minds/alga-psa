@@ -576,7 +576,7 @@ function identityMatches(
 }
 
 function recordMatches(record: AdjustmentAccountingRemoteRecord, request: AdjustmentAccountingStepRequest) {
-  return identityMatches(record, request) && ['Invoice', 'Payment', 'CreditMemo', 'RefundReceipt'].includes(record.entityType) &&
+  return identityMatches(record, request) && ['Invoice', 'Payment', 'CreditMemo', 'RefundReceipt', 'JournalEntry'].includes(record.entityType) &&
     typeof record.remoteId === 'string' && Boolean(record.remoteId.trim()) &&
     typeof record.version === 'string' && Boolean(record.version.trim());
 }
@@ -1792,6 +1792,9 @@ export async function closeAdjustmentReconciliation(params: {
   const evidence = await verify(scope.knex, operation, provider, binding, work, records, [], 'final', reference);
   if (!evidence || outstandingPeerDraws(evidence.expected, evidence.observed).length ||
     evidence.differences.some(diff => diff.observed === null || diff.field === 'currency')) return false;
+  // A provider that checks a person's repayment correction itself allows no difference.
+  if (operation.operation === 'algapay_repayment_reversal' && provider.exactRepaymentEvidence &&
+    evidence.differences.length) return false;
   const recheck = await prepareDeliveryRecheck(scope, operation, reader, provider, binding, work, records);
   if (!await params.admission()) return false;
   return scope.knex.transaction(async trx => {

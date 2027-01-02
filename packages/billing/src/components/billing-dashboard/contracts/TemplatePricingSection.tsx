@@ -147,8 +147,8 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left">
-                  <th className="pr-4 py-list-row font-medium">&nbsp;</th>
-                  <th className="px-2 py-list-row font-medium">
+                  <th className="pr-cell-x py-list-row font-medium">&nbsp;</th>
+                  <th className="px-cell-x py-list-row font-medium">
                     {pricing.base_currency}{' '}
                     <span className="text-xs text-muted-foreground">
                       {t('templateDetail.pricing.baseCurrency', { defaultValue: '(base)' })}
@@ -157,7 +157,7 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
                   {currencies.map((currency) => {
                     const set = pricing.sets.find((s) => s.currency_code === currency);
                     return (
-                      <th key={currency} className="px-2 py-list-row font-medium">
+                      <th key={currency} className="px-cell-x py-list-row font-medium">
                         <div className="flex items-center gap-toolbar">
                           <span>{currency}</span>
                           {canEdit && (
@@ -199,10 +199,10 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
               <tbody>
                 {rows.map((slot) => (
                   <tr key={slot.slot_key} className="border-t">
-                    <td className="pr-4 py-list-row">{slot.label}</td>
-                    <td className="px-2 py-list-row text-muted-foreground">{baseMoney(slot.base_amount)}</td>
+                    <td className="pr-cell-x py-list-row">{slot.label}</td>
+                    <td className="px-cell-x py-list-row text-muted-foreground">{baseMoney(slot.base_amount)}</td>
                     {currencies.map((currency) => (
-                      <td key={currency} className="px-2 py-list-row">
+                      <td key={currency} className="px-cell-x py-list-row">
                         <CurrencyInput
                           id={`template-pricing-${currency}-${slot.slot_key}`}
                           currencyCode={currency}

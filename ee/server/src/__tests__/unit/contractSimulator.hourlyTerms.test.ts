@@ -403,6 +403,22 @@ it("resizes a usage pool beside an edited usage rate, and ignores an hourly acti
   expect(charges.map((charge) => [charge.rate, charge.total])).toEqual([[500, 7_000]]);
 });
 
+it("keeps assumed hourly work in one continuous block when it is split into entries", async () => {
+  const line = scenarioLine({ services: [hourlyService({ minimum: 0, roundUp: 0 })] });
+  const scenario = scenarioFor(line);
+  const spans = async (entries?: number) => {
+    scenario.assumptions[assumptionKey(LINE_KEY, SERVICE_ID)] = { flat: 12, entries_per_period: entries };
+    const supplied = await chargeSource(line, [], 0, scenario).hourly(TIMING, null);
+    return supplied!.facts.activity.map(({ start, end }) => [start, end]);
+  };
+  expect(await spans()).toEqual([["2026-08-01T00:00:00.000Z", "2026-08-01T12:00:00.000Z"]]);
+  expect(await spans(3)).toEqual([
+    ["2026-08-01T00:00:00.000Z", "2026-08-01T04:00:00.000Z"],
+    ["2026-08-01T04:00:00.000Z", "2026-08-01T08:00:00.000Z"],
+    ["2026-08-01T08:00:00.000Z", "2026-08-01T12:00:00.000Z"],
+  ]);
+});
+
 /** A member with a rate, or with none anywhere when `rate` is null. */
 function member(
   kind: "hourly" | "usage",

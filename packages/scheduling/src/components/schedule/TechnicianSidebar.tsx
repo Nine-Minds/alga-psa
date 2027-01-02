@@ -112,7 +112,7 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
             <Button
               id={`view-week-${userId}`}
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={() => onSetFocus(userId)}
               tooltipText={t('sidebar.actions.viewWeek', { defaultValue: 'View week' })}
               tooltip={true}
@@ -128,7 +128,7 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
             <Button
               id={`compare-tech-${userId}`}
               variant={isComparing ? "default" : "ghost"}
-              size="sm"
+              size="icon"
               onClick={() => onComparisonChange(userId, !isComparing)}
               tooltipText={
                 isComparing
@@ -156,27 +156,25 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
           <Button
             id="select-all-button"
             variant="outline"
-            size="sm"
+            size="xs"
             onClick={onSelectAll}
-            className="text-xs px-2 py-1 h-7"
             disabled={people.length === 0}
           >
-            <Layers className="h-4 w-4 mr-1" />
+            <Layers className="h-4 w-4" />
             {t('sidebar.actions.compareAll', { defaultValue: 'Compare all' })}
           </Button>
           <Button
             id="reset-selections-button"
             variant="outline"
-            size="sm"
+            size="xs"
             onClick={onResetSelections}
-            className="text-xs px-2 py-1 h-7"
             disabled={
               !focusedTechnicianId &&
               comparisonTechnicianIds.length === 0 &&
               selectedGroupCalendarIds.length === 0
             }
           >
-            <XCircle className="h-4 w-4 mr-1" />
+            <XCircle className="h-4 w-4" />
             {t('sidebar.actions.clearAll', { defaultValue: 'Clear all' })}
           </Button>
         </div>
@@ -184,11 +182,11 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
           <Button
             id="share-my-calendar-button"
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={onShareMyCalendar}
-            className="w-full justify-start text-xs h-7"
+            className="w-full justify-start"
           >
-            <Share2 className="h-4 w-4 mr-1" />
+            <Share2 className="h-4 w-4" />
             {t('sidebar.actions.shareMyCalendar', { defaultValue: 'Share my calendar' })}
           </Button>
         )}
@@ -276,7 +274,7 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
                   <Button
                     id={`manage-group-calendar-${calendarId}`}
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     onClick={() => onManageGroupCalendar(calendar)}
                     tooltipText={t('sidebar.actions.manageGroupCalendar', { defaultValue: 'Manage calendar' })}
                     tooltip={true}

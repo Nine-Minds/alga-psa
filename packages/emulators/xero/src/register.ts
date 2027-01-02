@@ -166,9 +166,10 @@ export function register(reg: ControlRegistry, core: XeroEmulatorCore): void {
   reg.action({
     name: 'record-payment',
     description: 'Out-of-band payment into a bank account against an invoice, as a Xero user would record it',
-    params: z.object({ invoiceId: z.string(), amountCents: z.number().int(), accountId: z.string().default('acct-bank'), xeroTenantId: organisation }),
-    run: ({ invoiceId, amountCents, accountId, xeroTenantId }) => createPayment(store(xeroTenantId), core.accountingHost(), {
+    params: z.object({ invoiceId: z.string(), amountCents: z.number().int(), accountId: z.string().default('acct-bank'), reference: z.string().optional(), xeroTenantId: organisation }),
+    run: ({ invoiceId, amountCents, accountId, reference, xeroTenantId }) => createPayment(store(xeroTenantId), core.accountingHost(), {
       Invoice: { InvoiceID: invoiceId }, Account: { AccountID: accountId }, Amount: amountCents / 100,
+      ...(reference !== undefined ? { Reference: reference } : {}),
       Date: core.env.clock.now().toISOString().slice(0, 10),
     }),
   });

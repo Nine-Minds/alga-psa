@@ -132,7 +132,7 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
             count: relsToRender.length
           })}
         </CardTitle>
-        <Button id="link-asset-btn" variant="outline" size="xs" className="flex items-center gap-toolbar" onClick={openLinkDialog}>
+        <Button id="link-asset-btn" variant="outline" size="xs" className="flex items-center" onClick={openLinkDialog}>
           <LinkIcon size={14} />
           {t('relatedAssetsTab.actions.linkAsset', { defaultValue: 'Link asset' })}
         </Button>
@@ -190,7 +190,7 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
               ) : (
                 <TableRow>
                   <TableCell colSpan={4} className="h-32 text-center text-gray-500">
-                    <div className="flex flex-col items-center gap-2">
+                    <div className="flex flex-col items-center gap-head">
                       <Network size={32} className="opacity-20" />
                       <p className="text-sm">
                         {t('relatedAssetsTab.empty.linked', { defaultValue: 'No related assets linked.' })}

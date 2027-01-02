@@ -13,6 +13,7 @@ import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailL
 import Handlebars from 'handlebars';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { isMspPrincipalUserType } from '@alga-psa/types';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getClientById } from '@alga-psa/shared/billingClients/clients';
 import {
@@ -32,6 +33,7 @@ import {
   hasAlgaPayPendingPayment,
   hasAlgaPayRepaymentHold,
 } from '../services/algapay/hostedLinkResolver';
+import { authorizeInvoicesForZip } from '../lib/invoiceZipAuthorization';
 import { buildInvoiceEmailJobPayload, isInvoicePaidReceipt, type InvoiceCopyOptions } from '../lib/invoiceEmailJobPayload';
 import {
   AlgaPayDeliveryOwnerConflictError,
@@ -41,6 +43,7 @@ import {
   isAlgaPayFlagEnabled,
   isAlreadyAcknowledgedDeliveryRetry,
   prepareAlgaPayDeliveryRecord,
+  resolveInitialInvoiceEmailBalance,
   resolveInvoiceDeliveryPlan,
   type AlgaPayDeliveryIncompatibilityCode,
   type AlgaPayDeliveryRouteDecision,
@@ -120,37 +123,48 @@ export const scheduleInvoiceZipAction = withAuth(async (
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
+  // The portal has its own single-invoice download.
+  if (!isMspPrincipalUserType(user.user_type)) {
+    return permissionError('Permission denied: operation not available in client portal', 'msp/billing:errors.permissions.clientPortalUnavailable');
+  }
 
   if (!invoiceIds || invoiceIds.length === 0) {
     return actionError('Select at least one invoice to generate PDFs.', 'msp/invoicing:errors.jobs.selectInvoicesPdf');
   }
-  const steps = [
-    ...invoiceIds.map((id, index) => ({
-      stepName: `Process Invoice ${index + 1}`,
-      type: 'invoice_processing',
-      metadata: { invoiceId: id, tenantId: tenant },
-    })),
-    {
-      stepName: 'Create ZIP Archive',
-      type: 'zip_creation',
-      metadata: { tenantId: tenant },
-    },
-  ];
-
-  const jobData: InitialJobData = {
-    requesterId: user.user_id,
-    user_id: user.user_id,
-    tenantId: tenant,
-    invoiceIds,
-    steps,
-    metadata: {
-      user_id: user.user_id,
-      invoice_count: invoiceIds.length,
-      tenantId: tenant,
-    },
-  };
+  const uniqueInvoiceIds = [...new Set(invoiceIds)];
 
   try {
+    const { knex } = await createTenantKnex();
+    if (!await authorizeInvoicesForZip(knex, tenant, user, uniqueInvoiceIds)) {
+      return permissionError('Permission denied: invoice access denied', 'msp/invoicing:errors.permissions.invoiceAccess');
+    }
+
+    const steps = [
+      ...uniqueInvoiceIds.map((id, index) => ({
+        stepName: `Process Invoice ${index + 1}`,
+        type: 'invoice_processing',
+        metadata: { invoiceId: id, tenantId: tenant },
+      })),
+      {
+        stepName: 'Create ZIP Archive',
+        type: 'zip_creation',
+        metadata: { tenantId: tenant },
+      },
+    ];
+
+    const jobData: InitialJobData = {
+      requesterId: user.user_id,
+      user_id: user.user_id,
+      tenantId: tenant,
+      invoiceIds: uniqueInvoiceIds,
+      steps,
+      metadata: {
+        user_id: user.user_id,
+        invoice_count: uniqueInvoiceIds.length,
+        tenantId: tenant,
+      },
+    };
+
     const { jobId, scheduledJobId } = await enqueueImmediateJob('invoice_zip', jobData);
     if (!scheduledJobId) {
       return actionError(INVOICE_ZIP_SCHEDULE_FAILURE, 'msp/invoicing:errors.jobs.schedulePdfFailed');
@@ -462,6 +476,8 @@ export type SendInvoiceEmailRefusalReason =
   | 'invoice-cancelled'
   | 'invoice-nothing-due'
   | 'algapay-payment-pending'
+  | 'algapay-credit-resolution-pending'
+  | 'stripe-checkout-pending'
   | 'algapay-balance-refresh-pending'
   | 'algapay-reconciliation-required'
   | AlgaPayDeliveryIncompatibilityCode;
@@ -688,6 +704,18 @@ export const sendInvoiceEmailAction = withAuth(async (
         });
         continue;
       }
+      const initialBalance = await resolveInitialInvoiceEmailBalance(knex, tenant, invoiceId);
+      if (initialBalance.held === true) {
+        results.push({
+          success: false,
+          ok: false,
+          reason: initialBalance.reason,
+          invoiceNumber: invoice.invoice_number,
+          recipientEmail: '',
+          error: initialBalance.message,
+        });
+        continue;
+      }
       const communicationKind = deliveryOptions?.communicationKind;
       const algaPayEnabled = await isAlgaPayFlagEnabled({
         tenantId: tenant,
@@ -707,7 +735,11 @@ export const sendInvoiceEmailAction = withAuth(async (
         return collection;
       };
       const initialCollection = await readCollection();
-      const isPaidReceipt = initialCollection?.isPaidReceipt ?? isInvoicePaidReceipt(invoice.status, communicationKind);
+      // The invoice snapshot can predate credit recovery. When recovery supplied
+      // a current balance, its receipt amount decides whether this is settled.
+      const isPaidReceipt = initialCollection?.isPaidReceipt ?? (initialBalance.balanceDueMinor === undefined
+        ? isInvoicePaidReceipt(invoice.status, communicationKind)
+        : initialBalance.paidReceiptAmountMinor !== undefined);
       if (communicationKind === 'receipt' && !isPaidReceipt) {
         throw new Error('A receipt requires a settled invoice.');
       }
@@ -959,13 +991,25 @@ export const sendInvoiceEmailAction = withAuth(async (
 
       const rawLinkContext = await getInvoiceEmailLinkContext(tenant, {
         invoice_id: invoice.invoice_id,
-        status: invoice.status,
+        status: isPaidReceipt ? 'paid' : invoice.status,
         finalized_at: invoice.finalized_at,
         invoice_type: invoice.invoice_type,
         total_amount: invoice.total_amount,
         credit_applied: invoice.credit_applied,
         payment_method: invoice.payment_method ?? null,
       });
+
+      if (rawLinkContext.deliveryHold) {
+        results.push({
+          success: false,
+          ok: false,
+          reason: rawLinkContext.deliveryHold.reason,
+          invoiceNumber: invoice.invoice_number,
+          recipientEmail: '',
+          error: rawLinkContext.deliveryHold.message,
+        });
+        continue;
+      }
 
       const suppressPaymentLink = isPaidReceipt || Boolean(activeDeliveryPlan?.decision.suppressPaymentLink);
       const linkContext = { ...rawLinkContext };
@@ -975,7 +1019,7 @@ export const sendInvoiceEmailAction = withAuth(async (
         knex,
         tenant,
         recipientLocale,
-        isPaidReceipt ? 'invoice-receipt-email' : 'invoice-email',
+        isPaidReceipt || rawLinkContext.paidReceiptAmountMinor !== undefined ? 'invoice-receipt-email' : 'invoice-email',
       );
       const currentCollection = await verifyDelivery();
       if (currentCollection?.suppressPaymentLink ||
@@ -983,13 +1027,12 @@ export const sendInvoiceEmailAction = withAuth(async (
         linkContext.paymentUrl = undefined;
       }
       const receiptAmounts = currentCollection?.receiptAmounts;
-      const totalAmount = receiptAmounts
-        ? formatCurrencyFromMinorUnits(receiptAmounts.totalPaid, recipientLocale, currencyCode)
-        : formatCurrency(
-            (currentCollection?.balanceDue ?? (invoice.total_amount - (invoice.credit_applied ?? 0))) / 100,
-            recipientLocale,
-            currencyCode,
-          );
+      const resolvedEmailAmount = receiptAmounts?.totalPaid ?? rawLinkContext.paidReceiptAmountMinor
+        ?? currentCollection?.balanceDue ?? rawLinkContext.verifiedBalanceDueMinor
+        ?? initialBalance.paidReceiptAmountMinor ?? initialBalance.balanceDueMinor;
+      const totalAmount = resolvedEmailAmount === undefined
+        ? formatCurrency((invoice.total_amount - (invoice.credit_applied ?? 0)) / 100, recipientLocale, currencyCode)
+        : formatCurrencyFromMinorUnits(resolvedEmailAmount, recipientLocale, currencyCode);
       const templateContext = {
         invoice: {
           number: invoice.invoice_number,

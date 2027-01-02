@@ -334,6 +334,19 @@ describeDb('co-managed seat shared projects on real Postgres', { shuffle: false 
     expect(queries.join('\n')).not.toMatch(/service_catalog/);
   });
 
+  it('computes task completion for a budget-closed seat without reading budget or time entries', async () => {
+    as(tech);
+    queries.length = 0;
+    const metrics = await calculateProjectCompletion(shared.projectId);
+    expect(queries).toEqual(expect.arrayContaining([expect.stringContaining('"project_tasks"')]));
+    expect(queries.join('\n')).not.toMatch(/budgeted_hours|time_entries|billable_duration/);
+    expect(JSON.parse(JSON.stringify(metrics))).toEqual({
+      taskCompletionPercentage: 0,
+      totalTasks: 1,
+      completedTasks: 0,
+    });
+  });
+
   it('still returns every column to MSP staff', async () => {
     as(msp);
     const details = asRecord(await getProjectDetails(shared.projectId));
@@ -498,7 +511,7 @@ describeDb('co-managed seat shared projects on real Postgres', { shuffle: false 
       work_item_id: taskId, work_item_type: 'project_task', notes: 'Rolled out the switch', user_id: tech.user_id,
       start_time: '2026-11-02T14:00:00.000Z', end_time: '2026-11-02T15:30:00.000Z',
       created_at: '2026-11-02T15:30:00.000Z', updated_at: '2026-11-02T15:30:00.000Z',
-      billable_duration: 90, approval_status: 'DRAFT',
+      billable_duration: 90,
     }) as any;
 
     const saved = asRecord(await saveTimeEntry(entry(shared.taskId)));
@@ -562,7 +575,7 @@ describeDb('co-managed seat shared projects on real Postgres', { shuffle: false 
     expect(await attempt(() => saveTimeEntry({
       work_item_id: unshared.taskId, work_item_type: 'project_task', notes: 'n', user_id: tech.user_id,
       start_time: '2026-11-03T14:00:00.000Z', end_time: '2026-11-03T15:00:00.000Z', created_at: '2026-11-03T15:00:00.000Z',
-      updated_at: '2026-11-03T15:00:00.000Z', billable_duration: 60, approval_status: 'DRAFT',
+      updated_at: '2026-11-03T15:00:00.000Z', billable_duration: 60,
     } as any))).toMatch(/permission denied|cannot be assigned/i);
   });
 

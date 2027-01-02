@@ -1376,6 +1376,46 @@
   },
   {
     "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1bulk/post/extensions/x-route-controller-mismatch",
+    "reason": "Time sheet bulk now has its own handler (ApiTimeSheetController.bulkApprove), so the stale route/controller-mismatch marker is dropped. Behaviour change: POST /api/v1/time-sheets/bulk previously ran the list handler and only listed time sheets; it now approves up to 50 submitted sheets, each through the locked lifecycle transition."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1bulk/post/requestBody/content/application~1json/schema/$ref",
+    "reason": "Behaviour change: POST /api/v1/time-sheets/bulk previously listed time sheets and ignored its body; it now approves the sheets named in the body. The request body is the real bulk-approval schema (bulkApproveTimeSheetSchema), replacing the generic body."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1reject/post/extensions/x-route-controller-mismatch",
+    "reason": "Time sheet reject now has its own handler (ApiTimeSheetController.reject), so the stale route/controller-mismatch marker is dropped. Behaviour change: reject previously went through the general time-sheet update; it now runs the locked request-changes transition and takes a notes-only body."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1reject/post/requestBody/content/application~1json/schema/$ref",
+    "reason": "Behaviour change: POST /api/v1/time-sheets/{id}/reject previously went through the general time-sheet update and accepted its fields; it now takes a strict notes-only body (rejectTimeSheetSchema) and runs the request-changes transition."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1bulk/post/extensions/x-route-controller-mismatch",
+    "reason": "Time sheet bulk now has its own handler (ApiTimeSheetController.bulkApprove), so the stale route/controller-mismatch marker is dropped. Behaviour change: POST /api/v1/time-sheets/bulk previously ran the list handler and only listed time sheets; it now approves up to 50 submitted sheets, each through the locked lifecycle transition."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1bulk/post/requestBody/content/application~1json/schema/$ref",
+    "reason": "Behaviour change: POST /api/v1/time-sheets/bulk previously listed time sheets and ignored its body; it now approves the sheets named in the body. The request body is the real bulk-approval schema (bulkApproveTimeSheetSchema), replacing the generic body."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1reject/post/extensions/x-route-controller-mismatch",
+    "reason": "Time sheet reject now has its own handler (ApiTimeSheetController.reject), so the stale route/controller-mismatch marker is dropped. Behaviour change: reject previously went through the general time-sheet update; it now runs the locked request-changes transition and takes a notes-only body."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1reject/post/requestBody/content/application~1json/schema/$ref",
+    "reason": "Behaviour change: POST /api/v1/time-sheets/{id}/reject previously went through the general time-sheet update and accepted its fields; it now takes a strict notes-only body (rejectTimeSheetSchema) and runs the request-changes transition."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
     "pointer": "/paths/~1api~1v1~1contract-lines~1{id}~1usage-metrics/get/responses/200/content/application~1json/schema/$ref",
     "reason": "alga-2026-0003741: this call always answered 500 (it queried columns that do not exist), so no caller has read a 200 body. The generic success schema is replaced by the real one."
   },
@@ -1698,5 +1738,55 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/paths/~1api~1v1~1quotes~1{id}/put/responses/200/content/application~1json/schema/$ref",
     "reason": "Quote client change (alga-2026-0003921): the quote update response now has its own schema so it can document the optional data.tax_area_changes report. The generic success schema it replaces left data untyped; the quote fields returned are unchanged."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/EmailOAuthState",
+    "reason": "Email OAuth state is now an opaque signed token, so the EmailOAuthState schema of the old decodable state no longer describes anything. No operation referenced it. The initiate response still returns state as a string; clients must not decode it."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/EmailOAuthState",
+    "reason": "Email OAuth state is now an opaque signed token, so the EmailOAuthState schema of the old decodable state no longer describes anything. No operation referenced it. The initiate response still returns state as a string; clients must not decode it."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm/get/responses/200/content/application~1json/schema",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}/get/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}~1device-sync/put/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}~1sync/post/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm/get/responses/200/content/application~1json/schema",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}/get/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}~1device-sync/put/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}~1sync/post/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
   }
 ]

@@ -272,7 +272,7 @@ export function BillingSegmentsTab({
               disabled={visibleRows.length === 0 || chargesLoading}
               onClick={handleExportCsv}
             >
-              <Download className="h-4 w-4 mr-toolbar" />
+              <Download className="h-4 w-4" />
               {t('billing.export.csv', { defaultValue: 'Export CSV' })}
             </Button>
             <PrintButton id="print-segments-button" variant="outline" disabled={chargesLoading} />
@@ -302,7 +302,7 @@ export function BillingSegmentsTab({
                       setSelectedSegment(isOpen ? ALL_SEGMENTS : row.billingProfileId)
                     }
                   >
-                    <span className="flex items-center gap-1 font-medium">
+                    <span className="flex items-center gap-toolbar font-medium">
                       {isOpen ? (
                         <ChevronDown className="h-4 w-4" />
                       ) : (
@@ -338,7 +338,7 @@ export function BillingSegmentsTab({
           ) : (
             <ul className="divide-y divide-gray-100 text-sm">
               {charges.map((charge) => (
-                <li key={charge.itemId} className="flex items-baseline justify-between gap-block py-2">
+                <li key={charge.itemId} className="flex items-baseline justify-between gap-block py-list-row">
                   <div className="min-w-0">
                     <div className="truncate">{charge.description}</div>
                     <div className="text-xs text-gray-500">

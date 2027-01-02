@@ -27,7 +27,7 @@ export default function JobStepHistory({ steps }: JobStepHistoryProps) {
               <div className="font-medium text-[rgb(var(--color-text-900))]">
                 {step.stepName}
               </div>
-              <div className={`text-sm font-medium px-2 py-1 rounded ${
+              <div className={`text-sm font-medium px-inset-x py-fact rounded ${
                 step.status === 'completed' ? 'chip-primary' :
                 step.status === 'failed' ? 'chip-accent' : 
                 'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]'
@@ -37,6 +37,14 @@ export default function JobStepHistory({ steps }: JobStepHistoryProps) {
                 })}
               </div>
             </div>
+            {step.status !== 'completed' && typeof step.metadata?.deliveryDelayMessage === 'string' && (
+              <p className="mb-fact text-sm text-[rgb(var(--color-text-700))]">{step.metadata.deliveryDelayMessage}</p>
+            )}
+            {step.status === 'completed' && step.metadata?.deliverySuppressionReason === 'bank-payment-pending' && (
+              <p className="mb-fact text-sm text-[rgb(var(--color-text-700))]">
+                {t('stepHistory.bankPaymentPending', { defaultValue: 'Email skipped because a bank payment is pending.' })}
+              </p>
+            )}
             {step.processedAt && (
               <div className="text-sm text-[rgb(var(--color-text-600))] mb-fact">
                 <span className="font-medium">{t('stepHistory.labels.processed', { defaultValue: 'Processed:' })}</span> {formatDate(step.processedAt)}

@@ -153,7 +153,7 @@ export default function OpportunityStepTemplatesSettings() {
                       <Button
                         id={`opportunity-step-template-${stage}-remove-${index}`}
                         variant="ghost"
-                        className="w-control shrink-0 p-0"
+                        size="icon"
                         aria-label={t('common.delete', 'Delete')}
                         onClick={() => setRows(stage, rows.filter((_, i) => i !== index))}
                       >

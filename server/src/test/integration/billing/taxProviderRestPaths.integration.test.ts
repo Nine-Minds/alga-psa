@@ -37,7 +37,6 @@ vi.mock('@/lib/db/db', async (importOriginal) => ({
 }));
 
 import { createFakeTaxProvider } from '@alga-psa/billing/test-utils/fakeTaxProvider';
-import { calculateInvoiceTaxNow } from '@alga-psa/billing/lib/tax-provider/calculateInvoiceTaxNow';
 import { registerTaxProvider } from '@alga-psa/billing/lib/tax-provider/registry';
 import { validateInvoiceFinalizationInternal } from '@alga-psa/billing/actions/taxSourceActions';
 import { createManualInvoice } from '../../../../../ee/server/src/lib/extensions/invoicingHostApi';
@@ -109,8 +108,8 @@ async function saved(invoiceId: string) {
 async function expectStamped(invoiceId: string) {
   const { invoice, document, operations } = await saved(invoiceId);
   expect(invoice).toMatchObject({ tax_provider: 'fake', tax_source: 'internal' });
-  expect(document).toMatchObject({ status: 'pending', provider: 'fake' });
-  expect(operations.map((op) => [op.operation, op.status])).toEqual([['calculate', 'pending']]);
+  expect(document).toMatchObject({ status: 'calculated', provider: 'fake' });
+  expect(operations.map((op) => op.operation)).toEqual(['calculate']);
 }
 
 beforeAll(async () => {
@@ -152,7 +151,9 @@ describe('creation paths stamp the provider', () => {
       { service_id: serviceId, description: 'Work', quantity: 1, unit_price: 10000 },
     ]);
     await expectStamped(invoiceId);
-    expect((await saved(invoiceId)).header).toEqual([0, 10000]);
+    // REST create posts no ledger charge, so there is none for the tax to adjust.
+    const after = await saved(invoiceId);
+    expect([after.header, after.ledger]).toEqual([[1000, 11000], 0]);
   });
 
   it('REST create without items', async () => {
@@ -182,14 +183,13 @@ describe('REST header edit', () => {
     const invoiceId = await manualViaRest(client.clientId);
     await db('invoices').where({ tenant, invoice_id: invoiceId })
       .update({ invoice_date: '2026-03-01', billing_profile_id: client.profileId });
-    expect(await calculateInvoiceTaxNow(db, tenant, invoiceId)).toMatchObject({ status: 'calculated' });
     const before = await saved(invoiceId);
     expect([before.header, before.ledger]).toEqual([[1000, 11000], 11000]);
     return { ...client, invoiceId, before };
   }
   const gate = (invoiceId: string) => validateInvoiceFinalizationInternal(db, tenant, invoiceId);
 
-  it.each(['invoice date', 'billing profile'])('marks tax pending when the %s changes', async (what) => {
+  it.each(['invoice date', 'billing profile'])('recalculates when the %s changes', async (what) => {
     const { invoiceId, otherProfileId, before } = await calculatedDraft();
 
     await service().update(invoiceId, what === 'invoice date'
@@ -197,13 +197,8 @@ describe('REST header edit', () => {
       : { billing_profile_id: otherProfileId }, context());
 
     const after = await saved(invoiceId);
-    expect([after.document.status, after.version, after.operations.length])
-      .toEqual(['pending', before.version + 1, before.operations.length + 1]);
-    expect([after.header, after.ledger]).toEqual([[0, 10000], 10000]);
-    expect(await gate(invoiceId)).toMatchObject({ canFinalize: false, code: 'tax_provider_not_current' });
-
-    await calculateInvoiceTaxNow(db, tenant, invoiceId);
-    expect((await saved(invoiceId)).ledger).toBe(11000);
+    expect([after.document.status, after.version]).toEqual(['calculated', before.version + 1]);
+    expect([after.header, after.ledger]).toEqual([[1000, 11000], 11000]);
     expect(await gate(invoiceId)).toEqual({ canFinalize: true });
   });
 
@@ -218,5 +213,60 @@ describe('REST header edit', () => {
     expect([after.document.status, after.version, after.operations.length])
       .toEqual(['calculated', before.version, before.operations.length]);
     expect([after.header, after.ledger]).toEqual([[1000, 11000], 11000]);
+  });
+});
+
+describe('REST send', () => {
+  const items = () => [{ service_id: serviceId, description: 'Work', quantity: 1, unit_price: 10000 }];
+  const send = (invoiceId: string) => service().sendInvoice({ invoice_id: invoiceId } as any, context());
+  const bulkSend = (invoiceId: string) =>
+    service().bulkSendInvoices({ invoice_ids: [invoiceId] } as any, context());
+  const audits = (invoiceId: string) => db('audit_logs').where({ tenant, record_id: invoiceId });
+  const NOT_CALCULATED = 'Cannot finalize: tax has not been calculated for this invoice yet.';
+
+  it.each([
+    ['missing', (id: string) => db('tax_provider_documents').where({ tenant, invoice_id: id }).del(), NOT_CALCULATED],
+    ['pending or stale', (id: string) => db('tax_provider_documents').where({ tenant, invoice_id: id })
+      .update({ status: 'pending' }), NOT_CALCULATED],
+    ['failed', (id: string) => db('tax_provider_documents').where({ tenant, invoice_id: id })
+      .update({ status: 'failed', last_error: 'Bad address.' }),
+    'Cannot finalize: tax calculation failed. Bad address.'],
+  ])('refuses a provider draft whose tax is %s, alone and in bulk', async (_name, spoil, reason) => {
+    const { clientId } = await insertClient();
+    const invoiceId = await createViaRest(clientId, items());
+    await spoil(invoiceId);
+    const before = (await audits(invoiceId)).length;
+
+    await expect(send(invoiceId)).rejects.toMatchObject({ statusCode: 409, message: reason });
+    expect(await bulkSend(invoiceId)).toEqual({ sent_count: 0, errors: [`${invoiceId}: ${reason}`] });
+
+    const { invoice } = await saved(invoiceId);
+    expect([invoice.status, invoice.finalized_at]).toEqual(['draft', null]);
+    expect(await audits(invoiceId)).toHaveLength(before);
+  });
+
+  // Sending does not finalize, so nothing is committed: a known gap.
+  it('sends a provider draft with current tax as before', async () => {
+    const { clientId } = await insertClient();
+    const invoiceId = await createViaRest(clientId, items());
+
+    await send(invoiceId);
+
+    const after = await saved(invoiceId);
+    expect([after.invoice.status, after.invoice.finalized_at]).toEqual(['sent', null]);
+    expect(after.operations.map((op) => op.operation)).toEqual(['calculate']);
+  });
+
+  it('sends a draft without a provider as before', async () => {
+    await db('tenant_settings').where({ tenant }).update({ default_tax_provider: null });
+    try {
+      const { clientId } = await insertClient();
+      const invoiceId = await createViaRest(clientId, items());
+
+      expect(await bulkSend(invoiceId)).toEqual({ sent_count: 1, errors: [] });
+      expect((await db('invoices').where({ tenant, invoice_id: invoiceId }).first()).status).toBe('sent');
+    } finally {
+      await db('tenant_settings').where({ tenant }).update({ default_tax_provider: 'fake' });
+    }
   });
 });

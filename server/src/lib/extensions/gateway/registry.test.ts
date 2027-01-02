@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getTenantInstall } from './registry';
+import { getTenantInstall, resolveVersion } from './registry';
 
 const mocks = vi.hoisted(() => ({
   getAdminConnection: vi.fn(),
@@ -24,6 +24,7 @@ interface RecordedRow {
 function buildTable(recorder: { wheres: unknown[] }, row: RecordedRow | null) {
   const chain: any = {
     select: () => chain,
+    orderBy: () => chain,
     where: (...args: unknown[]) => {
       recorder.wheres.push(['where', ...args]);
       return chain;
@@ -63,5 +64,28 @@ describe('extension gateway fallback install resolution', () => {
     mocks.tenantDb.mockImplementation(() => ({ table: () => buildTable({ wheres: [] }, null) }));
 
     expect(await getTenantInstall('tenant-a', 'registry-1')).toBeNull();
+  });
+});
+
+// '@enterprise' resolves to the CE stub here, as it does in a Community Edition build.
+describe('fallback content hash under the extension signature policy (CE)', () => {
+  const install = { install_id: 'install-1', version_id: 'version-1', tenant_id: 'tenant-a' };
+
+  beforeEach(() => {
+    mocks.getAdminConnection.mockResolvedValue({ conn: true });
+    mocks.tenantDb.mockImplementation(() => ({
+      table: () => buildTable({ wheres: [] }, { content_hash: 'sha256:abc', signature: 'text' } as any),
+    }));
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('returns the hash with no policy configured', async () => {
+    vi.stubEnv('SIGNING_TRUST_BUNDLE', '');
+    await expect(resolveVersion(install)).resolves.toMatchObject({ content_hash: 'sha256:abc' });
+  });
+
+  it('returns no hash when a policy is configured and CE cannot verify', async () => {
+    vi.stubEnv('SIGNING_TRUST_BUNDLE', '/etc/alga/trust.pem');
+    await expect(resolveVersion(install)).resolves.toMatchObject({ content_hash: '' });
   });
 });
