@@ -10,6 +10,6 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function CreateProjectPage() {
+export default async function CreateProjectPage() {
   return <CreateProjectRouteClient closeMode="replace" />;
 }

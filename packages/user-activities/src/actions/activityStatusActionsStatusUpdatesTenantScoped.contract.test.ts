@@ -28,7 +28,8 @@ describe('activity status update tenant-scoped query contract', () => {
     // Ticket writes go through the shared writer, which scopes by tenant itself.
     expect(section).toContain('applyTicketPatch(trx');
     expect(section).toContain('tenantScopedTable("time_entries")');
-    expect(section).toContain('tenantScopedTable("workflow_tasks")');
+    expect(section.match(/closeWorkflowTask\(trx, tenant, /g)).toHaveLength(2);
+    expect(section).not.toContain('tenantScopedTable("workflow_tasks")');
 
     expect(section).not.toMatch(/trx\("(schedule_entries|project_status_mappings|project_tasks|statuses|tickets|time_entries|workflow_tasks)"\)\s*[\r\n]+\s*\.(?:where|join)/);
     expect(section).not.toContain('.where("tenant", tenant)');

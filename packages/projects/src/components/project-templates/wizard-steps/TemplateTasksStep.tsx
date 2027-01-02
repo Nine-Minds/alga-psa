@@ -27,7 +27,7 @@ import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions
 import { getTeams, getTeamAvatarUrlsBatchAction, isTeamActionError } from '@alga-psa/teams/actions';
 import { IUserWithRoles } from '@alga-psa/types';
 import type { ITeam } from '@alga-psa/types';
-import { IService } from '@alga-psa/types';
+import type { CatalogChoice } from '@alga-psa/authorization/catalogQuery';
 import { getEffectiveTemplateStatusMappings } from '../../../lib/templateStatusMappingUtils';
 import { useTranslation } from 'react-i18next';
 import { useTaskTypeLabel } from '../../../lib/useTaskTypeLabel';
@@ -39,7 +39,7 @@ interface TemplateTasksStepProps {
   priorities: Array<{ priority_id: string; priority_name: string }>;
   availableStatuses: Array<{ status_id: string; name: string; color?: string; is_closed?: boolean }>;
   users: IUserWithRoles[];
-  services: IService[];
+  services: CatalogChoice[];
 }
 
 export function TemplateTasksStep({

@@ -164,6 +164,9 @@ export const WORKSPACE_MAPPING = {
     submitted_at: 'submitted_at',
     approved_at: 'approved_at',
     approver_package_record_id: 'approved_by',
+    reversal_reason: 'reversal_reason',
+    reversed_at: 'reversed_at',
+    reversed_by_package_record_id: 'reversed_by',
   } },
   time_records: { table: 'time_entries', key: 'entry_id', columns: {
     billing_mode: 'billing_mode',

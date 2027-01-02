@@ -79,6 +79,10 @@ export interface ListViewSummary<F = Record<string, unknown>> {
   owner_name: string;
   settings: ListViewSettings<F>;
   schema_version: number;
+  /** Read-time migration changed the stored settings. Saving writes the current format. */
+  settingsMigrated?: boolean;
+  /** References removed when upgrading the stored settings. */
+  migrationDropped?: ListViewDroppedReference[];
   created_at: string;
   updated_at: string;
   /** The session user owns this view. */

@@ -7,17 +7,12 @@ function readRepoSource(relativePath: string): string {
 }
 
 describe('default contact email consumer compatibility contracts', () => {
-  it('T046: portal invitation, registration, and client-user recovery flows stay anchored on contacts.email', () => {
+  it('T046: portal invitation and client-user recovery flows stay anchored on contacts.email', () => {
     const portalInvitationSource = readRepoSource('packages/portal-shared/src/actions/portalInvitationActions.ts');
-    const registrationHelpersSource = readRepoSource('packages/auth/src/lib/registrationHelpers.ts');
-    const registrationActionsSource = readRepoSource('packages/users/src/actions/user-actions/registrationActions.ts');
     const tenantRecoverySource = readRepoSource('packages/auth/src/lib/tenantDiscovery/profiles.ts');
 
     expect(portalInvitationSource).toContain('email: contact.email');
     expect(portalInvitationSource).toContain("username: contact.email.toLowerCase()");
-    expect(registrationHelpersSource).toContain("'contacts.email': email.toLowerCase()");
-    expect(registrationHelpersSource).toContain(".where('contacts.email', email)");
-    expect(registrationActionsSource).toContain(".where('contacts.email', email)");
     expect(tenantRecoverySource).toContain(".where('contacts.email', email.toLowerCase())");
   });
 

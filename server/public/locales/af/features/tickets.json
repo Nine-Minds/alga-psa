@@ -285,6 +285,7 @@
     "matchMode": "Passing",
     "excludingLabel": "Sluit {{label}} uit",
     "droppedFromLink": "Sommige filters in hierdie skakel is ongeldig en is geïgnoreer.",
+    "invalidReportLink": "Hierdie verslagskakel is ongeldig. Maak die verslag oop om ’n nuwe skakel te kry.",
     "clearFilters": "Vee filters uit",
     "location": "Ligging",
     "requesterLocation": "Versoeker se ligging"
@@ -725,6 +726,19 @@
     "uploadFile": "Laai lêer op"
   },
   "dashboard": {
+    "stats": {
+      "title": "Kaartjiestatistiek",
+      "open": "Oop",
+      "unassigned": "Ontoegewys",
+      "slaAtRisk": "SLA in gevaar",
+      "slaBreached": "SLA oorskry",
+      "awaitingCustomer": "Wag op kliënt",
+      "clear": "Verwyder filter {{filter}}",
+      "loading": "Laai kaartjietellings…",
+      "unavailable": "Kaartjietellings is nie vir hierdie aansig beskikbaar nie.",
+      "reports": "Verslae",
+      "reportFilter": "Verslagfilter toegepas"
+    },
     "title": "Kontrolepaneel vir ondersteuningskaartjies",
     "addTicket": "Nuwe ondersteuningskaartjie",
     "shareTooltip": "Druk, voer in en voer uit",
@@ -3910,6 +3924,15 @@
       "aiAuthor": "KI",
       "unknownAuthor": "Onbekende gebruiker",
       "filesMissing": "Nie gestoor nie: {{names}}. Vra die sender om dit weer te stuur.",
+      "filesRefused": {
+        "title": "Lêers nie aanvaar nie:",
+        "tooLarge": "{{name}}: die lêer is te groot.",
+        "tooMany": "{{name}}: die antwoord het te veel lêers gehad.",
+        "type": "{{name}}: hierdie lêertipe word nie toegelaat nie.",
+        "security": "{{name}}: kon om sekuriteitsredes nie gehou word nie.",
+        "invalid": "{{name}}: die lêernaam of lêertipe is nie geldig nie."
+      },
+      "unnamedFile": "Naamlose lêer",
       "reply": "Antwoord",
       "replyingTo": "Antwoord aan {{name}}",
       "replyParentUnavailable": "Antwoord op 'n boodskap wat nie meer beskikbaar is nie.",

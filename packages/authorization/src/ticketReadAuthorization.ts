@@ -101,6 +101,17 @@ function compileTicketReadSql(
   });
 }
 
+/** Apply SQL-only narrowing for aggregations that cannot project per-row redactions. */
+export function applyTicketReadSql(
+  builder: Knex.QueryBuilder,
+  scope: TicketReadScope,
+  alias = 't',
+): RelationshipSqlCompileResult {
+  return scope.subject === null
+    ? { supported: true }
+    : compileTicketReadSql(builder, { ...scope, subject: scope.subject }, alias);
+}
+
 /** Per-row kernel decisions for ticket rows (must carry the authorization columns); the readable ones, projected. */
 async function readableTicketRows<T extends Record<string, any>>(
   trx: Knex | Knex.Transaction,

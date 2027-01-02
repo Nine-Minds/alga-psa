@@ -46,7 +46,7 @@ import { PERMISSION_COVERAGE_PINNED } from './support/permissionCoveragePinned';
 
 describe('permission coverage (S20, F037)', () => {
   it('recognises permission checks by name and does not treat authentication as one', () => {
-    for (const name of ['hasPermission', 'checkPermission', 'requirePermission', 'assertMspPermission', 'hasApiContextPermission', 'assertProjectReadAllowed', 'authorizeResource', 'catalogCostPolicyForUser']) expect(isPermissionCheck(name), name).toBe(true);
+    for (const name of ['hasPermission', 'checkPermission', 'requirePermission', 'assertMspPermission', 'hasApiContextPermission', 'assertProjectReadAllowed', 'authorizeResource', 'catalogCostPolicyForUser', 'canReadMaterialCatalog']) expect(isPermissionCheck(name), name).toBe(true);
     for (const name of ['withAuth', 'withOptionalAuth', 'getCurrentUser', 'updatePermissions', 'isActionPermissionError', 'throwPermissionError', 'getClientIdFromPortalUser']) expect(isPermissionCheck(name), name).toBe(false);
   });
 

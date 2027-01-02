@@ -33,10 +33,12 @@ const MAPPING: CarriedFields = {
 const PRICE_BOOK_ROW = ['service_id', 'currency_code', 'effective_date', 'price_book_id', 'note'];
 const BULK_COUNTS = ['action', 'total_requested', 'successful', 'failed'];
 const ALGAPAY_INVOICE = ['invoice_id', 'invoice_number'];
+// A sole approver approving their own time: written on the sheet, or on each entry of a sheetless approval.
+const SELF_APPROVAL: CarriedFields = { changes: ['operation', 'self_approved', 'reason'], details: ['self_approved', 'reason', 'comment'] };
 
 export const CARRIED_AUDIT_OPERATIONS: readonly CarriedOperation[] = [
   ...on('invoices', {
-    invoice_finalized: INVOICE_STATE, invoice_unfinalized: INVOICE_STATE, invoice_deleted: INVOICE_STATE, invoice_tax_refreshed_external: INVOICE_STATE,
+    invoice_finalized: INVOICE_STATE, invoice_auto_finalize_refused: INVOICE_STATE, invoice_unfinalized: INVOICE_STATE, invoice_deleted: INVOICE_STATE, invoice_tax_refreshed_external: INVOICE_STATE,
     bulk_invoice_operation: { changes: ['operation', 'invoice_ids'], details: [...BULK_COUNTS, 'results'] },
   }),
   { table: 'invoices', operation: 'CREATE', actions: {
@@ -120,6 +122,8 @@ export const CARRIED_AUDIT_OPERATIONS: readonly CarriedOperation[] = [
       details: [...ALGAPAY_INVOICE, 'payment_id', 'original_transaction_id', 'amount_minor', 'currency', 'reason'] },
   } },
   // Stored against the workflow run. The client, contract or invoice is named in the changes.
+  ...on('time_sheets', { time_self_approval: SELF_APPROVAL }),
+  ...on('time_entries', { time_self_approval: SELF_APPROVAL }),
   ...on('workflow_runs', {
     'workflow_action:clients.create': { changes: ['client_id', 'client_name'], details: ['action_id', 'client_id'] },
     'workflow_action:clients.update': { changes: ['client_id', 'changed_fields'], details: ['action_id', 'client_id'] },

@@ -58,7 +58,9 @@
       "pending": "In behandeling",
       "succeeded": "Geslaagd",
       "failed": "Mislukt",
-      "cancelled": "Geannuleerd"
+      "cancelled": "Geannuleerd",
+      "awaiting_payment": "Wacht op betaling",
+      "unpaid": "Niet betaald"
     },
     "noTicket": "Geen ticket",
     "unknownTicketStatus": "Status niet beschikbaar"
@@ -78,7 +80,9 @@
       "service_request_submission_created": "Verzoek ingediend",
       "service_request_submission_execution_succeeded": "Verwerking voltooid",
       "service_request_submission_execution_failed": "Verwerking mislukt",
-      "service_request_submission_cancelled": "Verzoek geannuleerd"
+      "service_request_submission_cancelled": "Verzoek geannuleerd",
+      "service_request_submission_awaiting_payment": "Wacht op betaling",
+      "service_request_submission_payment_not_completed": "Betaling is niet voltooid"
     },
     "unnamedAttachment": "Bijlage",
     "lookupUnavailable": "(niet meer beschikbaar)",
@@ -109,7 +113,11 @@
     "pendingTitle": "Aanvraag ontvangen",
     "pendingBody": "Uw aanvraag is ontvangen en wordt nog verwerkt.",
     "cancelledTitle": "Aanvraag geannuleerd",
-    "cancelledBody": "Deze aanvraag is geannuleerd en wordt niet verwerkt. Neem contact op met uw serviceprovider als u vragen hebt."
+    "cancelledBody": "Deze aanvraag is geannuleerd en wordt niet verwerkt. Neem contact op met uw serviceprovider als u vragen hebt.",
+    "awaitingPaymentTitle": "Wacht op betaling",
+    "awaitingPaymentBody": "Uw bestelling is ontvangen. Deze is pas voltooid als uw betaling is bevestigd en uw licentie is uitgegeven.",
+    "unpaidTitle": "Niet betaald",
+    "unpaidBody": "Het afrekenen van deze bestelling is zonder betaling beëindigd. U kunt de bestelling opnieuw plaatsen."
   },
   "ticketReference": {
     "label": "Ticket",
