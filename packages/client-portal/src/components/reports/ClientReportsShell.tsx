@@ -133,9 +133,9 @@ export function ClientReportsShell({
         }
       />
       <div className="grid gap-block lg:grid-cols-[240px_minmax(0,1fr)]">
-        <Card className="h-fit lg:sticky lg:top-0">
+        <Card className="self-start lg:sticky lg:top-0">
           <div className="p-tile">
-            <ul className="space-y-0.5">
+            <ul className="space-y-title">
               {entries.map((entry) => {
                 const Icon = entry.icon;
                 const isSelected = entry.key === selectedKey;
@@ -147,7 +147,7 @@ export function ClientReportsShell({
                       id={`${id}-select-${entry.key}`}
                       href={entry.href}
                       aria-current={isSelected ? 'page' : undefined}
-                      className={`flex items-center gap-toolbar rounded-md px-2 py-2 text-sm ${
+                      className={`flex items-center gap-toolbar rounded-md px-inset-x py-list-row text-sm ${
                         isSelected
                           ? 'bg-[rgb(var(--color-primary-500)/0.12)] font-medium text-[rgb(var(--color-text-900))]'
                           : 'text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]'

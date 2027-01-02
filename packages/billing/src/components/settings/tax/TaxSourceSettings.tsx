@@ -194,7 +194,7 @@ export function TaxSourceSettings({
             <p className="font-medium">
               {t('tax.source.workflow.title', { defaultValue: 'External tax calculation workflow' })}
             </p>
-            <ol className="list-decimal list-inside mt-2 space-y-1 text-sm">
+            <ol className="list-decimal list-inside mt-head space-y-fact text-sm">
               <li>{t('tax.source.workflow.step1', { defaultValue: 'Invoice is created without tax amounts' })}</li>
               <li>{t('tax.source.workflow.step2', {
                 defaultValue: 'Invoice is exported to your connected accounting system (QuickBooks, Xero, etc.)'
@@ -207,12 +207,12 @@ export function TaxSourceSettings({
                 defaultValue: 'Invoice totals are updated with the imported tax'
               })}</li>
             </ol>
-            <p className="mt-3 text-sm text-muted-foreground">
+            <p className="mt-block text-sm text-muted-foreground">
               {t('tax.source.workflow.note', {
                 defaultValue: 'The accounting system used is determined automatically based on which system you export the invoice to.'
               })}
             </p>
-            <p className="mt-3 text-sm font-medium text-[rgb(var(--color-accent-800))]">
+            <p className="mt-block text-sm font-medium text-[rgb(var(--color-accent-800))]">
               {t('tax.source.workflow.warning', {
                 defaultValue: 'Important: invoices for clients using external tax cannot be finalized until their tax has been imported back from your accounting system. This requires a connected accounting integration (QuickBooks or Xero) and exporting the invoice there first. Without it, these invoices will stay stuck in Draft — switch an individual invoice back to internal tax to finalize it in Alga.'
               })}

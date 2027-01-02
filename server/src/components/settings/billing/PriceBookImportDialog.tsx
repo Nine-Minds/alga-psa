@@ -509,7 +509,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     {
       title: t('priceBooks.import.preview.columns.outcome', { defaultValue: 'Outcome' }), dataIndex: 'outcome', kind: 'longText', keep: 2, id: 'outcome',
       render: (_: string, row: PriceBookPreviewRow) => (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <Badge variant={OUTCOME_VARIANT[row.outcome]}>{t(`priceBooks.import.outcome.${row.outcome}`, { defaultValue: row.outcome })}</Badge>
           {row.message && (
             <div className="text-xs text-muted-foreground">
@@ -520,7 +520,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
           )}
           {row.refusedCost && <div className="text-xs text-muted-foreground">{refusedCostText(row.refusedCost)}</div>}
           {row.candidates.length > 0 && (
-            <ul className="list-disc pl-4 text-xs text-muted-foreground">{row.candidates.map((candidate) => <li key={candidate}>{candidate}</li>)}</ul>
+            <ul className="list-disc pl-indent text-xs text-muted-foreground">{row.candidates.map((candidate) => <li key={candidate}>{candidate}</li>)}</ul>
           )}
         </div>
       ),
@@ -544,7 +544,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     { title: t('priceBooks.import.impact.columns.basis', { defaultValue: 'Pricing basis' }), dataIndex: 'pricingBasis', kind: 'text', keep: 5, render: (value: string | undefined) => value ? t(`priceBooks.import.basis.${value}`, { defaultValue: value }) : '—' },
     { title: t('priceBooks.import.impact.columns.period', { defaultValue: 'Service period' }), dataIndex: 'servicePeriodStart', kind: 'text', keep: 4, render: (_: string, row: PriceBookImpactLine) => `${row.servicePeriodStart} – ${row.servicePeriodEnd}` },
     { title: t('priceBooks.import.impact.columns.rate', { defaultValue: 'Rate' }), dataIndex: 'currentRateMinor', kind: 'longText', keep: 1, id: 'rate', sortable: false, render: (_: number | null, row: PriceBookImpactLine) => (
-      <div className="space-y-1">{row.rateImpacts?.length ? row.rateImpacts.map((impact) => <div key={`${impact.serviceName}:${impact.rateUnit}`}>
+      <div className="space-y-fact">{row.rateImpacts?.length ? row.rateImpacts.map((impact) => <div key={`${impact.serviceName}:${impact.rateUnit}`}>
         <div>{t('priceBooks.import.impact.rateLine', {
           defaultValue: '{{service}}: {{current}} → {{next}} / {{unit}}',
           service: impact.serviceName,
@@ -554,8 +554,8 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
             ? t('priceBooks.reactivate.rateUnit.hour', { defaultValue: 'hour' })
             : t('priceBooks.reactivate.rateUnit.unit', { defaultValue: 'unit' }),
         })}{impact.rateSource ? ` (${rateSourceLabel(impact.rateSource)})` : ''}</div>
-        {impact.userTypeRates?.map((rate) => <div className="pl-2 text-xs text-muted-foreground" key={`${impact.serviceName}:${rate.userType}`}>{t('priceBooks.import.impact.userTypeRate', { defaultValue: '{{userType}}: {{rate}} / hour (user-type rate)', userType: rate.userType, rate: money(rate.rateMinor, row.currency) })}</div>)}
-        {impact.tierRates?.map((tier) => <div className="pl-2 text-xs text-muted-foreground" key={`${impact.serviceName}:${tier.minQuantity}`}>
+        {impact.userTypeRates?.map((rate) => <div className="pl-inset-x text-xs text-muted-foreground" key={`${impact.serviceName}:${rate.userType}`}>{t('priceBooks.import.impact.userTypeRate', { defaultValue: '{{userType}}: {{rate}} / hour (user-type rate)', userType: rate.userType, rate: money(rate.rateMinor, row.currency) })}</div>)}
+        {impact.tierRates?.map((tier) => <div className="pl-inset-x text-xs text-muted-foreground" key={`${impact.serviceName}:${tier.minQuantity}`}>
           {t('priceBooks.import.impact.tierRate', { defaultValue: '{{min}}–{{max}} units: {{rate}} / unit (configured tier)', min: tier.minQuantity, max: tier.maxQuantity ?? '∞', rate: money(tier.rateMinor, row.currency) })}
         </div>)}
       </div>) : `${money(row.currentRateMinor, row.currency)} → ${money(row.newRateMinor, row.currency)}${row.currentRateMinor === null && row.newRateMinor === null ? ` (${row.reason ?? '—'})` : ''}`}
@@ -586,7 +586,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
   return (
     <Dialog id="price-book-import-dialog" isOpen={isOpen} onClose={close} title={t('priceBooks.import.title', { defaultValue: 'New price book from CSV' })} className="max-w-5xl">
       <div className="space-y-field">
-        {error && <div className="space-y-2"><Alert id="price-book-import-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>{jobId && <Button id="price-book-check-saved-status" variant="outline" onClick={() => recover(jobId)} disabled={busy}>{t('priceBooks.import.recovery.checkStatus', { defaultValue: 'Check saved import status' })}</Button>}</div>}
+        {error && <div className="space-y-head"><Alert id="price-book-import-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>{jobId && <Button id="price-book-check-saved-status" variant="outline" onClick={() => recover(jobId)} disabled={busy}>{t('priceBooks.import.recovery.checkStatus', { defaultValue: 'Check saved import status' })}</Button>}</div>}
 
         {step === 'upload' && (
           <div className="space-y-field">
@@ -658,7 +658,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
               ))}
             </div>
             {jobBlockers.length > 0 && (
-              <Alert id="price-book-job-blockers" variant="destructive"><AlertDescription><ul className="list-disc pl-4">{blockerMessages.map((message) => <li key={message}>{message}</li>)}</ul></AlertDescription></Alert>
+              <Alert id="price-book-job-blockers" variant="destructive"><AlertDescription><ul className="list-disc pl-indent">{blockerMessages.map((message) => <li key={message}>{message}</li>)}</ul></AlertDescription></Alert>
             )}
             {needsServiceConfig && (
               <div className="grid grid-cols-3 items-end gap-field">
@@ -705,7 +705,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
             <div id="price-book-contract-impact" className="space-y-block">
               <h3 className="text-base font-semibold">{t('priceBooks.import.impact.title', { defaultValue: 'Contract impact' })}</h3>
               {impactSections.map(({ key, label }) => (
-                <details key={key} id={`price-book-impact-${key}`} className="rounded border p-2">
+                <details key={key} id={`price-book-impact-${key}`} className="rounded border p-inset">
                   <summary className="cursor-pointer text-sm font-medium">{label} ({preview.impact[key].length})</summary>
                   {preview.impact[key].length > 0 && <DataTable id={`price-book-impact-${key}-table`} data={preview.impact[key]} columns={impactColumns} pagination pageSize={10} />}
                 </details>

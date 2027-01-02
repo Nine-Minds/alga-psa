@@ -359,7 +359,7 @@ const BulkPortalInvitationDialog: React.FC<BulkPortalInvitationDialogProps> = ({
           {sendResult.results.length > 0 && (
             <ul className="max-h-60 overflow-y-auto space-y-fact text-sm">
               {sendResult.results.map((item) => (
-                <li key={item.contactId} className="flex justify-between gap-block border-b border-[rgb(var(--color-border-100))] py-1">
+                <li key={item.contactId} className="flex justify-between gap-block border-b border-[rgb(var(--color-border-100))] py-fact">
                   <span className="truncate">{item.email || nameOf(item.contactId)}</span>
                   <span className={item.status === 'sent' ? 'text-[rgb(var(--color-status-success))]' : item.status === 'failed' ? 'text-[rgb(var(--color-status-error))]' : 'text-[rgb(var(--color-text-500))]'}>
                     {item.status === 'sent'
@@ -416,7 +416,7 @@ const BulkPortalInvitationDialog: React.FC<BulkPortalInvitationDialogProps> = ({
             {preview.invitable.map((contact) => (
               <li
                 key={contact.contact_name_id}
-                className="flex justify-between gap-block border-b border-[rgb(var(--color-border-100))] py-1"
+                className="flex justify-between gap-block border-b border-[rgb(var(--color-border-100))] py-fact"
               >
                 <span className="truncate">{contact.full_name}</span>
                 <span className="text-[rgb(var(--color-text-500))]">
@@ -434,7 +434,7 @@ const BulkPortalInvitationDialog: React.FC<BulkPortalInvitationDialogProps> = ({
                 total: preview.skipped.length,
               })}
             </p>
-            <ul className="ml-4 list-disc">
+            <ul className="ml-indent list-disc">
               {(Object.keys(preview.skipCounts) as SkipReason[])
                 .filter((reason) => preview.skipCounts[reason] > 0)
                 .map((reason) => (

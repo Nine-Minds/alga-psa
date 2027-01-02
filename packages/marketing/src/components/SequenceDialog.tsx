@@ -186,7 +186,7 @@ export function SequenceDialog({
                   <Button
                     id={`marketing-sequence-step-${index}-remove`}
                     type="button"
-                    size="xs"
+                    size="icon-xs"
                     variant="ghost"
                     onClick={() => setStepDrafts((current) => current.filter((_, i) => i !== index))}
                   >
@@ -241,7 +241,7 @@ export function SequenceDialog({
             type="button"
             size="sm"
             variant="dashed"
-            className="mt-2"
+            className="mt-head"
             onClick={() => setStepDrafts((current) => [...current, { ...EMPTY_STEP }])}
             label={t('marketing.sequences.dialog.addStep', 'Add step')}
           />

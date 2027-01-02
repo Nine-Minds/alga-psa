@@ -6,7 +6,7 @@ export default function TicketListSkeleton() {
     <div id="ticket-list-skeleton" className="animate-pulse">
       {/* Heading row skeleton */}
       <div className="flex justify-between items-center mb-page-head">
-        <div className="h-8 bg-gray-200 rounded w-1/4"></div>
+        <div className="h-control bg-gray-200 rounded w-1/4"></div>
         <div className="h-control bg-gray-200 rounded w-32"></div>
       </div>
 
@@ -19,11 +19,11 @@ export default function TicketListSkeleton() {
         </div>
 
         {/* Table header skeleton */}
-        <div className="h-8 bg-gray-200 rounded w-full mb-2"></div>
+        <div className="h-control bg-gray-200 rounded w-full mb-head"></div>
 
         {/* Table rows skeleton */}
         {Array(5).fill(0).map((_, i) => (
-          <div key={i} className="h-11 bg-gray-200 rounded w-full mb-2"></div>
+          <div key={i} className="h-control-lg bg-gray-200 rounded w-full mb-head"></div>
         ))}
       </div>
     </div>

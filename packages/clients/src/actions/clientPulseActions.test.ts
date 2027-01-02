@@ -40,7 +40,15 @@ vi.mock('@alga-psa/auth/rbac', () => ({
 }));
 
 const clientScopePermitsMock = vi.hoisted(() => vi.fn(async (..._args: any[]) => true));
-const createClientScopeContextMock = vi.hoisted(() => vi.fn(async (..._args: any[]) => ({ permits: clientScopePermitsMock })));
+const clientScopeNarrowingMock = vi.hoisted(() =>
+  vi.fn(async (..._args: any[]) => ({ apply: (query: any) => query })),
+);
+const createClientScopeContextMock = vi.hoisted(() =>
+  vi.fn(async (..._args: any[]) => ({
+    permits: clientScopePermitsMock,
+    narrowing: clientScopeNarrowingMock,
+  })),
+);
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: createClientScopeContextMock,
 }));
@@ -51,7 +59,6 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
     ...actual,
     createTenantKnex: createTenantKnexMock,
     withTransaction: async (db: unknown, callback: (trx: unknown) => Promise<unknown>) => callback(db),
-    tenantDb: (db: any, tenant: string) => ({ table: (name: string) => db(name).where({ tenant }) }),
   };
 });
 
@@ -131,7 +138,11 @@ describe('getClientPulse', () => {
     vi.clearAllMocks();
     hasPermissionMock.mockResolvedValue(true);
     clientScopePermitsMock.mockResolvedValue(true);
-    createClientScopeContextMock.mockResolvedValue({ permits: clientScopePermitsMock });
+    clientScopeNarrowingMock.mockResolvedValue({ apply: (query: any) => query });
+    createClientScopeContextMock.mockResolvedValue({
+      permits: clientScopePermitsMock,
+      narrowing: clientScopeNarrowingMock,
+    });
     authorizedDocumentMock.mockResolvedValue({ document_id: 'note-document', content: '' });
     assignmentRows.rows = [];
     assignmentRows.timezone = null;

@@ -292,7 +292,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                 key={output.id}
                 role="button"
                 tabIndex={0}
-                className={`w-full rounded-md border px-3 py-2 text-left transition ${
+                className={`w-full rounded-md border p-inset text-left transition ${
                   isSelected
                     ? 'border-primary-300 bg-primary-50'
                     : 'border-gray-200 bg-white hover:border-gray-300'
@@ -314,14 +314,15 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                       {output.stableKey || 'stable_key'}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
+                  <div className="flex items-center gap-toolbar">
+                    <Button
+                      id={`compose-text-output-up-${output.id}`}
                       aria-label={t('composeText.moveUpAria', {
                         defaultValue: 'Move {{label}} up',
                         label: output.label || t('composeText.outputFallback', { defaultValue: 'output {{index}}', index: index + 1 }),
                       })}
-                      className="rounded p-1 text-gray-500 hover:bg-gray-100"
+                      variant="ghost"
+                      size="icon-xs"
                       disabled={disabled || index === 0}
                       onClick={(event) => {
                         event.stopPropagation();
@@ -329,14 +330,15 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                       }}
                     >
                       <ArrowUp className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      id={`compose-text-output-down-${output.id}`}
                       aria-label={t('composeText.moveDownAria', {
                         defaultValue: 'Move {{label}} down',
                         label: output.label || t('composeText.outputFallback', { defaultValue: 'output {{index}}', index: index + 1 }),
                       })}
-                      className="rounded p-1 text-gray-500 hover:bg-gray-100"
+                      variant="ghost"
+                      size="icon-xs"
                       disabled={disabled || index === outputs.length - 1}
                       onClick={(event) => {
                         event.stopPropagation();
@@ -344,14 +346,15 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                       }}
                     >
                       <ArrowDown className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      id={`compose-text-output-remove-${output.id}`}
                       aria-label={t('composeText.deleteAria', {
                         defaultValue: 'Delete {{label}}',
                         label: output.label || t('composeText.outputFallback', { defaultValue: 'output {{index}}', index: index + 1 }),
                       })}
-                      className="rounded p-1 text-gray-500 hover:bg-gray-100"
+                      variant="ghost"
+                      size="icon-xs"
                       disabled={disabled || outputs.length === 1}
                       onClick={(event) => {
                         event.stopPropagation();
@@ -359,7 +362,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                       }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    </Button>
                   </div>
                 </div>
                 {(outputErrors.label.length > 0 || outputErrors.stableKey.length > 0) && (
@@ -391,7 +394,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                 }}
               />
 
-              <div className="space-y-1">
+              <div className="space-y-fact">
                 <Input
                   id={`${stepId}-compose-text-stable-key`}
                   label={t('composeText.stableKeyLabel', { defaultValue: 'Stable key' })}
@@ -413,7 +416,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                   </span>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1 font-medium text-primary-700 hover:text-primary-800"
+                    className="inline-flex items-center gap-toolbar font-medium text-primary-700 hover:text-primary-800"
                     disabled={disabled}
                     onClick={() => {
                       updateOutput(selectedOutput.id, (output) => ({
@@ -466,7 +469,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                   disabled={disabled || !buildComposeTextReferencePath(saveAs, selectedOutput.stableKey)}
                   onClick={() => void handleCopyReferencePath(selectedOutput.stableKey)}
                 >
-                  <Copy className="mr-1 h-3.5 w-3.5" />
+                  <Copy className="h-3.5 w-3.5" />
                   {copyFeedback === buildComposeTextReferencePath(saveAs, selectedOutput.stableKey)
                     ? t('composeText.copied', { defaultValue: 'Copied' })
                     : t('composeText.copyPath', { defaultValue: 'Copy path' })}

@@ -7,6 +7,7 @@ import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from
 import { withAuth, withOptionalAuth, type AuthContext } from '@alga-psa/auth';
 import { hasPermissionAsync, throwPermissionErrorAsync } from '../lib/authHelpers';
 import { generateEntityColorAsync } from '../lib/uiHelpers';
+import { assertClientTagsWritable, readableClientTagIds } from '../lib/clientTagAuthorization';
 import { resolveTagReadScope } from '../lib/tagReadScope';
 import { loadTagsByType } from '../lib/tagListQueries';
 import {
@@ -284,6 +285,7 @@ export const findTagsByEntityId = withAuth(async (user: IUserWithRoles, { tenant
       if (!await hasPermissionAsync(user, 'tag', 'read', trx)) {
         return permissionError('Permission denied: Cannot read tags');
       }
+      if (entityType === 'client' && !(await readableClientTagIds(trx, tenant, user, [entityId])).length) return [];
       // null for a subject nothing narrows; otherwise only mappings on records the caller may read.
       const readScope = await resolveTagReadScope(trx, tenant, user);
       const tagsWithDefinitions = await TagMapping.getByEntity(
@@ -311,7 +313,7 @@ export const findTagsByEntityId = withAuth(async (user: IUserWithRoles, { tenant
   }
 });
 
-export const findTagById = withAuth(async (_user: IUserWithRoles, { tenant }: AuthContext, tagId: string): Promise<ITag | undefined | TagActionError> => {
+export const findTagById = withAuth(async (user: IUserWithRoles, { tenant }: AuthContext, tagId: string): Promise<ITag | undefined | TagActionError> => {
   const { knex: db } = await createTenantKnex();
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -336,6 +338,9 @@ export const findTagById = withAuth(async (_user: IUserWithRoles, { tenant }: Au
         console.warn(`Tag with id ${tagId} not found`);
         return undefined;
       }
+
+      if (tag.tagged_type === 'client'
+        && !(await readableClientTagIds(trx, tenant, user, [tag.tagged_id])).length) return undefined;
 
       return {
         tag_id: tag.tag_id,
@@ -550,6 +555,7 @@ export const updateTag = withAuth(async (currentUser: IUserWithRoles, { tenant }
       if (!await hasPermissionAsync(currentUser, 'tag', 'update', trx)) {
         await throwPermissionErrorAsync('update tags');
       }
+      if (existingTag.tagged_type === 'client') await assertClientTagsWritable(trx, tenant, currentUser, existingTag.tagged_id);
       await assertTagDefinitionManagementAllowed(trx, { tenant, user: currentUser }, 'update');
 
       const previousTagText = String(existingTag.tag_text ?? '').trim();
@@ -588,18 +594,23 @@ export const updateTag = withAuth(async (currentUser: IUserWithRoles, { tenant }
   });
 });
 
-export const getTagMappingUsageCount = withAuth(async (_user: IUserWithRoles, { tenant }: AuthContext, mappingId: string): Promise<{ tagId: string; tagText: string; usageCount: number } | TagActionError> => {
+export const getTagMappingUsageCount = withAuth(async (user: IUserWithRoles, { tenant }: AuthContext, mappingId: string): Promise<{ tagId: string; tagText: string; usageCount: number } | TagActionError> => {
   const { knex: db } = await createTenantKnex();
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
       const mapping = await tagMappingsWithDefinitionsQuery(trx, tenant)
         .modify((query) => joinTagDefinitions(query, trx, tenant))
         .where('tm.mapping_id', mappingId)
-        .select('td.tag_id', 'td.tag_text')
-        .first() as { tag_id: string; tag_text: string } | undefined;
+        .select('td.tag_id', 'td.tag_text', 'tm.tagged_type', 'tm.tagged_id')
+        .first<Pick<ITag, 'tag_id' | 'tag_text' | 'tagged_type' | 'tagged_id'>>();
 
       if (!mapping) {
         throw new Error(`Tag mapping with id ${mappingId} not found`);
+      }
+
+      if (mapping.tagged_type === 'client'
+        && !(await readableClientTagIds(trx, tenant, user, [mapping.tagged_id])).length) {
+        return permissionError('Permission denied: Cannot read client tags');
       }
 
       const usageCount = await TagMapping.getUsageCount(trx, tenant, mapping.tag_id);
@@ -754,8 +765,10 @@ export const findTagsByEntityIds = withAuth(async (user: IUserWithRoles, { tenan
       }
       // null for a subject nothing narrows; otherwise only mappings on records the caller may read.
       const readScope = await resolveTagReadScope(trx, tenant, user);
+      const ids = entityType === 'client' ? await readableClientTagIds(trx, tenant, user, entityIds) : entityIds;
+      if (!ids.length) return [];
       const tagsWithDefinitions = await TagMapping.getByEntities(
-        trx, tenant, entityIds, entityType,
+        trx, tenant, ids, entityType,
         (q) => readScope?.applyToMappings(q, 'tm')
       );
       return tagsWithDefinitions.map(tag => ({
@@ -806,7 +819,9 @@ export const getAllTags = withOptionalAuth(async (user: IUserWithRoles | null, c
           'tm.tenant'
         ) as ITag[];
 
-      return tags;
+      const visibleClients = new Set(await readableClientTagIds(trx, tenant, user,
+        tags.filter((tag) => tag.tagged_type === 'client').map((tag) => tag.tagged_id)));
+      return tags.filter((tag) => tag.tagged_type !== 'client' || visibleClients.has(tag.tagged_id));
     });
   } catch (error) {
     console.error('Error getting all tags:', error);
@@ -1205,6 +1220,7 @@ export const updateTagColor = withAuth(async (currentUser: IUserWithRoles, { ten
       if (!await hasPermissionAsync(currentUser, 'tag', 'update', trx)) {
         await throwPermissionErrorAsync('update tag colors');
       }
+      if (tag.tagged_type === 'client') await assertClientTagsWritable(trx, tenant, currentUser, tag.tagged_id);
       await assertTagDefinitionManagementAllowed(trx, { tenant, user: currentUser }, 'update');
 
       // Find the definition and update it
@@ -1288,6 +1304,7 @@ export const updateTagText = withAuth(async (currentUser: IUserWithRoles, { tena
       if (!await hasPermissionAsync(currentUser, 'tag', 'update', trx)) {
         await throwPermissionErrorAsync('update tag text');
       }
+      if (tag.tagged_type === 'client') await assertClientTagsWritable(trx, tenant, currentUser, tag.tagged_id);
       await assertTagDefinitionManagementAllowed(trx, { tenant, user: currentUser }, 'update');
 
       // Don't update if text is the same

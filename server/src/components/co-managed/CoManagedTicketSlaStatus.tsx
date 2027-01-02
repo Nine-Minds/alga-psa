@@ -64,7 +64,7 @@ export default function CoManagedTicketSlaStatus({ resource }: { resource: CoMan
   const block = (id: string, title: string, value: CoManagedSlaDisplay | undefined) => {
     if (!value) return null;
     return (
-      <section id={id} aria-label={title} className="space-y-2">
+      <section id={id} aria-label={title} className="space-y-head">
         <div className="flex items-center justify-between gap-toolbar">
           <h3 className="text-sm font-semibold">{title}</h3>
           {value.state === 'tracking' && <Badge id={`${id}-state`} variant={variants[overall(value)]}>{t(`sharedSla.state.${overall(value)}`, overall(value))}</Badge>}
@@ -74,7 +74,7 @@ export default function CoManagedTicketSlaStatus({ resource }: { resource: CoMan
             {value.elapsedMinutes !== undefined && (
               <p id={`${id}-elapsed`} className="text-sm text-[rgb(var(--color-text-600))]">{t('sharedSla.elapsed', { defaultValue: 'Elapsed {{time}}', time: duration(value.elapsedMinutes) })}</p>
             )}
-            <ul className="space-y-1">{target(id, 'response', value.response)}{target(id, 'resolution', value.resolution)}</ul>
+            <ul className="space-y-fact">{target(id, 'response', value.response)}{target(id, 'resolution', value.resolution)}</ul>
           </>
         ) : (
           <p id={`${id}-note`} className="text-sm text-[rgb(var(--color-text-600))]">

@@ -128,7 +128,7 @@ export default function EmployeeUtilizationView({ range, onWindowLoaded }: { ran
                       <td className="px-tile-x py-list-row text-right text-[rgb(var(--color-text-700))]">
                         {formatCapacity(row.capacityHours)}
                         {row.capacitySource === 'weekly' ? (
-                          <span className="ml-1 text-[rgb(var(--color-text-500))]" title={estimatedText}>
+                          <span className="ml-toolbar text-[rgb(var(--color-text-500))]" title={estimatedText}>
                             *
                           </span>
                         ) : null}

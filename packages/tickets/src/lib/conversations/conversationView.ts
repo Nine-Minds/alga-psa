@@ -5,7 +5,7 @@
  */
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { getConversationKind, missingInboundFileNames, type ConversationActor } from '@alga-psa/conversations/server';
+import { getConversationKind, missingInboundFileNames, refusedInboundFiles, type ConversationActor, type InboundFileRefusal } from '@alga-psa/conversations/server';
 import { conversationFileUploadLimit } from '@alga-psa/conversations';
 import { aggregateReactions, type IAggregatedReaction } from '@alga-psa/types';
 import type { TicketConversationDetail, TicketConversationMessage } from './ticketConversations';
@@ -25,6 +25,8 @@ export interface TicketConversationViewMessage extends TicketConversationMessage
   files?: TicketConversationFile[];
   /** Names of files that arrived with the message and could not be saved. */
   missingFiles?: string[];
+  /** Files that arrived with the message and were refused on purpose. */
+  refusedFiles?: Array<{ name: string; reason: InboundFileRefusal }>;
   reactions?: IAggregatedReaction[];
 }
 
@@ -125,6 +127,7 @@ export async function viewTicketConversation(
   const metadataRows: Array<{ comment_id: string; metadata: unknown }> = commentIds.length
     ? await scoped.table('comments').whereIn('comment_id', commentIds).select('comment_id', 'metadata') : [];
   const missing = new Map(metadataRows.map((row) => [row.comment_id, missingInboundFileNames(row.metadata)]));
+  const refused = new Map(metadataRows.map((row) => [row.comment_id, refusedInboundFiles(row.metadata)]));
   // A reply from outside has no user: the address it came from names it.
   const senders = new Map<string, string>();
   if (conversation.kind === 'email') {
@@ -147,6 +150,7 @@ export async function viewTicketConversation(
       isOwn: message.user_id === actor.userId,
       files: files.get(message.comment_id) ?? [],
       missingFiles: missing.get(message.comment_id) ?? [],
+      refusedFiles: refused.get(message.comment_id) ?? [],
       reactions: reactions[message.comment_id] ?? [],
     })),
   };

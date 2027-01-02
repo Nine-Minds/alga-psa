@@ -332,7 +332,7 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
           onClick={handleSync}
           disabled={isPending}
         >
-          <RefreshCw className="mr-1 h-4 w-4" /> {t('integrations.rmm.huntress.syncButton', { defaultValue: 'Sync organizations' })}
+          <RefreshCw className="h-4 w-4" /> {t('integrations.rmm.huntress.syncButton', { defaultValue: 'Sync organizations' })}
         </Button>
       )}
     >

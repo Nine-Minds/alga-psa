@@ -204,7 +204,7 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
             <Button
               id={`template-actions-${row.template_id}`}
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={(e) => e.stopPropagation()}
               aria-label={t('common:actions.openMenu', 'Open menu')}
             >

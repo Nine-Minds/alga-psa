@@ -148,7 +148,7 @@ const InsertTokenControl: React.FC<InsertTokenControlProps> = ({ domId, onInsert
       <button
         type="button"
         id={domId}
-        className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 underline hover:no-underline"
+        className="mt-fact text-[11px] text-slate-500 dark:text-slate-400 underline hover:no-underline"
         onClick={() => setOpen(true)}
       >
         {t('designer.inspector.insertDataField', { defaultValue: '+ Insert data field…' })}
@@ -158,7 +158,7 @@ const InsertTokenControl: React.FC<InsertTokenControlProps> = ({ domId, onInsert
 
   return (
     <div
-      className="mt-1 space-y-1 rounded border border-slate-200 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] p-1.5"
+      className="mt-fact space-y-fact rounded border border-slate-200 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] p-fact"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.stopPropagation();
@@ -188,7 +188,7 @@ const InsertTokenControl: React.FC<InsertTokenControlProps> = ({ domId, onInsert
             type="button"
             role="option"
             aria-selected={false}
-            className="block w-full rounded px-1.5 py-1 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="block w-full rounded px-fact py-fact text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
             onClick={() => choose(option.path)}
           >
             <span className="font-medium text-slate-800 dark:text-slate-200">{option.label}</span>{' '}
@@ -322,7 +322,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
         <button
           id={`${domId}-use-picker`}
           type="button"
-          className="rounded border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:bg-slate-50"
+          className="rounded border border-slate-300 px-inset-x py-fact text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:bg-slate-50"
           data-automation-id={`${domId}-use-picker`}
           onClick={() => {
             setQuery(normalizedBinding);
@@ -336,11 +336,11 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
   }
 
   return (
-    <div key={`${nodeId}-${path}`} className="space-y-2">
+    <div key={`${nodeId}-${path}`} className="space-y-head">
       <label htmlFor={`${domId}-search`} className="text-xs text-slate-500 block mb-label">
         {label}
       </label>
-      <div className="rounded-md border border-slate-200 bg-slate-50 px-2 py-2 dark:border-[rgb(var(--color-border-200))] dark:bg-[rgb(var(--color-border-100))]">
+      <div className="rounded-md border border-slate-200 bg-slate-50 p-inset dark:border-[rgb(var(--color-border-200))] dark:bg-[rgb(var(--color-border-100))]">
         <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{t('designer.inspector.binding.current', { defaultValue: 'Current' })}</div>
         <div className="text-sm font-medium text-slate-800 dark:text-slate-200">{currentLabel}</div>
         <div className={`text-[11px] text-muted-foreground ${normalizedBinding ? 'font-code' : ''}`}>{normalizedBinding || t('designer.inspector.binding.unbound', { defaultValue: 'Unbound' })}</div>
@@ -366,14 +366,14 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
         ref={resultsRef}
         role="listbox"
         aria-label={label}
-        className="max-h-56 space-y-head overflow-y-auto rounded-md border border-slate-200 bg-white px-2 py-2 dark:border-[rgb(var(--color-border-200))] dark:bg-[rgb(var(--color-card))]"
+        className="max-h-56 space-y-head overflow-y-auto rounded-md border border-slate-200 bg-white p-inset dark:border-[rgb(var(--color-border-200))] dark:bg-[rgb(var(--color-card))]"
         data-automation-id={`${domId}-results`}
       >
         {filteredOptions.length === 0 ? (
           <p className="text-[11px] text-muted-foreground">{t('designer.inspector.binding.noMatches', { defaultValue: 'No matching fields.' })}</p>
         ) : (
           Object.entries(groupedOptions).map(([category, categoryOptions]) => (
-            <div key={category} className="space-y-1">
+            <div key={category} className="space-y-fact">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                 {t(`designer.palette.fields.categories.${category.toLowerCase().replace(/\s+/g, '-')}`, { defaultValue: designerLabelFallback(category) })}
               </p>
@@ -386,7 +386,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
                     type="button"
                     role="option"
                     aria-selected={selected}
-                    className={`w-full rounded border px-2 py-1.5 text-left transition-colors ${
+                    className={`w-full rounded border px-inset-x py-list-row text-left transition-colors ${
                       selected
                         ? 'border-blue-300 bg-blue-50 text-blue-900 dark:border-blue-700 dark:bg-blue-900/30 dark:text-blue-100'
                         : 'border-slate-200 bg-white text-slate-800 hover:border-blue-200 hover:bg-blue-50/40 dark:border-slate-700 dark:bg-[rgb(var(--color-card))] dark:text-slate-200 dark:hover:border-blue-700 dark:hover:bg-blue-900/20'
@@ -419,7 +419,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
       <button
         id={`${domId}-use-custom`}
         type="button"
-        className="rounded border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:bg-slate-50"
+        className="rounded border border-slate-300 px-inset-x py-fact text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:bg-slate-50"
         data-automation-id={`${domId}-use-custom`}
         onClick={() => setCustomMode(true)}
       >
@@ -449,19 +449,19 @@ type InspectorPanelProps = {
 /** An inspector section whose header says how many of its properties the block sets. */
 const InspectorPanel: React.FC<InspectorPanelProps> = ({ panelId, title, setSummary, children }) => (
   <section
-    className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2"
+    className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset"
     data-automation-id={`designer-inspector-panel-${panelId}`}
     aria-label={title}
   >
     <div className="flex items-center justify-between gap-toolbar text-xs font-semibold text-slate-700 dark:text-slate-300">
       <span>{title}</span>
       {setSummary && (
-        <span className="rounded-full bg-blue-50 dark:bg-blue-900/40 px-1.5 text-[10px] font-medium text-blue-700 dark:text-blue-300">
+        <span className="rounded-full bg-blue-50 dark:bg-blue-900/40 px-fact text-[10px] font-medium text-blue-700 dark:text-blue-300">
           {setSummary}
         </span>
       )}
     </div>
-    <div className="mt-head space-y-2">{children}</div>
+    <div className="mt-head space-y-head">{children}</div>
   </section>
 );
 
@@ -604,12 +604,12 @@ const CssLengthBoxField: React.FC<CssLengthFieldProps> = ({
 
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between gap-toolbar">
+      <div className="mb-fact flex items-center justify-between gap-toolbar">
         <span className="text-[10px] text-slate-500">{label}</span>
         <button
           type="button"
           className={[
-            'rounded border px-2 py-1 text-[11px] font-medium transition-colors',
+            'rounded border px-inset-x py-fact text-[11px] font-medium transition-colors',
             linked
               ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
               : 'border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:border-slate-500 dark:hover:bg-slate-800',
@@ -624,9 +624,9 @@ const CssLengthBoxField: React.FC<CssLengthFieldProps> = ({
       {linked ? (
         renderInput('all')
       ) : (
-        <div className="grid grid-cols-4 gap-1.5">{BOX_SIDES.map((side) => renderInput(side))}</div>
+        <div className="grid grid-cols-4 gap-fact">{BOX_SIDES.map((side) => renderInput(side))}</div>
       )}
-      <div className="mt-2 flex items-center gap-toolbar">
+      <div className="mt-head flex items-center gap-toolbar">
         <span className="text-[10px] uppercase tracking-wide text-slate-500">{t('designer.inspector.box.unit', { defaultValue: 'Unit' })}</span>
         <CustomSelect
           id={`${domId}-unit`}
@@ -698,7 +698,7 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
   const renderFieldLabel = (panel: DesignerInspectorPanel, field: DesignerInspectorField) => (
     <>
       {isFieldSet(field) && (
-        <span aria-hidden className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-blue-500 align-middle" />
+        <span aria-hidden className="mr-toolbar inline-block h-1.5 w-1.5 rounded-full bg-blue-500 align-middle" />
       )}
       {translateFieldLabel(panel, field)}
     </>
@@ -837,7 +837,7 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
           </label>
           <textarea
             id={domId}
-            className="w-full border border-slate-300 rounded-md px-2 py-1 text-sm"
+            className="w-full border border-slate-300 rounded-md px-control-x py-fact text-sm"
             value={valueAsString}
             placeholder={translatePlaceholder(panel, field)}
             data-template-insert-target={field.enableExpressionInsert ? field.path : undefined}
@@ -911,7 +911,7 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
       return (
         <div key={field.id}>
           <p className="text-xs text-slate-500 block mb-label">{translateFieldLabel(panel, field)}</p>
-          <div id={domId} className="grid gap-1" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+          <div id={domId} className="grid gap-fact" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
             {field.options.map((option) => {
               const Icon = option.icon;
               const isSelected = option.value === valueAsString;
@@ -922,7 +922,7 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
                     type="button"
                     onClick={() => setNodeProp(node.id, field.path, option.value, true)}
                     className={[
-                      'min-h-control py-1 rounded border transition-colors inline-flex flex-col items-center justify-center gap-0.5',
+                      'min-h-control py-fact rounded border transition-colors inline-flex flex-col items-center justify-center gap-title',
                       isSelected
                         ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
                         : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -1022,7 +1022,7 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
                 <button
                   type="button"
                   id={`${domId}-color-picker`}
-                  className="h-control w-control shrink-0 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] p-1 transition-colors hover:border-slate-400 dark:hover:border-slate-500"
+                  className="h-control w-control shrink-0 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] p-fact transition-colors hover:border-slate-400 dark:hover:border-slate-500"
                   title={t('designer.inspector.pickField', { defaultValue: 'Pick {{field}}', field: field.label.toLowerCase() })}
                   aria-label={t('designer.inspector.pickField', { defaultValue: 'Pick {{field}}', field: field.label.toLowerCase() })}
                 >

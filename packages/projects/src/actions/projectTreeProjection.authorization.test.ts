@@ -46,7 +46,8 @@ vi.mock('@alga-psa/db', () => ({
 }));
 vi.mock('../models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, projectId: string) => ({ ...state.projects[0], project_id: projectId }),
-  getAll: async () => state.projects,
+  getAllRecords: async () => state.projects,
+  getByIdRecord: async (_trx: unknown, _tenant: string, id: string) => state.projects.find(p => p.project_id === id),
   getPhases: async () => state.phases,
   getProjectStatusMappings: async () => state.mappings,
   getEffectiveStatusMappings: async () => state.mappings,
