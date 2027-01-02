@@ -183,6 +183,8 @@ export const NAMED_PERMISSION_GATES: ReadonlySet<string> = new Set([
   'assertProjectCreateAllowed', 'assertManualProductAccess', 'assertProductApiAccess', 'assertInternalReadAccess',
   'assertPsaOnlyTenantAccess', 'assertAccess', 'assertTierAccess', 'assertCanActOnBehalf', 'assertCanApproveSubject',
   'withPermission', 'withAuthorizedAssetGroup',
+  // The workflow task access rule (shared/workflow/persistence/workflowTaskAccess.ts).
+  'loadAuthorizedWorkflowTask', 'applyWorkflowTaskAccess',
   // Checks service:update before permitting catalog cost fields in the response.
   'catalogCostPolicyForUser',
   // Decides whether the session is an authenticated client-portal user (isClientUserType), refusing internal/MSP users; portal own-client actions have no RBAC permission every portal role holds.

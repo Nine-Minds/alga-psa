@@ -28,6 +28,7 @@ export default defineConfig({
     'lib/tax-provider/operationWorker': 'src/lib/tax-provider/operationWorker.ts',
     'lib/tax-provider/listOperationsNeedingAttention': 'src/lib/tax-provider/listOperationsNeedingAttention.ts',
     'lib/tax-provider/registerCalculateHandler': 'src/lib/tax-provider/registerCalculateHandler.ts',
+    'lib/tax-provider/calculateAfterCommit': 'src/lib/tax-provider/calculateAfterCommit.ts',
     'lib/tax-provider/remarkInvoiceTax': 'src/lib/tax-provider/remarkInvoiceTax.ts',
     'lib/payments/invoicePaymentUrls': 'src/lib/payments/invoicePaymentUrls.ts',
     'lib/invoiceAdjustmentAllocation': 'src/lib/invoiceAdjustmentAllocation.ts',

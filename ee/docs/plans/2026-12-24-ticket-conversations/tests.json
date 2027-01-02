@@ -249,6 +249,9 @@
     "id": "T025",
     "description": "An administrator releases a held reply once; a second release returns the first result; a non-administrator cannot see it; an unauthenticated one can only be dismissed",
     "implemented": false,
+    "coverage": {
+      "S28": "S28 covers only the source and its reading: PostgreSQL tests keep each matcher refusal with its original bytes on legacy and durable delivery, refuse non-administrators, client users and other tenants, record whether the sender authenticated, and purge after 30 days. Release, repeat release and dismiss are S29."
+    },
     "featureIds": [
       "F066",
       "F067",
@@ -262,6 +265,7 @@
     "coverage": {
       "S31": "Unit tests cover every row of the shared decision and its order. PostgreSQL tests cover conversation replies on legacy and durable delivery: both switches, inside and past the cutoff, automated, acknowledgment, rate limited, internal sender, own mailbox, no usable open status, redelivery after reclosing, concurrent replies and rollback. Existing customer reopen tests pass unchanged. The follow-up ticket past the cutoff is assigned to S32 and the settings control to S33.",
       "S32": "PostgreSQL coverage exercises the real legacy and durable inbound matcher at the cutoff boundary and past it, including one follow-up per conversation, concurrent replies, digest replay, continued thread references, privacy, and quarantine after rollback. S33 retains coverage for the board settings control.",
+      "alga-2027-0003973": "Unit tests cover the narrow automatic-mail definition and its place before the cutoff. PostgreSQL tests on legacy and durable delivery cover late bounces and out-of-office replies (no ticket, recorded quietly where addressed, including with an existing follow-up), late replies from a person with and without list headers (one follow-up), native late replies, and a closed bundle child whose master stays closed.",
       "S33": "Component and action/REST tests cover configuration, admission, the kill switch, Pro tier, Community field omission, strict input, and explicit false. PostgreSQL round trips cover both write surfaces in both editions."
     },
     "featureIds": [

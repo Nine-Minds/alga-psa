@@ -613,7 +613,7 @@ describe('service request workflow execution providers', () => {
     expect(recorded.redirectUrl).toBeUndefined();
     const result = await settle();
 
-    expect(result.executionStatus).toBe('succeeded');
+    expect(result.executionStatus).toBe('awaiting_payment');
     expect(result.redirectUrl).toBe('https://checkout.stripe.com/c/pay/cs_test_review');
     expect(checkout.calls).toEqual([{ submissionId: recorded.submissionId }]);
     expect(engine.starts).toHaveLength(0);
@@ -621,7 +621,7 @@ describe('service request workflow execution providers', () => {
       .where({ submission_id: recorded.submissionId })
       .first();
     expect(submission).toMatchObject({
-      execution_status: 'succeeded',
+      execution_status: 'awaiting_payment',
       workflow_execution_id: 'stripe_session_cs_test_review',
     });
   });

@@ -8,3 +8,6 @@ export {
 } from './sendReview';
 
 export { deliverEmailConversationSend, reconcileEmailConversationSends, type EmailConversationDeliveryResult } from './delivery';
+
+export { HELD_REPLY_SOURCE_RETENTION_DAYS, purgeExpiredHeldReplySources } from './heldSources';
+export { readHeldReplySource, type HeldReply, type HeldReplySourceResult } from './heldSourceAccess';

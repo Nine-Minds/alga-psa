@@ -31,6 +31,7 @@ import {
 } from './connectionConfig';
 import { deriveAlgaPayInitiatorRef } from './delegationMutationGuard';
 import { computeVerifiedAlgaPayBalance, hasLiveAlgaPayReservation, verifyAlgaPayCollection } from './hostedLinkResolver';
+import { hasAlgaPayExternalRefundHold } from './externalRefundHold';
 import { hasUnresolvedDirectCollection } from '../directCollectionState';
 import { AlgaPayPublishGate } from './publishGate';
 import { deriveAlgaPayCustomerRef, isAlgaPayCollectibleInvoice, isValidAlgaPayHostedUrl } from './publishPolicy';
@@ -1033,7 +1034,8 @@ export async function getAlgaPayPortalInvoiceContexts(input: {
       !delegation.coordination_state?.pending_payment &&
       !delegation.coordination_state?.reconciliation_required &&
       !(await hasUnresolvedDirectCollection(knex, tenant, inv.invoice_id)) &&
-      !(await hasLiveAlgaPayReservation(knex, tenant, delegation));
+      !(await hasLiveAlgaPayReservation(knex, tenant, delegation)) &&
+      !(await hasAlgaPayExternalRefundHold(knex, tenant, inv.invoice_id));
 
     result[inv.invoice_id] = {
       delegated: true,

@@ -446,6 +446,8 @@ export interface AssetMaintenanceOccurrence {
   due_date: string;
   status: AssetMaintenanceOccurrenceStatus;
   ticket_id?: string;
+  /** A ticket is linked but the viewer may not read it; no ticket field is sent with it. */
+  ticket_restricted: boolean;
   history_id?: string;
   skip_reason?: string;
   closed_at?: string;

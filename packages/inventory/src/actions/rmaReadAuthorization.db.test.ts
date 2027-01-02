@@ -17,6 +17,9 @@ const holder: { knex: Knex; tenant: string; userId: string; grants: Set<string> 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: (...a: any[]) => unknown) => (...args: unknown[]) =>
     fn({ user_id: holder.userId, tenant: holder.tenant, user_type: 'internal' }, { tenant: holder.tenant }, ...args),
+  // The dashboard's ghost-usage figures go through the report catalog gate, which reads this export.
+  hasPermission: async (_u: unknown, resource: string, action: string) =>
+    holder.grants === null || holder.grants.has(`${resource}:${action}`),
 }));
 vi.mock('@alga-psa/auth/rbac', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),

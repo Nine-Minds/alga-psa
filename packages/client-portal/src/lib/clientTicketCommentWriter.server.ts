@@ -10,20 +10,26 @@ import { applyCommentResponseState } from '@alga-psa/shared/lib/tickets/response
 import { maybeReopenBundleMasterFromChildReply } from '@alga-psa/tickets/actions/ticketBundleUtils';
 import { publishTicketUpdate } from '@alga-psa/tickets/lib/liveUpdates';
 import Comment from '@alga-psa/tickets/models/comment';
+import { lockThreadThenRows, requesterVisibleCommentQuery } from '@alga-psa/tickets/lib/portalCommentMutationGate';
 import { COMMENT_RESPONSE_SOURCES, type IUser } from '@alga-psa/types';
 import { portalPublicTicketComments } from './clientTicketConversation.server';
 
 async function findOrdinaryReplyParent(trx: Knex.Transaction, tenant: string, ticketId: string, parentCommentId: string) {
-  const db = tenantDb(trx, tenant);
-  const query = db.table('comments').where({
-    'comments.comment_id': parentCommentId,
-    'comments.ticket_id': ticketId,
-    'comments.is_internal': false,
-    'comments.publish_state': 'published',
-  }).whereNull('comments.deleted_at');
-  db.tenantJoin(query, 'comment_threads as thread', 'comments.thread_id', 'thread.thread_id', { type: 'left' });
-  const parent = await query.forUpdate('comments').first('comments.comment_id', 'thread.conversation_id as conversation_id');
-  return parent && !parent.conversation_id ? parent : null;
+  const located = await tenantDb(trx, tenant).table('comments')
+    .where({ comment_id: parentCommentId, ticket_id: ticketId })
+    .first('thread_id');
+  if (!located) return null;
+  // Ticket key, thread, then parent: the order the audience commands use. Then
+  // decide in a fresh read. Refusing here also keeps Comment.insert from moving a reply to a
+  // thread just made internal into a new public one.
+  await lockThreadThenRows(trx, tenant, { ticketId, threadId: located.thread_id }, 'update', async (savepoint) => {
+    await tenantDb(savepoint, tenant).table('comments')
+      .where({ comment_id: parentCommentId }).forUpdate().noWait().first('comment_id');
+  });
+  const parent = await requesterVisibleCommentQuery(trx, tenant, parentCommentId)
+    .where({ 'c.ticket_id': ticketId, 'c.thread_id': located.thread_id })
+    .first('c.comment_id');
+  return parent ?? null;
 }
 
 export async function writeClientTicketComment(
@@ -36,6 +42,14 @@ export async function writeClientTicketComment(
   { requireServedParent = false } = {},
 ): Promise<boolean> {
   const userId = user.user_id;
+  // Converted before the parent locks so they are held briefly.
+  let markdownContent: string;
+  try {
+    markdownContent = await convertBlockNoteToMarkdown(content);
+  } catch (e) {
+    console.error('Error converting client comment to markdown', e);
+    markdownContent = '[Error converting content to markdown]';
+  }
   if (parentCommentId) {
     const parent = requireServedParent
       ? await portalPublicTicketComments(trx, tenant, ticketId)
@@ -44,14 +58,6 @@ export async function writeClientTicketComment(
       : await findOrdinaryReplyParent(trx, tenant, ticketId, parentCommentId);
     if (!parent) return false;
   }
-  let markdownContent: string;
-  try {
-    markdownContent = await convertBlockNoteToMarkdown(content);
-  } catch (e) {
-    console.error('Error converting client comment to markdown', e);
-    markdownContent = '[Error converting content to markdown]';
-  }
-
   const commentId = await Comment.insert(trx, tenant, {
     ticket_id: ticketId,
     parent_comment_id: parentCommentId,
