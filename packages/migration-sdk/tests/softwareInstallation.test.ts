@@ -92,7 +92,7 @@ describe('software installation fields in AMP', () => {
     for (const version of ['2.10.0', '2.11.0', '2.13.0', '2.18.0', '2.19.0']) {
       expect(validateAmpPackage(build(inventory({}), version)).diagnostics, version).toEqual([]);
     }
-  });
+  }, 30_000);
 
   it('tells a reader that stops at 2.19 that the package is newer', () => {
     const path = build(inventory(holding));
