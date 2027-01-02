@@ -851,6 +851,21 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     expect(refused.result.warnings![0]).toContain(refused.name);
     expect(refused.result.warnings![0]).not.toContain('created@imp.example');
 
+    // Re-importing the plain-created client by email matches its default location email,
+    // updates non-billing fields, and leaves billing_email null without billing:update.
+    const reimportCsv = `*ContactName,EmailAddress,TaxNumber\n"${refused.name}",created@imp.example,UPDATED-TAX\n`;
+    const reimport = await runWithTenant(tenant, () => new XeroCsvClientSyncService().importClients(
+      reimportCsv,
+      { matchBy: 'email', createNewClients: true, updateExistingClients: true },
+      plain.user_id,
+    ));
+    expect(reimport.errors).toEqual([]);
+    expect(reimport.updated).toBe(1);
+    expect(reimport.created).toBe(0);
+    const afterReimport = await db('clients').where({ tenant, client_id: refused.client.client_id }).first();
+    expect(afterReimport.billing_email).toBeNull();
+    expect(afterReimport.tax_id_number).toBe('UPDATED-TAX');
+
     const saved = await importOne(billing);
     expect(saved.client.billing_email).toBe('created@imp.example');
     expect(saved.result).not.toHaveProperty('warnings');
