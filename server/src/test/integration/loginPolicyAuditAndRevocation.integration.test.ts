@@ -1,13 +1,47 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
+import type { Session } from 'next-auth';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../test-utils/testDataFactory';
 
 // Point the auth package's admin connection at the bootstrapped test database.
-const dbHolder = vi.hoisted(() => ({ db: null as unknown as Knex }));
+const dbHolder = vi.hoisted(() => ({
+  db: null as unknown as Knex,
+  tenant: '',
+  adminId: '',
+  edgeAuth: vi.fn<() => Promise<Session | null>>(),
+}));
 vi.mock('@alga-psa/db/admin', () => ({
   getAdminConnection: async () => dbHolder.db,
 }));
+
+vi.mock('@alga-psa/db/tenant', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/db/tenant')>(),
+  getConnection: async () => dbHolder.db,
+}));
+vi.mock('@ee/lib/actions/auth/ssoPermissions', () => ({
+  ensureSsoSettingsPermission: async () => ({
+    tenant: dbHolder.tenant,
+    user: { user_id: dbHolder.adminId },
+    knex: dbHolder.db,
+  }),
+}));
+vi.mock('@alga-psa/tenancy/actions/tenant-settings-actions/tenantSettingsActions', () => ({
+  getTenantSettings: async () => dbHolder.db('tenant_settings').where({ tenant: dbHolder.tenant }).first(),
+}));
+vi.mock('@ee/lib/auth/providerConfig', () => ({
+  getSsoProviderOptions: async () => [{ configured: true }],
+}));
+vi.mock('@alga-psa/auth/lib/sso/clientPortalSsoResolution', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/auth/lib/sso/clientPortalSsoResolution')>(),
+  listClientPortalAvailableSsoProviders: async () => [],
+}));
+vi.mock('../../../../packages/auth/src/lib/session', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../../packages/auth/src/lib/session')>(),
+  getNextAuthSecret: async () => 'login-policy-test-secret',
+}));
+vi.mock('../../../../packages/auth/src/nextauth/edge-auth', () => ({ auth: dbHolder.edgeAuth }));
+vi.mock('../../../../packages/auth/src/nextauth/auth', () => ({ auth: async () => null }));
 
 import {
   listBreakGlassCandidates,
@@ -17,10 +51,16 @@ import {
   saveTenantAuthPolicy,
 } from '@alga-psa/auth/lib/authPolicyStore';
 import { applyPolicyChange, normalizeTenantAuthPolicy, validatePolicyChange } from '@alga-psa/auth/lib/authPolicy';
+import { updateLoginPolicyAction } from '@ee/lib/actions/auth/loginPolicy';
+import { getSession } from '../../../../packages/auth/src/lib/getSession';
+import { buildAuthOptions } from '../../../../packages/auth/src/lib/nextAuthOptions';
+import { isSessionRevokedByLoginPolicy } from '../../../../packages/auth/src/lib/passwordLoginGate';
 
 describe('login policy: tenant-scoped audits, atomic save, SSO-required revocation', () => {
   let db: Knex;
   let tenant: string;
+  let roleId: string;
+  let otherTenant: string;
   let adminId: string;
   let breakGlassId: string;
   let internalId: string;
@@ -28,13 +68,16 @@ describe('login policy: tenant-scoped audits, atomic save, SSO-required revocati
   let clientId: string;
   const sessionIds: Record<string, string> = {};
 
-  async function insertSession(key: string, userId: string, loginMethod: string) {
+  async function insertSession(
+    key: string, userId: string, loginMethod: string, sessionTenant = tenant, createdAt = new Date(),
+  ) {
     const [row] = await db('sessions')
       .insert({
-        tenant,
+        tenant: sessionTenant,
         user_id: userId,
         token: '',
         login_method: loginMethod,
+        created_at: createdAt,
         expires_at: new Date(Date.now() + 3600_000),
       })
       .returning('session_id');
@@ -52,12 +95,17 @@ describe('login policy: tenant-scoped audits, atomic save, SSO-required revocati
 
   beforeAll(async () => {
     dbHolder.db = db = await createTestDbConnection({ runSeeds: false });
-    tenant = await createTenant(db, 'Login Policy Tenant');
-    adminId = await createUser(db, tenant, { user_type: 'internal' });
+    dbHolder.tenant = tenant = await createTenant(db, 'Login Policy Tenant');
+    dbHolder.adminId = adminId = await createUser(db, tenant, { user_type: 'internal' });
     breakGlassId = await createUser(db, tenant, { user_type: 'internal', two_factor_enabled: true });
     internalId = await createUser(db, tenant, { user_type: 'internal' });
     ssoInternalId = await createUser(db, tenant, { user_type: 'internal' });
     clientId = await createUser(db, tenant, { user_type: 'client' });
+    const [adminRole] = await db('roles')
+      .insert({ tenant, role_name: 'Admin', msp: true, client: false })
+      .returning('role_id');
+    roleId = adminRole.role_id;
+    otherTenant = await createTenant(db, 'Login Policy Isolation Tenant');
   }, 240_000);
 
   afterAll(async () => {
@@ -167,7 +215,7 @@ describe('login policy: tenant-scoped audits, atomic save, SSO-required revocati
     expect(await auditRows('LOGIN_POLICY_CHANGED')).toHaveLength(1);
   });
 
-  it('does not revoke again when Require SSO is already on', async () => {
+  it('does not revoke on a settings-only save while Require SSO stays on', async () => {
     const on = applyPolicyChange(normalizeTenantAuthPolicy({}), {
       requireSsoForInternalUsers: true,
       passwordBreakGlassUserIds: [breakGlassId],
@@ -182,10 +230,133 @@ describe('login policy: tenant-scoped audits, atomic save, SSO-required revocati
     expect((await db('sessions').where({ session_id: sessionIds.late }).first()).revoked_at).toBeNull();
   });
 
+  it('does not preserve a session using an eligible break-glass candidate from another tenant', async () => {
+    const otherTenant = await createTenant(db, 'Other Login Policy Tenant');
+    const otherAdmin = await createUser(db, otherTenant, { two_factor_enabled: true });
+    const [role] = await db('roles')
+      .insert({ tenant: otherTenant, role_name: 'Admin', msp: true, client: false })
+      .returning('role_id');
+    await db('user_roles').insert({ tenant: otherTenant, user_id: otherAdmin, role_id: role.role_id });
+    const before = normalizeTenantAuthPolicy({});
+    const after = applyPolicyChange(before, {
+      requireSsoForInternalUsers: true,
+      passwordBreakGlassUserIds: [otherAdmin],
+    });
+    await saveTenantAuthPolicy({ knex: db, tenant, actorUserId: adminId, currentSettings: {}, before, after });
+
+    expect(await listBreakGlassCandidates(otherTenant, [otherAdmin])).toEqual([
+      { userId: otherAdmin, userType: 'internal', isInactive: false, isAdmin: true, twoFactorEnabled: true },
+    ]);
+    await expect(isSessionRevokedByLoginPolicy({
+      tenant,
+      userId: otherAdmin,
+      userType: 'internal',
+      loginMethod: 'credentials',
+      authIssuedAtMs: Date.now(),
+    })).resolves.toBe(true);
+  });
+
+  it.each([
+    ['2FA reset', true],
+    ['2FA reset', false],
+    ['admin demotion', true],
+    ['admin demotion', false],
+  ])('keeps a post-cutoff session denied after %s and pruning (checked before save: %s)', async (loss, checkBeforeSave) => {
+    const affected = await createUser(db, tenant, { user_type: 'internal', two_factor_enabled: true });
+    const eligible = await createUser(db, tenant, { user_type: 'internal', two_factor_enabled: true });
+    await db('user_roles').insert([affected, eligible].map((user_id) => ({
+      tenant, user_id, role_id: roleId,
+    })));
+
+    const before = normalizeTenantAuthPolicy({});
+    const on = applyPolicyChange(before, {
+      requireSsoForInternalUsers: true,
+      passwordBreakGlassUserIds: [affected, eligible],
+    }, new Date(Date.now() - 60_000));
+    await saveTenantAuthPolicy({ knex: db, tenant, actorUserId: adminId, currentSettings: {}, before, after: on });
+    const issuedAt = new Date();
+    expect(issuedAt.getTime()).toBeGreaterThan(Date.parse(on.passwordAuthDisabledAt!));
+
+    await insertSession('affected', affected, 'credentials', tenant, issuedAt);
+    await insertSession('eligible', eligible, 'credentials', tenant, issuedAt);
+    await insertSession('sso', affected, 'google', tenant, issuedAt);
+    await insertSession('ordinary', internalId, 'credentials', tenant, issuedAt);
+    await insertSession('client', clientId, 'credentials', tenant, issuedAt);
+    // User IDs are tenant-scoped. Use the same ID to catch a missing tenant
+    // filter in the revocation update.
+    await db('users').insert({
+      tenant: otherTenant,
+      user_id: affected,
+      user_type: 'internal',
+      username: `other-${affected}`,
+      email: `other-${affected}@example.invalid`,
+      hashed_password: 'test-fixture',
+    });
+    await insertSession('otherTenant', affected, 'credentials', otherTenant, issuedAt);
+
+    const { callbacks } = await buildAuthOptions();
+    const expectSessionAccess = async (
+      key: string, id: string, loginMethod: string, allowed: boolean, sessionTenant = tenant,
+      userType: 'internal' | 'client' = 'internal',
+    ) => {
+      const identity = { id, tenant: sessionTenant, user_type: userType };
+      const claims = {
+        session_id: sessionIds[key],
+        login_method: loginMethod,
+        auth_issued_at: issuedAt.getTime(),
+      };
+      dbHolder.edgeAuth.mockResolvedValueOnce({
+        user: identity,
+        ...claims,
+        expires: new Date(Date.now() + 3600_000).toISOString(),
+      } as Session);
+      const decoded = await getSession();
+      const jwt = await callbacks.jwt({
+        token: {
+          ...identity,
+          ...claims,
+          last_session_extend: issuedAt.getTime(),
+          last_plan_check: issuedAt.getTime(),
+        },
+      });
+      if (allowed) {
+        expect(decoded?.user).toMatchObject(identity);
+        expect(jwt).toMatchObject(identity);
+      } else {
+        expect.soft(decoded).toBeNull();
+        expect.soft(jwt).toBeNull();
+      }
+    };
+
+    if (loss === '2FA reset') {
+      await db('users').where({ tenant, user_id: affected }).update({ two_factor_enabled: false });
+    } else {
+      await db('user_roles').where({ tenant, user_id: affected, role_id: roleId }).delete();
+    }
+
+    if (checkBeforeSave) {
+      await expectSessionAccess('affected', affected, 'credentials', false);
+    }
+    const result = await updateLoginPolicyAction({ requireSsoForInternalUsers: true });
+    expect(result.success).toBe(true);
+    const persisted = (await currentSettings()).sso;
+    expect(persisted.passwordBreakGlassUserIds).toEqual([eligible]);
+    expect(persisted.passwordAuthDisabledAt).toBe(on.passwordAuthDisabledAt);
+
+    await expectSessionAccess('eligible', eligible, 'credentials', true);
+    await expectSessionAccess('sso', affected, 'google', true);
+    await expectSessionAccess('ordinary', internalId, 'credentials', true);
+    await expectSessionAccess('client', clientId, 'credentials', true, tenant, 'client');
+    await expectSessionAccess('otherTenant', affected, 'credentials', true, otherTenant);
+    await expectSessionAccess('affected', affected, 'credentials', false);
+    expect(await db('sessions').where({ tenant, session_id: sessionIds.affected }).first())
+      .toMatchObject({ revoked_at: expect.any(Date), revoked_reason: 'login_policy_sso_required' });
+    expect(await db('tenant_settings').where({ tenant: otherTenant }).first()).toBeUndefined();
+  });
+
   describe('stale break-glass ids (2FA reset after selection)', () => {
     let staleId: string;
     let validAdminId: string;
-    let roleId: string;
 
     // Mirrors updateLoginPolicyAction: load stored policy, apply, validate against live candidates, prune, save.
     async function saveLikeAction(update: Parameters<typeof applyPolicyChange>[1]) {
@@ -214,7 +385,6 @@ describe('login policy: tenant-scoped audits, atomic save, SSO-required revocati
     }
 
     beforeAll(async () => {
-      roleId = (await db('roles').insert({ tenant, role_name: 'Admin', msp: true, client: false }).returning('role_id'))[0].role_id;
       staleId = await createUser(db, tenant, { user_type: 'internal', two_factor_enabled: true });
       validAdminId = await createUser(db, tenant, { user_type: 'internal', two_factor_enabled: true });
       await db('user_roles').insert([

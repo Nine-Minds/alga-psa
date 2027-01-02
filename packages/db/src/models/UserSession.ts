@@ -276,13 +276,12 @@ export class UserSession {
   }
 
   /**
-   * Revoke every live password (`login_method='credentials'`) session of the
-   * tenant's internal users, except the listed users (break-glass). SSO and
-   * client sessions are untouched. Pass `trx` to commit with the caller's work.
+   * Revoke live password sessions of the tenant's internal users. Pass `trx`
+   * to commit the revocation with the caller's work.
    */
   static async revokePasswordSessionsForTenant(
     tenant: string,
-    excludeUserIds: string[],
+    scope: { excludeUserIds: string[] } | { onlyUserIds: string[] },
     reason: RevocationReason,
     trx?: Knex.Transaction,
   ): Promise<number> {
@@ -297,8 +296,10 @@ export class UserSession {
       .where({ login_method: 'credentials' })
       .whereNull('revoked_at')
       .whereIn('user_id', internalUserIds);
-    if (excludeUserIds.length > 0) {
-      query.whereNotIn('user_id', excludeUserIds);
+    if ('onlyUserIds' in scope) {
+      query.whereIn('user_id', scope.onlyUserIds);
+    } else if (scope.excludeUserIds.length > 0) {
+      query.whereNotIn('user_id', scope.excludeUserIds);
     }
     const count = await query.update({
       revoked_at: conn.fn.now(),

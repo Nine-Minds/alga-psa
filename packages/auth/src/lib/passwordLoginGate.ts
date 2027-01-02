@@ -8,6 +8,7 @@ import {
   isBreakGlassUser,
   isPasswordResetAllowed,
   isPasswordSessionRevokedByPolicy,
+  isValidBreakGlassCandidate,
   refusalReasonForDecision,
   type PasswordAuthSurface,
   type PasswordLoginDecision,
@@ -171,10 +172,7 @@ export async function completePasswordLoginSecondFactor(params: {
 }
 
 /**
- * JWT-callback check for existing sessions. True when the tenant now requires SSO
- * and this token is an internal password session minted before the cutoff.
- * Never throws: when the policy cannot be read the token is left alone, matching
- * how an unverifiable session lookup is treated.
+ * Apply the existing-session login policy from the JWT callback.
  */
 export async function isTokenRevokedByLoginPolicy(token: Record<string, any>): Promise<boolean> {
   return isSessionRevokedByLoginPolicy({
@@ -188,8 +186,8 @@ export async function isTokenRevokedByLoginPolicy(token: Record<string, any>): P
 
 /**
  * Same check for any holder of the session claims (JWT token or decoded
- * session). Uses the cached tenant policy, so it is cheap per request. Never
- * throws; an unreadable policy leaves the session alone.
+ * session). An unreadable policy leaves the session alone. Listed password
+ * users need fresh eligibility data to retain their exemption.
  */
 export async function isSessionRevokedByLoginPolicy(claims: {
   tenant: unknown;
@@ -201,23 +199,45 @@ export async function isSessionRevokedByLoginPolicy(claims: {
   if (claims.userType !== 'internal' || typeof claims.tenant !== 'string') {
     return false;
   }
+
+  const loginMethod = typeof claims.loginMethod === 'string' ? claims.loginMethod : undefined;
+  if (loginMethod !== undefined && loginMethod !== 'credentials') {
+    return false;
+  }
+
+  let policy: TenantAuthPolicy;
   try {
-    const policy = await loadTenantAuthPolicy(claims.tenant);
-    return isPasswordSessionRevokedByPolicy(
-      {
-        userId: typeof claims.userId === 'string' ? claims.userId : undefined,
-        userType: claims.userType,
-        loginMethod: typeof claims.loginMethod === 'string' ? claims.loginMethod : undefined,
-        authIssuedAtMs: typeof claims.authIssuedAtMs === 'number' ? claims.authIssuedAtMs : undefined,
-      },
-      policy,
-    );
+    policy = await loadTenantAuthPolicy(claims.tenant);
   } catch (error) {
     logger.warn('[passwordLoginGate] Could not evaluate login policy for session', {
       error: error instanceof Error ? error.message : String(error),
     });
     return false;
   }
+
+  const userId = typeof claims.userId === 'string' ? claims.userId : undefined;
+  if (policy.requireSsoForInternalUsers && userId && isBreakGlassUser(policy, userId)) {
+    // Eligibility loss revokes even sessions issued after the cutoff.
+    try {
+      const [candidate] = await listBreakGlassCandidates(claims.tenant, [userId]);
+      return !candidate || !isValidBreakGlassCandidate(candidate);
+    } catch (error) {
+      logger.warn('[passwordLoginGate] Could not verify break-glass eligibility for session; revoking', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return true;
+    }
+  }
+
+  return isPasswordSessionRevokedByPolicy(
+    {
+      userId,
+      userType: claims.userType,
+      loginMethod,
+      authIssuedAtMs: typeof claims.authIssuedAtMs === 'number' ? claims.authIssuedAtMs : undefined,
+    },
+    policy,
+  );
 }
 
 /**
