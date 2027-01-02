@@ -469,6 +469,9 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
       const combined = [{ service_id: serviceId, total_quantity: 20 }];
       expect(await getUsageDataMetrics(input)).toMatchObject(combined);
       expect(await getClientUsageMetrics(range)).toMatchObject(combined);
+      mockCurrentUser = await addUser(tenant, { permissions: [['billing', 'read']], userType: 'internal' });
+      expect(await getUsageDataMetrics(input)).toMatchObject(combined);
+      mockCurrentUser = portal;
       expect(await getUsageDataMetrics({ ...input, clientId: other })).toHaveProperty('permissionError');
       mockCurrentUser = { ...portal, contact_id: undefined };
       expect(await getUsageDataMetrics(input)).toHaveProperty('permissionError');

@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { createTenantKnex, getPermittedBillingProfileIdsForPortalUser, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import type { IUsageRecord } from '@alga-psa/types';
+import { isClientUserType, type IUsageRecord } from '@alga-psa/types';
 import { Knex } from 'knex'; // Import Knex type
 import { clientReportAccessError, reportingActionErrorFrom, type ReportingActionError } from './reportingActionErrors';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -58,7 +58,7 @@ export const getUsageDataMetrics = withAuth(async (
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       // Organization totals cannot be attributed to the caller's permitted profiles.
-      if (user.user_type === 'client' &&
+      if (isClientUserType(user.user_type) &&
           await getPermittedBillingProfileIdsForPortalUser(trx, tenant, user, clientId) !== null) {
         return permissionError('Permission denied: Cannot read report data', 'msp/reports:errors.report.access.notPermitted');
       }

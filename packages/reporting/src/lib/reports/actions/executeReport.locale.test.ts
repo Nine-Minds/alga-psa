@@ -1,7 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-const { hasPermissionMock } = vi.hoisted(() => ({
+const { hasPermissionMock, getReportMock } = vi.hoisted(() => ({
   hasPermissionMock: vi.fn(async (...args: unknown[]) => true),
+  getReportMock: vi.fn(),
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -29,17 +30,7 @@ vi.mock('../core/ReportEngine', () => ({
 
 vi.mock('../core/ReportRegistry', () => ({
   ReportRegistry: {
-    get: vi.fn(() => ({
-      id: 'r',
-      name: 'R',
-      version: '1',
-      category: 'billing',
-      metrics: [],
-      permissions: {
-        roles: ['admin'],
-        resources: ['billing.read'],
-      },
-    })),
+    get: (...args: unknown[]) => getReportMock(...args),
   },
 }));
 
@@ -50,7 +41,20 @@ const executeMock = ReportEngine.execute as ReturnType<typeof vi.fn>;
 
 describe('executeReport locale resolution', () => {
   beforeEach(() => {
+    hasPermissionMock.mockReset();
     hasPermissionMock.mockResolvedValue(true);
+    getReportMock.mockReset();
+    getReportMock.mockReturnValue({
+      id: 'r',
+      name: 'R',
+      version: '1',
+      category: 'billing',
+      metrics: [],
+      permissions: {
+        roles: ['admin'],
+        resources: ['billing.read'],
+      },
+    });
     executeMock.mockClear();
   });
 
@@ -71,5 +75,33 @@ describe('executeReport locale resolution', () => {
 
     await expect(executeReport({ reportId: 'r' })).rejects.toThrow('Access denied for report: r');
     expect(executeMock).not.toHaveBeenCalled();
+  });
+
+  it('maps contracts dataResources to billing:read RBAC permission instead of non-existent contracts:read', async () => {
+    getReportMock.mockReturnValue({
+      id: 'billing.overview',
+      name: 'Billing overview',
+      version: '1',
+      category: 'billing',
+      dataResources: {
+        contract_lines: ['billing', 'contracts'],
+        client_contracts: ['billing', 'contracts'],
+        contracts: ['billing', 'contracts'],
+      },
+      metrics: [],
+      permissions: {
+        roles: ['admin'],
+        resources: ['billing.read'],
+      },
+    });
+    hasPermissionMock.mockImplementation(async (_user: unknown, resource: string, action: string) =>
+      (resource === 'reports' || resource === 'billing') && action === 'read',
+    );
+
+    await executeReport({ reportId: 'billing.overview' });
+
+    expect(executeMock).toHaveBeenCalledOnce();
+    expect(hasPermissionMock).toHaveBeenCalledWith(expect.anything(), 'billing', 'read');
+    expect(hasPermissionMock).not.toHaveBeenCalledWith(expect.anything(), 'contracts', expect.anything());
   });
 });

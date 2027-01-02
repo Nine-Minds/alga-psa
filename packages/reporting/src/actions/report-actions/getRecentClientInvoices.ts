@@ -2,7 +2,7 @@
 
 import { createTenantKnex, localDateForInstant, portalInvoiceProfileFilter, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
-import type { IInvoice } from '@alga-psa/types';
+import { isClientUserType, type IInvoice } from '@alga-psa/types';
 import { z } from 'zod';
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
@@ -55,7 +55,7 @@ export const getRecentClientInvoices = withAuth(async (
   try {
     const invoices: RecentInvoice[] = await withTransaction(knex, async (trx: Knex.Transaction) => {
       const invoiceQuery = trx('invoices as i').where({ 'i.client_id': clientId, 'i.tenant': tenant });
-      if (user.user_type === 'client') {
+      if (isClientUserType(user.user_type)) {
         const filter = await portalInvoiceProfileFilter(trx, tenant, user, clientId, 'i.billing_profile_id');
         invoiceQuery.whereNot('i.status', 'draft').modify(filter);
       }
@@ -68,7 +68,7 @@ export const getRecentClientInvoices = withAuth(async (
         .modify(whereSettledPayment, today, zone)
         .where({ tenant })
         .modify((query) => {
-          if (user.user_type === 'client') query.whereIn('invoice_id', invoiceQuery.clone().select('i.invoice_id'));
+          if (isClientUserType(user.user_type)) query.whereIn('invoice_id', invoiceQuery.clone().select('i.invoice_id'));
         })
         .groupBy('tenant', 'invoice_id')
         .select('tenant', 'invoice_id')

@@ -114,8 +114,8 @@ import { findSchedulableReport } from '../../../../../packages/reporting/src/lib
 import { qualifyRecipients } from '../../../../../packages/reporting/src/lib/schedulable/recipients';
 import { buildGhostUsageCsv } from '../../../../../packages/inventory/src/lib/GhostUsageReportCsv';
 import { getGhostUsageReport } from '../../../../../packages/inventory/src/actions/ghostUsageActions';
-import { getBreachRateByClient, getRecentBreaches, getTicketsAtRisk } from '../../../../../packages/sla/src/actions/slaReportingActions';
-import { getContractRevenueReport, getContractExpirationReport, getBucketUsageReport, getContractReportSummary } from '../../../../../packages/billing/src/actions/contractReportActions';
+import { getBreachRateByClient, getRecentBreaches, getSlaOverview, getTicketsAtRisk } from '../../../../../packages/sla/src/actions/slaReportingActions';
+import { getContractRevenueReport, getContractExpirationReport, getBucketUsageReport, getHourBlockUsageReport, getContractReportSummary } from '../../../../../packages/billing/src/actions/contractReportActions';
 import { getSlaBreachedTickets } from '../../../../../packages/sla/src/actions/slaBreachReportActions';
 import { getProfitabilitySummary, getTicketProfitability } from '../../../../../packages/billing/src/actions/profitabilityReportActions';
 import { getChargesForBillingProfile, getSpendByBillingProfile } from '../../../../../packages/billing/src/actions/billingProfileReportActions';
@@ -677,6 +677,10 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
     expect(await getDeferredRevenueReport({ month: '2026-01' })).toMatchObject({
       sections: [{ totals: { credits: { closing: 1800 }, hours: { applied: 0 } } }],
     });
+    asUser(resourceReaders.contracts);
+    expect(await getDeferredRevenueReport({ month: '2026-01' })).toMatchObject({
+      sections: [{ totals: { credits: { closing: 1800 }, hours: { opening: 0, issued: 0, applied: 0, closing: 0 } } }],
+    });
 
     asUser(ids.unrestricted);
     const unrestricted = await getDeferredRevenueReport({ month: '2026-01' });
@@ -689,7 +693,7 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
   });
 
   const scheduleAccess = (
-    reportId: 'profitability' | 'spend-by-billing-profile' | 'inventory-ghost-usage' | 'contract-reports',
+    reportId: 'profitability' | 'spend-by-billing-profile' | 'inventory-ghost-usage' | 'contract-reports' | 'deferred-revenue',
     clientId?: string,
     dataOwnerId?: string,
   ) => {
@@ -843,6 +847,17 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
       }))));
     });
 
+    it('keeps SLA overview working without leaking redacted ticket fields', async () => {
+      asUser(resourceReaders.ticket);
+      const restricted = await getSlaOverview();
+      expect(restricted).toMatchObject({ activeTicketsCount: 1, breachedCount: 1, atRiskCount: 2 });
+      for (const hidden of [`Ticket A ${mark}`, nameOf('a'), tickets.b]) {
+        expect(JSON.stringify(restricted)).not.toContain(hidden);
+      }
+      asUser(ids.unrestricted);
+      expect(await getSlaOverview()).toMatchObject({ activeTicketsCount: 2, breachedCount: 2, atRiskCount: 4 });
+    });
+
     afterAll(async () => {
       await db('tickets').where({ tenant, sla_policy_id: policy }).update({
         sla_policy_id: null, sla_response_met: null, sla_started_at: null, sla_response_due_at: null, sla_resolution_due_at: null,
@@ -852,6 +867,7 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
 
   describe('contract reports enforce both contracts and billing scope', () => {
     const seeded = { a: uuidv4(), b: uuidv4() };
+    const seededBlocks = { a: uuidv4(), b: uuidv4() };
     const today = new Date().toISOString().slice(0, 10);
     const expires = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
     const execute = (id: string) => executeReport({
@@ -861,6 +877,13 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
     });
 
     beforeAll(async () => {
+      const blockServiceTypeId = uuidv4();
+      const blockServiceId = uuidv4();
+      await db('service_types').insert({ tenant, id: blockServiceTypeId, name: `Block type ${mark}` });
+      await db('service_catalog').insert({
+        tenant, service_id: blockServiceId, service_name: `Block service ${mark}`,
+        custom_service_type_id: blockServiceTypeId, billing_method: 'hourly', default_rate: 10000,
+      });
       for (const key of ['a', 'b'] as const) {
         const contractId = seeded[key];
         const lineId = uuidv4();
@@ -887,6 +910,11 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
           tenant, contract_line_id: lineId, bucket_id: bucketId, client_id: clients[key],
           period_start: today, period_end: expires, minutes_used: key === 'a' ? 60 : 180, overage_minutes: 0,
         });
+        await db('hour_blocks').insert({
+          tenant, block_id: seededBlocks[key], client_id: clients[key], service_id: blockServiceId,
+          status: 'active', total_minutes: 120, remaining_minutes: 60,
+          hourly_rate: 10000, purchase_amount: 20000, purchased_at: `${today}T10:00:00Z`, currency_code: 'USD',
+        });
         await db('invoices').insert({
           tenant, invoice_id: invoiceId, client_id: clients[key], invoice_number: `CONTRACT-${key}-${mark}`,
           status: 'sent', invoice_date: today, due_date: today, subtotal: billed, tax: 0, total_amount: billed,
@@ -895,6 +923,27 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
           tenant, item_id: uuidv4(), invoice_id: invoiceId, client_contract_id: assignmentId,
           description: 'Contract charge', quantity: 1, unit_price: billed, net_amount: billed, tax_amount: 0, total_price: billed,
         });
+      }
+    });
+
+    it('enforces contracts and billing scope on billing.overview', async () => {
+      asUser(ids.unrestricted);
+      expect(await executeReport({
+        reportId: 'billing.overview',
+        options: { skipCache: true, locale: 'en' },
+      })).toMatchObject({
+        reportId: 'billing.overview',
+        metrics: {
+          active_plans_count: { raw: '2' },
+          active_clients_count: { raw: '2' },
+        },
+      });
+      for (const resource of ['contracts', 'billing', 'contractsAndBilling']) {
+        asUser(resourceReaders[resource]);
+        expect(await executeReport({
+          reportId: 'billing.overview',
+          options: { skipCache: true, locale: 'en' },
+        })).toHaveProperty('actionError');
       }
     });
 
@@ -923,7 +972,7 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
       });
     });
 
-    it('narrows hosted contract details and year-to-date billing', async () => {
+    it('narrows hosted contract details, hour blocks, and year-to-date billing', async () => {
       for (const resource of ['contracts', 'billing', 'contractsAndBilling', 'unrestricted']) {
         asUser(resource === 'unrestricted' ? ids.unrestricted : resourceReaders[resource]);
         const expected = resource === 'unrestricted' ? [clients.a, clients.b]
@@ -933,20 +982,35 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
           expect(Array.isArray(rows)).toBe(true);
           if (Array.isArray(rows)) expect(rows.map((row) => row.client_id).sort()).toEqual([...expected].sort());
         }
+        const blockRows = await getHourBlockUsageReport();
+        expect(Array.isArray(blockRows)).toBe(true);
+        if (Array.isArray(blockRows)) {
+          expect(Array.from(new Set(blockRows.map((row) => row.client_id))).sort()).toEqual([...expected].sort());
+          const expectedBlockIds = resource === 'unrestricted' ? [seededBlocks.a, seededBlocks.b]
+            : resource === 'contractsAndBilling' ? [] : [seededBlocks.a];
+          for (const blockId of expectedBlockIds) {
+            expect(blockRows.map((row) => row.block_id)).toContain(blockId);
+          }
+          if (!expected.includes(clients.b)) {
+            expect(blockRows.map((row) => row.block_id)).not.toContain(seededBlocks.b);
+          }
+        }
         expect(await getContractReportSummary()).toMatchObject({
           ytdRevenueByCurrency: expected.length ? [{ currencyCode: 'USD', totalCents: expected.length === 2 ? 57000 : 12000 }] : [],
         });
       }
     });
 
-    it.each(['owner', 'recipient'])('refuses a scheduled contract report %s restricted on contracts alone', async (reader) => {
-      asUser(resourceReaders.contracts);
-      expect(await scheduleAccess('contract-reports', undefined, reader === 'recipient' ? ids.unrestricted : undefined))
-        .toMatchObject(reader === 'recipient'
-          ? { users: [], refused: [{ id: resourceReaders.contracts, code: 'client_narrowed_user' }] }
-          : { ok: false, reason: 'client_narrowed_user' });
-      asUser(ids.unrestricted);
-      expect(await scheduleAccess('contract-reports')).toEqual({ ok: true });
+    it.each(['owner', 'recipient'])('refuses scheduled contract-derived report %s restricted on contracts alone', async (reader) => {
+      for (const reportId of ['contract-reports', 'deferred-revenue'] as const) {
+        asUser(resourceReaders.contracts);
+        expect(await scheduleAccess(reportId, undefined, reader === 'recipient' ? ids.unrestricted : undefined))
+          .toMatchObject(reader === 'recipient'
+            ? { users: [], refused: [{ id: resourceReaders.contracts, code: 'client_narrowed_user' }] }
+            : { ok: false, reason: 'client_narrowed_user' });
+        asUser(ids.unrestricted);
+        expect(await scheduleAccess(reportId)).toEqual({ ok: true });
+      }
     });
   });
 

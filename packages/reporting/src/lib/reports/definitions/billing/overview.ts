@@ -11,10 +11,10 @@ export const billingOverviewReport: ReportDefinition = {
   version: '1.0.0',
   
   dataResources: {
-    contract_lines: ['billing'],
+    contract_lines: ['billing', 'contracts'],
     clients: ['client'],
-    client_contracts: ['billing'],
-    contracts: ['billing'],
+    client_contracts: ['billing', 'contracts'],
+    contracts: ['billing', 'contracts'],
     invoices: ['billing'],
     service_catalog: [],
     credit_tracking: ['billing'],
