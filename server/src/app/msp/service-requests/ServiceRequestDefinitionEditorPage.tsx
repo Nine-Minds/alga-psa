@@ -624,17 +624,23 @@ export default function ServiceRequestDefinitionEditorPage() {
 
   useEffect(() => {
     if (
-      requestedSubmissionId &&
-      selectedSubmissionDetail?.submission_id === requestedSubmissionId &&
-      scrolledSubmissionRef.current !== requestedSubmissionId
+      loading ||
+      !requestedSubmissionId ||
+      selectedSubmissionDetail?.submission_id !== requestedSubmissionId ||
+      scrolledSubmissionRef.current === requestedSubmissionId
     ) {
-      scrolledSubmissionRef.current = requestedSubmissionId;
-      document.getElementById('service-request-editor-submissions')?.scrollIntoView?.({
-        behavior: 'smooth',
-        block: 'start',
-      });
+      return;
     }
-  }, [requestedSubmissionId, selectedSubmissionDetail]);
+    const submissionsSection = document.getElementById('service-request-editor-submissions');
+    if (!submissionsSection) {
+      return;
+    }
+    scrolledSubmissionRef.current = requestedSubmissionId;
+    submissionsSection.scrollIntoView?.({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  }, [loading, requestedSubmissionId, selectedSubmissionDetail]);
 
   useEffect(() => {
     const load = async () => {

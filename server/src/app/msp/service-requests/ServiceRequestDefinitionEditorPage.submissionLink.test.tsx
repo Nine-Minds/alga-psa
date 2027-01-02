@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   editorData: vi.fn(),
   listSubmissions: vi.fn(),
   submissionDetail: vi.fn(),
+  validateForPublish: vi.fn(),
 }));
 
 const stubModule = (overrides: Record<string, unknown> = {}) =>
@@ -53,7 +54,7 @@ vi.mock('./actions', () => stubModule({
   getServiceRequestTicketRoutingReferenceDataAction: vi.fn().mockResolvedValue({ boards: [], priorities: [], users: [] }),
   listServiceRequestDefinitionSubmissionsAction: state.listSubmissions,
   getServiceRequestDefinitionSubmissionDetailAction: state.submissionDetail,
-  validateServiceRequestDefinitionForPublishAction: vi.fn().mockResolvedValue({ errors: [] }),
+  validateServiceRequestDefinitionForPublishAction: state.validateForPublish,
 }));
 vi.mock('./ServiceRequestAudienceEditor', () => ({ ServiceRequestAudienceEditor: () => <div data-testid="audience-editor" /> }));
 vi.mock('./AnswerMappingSection', () => ({ AnswerMappingSection: () => null }));
@@ -103,6 +104,7 @@ describe('ServiceRequestDefinitionEditorPage ?submissionId deep link', () => {
     vi.clearAllMocks();
     state.searchParams = new URLSearchParams();
     state.editorData.mockResolvedValue(makeEditorData());
+    state.validateForPublish.mockResolvedValue({ errors: [] });
     state.listSubmissions.mockResolvedValue([
       {
         submission_id: 'sub-1',
@@ -156,6 +158,52 @@ describe('ServiceRequestDefinitionEditorPage ?submissionId deep link', () => {
     expect(screen.getByText('Ada Lovelace')).toBeTruthy();
     expect(screen.getByText('ACME Corp')).toBeTruthy();
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+  });
+
+  it('still scrolls the submissions section into view when publish validation finishes after submission detail loads', async () => {
+    state.searchParams = new URLSearchParams('submissionId=sub-1');
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    let resolveValidation!: (value: { errors: string[] }) => void;
+    state.validateForPublish.mockImplementation(
+      () => new Promise<{ errors: string[] }>((resolve) => { resolveValidation = resolve; })
+    );
+    state.submissionDetail.mockResolvedValue({
+      submission_id: 'sub-1',
+      definition_id: 'definition-1',
+      definition_version_id: 'version-1',
+      definition_version_number: 1,
+      request_name: 'Firewall Request',
+      requester_user_id: 'user-1',
+      requester_user_name: 'Ada Lovelace',
+      client_id: 'client-1',
+      client_name: 'ACME Corp',
+      contact_id: null,
+      contact_name: null,
+      execution_status: 'succeeded',
+      execution_error_summary: null,
+      created_ticket_id: null,
+      created_ticket_display: null,
+      workflow_execution_id: null,
+      submitted_at: '2026-12-21T14:30:00.000Z',
+      submitted_payload: {},
+      form_schema_snapshot: { fields: [] },
+      lookup_labels: {},
+      attachments: [],
+      audit_events: [],
+    });
+
+    render(<ServiceRequestDefinitionEditorPage />);
+
+    // Wait until submission detail has loaded while loading is still true
+    await waitFor(() => expect(state.validateForPublish).toHaveBeenCalled());
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    // Now finish publish validation so loading clears and #service-request-editor-submissions mounts
+    resolveValidation({ errors: [] });
+
+    expect(await screen.findByText(en.editor.submissions.detailTitle)).toBeTruthy();
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
   });
 
   it('leaves the editor functional when ?submissionId does not belong to this definition', async () => {
