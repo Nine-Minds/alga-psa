@@ -458,7 +458,7 @@ This matters for the default Technician role. They hold `project_task:create` an
 | See the project Billing tab | `billing:read` | The tab is hidden |
 | Configure project billing | `invoice:create` or `invoice:generate` | The change is refused |
 | Add or edit materials | `project:update` | The change is refused |
-| Pick materials from stock | `inventory:read` | The picker is empty |
+| Pick materials | `service:read`. Stock figures and products tracked by serial number also need `inventory:read`. | Without `service:read`, the picker is empty. Without `inventory:read`, serialized products cannot be added. |
 
 **Tasks**
 
