@@ -85,6 +85,8 @@ function makeAuthenticatedController(contextOverrides: Record<string, unknown> =
 describe('ApiInvoiceController recurring auth context & permission enforcement', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // The service checks the permission itself, on its own connection.
+    vi.spyOn(InvoiceService.prototype as any, 'getKnex').mockResolvedValue({ knex: {} });
   });
 
   it('wraps generateRecurringInvoice in runWithApiKeyContext (establishing API-key user + tenant) and allows invoice:generate', async () => {

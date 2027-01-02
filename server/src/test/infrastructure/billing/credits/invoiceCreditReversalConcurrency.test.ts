@@ -77,7 +77,19 @@ import { createClient } from '../../../../../test-utils/testDataFactory';
 import { currentUserRef } from '../../../../../test-utils/authModuleMock';
 import { reverseCreditApplicationsForInvoice } from '@alga-psa/billing/lib/creditReversal';
 import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
+import { InvoiceService } from '../../../../lib/api/services/InvoiceService';
+import { runWithTenant } from '@alga-psa/db';
+import { voidInvoiceLocally } from '@alga-psa/billing/lib/invoiceVoidCore';
 import { unfinalizeInvoice } from '@alga-psa/billing/actions/invoiceModification';
+
+vi.mock('../../../../lib/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/billing/services/accountingSync/accountingSyncSettings', async (importOriginal) => ({
+  ...await importOriginal<object>(),
+  hasConnectedQboRealm: async () => false,
+}));
+vi.mock('../../../../lib/eventBus/publishers', () => ({
+  publishEvent: vi.fn(), publishWorkflowEvent: vi.fn(), publishUnregisteredEventType: vi.fn(),
+}));
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -279,6 +291,26 @@ async function runReversal(
   });
 }
 
+async function waitForInvoiceLockWaiter(blockerPid: number) {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    const waiter = await db('pg_stat_activity')
+      .whereRaw('? = any(pg_blocking_pids(pid))', [blockerPid])
+      .where('query', 'ilike', '%invoices%for update%')
+      .first('pid');
+    if (waiter) return;
+    await sleep(25);
+  }
+  throw new Error('Invoice lock waiter did not reach PostgreSQL');
+}
+
+function expectInvoiceFirst(queries: string[]) {
+  const locks = queries.filter((sql) => /for update/i.test(sql));
+  expect(locks[0]).toMatch(/from "invoices".*for update/i);
+  const creditLock = locks.findIndex((sql) => /credit_tracking/i.test(sql));
+  if (creditLock !== -1) expect(creditLock).toBeGreaterThan(0);
+}
+
 describe('invoice credit reversal — real concurrency', () => {
   beforeAll(async () => {
     db = await createTestDbConnection({ runSeeds: true });
@@ -300,6 +332,88 @@ describe('invoice credit reversal — real concurrency', () => {
     const warmup = await seedFinalizedInvoice({ clientId: warmupClientId, total: 100 });
     await applyCreditToInvoiceInternal(tenant, currentUserRef.user, warmupClientId, warmup.invoiceId, 100);
   }, 180000);
+
+  it.each(['payment', 'refund'] as const)('serializes an uncommitted %s against invoice void', async (operation) => {
+    const clientId = await newTestClient(`Payment serialization ${operation}`);
+    const credit = await seedCredit(clientId, 50);
+    const { invoiceId } = await seedFinalizedInvoice({
+      clientId, total: 100, applications: [[{ credit, amount: 50 }]],
+    });
+    const actor = await db('users').where({ tenant, user_type: 'internal' }).first('user_id');
+    const userId = String(actor.user_id);
+    const context = { tenant, userId, user: { tenant, user_id: userId, user_type: 'internal' } };
+    if (operation === 'refund') {
+      await db('invoice_payments').insert({
+        tenant, invoice_id: invoiceId, payment_id: uuidv4(), amount: 50,
+        payment_method: 'manual', payment_date: new Date(),
+      });
+    }
+
+    const writerQueries: string[] = [];
+    const voidQueries: string[] = [];
+    const writerTrx = await actorA.transaction();
+    writerTrx.on('query', ({ sql }) => writerQueries.push(sql));
+    const writer = new InvoiceService();
+    vi.spyOn(writer as any, 'getKnex').mockResolvedValue({ knex: writerTrx, tenant });
+    const result = await writerTrx.raw('select pg_backend_pid() as pid');
+    let voidResult: Promise<unknown> | undefined;
+    try {
+      await runWithTenant(tenant, () => operation === 'payment'
+        ? writer.recordPayment({ invoice_id: invoiceId, payment_amount: 50, payment_method: 'manual' }, context)
+        : writer.recordRefund({ invoice_id: invoiceId, refund_amount: 50, reason: 'Manual refund' }, context));
+      expectInvoiceFirst(writerQueries);
+      expect(writerQueries.findIndex((sql) => /into "invoice_payments"/i.test(sql)))
+        .toBeGreaterThan(writerQueries.findIndex((sql) => /from "invoices".*for update/i.test(sql)));
+
+      // For refunds use the authoritative void transaction directly. The REST
+      // fast path already sees the previously committed payment and can refuse
+      // without waiting for the refund to commit.
+      voidResult = operation === 'refund'
+        ? actorB.transaction(async (trx) => {
+            trx.on('query', ({ sql }) => voidQueries.push(sql));
+            const invoice = await trx('invoices').where({ tenant, invoice_id: invoiceId }).forUpdate().first();
+            return voidInvoiceLocally(trx, tenant, {
+              invoice, actorUserId: userId, reason: 'Refund complete', now: new Date().toISOString(),
+            });
+          })
+        : runWithTenant(tenant, async () => {
+            const service = new InvoiceService();
+            vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: actorB, tenant });
+            const recordQuery = ({ sql }: { sql: string }) => voidQueries.push(sql);
+            actorB.on('query', recordQuery);
+            try {
+              return await service.voidInvoice(invoiceId, context);
+            } finally {
+              actorB.removeListener('query', recordQuery);
+            }
+          });
+      // Consume errors immediately while the waiter is held.
+      const outcome = voidResult.catch((error: unknown) => error);
+      await waitForInvoiceLockWaiter(result.rows[0].pid);
+      await writerTrx.commit();
+      if (operation === 'payment') {
+        expect(await outcome).toMatchObject({ statusCode: 409, message: expect.stringMatching(/before voiding/) });
+      } else {
+        expect(await outcome).toEqual({ ok: true });
+        expect(voidQueries.some((sql) => /credit_tracking.*for update/i.test(sql))).toBe(true);
+      }
+      expectInvoiceFirst(voidQueries);
+    } finally {
+      if (!writerTrx.isCompleted()) await writerTrx.rollback();
+      await voidResult?.catch(() => undefined);
+    }
+
+    const invoice = await db('invoices').where({ tenant, invoice_id: invoiceId }).first();
+    const payments = await db('invoice_payments').where({ tenant, invoice_id: invoiceId }).sum('amount as total').first();
+    const cancellations = await db('transactions').where({ tenant, invoice_id: invoiceId, type: 'invoice_cancelled' });
+    const paid = operation === 'payment';
+    expect(invoice.status).toBe(paid ? 'paid' : 'cancelled');
+    expect(Number(invoice.credit_applied)).toBe(paid ? 50 : 0);
+    expect(Number(payments?.total)).toBe(paid ? 50 : 0);
+    expect(await remainingAmount(credit.creditId)).toBe(paid ? 0 : 50);
+    expect(cancellations).toHaveLength(paid ? 0 : 1);
+    expect(await adjustmentsFor(invoiceId)).toHaveLength(paid ? 0 : 1);
+  }, 30_000);
 
   afterAll(async () => {
     await actorA?.destroy();

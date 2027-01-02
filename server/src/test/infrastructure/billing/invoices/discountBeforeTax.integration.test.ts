@@ -268,15 +268,16 @@ describe('Discounts apply before tax (integration, integer cents)', () => {
       ]
     });
     expect(invoice.tax).toBe(800);
-    const { updateManualInvoice } = await import('@alga-psa/billing/actions');
-    const updated: any = unwrapManualInvoice(await updateManualInvoice(invoice.invoice_id, {
-      clientId: context.clientId,
-      items: [
+    const { updateInvoiceManualItems } = await import('@alga-psa/billing/actions');
+    const updated: any = await updateInvoiceManualItems(invoice.invoice_id, {
+      removedItemIds: invoice.invoice_charges.map((item: any) => item.item_id),
+      updatedItems: [],
+      newItems: [
         { service_id: a, description: 'A', quantity: 2, rate: 10000 },
         { description: '20% off', quantity: 1, rate: 20, is_discount: true,
-          discount_type: 'percentage', service_id: '', applies_to_service_id: a }
-      ]
-    } as any));
+          discount_type: 'percentage', service_id: '', applies_to_service_id: a },
+      ] as any,
+    });
     await expectInvoiceInvariants(updated);
     // Doubled line 20000, recomputed discount 4000, base 16000.
     expect(updated.subtotal).toBe(16000);

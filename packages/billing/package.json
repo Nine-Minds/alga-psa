@@ -77,6 +77,10 @@
       "types": "./src/lib/catalog/productCatalogCore.ts",
       "import": "./dist/lib/catalog/productCatalogCore.mjs"
     },
+    "./lib/payments/paymentServiceInternal": {
+      "types": "./src/lib/payments/paymentServiceInternal.ts",
+      "import": "./dist/lib/payments/paymentServiceInternal.mjs"
+    },
     "./lib/payments/invoicePaymentUrls": {
       "types": "./src/lib/payments/invoicePaymentUrls.ts",
       "import": "./dist/lib/payments/invoicePaymentUrls.mjs"

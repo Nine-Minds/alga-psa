@@ -12,10 +12,14 @@ describe('invoice update field classification', () => {
   const createKeys = Object.keys(createInvoiceSchema.shape);
   const baseKeys = Object.keys(baseInvoiceSchema.shape);
 
-  it('every lifecycle-owned field exists on the invoice schema (or is tenant)', () => {
+  // Payment totals are named by callers but are not on the schema. They are
+  // classified so a create or update that sends them is refused, not stripped.
+  const refusedOffSchema: readonly string[] = ['tenant', 'total_paid', 'amount_paid'];
+
+  it('every lifecycle-owned field exists on the invoice schema (or is refused by name)', () => {
     for (const field of LIFECYCLE_OWNED_FIELDS) {
       expect(
-        field === 'tenant' || createKeys.includes(field) || baseKeys.includes(field),
+        refusedOffSchema.includes(field) || createKeys.includes(field) || baseKeys.includes(field),
         field,
       ).toBe(true);
     }

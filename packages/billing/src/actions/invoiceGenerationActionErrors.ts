@@ -29,6 +29,7 @@ import {
   RECURRING_PERIODS_NOT_MATERIALIZED_MESSAGE_KEY,
   NO_ACTIVE_CONTRACT_LINES_MESSAGE_KEY,
   NOTHING_TO_BILL_MESSAGE_KEY,
+  BILLING_CYCLE_MISMATCH_MESSAGE,
 } from './invoiceGeneration.constants';
 
 export type InvoiceGenerationActionError = ActionMessageErrorShape | ActionPermissionErrorShape;
@@ -180,6 +181,7 @@ export function invoiceGenerationActionErrorFrom(error: unknown): InvoiceGenerat
       return actionError('Billing cycle has invalid dates. Please review the cycle and try again.', 'msp/invoicing:errors.billingCycle.invalidDates');
     }
     if (
+      error.message === BILLING_CYCLE_MISMATCH_MESSAGE ||
       error.message === 'No recurring execution windows selected' ||
       error.message === 'Project billing configuration not found' ||
       error.message === 'Project is configured for recurring invoice generation' ||

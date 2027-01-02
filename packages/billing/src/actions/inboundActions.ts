@@ -222,7 +222,6 @@ async function updateMappedInvoice(
       }
       const voided = await voidInvoiceLocally(trx, tenant, {
         invoice: current,
-        lockedInvoice: current,
         reason: 'Cancelled by inbound webhook',
         actorUserId: null,
         now: new Date().toISOString(),

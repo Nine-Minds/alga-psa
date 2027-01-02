@@ -753,7 +753,6 @@ describe('AutomaticInvoices recurring due-work UI', () => {
           {
             groupKey: 'candidate-month-end',
             selectorInputs: [clientRow.selectorInput],
-            billingCycleId: 'cycle-2025-03',
           },
         ],
       });
@@ -1403,7 +1402,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     });
 
     const [generateCall] = generateInvoicesAsRecurringBillingRunMock.mock.calls;
-    expect(generateCall?.[0]?.groupedTargets?.[0]?.billingCycleId).toBeNull();
+    expect(generateCall?.[0]?.groupedTargets?.[0]).not.toHaveProperty('billingCycleId');
     expect(generateCall?.[0]?.groupedTargets?.[0]?.selectorInputs?.[0]?.billingCycleId).toBeUndefined();
   });
 
@@ -1451,14 +1450,14 @@ describe('AutomaticInvoices recurring due-work UI', () => {
         groupedTargets: [
           expect.objectContaining({
             selectorInputs: [clientRow.selectorInput],
-            billingCycleId: 'cycle-2025-03',
           }),
         ],
       });
     });
 
     const [generateCall] = generateInvoicesAsRecurringBillingRunMock.mock.calls;
-    expect(generateCall?.[0]?.groupedTargets?.[0]?.billingCycleId).toBe('cycle-2025-03');
+    // The server derives the cycle link; the screen never asserts one.
+    expect(generateCall?.[0]?.groupedTargets?.[0]).not.toHaveProperty('billingCycleId');
     expect(generateCall?.[0]?.groupedTargets?.[0]?.selectorInputs?.[0]?.billingCycleId).toBeUndefined();
     expect(generateCall?.[0]?.groupedTargets?.[0]?.selectorInputs?.[0]?.executionWindow?.kind).toBe(
       'client_cadence_window',
@@ -1806,7 +1805,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     });
 
     const [generateCall] = generateInvoicesAsRecurringBillingRunMock.mock.calls;
-    expect(generateCall?.[0]?.groupedTargets?.[0]?.billingCycleId).toBeNull();
+    expect(generateCall?.[0]?.groupedTargets?.[0]).not.toHaveProperty('billingCycleId');
   });
 
   it.each(['selection', 'preview'])('does not announce success when %s generation creates zero invoices', async (flow) => {

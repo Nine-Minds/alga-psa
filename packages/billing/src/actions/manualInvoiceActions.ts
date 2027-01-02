@@ -4,17 +4,15 @@ import { v4 as uuidv4 } from 'uuid';
 import { generateInvoiceNumber } from './invoiceGeneration';
 import { InvoiceViewModel, DiscountType, ManualInvoiceSourceLink } from '@alga-psa/types';
 import { TaxService } from '../services/taxService';
-import { BillingEngine } from '../lib/billing/billingEngine';
-import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import * as invoiceService from '../services/invoiceService';
-import { calculateTaxAfterCommit, inCommitHookTransaction, rereadAfterTaxAttempt } from '../lib/tax-provider/calculateAfterCommit';
+import { calculateTaxAfterCommit, rereadAfterTaxAttempt } from '../lib/tax-provider/calculateAfterCommit';
 import Invoice from '../models/invoice';
 import { withAuth } from '@alga-psa/auth';
 import { getSession } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
+import { hasMspInvoicePermission } from '../lib/invoiceAuthorization';
 import { getAnalyticsAsync } from '../lib/authHelpers';
 
-import { tenantDb, resolveTenantToday } from '@alga-psa/db';
+import { tenantDb } from '@alga-psa/db';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
 import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { enqueueInvoiceAutoExport } from '../services/accountingSync/syncProducers';
@@ -25,7 +23,6 @@ import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
 import { resolveManualInvoiceCurrency } from '../lib/billing/resolveManualInvoiceCurrency';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import logger from '@alga-psa/core/logger';
-import { findLinkedReopenRefusal } from '../lib/algapayLinkedRecords';
 import {
   ManualInvoiceError,
   type ManualInvoiceErrorCode,
@@ -75,11 +72,6 @@ export type ManualInvoiceResult =
   | { success: true; invoice: InvoiceViewModel }
   | ManualInvoiceFailure;
 
-export type ManualInvoiceUpdateResult =
-  | { success: true; invoice: InvoiceViewModel }
-  | ManualInvoiceFailure
-  | { success: false; error: string };
-
 interface ManualInvoiceLogContext {
   tenant: string;
   clientId: string;
@@ -91,9 +83,8 @@ function handledManualInvoiceFailure(
   message: string,
   context: ManualInvoiceLogContext,
   params: Record<string, string> = {},
-  action = 'generateManualInvoice',
 ): ManualInvoiceFailure {
-  logger.warn(`[${action}] ${code}`, {
+  logger.warn(`[generateManualInvoice] ${code}`, {
     ...context,
     ...params,
   });
@@ -110,11 +101,9 @@ function handledManualInvoiceFailure(
 function unexpectedManualInvoiceFailure(
   error: unknown,
   context: ManualInvoiceLogContext,
-  action = 'generateManualInvoice',
-  message = 'Unexpected error generating invoice',
 ): ManualInvoiceFailure {
   const ref = crypto.randomUUID().slice(0, 8);
-  logger.error(`[${action}] UNEXPECTED`, {
+  logger.error('[generateManualInvoice] UNEXPECTED', {
     ...context,
     ref,
     error: error instanceof Error ? error.message : String(error),
@@ -125,8 +114,8 @@ function unexpectedManualInvoiceFailure(
     success: false,
     code: 'UNEXPECTED',
     params: { ref },
-    message,
-    error: message,
+    message: 'Unexpected error generating invoice',
+    error: 'Unexpected error generating invoice',
     ref,
   };
 }
@@ -177,7 +166,7 @@ export const generateManualInvoice = withAuth(async (
   };
 
   try {
-    if (!await hasPermission(user, 'billing', 'create')) {
+    if (!await hasMspInvoicePermission(user, tenant, ['billing', 'create'])) {
       return handledManualInvoiceFailure(
         'PERMISSION_DENIED',
         'Permission denied: billing create required',
@@ -349,94 +338,4 @@ export const generateManualInvoice = withAuth(async (
 
     return unexpectedManualInvoiceFailure(error, context);
   }
-});
-
-export const updateManualInvoice = withAuth(async (
-  user,
-  { tenant },
-  invoiceId: string,
-  request: ManualInvoiceRequest
-): Promise<ManualInvoiceUpdateResult> => {
-  if (!await hasPermission(user, 'billing', 'update')) {
-    return { success: false, error: 'Permission denied: billing update required' };
-  }
-
-  const { session, knex } = await invoiceService.validateSessionAndTenant();
-  const { clientId, items } = request;
-
-  // Verify invoice exists and is manual
-  const existingInvoice = await tenantDb(knex, tenant).table('invoices')
-    .where({
-      invoice_id: invoiceId,
-      is_manual: true,
-      tenant
-    })
-    .first();
-
-  if (!existingInvoice) {
-    return { success: false, error: 'Manual invoice not found. It may have been updated or deleted. Please refresh and try again.' };
-  }
-
-  // Get client details
-  const client = await invoiceService.getClientDetails(knex, tenant, clientId);
-  const currentDate = (await resolveTenantToday(knex, tenant)).toString();
-  const billingEngine = new BillingEngine();
-
-  // Replace the charges and recalculate in one transaction: if tax cannot be
-  // calculated, the invoice keeps its original charges and totals.
-  // The commit hooks run before this resolves, so the tax provider has been asked
-  // by the time the invoice is read back.
-  try {
-    const refusal = await inCommitHookTransaction(knex, async (trx) => {
-      await lockTenantBilling(trx, tenant);
-
-      await tenantDb(trx, tenant).table('invoices').where({ invoice_id: invoiceId }).forUpdate().first('invoice_id');
-      // Refund notes are fixed records; a source invoice's charges are referenced
-      // by its adjustment, so replacing them would fail on the foreign key.
-      const linkedRefusal = await findLinkedReopenRefusal(trx, tenant, invoiceId);
-      if (linkedRefusal) return linkedRefusal.message;
-
-      // Delete existing items
-      await tenantDb(trx, tenant).table('invoice_charges')
-        .where({
-          invoice_id: invoiceId,
-          tenant
-        })
-        .delete();
-
-      // Insert new items using the dedicated manual service function
-      await invoiceService.persistManualInvoiceCharges(
-        trx,
-        invoiceId,
-        items, // Assuming items match ManualInvoiceItemInput structure
-        client,
-        session,
-        tenant
-      );
-
-      // Update invoice updated_at timestamp and currency if provided
-      await tenantDb(trx, tenant).table('invoices')
-        .where({ invoice_id: invoiceId })
-        .update({
-          updated_at: currentDate,
-          ...(request.currency_code ? { currency_code: request.currency_code } : {})
-        });
-
-      // Recalculate the entire invoice
-      await billingEngine.recalculateInvoice(invoiceId, trx, tenant);
-    });
-    if (refusal) {
-      return { success: false, error: refusal };
-    }
-  } catch (error) {
-    const context = { tenant, clientId, userId: session.user.id };
-    return error instanceof ManualInvoiceError
-      ? handledManualInvoiceFailure(error.code, error.message, context, error.params, 'updateManualInvoice')
-      : unexpectedManualInvoiceFailure(error, context, 'updateManualInvoice', 'Unexpected error updating invoice');
-  }
-
-  return {
-    success: true,
-    invoice: await Invoice.getFullInvoiceById(knex, tenant, invoiceId),
-  };
 });

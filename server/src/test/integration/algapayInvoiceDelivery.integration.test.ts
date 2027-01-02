@@ -79,8 +79,8 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   };
 });
 
-vi.mock('@alga-psa/billing/actions/paymentActions', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@alga-psa/billing/actions/paymentActions')>();
+vi.mock('@alga-psa/billing/lib/payments/paymentServiceInternal', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/billing/lib/payments/paymentServiceInternal')>();
   return {
     ...actual,
     getPaymentService: async (tenant: string) => testRuntime.directProviderConfigured ? {

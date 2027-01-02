@@ -23965,7 +23965,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/financial/bulk/invoices",
     "displayName": "Run bulk invoice operation",
     "summary": "Run bulk invoice operation",
-    "description": "FinancialService.bulkInvoiceOperation() runs finalize or cancel against the canonical invoice engines (1–50 ids). finalize requires invoice:finalize; cancel voids eligible invoices through the canonical void engine (invoice:update, plus accounting_integrations:remote_mutate when an accounting integration is connected). Each id runs independently; per-id results carry success, error and outcome (finalized/voided). Bulk send is unsupported until canonical recipient delivery is implemented; standalone invoice send behavior is unchanged. apply_credit is unsupported: use POST /api/v1/financial/invoices/{id}/credit.",
+    "description": "FinancialService.bulkInvoiceOperation() runs finalize or cancel against the canonical invoice engines (1–50 ids). finalize requires invoice:finalize; cancel voids eligible invoices through the canonical void engine (invoice:void, plus accounting_integrations:remote_mutate when an accounting integration is connected). Each id runs independently; per-id results carry success, error and outcome (finalized/voided). Bulk send is unsupported. The standalone send endpoint requires a finalized invoice. apply_credit is unsupported: use POST /api/v1/financial/invoices/{id}/credit.",
     "tags": [
       "Financial"
     ],
@@ -30192,7 +30192,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/{id}/send",
     "displayName": "Send invoice",
     "summary": "Send invoice",
-    "description": "Sends one invoice to provided recipient addresses.",
+    "description": "Sends a finalized invoice to the supplied recipients. Drafts must be finalized first. Retry with the same recipient list, email options and delivery ID. When delivery_id is omitted, an identical request for the same invoice is treated as a retry. Use a fresh UUID for an intentional resend.",
     "tags": [
       "Invoices"
     ],
@@ -30213,6 +30213,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "requestBodySchema": {
       "type": "object",
       "properties": {
+        "delivery_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Reuse the same ID and email options to retry. Use a fresh UUID for an intentional resend."
+        },
         "email_addresses": {
           "type": "array",
           "items": {

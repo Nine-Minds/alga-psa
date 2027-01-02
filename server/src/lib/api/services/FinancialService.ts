@@ -207,7 +207,7 @@ interface FinancialAnalytics {
  * bulkInvoiceOperationSchema without an entry). Each command delegates to the
  * canonical engine and names the permission the dispatcher checks before the
  * batch and at each item boundary. `cancel` requires bulk void authority;
- * InvoiceService.voidInvoice also enforces invoice:update and
+ * InvoiceService.voidInvoice also enforces invoice:void and
  * accounting_integrations:remote_mutate. Bulk send
  * remains unavailable until canonical recipient delivery is implemented.
  */
@@ -1857,9 +1857,8 @@ export class FinancialService extends BaseService<ITransaction> {
       throw new BadRequestError(`Unsupported operation: ${String(operation.operation)}`);
     }
 
-    // Service-level checks protect non-route callers too. Preserve the coarse
-    // API surface permission as well as the canonical lifecycle permission.
-    await this.validatePermissions('update', 'invoice', context);
+    // Match the financial route's permission for direct callers as well.
+    await this.validatePermissions('update', 'financial', context);
     await this.validatePermissions(command.permission, 'invoice', context);
 
     const { knex } = await this.getKnex();

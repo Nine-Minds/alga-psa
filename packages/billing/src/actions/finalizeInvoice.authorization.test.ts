@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { createTenantKnex, hasPermission, validateInvoiceFinalization, validateInvoiceFinalizationInternal } = vi.hoisted(() => ({
@@ -22,11 +23,18 @@ vi.mock('./taxSourceActions', () => ({
 import { createTenantKnex as createTenantKnexMock } from '@alga-psa/db';
 import { hasPermission as hasPermissionMock } from '@alga-psa/auth/rbac';
 import { validateInvoiceFinalization as validateEngineEntry } from './taxSourceActions';
-import { finalizeInvoice } from './invoiceModification';
+import { finalizeInvoice, unfinalizeInvoice } from './invoiceModification';
 
-const updateOnlyUser = { user_id: 'update-only', grants: new Set(['invoice:update']) };
+const require = createRequire(import.meta.url);
+// Resolved at runtime: a literal path would add a billing -> server project edge.
+const catalogPath = new URL('../../../../server/migrations/utils/permissions/catalog.cjs', import.meta.url).pathname;
+const { ACTIVE_PERMISSIONS } = require(catalogPath);
+
+const updateOnlyUser = { tenant: 'tenant-1', user_type: 'internal', user_id: 'update-only', grants: new Set(['invoice:update']) };
 const finalizeCapableUser = {
   user_id: 'finalize-capable',
+  tenant: 'tenant-1',
+  user_type: 'internal',
   grants: new Set(['invoice:update', 'invoice:finalize']),
 };
 
@@ -42,22 +50,30 @@ describe('finalizeInvoice authorization', () => {
     vi.mocked(validateEngineEntry).mockResolvedValue({ canFinalize: false, error: 'engine reached' } as any);
   });
 
-  it('denies an authenticated update-only user before entering the finalization engine', async () => {
-    const result = await (finalizeInvoice as any)(updateOnlyUser, { tenant: 'tenant-1' }, 'invoice-1');
+  it.each([finalizeInvoice, unfinalizeInvoice])('denies an update-only user before reading an invoice', async (action) => {
+    const result = await (action as any)(updateOnlyUser, { tenant: 'tenant-1' }, 'invoice-1');
 
     expect(result).toMatchObject({
       permissionError: 'Permission denied: invoice finalize required',
       messageKey: 'msp/invoicing:errors.permissions.invoiceFinalize',
     });
-    expect(hasPermissionMock).toHaveBeenCalledWith(updateOnlyUser, 'invoice', 'finalize');
+    expect(hasPermissionMock).toHaveBeenCalledWith(updateOnlyUser, 'invoice', 'finalize', undefined);
     expect(createTenantKnexMock).not.toHaveBeenCalled();
     expect(validateEngineEntry).not.toHaveBeenCalled();
+  });
+
+  it.each(['msp:Admin', 'msp:Finance'])('keeps default %s lifecycle grants', (role) => {
+    for (const [resource, action] of [['invoice', 'finalize'], ['invoice', 'void'], ['financial', 'update']]) {
+      const permission = ACTIVE_PERMISSIONS.find((entry: { resource: string; action: string }) =>
+        entry.resource === resource && entry.action === action);
+      expect(permission.defaultGrants.psa).toContain(role);
+    }
   });
 
   it('admits a finalize-capable user and reaches the finalization engine', async () => {
     await (finalizeInvoice as any)(finalizeCapableUser, { tenant: 'tenant-1' }, 'invoice-1');
 
-    expect(hasPermissionMock).toHaveBeenCalledWith(finalizeCapableUser, 'invoice', 'finalize');
+    expect(hasPermissionMock).toHaveBeenCalledWith(finalizeCapableUser, 'invoice', 'finalize', undefined);
     expect(createTenantKnexMock).toHaveBeenCalledOnce();
     expect(validateEngineEntry).toHaveBeenCalledWith('invoice-1');
   });

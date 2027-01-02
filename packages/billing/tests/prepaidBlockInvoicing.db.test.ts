@@ -1,10 +1,27 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import knexLib from 'knex';
 import type { Knex } from 'knex';
 import { BillingEngine } from '../src/lib/billing/billingEngine';
 import { persistInvoiceCharges } from '../src/services/invoiceService';
 import { applyPrepaidCoverage } from '../src/lib/billing/chargeResolution/prepaidBlockRules';
+
+import { generateInvoiceForSelectionInput } from '../src/actions/invoiceGeneration';
+import { buildClientCadenceDueSelectionInput } from '@alga-psa/shared/billingClients/recurringRunExecutionIdentity';
+
+const actor = vi.hoisted(() => ({ user: null as { user_id: string; tenant: string; user_type: string } | null }));
+vi.mock('@alga-psa/auth', async (importOriginal) => ({
+  ...await importOriginal<object>(),
+  withAuth: (action: (...args: any[]) => unknown) => async (...args: unknown[]) => {
+    if (!actor.user) throw new Error('Test actor required');
+    const { runWithTenant } = await import('@alga-psa/db');
+    return runWithTenant(actor.user.tenant, () => action(actor.user, { tenant: actor.user!.tenant }, ...args));
+  },
+}));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/billing/services/accountingSync/syncProducers', () => ({
+  enqueueInvoiceAutoExport: async () => undefined,
+}));
 
 // Guarded DB test for Prepaid Block invoicing (engine + persistence). Run with
 // HOUR_BLOCK_DB_TESTS=1 (see hourBlockService.db.test.ts for the env vars).
@@ -79,9 +96,10 @@ async function teardown(w: World) {
   const { db, tenant } = w;
   for (const table of [
     'hour_block_time_allocations', 'hour_block_audit', 'hour_block_service_scopes', 'hour_blocks',
-    'contract_line_block_issuances', 'invoice_charges', 'invoices', 'time_entries', 'tickets',
+    'contract_line_block_issuances', 'transactions', 'invoice_charges', 'invoices', 'client_billing_cycles',
+    'next_number', 'client_tax_settings', 'client_tax_rates', 'time_entries', 'tickets',
     'contract_line_prepaid_blocks', 'contract_line_services', 'client_billing_profiles', 'contract_lines', 'client_contracts',
-    'contracts', 'service_catalog', 'service_types', 'users', 'clients', 'tenants',
+    'contracts', 'service_catalog', 'service_types', 'users', 'clients', 'tax_rates', 'tax_regions', 'tenants',
   ]) {
     await db(table).where({ tenant }).delete();
   }
@@ -244,6 +262,48 @@ describe.runIf(enabled)('Prepaid Block invoicing (persistence)', () => {
     });
     return invoiceId;
   }
+
+  it('T003 refuses a cycle assertion on a real prepaid issuance and persists no cycle when it is billed', async () => {
+    const w = await setup();
+    try {
+      const { db, tenant, clientId, issuanceId } = w;
+      actor.user = { user_id: w.userId, tenant, user_type: 'internal' };
+      // Resolved at runtime: a literal path would add a billing -> server project edge.
+      const helpersPath = new URL('../../../server/test-utils/billingTestHelpers.ts', import.meta.url).pathname;
+      const { setupClientTaxConfiguration } = await import(/* @vite-ignore */ helpersPath);
+      await setupClientTaxConfiguration({ db, tenantId: tenant, clientId } as any, { taxPercentage: 0 });
+      const billingProfileId = uuidv4();
+      await db('client_billing_profiles').insert({
+        tenant, billing_profile_id: billingProfileId, client_id: clientId, name: 'Default', is_default: true,
+      });
+      const cycleId = uuidv4();
+      await db('client_billing_cycles').insert({
+        tenant, billing_cycle_id: cycleId, billing_profile_id: billingProfileId, client_id: clientId, effective_date: '2026-03-01',
+        billing_cycle: 'monthly', period_start_date: '2026-03-01', period_end_date: '2026-04-01',
+      });
+      const selector = buildClientCadenceDueSelectionInput({
+        clientId, windowStart: '2026-03-01', windowEnd: '2026-04-01',
+        scheduleKey: `schedule:${tenant}:prepaid_block:${issuanceId}`,
+        periodKey: `period:2026-03-01:2026-04-01:prepaid_block:${issuanceId}`,
+      });
+      const options = { invoiceDate: '2026-03-31' as const };
+      expect(await generateInvoiceForSelectionInput(selector, options, { billingCycleId: cycleId }))
+        .toMatchObject({ actionError: expect.stringContaining('does not match') });
+      expect(await db('invoices').where({ tenant })).toHaveLength(0);
+      expect(await db('contract_line_block_issuances').where({ tenant, issuance_id: issuanceId }).first())
+        .toMatchObject({ status: 'scheduled' });
+
+      const generated = await generateInvoiceForSelectionInput(selector, options);
+      expect(generated).toMatchObject({ invoice_id: expect.any(String) });
+      expect(await db('invoices').where({ tenant, client_id: clientId }).first())
+        .toMatchObject({ billing_cycle_id: null });
+      expect(await db('contract_line_block_issuances').where({ tenant, issuance_id: issuanceId }).first())
+        .toMatchObject({ status: 'invoiced' });
+    } finally {
+      actor.user = null;
+      await teardown(w);
+    }
+  });
 
   it('generate creates a pending block linked to the charge, with expiry from the invoice date', async () => {
     const w = await setup();

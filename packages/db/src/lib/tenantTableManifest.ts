@@ -601,6 +601,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'billing_profile_autopay', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'invoice_payment_links', deletion: 'ordered' },
   { table: 'invoice_payments', deletion: 'ordered' },
+  { table: 'invoice_email_deliveries', deletion: 'ordered', clientKeyed: { by: 'parent', chain: [{ column: 'invoice_id', table: 'invoices' }] } },
   { table: 'payment_confirmation_emails', deletion: 'ordered' },
   { table: 'invoice_template_assignments', deletion: 'ordered' },
   { table: 'hour_block_audit', deletion: 'ordered' },

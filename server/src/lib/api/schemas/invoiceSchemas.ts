@@ -551,6 +551,7 @@ const finalizeInvoiceSchema = z.object({
 // Send invoice schema
 const sendInvoiceSchema = z.object({
   invoice_id: uuidSchema,
+  delivery_id: uuidSchema.optional(),
   email_addresses: z.array(z.string().email()).min(1),
   subject: z.string().optional(),
   message: z.string().optional(),

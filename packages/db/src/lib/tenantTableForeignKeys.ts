@@ -625,6 +625,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'invoice_charges', parent: 'sales_order_lines', column: 'so_line_id', deleteRule: 'SET NULL', name: 'fk_invoice_charges_so_line' },
   { child: 'invoice_charges', parent: 'service_catalog', column: 'applies_to_service_id', deleteRule: 'NO ACTION', name: 'invoice_items_tenant_applies_to_service_id_foreign' },
   { child: 'invoice_charges', parent: 'service_catalog', column: 'service_id', deleteRule: 'NO ACTION', name: 'invoice_items_tenant_service_id_foreign' },
+  { child: 'invoice_email_deliveries', parent: 'invoices', column: 'invoice_id', deleteRule: 'CASCADE', name: 'invoice_email_deliveries_invoice_foreign' },
   { child: 'invoice_payment_links', parent: 'invoices', column: 'invoice_id', deleteRule: 'CASCADE', name: 'invoice_payment_links_tenant_invoice_id_foreign' },
   { child: 'invoice_payment_links', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'invoice_payment_links_tenant_foreign' },
   { child: 'invoice_payments', parent: 'invoices', column: 'invoice_id', deleteRule: 'CASCADE', name: 'invoice_payments_tenant_invoice_id_foreign' },

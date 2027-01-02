@@ -9,6 +9,10 @@ import { remarkProviderInvoiceTax } from '@alga-psa/billing/lib/tax-provider/rem
 import { calculateTaxAfterCommit, rereadAfterTaxAttempt } from '@alga-psa/billing/lib/tax-provider/calculateAfterCommit';
 import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { Knex } from 'knex';
+import { claimDelivery, finishDelivery, readDelivery, type DeliveryFinishState } from '@shared/lib/deliveryLedger';
+import {
+  INVOICE_EMAIL_LEDGER, InvoiceDeliveryIncompleteError, invoiceEmailOperation, type InvoiceEmailDeliveryRow,
+} from './invoiceEmailDelivery';
 import { Temporal } from '@js-temporal/polyfill';
 import { v4 as uuidv4 } from 'uuid';
 import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb } from '@alga-psa/db';
@@ -17,7 +21,8 @@ import { formatLocationAddress } from '@alga-psa/core';
 import { DEFAULT_UNIT_CODE, resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { createTenantKnex } from '../../db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
-import { hasPermission } from '../../auth/rbac';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
+import { isMspPrincipalUserType } from '@alga-psa/types';
 import { describeStatusChangeBlock } from '../../invoices/invoiceStatusPolicy';
 import { auditLog } from '../../logging/auditLog';
 import { publishEvent, publishUnregisteredEventType, publishWorkflowEvent } from '../../eventBus/publishers';
@@ -49,6 +54,8 @@ import {
   NOTHING_TO_BILL_MESSAGE_KEY,
   RECURRING_PERIODS_NOT_MATERIALIZED_MESSAGE_KEY,
 } from '@alga-psa/billing/actions/invoiceGeneration.constants';
+import { hasAlgaPayPendingPayment } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
+import { resolveInvoiceDeliveryPlan } from '@alga-psa/billing/services/algapay/invoiceDeliveryService';
 import { BillingEngine } from '@alga-psa/billing/services';
 import { isAlgaPayFlagEnabled } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
 import { isAlgaPaySettlementEligibleInvoice } from '@alga-psa/billing/services/algapay/publishPolicy';
@@ -407,24 +414,6 @@ export class InvoiceService extends BaseService<IInvoice> {
     return summarizeInvoiceRecurringProvenance(charges);
   }
 
-  /**
-   * A billing profile may only be attached to an invoice of the client that
-   * owns it, and only while the profile is active.
-   */
-  /**
-   * RBAC check against the caller's user record, the same check ApiBaseController.checkPermission
-   * runs. Use this, not validatePermissions (which only checks that a userId is present).
-   */
-  private async assertInvoicePermission(context: ServiceContext, action: string): Promise<void> {
-    if (!context.user) {
-      throw new ForbiddenError(`Permission denied: Cannot ${action} invoice - no user context`);
-    }
-    const { knex } = await this.getKnex();
-    if (!(await hasPermission(context.user, 'invoice', action, knex))) {
-      throw new ForbiddenError(`Permission denied: Cannot ${action} invoice`);
-    }
-  }
-
   private async assertClientInTenant(trx: Knex.Transaction, tenant: string, clientId: unknown): Promise<void> {
     const client = typeof clientId === 'string' && clientId
       ? await tenantDb(trx, tenant).table('clients').where({ client_id: clientId }).first('client_id')
@@ -664,63 +653,66 @@ export class InvoiceService extends BaseService<IInvoice> {
    * Get invoice by ID with detailed information
    */
   async getById(id: string, context: ServiceContext, options?: any): Promise<IInvoice | null> {
-      await this.validatePermissions(context, 'invoice', 'read');
-  
-      const { knex } = await this.getKnex();
-      
-      return withTransaction(knex, async (trx) => {
-        const baseInvoice = await this.buildBaseQuery(trx, context)
-          .where('invoices.invoice_id', id)
-          .first();
-  
-        if (!baseInvoice) {
-          return null;
-        }
+    await this.validatePermissions(context, 'invoice', 'read');
+    return this.loadInvoice(id, context, options);
+  }
 
-        const [invoice] = await this.mergeRecurringSummary(trx, context, [baseInvoice as any]);
-  
-        // Get related data based on options
-        const includeItems = options?.include_items !== false;
-        const includeTransactions = options?.include_transactions === true;
-        const includeClient = options?.include_client !== false;
-  
-        const [lineItems, client, billingCycle, taxDetails, payments, credits] = await Promise.all([
-          includeItems ? this.getInvoiceLineItems(id, trx, context) : [],
-          includeClient ? this.getInvoiceClient(invoice.client_id, trx, context) : null,
-          invoice.billing_cycle_id ? this.getBillingCycle(invoice.billing_cycle_id, trx, context) : null,
-          invoice.tax_rate_id ? this.getTaxDetails(invoice.tax_rate_id, trx, context) : null,
-          includeTransactions ? this.getInvoicePayments(id, trx, context) : [],
-          includeTransactions ? this.getInvoiceCredits(id, trx, context) : []
-        ]);
-  
-        const result: any = {
-          ...invoice,
-          _links: this.generateInvoiceLinks(invoice)
-        };
-  
-        if (includeItems) {
-          result.line_items = lineItems;
-          result.invoice_charges = lineItems; // Alias for controller compatibility
-        }
-        if (includeClient) {
-          result.client = client;
-        }
-        if (billingCycle) {
-          result.billing_cycle = billingCycle;
-        }
-        if (taxDetails) {
-          result.tax_details = taxDetails;
-        }
-        if (includeTransactions) {
-          result.payments = payments;
-          result.credits = credits;
-          result.transactions = [...payments, ...credits]; // Combined for transactions endpoint
-        }
-  
-        return result;
-      });
-    }
+  /** Hydrate a response after the calling command has authorized and committed. */
+  private async loadInvoice(id: string, context: ServiceContext, options?: any): Promise<IInvoice | null> {
+    const { knex } = await this.getKnex();
 
+    return withTransaction(knex, async (trx) => {
+      const baseInvoice = await this.buildBaseQuery(trx, context)
+        .where('invoices.invoice_id', id)
+        .first();
+
+      if (!baseInvoice) {
+        return null;
+      }
+
+      const [invoice] = await this.mergeRecurringSummary(trx, context, [baseInvoice as any]);
+
+      // Get related data based on options
+      const includeItems = options?.include_items !== false;
+      const includeTransactions = options?.include_transactions === true;
+      const includeClient = options?.include_client !== false;
+
+      const [lineItems, client, billingCycle, taxDetails, payments, credits] = await Promise.all([
+        includeItems ? InvoiceModel.getInvoiceCharges(trx, context.tenant, id) : [],
+        includeClient ? this.getInvoiceClient(invoice.client_id, trx, context) : null,
+        invoice.billing_cycle_id ? this.getBillingCycle(invoice.billing_cycle_id, trx, context) : null,
+        invoice.tax_rate_id ? this.getTaxDetails(invoice.tax_rate_id, trx, context) : null,
+        includeTransactions ? this.getInvoicePayments(id, trx, context) : [],
+        includeTransactions ? this.getInvoiceCredits(id, trx, context) : []
+      ]);
+
+      const result: any = {
+        ...invoice,
+        _links: this.generateInvoiceLinks(invoice)
+      };
+
+      if (includeItems) {
+        result.line_items = lineItems;
+        result.invoice_charges = lineItems; // Alias for controller compatibility
+      }
+      if (includeClient) {
+        result.client = client;
+      }
+      if (billingCycle) {
+        result.billing_cycle = billingCycle;
+      }
+      if (taxDetails) {
+        result.tax_details = taxDetails;
+      }
+      if (includeTransactions) {
+        result.payments = payments;
+        result.credits = credits;
+        result.transactions = [...payments, ...credits]; // Combined for transactions endpoint
+      }
+
+      return result;
+    });
+  }
 
   /**
    * Create a new invoice
@@ -737,7 +729,7 @@ export class InvoiceService extends BaseService<IInvoice> {
    * here; it is not accepted from a create body.
    */
   async duplicate(invoiceId: string, context: ServiceContext): Promise<IInvoice> {
-    await this.assertInvoicePermission(context, 'create');
+    await this.validatePermissions(context, 'invoice', 'create');
     const original: any = await this.getById(invoiceId, context, { include_items: true });
     if (!original) {
       throw new NotFoundError('Invoice not found');
@@ -759,9 +751,7 @@ export class InvoiceService extends BaseService<IInvoice> {
     context: ServiceContext,
     provenance: { is_manual?: boolean; is_prepayment?: boolean },
   ): Promise<IInvoice> {
-    // Real RBAC check (validatePermissions is a stub): the controller checks too, but
-    // every caller of the service must hold invoice:create.
-    await this.assertInvoicePermission(context, 'create');
+    await this.validatePermissions(context, 'invoice', 'create');
 
     // A created invoice is always a draft. Lifecycle, credit and provenance are owned by
     // dedicated commands and header totals are derived from the charges, so the create
@@ -819,6 +809,7 @@ export class InvoiceService extends BaseService<IInvoice> {
         invoice_number: invoiceNumber,
         client_id: data.client_id,
         status: 'draft',
+        finalized_at: null,
         invoice_date: invoiceDate,
         ...invoiceTermSnapshot(billingTerms!, data.due_date ? dueDate : undefined),
         payment_method: data.payment_method ?? billingTerms?.paymentMethod ?? null,
@@ -898,9 +889,8 @@ export class InvoiceService extends BaseService<IInvoice> {
 
     await publishDeferredEvents(deferredEvents);
 
-    // Re-fetch after commit: getById runs on a pooled (non-transaction)
-    // connection, so it must read the row only after the tx commits.
-    return this.getById(invoiceId, context) as Promise<IInvoice>;
+    // Hydrate the response after commit so the pooled read sees the command result.
+    return this.loadInvoice(invoiceId, context) as Promise<IInvoice>;
   }
 
   /**
@@ -1338,9 +1328,8 @@ export class InvoiceService extends BaseService<IInvoice> {
     await calculateTaxAfterCommit(knex, context.tenant, id);
     await publishDeferredEvents(deferredEvents);
 
-    // Re-fetch after commit: getById runs on a pooled (non-transaction)
-    // connection, so it must read the row only after the tx commits.
-    return this.getById(id, context) as Promise<IInvoice>;
+    // Hydrate the response after commit so the pooled read sees the command result.
+    return this.loadInvoice(id, context) as Promise<IInvoice>;
   }
 
   /**
@@ -1486,7 +1475,7 @@ export class InvoiceService extends BaseService<IInvoice> {
       });
     }
 
-    return this.getById(data.invoice_id, context) as Promise<IInvoice>;
+    return this.loadInvoice(data.invoice_id, context) as Promise<IInvoice>;
   }
 
   /**
@@ -1497,47 +1486,102 @@ export class InvoiceService extends BaseService<IInvoice> {
 
     const { knex } = await this.getKnex();
     const deferredEvents: DeferredEvent[] = [];
+    const operation = invoiceEmailOperation(data);
+    const deliveryRows = (conn: Knex) => tenantDb(conn, context.tenant)
+      .table<InvoiceEmailDeliveryRow>(INVOICE_EMAIL_LEDGER.table).where(operation.key);
+
+    const { invoice, finalizationId, recipients } = await withTransaction(knex, async (trx) => {
+      const invoice = await this.lockInvoiceForSend(trx, data.invoice_id, context);
+      // Pre-migration invoices use their own ID until the canonical finalizer assigns a version.
+      const finalizationId = invoice.finalization_id ?? invoice.invoice_id;
+      if (!operation.recipients.length) return { invoice, finalizationId, recipients: [] };
+
+      const existing = await deliveryRows(trx);
+      if (existing.some((row) => row.request_fingerprint !== operation.fingerprint)) {
+        throw new ConflictError('This delivery ID was used with different email options. Use a new delivery ID for a new send.');
+      }
+      if (existing.some((row) => row.invoice_finalization_id === null)) {
+        throw new ConflictError('This delivery predates invoice version tracking. Verify the prior delivery before using a new delivery ID.');
+      }
+      if (existing.some((row) => row.invoice_finalization_id !== finalizationId)) {
+        throw new ConflictError('The invoice was finalized again. Use a new delivery ID to send this version.');
+      }
+      if (!existing.length || existing.some(({ state }) => state === 'pending' || state === 'failed')) {
+        await this.assertInvoiceEmailDeliveryAllowed(trx, invoice, context);
+      }
+      const recipients = existing.length ? existing : await deliveryRows(trx).insert(
+        operation.recipients.map((recipient) => ({
+          tenant: context.tenant,
+          ...operation.key,
+          recipient,
+          request_fingerprint: operation.fingerprint,
+          invoice_finalized_at: invoice.finalized_at,
+          invoice_finalization_id: finalizationId,
+        })),
+      ).returning('*');
+      return { invoice, finalizationId, recipients };
+    });
+
+    const outstanding = recipients.filter(({ state }) => state === 'pending' || state === 'failed');
+    let interruption: string | undefined;
+    if (outstanding.length) {
+      const sendEmail = await this.prepareInvoiceEmail(data, invoice, context);
+      // Use submission order while checking the attempt number observed at the start
+      // of this request. A concurrent retry may have already attempted that recipient.
+      for (const recipient of operation.recipients) {
+        const candidate = outstanding.find((row) => row.recipient === recipient);
+        if (!candidate) continue;
+        const key = { ...operation.key, recipient };
+        let claimed: boolean;
+        try {
+          claimed = await withTransaction(knex, async (trx) => {
+            const current = await this.lockInvoiceForSend(trx, data.invoice_id, context);
+            if ((current.finalization_id ?? current.invoice_id) !== finalizationId ||
+                new Date(current.updated_at).getTime() !== new Date(invoice.updated_at).getTime()) {
+              throw new ConflictError('The invoice changed during delivery. Review it before retrying.');
+            }
+            await this.assertInvoiceEmailDeliveryAllowed(trx, current, context);
+            const row = await readDelivery<InvoiceEmailDeliveryRow>(trx, INVOICE_EMAIL_LEDGER, context.tenant, key);
+            if (!row || row.invoice_finalization_id !== finalizationId || row.attempts !== candidate.attempts) return false;
+            return claimDelivery(trx, INVOICE_EMAIL_LEDGER, context.tenant, key, {
+              request_fingerprint: operation.fingerprint,
+              invoice_finalized_at: current.finalized_at,
+              invoice_finalization_id: finalizationId,
+              attempts: 1,
+            });
+          });
+        } catch (error) {
+          if (!(error instanceof ConflictError || error instanceof NotFoundError)) throw error;
+          interruption = error.message;
+          break;
+        }
+        if (!claimed) continue;
+
+        // Commit the claim before calling the provider. If the process or the
+        // result write fails, a retained 'sending' row cannot be reclaimed.
+        let state: DeliveryFinishState = 'sending';
+        try {
+          const result = await sendEmail(recipient);
+          if (result.success && !result.queued) state = 'sent';
+          else if (result.metadata?.definitelyNotSent === true) state = 'failed';
+        } catch {
+          // A thrown transport error may occur after provider acceptance.
+        }
+        await finishDelivery(knex, INVOICE_EMAIL_LEDGER, context.tenant, key, state,
+          state === 'sending' ? { errorCode: 'unknown_outcome' } : undefined);
+      }
+    }
 
     await withTransaction(knex, async (trx) => {
-      const invoice = await tenantDb(trx, context.tenant).table('invoices')
-        .where({ invoice_id: data.invoice_id })
-        .first();
-
-      if (!invoice) {
-        throw new NotFoundError('Invoice not found');
+      // Serialize the once-per-operation audit and event with other completions.
+      // Actual delivery outcomes remain recorded even if the invoice changed.
+      const rows = await deliveryRows(trx).orderBy('recipient').forUpdate();
+      if (rows.length !== recipients.length) throw new ConflictError('Invoice delivery records are no longer available.');
+      if (rows.some(({ state }) => state !== 'sent')) {
+        throw new InvoiceDeliveryIncompleteError(operation.key.operation_key, rows, interruption);
       }
-
-      if (!['sent', 'draft'].includes(invoice.status)) {
-        throw new ConflictError('Only draft invoices can be sent');
-      }
-
-      // Generate PDF if requested
-      let pdfPath = invoice.pdf_path;
-      if (data.include_pdf) {
-        const pdfService = this.getPdfService(context.tenant);
-        // Note: This method doesn't exist in PDFGenerationService - would need to be implemented
-        // pdfPath = await pdfService.generateInvoicePDF(invoice.invoice_id, context.tenant);
-      }
-
-      // Update invoice status
-      await tenantDb(trx, context.tenant).table('invoices')
-        .where({ invoice_id: data.invoice_id })
-        .update(await this.filterAuditFields(trx, {
-          status: 'sent',
-          updated_by: context.userId,
-          updated_at: new Date()
-        }, 'invoices'));
-
-      // Send email notifications if specified
-      if (data.email_addresses?.length) {
-        await this.sendInvoiceEmail(
-          data.invoice_id,
-          data.email_addresses,
-          data.subject,
-          data.message,
-          context
-        );
-      }
+      if (rows.some(({ completed_at }) => completed_at)) return;
+      if (rows.length) await deliveryRows(trx).update({ completed_at: new Date() });
 
       const recurringProvenance = await this.getInvoiceRecurringProvenance(trx, context.tenant, data.invoice_id);
 
@@ -1549,10 +1593,11 @@ export class InvoiceService extends BaseService<IInvoice> {
         operation: 'UPDATE',
         tableName: 'invoices',
         recordId: data.invoice_id,
-        changedData: { status: 'sent', sent_at: new Date() },
+        changedData: { sent_at: new Date() },
         details: {
           action: 'invoice.sent',
-          recipients: data.email_addresses,
+          recipients: operation.recipients,
+          ...(recipients.length ? { delivery_id: operation.key.operation_key } : {}),
           ...(recurringProvenance ? { recurring_provenance: recurringProvenance } : {}),
         }
       });
@@ -1567,8 +1612,8 @@ export class InvoiceService extends BaseService<IInvoice> {
           sentByUserId: context.userId,
           sentAt,
           deliveryMethod: inferInvoiceDeliveryMethod({
-            emailRecipientCount: data.email_addresses?.length,
-            includePdf: data.include_pdf,
+            emailRecipientCount: operation.recipients.length,
+            includePdf: data.include_pdf !== false,
           }),
           recurringProvenance,
         }),
@@ -1579,30 +1624,12 @@ export class InvoiceService extends BaseService<IInvoice> {
         },
       }));
 
-      if (String(invoice.status) !== 'sent') {
-        deferredEvents.push(() => publishWorkflowEvent({
-          eventType: 'INVOICE_STATUS_CHANGED',
-          payload: buildInvoiceStatusChangedPayload({
-            invoiceId: data.invoice_id,
-            previousStatus: String(invoice.status),
-            newStatus: 'sent',
-            changedAt: sentAt,
-            recurringProvenance,
-          }),
-          ctx: {
-            tenantId: context.tenant,
-            occurredAt: sentAt,
-            actor: { actorType: 'USER', actorUserId: context.userId },
-          },
-        }));
-      }
     });
 
     await publishDeferredEvents(deferredEvents);
 
-    // Re-fetch after commit: getById runs on a pooled (non-transaction)
-    // connection, so it must read the row only after the tx commits.
-    return this.getById(data.invoice_id, context) as Promise<IInvoice>;
+    // Hydrate the response after commit so the pooled read sees the command result.
+    return this.loadInvoice(data.invoice_id, context) as Promise<IInvoice>;
   }
 
   /**
@@ -1613,28 +1640,15 @@ export class InvoiceService extends BaseService<IInvoice> {
    * credit claw-back / reversal, status flip, replenishment suppression and the
    * invoice_cancelled transaction are NOT re-implemented here.
    *
-   * InvoiceService.validatePermissions is a userId-only stub, so this method
-   * checks real RBAC itself: invoice:update, plus
-   * accounting_integrations:remote_mutate when an accounting integration is
-   * connected (identical denial text to the action).
+   * Requires invoice:void and, for a connected QuickBooks realm,
+   * accounting_integrations:remote_mutate.
    */
   async voidInvoice(
     invoiceId: string,
     context: ServiceContext,
     options: { reason?: string } = {}
   ): Promise<IInvoice> {
-    const user = context.user;
-    if (!user) {
-      throw new ForbiddenError('Permission denied: Authentication required');
-    }
-    // Voiding reverses credits and pushes voids to accounting integrations —
-    // internal MSP users with invoice update permission only.
-    if (user.user_type === 'client') {
-      throw new ForbiddenError('Permission denied: operation not available in client portal');
-    }
-    if (!await hasPermission(user, 'invoice', 'update')) {
-      throw new ForbiddenError('Permission denied: invoice update required');
-    }
+    await this.validatePermissions(context, 'invoice', 'void');
 
     const reason = options.reason?.trim() || 'Voided via API';
     const { knex } = await this.getKnex();
@@ -1655,7 +1669,8 @@ export class InvoiceService extends BaseService<IInvoice> {
     // never on whether this invoice is mapped, so a refusal cannot be used to
     // learn whether a remote entity exists. Fast-fail here; re-checked under
     // the lock below.
-    const actorCanRemoteMutate = await hasPermission(user, 'accounting_integrations', 'remote_mutate', knex);
+    const permissionContext = { ...context, user: { ...context.user, tenant } };
+    const actorCanRemoteMutate = await hasApiContextPermission(permissionContext, 'accounting_integrations', 'remote_mutate', knex);
     if (!actorCanRemoteMutate && await hasConnectedQboRealm(tenant)) {
       throw new ForbiddenError(VOID_REMOTE_MUTATE_DENIAL);
     }
@@ -1667,7 +1682,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
     // Guards shared with the accounting-sync external-void path (recorded
     // payments, consumed credit-note credit). Unlocked fast-fail; the
-    // authoritative consumed-credit re-check runs under lock in the core.
+    // authoritative payment and consumed-credit checks run under lock in the core.
     const blocker = await findLocalVoidBlocker(knex, tenant, invoice);
     if (blocker) {
       // The message names where the payments came from (manual / QuickBooks
@@ -1681,17 +1696,17 @@ export class InvoiceService extends BaseService<IInvoice> {
       // Lock-order contract with applyCreditToInvoiceInternal (creditActions.ts):
       // invoice row FIRST, credit_tracking rows only after. Identical to
       // voidInvoiceActions: lock, re-read status / credit_applied, and pass the
-      // re-read row as `lockedInvoice` so the core never trusts the stale snapshot.
+      // full re-read row to the core, which never trusts the stale snapshot.
       const lockedInvoice = await tenantDb(trx, tenant).table('invoices')
         .where({ invoice_id: invoiceId })
         .forUpdate()
-        .first('status', 'credit_applied', 'finalized_at');
+        .first();
 
       if (!lockedInvoice) {
         throw new NotFoundError('Invoice not found');
       }
       // Authoritative remote-mutate re-check, atomic with the local state change.
-      actorCanRemoteMutateUnderLock = await hasPermission(user, 'accounting_integrations', 'remote_mutate', trx);
+      actorCanRemoteMutateUnderLock = await hasApiContextPermission(permissionContext, 'accounting_integrations', 'remote_mutate', trx);
       if (!actorCanRemoteMutateUnderLock && await hasConnectedQboRealm(tenant)) {
         throw new ForbiddenError(VOID_REMOTE_MUTATE_DENIAL);
       }
@@ -1711,11 +1726,11 @@ export class InvoiceService extends BaseService<IInvoice> {
       // A refusal (used hour block, consumed credit) commits nothing; throwing
       // rolls the transaction back, and nothing has been written before this.
       const localVoid = await voidInvoiceLocally(trx, tenant, {
-        invoice,
-        lockedInvoice,
+        invoice: lockedInvoice,
         reason,
         actorUserId: context.userId,
         now,
+        allowExportedDraft: true,
       });
       if (!localVoid.ok) {
         throw new ConflictError(localVoid.error);
@@ -1732,7 +1747,7 @@ export class InvoiceService extends BaseService<IInvoice> {
         details: {
           action: 'invoice.voided',
           reason,
-          previous_status: invoice.status,
+          previous_status: lockedInvoice.status,
           ...(recurringProvenance ? { recurring_provenance: recurringProvenance } : {}),
         },
       });
@@ -1761,10 +1776,12 @@ export class InvoiceService extends BaseService<IInvoice> {
     // committed void into an error response.
     try {
       void signalAutopayInvoiceSettled(tenant, invoiceId);
-      void enqueueInvoiceVoid(knex, tenant, invoiceId, {
-        actorUserId: context.userId,
-        allowRemoteMutate: actorCanRemoteMutateUnderLock,
-      });
+      if (actorCanRemoteMutateUnderLock) {
+        void enqueueInvoiceVoid(knex, tenant, invoiceId, {
+          actorUserId: context.userId,
+          allowRemoteMutate: true,
+        });
+      }
       await notifyInvoiceTerminalStatus({
         knex,
         tenantId: tenant,
@@ -1775,7 +1792,7 @@ export class InvoiceService extends BaseService<IInvoice> {
       console.error('[InvoiceService.voidInvoice] Post-commit steps failed', error);
     }
 
-    return this.getById(invoiceId, context) as Promise<IInvoice>;
+    return this.loadInvoice(invoiceId, context) as Promise<IInvoice>;
   }
 
   /**
@@ -1982,9 +1999,8 @@ export class InvoiceService extends BaseService<IInvoice> {
       });
     }
 
-    // Re-fetch after commit: getById runs on a pooled (non-transaction)
-    // connection, so it must read the row only after the tx commits.
-    return this.getById(data.invoice_id, context) as Promise<IInvoice>;
+    // Hydrate the response after commit so the pooled read sees the command result.
+    return this.loadInvoice(data.invoice_id, context) as Promise<IInvoice>;
   }
 
   /**
@@ -2158,7 +2174,7 @@ export class InvoiceService extends BaseService<IInvoice> {
       });
     }
 
-    return this.getById(data.invoice_id, context) as Promise<IInvoice>;
+    return this.loadInvoice(data.invoice_id, context) as Promise<IInvoice>;
   }
 
   /**
@@ -2166,7 +2182,7 @@ export class InvoiceService extends BaseService<IInvoice> {
    * This handles non-Stripe refunds (manual refunds, check refunds, etc.)
    */
   async recordRefund(data: InvoiceRefund, context: ServiceContext): Promise<IInvoice> {
-    await this.validatePermissions(context, 'invoice', 'refund');
+    await this.validatePermissions(context, 'invoice', 'payment');
 
     const { knex } = await this.getKnex();
     const algaPayEnabled = await isAlgaPayFlagEnabled({ tenantId: context.tenant }).catch(() => false);
@@ -2340,9 +2356,8 @@ export class InvoiceService extends BaseService<IInvoice> {
 
     await publishDeferredEvents(deferredEvents);
 
-    // Re-fetch after commit: getById runs on a pooled (non-transaction)
-    // connection, so it must read the row only after the tx commits.
-    return this.getById(data.invoice_id, context) as Promise<IInvoice>;
+    // Hydrate the response after commit so the pooled read sees the command result.
+    return this.loadInvoice(data.invoice_id, context) as Promise<IInvoice>;
   }
 
   // ============================================================================
@@ -2664,7 +2679,7 @@ export class InvoiceService extends BaseService<IInvoice> {
   }
 
   async generateRecurringInvoice(data: GenerateInvoice, context: InvoiceServiceContext): Promise<IInvoice> {
-    await this.validatePermissions(context, 'invoice', 'create');
+    await this.validatePermissions(context, 'invoice', 'create', 'generate');
 
     const invoice = await (data.selector_inputs
       ? generateInvoiceForSelectionInputs(data.selector_inputs)
@@ -2868,7 +2883,7 @@ export class InvoiceService extends BaseService<IInvoice> {
     data: InvoicePreviewRequest,
     context: ServiceContext,
   ): Promise<PreviewInvoiceResponse & { billing_profile?: BillablePeriod['billing_profile'] }> {
-    await this.validatePermissions(context, 'invoice', 'preview');
+    await this.validatePermissions(context, 'invoice', 'create', 'generate');
 
     // REST preview shape is a public contract; keep per-service rows.
     const options = { consolidateFixedBundles: false };
@@ -3164,26 +3179,24 @@ export class InvoiceService extends BaseService<IInvoice> {
     };
   }
 
-  private async validatePermissions(context: ServiceContext, resource: string, action: string): Promise<void> {
-    // Permission validation would typically be handled at the middleware level
-    // For now, we'll do a basic check that the user ID exists
-    if (!context.userId) {
-      throw new ForbiddenError(`Permission denied: ${action} - No user ID provided`);
+  private async validatePermissions(context: ServiceContext, resource: string, action: string, alternativeAction?: string): Promise<void> {
+    const user = context.user;
+    if (!user) {
+      throw new ForbiddenError(`Permission denied: ${resource}:${action} requires an authenticated user context`);
     }
-    // TODO: Implement proper permission checking when user object is available in context
+    if (!isMspPrincipalUserType(user.user_type) || (user.tenant != null && user.tenant !== context.tenant)) {
+      throw new ForbiddenError('Permission denied: Invoice API requires an MSP principal in this tenant');
+    }
+    const { knex } = await this.getKnex();
+    const permissionContext = { ...context, user: { ...user, tenant: context.tenant } };
+    if (!await hasApiContextPermission(permissionContext, resource, action, knex)
+      && !(alternativeAction && await hasApiContextPermission(permissionContext, resource, alternativeAction, knex))) {
+      throw new ForbiddenError(`Permission denied: ${resource}:${action} required`);
+    }
   }
 
   // Additional helper methods...
-  async getInvoiceLineItems(
-    invoiceId: string,
-    trxOrContext: Knex.Transaction | ServiceContext,
-    maybeContext?: ServiceContext
-  ): Promise<IInvoiceCharge[]> {
-    if (maybeContext) {
-      return InvoiceModel.getInvoiceCharges(trxOrContext as Knex.Transaction, maybeContext.tenant, invoiceId);
-    }
-
-    const context = trxOrContext as ServiceContext;
+  async getInvoiceLineItems(invoiceId: string, context: ServiceContext): Promise<IInvoiceCharge[]> {
     await this.validatePermissions(context, 'invoice', 'read');
     const { knex } = await this.getKnex();
     return withTransaction(knex, async (trx) => {
@@ -3470,15 +3483,70 @@ export class InvoiceService extends BaseService<IInvoice> {
     }
   }
 
-  private async sendInvoiceEmail(
-    invoiceId: string,
-    emailAddresses: string[],
-    subject?: string,
-    message?: string,
-    context?: ServiceContext
-  ): Promise<void> {
-    // Email sending implementation would go here
-    // This would integrate with your email service
+  private async lockInvoiceForSend(trx: Knex.Transaction, invoiceId: string, context: ServiceContext) {
+    const invoice = await tenantDb(trx, context.tenant).table('invoices')
+      .where({ invoice_id: invoiceId })
+      .forUpdate()
+      .first();
+    if (!invoice) throw new NotFoundError('Invoice not found');
+    if (!invoice.finalized_at) {
+      throw new ConflictError('Only finalized invoices can be sent. Finalize the invoice first.');
+    }
+    if (invoice.status !== 'sent') {
+      throw new ConflictError(
+        `Only finalized invoices with status "sent" can be sent. This invoice has status "${invoice.status}".`,
+      );
+    }
+    return invoice;
+  }
+
+  private async assertInvoiceEmailDeliveryAllowed(
+    trx: Knex.Transaction,
+    invoice: Parameters<typeof resolveInvoiceDeliveryPlan>[0]['invoice'],
+    context: ServiceContext,
+  ) {
+    if (await hasAlgaPayPendingPayment(trx, context.tenant, invoice.invoice_id)) {
+      throw new ConflictError('A payment is pending settlement on this invoice.');
+    }
+    const delivery = await resolveInvoiceDeliveryPlan({
+      knex: trx, tenant: context.tenant, userId: context.userId, invoice,
+    });
+    if (delivery.active && !delivery.decision.ok) {
+      throw new ConflictError(delivery.decision.message);
+    }
+    if (delivery.active && delivery.decision.ok && delivery.decision.owner === 'algapay') {
+      throw new ConflictError('Send this invoice from the billing dashboard using AlgaPay delivery.');
+    }
+  }
+
+  private async prepareInvoiceEmail(
+    data: SendInvoice,
+    invoice: Pick<IInvoice, 'invoice_id' | 'invoice_number'>,
+    context: ServiceContext,
+  ) {
+    const { StaticTemplateProcessor, TenantEmailService } = await import('@alga-psa/email');
+    const subject = data.subject ?? `Invoice ${invoice.invoice_number}`;
+    const message = data.message ?? `Invoice ${invoice.invoice_number}`;
+    const attachments = data.include_pdf !== false ? [{
+      filename: `Invoice_${invoice.invoice_number}.pdf`,
+      content: await this.getPdfService(context.tenant).generatePDF({
+        invoiceId: invoice.invoice_id,
+        userId: context.userId,
+      }),
+      contentType: 'application/pdf',
+    }] : [];
+    const email = TenantEmailService.getInstance(context.tenant);
+    return (recipient: string) => email.sendEmail({
+      tenantId: context.tenant,
+      mailClass: 'billing',
+      // The delivery ledger owns retry. A queued attachment has no confirmed outcome.
+      rateLimitBehavior: 'fail',
+      entityType: 'invoice',
+      entityId: invoice.invoice_id,
+      to: recipient,
+      templateProcessor: new StaticTemplateProcessor(subject, '', message),
+      attachments,
+    });
   }
 
   private async getStatusStatistics(query: Knex.QueryBuilder, trx: Knex.Transaction): Promise<Record<string, any>> {

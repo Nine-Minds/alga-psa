@@ -249,6 +249,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'billing_profile_autopay',
   'invoice_payment_links',
   'invoice_payments',
+  'invoice_email_deliveries',
   'payment_confirmation_emails',
   'invoice_template_assignments',
   'hour_block_audit',

@@ -56,7 +56,7 @@ describe('InvoiceService.update authorization boundary', () => {
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
     vi.spyOn(service as any, 'addUpdateAuditFields').mockImplementation(async (_t: any, d: any) => ({ ...d }));
     vi.spyOn(service as any, 'getInvoiceRecurringProvenance').mockResolvedValue(null);
-    vi.spyOn(service, 'getById').mockResolvedValue({ invoice_id: 'inv-1' } as any);
+    vi.spyOn(service as any, 'loadInvoice').mockResolvedValue({ invoice_id: 'inv-1' } as any);
   });
 
   it.each([

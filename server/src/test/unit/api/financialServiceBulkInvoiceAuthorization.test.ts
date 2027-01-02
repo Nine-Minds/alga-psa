@@ -72,7 +72,7 @@ describe('FinancialService bulk invoice lifecycle authorization', () => {
 
   it('routes finalize through the canonical engine and requires finalize independently of void', async () => {
     mocks.hasPermission.mockImplementation(async (_user: unknown, resource: string, action: string) =>
-      resource === 'invoice' && (action === 'update' || action === 'finalize'));
+      (resource === 'financial' && action === 'update') || (resource === 'invoice' && action === 'finalize'));
 
     const result = await service.bulkInvoiceOperation({ invoice_ids: [invoiceId], operation: 'finalize' } as any, context);
 
@@ -83,7 +83,7 @@ describe('FinancialService bulk invoice lifecycle authorization', () => {
 
   it('routes cancel through the canonical void action and requires void independently of finalize', async () => {
     mocks.hasPermission.mockImplementation(async (_user: unknown, resource: string, action: string) =>
-      resource === 'invoice' && (action === 'update' || action === 'void'));
+      (resource === 'financial' && action === 'update') || (resource === 'invoice' && action === 'void'));
 
     const result = await service.bulkInvoiceOperation({ invoice_ids: [invoiceId], operation: 'cancel' } as any, context);
 

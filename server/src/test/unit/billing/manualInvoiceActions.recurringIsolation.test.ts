@@ -96,6 +96,7 @@ vi.mock('@alga-psa/auth', () => ({
         {
           user_id: 'user-1',
           tenant: 'tenant-1',
+          user_type: 'internal',
         },
         { tenant: 'tenant-1' },
         ...args,

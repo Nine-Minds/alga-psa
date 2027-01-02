@@ -31,13 +31,13 @@ vi.mock('../../../lib/eventBus/publishers', async (importOriginal) => ({
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/auth')>()),
   withAuth: (fn: any) => (...args: any[]) =>
-    fn({ user_id: state.userId, user_type: state.userType, roles: [] }, { tenant: state.tenant }, ...args),
+    fn({ user_id: state.userId, tenant: state.tenant, user_type: state.userType, roles: [] }, { tenant: state.tenant }, ...args),
   getSession: async () => ({ user: { id: state.userId, tenant: state.tenant } }),
 }));
 vi.mock('@alga-psa/auth/withAuth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/auth/withAuth')>()),
   withAuth: (fn: any) => (...args: any[]) =>
-    fn({ user_id: state.userId, user_type: state.userType, roles: [] }, { tenant: state.tenant }, ...args),
+    fn({ user_id: state.userId, tenant: state.tenant, user_type: state.userType, roles: [] }, { tenant: state.tenant }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/auth/rbac')>()),
@@ -78,8 +78,8 @@ import { buildContractCadenceDueSelectionInput } from '@alga-psa/shared/billingC
 import { materializeContractCadenceServicePeriodsForContract } from '@alga-psa/billing/actions/contractCadenceServicePeriodMaterialization';
 import { generateInvoiceForNormalizedSelectionInputs } from '@alga-psa/billing/actions/invoiceGeneration';
 import Invoice from '@alga-psa/billing/models/invoice';
-import { generateManualInvoice, updateManualInvoice } from '@alga-psa/billing/actions/manualInvoiceActions';
-import { addManualItemsToInvoice } from '@alga-psa/billing/actions/invoiceModification';
+import { generateManualInvoice } from '@alga-psa/billing/actions/manualInvoiceActions';
+import { addManualItemsToInvoice, updateInvoiceManualItems } from '@alga-psa/billing/actions/invoiceModification';
 import { convertQuoteToBoth, convertQuoteToInvoice } from '@alga-psa/billing/actions/quoteActions';
 import { validateInvoiceFinalizationInternal } from '@alga-psa/billing/actions/taxSourceActions';
 import {
@@ -441,9 +441,14 @@ describe('recurring generation, which owns the outer transaction', () => {
 });
 
 describe('a manual invoice save', () => {
-  const edit = (clientId: string, invoiceId: string) => updateManualInvoice(invoiceId, {
-    clientId, items: [{ service_id: ratedService, rate: 20000, quantity: 1, description: 'Edited' }],
-  } as any);
+  const edit = async (invoiceId: string) => {
+    const charges = await db('invoice_charges').where({ tenant, invoice_id: invoiceId }).select('item_id');
+    return updateInvoiceManualItems(invoiceId, {
+      removedItemIds: charges.map((charge) => charge.item_id),
+      updatedItems: [],
+      newItems: [{ service_id: ratedService, rate: 20000, quantity: 1, description: 'Edited' }],
+    } as any);
+  };
 
   it('returns the manual invoice with the provider tax, and asks again after an edit commits', async () => {
     const { clientId } = await insertClient();
@@ -454,7 +459,7 @@ describe('a manual invoice save', () => {
     let release!: () => void;
     hold = new Promise<void>((resolve) => { release = resolve; });
 
-    const updating = edit(clientId, invoice.invoice_id);
+    const updating = edit(invoice.invoice_id);
     try {
       await vi.waitFor(() => expect(calls).toHaveLength(1), 3_000);
       // Another connection already sees the new charges: the edit has committed.
@@ -464,8 +469,8 @@ describe('a manual invoice save', () => {
     }
 
     const updated = await updating;
-    expect(updated).toMatchObject({ success: true });
-    expect(Number((updated as any).invoice.tax)).toBe(2000);
+    expect(updated).toMatchObject({ invoice_id: invoice.invoice_id });
+    expect(Number((updated as any).tax)).toBe(2000);
     expect((await saved(invoice.invoice_id)).ledger).toBe(22000);
     expect(calls).toHaveLength(1);
   });
@@ -473,12 +478,15 @@ describe('a manual invoice save', () => {
   it('refuses to edit an invoice with an AlgaPay refund on record, and never asks the provider', async () => {
     const { clientId } = await insertClient();
     const invoiceId = (await manualInvoice(clientId, oneLine())).invoice_id;
+    // A refund needs a payment, so its source invoice is finalized; that is what
+    // refuses the edit.
+    await db('invoices').where({ tenant, invoice_id: invoiceId })
+      .update({ status: 'sent', finalized_at: db.fn.now() });
     await recordAlgaPayAdjustment(invoiceId);
     const before = await saved(invoiceId);
     calls = [];
 
-    expect(await edit(clientId, invoiceId))
-      .toMatchObject({ success: false, error: expect.stringContaining('AlgaPay refund') });
+    expect(await edit(invoiceId)).toMatchObject({ actionError: expect.stringContaining('AlgaPay') });
 
     // Charges, totals, ledger and the operation queue are all as they were.
     expect(await saved(invoiceId)).toEqual(before);
@@ -491,9 +499,9 @@ describe('a manual invoice save', () => {
     calls = [];
     fake.setFault('down');
 
-    const updated = await edit(clientId, invoice.invoice_id);
+    const updated = await edit(invoice.invoice_id);
 
-    expect(updated).toMatchObject({ success: true });
+    expect(updated).toMatchObject({ invoice_id: invoice.invoice_id });
     expect(calls).toHaveLength(1);
     const after = await saved(invoice.invoice_id);
     expect(after.charges.map((charge) => [charge.description, Number(charge.net_amount)]))

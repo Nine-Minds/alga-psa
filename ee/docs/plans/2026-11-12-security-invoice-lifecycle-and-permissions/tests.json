@@ -1,0 +1,137 @@
+[
+  {
+    "id": "T001",
+    "description": "Unit: the shared invoice-action authorization helper rejects a client-portal principal, a cross-tenant user and a user lacking the named permission, and accepts an MSP user holding it; the invoice-scoped client variant derives client_id from the authenticated contact for a client-portal caller, allows that caller's own client invoice, and rejects another client's invoice and a contact-less client user",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "DB-backed integration: getInvoiceAnnotations denies a user without invoice:read; a client user receives only is_internal = false annotations for an invoice of their own client and nothing for another client's invoice; an MSP user with invoice:read receives all rows",
+    "implemented": true,
+    "featureIds": [
+      "F002"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB-backed integration: generating a prepaid-block or source-record selector while supplying a non-null billingCycleId is REJECTED (error, no invoice written), never silently ignored; a persisted-period selector accepts only the cycle matching tenant, client, exact window and billing profile and rejects any other cycle id for the same client; a legitimate generation persists billing_cycle_id equal to the server-derived value (asserted against the canonical resolver result, null for prepaid-block and source-record); the grouped recurring-run actions do not smuggle a cycle id through",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F019"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Action-boundary test: getInvoicePaymentLinkUrlForEmail (or its session-deriving wrapper) and expireInvoicePaymentLinksForTerminalStatus invoked unauthenticated, with a foreign tenant id, or for another client's invoice are rejected without reaching the payment service; the old tenant-trusting exports (getInvoicePaymentLinkUrlForEmail, expireInvoicePaymentLinksForTerminalStatus, getPaymentService) are no longer exported from the use server module",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F014",
+      "F015"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Action test: unfinalizeInvoice by a user holding invoice:update but not invoice:finalize is denied before any read or write (finalized invoice stays finalized, credits and hour blocks untouched); a user with finalize succeeds. finalizeInvoice (F018) is asserted explicitly in the same matrix: a draft invoice finalized by a user holding invoice:update but not invoice:finalize is denied before any read or write (status stays draft, finalized_at not stamped, no credit or hour-block effects); a user holding invoice:finalize succeeds; and the default MSP Admin and Finance roles (which hold both permissions) still finalize and unfinalize unchanged. If implementation instead documents a deliberate delegation for the UI finalize and recurring auto-finalize callers, this test must assert that documented outcome: the delegation is recorded in SCRATCHPAD.md with the caller evidence, those callers' paths still succeed, and a direct finalizeInvoice call by an update-only user is denied or the documented exception is the only route that allows it. The test must fail if finalizeInvoice is left checking only invoice:update with no documented delegation",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F018"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "DB-backed integration: a client-portal administrator holding client-scoped billing:create/update is denied by generateManualInvoice and updateManualInvoice (no invoice, charges, or transaction written; the target client's balance is unchanged); an MSP finance user still creates a manual invoice, and in-repo callers (RMA, restocking fee, ticket invoice) still work",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F001"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "DB-backed integration: updateManualInvoice (or its delegate) refuses paid, finalized and exported manual invoices and derives the client from the locked invoice rather than request.clientId; if the action is removed, assert it is no longer exported",
+    "implemented": true,
+    "featureIds": [
+      "F007"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "API test: a key with only invoice:create receives 403 from POST /api/v1/invoices/{id}/duplicate and no new invoice row exists; a key with create and read succeeds; service-level getById without invoice:read is denied (validatePermissions replaced)",
+    "implemented": true,
+    "featureIds": [
+      "F008",
+      "F016"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "API test: POST /api/v1/invoices with a status field of sent, paid or cancelled is rejected and any accepted create persists status draft with no finalized_at; the allowlist half is covered too: separate submissions each carrying a single lifecycle-owned field (finalized_at, credit_applied, amount paid / total_paid, and totals fields such as subtotal, tax, total_amount) are each rejected (or, if the create schema strips unknown keys, asserted never persisted: the stored row shows the server-derived value, not the submitted one), and an unknown extra field cannot reach the insert (assert on the persisted row and on the object handed to the insert); a payload containing only allowlisted fields still creates a draft invoice (regression guard for a verifyFirst feature; it cannot fail without a fix, so the implementer must also record file:line evidence in SCRATCHPAD.md that the allowlist/checkInvoicePayload rejects status and the other lifecycle-owned fields, and verify the guard fails against a pre-fix baseline by temporarily removing the check)",
+    "implemented": true,
+    "featureIds": [
+      "F009"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "API test: POST /api/v1/invoices/{id}/send on a draft invoice by a key with invoice:send but not invoice:finalize does not change status or stamp finalized_at; sending a finalized invoice still works; finalize-and-send (if retained) requires invoice:finalize and runs the canonical finalize",
+    "implemented": true,
+    "featureIds": [
+      "F010"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "DB-backed concurrency integration: a payment insert paused uncommitted while a void runs ends with the void refused (Unwind payments before voiding) or the payment serialized after it being refused, never a cancelled invoice with credit restored and status paid; recordPayment locks the invoice row first; a refund (the refund payment writer) taking the invoice row FOR UPDATE is covered by an equivalent concurrent refund-vs-void case; lock order is asserted (invoice row lock acquired before any credit-row lock in recordPayment, refund and void, e.g. via recorded query order or a deadlock-free concurrent credit-application run)",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F013"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Unit/API test: with a service-principal act-as context where the effective user holds accounting_integrations:remote_mutate but the delegating principal does not, voidInvoice denies the remote-affecting void in both the fast check and the in-transaction recheck and enqueues no provider void; both-holding case still enqueues",
+    "implemented": true,
+    "featureIds": [
+      "F012"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "API test: bulk cancel and REST void require invoice:void consistently with the user-facing void action (a user with only invoice:update is denied), and MSP Admin and Finance default roles are unaffected",
+    "implemented": true,
+    "featureIds": [
+      "F017"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Action/service test: expireInvoicePaymentLinksForTerminalStatus (or its server-only replacement and any exposed wrapper) verifies the invoice's real status server-side: asserting a terminal status (paid/cancelled) for an invoice that is not terminal leaves all active payment links active and does not call expireActiveLinksForInvoice; asserting it for a genuinely terminal invoice expires them",
+    "implemented": true,
+    "featureIds": [
+      "F014"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Action-boundary test for the other payment helpers: getOrCreateInvoicePaymentLink, getInvoicePaymentStatus and getActiveInvoicePaymentLinkUrl reject a client-portal user for another client's invoice and a user without billing permission (no payment service call, no link created), allow the owning client user and an authorized MSP user; getPaymentService(tenantId) is not exported from the use server module (or, if reachability analysis shows it is unreachable, the evidence is recorded)",
+    "implemented": true,
+    "featureIds": [
+      "F015"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Unit/API test for the replaced validatePermissions gate: act-as requests (viaPrincipalUserId) require both the effective user and the delegating principal to hold the permission, and are denied when only one holds it; internal callers without a user context (workflow, jobs) inventoried in SCRATCHPAD.md are exercised and keep working or fail with an explicit, intended error; getById without invoice:read stays denied",
+    "implemented": true,
+    "featureIds": [
+      "F016"
+    ]
+  }
+]

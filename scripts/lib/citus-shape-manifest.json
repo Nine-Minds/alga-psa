@@ -394,6 +394,7 @@
     "invoice_charge_details": "distributed",
     "invoice_charge_fixed_details": "distributed",
     "invoice_charges": "distributed",
+    "invoice_email_deliveries": "distributed",
     "invoice_payment_links": "local",
     "invoice_payments": "distributed",
     "invoice_template_assignments": "local",

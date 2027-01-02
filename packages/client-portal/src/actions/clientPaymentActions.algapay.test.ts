@@ -61,6 +61,9 @@ vi.mock('@alga-psa/billing/actions/paymentActions', () => ({
   getActiveInvoicePaymentLinkUrl: mocks.getActiveInvoicePaymentLinkUrl,
   getInvoicePaymentStatus: mocks.getInvoicePaymentStatus,
   getOrCreateInvoicePaymentLinkUrl: mocks.getOrCreateInvoicePaymentLinkUrl,
+}));
+
+vi.mock('@alga-psa/billing/lib/payments/paymentServiceInternal', () => ({
   expireInvoicePaymentLinksForTerminalStatus: mocks.expireInvoicePaymentLinksForTerminalStatus,
 }));
 

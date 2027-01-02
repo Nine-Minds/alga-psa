@@ -17,6 +17,7 @@ import {
     isClientUserType
 } from '@alga-psa/types';
 import type { TemplateAst, WasmInvoiceViewModel, RenderOutput } from '@alga-psa/types';
+import { findAuthorizedInvoice } from '../lib/invoiceAuthorization';
 import { v4 as uuidv4 } from 'uuid';
 import { withAuth } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
@@ -388,9 +389,11 @@ export const getInvoiceAnnotations = withSerializableAuth(withAuth(async (
     invoiceId: string
 ): Promise<IInvoiceAnnotation[]> => {
     const { knex } = await createTenantKnex();
-    return tenantDb(knex, tenant).table('invoice_annotations')
-        .where({ invoice_id: invoiceId })
-        .orderBy('created_at', 'asc');
+    const invoice = await findAuthorizedInvoice(knex, user, tenant, invoiceId, ['invoice', 'read'], ['invoice', 'read']);
+    if (!invoice) return [];
+    const annotations = tenantDb(knex, tenant).table('invoice_annotations').where({ invoice_id: invoiceId });
+    if (isClientUserType(user.user_type)) annotations.where({ is_internal: false });
+    return annotations.orderBy('created_at', 'asc');
 }));
 // --- Server-Side Rendering Action ---
 

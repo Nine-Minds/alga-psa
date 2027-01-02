@@ -23,18 +23,18 @@ vi.mock('@alga-psa/auth', async (importOriginal) => {
     ...actual,
     withAuth: (action: (...args: any[]) => unknown) => (...args: any[]) =>
       action(
-        { user_id: authContext.userId, user_type: authContext.userType },
+        { user_id: authContext.userId, tenant: authContext.tenant, user_type: authContext.userType },
         { tenant: authContext.tenant },
         ...args,
       ),
     withOptionalAuth: (action: (...args: any[]) => unknown) => (...args: any[]) =>
       action(
-        { user_id: authContext.userId, user_type: authContext.userType },
+        { user_id: authContext.userId, tenant: authContext.tenant, user_type: authContext.userType },
         { tenant: authContext.tenant },
         ...args,
       ),
     getSession: vi.fn(async () => ({
-      user: { user_id: authContext.userId, user_type: authContext.userType },
+      user: { user_id: authContext.userId, tenant: authContext.tenant, user_type: authContext.userType },
       tenant: authContext.tenant,
     })),
     AuthenticationError: class AuthenticationError extends Error {},

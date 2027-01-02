@@ -3,6 +3,7 @@
  * Simplified version with proper API key authentication
  */
 
+import { InvoiceDeliveryIncompleteError } from '../services/invoiceEmailDelivery';
 import { NextRequest, NextResponse } from 'next/server';
 import { ApiBaseController } from './ApiBaseController';
 import { InvoiceService } from '../services/InvoiceService';
@@ -367,6 +368,11 @@ export class ApiInvoiceController extends ApiBaseController {
           return createSuccessResponse(result);
         });
       } catch (error) {
+        if (error instanceof InvoiceDeliveryIncompleteError) {
+          return NextResponse.json({
+            error: { code: error.code, message: error.message, details: error.details },
+          }, { status: error.statusCode });
+        }
         return handleApiError(error);
       }
     };

@@ -107,7 +107,7 @@ vi.mock('../services/algapay', async (importOriginal) => ({
   ...await importOriginal<typeof import('../services/algapay')>(),
   resolveInitialInvoiceEmailBalance: vi.fn(async () => ({ held: false })),
 }));
-vi.mock('./paymentActions', () => ({
+vi.mock('../lib/payments/paymentServiceInternal', () => ({
   getPaymentService: mocks.getPaymentService,
   expireInvoicePaymentLinksForTerminalStatus: vi.fn(),
 }));

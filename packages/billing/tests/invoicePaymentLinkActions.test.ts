@@ -62,7 +62,7 @@ vi.mock('@alga-psa/db', () => ({
     },
   }),
 }));
-vi.mock('../src/actions/paymentActions', () => ({
+vi.mock('../src/lib/payments/paymentServiceInternal', () => ({
   getPaymentService: vi.fn(async () => mocks.paymentService),
 }));
 vi.mock('@alga-psa/shared/billingClients/paymentPreferences', async (importOriginal) => {

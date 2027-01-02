@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const { invokeAuthenticated, hasPermission, actor } = vi.hoisted(() => ({
   invokeAuthenticated: vi.fn(),
   hasPermission: vi.fn(),
-  actor: { user_id: 'user-1' },
+  actor: { user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' },
 }));
 
 vi.mock('@alga-psa/auth', () => {
@@ -48,5 +48,5 @@ it('checks invoice update permission for the authenticated caller', async () => 
     success: false,
     code: 'PERMISSION_DENIED',
   });
-  expect(hasPermission).toHaveBeenCalledExactlyOnceWith(actor, 'invoice', 'update');
+  expect(hasPermission).toHaveBeenCalledExactlyOnceWith(actor, 'invoice', 'update', undefined);
 });

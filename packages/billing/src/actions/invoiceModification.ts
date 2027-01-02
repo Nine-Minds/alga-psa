@@ -108,6 +108,7 @@ export {
   MarketplaceFinalizationVersionConflictError,
   type MarketplaceFinalizationVersionExpectationBridge,
 };
+import { hasMspInvoicePermission } from '../lib/invoiceAuthorization';
 import { INVOICE_ACTION_CAPABILITY } from './invoiceActionCapabilities';
 
 function tenantScopedTable<Row extends object = Record<string, unknown>>(
@@ -858,6 +859,12 @@ async function assertInvoiceEditableUnderLock(
     forUpdate: true,
   });
 
+  // Refund notes are fixed records, and say so rather than reporting their state.
+  const linkedRefusal = invoice ? await findLinkedRefundNoteRefusal(conn, tenant, invoiceId) : null;
+  if (linkedRefusal) {
+    throw expectedInvoiceActionError(linkedRefusal.message, linkedRefusal.messageKey);
+  }
+
   if (invoice && invoice.status !== 'draft') {
     const algapayGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
       trx: conn as Knex.Transaction,
@@ -1208,7 +1215,7 @@ export const finalizeInvoice = withAuth(async (
   { tenant },
   invoiceId: string
 ): Promise<FinalizeInvoiceActionResult> => {
-  if (!await hasPermission(user, 'invoice', INVOICE_ACTION_CAPABILITY.finalizeInvoice)) {
+  if (!await hasMspInvoicePermission(user, tenant, ['invoice', INVOICE_ACTION_CAPABILITY.finalizeInvoice])) {
     return permissionError('Permission denied: invoice finalize required', 'msp/invoicing:errors.permissions.invoiceFinalize');
   }
   const { knex } = await createTenantKnex();
@@ -1236,6 +1243,8 @@ export async function finalizeInvoiceWithKnex(
   tenant: string,
   userId: string | null,
   options: {
+    /** Automatic zero-dollar finalization must stop if the persisted total changes. */
+    requireZeroTotal?: boolean;
     skipAutoApply?: boolean;
     /** System callers may suppress the issued-state write until delivery is queued. */
     deferPrepaidActivation?: boolean;
@@ -1318,7 +1327,7 @@ export async function finalizeInvoiceWithKnex(
   // credit issuance, AlgaPay delegation/outbox intent (when enabled & eligible)
   // and the audit row. Anything that can fail without invalidating the finalize
   // runs after the commit (see runPostCommitStep).
-  const heldPublication = await withTransaction(knex, async (trx: Knex.Transaction) => {
+  const finalizeTxResult = await withTransaction(knex, async (trx: Knex.Transaction) => {
     let intent: { commandId: string; connectionId: string } | undefined;
     // Enforce consistent lock order across finalization, quantity application,
     // pricing publication, recalculation, and deletion: acquire tenant billing
@@ -1345,6 +1354,10 @@ export async function finalizeInvoiceWithKnex(
       throw expectedInvoiceActionError('Cancelled invoices cannot be finalized');
     }
 
+    if (options.requireZeroTotal && (invoice.total_amount == null || Number(invoice.total_amount) !== 0)) {
+      return { finalized: false as const };
+    }
+
     if (await findInvoiceExportInProgress(trx, tenant, invoiceId)) {
       throw expectedInvoiceActionError('An accounting export is being prepared for this invoice. Wait for it to finish before changing the invoice.');
     }
@@ -1365,6 +1378,9 @@ export async function finalizeInvoiceWithKnex(
 
     if (invoice.finalized_at) {
       throw expectedInvoiceActionError('Invoice is already finalized');
+    }
+    if (invoice.status !== 'draft') {
+      throw expectedInvoiceActionError('Only draft invoices can be finalized');
     }
 
     // A refund note that reached draft must not post credit again.
@@ -1449,6 +1465,7 @@ export async function finalizeInvoiceWithKnex(
       .update({
         status: derivedStatus,
         finalized_at: finalizedAtValue,
+        finalization_id: uuidv4(),
         updated_at: toISODate(Temporal.Now.plainDateISO()),
         // Written when it differs from the stored value: a stale pending mark on a draft
         // that never reached Xero is reset to what the current setting decides.
@@ -1616,8 +1633,13 @@ export async function finalizeInvoiceWithKnex(
       after: { status: derivedStatus, finalized_at: finalizedAtValue },
       extraDetails: options.auditDetails,
     });
-    return intent;
+    return { finalized: true as const, heldPublication: intent };
   });
+
+  if (!finalizeTxResult.finalized) {
+    return { warnings };
+  }
+  const heldPublication = finalizeTxResult.heldPublication;
 
   const invoiceCreditHandlingKind = classifyInvoiceCreditHandling(invoice);
 
@@ -1838,8 +1860,8 @@ export const unfinalizeInvoice = withAuth(async (
   { tenant },
   invoiceId: string
 ): Promise<InvoiceMutationActionResult> => {
-  if (!await hasPermission(user, 'invoice', INVOICE_ACTION_CAPABILITY.unfinalizeInvoice)) {
-    return permissionError('Permission denied: invoice update required', 'msp/invoicing:errors.permissions.invoiceUpdate');
+  if (!await hasMspInvoicePermission(user, tenant, ['invoice', INVOICE_ACTION_CAPABILITY.unfinalizeInvoice])) {
+    return permissionError('Permission denied: invoice finalize required', 'msp/invoicing:errors.permissions.invoiceFinalize');
   }
   const { knex } = await createTenantKnex();
 
@@ -1887,12 +1909,20 @@ export const unfinalizeInvoice = withAuth(async (
       return;
     }
 
+    if (normalizedStatus === 'cancelled') {
+      expectedError = actionError('Cancelled invoices cannot be unfinalized.');
+      return;
+    }
+
     // Before the delegation guard, which can queue a withdrawal and commit.
     const linkedRefusal = await findLinkedReopenRefusal(trx, tenant, invoiceId);
     if (linkedRefusal) {
       expectedError = actionError(linkedRefusal.message, linkedRefusal.messageKey);
       return;
     }
+
+    // Recorded payments do not block reopening: finalize derives the status
+    // from them again (alga-2026-0003329).
 
     // Single canonical AlgaPay delegation guard: blocks on active attempt reservation or
     // paid/collection_pending remote state; for actively delegated invoices, queues pending
@@ -1929,6 +1959,7 @@ export const unfinalizeInvoice = withAuth(async (
     // environments only toggle the status flag without storing finalized_at.
     const updatedFields: Record<string, unknown> = {
       finalized_at: null,
+      finalization_id: null,
       updated_at: toISODate(Temporal.Now.plainDateISO())
     };
 
@@ -1999,7 +2030,7 @@ const updateInvoiceManualItemsWithAuth = withAuth(async (
     userId: user.user_id,
   };
 
-  if (!await hasPermission(user, 'invoice', 'update')) {
+  if (!await hasMspInvoicePermission(user, tenant, ['invoice', 'update'])) {
     return manualInvoiceUpdateFailure(
       'PERMISSION_DENIED',
       'Permission denied: invoice update required',

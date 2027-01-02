@@ -5298,7 +5298,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     await db.transaction(async trx => {
       const invoice = await trx('invoices').where({ tenant: f.tenant, invoice_id: invoiceId }).forUpdate().first();
       expect(await voidInvoiceLocally(trx, f.tenant, {
-        invoice, lockedInvoice: invoice, reason: 'fixture void', actorUserId: f.user.user_id, now: new Date().toISOString(),
+        invoice, reason: 'fixture void', actorUserId: f.user.user_id, now: new Date().toISOString(),
       })).toEqual({ ok: true });
     });
     await enqueueInvoiceVoid(db, f.tenant, invoiceId, { actorUserId: f.user.user_id, allowRemoteMutate: true });
@@ -5531,7 +5531,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         expect(rows[0].waiting).toBeGreaterThan(0);
       }, { timeout: 30_000, interval: 100 });
       expect(await voidInvoiceLocally(trx, f.tenant, {
-        invoice, lockedInvoice: invoice, reason: 'fixture void', actorUserId: f.user.user_id, now: new Date().toISOString(),
+        invoice, reason: 'fixture void', actorUserId: f.user.user_id, now: new Date().toISOString(),
       })).toEqual({ ok: true });
     });
     await delivery;

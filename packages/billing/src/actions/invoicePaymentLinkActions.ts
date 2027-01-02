@@ -8,7 +8,7 @@ import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { isInvoiceLinkEligible } from './invoiceEmailLinkContext';
 import { isNumberPendingExternal } from '../services/accountingSync/invoiceNumberSource';
 import { buildDurablePaymentUrl } from '../lib/payments/invoicePaymentUrls';
-import { getPaymentService } from './paymentActions';
+import { getPaymentService } from '../lib/payments/paymentServiceInternal';
 import { resolveInitialInvoiceEmailBalance } from '../services/algapay/invoiceDeliveryService';
 import { hasProcessingBankDebit } from '../services/directCollectionState';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';

@@ -102,7 +102,7 @@ vi.mock('@alga-psa/auth', () => {
     AuthenticationError: TestAuthenticationError,
     withAuth: (fn: any) => (...args: any[]) => {
       if (state.unauthenticated) throw new TestAuthenticationError();
-      return fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args);
+      return fn({ user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' }, { tenant: 'tenant-1' }, ...args);
     },
     getSession: vi.fn(async () => state.missingSessionAfterAuth ? null : ({ user: { id: 'user-1' } })),
   };

@@ -196,6 +196,10 @@ interface RecurringInvoiceParentGroup {
   candidate: ReadyPeriod;
 }
 
+function withoutCycleAssertion<T extends { billingCycleId?: string | null }>({ billingCycleId, ...target }: T) {
+  return target;
+}
+
 type RecurringSelectionGroup = {
   billingProfileId?: string;
   expectedUsagePeriodTotals?: IExpectedUsagePeriodTotal[];
@@ -1784,7 +1788,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         billingCycleId: group.billingCycleId,
       }));
       const runResult = await generateGroupedInvoicesAsRecurringBillingRun({
-        groupedTargets,
+        groupedTargets: groupedTargets.map(withoutCycleAssertion),
       });
       if (isReturnedActionError(runResult)) {
         setErrors({ generation: getErrorMessage(runResult) });
@@ -1840,7 +1844,6 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           {
             groupKey: group.parentSummary.candidateKey,
             selectorInputs: group.childExecutionRows.map((member) => member.selectorInput),
-            billingCycleId: resolveSelectionGroupBillingCycleId(group.childExecutionRows),
           },
         ],
       });
@@ -1906,7 +1909,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         )?.billingProfileId,
       }));
       const runResult = await generateGroupedInvoicesAsRecurringBillingRun({
-        groupedTargets,
+        groupedTargets: groupedTargets.map(withoutCycleAssertion),
         allowPoOverage: decision === 'allow',
       });
       if (isReturnedActionError(runResult)) {
@@ -2063,8 +2066,8 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         expectedRecurringPricingSources: preview.expectedRecurringPricingSources,
       }));
       const runResult = targets.length > 0
-        ? await generateInvoicesAsRecurringBillingRun({ targets })
-        : await generateGroupedInvoicesAsRecurringBillingRun({ groupedTargets });
+        ? await generateInvoicesAsRecurringBillingRun({ targets: targets.map(withoutCycleAssertion) })
+        : await generateGroupedInvoicesAsRecurringBillingRun({ groupedTargets: groupedTargets.map(withoutCycleAssertion) });
       if (isReturnedActionError(runResult)) {
         setErrors({ preview: getErrorMessage(runResult) });
         return;
@@ -2150,7 +2153,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         },
       ];
       const runResult = await generateInvoicesAsRecurringBillingRun({
-        targets,
+        targets: targets.map(withoutCycleAssertion),
         allowPoOverage: true,
       });
       if (isReturnedActionError(runResult)) {
@@ -2220,12 +2223,12 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     try {
       const runResult = retry.kind === 'grouped'
         ? await generateGroupedInvoicesAsRecurringBillingRun({
-            groupedTargets: retry.groupedTargets,
+            groupedTargets: retry.groupedTargets.map(withoutCycleAssertion),
             allowPoOverage: retry.allowPoOverage,
             acknowledgeUnreportedUsage: true,
           })
         : await generateInvoicesAsRecurringBillingRun({
-            targets: retry.targets,
+            targets: retry.targets.map(withoutCycleAssertion),
             allowPoOverage: retry.allowPoOverage,
             acknowledgeUnreportedUsage: true,
           });

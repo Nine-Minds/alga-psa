@@ -74,7 +74,7 @@ vi.mock('@alga-psa/core/logger', () => ({
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: (...args: any[]) => Promise<unknown>) =>
-    (...args: any[]) => action({ user_id: 'auth-user-1' }, { tenant: 'tenant-1' }, ...args),
+    (...args: any[]) => action({ user_id: 'auth-user-1', user_type: 'internal', tenant: 'tenant-1' }, { tenant: 'tenant-1' }, ...args),
   getSession: vi.fn(async () => ({ user: { id: 'session-user-1' } })),
 }));
 

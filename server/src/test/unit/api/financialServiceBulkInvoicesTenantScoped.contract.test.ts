@@ -46,8 +46,8 @@ describe('financial service bulk invoice tenant-scoped query contract', () => {
     expect(dispatcher).toContain('new InvoiceService()');
   });
 
-  it('keeps the coarse and per-command invoice permission gates before any id is touched', () => {
-    const coarse = dispatcher.indexOf("await this.validatePermissions('update', 'invoice', context);");
+  it('keeps the financial route and per-command invoice permission gates before any id is touched', () => {
+    const coarse = dispatcher.indexOf("await this.validatePermissions('update', 'financial', context);");
     const perCommand = dispatcher.indexOf("await this.validatePermissions(command.permission, 'invoice', context);");
     const loop = dispatcher.indexOf('for (const invoiceId of operation.invoice_ids)');
 

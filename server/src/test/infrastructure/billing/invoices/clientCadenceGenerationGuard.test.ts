@@ -12,7 +12,7 @@ import { buildClientCadenceDueSelectionInput } from '@alga-psa/shared/billingCli
 import { v4 as uuidv4 } from 'uuid';
 import { TextEncoder as NodeTextEncoder } from 'util';
 import { TestContext } from '../../../../../test-utils/testContext';
-import { seedBillingCycle } from '../../../../../test-utils/billingProfileTestHelpers';
+import { createBillingProfile, seedBillingCycle } from '../../../../../test-utils/billingProfileTestHelpers';
 import {
   setupClientTaxConfiguration,
   assignServiceTaxRate,
@@ -29,17 +29,9 @@ process.env.DB_PORT = process.env.DB_PORT === '6432' ? '5432' : process.env.DB_P
 let mockedTenantId = '11111111-1111-1111-1111-111111111111';
 let mockedUserId = 'mock-user-id';
 import { createTestDateISO } from '../../../../../test-utils/dateUtils';
-import {
-  setupClientTaxConfiguration,
-  assignServiceTaxRate,
-  assignContractLineToClient,
-  createTestService,
-  ensureClientPlanBundlesTable,
-  unwrapInvoiceResult,
-} from '../../../../../test-utils/billingTestHelpers';
-
-process.env.DB_PORT = process.env.DB_PORT === '6432' ? '5432' : process.env.DB_PORT;
-
+import { generateGroupedInvoicesAsRecurringBillingRun } from '@alga-psa/billing/actions/recurringBillingRunActions';
+import { findRecurringInvoiceBillingCycle } from '@alga-psa/billing/lib/billing/recurringInvoiceBillingCycle';
+import { resolveInvoiceProfileScope } from '@alga-psa/billing/lib/billing/billingProfileInvoiceScope';
 
 vi.mock('@alga-psa/auth/rbac', () => ({hasPermission: vi.fn(async () => true)}));
 vi.mock('@alga-psa/billing/lib/authHelpers', async importOriginal => ({
@@ -257,8 +249,53 @@ describe('Client-cadence generation guard follows the contract-scoped billed bou
     const preview = await previewInvoiceForSelectionInput(selectorInput) as any;
     expect(preview.success).toBe(true);
     expect(preview.data.subtotal).toBe(1700); // 3100 * 17/31
-    const invoice = unwrapInvoiceResult(await generateInvoiceForSelectionInput(selectorInput));
-    expect(invoice).toMatchObject({ subtotal: 1700 });
+    const knex = context.db;
+    const tenant = context.tenantId;
+    const scope = await resolveInvoiceProfileScope(knex, tenant, context.clientId, null);
+    const cycleId = await findRecurringInvoiceBillingCycle(knex, tenant, {
+      clientId: context.clientId, windowStart: selectorInput.windowStart, windowEnd: selectorInput.windowEnd,
+      billingProfileId: scope.billingProfileId, isDefaultProfile: true,
+    });
+    expect(cycleId).toBeTruthy();
+    const laterCycle = await knex('client_billing_cycles').where({ tenant, period_start_date: '2026-04-01' }).first();
+    const otherProfile = await createBillingProfile(context, context.clientId, 'Separate landing profile');
+    const otherProfileCycleId = uuidv4();
+    await seedBillingCycle(knex, tenant, {
+      ...laterCycle,
+      billing_cycle_id: otherProfileCycleId,
+      billing_profile_id: otherProfile,
+      period_start_date: selectorInput.windowStart,
+      period_end_date: selectorInput.windowEnd,
+      effective_date: selectorInput.windowStart,
+    });
+    for (const suppliedId of [laterCycle.billing_cycle_id, otherProfileCycleId]) {
+      const invalid = await generateInvoiceForSelectionInput(selectorInput, {}, { billingCycleId: suppliedId });
+      expect(invalid).toMatchObject({ actionError: expect.stringContaining('does not match') });
+    }
+
+    for (const selectionKey of [`prepaid_block:${uuidv4()}`, `unresolved:time:${uuidv4()}`]) {
+      const nonPeriod = buildClientCadenceDueSelectionInput({
+        ...selectorInput,
+        scheduleKey: `schedule:${tenant}:${selectionKey}`,
+        periodKey: `period:${selectorInput.windowStart}:${selectorInput.windowEnd}:${selectionKey}`,
+      });
+      const invalidGroup = await generateGroupedInvoicesAsRecurringBillingRun({
+        groupedTargets: [{ groupKey: selectionKey, selectorInputs: [nonPeriod], billingCycleId: cycleId }],
+      });
+      expect(invalidGroup).toMatchObject({
+        invoicesCreated: 0,
+        failures: [expect.objectContaining({ errorMessage: expect.stringContaining('does not match') })],
+      });
+    }
+    expect(await knex('invoices').where({ tenant, client_id: context.clientId })).toHaveLength(0);
+
+    const grouped = await generateGroupedInvoicesAsRecurringBillingRun({
+      groupedTargets: [{ groupKey: 'client-window', selectorInputs: [selectorInput] }],
+    });
+    expect(grouped).toMatchObject({ invoicesCreated: 1, failures: [] });
+    const persisted = await knex('invoices').where({ tenant, client_id: context.clientId }).first();
+    expect(Number(persisted.subtotal)).toBe(1700);
+    expect(persisted.billing_cycle_id).toBe(cycleId);
   });
 
   it('second contract starting mid-cycle in an already-billed cycle bills its own prorated draft through the cycle helper, with no duplicate error', async () => {

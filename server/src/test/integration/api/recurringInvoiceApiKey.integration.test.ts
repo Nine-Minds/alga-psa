@@ -158,6 +158,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 });
 
 import { ApiInvoiceController } from '@/lib/api/controllers/ApiInvoiceController';
+import { InvoiceService } from '@/lib/api/services/InvoiceService';
 
 const { beforeAll: setupContext, beforeEach: resetContext, afterEach: rollbackContext, afterAll: cleanupContext } =
   TestContext.createHelpers();
@@ -345,6 +346,9 @@ describe('Recurring invoice preview & generate with service-principal API keys (
 
   beforeAll(async () => {
     context = await setupContext({ runSeeds: false });
+    // The service checks permissions itself, so it must read the test's transaction.
+    vi.spyOn(InvoiceService.prototype as any, 'getKnex')
+      .mockImplementation(async () => ({ knex: dbState.db, tenant: dbState.tenantId }));
   }, 120000);
 
   beforeEach(async () => {

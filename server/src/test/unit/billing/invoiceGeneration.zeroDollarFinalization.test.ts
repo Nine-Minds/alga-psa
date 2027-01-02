@@ -354,7 +354,9 @@ vi.mock('@alga-psa/auth', () => ({
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
-  hasPermission: vi.fn(() => true),
+  // Generation can delegate only the newly created zero-dollar invoice.
+  hasPermission: vi.fn((_user: unknown, resource: string, action: string) =>
+    resource !== 'invoice' || action !== 'finalize'),
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -534,6 +536,13 @@ describe('invoice generation zero-dollar recurring handling', () => {
   );
 
   it('T210/T273: zero-dollar recurring invoices with canonical billing content are persisted and finalized according to zero-dollar settings', async () => {
+    const existingDraft = {
+      invoice_id: 'existing-draft', tenant: 'tenant-1', client_id: 'client-1',
+      billing_cycle_id: 'another-cycle', billing_period_start: '2025-01-01', billing_period_end: '2025-02-01',
+      total_amount: 0, status: 'draft', finalized_at: null,
+    };
+    mocks.rowsByTable.invoices.push(existingDraft);
+
     const result = await generateInvoiceForSelectionInputs([
       buildClientCadenceDueSelectionInput({
         clientId: 'client-1',
@@ -558,11 +567,12 @@ describe('invoice generation zero-dollar recurring handling', () => {
       omittedUsagePeriods: [],
       excludedServicePeriodRecordIds: [],
     });
-    expect(mocks.finalizeInvoiceWithKnex).toHaveBeenCalledWith(
+    expect(mocks.finalizeInvoiceWithKnex).toHaveBeenCalledExactlyOnceWith(
       'invoice-created',
       mocks.knex,
       'tenant-1',
       'user-1',
+      { requireZeroTotal: true },
     );
     expect(mocks.getFullInvoiceById).toHaveBeenCalledWith(
       mocks.knex,
@@ -573,6 +583,19 @@ describe('invoice generation zero-dollar recurring handling', () => {
       invoice_id: 'invoice-created',
       status: 'sent',
     });
+  });
+
+  it('leaves the invoice in draft when persistence changes the calculated zero total', async () => {
+    mocks.updateInvoiceTotalsAndRecordTransaction.mockImplementationOnce(async () => {
+      mocks.rowsByTable.invoices[0].total_amount = 125;
+    });
+
+    await generateInvoice('cycle-1');
+
+    expect(mocks.rowsByTable.invoices).toEqual([
+      expect.objectContaining({ invoice_id: 'invoice-created', total_amount: 125, status: 'draft' }),
+    ]);
+    expect(mocks.finalizeInvoiceWithKnex).not.toHaveBeenCalled();
   });
 
   it('removes the draft and does not finalize when recurring service-period claiming fails', async () => {
@@ -591,6 +614,7 @@ describe('invoice generation zero-dollar recurring handling', () => {
 
     expect(mocks.persistInvoiceCharges).toHaveBeenCalledTimes(1);
     expect(mocks.rowsByTable.invoices).toEqual([]);
+    expect(mocks.updateInvoiceTotalsAndRecordTransaction).not.toHaveBeenCalled();
     expect(mocks.finalizeInvoiceWithKnex).not.toHaveBeenCalled();
   });
 

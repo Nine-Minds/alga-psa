@@ -1,0 +1,302 @@
+[
+  {
+    "id": "F001",
+    "description": "Add one shared invoice-action authorization helper that asserts MSP principal type, tenant match and a named invoice permission in a single call, reusing the existing MSP-principal helpers instead of per-action ad hoc checks",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism",
+      "Per-area fix approach"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/lib (new helper alongside packages/billing/src/lib/billing/contractAuthorization.ts); packages/types/src/constants/userTypes.ts (isMspPrincipalUserType)",
+    "suggestedFix": "Model on assertMspContractBillingPermission: reject non-MSP principals (client users) and cross-tenant users first, then check the named invoice:<action> permission. Provide an invoice-scoped variant for ownership scoping of client-portal callers (derive client_id from the authenticated contact). Used by F002-F009 so every invoice action states its principal and permission the same way. Extra feature (shared infra), not from a source finding.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F002",
+    "description": "getInvoiceAnnotations requires invoice:read and scopes the invoice before returning annotations; client users only get annotations of their own client invoice with is_internal = false",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Acceptance criteria"
+    ],
+    "fingerprint": "packages/billing/src/actions/invoiceTemplates.ts#getInvoiceAnnotations",
+    "sourceCardId": "251b002a-0575-53c3-9513-f9b6a561db4c",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/invoiceTemplates.ts:393-402 (getInvoiceAnnotations, now at 393-402; also consumed by InvoiceAnnotations.tsx and InvoicePreviewPanel.tsx)",
+    "suggestedFix": "Require invoice:read and scope the invoice before querying annotations. For client users, verify that the invoice belongs to their client and return only is_internal = false rows; internal users may receive all rows after the permission check.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F003",
+    "description": "generateInvoiceForLockedSelectionInputs derives the invoice billing_cycle_id from canonical database facts after selector normalization and rejects a differing caller-supplied value; caller bridge metadata is no longer authoritative",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Acceptance criteria"
+    ],
+    "fingerprint": "packages/billing/src/actions/invoiceGeneration.ts#generateInvoiceForLockedSelectionInputs",
+    "sourceCardId": "ee1005f3-8f55-5325-b21d-270e5e6482a2",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/invoiceGeneration.ts:3554-3560 (generateInvoiceForLockedSelectionInputs reading resolveRecurringInvoiceBridgeId at :675-681); callers generateInvoiceForSelectionInput(s) at :3495-3530 and :3833-3880; recurringBillingRunActions.ts:91-104, :241-263, :588-592, :703-712; billingProfileInvoiceScope.ts:71-84 (getCycleBillingProfileId)",
+    "suggestedFix": "Stop accepting bridge metadata as authoritative client input. Resolve the cycle link from canonical database facts after selector normalization: source-record and prepaid-block selectors must resolve to null, while persisted-period selectors may resolve only to a cycle matching tenant, client, exact invoice window, and billing profile. Reject any supplied value that differs from that result.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F004",
+    "description": "getInvoicePaymentLinkUrlForEmail no longer exists as a remotely invocable Server Action accepting a caller-supplied tenantId; the tenant-trusting helper moves to a server-only internal module and any exposed wrapper derives the tenant from the authenticated session",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Acceptance criteria"
+    ],
+    "fingerprint": "packages/billing/src/actions/paymentActions.ts#getInvoicePaymentLinkUrlForEmail",
+    "sourceCardId": "5e29f638-6e70-563a-9a85-83ed16a24e55",
+    "category": "authz",
+    "severity": "critical",
+    "location": "packages/billing/src/actions/paymentActions.ts:203-218 (getInvoicePaymentLinkUrlForEmail) in a module with a module-level use server directive (:1)",
+    "suggestedFix": "Move tenant-trusting payment helpers out of the use server module into a server-only internal service. Expose only action wrappers that derive the tenant from an authenticated session or verified bearer token and enforce billing permission or client invoice ownership before accepting an invoice ID; never accept a browser-supplied tenant ID. Add behavioral tests that invoke the action boundary and prove unauthenticated, cross-tenant, and cross-client requests are rejected.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F005",
+    "description": "unfinalizeInvoice requires invoice:finalize (or a dedicated enforced invoice:unfinalize permission) inside the server action before any read or mutation",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Acceptance criteria"
+    ],
+    "fingerprint": "packages/billing/src/actions/invoiceModification.ts#unfinalizeInvoice",
+    "sourceCardId": "045241f8-16b5-51fa-9cb8-f4145bc8f86a",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/invoiceModification.ts:1609-1616 (unfinalizeInvoice; mutations at ~:1663-1695)",
+    "suggestedFix": "Require invoice:finalize for unfinalization, or introduce and enforce a dedicated invoice:unfinalize permission if reopening must be independently delegated. Apply the check inside the server action before any reads or mutations.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F006",
+    "description": "generateManualInvoice is MSP-principal only (explicit MSP check or MSP-only invoice:create permission) so client-portal administrators holding the client-scoped billing:create cannot create invoices, negative-rate credits or ledger transactions",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Acceptance criteria"
+    ],
+    "fingerprint": "packages/billing/src/actions/manualInvoiceActions.ts#generateManualInvoice",
+    "sourceCardId": "a1b2fbe9-10c4-51e9-b4f8-299010adf7bd",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/manualInvoiceActions.ts:155-178 (generateManualInvoice; hasPermission billing:create at :168); in-repo callers restockingFeeActions.ts:90, rmaChargeActions.ts:95, ticketInvoiceActions.ts, ManualInvoices.tsx:1335",
+    "suggestedFix": "Require an MSP-only invoice:create permission or an explicit MSP-principal check in this action. If clients genuinely need an invoice-creation workflow, implement a separate command that derives client_id from the authenticated contact, uses a strict runtime input schema, and does not permit arbitrary credits or direct ledger posting.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F007",
+    "description": "updateManualInvoice is removed or delegates, under the invoice lock, to the canonical draft-only editing command and inspectInvoiceEditable, requires MSP-only invoice:update, derives the client from the locked invoice rather than request.clientId, and keeps finalized/exported lifecycle checks",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Acceptance criteria"
+    ],
+    "fingerprint": "packages/billing/src/actions/manualInvoiceActions.ts#updateManualInvoice",
+    "sourceCardId": "a1b2fbe9-10c4-51e9-b4f8-299010adf7bd",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/manualInvoiceActions.ts:320-381 (updateManualInvoice; hasPermission billing:update at :326; no remaining in-repo caller found on main); packages/billing/src/services/invoiceAdjustmentEditability.ts:38 (inspectInvoiceEditable)",
+    "suggestedFix": "Remove the legacy mutation path or make it delegate, under the invoice lock, to the canonical draft-only invoice editing command and inspectInvoiceEditable. Require MSP-only invoice:update, derive the client from the locked invoice rather than request.clientId, and retain the finalized/exported lifecycle checks.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F008",
+    "description": "InvoiceService.duplicate requires both invoice:create and invoice:read before loading the source invoice, so a create-only API key gets 403 and no duplicate is created",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Acceptance criteria"
+    ],
+    "fingerprint": "server/src/lib/api/services/InvoiceService.ts#duplicate",
+    "sourceCardId": "bc1a85e2-63bb-51d2-b356-4406ddaed910",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/InvoiceService.ts:681-695 (duplicate: assertInvoicePermission create only, then getById whose validatePermissions is a userId-only stub at :2896-2903); controller ApiInvoiceController.ts:945-962",
+    "suggestedFix": "Require both invoice:create and invoice:read before loading the source invoice. Replace InvoiceService.validatePermissions with a real API-context-aware permission check and use that common gate consistently, so direct service callers and restricted API keys cannot bypass grants. Add a behavioral API test showing that a key with only invoice:create receives 403 and creates no duplicate.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F009",
+    "description": "InvoiceService.create forces draft and rejects status and other lifecycle-owned fields (explicit allowlist) so create-only callers cannot create sent/paid/cancelled invoices",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Acceptance criteria"
+    ],
+    "fingerprint": "server/src/lib/api/services/InvoiceService.ts#create",
+    "sourceCardId": "c1c4c9e3-99f4-5c9f-b647-8862303ef985",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/InvoiceService.ts:671-707 (create -> createDraft; on main it calls checkInvoicePayload and hard-codes status draft, so this looks already fixed); schema server/src/lib/api/schemas/invoiceSchemas.ts:155-190",
+    "suggestedFix": "Make invoice creation use an explicit field allowlist that excludes status and other lifecycle-owned fields, reject attempts to submit them, and force the initial status to draft in InvoiceService.create as defense in depth. Non-draft initialization should be exposed only through dedicated import/lifecycle commands with explicit permissions and complete ledger side effects.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F010",
+    "description": "InvoiceService.sendInvoice no longer moves a draft to sent: it sends only an already-finalized invoice, or requires invoice:finalize and runs the canonical finalize before delivery when finalize-and-send is intended",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Acceptance criteria"
+    ],
+    "fingerprint": "server/src/lib/api/services/InvoiceService.ts#sendInvoice",
+    "sourceCardId": "c1c4c9e3-99f4-5c9f-b647-8862303ef985",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/InvoiceService.ts:1383-1400 (sendInvoice accepts [sent, draft]) and the direct status=sent write at ~:1408; policy server/src/lib/invoices/invoiceStatusPolicy.ts:48-62; controller ApiInvoiceController.ts:297-315",
+    "suggestedFix": "Do not let sendInvoice directly transition a draft. Permit sending only an already-finalized invoice, or require invoice:finalize and invoke finalizeInvoiceWithKnex before delivery when combined finalize-and-send behavior is intended.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F011",
+    "description": "voidInvoiceLocally is race-safe against concurrent payments: an authoritative recorded-payment recheck runs inside the locked void transaction before any reversal or cancellation write",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Acceptance criteria"
+    ],
+    "fingerprint": "packages/billing/src/lib/invoiceVoidCore.ts#voidInvoiceLocally",
+    "sourceCardId": "4f6a9e4c-54c2-5818-b142-34d977d82dd1",
+    "category": "other",
+    "severity": "medium",
+    "location": "packages/billing/src/lib/invoiceVoidCore.ts:44-62 (findLocalVoidBlocker, unlocked payment sum) and :105-179 (voidInvoiceLocally rechecks consumed credit but not payments); callers InvoiceService.ts:1556-1560, voidInvoiceActions.ts:93-106",
+    "suggestedFix": "Perform an authoritative recorded-payment recheck inside the locked void transaction before any reversal or cancellation write (the second half of: make every payment writer acquire the invoice row FOR UPDATE before checking status or inserting payment, and perform an authoritative recorded-payment recheck inside the locked void transaction before any reversal or cancellation write).",
+    "verifyFirst": false
+  },
+  {
+    "id": "F012",
+    "description": "InvoiceService.voidInvoice checks accounting_integrations:remote_mutate with hasApiContextPermission in both the fast check and the in-transaction recheck so the delegating principal and the effective user must both hold it",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Acceptance criteria"
+    ],
+    "fingerprint": "server/src/lib/api/services/InvoiceService.ts#voidInvoice",
+    "sourceCardId": "632d3a85-5cac-54f8-828f-a6394ea6682e",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/InvoiceService.ts:1508-1560 (fast check at ~:1548) and ~:1584 (in-transaction recheck), both hasPermission(user, ...) on context.user only; helper server/src/lib/api/middleware/apiContextPermission.ts:17-31",
+    "suggestedFix": "Use hasApiContextPermission(context, 'accounting_integrations', 'remote_mutate', connection) for both the fast and in-transaction checks so the effective human and delegating principal must each hold the capability.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F013",
+    "description": "Both payment-writer paths take the invoice row FOR UPDATE before reading status or credit_applied and before inserting a payment (InvoiceService.recordPayment, and refund), recomputing totals from the locked row so a concurrent void cannot be overwritten",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "4f6a9e4c-54c2-5818-b142-34d977d82dd1",
+    "category": "other",
+    "severity": "medium",
+    "location": "server/src/lib/api/services/InvoiceService.ts:1670-1790 (recordPayment: unlocked invoice read at ~:1681, insert at :1707, status update from stale snapshot) and ~:2032-2100 (refund); accounting-sync writer recordExternalPayment.ts already uses forUpdate (:243, :378)",
+    "suggestedFix": "Make every payment writer acquire the invoice row FOR UPDATE before checking status or inserting payment (first half of the source fix). Lock order must stay invoice row first, credit rows after, matching voidInvoice and applyCreditToInvoiceInternal.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F014",
+    "description": "expireInvoicePaymentLinksForTerminalStatus (sibling exported action named in the payment-link finding) no longer accepts a caller-supplied tenantId or status; it derives the tenant from the session or is moved server-only, and expires links only when the invoice actually has the asserted terminal status",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "5e29f638-6e70-563a-9a85-83ed16a24e55",
+    "category": "authz",
+    "severity": "critical",
+    "location": "packages/billing/src/actions/paymentActions.ts:229-245 (expireInvoicePaymentLinksForTerminalStatus); callers invoiceEmailLinkContext.ts:80 and packages/client-portal/src/actions/clientPaymentActions.ts:151,157; ee/server/src/lib/payments/PaymentService.ts:911-968 (expireActiveLinksForInvoice)",
+    "suggestedFix": "Same remedy as the payment-link finding: move tenant-trusting payment helpers out of the use server module into a server-only internal service; internal callers (invoiceEmailLinkContext, clientPaymentActions) pass an already-verified tenant; any exposed wrapper derives tenant from the session and verifies the invoice status server-side rather than trusting the caller-asserted status.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F015",
+    "description": "Other exported tenant-trusting or invoice-id-trusting helpers in paymentActions (getPaymentService(tenantId), getOrCreateInvoicePaymentLink, getInvoicePaymentStatus, getActiveInvoicePaymentLinkUrl) are moved server-only or gated by billing permission or client invoice ownership",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "5e29f638-6e70-563a-9a85-83ed16a24e55",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/paymentActions.ts:78 (getPaymentService accepts tenantId), :156-200 (authenticated tenant only, no invoice ownership or client scoping); client-portal clientPaymentActions.ts:347-350 callers",
+    "suggestedFix": "Extension of the source card remedy (enforce billing permission or client invoice ownership before accepting an invoice ID; never accept a browser-supplied tenant ID). The implementer must confirm each helper is reachable as a Server Action and whether an upstream caller already ownership-checks; this is an adjacent extra, not a source fingerprint.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F016",
+    "description": "InvoiceService.validatePermissions is replaced by a real API-context-aware check (hasApiContextPermission, honoring viaPrincipalUserId) used consistently by all invoice service methods that currently call the userId-only stub",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism",
+      "Per-area fix approach"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "bc1a85e2-63bb-51d2-b356-4406ddaed910",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/InvoiceService.ts:2896-2903 (stub) with callers at :512, :609, :842, :1241, :1284, :1384, :1671, :1865, :2032, :2194, :2354, :2379, :2423, :2445, :2489, :2505, :2684, :2727, :2916, :3019, :3038; existing real check assertInvoicePermission at :358-368",
+    "suggestedFix": "Replace InvoiceService.validatePermissions with a real API-context-aware permission check and use that common gate consistently, so direct service callers and restricted API keys cannot bypass grants. Evaluate each caller: the controller layer already checks most actions, but service-level calls (including getById) must not rely on it. Watch for internal callers that legitimately run without a user (workflow, jobs).",
+    "verifyFirst": false
+  },
+  {
+    "id": "F017",
+    "description": "API/bulk void requires invoice:void like the user-facing void action, instead of invoice:update (dispatcher cancel command and InvoiceService.voidInvoice), and the dispatcher permission name matches the service check",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Ordering and risk"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "632d3a85-5cac-54f8-828f-a6394ea6682e",
+    "category": "authz",
+    "severity": "medium",
+    "location": "server/src/lib/api/services/InvoiceService.ts:1519-1523 (hasPermission invoice:update); server/src/lib/api/services/FinancialService.ts:196-212 (cancel command permission update); user action packages/billing/src/actions/voidInvoiceActions.ts:31-39 uses invoice:void; policy invoiceStatusPolicy.ts maps cancelled to invoice:void",
+    "suggestedFix": "Align the REST void gate with the user-facing action and the status policy by requiring invoice:void (plus remote_mutate when connected). Adjacent extra surfaced while verifying the act-as finding; implementer decides whether this is intended before changing it and records the decision.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F018",
+    "description": "finalizeInvoice server action requires invoice:finalize (matching the permission catalog and status policy), so the finalize and unfinalize lifecycle commands are gated symmetrically",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Ordering and risk"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "045241f8-16b5-51fa-9cb8-f4145bc8f86a",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/billing/src/actions/invoiceModification.ts:1088-1096 (finalizeInvoice checks invoice:update); catalog server/migrations/utils/permissions/catalog.cjs:192-197",
+    "suggestedFix": "Adjacent extra to the unfinalize finding: the catalog names invoice:finalize as owner of finalize and lock. Confirm whether callers (UI finalize flow, recurring auto-finalize) hold finalize; if so require it, else document the deliberate delegation. Default MSP Admin and Finance roles hold both, so default behavior should not change.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F019",
+    "description": "Recurring billing run actions stop forwarding a caller-supplied billingCycleId as invoice linkage: grouped/target billingCycleId is validated or recomputed server-side and the public bridgeMetadata parameter on generateInvoiceForSelectionInput(s) is dropped or ignored for authority",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "ee1005f3-8f55-5325-b21d-270e5e6482a2",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/recurringBillingRunActions.ts:91-104 (normalizeRecurringBillingRunGroupedTargets preserves billingCycleId), :241-263 and :703-712 (forwarded as bridgeMetadata); invoiceGeneration.ts:3495-3530, :3833-3880",
+    "suggestedFix": "Part of the locked-selection finding: stop accepting bridge metadata as authoritative client input; the run actions should not pass a UI-supplied cycle id through at all, relying on the server-derived link from the canonical resolver. Keep legitimate persisted-period cycle linking working via the derived value.",
+    "verifyFirst": false
+  }
+]

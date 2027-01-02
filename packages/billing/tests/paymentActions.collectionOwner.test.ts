@@ -135,7 +135,6 @@ vi.mock('@enterprise/lib/payments', () => ({
 
 import {
   getActiveInvoicePaymentLinkUrl,
-  getInvoicePaymentLinkUrlForEmail,
   getOrCreateInvoicePaymentLink,
 } from '../src/actions/paymentActions';
 
@@ -143,7 +142,10 @@ describe('paymentActions collection-owner guard', () => {
   beforeEach(() => {
     process.env.EDITION = 'ee';
     mocks.delegation = null;
-    mocks.invoice = undefined;
+    mocks.invoice = {
+      invoice_id: 'inv-1', status: 'sent', finalized_at: new Date(),
+      total_amount: 10_000, credit_applied: 0, invoice_type: 'standard',
+    };
     mocks.enabled = false;
     mocks.failDelegationLookup = false;
     mocks.directLink = false;
@@ -161,15 +163,14 @@ describe('paymentActions collection-owner guard', () => {
 
   it('no delegation row: unchanged, session is created', async () => {
     expect(await getOrCreateInvoicePaymentLink('inv-1')).toEqual({ url: 'https://checkout.test/s' });
-    expect(await getInvoicePaymentLinkUrlForEmail('t1', 'inv-1')).toBe('https://checkout.test/s');
-    expect(mocks.getOrCreatePaymentLink).toHaveBeenCalledTimes(2);
+    expect(mocks.getOrCreatePaymentLink).toHaveBeenCalledTimes(1);
   });
 
   it('unreadable ownership never falls through to direct Checkout', async () => {
     mocks.invoice = { invoice_id: 'inv-1', status: 'sent', finalized_at: new Date(), total_amount: 50_000 };
     mocks.failDelegationLookup = true;
     await expect(getOrCreateInvoicePaymentLink('inv-1')).rejects.toMatchObject({ code: 'payment_link_creation_failed' });
-    expect(await getInvoicePaymentLinkUrlForEmail('t1', 'inv-1')).toBeNull();
+    expect(await getActiveInvoicePaymentLinkUrl('inv-1')).toBeNull();
     expect(mocks.getOrCreatePaymentLink).not.toHaveBeenCalled();
   });
 
@@ -263,7 +264,6 @@ describe('paymentActions collection-owner guard', () => {
     mocks.getActivePaymentLink.mockClear();
     mocks.getOrCreatePaymentLink.mockClear();
     expect(await getActiveInvoicePaymentLinkUrl('inv-1')).toBeNull();
-    expect(await getInvoicePaymentLinkUrlForEmail('t1', 'inv-1')).toBeNull();
     expect(mocks.getActivePaymentLink).not.toHaveBeenCalled();
     expect(mocks.getOrCreatePaymentLink).not.toHaveBeenCalled();
     await getOrCreateInvoicePaymentLink('inv-1');
@@ -277,10 +277,17 @@ describe('paymentActions collection-owner guard', () => {
     expect(await getOrCreateInvoicePaymentLink('inv-1')).toEqual({ url: 'https://checkout.test/s' });
   });
 
-  it('delegation row: both paths return null and create nothing', async () => {
+  it('missing invoice: refuses without contacting a payment provider', async () => {
+    mocks.invoice = undefined;
+    expect(await getOrCreateInvoicePaymentLink('inv-1')).toBeNull();
+    expect(await getActiveInvoicePaymentLinkUrl('inv-1')).toBeNull();
+    expect(mocks.getOrCreatePaymentLink).not.toHaveBeenCalled();
+    expect(mocks.getActivePaymentLink).not.toHaveBeenCalled();
+  });
+
+  it('delegation row: returns null and creates nothing', async () => {
     mocks.delegation = { delegation_id: 'del-1' };
     expect(await getOrCreateInvoicePaymentLink('inv-1')).toBeNull();
-    expect(await getInvoicePaymentLinkUrlForEmail('t1', 'inv-1')).toBeNull();
     expect(mocks.getOrCreatePaymentLink).not.toHaveBeenCalled();
   });
 });

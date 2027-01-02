@@ -9,7 +9,7 @@ import type { Knex } from 'knex';
 import { getConnection } from '@alga-psa/db';
 import { resolveInitialInvoiceEmailBalance } from '../services/algapay/invoiceDeliveryService';
 import logger from '@alga-psa/core/logger';
-import { getPaymentService, expireInvoicePaymentLinksForTerminalStatus } from './paymentActions';
+import { getPaymentService, expireInvoicePaymentLinksForTerminalStatus } from '../lib/payments/paymentServiceInternal';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 import {
   isAlgaPayFlagEnabled,

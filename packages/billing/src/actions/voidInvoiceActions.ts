@@ -7,6 +7,7 @@ import { writeAccountingAudit } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { hasMspInvoicePermission } from '../lib/invoiceAuthorization';
 import { INVOICE_ACTION_CAPABILITY } from './invoiceActionCapabilities';
 import type { ActionResultMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { findLocalVoidBlocker, voidInvoiceLocally, type LocalVoidBlocker } from '../lib/invoiceVoidCore';
@@ -54,7 +55,7 @@ export const voidInvoice = withAuth(async (
   if (user.user_type === 'client') {
     return { success: false, error: 'Permission denied: operation not available in client portal' };
   }
-  if (!await hasPermission(user, 'invoice', INVOICE_ACTION_CAPABILITY.voidInvoice)) {
+  if (!await hasMspInvoicePermission(user, tenant, ['invoice', INVOICE_ACTION_CAPABILITY.voidInvoice])) {
     return { success: false, error: 'Permission denied: invoice void required' };
   }
 
@@ -140,7 +141,7 @@ export const voidInvoice = withAuth(async (
     const lockedInvoice = await tenantDb(trx, tenant).table('invoices')
       .where({ invoice_id: invoiceId })
       .forUpdate()
-      .first('status', 'credit_applied', 'finalized_at');
+      .first();
 
     if (!lockedInvoice) {
       return { success: false, error: 'Invoice not found.' };
@@ -189,11 +190,11 @@ export const voidInvoice = withAuth(async (
     // primitive (also used when the provider voids an exported invoice). A
     // refusal (used hour block, consumed credit) commits nothing.
     const localVoid = await voidInvoiceLocally(trx, tenant, {
-      invoice,
-      lockedInvoice,
+      invoice: lockedInvoice,
       reason: trimmedReason,
       actorUserId: user.user_id,
-      now
+      now,
+      allowExportedDraft: true,
     });
     if (!localVoid.ok) {
       return { success: false, error: localVoid.error };
@@ -286,7 +287,7 @@ export const voidInvoiceInAlgaOnly = withAuth(async (
   if (user.user_type === 'client') {
     return { success: false, error: 'Permission denied: operation not available in client portal' };
   }
-  if (!await hasPermission(user, 'invoice', INVOICE_ACTION_CAPABILITY.voidInvoice)) {
+  if (!await hasMspInvoicePermission(user, tenant, ['invoice', INVOICE_ACTION_CAPABILITY.voidInvoice])) {
     return { success: false, error: 'Permission denied: invoice void required' };
   }
 
@@ -331,7 +332,7 @@ export const voidInvoiceInAlgaOnly = withAuth(async (
     const lockedInvoice = await tenantDb(trx, tenant).table('invoices')
       .where({ invoice_id: invoiceId })
       .forUpdate()
-      .first('status', 'credit_applied');
+      .first();
 
     if (!lockedInvoice) {
       return { success: false, error: 'Invoice not found.' };
@@ -373,8 +374,7 @@ export const voidInvoiceInAlgaOnly = withAuth(async (
       .select('id', 'integration_type', 'alga_entity_id');
 
     const localVoid = await voidInvoiceLocally(trx, tenant, {
-      invoice,
-      lockedInvoice,
+      invoice: lockedInvoice,
       reason: trimmedReason,
       actorUserId: user.user_id,
       now,

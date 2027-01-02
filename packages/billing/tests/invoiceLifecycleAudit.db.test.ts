@@ -29,7 +29,7 @@ let userId: string;
 let failAutoExport = false;
 
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId }, { tenant }, ...args),
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, tenant, user_type: 'internal' }, { tenant }, ...args),
   getSession: vi.fn(async () => ({ user: { id: userId } })),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({

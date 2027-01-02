@@ -71,6 +71,8 @@ export const INVOICE_FIELD_POLICY = {
     createAllows: ['draft'],
   },
   finalized_at: { create: owned('finalize'), update: owned('finalize') },
+  total_paid: { create: owned('recordPayment'), update: owned('recordPayment') },
+  amount_paid: { create: owned('recordPayment'), update: owned('recordPayment') },
   credit_applied: { create: owned('applyCredit'), update: owned('applyCredit'), createAllows: [0] },
   subtotal: { create: derived('sum of charge net amounts'), update: owned('billing engine') },
   tax: { create: derived('tax engine over charges'), update: owned('tax engine') },

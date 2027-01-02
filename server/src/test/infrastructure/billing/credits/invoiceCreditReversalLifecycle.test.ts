@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterEach, beforeEach, afterAll, vi } from 'vitest';
 import '../../../../../test-utils/nextApiMock';
 import { setupCommonMocks } from '../../../../../test-utils/testMocks';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import { tenantDb } from '@alga-psa/db';
 import { TestContext } from '../../../../../test-utils/testContext';
 import {
@@ -372,13 +373,35 @@ describe('Unified invoice credit reversal (void / unfinalize / hard-delete)', ()
       prepayments: [5000],
     });
 
-    await finalizeInvoice(invoiceId);
+    const creditBeforeFinalize = await creditTrackingRows(clientId);
+    const beforeFinalize = await invoiceRow(invoiceId);
+    vi.mocked(hasPermission).mockImplementation(async (_user, resource, action) =>
+      resource !== 'invoice' || action !== 'finalize');
+    expect(await finalizeInvoice(invoiceId)).toMatchObject({
+      permissionError: expect.stringContaining('invoice finalize required'),
+    });
+    expect(await invoiceRow(invoiceId)).toEqual(beforeFinalize);
+    expect(await creditTrackingRows(clientId)).toEqual(creditBeforeFinalize);
+    expect(await transactionsOfType(invoiceId, 'credit_application')).toHaveLength(0);
+
+    vi.mocked(hasPermission).mockResolvedValue(true);
+    expect(await finalizeInvoice(invoiceId)).toMatchObject({ success: true });
 
     const afterFinalize = await invoiceRow(invoiceId);
     expect(Number(afterFinalize.credit_applied)).toBe(5000);
     let credits = await creditTrackingRows(clientId);
     expect(Number(credits[0].remaining_amount)).toBe(0);
 
+    vi.mocked(hasPermission).mockImplementation(async (_user, resource, action) =>
+      resource !== 'invoice' || action !== 'finalize');
+    expect(await unfinalizeInvoice(invoiceId)).toMatchObject({
+      permissionError: expect.stringContaining('invoice finalize required'),
+    });
+    expect(await invoiceRow(invoiceId)).toEqual(afterFinalize);
+    expect(await creditTrackingRows(clientId)).toEqual(credits);
+    expect(await transactionsOfType(invoiceId, 'credit_adjustment')).toHaveLength(0);
+
+    vi.mocked(hasPermission).mockResolvedValue(true);
     const result = await unfinalizeInvoice(invoiceId);
     expect(result).toEqual({ success: true });
 

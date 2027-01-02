@@ -79,7 +79,7 @@ export async function applyExternalVoidToInvoice(params: ApplyExternalVoidParams
     const lockedInvoice = await tenantDb(trx, tenantId).table('invoices')
       .where({ invoice_id: invoiceId })
       .forUpdate()
-      .first('status', 'credit_applied');
+      .first();
 
     if (!lockedInvoice) {
       return { status: 'blocked', reason: 'Invoice not found in Alga.' };
@@ -92,8 +92,7 @@ export async function applyExternalVoidToInvoice(params: ApplyExternalVoidParams
     }
 
     const result = await voidInvoiceLocally(trx, tenantId, {
-      invoice,
-      lockedInvoice,
+      invoice: lockedInvoice,
       reason,
       actorUserId: null,
       now,

@@ -152,7 +152,7 @@ describe('REST API invoice services tenant-local invoice dates', () => {
   it('InvoiceService.create defaults Sydney invoice_date to 2026-10-19 and due_date to net-15 2026-11-03 (not +30)', async () => {
     state.settings = { timezone: 'Australia/Sydney' };
     state.clientPaymentTerms = 'net_15';
-    vi.spyOn(invoiceService, 'getById').mockResolvedValue({ invoice_id: 'x' } as any);
+    vi.spyOn(invoiceService as any, 'loadInvoice').mockResolvedValue({ invoice_id: 'x' });
 
     await invoiceService.create({ client_id: 'client-1' } as any, context);
 
@@ -174,8 +174,8 @@ describe('REST API invoice services tenant-local invoice dates', () => {
         client_id: 'client-1',
         billing_profile_id: null,
         invoice_charges: [],
-      } as any)
-      .mockResolvedValueOnce({ invoice_id: 'dup-1' } as any);
+      } as any);
+    vi.spyOn(invoiceService as any, 'loadInvoice').mockResolvedValue({ invoice_id: 'dup-1' });
 
     await invoiceService.duplicate('orig-1', context);
 
@@ -213,7 +213,7 @@ describe('REST API invoice services tenant-local invoice dates', () => {
 
   it('falls back to UTC date (2026-10-18) when tenant has no saved timezone', async () => {
     state.clientPaymentTerms = 'net_15';
-    vi.spyOn(invoiceService, 'getById').mockResolvedValue({ invoice_id: 'x' } as any);
+    vi.spyOn(invoiceService as any, 'loadInvoice').mockResolvedValue({ invoice_id: 'x' });
 
     await invoiceService.create({ client_id: 'client-1' } as any, context);
 
@@ -226,7 +226,7 @@ describe('REST API invoice services tenant-local invoice dates', () => {
   it('respects explicit invoice_date and due_date overrides as plain YYYY-MM-DD', async () => {
     state.settings = { timezone: 'Australia/Sydney' };
     state.clientPaymentTerms = 'net_30';
-    vi.spyOn(invoiceService, 'getById').mockResolvedValue({ invoice_id: 'x' } as any);
+    vi.spyOn(invoiceService as any, 'loadInvoice').mockResolvedValue({ invoice_id: 'x' });
 
     await invoiceService.create(
       { client_id: 'client-1', invoice_date: '2026-10-25T15:00:00Z', due_date: '2026-12-01' } as any,

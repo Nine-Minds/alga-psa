@@ -529,7 +529,6 @@ describe('Contract PO UI flows', () => {
                 periodKey: 'period:2025-01-01:2025-02-01:alpha',
               }),
             }),
-            billingCycleId: 'cycle-1',
           }),
         ],
         allowPoOverage: true,
@@ -619,7 +618,6 @@ describe('Contract PO UI flows', () => {
                 }),
               }),
             ],
-            billingCycleId: 'cycle-1',
           }),
         ],
         allowPoOverage: true,
@@ -716,8 +714,7 @@ describe('Contract PO UI flows', () => {
     });
 
     const [generateCall] = generateInvoicesAsRecurringBillingRunMock.mock.calls;
-    // buildRecurringRunTargetFromSelection now normalizes a missing billing cycle
-    // to null (contract-cadence rows have no billing-cycle bridge).
-    expect(generateCall?.[0]?.targets?.[0]?.billingCycleId).toBeNull();
+    // The server derives the cycle link; the screen never asserts one.
+    expect(generateCall?.[0]?.targets?.[0]).not.toHaveProperty('billingCycleId');
   });
 });

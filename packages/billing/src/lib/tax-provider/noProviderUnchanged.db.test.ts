@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({ db: null as any, tenant: '', userId: '' }));
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/auth')>()),
   withAuth: (fn: any) => (...args: any[]) =>
-    fn({ user_id: state.userId, user_type: 'internal', roles: [] }, { tenant: state.tenant }, ...args),
+    fn({ user_id: state.userId, tenant: state.tenant, user_type: 'internal', roles: [] }, { tenant: state.tenant }, ...args),
   getSession: async () => ({ user: { id: state.userId, tenant: state.tenant } }),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));

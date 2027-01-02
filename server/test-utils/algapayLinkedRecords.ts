@@ -15,7 +15,6 @@ import {
   unfinalizeInvoice,
   updateInvoiceManualItems,
 } from '@alga-psa/billing/actions/invoiceModification';
-import { updateManualInvoice } from '@alga-psa/billing/actions/manualInvoiceActions';
 import { updateInvoiceTaxSource } from '@alga-psa/billing/actions/taxSourceActions';
 import { voidInvoice, voidInvoiceInAlgaOnly } from '@alga-psa/billing/actions/voidInvoiceActions';
 import { invoiceInboundActions } from '@alga-psa/billing/actions/inboundActions';
@@ -174,7 +173,7 @@ export async function voidUnderLock(knex: Knex, tenant: string, invoiceId: strin
     const db = tenantDb(trx, tenant);
     const invoice = await db.table('invoices').where({ invoice_id: invoiceId }).forUpdate().first();
     return voidInvoiceLocally(trx, tenant, {
-      invoice, lockedInvoice: invoice, reason: 'T002', actorUserId: null, now: new Date().toISOString(),
+      invoice, reason: 'T002', actorUserId: null, now: new Date().toISOString(),
     });
   });
 }
@@ -226,18 +225,16 @@ export async function expectRefundNoteProtected(
   const before = await tenantBooks(knex, tenant);
   const { invoices, ctx } = linkedRecordServices(knex, tenant, actor);
   const [line] = await db.table('invoice_charges').where({ invoice_id: noteId });
-  const note = await db.table('invoices').where({ invoice_id: noteId }).first();
-
+  
   await expect(finalizeInvoiceWithKnex(noteId, knex, tenant, null, { internalValidation: true }))
     .rejects.toThrow('already finalized');
+  const noteRefusal = { actionError: expect.stringContaining('AlgaPay refund correction') };
   expect(await updateInvoiceManualItems(noteId, {
     newItems: [], updatedItems: [], removedItemIds: [line.item_id],
-  })).not.toHaveProperty('invoice_id');
+  })).toMatchObject(noteRefusal);
   expect(await addManualItemsToInvoice(noteId, [{
     description: 'Extra line', quantity: 1, rate: -100,
-  } as any])).not.toHaveProperty('invoice_id');
-  expect(await updateManualInvoice(noteId, { clientId: note.client_id, items: [] } as any))
-    .toMatchObject({ success: false, error: expect.stringContaining('AlgaPay refund correction') });
+  } as any])).toMatchObject(noteRefusal);
   await expect(invoices.update(noteId, { billing_profile_id: otherProfileId } as any, ctx))
     .rejects.toThrow('AlgaPay refund correction');
   await expect(invoices.update(noteId, { billing_profile_id: null } as any, ctx))

@@ -92,7 +92,7 @@ describe('InvoiceService.create is draft-only', () => {
     vi.spyOn(service as any, 'filterAuditFields').mockImplementation(async (_t: any, d: any) => d);
     vi.spyOn(service as any, 'createInvoiceLineItems').mockResolvedValue(undefined);
     vi.spyOn(service as any, 'assertBillingProfileBelongsToClient').mockResolvedValue(undefined);
-    vi.spyOn(service, 'getById').mockResolvedValue({ invoice_id: 'x' } as any);
+    vi.spyOn(service as any, 'loadInvoice').mockResolvedValue({ invoice_id: 'x' } as any);
   });
 
   it('persists the effective rule and distinguishes omitted from manual dates', async () => {
@@ -108,6 +108,10 @@ describe('InvoiceService.create is draft-only', () => {
   it.each([
     [{ status: 'sent' }, 'status'],
     [{ status: 'paid' }, 'status'],
+    [{ status: 'cancelled' }, 'status'],
+    [{ finalized_at: '2026-01-01' }, 'finalized_at'],
+    [{ amount_paid: 10 }, 'amount_paid'],
+    [{ total_paid: 10 }, 'total_paid'],
     [{ credit_applied: 25 }, 'credit_applied'],
     [{ billing_cycle_id: '11111111-1111-4111-8111-111111111111' }, 'billing_cycle_id'],
     [{ is_manual: true }, 'is_manual'],
@@ -130,8 +134,13 @@ describe('InvoiceService.create is draft-only', () => {
     await service.create({ client_id: 'client-1', due_date: '2026-01-01', ...body } as any, context);
     expect(mocks.inserted).toHaveLength(1);
     expect(mocks.inserted[0]).toMatchObject({
-      status: 'draft', credit_applied: 0, tenant: 'tenant-1', is_manual: false, is_prepayment: false,
+      status: 'draft', finalized_at: null, credit_applied: 0, tenant: 'tenant-1', is_manual: false, is_prepayment: false,
     });
+  });
+
+  it('keeps unknown fields outside the insert projection', async () => {
+    await service.create({ client_id: 'client-1', unknown_field: 42 } as any, context);
+    expect(mocks.inserted[0]).not.toHaveProperty('unknown_field');
   });
 
   it.each(['subtotal', 'tax', 'total_amount'])('rejects supplied %s before inserting', async (field) => {
@@ -153,7 +162,7 @@ describe('InvoiceService.create is draft-only', () => {
 });
 
 describe('InvoiceService.create authorization', () => {
-  const user = { user_id: 'user-1', user_type: 'internal' };
+  const user = { user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' };
   const context = { tenant: 'tenant-1', userId: 'user-1', user } as any;
   let service: InvoiceService;
 
@@ -168,7 +177,7 @@ describe('InvoiceService.create authorization', () => {
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
     vi.spyOn(service as any, 'filterAuditFields').mockImplementation(async (_t: any, d: any) => d);
     vi.spyOn(service as any, 'createInvoiceLineItems').mockResolvedValue(undefined);
-    vi.spyOn(service, 'getById').mockResolvedValue({ invoice_id: 'x' } as any);
+    vi.spyOn(service as any, 'loadInvoice').mockResolvedValue({ invoice_id: 'x' } as any);
   });
 
   it('an authorized caller creates an invoice for a client in its own tenant', async () => {

@@ -21,7 +21,7 @@ import {
   type InvoiceLinkEligibilityFields,
 } from './invoiceEmailLinkContext';
 import { PaymentLinkError } from './paymentLinkError';
-import { getPaymentService } from './paymentActions';
+import { getPaymentService } from '../lib/payments/paymentServiceInternal';
 import { hasProcessingBankDebit } from '../services/directCollectionState';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 import {

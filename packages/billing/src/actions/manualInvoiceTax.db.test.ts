@@ -17,7 +17,7 @@ vi.mock('@alga-psa/auth', async () => {
   return {
     withAuth: (fn: (...args: any[]) => unknown) => (...args: unknown[]) =>
       runWithTenant(context.tenant, async () =>
-        fn({ user_id: context.userId }, { tenant: context.tenant }, ...args)),
+        fn({ user_id: context.userId, tenant: context.tenant, user_type: 'internal' }, { tenant: context.tenant }, ...args)),
     getSession: async () => ({ user: { id: context.userId } }),
   };
 });
@@ -29,7 +29,7 @@ vi.mock('../lib/authHelpers', () => ({
   getAnalyticsAsync: async () => ({ analytics: { capture: () => undefined }, AnalyticsEvents: {} }),
 }));
 
-const { generateManualInvoice, updateManualInvoice } = await import('./manualInvoiceActions');
+const { generateManualInvoice } = await import('./manualInvoiceActions');
 const { createHourBlockPurchaseInvoice } = await import('./hourBlockActions');
 const { generateInvoiceForSalesOrder } = await import('./salesOrderInvoicingActions');
 const { updateInvoiceTaxSource } = await import('./taxSourceActions');
@@ -187,12 +187,15 @@ describe('manual invoice tax (DB-backed)', () => {
     if (!created.success) throw new Error(created.message);
     const before = await savedRows(clientId);
 
-    const result = await updateManualInvoice(created.invoice.invoice_id, {
-      clientId,
-      items: [line(unratedServiceId)],
+    const result = await updateInvoiceManualItems(created.invoice.invoice_id, {
+      removedItemIds: before.charges.map((charge) => charge.item_id),
+      updatedItems: [],
+      newItems: [line(unratedServiceId) as any],
     });
 
-    expect(result).toMatchObject({ success: false, error: expect.stringContaining('No active tax rate') });
+    expect(result).toMatchObject({
+      success: false, code: 'NO_TAX_RATE', error: expect.stringContaining('No active tax rate'),
+    });
     expect(await savedRows(clientId)).toEqual(before);
   });
 
@@ -229,12 +232,15 @@ describe('manual invoice tax (DB-backed)', () => {
     const created = await generateManualInvoice(request(clientId, serviceId));
     if (!created.success) throw new Error(created.message);
 
-    const result = await updateManualInvoice(created.invoice.invoice_id, {
-      clientId,
-      items: [{ ...line(serviceId), quantity: 2 }],
+    const [original] = (await savedRows(clientId)).charges;
+
+    const result = await updateInvoiceManualItems(created.invoice.invoice_id, {
+      removedItemIds: [],
+      updatedItems: [{ ...line(serviceId), item_id: original.item_id, quantity: 2 } as any],
+      newItems: [],
     });
 
-    expect(result).toMatchObject({ success: true });
+    expect(result).toMatchObject({ invoice_id: created.invoice.invoice_id });
     const { invoices, charges } = await savedRows(clientId);
     expect(charges).toHaveLength(1);
     expect(Number(charges[0].tax_amount)).toBe(2000);

@@ -88,6 +88,10 @@ function normalizeRecurringBillingRunTargets(params: {
   );
 }
 
+function cycleAssertion(billingCycleId: string | null | undefined): [] | [{ billingCycleId: string | null }] {
+  return billingCycleId === undefined ? [] : [{ billingCycleId }];
+}
+
 function normalizeRecurringBillingRunGroupedTargets(params: {
   groupedTargets?: RecurringBillingRunGroupedTarget[];
 }): RecurringBillingRunGroupedTarget[] {
@@ -239,25 +243,13 @@ export async function generateInvoicesAsRecurringBillingRun(params: {
     for (const target of targets) {
       const { executionWindow, selectorInput } = target;
       try {
-        const invoice = target.billingCycleId
-          ? await generateInvoiceForSelectionInput(
-              selectorInput,
-              {
-                allowPoOverage: params.allowPoOverage,
-                acknowledgeUnreportedUsage: params.acknowledgeUnreportedUsage,
-                expectedUsagePeriodTotals: target.expectedUsagePeriodTotals,
-                expectedRecurringPricingSources: target.expectedRecurringPricingSources,
-                billingProfileId: target.billingProfileId,
-              },
-              { billingCycleId: target.billingCycleId },
-            )
-          : await generateInvoiceForSelectionInput(selectorInput, {
-              allowPoOverage: params.allowPoOverage,
-              acknowledgeUnreportedUsage: params.acknowledgeUnreportedUsage,
-              expectedUsagePeriodTotals: target.expectedUsagePeriodTotals,
-              expectedRecurringPricingSources: target.expectedRecurringPricingSources,
-              billingProfileId: target.billingProfileId,
-            });
+        const invoice = await generateInvoiceForSelectionInput(selectorInput, {
+          allowPoOverage: params.allowPoOverage,
+          acknowledgeUnreportedUsage: params.acknowledgeUnreportedUsage,
+          expectedUsagePeriodTotals: target.expectedUsagePeriodTotals,
+          expectedRecurringPricingSources: target.expectedRecurringPricingSources,
+          billingProfileId: target.billingProfileId,
+        }, ...cycleAssertion(target.billingCycleId));
         if (isRecurringBillingRunActionError(invoice)) {
           if (isDuplicateRecurringInvoiceActionError(invoice)) {
             continue;
@@ -585,17 +577,11 @@ export async function generateCalendarMonthEndCloseInvoices(params: {
 
   for (const group of groupedTargets) {
     try {
-      const invoice = group.billingCycleId
-        ? await generateInvoiceForSelectionInputs(
-            group.selectorInputs,
-            { allowPoOverage: params.allowPoOverage, invoiceDate: monthEndCloseInvoiceDate, billingProfileId: group.billingProfileId },
-            { billingCycleId: group.billingCycleId },
-          )
-        : await generateInvoiceForSelectionInputs(group.selectorInputs, {
-            allowPoOverage: params.allowPoOverage,
-            invoiceDate: monthEndCloseInvoiceDate,
-            billingProfileId: group.billingProfileId,
-          });
+      const invoice = await generateInvoiceForSelectionInputs(group.selectorInputs, {
+        allowPoOverage: params.allowPoOverage,
+        invoiceDate: monthEndCloseInvoiceDate,
+        billingProfileId: group.billingProfileId,
+      }, ...cycleAssertion(group.billingCycleId));
 
       // The duplicate guard refuses an already-invoiced period; unlike the
       // scheduled run (which treats "already done" as a benign no-op) the
@@ -701,25 +687,13 @@ export async function generateGroupedInvoicesAsRecurringBillingRun(params: {
       }
 
       try {
-        const invoice = group.billingCycleId
-          ? await generateInvoiceForSelectionInputs(
-              group.selectorInputs,
-              {
-                allowPoOverage: params.allowPoOverage,
-                acknowledgeUnreportedUsage: params.acknowledgeUnreportedUsage,
-                expectedUsagePeriodTotals: group.expectedUsagePeriodTotals,
-                expectedRecurringPricingSources: group.expectedRecurringPricingSources,
-                billingProfileId: group.billingProfileId,
-              },
-              { billingCycleId: group.billingCycleId },
-            )
-          : await generateInvoiceForSelectionInputs(group.selectorInputs, {
-              allowPoOverage: params.allowPoOverage,
-              acknowledgeUnreportedUsage: params.acknowledgeUnreportedUsage,
-              expectedUsagePeriodTotals: group.expectedUsagePeriodTotals,
-              expectedRecurringPricingSources: group.expectedRecurringPricingSources,
-              billingProfileId: group.billingProfileId,
-            });
+        const invoice = await generateInvoiceForSelectionInputs(group.selectorInputs, {
+          allowPoOverage: params.allowPoOverage,
+          acknowledgeUnreportedUsage: params.acknowledgeUnreportedUsage,
+          expectedUsagePeriodTotals: group.expectedUsagePeriodTotals,
+          expectedRecurringPricingSources: group.expectedRecurringPricingSources,
+          billingProfileId: group.billingProfileId,
+        }, ...cycleAssertion(group.billingCycleId));
         if (isRecurringBillingRunActionError(invoice)) {
           if (isDuplicateRecurringInvoiceActionError(invoice)) {
             continue;

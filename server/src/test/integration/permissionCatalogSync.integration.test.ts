@@ -105,6 +105,49 @@ describe('permission catalog synchronization integration', () => {
     expect(financeGrants).toHaveLength(compileRoleGrants('psa').get('msp:Finance').identities.length);
   }, HOOK_TIMEOUT);
 
+  it('refreshes invoice descriptions on existing installations without changing grants', async () => {
+    const tenantId = await provisionTenant('psa');
+    await syncPermissionCatalog(ctx.db, tenantId, 'psa');
+    const targetPermissions = () => table(tenantId, 'permissions')
+      .where({ resource: 'invoice', msp: true, client: false })
+      .whereIn('action', ['finalize', 'update']).orderBy('action');
+    await targetPermissions().update({ description: 'Legacy invoice permission wording' });
+    const before = await targetPermissions().select('permission_id', 'action');
+
+    const [custom] = await table(tenantId, 'roles').insert({
+      tenant: tenantId, role_name: 'Invoice editor', msp: true, client: false,
+    }).returning('role_id');
+    const updateId = before.find((entry) => entry.action === 'update')!.permission_id;
+    await table(tenantId, 'role_permissions').insert({
+      tenant: tenantId, role_id: custom.role_id, permission_id: updateId,
+    });
+    const financeRoleId = await roleId(tenantId, 'Finance', true);
+    const voidPermission = await table(tenantId, 'permissions')
+      .where({ resource: 'invoice', action: 'void', msp: true }).first('permission_id');
+    // A description refresh must respect grants an existing installation removed.
+    await table(tenantId, 'role_permissions')
+      .where({ role_id: financeRoleId, permission_id: voidPermission!.permission_id }).delete();
+    const grants = () => table(tenantId, 'role_permissions').select('role_id', 'permission_id')
+      .orderBy(['role_id', 'permission_id']);
+    const originalGrants = await grants();
+
+    const migration = require('../../../migrations/20270101001200_refresh_invoice_permission_descriptions.cjs');
+    await migration.up(ctx.db);
+    await migration.up(ctx.db);
+
+    const descriptions = [
+      'Finalize and reopen eligible invoices through supported application and API operations.',
+      'Edit permitted invoice details. Finalizing and reopening require Invoice > Finalize.',
+    ];
+    expect(await targetPermissions().select('permission_id', 'action', 'description')).toEqual(
+      before.map((row, index) => ({ ...row, description: descriptions[index] })),
+    );
+    expect(await grants()).toEqual(originalGrants);
+    expect(originalGrants.filter((grant) => grant.role_id === custom.role_id))
+      .toEqual([{ role_id: custom.role_id, permission_id: updateId }]);
+    expect((await syncPermissionCatalog(ctx.db, tenantId, 'psa')).updatedDescriptions).toEqual([]);
+  }, HOOK_TIMEOUT);
+
   it('is a no-op on a second run', async () => {
     const tenantId = await provisionTenant('psa');
     await syncPermissionCatalog(ctx.db, tenantId, 'psa');

@@ -287,10 +287,11 @@ async function seedRbacAndPortalUsers(
     is_default: false,
   });
 
-  // Permissions: internal billing:read, internal invoice:create, internal invoice:update, and client-portal billing:read
+  // Permissions: internal billing:read, internal invoice:create, internal invoice:update, internal invoice:finalize, and client-portal billing:read
   const internalBillingReadPermId = randomUUID();
   const internalInvoiceCreatePermId = randomUUID();
   const internalInvoiceUpdatePermId = randomUUID();
+  const internalInvoiceFinalizePermId = randomUUID();
   const clientBillingReadPermId = randomUUID();
   await tdb.table('permissions').insert([
     {
@@ -314,6 +315,14 @@ async function seedRbacAndPortalUsers(
       permission_id: internalInvoiceUpdatePermId,
       resource: 'invoice',
       action: 'update',
+      msp: true,
+      client: false,
+    },
+    {
+      tenant: tenantId,
+      permission_id: internalInvoiceFinalizePermId,
+      resource: 'invoice',
+      action: 'finalize',
       msp: true,
       client: false,
     },
@@ -367,6 +376,7 @@ async function seedRbacAndPortalUsers(
     { tenant: tenantId, role_id: mspBillingRoleId, permission_id: internalBillingReadPermId },
     { tenant: tenantId, role_id: mspBillingRoleId, permission_id: internalInvoiceCreatePermId },
     { tenant: tenantId, role_id: mspBillingRoleId, permission_id: internalInvoiceUpdatePermId },
+    { tenant: tenantId, role_id: mspBillingRoleId, permission_id: internalInvoiceFinalizePermId },
     { tenant: tenantId, role_id: clientBillingRoleId, permission_id: clientBillingReadPermId },
   ]);
 

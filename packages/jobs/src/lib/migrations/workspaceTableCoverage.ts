@@ -85,7 +85,9 @@ const COLUMNS_LEFT_BEHIND: Readonly<Record<string, readonly string[]>> = {
   '*': ['tenant', 'created_at', 'updated_at', 'created_by', 'updated_by', 'created_via_principal_id', 'updated_via_principal_id'],
   // Payment provider preferences: the provider is connected again at the destination.
   client_billing_settings: ['algapay_preferences'],
-  invoices: ['algapay_preferences'],
+  // Which finalization an emailed delivery belongs to. The delivery ledger stays at the source,
+  // and an invoice without one is identified by its own id.
+  invoices: ['algapay_preferences', 'finalization_id'],
   billing_profiles: ['algapay_preferences'],
   // Job bookkeeping, accounting sync and idempotency keys of the source installation.
   price_books: ['source_migration_job_id', 'applied_by'],

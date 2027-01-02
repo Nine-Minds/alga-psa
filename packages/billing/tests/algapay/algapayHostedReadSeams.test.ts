@@ -67,9 +67,13 @@ vi.mock('@alga-psa/db', () => {
       // The shared claim predicate aliases the link table.
       const name = tableExpression.replace(/^(invoice_payment_links) as link$/, '$1');
       let linkStatuses: string[] = [];
+      let clientScope: string | undefined;
       const firstResult = async () => {
         if (name === 'algapay_invoice_delegations as d') return state.delegation;
-        if (name === 'invoices') return state.invoice && { ...state.invoice, billing_profile_id: 'bp-1' };
+        if (name === 'invoices') {
+          if (clientScope && state.invoice?.client_id !== clientScope) return undefined;
+          return state.invoice && { ...state.invoice, billing_profile_id: 'bp-1' };
+        }
         if (name === 'invoice_autopay_attempts' && state.directAttempt === 'processing') {
           return { attempt_id: 'direct-attempt' };
         }
@@ -82,7 +86,8 @@ vi.mock('@alga-psa/db', () => {
         return undefined;
       };
       const query: any = {
-        where: (filters?: { status?: string } | ((this: object) => void)) => {
+        where: (filters?: { status?: string; client_id?: string } | ((this: object) => void)) => {
+          if (name === 'invoices' && typeof filters === 'object' && filters.client_id) clientScope = filters.client_id;
           if (name !== 'invoice_payment_links') return query;
           if (typeof filters === 'function') {
             const checkoutStates = {
@@ -193,7 +198,6 @@ import {
 import { resolvePayLink, type PayLinkDeps } from '../../src/actions/payLinkResolver';
 import {
   getActiveInvoicePaymentLinkUrl,
-  getInvoicePaymentLinkUrlForEmail,
   getOrCreateInvoicePaymentLink,
 } from '../../src/actions/paymentActions';
 import { PaymentLinkError } from '../../src/actions/paymentLinkError';
@@ -378,7 +382,6 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
       code: 'algapay_provisioning_pending',
     });
     expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
-    expect(await getInvoicePaymentLinkUrlForEmail(TENANT, INVOICE)).toBeNull();
   });
 
   it('retryAlgaPayInvoicePaymentLinkAction nudges outbox and returns hosted_url once provisioned', async () => {
@@ -456,7 +459,6 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
       provider: 'algapay',
     });
     expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBe(HOSTED_URL);
-    expect(await getInvoicePaymentLinkUrlForEmail(TENANT, INVOICE)).toBe(HOSTED_URL);
   });
 
   it('preserves exact S6 behavior across all read seams when alga-pay flag is off', async () => {
@@ -496,7 +498,6 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
 
     expect(await getOrCreateInvoicePaymentLink(INVOICE)).toBeNull();
     expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
-    expect(await getInvoicePaymentLinkUrlForEmail(TENANT, INVOICE)).toBeNull();
 
     // Sanity check PaymentLinkError class export
     const err = new PaymentLinkError('algapay_provisioning_pending', 'pending');
@@ -521,7 +522,6 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
       });
       expect(await getOrCreateInvoicePaymentLink(INVOICE)).toBeNull();
       expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
-      expect(await getInvoicePaymentLinkUrlForEmail(TENANT, INVOICE)).toBeNull();
       expect(await getInvoicePaymentLinkAction(INVOICE)).toMatchObject({
         reason: 'link-unavailable',
       });
@@ -560,7 +560,6 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
     });
     expect(await getOrCreateInvoicePaymentLink(INVOICE)).toBeNull();
     expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
-    expect(await getInvoicePaymentLinkUrlForEmail(TENANT, INVOICE)).toBeNull();
     expect(await getInvoicePaymentLinkAction(INVOICE)).toMatchObject({
       reason: 'algapay-authority-expired',
     });
@@ -596,7 +595,6 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
       code: 'algapay_provisioning_pending',
     });
     expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
-    expect(await getInvoicePaymentLinkUrlForEmail(TENANT, INVOICE)).toBeNull();
 
     const emailCtx = await getInvoiceEmailLinkContext(TENANT, state.invoice as any);
     expect(emailCtx.paymentUrl).toBeUndefined();
@@ -630,7 +628,6 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
     expect(emailCtx.paymentUrl).toBeUndefined();
     expect(await getOrCreateInvoicePaymentLink(INVOICE)).toBeNull();
     expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
-    expect(await getInvoicePaymentLinkUrlForEmail(TENANT, INVOICE)).toBeNull();
     expect(await getInvoicePaymentLinkAction(INVOICE)).toMatchObject({
       reason: 'nothing-due',
     });
@@ -674,7 +671,6 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
       code: 'algapay_payment_pending',
     });
     expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
-    expect(await getInvoicePaymentLinkUrlForEmail(TENANT, INVOICE)).toBeNull();
 
     const token = issuePaymentLinkToken(
       { tenantId: TENANT, invoiceId: INVOICE, lifetimeHours: 168 },
@@ -709,7 +705,6 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
       state.invoice = { ...state.invoice, ...patch };
       expect(await getOrCreateInvoicePaymentLink(INVOICE)).toBeNull();
       expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
-      expect(await getInvoicePaymentLinkUrlForEmail(TENANT, INVOICE)).toBeNull();
     },
   );
 

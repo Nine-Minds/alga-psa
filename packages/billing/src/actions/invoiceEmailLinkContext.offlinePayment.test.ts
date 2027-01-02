@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   getPaymentService: vi.fn(),
 }));
 
-vi.mock('./paymentActions', () => ({
+vi.mock('../lib/payments/paymentServiceInternal', () => ({
   getPaymentService: mocks.getPaymentService,
   expireInvoicePaymentLinksForTerminalStatus: vi.fn(),
 }));

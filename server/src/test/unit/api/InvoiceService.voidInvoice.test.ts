@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
   voidOutcome: { ok: true } as { ok: true } | { ok: false; error: string },
   mapping: null as any,
   revokeRemoteMutateInTransaction: false,
+  principalGrants: new Set<string>(),
+  revokePrincipalOnly: false,
 }));
 
 const mocks = vi.hoisted(() => ({
@@ -29,10 +31,17 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../lib/auth/rbac', () => ({
-  hasPermission: async (_user: any, resource: string, action: string, conn?: any) => {
-    if (conn?.isTrx && state.revokeRemoteMutateInTransaction && action === 'remote_mutate') return false;
-    return state.granted.has(`${resource}:${action}`);
+  hasPermission: async (user: any, resource: string, action: string, conn?: any) => {
+    if (conn?.isTrx && state.revokeRemoteMutateInTransaction && action === 'remote_mutate'
+      && (!state.revokePrincipalOnly || user.user_id === 'principal')) return false;
+    const grants = user.user_id === 'principal' ? state.principalGrants : state.granted;
+    return grants.has(`${resource}:${action}`);
   },
+}));
+
+vi.mock('@alga-psa/users/actions', async (importOriginal) => ({
+  ...await importOriginal<object>(),
+  findUserByIdForApi: async () => ({ user_id: 'principal', tenant: 'tenant-1', user_type: 'service' }),
 }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => {
@@ -125,7 +134,8 @@ describe('InvoiceService.voidInvoice', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    state.granted = new Set(['invoice:update', 'accounting_integrations:remote_mutate']);
+    state.granted = new Set(['invoice:void', 'accounting_integrations:remote_mutate']);
+    state.principalGrants = new Set(state.granted);
     state.invoice = {
       invoice_id: 'inv-1',
       client_id: 'client-1',
@@ -141,12 +151,13 @@ describe('InvoiceService.voidInvoice', () => {
     state.voidOutcome = { ok: true };
     state.mapping = null;
     state.revokeRemoteMutateInTransaction = false;
+    state.revokePrincipalOnly = false;
     mocks.voidCore.mockImplementation(async () => state.voidOutcome);
 
     service = new InvoiceService();
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
     vi.spyOn(service as any, 'getInvoiceRecurringProvenance').mockResolvedValue(null);
-    vi.spyOn(service, 'getById').mockResolvedValue({ invoice_id: 'inv-1', status: 'cancelled' } as any);
+    vi.spyOn(service as any, 'loadInvoice').mockResolvedValue({ invoice_id: 'inv-1', status: 'cancelled' } as any);
   });
 
   it('locks the row FIRST, hands the re-read row to the core as lockedInvoice, audits, and returns the invoice', async () => {
@@ -159,8 +170,7 @@ describe('InvoiceService.voidInvoice', () => {
     expect(params).toMatchObject({
       reason: 'duplicate',
       actorUserId: 'user-1',
-      invoice: expect.objectContaining({ invoice_id: 'inv-1', total_amount: 100 }),
-      lockedInvoice: expect.objectContaining({ status: 'sent', credit_applied: 5 }),
+      invoice: expect.objectContaining({ invoice_id: 'inv-1', total_amount: 100, status: 'sent', credit_applied: 5 }),
     });
     expect(mocks.audit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -179,12 +189,9 @@ describe('InvoiceService.voidInvoice', () => {
     });
 
     mocks.enqueue.mockClear();
-    state.granted = new Set(['invoice:update']);
+    state.granted = new Set(['invoice:void']);
     await service.voidInvoice('inv-1', context());
-    expect(mocks.enqueue).toHaveBeenCalledWith(expect.anything(), 'tenant-1', 'inv-1', {
-      actorUserId: 'user-1',
-      allowRemoteMutate: false,
-    });
+    expect(mocks.enqueue).not.toHaveBeenCalled();
   });
 
   it('audits the remote-affecting branch in the same transaction when a mapping exists and the actor may mutate remotely', async () => {
@@ -198,9 +205,57 @@ describe('InvoiceService.voidInvoice', () => {
     );
   });
 
+  it.each(['fast check', 'locked recheck'])('denies delegated remote mutation at the %s', async (point) => {
+    state.connected = true;
+    if (point === 'fast check') state.principalGrants.delete('accounting_integrations:remote_mutate');
+    else {
+      state.revokeRemoteMutateInTransaction = true;
+      state.revokePrincipalOnly = true;
+    }
+
+    await expect(service.voidInvoice('inv-1', context({ viaPrincipalUserId: 'principal' })))
+      .rejects.toMatchObject({ statusCode: 403, message: VOID_REMOTE_MUTATE_DENIAL });
+    expect(state.trace.includes('lock:invoices')).toBe(point === 'locked recheck');
+    expect(mocks.voidCore).not.toHaveBeenCalled();
+    expect(mocks.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('enqueues a delegated void when both actors hold both grants', async () => {
+    state.connected = true;
+    await service.voidInvoice('inv-1', context({ viaPrincipalUserId: 'principal' }));
+    expect(mocks.enqueue).toHaveBeenCalledWith(expect.anything(), 'tenant-1', 'inv-1', {
+      actorUserId: 'user-1', allowRemoteMutate: true,
+    });
+  });
+
+  it.each([
+    [true, false], [false, true],
+  ])('requires both delegated read grants (effective %s, principal %s)', async (effective, principal) => {
+    if (effective) state.granted.add('invoice:read');
+    if (principal) state.principalGrants.add('invoice:read');
+    await expect(service.getById('inv-1', context({ viaPrincipalUserId: 'principal' })))
+      .rejects.toMatchObject({ statusCode: 403 });
+    expect((service as any).loadInvoice).not.toHaveBeenCalled();
+  });
+
+  it('accepts a delegated read only when both actors hold invoice:read', async () => {
+    state.granted.add('invoice:read');
+    state.principalGrants.add('invoice:read');
+    await expect(service.getById('inv-1', context({ viaPrincipalUserId: 'principal' })))
+      .resolves.toMatchObject({ invoice_id: 'inv-1' });
+  });
+
+  it('rejects a bare internal user ID with an explicit authorization error', async () => {
+    await expect(service.getById('inv-1', context({ user: undefined }))).rejects.toMatchObject({
+      statusCode: 403,
+      message: expect.stringContaining('authenticated user context'),
+    });
+    expect((service as any).loadInvoice).not.toHaveBeenCalled();
+  });
+
   describe('guards', () => {
-    it('requires invoice:update', async () => {
-      state.granted = new Set();
+    it('requires invoice:void even when the actor has invoice:update', async () => {
+      state.granted = new Set(['invoice:update']);
       await expect(service.voidInvoice('inv-1', context())).rejects.toMatchObject({ statusCode: 403 });
       expect(mocks.voidCore).not.toHaveBeenCalled();
     });
@@ -277,7 +332,7 @@ describe('InvoiceService.voidInvoice', () => {
     });
 
     it('denies without accounting_integrations:remote_mutate when an integration is connected (fast-fail, identical text to the action)', async () => {
-      state.granted = new Set(['invoice:update']);
+      state.granted = new Set(['invoice:void']);
       state.connected = true;
       await expect(service.voidInvoice('inv-1', context())).rejects.toMatchObject({
         statusCode: 403,
@@ -304,7 +359,7 @@ describe('InvoiceService.voidInvoice', () => {
     });
 
     it('allows invoice:update alone on an unconnected tenant', async () => {
-      state.granted = new Set(['invoice:update']);
+      state.granted = new Set(['invoice:void']);
       await expect(service.voidInvoice('inv-1', context())).resolves.toBeDefined();
     });
   });

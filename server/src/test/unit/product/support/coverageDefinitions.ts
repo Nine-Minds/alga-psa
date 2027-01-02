@@ -155,6 +155,8 @@ export const AUTHORIZATION_ENTRY_POINTS: ReadonlySet<string> = new Set([
   'resolveReportClientScope', 'clientScopedTenantDb', 'planQueryNarrowing',
   // search
   'resolveClientAccess',
+  // Invoice reads require MSP permission or the authenticated contact's invoice scope.
+  'findAuthorizedInvoice',
   // client portal: the caller's own client, derived from the session (see CLIENT_PORTAL_OWN_CLIENT_SCOPE)
   ...CLIENT_PORTAL_OWN_CLIENT_SCOPE,
   // REST and MCP (S18)

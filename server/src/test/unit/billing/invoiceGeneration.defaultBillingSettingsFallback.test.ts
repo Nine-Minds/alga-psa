@@ -544,6 +544,7 @@ describe('generateInvoiceForNormalizedSelectionInputs billing settings fallback 
       mocks.knex,
       'tenant-1',
       'user-1',
+      { requireZeroTotal: true },
     );
   });
 

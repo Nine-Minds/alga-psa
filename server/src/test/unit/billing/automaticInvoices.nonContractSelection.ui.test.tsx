@@ -430,7 +430,6 @@ describe('AutomaticInvoices non-contract selection UI', () => {
             {
               groupKey: `child-selection:${contractMember.executionIdentityKey}`,
               selectorInputs: [contractMember.selectorInput],
-              billingCycleId: null,
             },
           ],
         }),
@@ -458,7 +457,6 @@ describe('AutomaticInvoices non-contract selection UI', () => {
             {
               groupKey: `child-selection:${nonContractMember.executionIdentityKey}`,
               selectorInputs: [nonContractMember.selectorInput],
-              billingCycleId: null,
             },
           ],
         }),
@@ -519,7 +517,6 @@ describe('AutomaticInvoices non-contract selection UI', () => {
             {
               groupKey: 'parent-selection:candidate-mixed-1',
               selectorInputs: [contractMember.selectorInput, defaultContractMember.selectorInput],
-              billingCycleId: null,
             },
           ],
         }),
@@ -631,12 +628,10 @@ describe('AutomaticInvoices non-contract selection UI', () => {
                 compatibleContractMember.selectorInput,
                 compatibleNonContractMember.selectorInput,
               ],
-              billingCycleId: null,
             },
             {
               groupKey: `child-selection:${incompatibleNonContractMember.executionIdentityKey}`,
               selectorInputs: [incompatibleNonContractMember.selectorInput],
-              billingCycleId: null,
             },
           ]),
         }),
