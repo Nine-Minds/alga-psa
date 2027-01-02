@@ -311,7 +311,7 @@ export function registerDocumentRoutes(registry: ApiOpenApiRegistry) {
     description:
       'Creates a document from an https URL or from base64 and associates it with one entity. One file per call. ' +
       'The server downloads URL sources itself, only from hosts on the workspace\'s allowed download hosts list (and only public addresses); the list applies to every caller of this endpoint, not only MCP. Validation (size, MIME type allowlist), storage, the document row, the association, previews and DOCUMENT_ASSOCIATED events run in one shared upload core; ' +
-      'ticket attachments also write a ticket activity entry. Requires document:create and <entity>:update (service:update for a product), plus document:update when is_client_visible is true. ' +
+      'ticket attachments also write a ticket activity entry. Requires document:create (or, for entity_type=ticket, ticket_attachment:create with ticket:update) and <entity>:update (service:update for a product), plus document:update when is_client_visible is true. ' +
       'Errors: 400 invalid source, host not allowed (code FETCH_HOST_NOT_ALLOWED; nothing is fetched and no document is created), unsafe or unreachable URL (a remote error status is reported in the message, never as our status), oversize, or disallowed type; 403 permission denied; 404 entity not found.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
@@ -320,7 +320,7 @@ export function registerDocumentRoutes(registry: ApiOpenApiRegistry) {
       201: { description: 'Document created and attached.', schema: AttachedDocument },
       400: { description: 'Validation failure: bad source, URL host not on the workspace allowlist (code FETCH_HOST_NOT_ALLOWED), unsafe URL, fetch failure, size or type not allowed.', schema: AttachDocumentError },
       401: { description: 'API key missing/invalid.', schema: AttachDocumentError },
-      403: { description: 'Permission denied (document:create or the entity update permission).', schema: AttachDocumentError },
+      403: { description: 'Permission denied (document:create, ticket_attachment:create for entity_type=ticket, or the entity update permission).', schema: AttachDocumentError },
       404: { description: 'Entity not found.', schema: AttachDocumentError },
       500: { description: 'Unexpected failure.', schema: AttachDocumentError },
     },

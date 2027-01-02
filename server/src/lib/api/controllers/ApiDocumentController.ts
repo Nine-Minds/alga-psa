@@ -22,7 +22,7 @@ import {
 } from '../services/documents/resolveSource';
 import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { getConnection } from '../../db/db';
-import { hasPermission } from '../../auth/rbac';
+import { resolveApiTicketDocumentCreateGrants } from '../services/documents/ticketDocumentCreateGate';
 import {
   ForbiddenError,
   ValidationError,
@@ -47,8 +47,11 @@ export class ApiDocumentController extends ApiBaseController {
         return await runWithApiContext(apiRequest.context, async () => {
           const knex = await getConnection(apiRequest.context.tenant);
 
-          // `document:create` matches the web UI server action.
-          if (!(await hasPermission(apiRequest.context.user, 'document', 'create', knex))) {
+          // `document:create` covers every attachable entity; `ticket_attachment:create` with
+          // `ticket:update` covers `entity_type=ticket` only. Refuse callers with neither before
+          // reading the request body.
+          const { general, scoped } = await resolveApiTicketDocumentCreateGrants(apiRequest.context, knex);
+          if (!general && !scoped) {
             throw new ForbiddenError('Permission denied: Cannot create document');
           }
 
@@ -64,6 +67,10 @@ export class ApiDocumentController extends ApiBaseController {
               throw new ValidationError('Validation failed', error.issues);
             }
             throw error;
+          }
+
+          if (!general && input.entity_type !== 'ticket') {
+            throw new ForbiddenError('Permission denied: Cannot create document');
           }
 
           // Existence (404), `<resource>:update` (403) and the kernel read check.
