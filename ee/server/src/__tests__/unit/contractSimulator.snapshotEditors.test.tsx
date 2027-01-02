@@ -23,9 +23,21 @@ vi.mock("@alga-psa/billing/actions/contractSimulationActions", () => ({
   getContractScenarioSnapshot: vi.fn(),
   getRecentContractSimulationAssumptions: vi.fn(),
   getContractSimulationReplayAssumptions: vi.fn(),
-  runContractSimulation: vi.fn(async (scenario: ContractScenario) =>
-    simulateContractScenario({} as Knex, "tenant", scenario),
-  ),
+  runContractSimulation: vi.fn(async (scenario: ContractScenario) => {
+    catalogRates = new Map(scenario.lines.flatMap((line) =>
+      line.services.map((service) => [service.service_id, service.default_rate] as const)));
+    return simulateContractScenario({} as Knex, "tenant", scenario);
+  }),
+}));
+
+// The effective catalog publishes each saved service's default rate; dated
+// snapshot prices still decide the covered period's rate.
+let catalogRates = new Map<string, number | null>();
+vi.mock("@ee/lib/billing/simulator/effectiveScenarioCatalogPrices", () => ({
+  loadScenarioCatalogPrices: async (_db: unknown, _currency: string, _asOf: string, serviceIds: string[]) =>
+    new Map(serviceIds
+      .filter((serviceId) => catalogRates.has(serviceId))
+      .map((serviceId) => [serviceId, { rate: catalogRates.get(serviceId) ?? null, retired: false }])),
 }));
 
 // Isolate database reads while keeping the actual timing, charge resolution and

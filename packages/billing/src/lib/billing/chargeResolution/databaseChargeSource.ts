@@ -11,7 +11,7 @@
  * Pool definitions and per-window pool state (`bucket_usage`) are read here.
  */
 
-import { isRepairInEffect, repairPeriodStart } from "@alga-psa/shared/billingClients/repairCutover";
+import { isRepairInEffect, repairDay, repairPeriodStart } from "@alga-psa/shared/billingClients/repairCutover";
 import { preservesMembershipPoolScope } from '../../contractLineServiceConfigPolicy';
 import type { Knex } from "knex";
 import { tenantDb } from "@alga-psa/db";
@@ -190,7 +190,7 @@ export async function loadConfiguredServicesByLine(
       "configuration_type",
       "usage_pool_only",
       "bucket_membership_only",
-      knex.raw("to_char(repair_effective_from, 'YYYY-MM-DD') as repair_effective_from"),
+      "repair_effective_from",
     )
     .orderBy("config_id");
   for (const row of rows) {
@@ -198,7 +198,7 @@ export async function loadConfiguredServicesByLine(
     services.push({
       serviceId: row.service_id,
       configurationType: row.configuration_type ?? null,
-      repairEffectiveFrom: row.repair_effective_from ?? null,
+      repairEffectiveFrom: repairDay(row.repair_effective_from),
       usagePoolOnly: row.usage_pool_only === true,
       bucketMembershipOnly: row.bucket_membership_only === true,
     });

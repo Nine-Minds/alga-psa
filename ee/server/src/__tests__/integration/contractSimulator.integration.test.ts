@@ -1093,7 +1093,7 @@ describe("Contract simulator – migrated-schema integration", () => {
       const hourly = fixture.lines.hourly;
 
       // Hourly alone: the reference for "unchanged".
-      const alone = await previewGroup(fixture, [hourly], periods[0]) as { success: boolean; previews: Array<{ fixedLineSkips?: unknown[]; data: Record<string, unknown> }> };
+      const alone = await previewGroup(fixture, [hourly], periods[0]) as unknown as { success: boolean; previews: Array<{ fixedLineSkips?: unknown[]; data: Record<string, unknown> }> };
       expect(alone).toMatchObject({ success: true });
       expect(alone.previews[0].fixedLineSkips ?? []).toEqual([]);
       // Priced rows and totals, without the random per-preview row ids.
@@ -1106,7 +1106,7 @@ describe("Contract simulator – migrated-schema integration", () => {
         });
       };
 
-      const mixed = await previewGroup(fixture, [line, hourly], periods[0]) as typeof alone;
+      const mixed = await previewGroup(fixture, [line, hourly], periods[0]) as unknown as typeof alone;
       expect(mixed).toMatchObject({ success: true });
       // The preview carries the skip, and every priced row is the Hourly one, as without the Fixed line.
       expect(mixed.previews[0].fixedLineSkips).toEqual([expect.objectContaining({
