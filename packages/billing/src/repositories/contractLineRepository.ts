@@ -40,6 +40,10 @@ import {
   type TemplateAmountSlotKind,
 } from '@alga-psa/shared/billingClients/templateAmounts';
 import { resolveClonedRate } from '../lib/billing/pricing/resolveFixedLineRate';
+import {
+  normalizeExplicitLocationId,
+  resolveDefaultLocationIdForContract,
+} from '../lib/billing/clientDefaultLocation';
 import { assertProtectedContractLineCadenceUnchanged } from '../lib/billing/contractLineUpdate';
 import { hourlyMinutesOrNull } from '../lib/billing/compute/hourlyTerms';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
@@ -440,6 +444,13 @@ export interface CloneTemplateLineOptions {
    * writes comes from this map, never from a template amount column.
    */
   amounts?: ResolvedTemplateAmounts;
+  /**
+   * Optional explicit location for the cloned live contract line. When omitted
+   * (`undefined`), defaults to the destination contract client's default active
+   * location; pass `null` to skip resolution when the caller already determined
+   * there is no location.
+   */
+  locationId?: string | null;
 }
 
 export interface UnpricedTemplateService {
@@ -989,6 +1000,11 @@ export async function cloneTemplateLineToContract(
   const roundUpToNearest =
     edits.round_up_to_nearest !== undefined ? edits.round_up_to_nearest : templateLine.round_up_to_nearest ?? null;
 
+  const resolvedLocationId =
+    options.locationId !== undefined
+      ? normalizeExplicitLocationId(options.locationId)
+      : await resolveDefaultLocationIdForContract(trx, tenant, contractId);
+
   // Template-derived live lines copy recurring timing at clone time.
   // Later template edits are provenance only and must not retroactively rewrite
   // cadence_owner or billing_timing on already-created contract lines.
@@ -1018,6 +1034,7 @@ export async function cloneTemplateLineToContract(
     cadence_owner: templateRecurringStorage.cadence_owner,
     enable_proration: templateFixedConfig?.enable_proration ?? false,
     billing_cycle_alignment: templateBillingCycleAlignment,
+    location_id: resolvedLocationId,
   }, now);
 
   // Full pool config round-trip: clone the line's template pools (scope incl.
