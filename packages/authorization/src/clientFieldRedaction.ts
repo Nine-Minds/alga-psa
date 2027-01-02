@@ -34,6 +34,33 @@ export function isClientQuickViewFieldHidden(redactedFields: readonly string[], 
     ], includeDescendants);
 }
 
+const CLIENT_LOGO_FIELD_KEYS = [
+  'logoUrl',
+  'logo',
+  'client_logo_url',
+  'logoWideUrl',
+  'logo_wide_url',
+  'properties.logo',
+] as const;
+
+export function isClientLogoHidden(readFields: readonly string[]): boolean {
+  return isClientQuickViewFieldHidden(readFields, 'logoUrl')
+    || isClientQuickViewFieldHidden(readFields, 'logoWideUrl')
+    || isClientQuickViewFieldHidden(readFields, 'client_logo_url');
+}
+
+export function isClientLogoWriteRestricted(updateFields: readonly string[]): boolean {
+  return isResourceHiddenByRedaction(updateFields, ['client', 'clients'])
+    || isFieldHiddenByRedaction(
+      updateFields,
+      CLIENT_LOGO_FIELD_KEYS.flatMap((key) => [key, `clients.${key}`, `client.${key}`, `values.${key}`]),
+    );
+}
+
+export function canChangeClientLogo(readFields: readonly string[], updateFields: readonly string[]): boolean {
+  return !isClientLogoHidden(readFields) && !isClientLogoWriteRestricted(updateFields);
+}
+
 export function isClientTagFieldHidden(redactedFields: readonly string[]): boolean {
   return isClientQuickViewFieldHidden(redactedFields, 'tags')
     || isClientQuickViewFieldHidden(redactedFields, 'displayTags');

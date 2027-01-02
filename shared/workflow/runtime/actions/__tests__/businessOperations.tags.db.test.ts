@@ -49,6 +49,12 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 import { getActionRegistryV2 } from '../../registries/actionRegistry';
 import { registerTicketActions } from '../businessOperations/tickets';
 import { registerTagActions } from '../businessOperations/tags';
+import WorkflowDefinitionModelV2 from '../../../persistence/workflowDefinitionModelV2';
+import WorkflowDefinitionVersionModelV2 from '../../../persistence/workflowDefinitionVersionModelV2';
+import { registerDefaultNodes } from '../../nodes/registerDefaultNodes';
+import { validateWorkflowDefinition } from '../../validation/publishValidation';
+import { resolveInputMapping } from '../../utils/mappingResolver';
+import type { WorkflowDefinition } from '../../types';
 
 function ctx() {
   return {
@@ -182,19 +188,121 @@ describe('tag workflow actions (DB-backed)', () => {
     expect(noop).toMatchObject({ removed_count: 0, missing_count: 1, tags: [b] });
   });
 
+  it('requires reselection for a dynamic target and runs the published ticket and contact bindings after rename', async () => {
+    registerDefaultNodes();
+    const name = `dynamic-${uuidv4().slice(0, 8)}`;
+    const makeDefinition = (entityType: string | { $expr: string }, tags: Array<string | { tag_ids: Record<string, string> }>, version: number) => ({
+      id: 'dynamic-tag-test',
+      name: 'Dynamic tag test',
+      payloadSchemaRef: 'payload.Test.v1',
+      version,
+      steps: [{
+        id: 'tag-target',
+        type: 'action.call' as const,
+        config: {
+          actionId: 'tags.add',
+          version: 1,
+          inputMapping: { entity_type: entityType, entity_id: { $expr: 'payload.targetId' }, tags },
+        },
+      }],
+    }) satisfies WorkflowDefinition;
+
+    const draft = await WorkflowDefinitionModelV2.create(db, tenant(), {
+      name: 'Dynamic tag test',
+      payload_schema_ref: 'payload.Test.v1',
+      draft_definition: makeDefinition('ticket', [name], 1),
+    });
+    const fixed = draft.draft_definition as unknown as ReturnType<typeof makeDefinition>;
+    const fixedTags = fixed.steps[0].config.inputMapping.tags;
+    expect(fixedTags).toEqual([{ tag_ids: { ticket: expect.any(String) } }]);
+    expect(validateWorkflowDefinition(fixed).ok).toBe(true);
+    const versionInput = { workflow_id: draft.workflow_id, tenant: tenant() };
+    const fixedVersion = await WorkflowDefinitionVersionModelV2.create(db, {
+      ...versionInput, version: 1, definition_json: fixed,
+    });
+
+    const target = { $expr: 'payload.targetType' };
+    const incomplete = makeDefinition(target, fixedTags, 2);
+    expect(validateWorkflowDefinition(incomplete).errors).toContainEqual(expect.objectContaining({
+      code: 'WORKFLOW_TAG_TARGET_MISMATCH', stepId: 'tag-target',
+      message: expect.stringContaining('Remove and re-add'),
+    }));
+    await expect(WorkflowDefinitionModelV2.update(db, tenant(), draft.workflow_id, { draft_definition: incomplete }))
+      .rejects.toThrow('Remove and re-add');
+    await expect(WorkflowDefinitionVersionModelV2.create(db, { ...versionInput, version: 2, definition_json: incomplete }))
+      .rejects.toThrow('Remove and re-add');
+    await expect(WorkflowDefinitionVersionModelV2.update(db, draft.workflow_id, 1, { definition_json: incomplete }, tenant()))
+      .rejects.toThrow('immutable');
+    expect((await WorkflowDefinitionModelV2.getById(db, tenant(), draft.workflow_id))?.draft_definition).toEqual(fixed);
+    expect(await WorkflowDefinitionVersionModelV2.getByWorkflowAndVersion(db, draft.workflow_id, 2, tenant())).toBeNull();
+
+    const reselected = await WorkflowDefinitionModelV2.update(db, tenant(), draft.workflow_id, {
+      draft_definition: makeDefinition(target, [name], 2),
+    });
+    const dynamic = reselected!.draft_definition as unknown as ReturnType<typeof makeDefinition>;
+    expect(validateWorkflowDefinition(dynamic).ok).toBe(true);
+    const published = await WorkflowDefinitionVersionModelV2.create(db, {
+      ...versionInput, version: 2, definition_json: dynamic,
+    });
+    const saved = (published.definition_json as unknown as ReturnType<typeof makeDefinition>).steps[0].config.inputMapping;
+    expect(saved.entity_type).toEqual(target);
+    const [selection] = saved.tags;
+    if (typeof selection === 'string') throw new Error('Expected persisted definition IDs');
+    expect(selection.tag_ids.ticket).toBe((fixedTags[0] as typeof selection).tag_ids.ticket);
+    expect(selection.tag_ids.contact).not.toBe(selection.tag_ids.ticket);
+
+    const ticketId = await makeTicket();
+    const contactId = uuidv4();
+    await db('contacts').insert({
+      tenant: tenant(), contact_name_id: contactId, full_name: 'Dynamic tag target',
+      client_id: clientId, primary_email_canonical_type: 'work',
+    });
+    for (const [type, id] of [['ticket', ticketId], ['contact', contactId]]) {
+      const input = await resolveInputMapping(saved, {
+        expressionContext: { payload: { targetType: type, targetId: id }, vars: {}, meta: {} },
+      });
+      expect(await invoke('tags.add', input!)).toMatchObject({ added_count: 1, tags: [name] });
+      expect(await invoke('tags.remove', input!)).toMatchObject({ removed_count: 1 });
+      const renamed = `${name}-${type}`;
+      const tagId = selection.tag_ids[type];
+      await db('tag_definitions').where({ tenant: tenant(), tag_id: tagId }).update({ tag_text: renamed });
+      expect(await invoke('tags.add', input!)).toMatchObject({ added_count: 1, tags: [renamed] });
+      expect(await mappings(id)).toMatchObject([{ tag_id: tagId, tag_text: renamed }]);
+    }
+    expect(await WorkflowDefinitionVersionModelV2.getByWorkflowAndVersion(db, draft.workflow_id, 1, tenant()))
+      .toMatchObject({ definition_json: fixedVersion.definition_json });
+  });
+
+  it('adds and removes an exact definition after a rename', async () => {
+    const ticketId = await makeTicket();
+    const seed = await makeTicket();
+    const name = `stable-${uuidv4().slice(0, 8)}`;
+    await invoke('tags.add', { entity_type: 'ticket', entity_id: seed, tags: [name] });
+    const { tag_id } = (await mappings(seed))[0];
+    const renamed = `${name}-renamed`;
+    await db('tag_definitions').where({ tenant: tenant(), tag_id }).update({ tag_text: renamed });
+    const tags = [{ tag_ids: { ticket: tag_id } }];
+    const target = { entity_type: 'ticket', entity_id: ticketId, tags };
+    expect(await invoke('tags.add', target)).toMatchObject({ added_count: 1, tags: [renamed] });
+    expect((await mappings(ticketId))[0].tag_id).toBe(tag_id);
+    expect(await invoke('tags.remove', target)).toMatchObject({ removed_count: 1, tags: [] });
+  });
+
   it('tickets.update_fields patch.tags replaces real tags as a diff, does not write attributes.tags, and [] clears', async () => {
     const ticketId = await makeTicket({ attributes: JSON.stringify({ keep: 'me' }) });
     const keep = `keep-${uuidv4().slice(0, 8)}`;
     const drop = `drop-${uuidv4().slice(0, 8)}`;
     const fresh = `new-${uuidv4().slice(0, 8)}`;
     await invoke('tags.add', { entity_type: 'ticket', entity_id: ticketId, tags: [keep, drop] });
-    const keptMapping = (await mappings(ticketId)).find((m: any) => m.tag_text === keep)!.mapping_id;
-
-    const out = await invoke('tickets.update_fields', { ticket_id: ticketId, patch: { tags: [keep, fresh] } });
-    expect(out.tags).toEqual([keep, fresh].sort((a, b) => a.localeCompare(b)));
-    expect(await texts(ticketId)).toEqual([keep, fresh].sort((a, b) => a.localeCompare(b)));
-    // Unchanged mapping keeps its identity; the dropped tag's definition survives.
-    expect((await mappings(ticketId)).find((m: any) => m.tag_text === keep)!.mapping_id).toBe(keptMapping);
+    const keptMapping = (await mappings(ticketId)).find((m: any) => m.tag_text === keep)!;
+    const renamed = `${keep}-renamed`;
+    await db('tag_definitions').where({ tenant: tenant(), tag_id: keptMapping.tag_id }).update({ tag_text: renamed });
+    const out = await invoke('tickets.update_fields', {
+      ticket_id: ticketId, patch: { tags: [{ tag_ids: { ticket: keptMapping.tag_id } }, fresh] },
+    });
+    expect(out.tags).toEqual([renamed, fresh].sort((a, b) => a.localeCompare(b)));
+    expect(await texts(ticketId)).toEqual([renamed, fresh].sort((a, b) => a.localeCompare(b)));
+    expect((await mappings(ticketId)).find((m: any) => m.tag_text === renamed)!.mapping_id).toBe(keptMapping.mapping_id);
     expect(await definitionCount(drop, 'ticket')).toBe(1);
     const row = await db('tickets').where({ tenant: tenant(), ticket_id: ticketId }).first('attributes');
     const attrs = typeof row.attributes === 'string' ? JSON.parse(row.attributes) : row.attributes;

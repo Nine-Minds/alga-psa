@@ -5,6 +5,7 @@ import { tenantDb } from '@alga-psa/db';
 import type { ProjectTaskChecklistChanges, ProjectTaskDeletedSnapshot, WriteOriginPayload } from '@alga-psa/event-schemas';
 import type { TaggedEntityType } from '@alga-psa/types';
 import TagMapping from '@alga-psa/tags/models/tagMapping';
+import { buildWebhookExternalLink, type WebhookExternalLinkPayload } from './webhookExternalLink';
 import type { ProjectWebhookInternalEvent } from './webhookProjectEventMap';
 
 const PROJECT_WEBHOOK_CACHE_TTL_MS = 60_000;
@@ -22,7 +23,8 @@ export type ProjectWebhookPhasePayload = {
   description: string | null;
   start_date: string | null;
   end_date: string | null;
-  status_id: string | null;
+  /** Always null: a phase stores the name of its status only. */
+  status_id: null;
   status_name: string | null;
   order_key: string | null;
   order_number: number | null;
@@ -60,6 +62,8 @@ export type ProjectWebhookPayload = {
   changes?: Record<string, NormalizedWebhookChange>;
   phases?: ProjectWebhookPhasePayload[];
   task_counts?: ProjectWebhookTaskCountsPayload;
+  /** Only on project.external_link.*. */
+  external_link?: WebhookExternalLinkPayload;
 };
 
 export type ProjectTaskWebhookCommentPayload = {
@@ -121,14 +125,16 @@ export type ProjectTaskWebhookPayload = {
   /** Only on project.task.checklist.updated: the item ids this change touched, and the whole checklist as it is now. */
   checklist?: ProjectTaskChecklistChanges;
   checklist_items?: ProjectTaskWebhookChecklistItem[];
+  /** Only on project.task.external_link.*. */
+  external_link?: WebhookExternalLinkPayload;
 };
 
-type ProjectWebhookRow = Omit<ProjectWebhookPayload, 'url' | 'changes' | 'phases' | 'task_counts'>;
+type ProjectWebhookRow = Omit<ProjectWebhookPayload, 'url' | 'changes' | 'phases' | 'task_counts' | 'external_link'>;
 type ProjectTaskWebhookRow = Omit<
   ProjectTaskWebhookPayload,
-  'url' | 'origin' | 'tags' | 'changes' | 'comment' | 'comment_id' | 'checklist' | 'checklist_items'
+  'url' | 'origin' | 'tags' | 'changes' | 'comment' | 'comment_id' | 'checklist' | 'checklist_items' | 'external_link'
 >;
-type CachedProjectWebhookPayload = Omit<ProjectWebhookPayload, 'changes' | 'phases' | 'task_counts'>;
+type CachedProjectWebhookPayload = Omit<ProjectWebhookPayload, 'changes' | 'phases' | 'task_counts' | 'external_link'>;
 
 export type ProjectWebhookSourceEvent = {
   eventType: ProjectWebhookInternalEvent;
@@ -186,10 +192,13 @@ export async function buildProjectWebhookPayload(
     payload.changes = changes;
   }
 
+  const externalLink = buildWebhookExternalLink(internalEvent.eventType, internalEvent.payload);
+  if (externalLink) payload.external_link = externalLink;
+
   return payload;
 }
 
-/** Null when the event must not be delivered: a comment that is private or already gone. */
+/** Null when the event must not be delivered: a comment that is private or already gone, or a link on a private one. */
 export async function buildProjectTaskWebhookPayload(
   internalEvent: ProjectWebhookSourceEvent,
   knex: Knex
@@ -213,11 +222,18 @@ export async function buildProjectTaskWebhookPayload(
     return null;
   }
 
+  const externalLink = buildWebhookExternalLink(internalEvent.eventType, internalEvent.payload);
+  if (externalLink?.entity_type === 'project_task_comment'
+    && !(await mayCommentLinkLeave(knex, tenantId, externalLink.entity_id))) {
+    return null;
+  }
+
   // Read for every event: a row kept from an earlier one would describe the task as it was before this change.
   const payload: ProjectTaskWebhookPayload = {
     ...(await fetchProjectTaskWebhookPayload(knex, tenantId, taskId)),
     origin,
     ...(comment ? { comment_id: comment.comment_id, comment } : {}),
+    ...(externalLink ? { external_link: externalLink } : {}),
   };
 
   if (internalEvent.eventType === 'PROJECT_TASK_CHECKLIST_UPDATED') {
@@ -289,7 +305,6 @@ function deletedTaskPayload(
   };
 }
 
-/** In a co-managed workspace a comment leaves only when its thread is explicitly shared. */
 async function buildCommentPayload(
   { eventType, payload }: ProjectWebhookSourceEvent,
   knex: Knex
@@ -298,9 +313,9 @@ async function buildCommentPayload(
   if (!taskCommentId) {
     return null;
   }
-  const coManaged = await isCoManagedWorkspace(knex, tenantId);
 
   if (eventType === 'PROJECT_TASK_COMMENT_DELETED') {
+    const coManaged = await isCoManagedWorkspace(knex, tenantId);
     const audience = payload.collaborationAudience;
     if (coManaged && audience !== 'requester' && audience !== 'shared_it') {
       return null;
@@ -312,18 +327,8 @@ async function buildCommentPayload(
     };
   }
 
-  const db = tenantDb(knex, tenantId);
-  const query = db.table('project_task_comments as c');
-  db.tenantJoin(query, 'comment_threads as t', 'c.thread_id', 't.thread_id', { type: 'left' });
-  db.tenantJoin(query, 'users as u', 'c.user_id', 'u.user_id', { type: 'left' });
-  const row = await query
-    .where({ 'c.task_comment_id': taskCommentId })
-    .whereNull('c.deleted_at')
-    .first(
-      'c.task_comment_id', 'c.thread_id', 'c.parent_comment_id', 'c.user_id', 'c.actor_display_name', 'c.markdown_content',
-      'c.created_at', 'c.updated_at', 't.collaboration_audience', 't.is_internal', 'u.first_name', 'u.last_name'
-    );
-  if (!row || (coManaged && projectTaskAudience(row) === 'organization_private')) {
+  const row = await fetchDeliverableComment(knex, tenantId, taskCommentId);
+  if (!row) {
     return null;
   }
 
@@ -337,6 +342,38 @@ async function buildCommentPayload(
     created_at: toIsoStringOrNull(row.created_at),
     updated_at: toIsoStringOrNull(row.updated_at),
   };
+}
+
+/** In a co-managed workspace a comment leaves only when its thread is explicitly shared. */
+async function fetchDeliverableComment(knex: Knex, tenantId: string, commentId: string) {
+  const db = tenantDb(knex, tenantId);
+  const query = db.table('project_task_comments as c');
+  db.tenantJoin(query, 'comment_threads as t', 'c.thread_id', 't.thread_id', { type: 'left' });
+  db.tenantJoin(query, 'users as u', 'c.user_id', 'u.user_id', { type: 'left' });
+  const row = await query
+    .where({ 'c.task_comment_id': commentId })
+    .whereNull('c.deleted_at')
+    .first(
+      'c.task_comment_id', 'c.thread_id', 'c.parent_comment_id', 'c.user_id', 'c.actor_display_name', 'c.markdown_content',
+      'c.created_at', 'c.updated_at', 't.collaboration_audience', 't.is_internal', 'u.first_name', 'u.last_name'
+    );
+  if (row && projectTaskAudience(row) === 'organization_private' && (await isCoManagedWorkspace(knex, tenantId))) {
+    return undefined;
+  }
+  return row;
+}
+
+/**
+ * A deleted comment keeps its links, so its deletion does not hold back their changes. In a co-managed
+ * workspace the comment's thread must be explicitly shared; an audience that cannot be read counts as private.
+ */
+async function mayCommentLinkLeave(knex: Knex, tenantId: string, commentId: string): Promise<boolean> {
+  if (!(await isCoManagedWorkspace(knex, tenantId))) return true;
+  const db = tenantDb(knex, tenantId);
+  const query = db.table('project_task_comments as c');
+  db.tenantJoin(query, 'comment_threads as t', 'c.thread_id', 't.thread_id');
+  const thread = await query.where({ 'c.task_comment_id': commentId }).first('t.collaboration_audience', 't.is_internal');
+  return Boolean(thread) && projectTaskAudience(thread) !== 'organization_private';
 }
 
 async function fetchChecklistItems(knex: Knex, tenantId: string, taskId: string): Promise<ProjectTaskWebhookChecklistItem[]> {
@@ -582,11 +619,9 @@ export async function fetchProjectPhasesForWebhook(
   projectId: string
 ): Promise<ProjectWebhookPhasePayload[]> {
   const db = tenantDb(knex, tenantId);
-  const query = db.table('project_phases as pp');
-  db.tenantJoin(query, 'statuses as s', 'pp.status', 's.status_id', { type: 'left' });
-
-  const rows = await query
-    .select({ phase_id: 'pp.phase_id', phase_name: 'pp.phase_name', description: 'pp.description', start_date: 'pp.start_date', end_date: 'pp.end_date', status_id: 'pp.status', status_name: 's.name', order_key: 'pp.order_key', order_number: 'pp.order_number', wbs_code: 'pp.wbs_code' })
+  // project_phases.status holds the status name itself, not the id of a row in statuses.
+  const rows = await db.table('project_phases as pp')
+    .select({ phase_id: 'pp.phase_id', phase_name: 'pp.phase_name', description: 'pp.description', start_date: 'pp.start_date', end_date: 'pp.end_date', status_name: 'pp.status', order_key: 'pp.order_key', order_number: 'pp.order_number', wbs_code: 'pp.wbs_code' })
     .where({
       'pp.project_id': projectId,
     })
@@ -598,7 +633,7 @@ export async function fetchProjectPhasesForWebhook(
     description: row.description ?? null,
     start_date: toIsoStringOrNull(row.start_date),
     end_date: toIsoStringOrNull(row.end_date),
-    status_id: row.status_id ?? null,
+    status_id: null,
     status_name: row.status_name ?? null,
     order_key: row.order_key ?? null,
     order_number: numberOrNull(row.order_number),

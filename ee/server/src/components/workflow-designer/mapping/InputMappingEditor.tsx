@@ -47,6 +47,8 @@ import {
   WorkflowActionInputFixedMultiPicker,
   WorkflowActionInputFixedPicker,
 } from '../WorkflowActionInputFixedPicker';
+import { WorkflowTagSelectionEditor, isWorkflowTagReference } from './WorkflowTagSelectionEditor';
+import type { WorkflowTagType } from '@alga-psa/workflows/runtime/client';
 import { renderWorkflowCustomLiteralEditor } from './workflowCustomLiteralEditor';
 import { buildReferenceExpression, getOneItemListReferencePath, getReferenceExpressionType } from './referenceValue';
 import {
@@ -235,6 +237,7 @@ export interface ActionInputField {
     itemType?: string;
   };
   children?: ActionInputField[];
+  workflowTagTypes?: readonly WorkflowTagType[];
 }
 
 const getWorkflowFieldEditor = (field: ActionInputField): NonNullable<ActionInputField['editor']> | undefined => {
@@ -1551,6 +1554,17 @@ const LiteralValueEditor: React.FC<{
         onChange={(next) => onChange(next ?? 0)}
       />
     );
+  }
+
+  if (field.workflowTagTypes && (value == null || (Array.isArray(value)
+    && value.every((tag) => typeof tag === 'string' || isWorkflowTagReference(tag))))) {
+    return <WorkflowTagSelectionEditor
+      id={`${idPrefix}-tag-selection`}
+      types={field.workflowTagTypes}
+      values={Array.isArray(value) ? value.filter((tag) => typeof tag === 'string' || isWorkflowTagReference(tag)) : []}
+      onChange={onChange}
+      disabled={disabled}
+    />;
   }
 
   // Handle array/object

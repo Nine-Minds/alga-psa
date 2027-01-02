@@ -33,16 +33,31 @@ describe('guard-retired-server-actions', () => {
     assert.equal(result.status, 0, result.stderr);
   });
 
-  for (const runtime of ['node', 'edge']) {
-    test(`fails on a retired export name in the ${runtime} map`, () => {
-      const result = runGuard({
-        node: { a: CLEAN },
-        edge: {},
-        [runtime]: { b: { ...CLEAN, exportedName: 'initiateRegistration' } },
-      });
-      assert.equal(result.status, 1);
-      assert.match(result.stderr, /initiateRegistration/);
+  test('accepts recoverPassword from useRegister.tsx', () => {
+    const result = runGuard({
+      node: {
+        a: {
+          exportedName: 'recoverPassword',
+          filename: 'packages/auth/src/actions/useRegister.tsx',
+        },
+      },
+      edge: {},
     });
+    assert.equal(result.status, 0, result.stderr);
+  });
+
+  for (const runtime of ['node', 'edge']) {
+    for (const exportedName of ['initiateRegistration', 'registerUser', 'verifyRegisterUser']) {
+      test(`fails on retired export ${exportedName} in the ${runtime} map`, () => {
+        const result = runGuard({
+          node: { a: CLEAN },
+          edge: {},
+          [runtime]: { b: { ...CLEAN, exportedName } },
+        });
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, new RegExp(exportedName));
+      });
+    }
   }
 
   test('fails on an entry from a retired module', () => {

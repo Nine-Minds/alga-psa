@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { DragDropContext, Draggable, Droppable, DropResult, type DraggableProvided } from '@hello-pangea/dnd';
 import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'react-hot-toast';
+import { isActionMessageError } from '@alga-psa/ui/lib/errorHandling';
 import {
   ChevronRight, ChevronDown, AlertTriangle, Copy, Info, HelpCircle,
   Check, Play, Trash2,
@@ -2019,7 +2020,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
   const currentValidationErrors = (publishErrors.length > 0 ? publishErrors : draftValidationErrors).filter((error) => {
     if (!suppressTriggerMappingValidation) return true;
     return !(typeof error?.stepPath === 'string' && error.stepPath.startsWith('root.trigger.payloadMapping'));
-  });
+  }).map((error) => error.code === 'WORKFLOW_TAG_TARGET_MISMATCH'
+    ? { ...error, message: t('inputMappingEditor.tagTargetMismatch', { defaultValue: error.message }) }
+    : error);
   const currentValidationWarnings = (publishWarnings.length > 0 ? publishWarnings : draftValidationWarnings).filter((warning) => {
     if (!suppressTriggerMappingValidation) return true;
     return !(typeof warning?.stepPath === 'string' && warning.stepPath.startsWith('root.trigger.payloadMapping'));
@@ -3065,6 +3068,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
   const handleSaveDefinition = async () => {
     if (!activeDefinition) return;
     const normalizedDefinition = normalizeDesignerDefinition(activeDefinition);
+    let savedDefinition = normalizedDefinition;
     let createdWorkflowId: string | null = null;
     setIsSaving(true);
     try {
@@ -3079,9 +3083,14 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
           payloadSchemaMode: payloadSchemaModeDraft,
           pinnedPayloadSchemaRef: pinnedPayloadSchemaRefDraft ? pinnedPayloadSchemaRefDraft : undefined
         });
+        // A refusal is returned, not thrown. Stop here so the edits and their local backup survive.
+        if (isActionMessageError(data)) {
+          toast.error(data.actionError);
+          return;
+        }
         createdWorkflowId = data.workflowId;
         setActiveWorkflowId(data.workflowId);
-        setActiveDefinition({ ...normalizedDefinition, id: data.workflowId });
+        savedDefinition = normalizeDesignerDefinition((data.definition as WorkflowDefinition | undefined) ?? { ...normalizedDefinition, id: data.workflowId });
 
         // Update the address without navigating: moving from the /new route to /[workflowId] would
         // remount the designer and drop the selected step and other editing state. The workflow on
@@ -3092,17 +3101,28 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
         toast.success(t('designer.toasts.created', { defaultValue: 'Workflow created' }));
       } else {
         await persistMetadataDraft(activeWorkflowId);
-        await updateWorkflowDefinitionDraftAction({
+        const saved = await updateWorkflowDefinitionDraftAction({
           workflowId: activeWorkflowId,
           definition: normalizedDefinition,
           payloadSchemaMode: payloadSchemaModeDraft,
           pinnedPayloadSchemaRef: pinnedPayloadSchemaRefDraft ? pinnedPayloadSchemaRefDraft : undefined
         });
+        if (isActionMessageError(saved)) {
+          toast.error(saved.actionError);
+          return;
+        }
+        if (saved?.draft_definition) savedDefinition = normalizeDesignerDefinition(saved.draft_definition as WorkflowDefinition);
         toast.success(t('designer.toasts.saved', { defaultValue: 'Workflow saved' }));
       }
+      setActiveDefinition((current) => {
+        if (!current || areStructurallyEqual(normalizeDesignerDefinition(current), normalizedDefinition)) {
+          return savedDefinition;
+        }
+        return createdWorkflowId ? { ...current, id: createdWorkflowId } : current;
+      });
       lastSavedRef.current = {
         workflowId: activeWorkflowId ?? createdWorkflowId ?? '',
-        definition: activeWorkflowId ? normalizedDefinition : { ...normalizedDefinition, id: createdWorkflowId ?? normalizedDefinition.id },
+        definition: savedDefinition,
       };
       setLastSavedAt(Date.now());
       // The saved draft now holds these edits; drop the local backup copies.
@@ -3275,6 +3295,10 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
         version: normalizedDefinition.version,
         definition: normalizedDefinition
       });
+      if (isActionMessageError(data)) {
+        toast.error(data.actionError);
+        return;
+      }
       setPublishErrors(Array.isArray((data as any)?.errors) ? ((data as any).errors as PublishError[]) : []);
       setPublishWarnings(Array.isArray((data as any)?.warnings) ? ((data as any).warnings as PublishError[]) : []);
       if (data.ok === false) {
@@ -3312,7 +3336,13 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
       }));
       if (typeof (data as any)?.publishedVersion === 'number') {
         const nextDraftVersion = ((data as any).publishedVersion as number) + 1;
-        setActiveDefinition((prev) => (prev ? { ...prev, version: nextDraftVersion } : prev));
+        setActiveDefinition((prev) => {
+          if (!prev) return prev;
+          const saved = areStructurallyEqual(normalizeDesignerDefinition(prev), normalizedDefinition)
+            ? (data.definition as WorkflowDefinition | undefined) ?? prev
+            : prev;
+          return normalizeDesignerDefinition({ ...saved, version: nextDraftVersion });
+        });
       }
       void loadDefinitions();
     } catch (error) {

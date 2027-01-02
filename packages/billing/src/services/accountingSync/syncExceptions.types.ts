@@ -1,9 +1,12 @@
-export type SyncExceptionType =
-  | 'accounting_sync_drift'
-  | 'accounting_sync_unmapped_payment'
-  | 'accounting_sync_export_error'
-  | 'accounting_sync_customer_unlinked'
-  | 'accounting_connection_expired';
+export const SYNC_EXCEPTION_TASK_TYPES = [
+  'accounting_sync_drift',
+  'accounting_sync_unmapped_payment',
+  'accounting_sync_export_error',
+  'accounting_sync_customer_unlinked',
+  'accounting_connection_expired',
+] as const;
+
+export type SyncExceptionType = (typeof SYNC_EXCEPTION_TASK_TYPES)[number];
 
 export interface SyncExceptionInput {
   type: SyncExceptionType;

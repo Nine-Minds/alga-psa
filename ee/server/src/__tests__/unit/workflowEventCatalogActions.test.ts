@@ -53,8 +53,10 @@ vi.mock('@alga-psa/workflows/runtime', () => ({
 }));
 
 vi.mock('@alga-psa/workflows/persistence', () => ({
-  WorkflowDefinitionModelV2: {},
-  WorkflowDefinitionVersionModelV2: {}
+  WorkflowDefinitionModelV2: { getById: vi.fn(async () => ({ workflow_id: 'wf-1' })) },
+  WorkflowDefinitionVersionModelV2: {
+    listByWorkflow: vi.fn(async () => [{ version: 1, definition_json: { steps: [] } }])
+  }
 }));
 
 vi.mock('@alga-psa/workflows/actions/workflow-runtime-v2-actions', () => ({
@@ -67,16 +69,21 @@ vi.mock('@alga-psa/workflows/actions', () => ({
   createEventCatalogEntry: vi.fn()
 }));
 
-import { createWorkflowDefinitionAction } from '@alga-psa/workflows/actions/workflow-runtime-v2-actions';
+import {
+  createWorkflowDefinitionAction,
+  publishWorkflowDefinitionAction,
+} from '@alga-psa/workflows/actions/workflow-runtime-v2-actions';
 import {
   buildTriggerForCatalogEvent,
   createWorkflowFromEventAction,
+  detachWorkflowTriggerFromEventAction,
   getEventSchemaByRefAction,
   listEventCatalogCategoriesV2Action,
   listEventCatalogOptionsV2Action,
   listSchemaRegistryRefsAction,
 } from '@alga-psa/workflows/actions/workflow-event-catalog-v2-actions';
 import { EventCatalogModel } from '@alga-psa/workflows/models/eventCatalog';
+import { auditLog } from '@alga-psa/db';
 
 const makeDistinctBuilder = (rows: Array<Record<string, unknown>>) => ({
   distinct: vi.fn().mockReturnThis(),
@@ -205,6 +212,34 @@ describe('createWorkflowFromEventAction', () => {
     expect(definition.trigger).toEqual({
       type: 'date', source: 'asset.maintenance_due', offsetDays: -30, localTime: '08:00',
     });
+  });
+});
+
+describe('a workflow refused because of its tags', () => {
+  const refusal = { actionError: 'A selected tag no longer exists.', messageKey: 'msp/workflows:serverErrors.tagDefinitionDeleted' };
+
+  beforeEach(() => {
+    createTenantKnexMock.mockReset();
+    createTenantKnexMock.mockResolvedValue({ knex: vi.fn(), tenant: 'tenant-1' });
+    hasPermissionMock.mockReset();
+    hasPermissionMock.mockResolvedValue(true);
+    vi.mocked(auditLog).mockClear();
+  });
+
+  it('is passed on by create-from-event without an audit entry', async () => {
+    vi.mocked(createWorkflowDefinitionAction).mockResolvedValueOnce(refusal as any);
+    await expect(createWorkflowFromEventAction({ eventType: 'TICKET_CREATED', payloadSchemaRef: 'payload.Ticket.v1' }))
+      .resolves.toEqual(refusal);
+    expect(auditLog).not.toHaveBeenCalled();
+  });
+
+  it('is passed on by detach without an audit entry', async () => {
+    vi.mocked(publishWorkflowDefinitionAction).mockResolvedValueOnce(refusal as any);
+    await expect(detachWorkflowTriggerFromEventAction({
+      workflowId: '11111111-1111-4111-8111-111111111111',
+      eventType: 'TICKET_CREATED',
+    })).resolves.toEqual(refusal);
+    expect(auditLog).not.toHaveBeenCalled();
   });
 });
 

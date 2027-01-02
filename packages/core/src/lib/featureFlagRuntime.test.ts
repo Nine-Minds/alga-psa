@@ -8,21 +8,35 @@ describe('FeatureFlags runtime', () => {
     vi.unstubAllEnvs();
   });
 
-  it.each(['undefined result', 'client error', 'missing client'])('caches %s with its unavailable status and retries after expiry', async (failure) => {
+  it.each([
+    { failure: 'undefined result', expectedReason: 'lookup_failed' },
+    { failure: 'null result', expectedReason: 'lookup_failed' },
+    { failure: 'client error', expectedReason: 'lookup_failed' },
+    { failure: 'resolver error', expectedReason: 'lookup_failed' },
+    { failure: 'missing client', expectedReason: 'not_configured' },
+  ] as const)('caches $failure with its unavailable status ($expectedReason) and retries after expiry', async ({ failure, expectedReason }) => {
     vi.useFakeTimers();
     const { FeatureFlags } = await import('./featureFlagRuntime');
     const isFeatureEnabled = vi.fn().mockImplementation(async () => {
       if (failure === 'client error') throw new Error('PostHog unavailable');
+      if (failure === 'null result') return null;
       return undefined;
     });
     const client = { isFeatureEnabled } as any;
-    const clientResolver = vi.fn(() => failure === 'missing client' ? null : client);
+    const clientResolver = vi.fn(() => {
+      if (failure === 'resolver error') throw new Error('Client resolution failed');
+      return failure === 'missing client' ? null : client;
+    });
     const onBooleanEvaluation = vi.fn();
     const runtime = new FeatureFlags({ clientResolver, onBooleanEvaluation, cacheTtlMs: 60_000 });
     const context = { tenantId: 'tenant-a' };
 
     for (let request = 0; request < 5; request++) {
-      await expect(runtime.evaluate('enable_time_tracking', context)).resolves.toEqual({ status: 'unavailable', enabled: true });
+      await expect(runtime.evaluate('enable_time_tracking', context)).resolves.toEqual({
+        status: 'unavailable',
+        enabled: true,
+        reason: expectedReason,
+      });
       await expect(runtime.isEnabled('enable_time_tracking', context)).resolves.toBe(true);
     }
     expect(clientResolver).toHaveBeenCalledTimes(1);
@@ -46,7 +60,7 @@ describe('FeatureFlags runtime', () => {
     const requests = [runtime.evaluate('sample-release-flag', context), runtime.isEnabled('sample-release-flag', context)];
     await vi.waitFor(() => expect(isFeatureEnabled).toHaveBeenCalledTimes(1));
     finish(undefined);
-    await expect(Promise.all(requests)).resolves.toEqual([{ status: 'unavailable', enabled: false }, false]);
+    await expect(Promise.all(requests)).resolves.toEqual([{ status: 'unavailable', enabled: false, reason: 'lookup_failed' }, false]);
 
     runtime.setOverride('sample-release-flag', true);
     await expect(runtime.evaluate('sample-release-flag', context)).resolves.toEqual({ status: 'evaluated', enabled: true });
@@ -179,15 +193,19 @@ describe('FeatureFlags runtime', () => {
     await expect(evaluatedFalse.evaluate('sample-release-flag', { tenantId: 'tenant-a' }))
       .resolves.toEqual({ status: 'evaluated', enabled: false });
     await expect(missingClient.evaluate('sample-release-flag', { tenantId: 'tenant-a' }))
-      .resolves.toEqual({ status: 'unavailable', enabled: false });
+      .resolves.toEqual({ status: 'unavailable', enabled: false, reason: 'not_configured' });
     await expect(undefinedResult.evaluate('sample-release-flag', { tenantId: 'tenant-a' }))
-      .resolves.toEqual({ status: 'unavailable', enabled: false });
+      .resolves.toEqual({ status: 'unavailable', enabled: false, reason: 'lookup_failed' });
     await expect(failedClient.evaluate('sample-release-flag', { tenantId: 'tenant-a' }))
-      .resolves.toEqual({ status: 'unavailable', enabled: false });
+      .resolves.toEqual({ status: 'unavailable', enabled: false, reason: 'lookup_failed' });
     await expect(failedClient.isEnabled('sample-release-flag', { tenantId: 'tenant-a' })).resolves.toBe(false);
   });
 
-  it.each(['missing client', 'undefined result', 'client error'])('preserves boolean defaults without losing unavailable status on %s', async (failure) => {
+  it.each([
+    { failure: 'missing client', expectedReason: 'not_configured' },
+    { failure: 'undefined result', expectedReason: 'lookup_failed' },
+    { failure: 'client error', expectedReason: 'lookup_failed' },
+  ] as const)('preserves boolean defaults without losing unavailable status on $failure', async ({ failure, expectedReason }) => {
     const { FeatureFlags } = await import('./featureFlagRuntime');
     const runtime = new FeatureFlags({ clientResolver: () => failure === 'missing client' ? null : ({
       isFeatureEnabled: async () => {
@@ -201,7 +219,15 @@ describe('FeatureFlags runtime', () => {
     await expect(runtime.isEnabled('enable_time_tracking', context)).resolves.toBe(true);
     await expect(runtime.isEnabled('sample-release-flag', context)).resolves.toBe(false);
     // Gates receive the evaluation status independently of those fallback values.
-    await expect(runtime.evaluate('enable_time_tracking', context)).resolves.toEqual({ status: 'unavailable', enabled: true });
-    await expect(runtime.evaluate('sample-release-flag', context)).resolves.toEqual({ status: 'unavailable', enabled: false });
+    await expect(runtime.evaluate('enable_time_tracking', context)).resolves.toEqual({
+      status: 'unavailable',
+      enabled: true,
+      reason: expectedReason,
+    });
+    await expect(runtime.evaluate('sample-release-flag', context)).resolves.toEqual({
+      status: 'unavailable',
+      enabled: false,
+      reason: expectedReason,
+    });
   });
 });

@@ -85,7 +85,7 @@ const unique = (values: Array<string | null | undefined>): string[] =>
   [...new Set(values.filter((value): value is string => Boolean(value)))];
 
 /** Refs for the invoices this viewer may open. Anything else is left out. */
-async function openableInvoices(conn: Conn, tenant: string, scope: ClientCreditScope, invoiceIds: string[]) {
+export async function openableInvoices(conn: Conn, tenant: string, scope: ClientCreditScope, invoiceIds: string[]) {
   const refs = new Map<string, ClientInvoiceRef>();
   if (!invoiceIds.length) return refs;
   const query = tenantDb(conn, tenant).table('invoices')
@@ -478,7 +478,7 @@ async function hydrateEvents(conn: Conn, tenant: string, scope: ClientCreditScop
 }
 
 /** Positive balances on invoices that are still collectible. */
-async function amountsDue(conn: Conn, tenant: string, scope: ClientCreditScope, invoiceIds: string[]) {
+export async function amountsDue(conn: Conn, tenant: string, scope: ClientCreditScope, invoiceIds: string[]) {
   const due = new Map<string, { amountDueMinor: number; currencyCode: string }>();
   const ids = unique(invoiceIds);
   if (!ids.length) return due;

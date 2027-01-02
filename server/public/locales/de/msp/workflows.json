@@ -1850,6 +1850,8 @@
     "schedulePayloadInvalid": "Die Zeitplan-Nutzdaten haben die Validierung gegen das Workflow-Nutzdatenschema nicht bestanden.",
     "processEventFailed": "Workflow-Ereignis konnte nicht verarbeitet werden.",
     "workflowEngineUnavailable": "Die Workflow-Engine ist nicht erreichbar. Versuchen Sie es in einigen Minuten erneut. Wenn das Problem weiterhin besteht, bitten Sie einen Administrator, den Workflow-Dienst zu prüfen.",
+    "tagInvalidName": "Ein Tag-Name ist ungültig. Verwenden Sie höchstens 50 Zeichen: Buchstaben ohne Akzente oder Umlaute, Ziffern, Leerzeichen und gängige Satzzeichen.",
+    "tagDefinitionDeleted": "Ein ausgewählter Tag ist nicht mehr vorhanden. Entfernen Sie alle als „Nicht verfügbarer Tag“ markierten Einträge, fügen Sie einen aktuellen Tag hinzu und versuchen Sie es erneut.",
     "invalidFields": "Einige Werte sind ungültig: {{details}}",
     "sessionExpired": "Ihre Sitzung wurde beendet. Melden Sie sich erneut an und versuchen Sie es dann noch einmal.",
     "fieldValue": "Ein Wert",
@@ -2839,6 +2841,9 @@
     "moreWarnings": "+{{count}} weitere Warnungen"
   },
   "inputMappingEditor": {
+    "tagLoadFailed": "Tags konnten nicht geladen werden.",
+    "unavailableTag": "Nicht verfügbarer Tag",
+    "tagTargetMismatch": "Entfernen Sie die betroffenen Tags und fügen Sie sie erneut hinzu, um Definitionen für die aktuellen Zieltypen auszuwählen.",
     "empty": "Diese Aktion hat keine Eingabefelder.",
     "browseSources": "Quellen durchsuchen",
     "objectFields": "Objektfelder",

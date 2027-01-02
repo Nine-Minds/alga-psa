@@ -4,7 +4,7 @@ import { tenantDb } from '@alga-psa/db';
 import { aclPredicateSql, type SearchAclPrincipal } from './acl';
 import { projectServiceRequestSearchIndex, SERVICE_REQUEST_SEARCH_TYPE, withServiceRequestSearchProjection } from './serviceRequestSearchAccess';
 import type { SearchObjectType } from '@alga-psa/types';
-import { restrictTicketOriginSearch } from './sql';
+import { restrictProjectLinkSearch, restrictTicketOriginSearch } from './sql';
 
 const MAX_SEARCH_QUERY_CHARS = 200;
 const IDENTIFIER_QUERY_PATTERN = /^[A-Z]+-?\d+$/i;
@@ -314,7 +314,11 @@ function matchedRelationSql(
   const sourcePredicate = options.acl
     ? options.acl.sourceVisibility?.sql ?? "s.object_type NOT IN ('ticket', 'ticket_comment')"
     : 'TRUE';
-  const searchIndex = restrictTicketOriginSearch(index, options.acl?.canSearchTicketOrigins === true);
+  const searchesProjects = options.allowedTypes.some((type) => type === 'project' || type === 'project_task');
+  const searchIndex = restrictProjectLinkSearch(
+    restrictTicketOriginSearch(index, options.acl?.canSearchTicketOrigins === true),
+    !searchesProjects || options.acl?.canSearchProjectLinks === true,
+  );
 
   return {
     sql: `

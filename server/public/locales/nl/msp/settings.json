@@ -1404,7 +1404,7 @@
     },
     "externalSystems": {
       "title": "Externe systemen",
-      "subtitle": "Voeg aangepaste externe systemen toe zodat tickets kunnen verwijzen naar records buiten de ingebouwde catalogus.",
+      "subtitle": "Voeg aangepaste externe systemen toe zodat tickets kunnen verwijzen naar records buiten de ingebouwde catalogus. Tickets en projecten delen deze lijst.",
       "addButton": "Systeem toevoegen",
       "builtInTitle": "Ingebouwde systemen",
       "builtInSubtitle": "Beschikbaar voor elke tenant; URL's worden uit de systeemsjabloon opgebouwd.",

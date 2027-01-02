@@ -12,7 +12,12 @@ import { useTranslation } from 'react-i18next';
 
 const DEFAULT_TAB = 'project-numbering';
 
-const ProjectSettings = (): React.JSX.Element => {
+interface ProjectSettingsProps {
+  /** The list of external systems; the host brings it because tickets use the same one. */
+  externalSystemsTab?: React.ReactNode;
+}
+
+const ProjectSettings = ({ externalSystemsTab }: ProjectSettingsProps): React.JSX.Element => {
   const { t } = useTranslation('features/projects');
   const searchParams = useSearchParams();
   const sectionParam = searchParams?.get('section');
@@ -50,7 +55,12 @@ const ProjectSettings = (): React.JSX.Element => {
       id: 'task-priorities',
       label: t('settings.page.tabs.taskPriorities', 'Task priorities'),
       content: <TaskPrioritySettings />
-    }
+    },
+    ...(externalSystemsTab ? [{
+      id: 'external-systems',
+      label: t('settings.page.tabs.externalSystems', 'External systems'),
+      content: externalSystemsTab
+    }] : [])
   ];
   useTabCrumb(tabs.find((tab) => tab.id === activeTab)?.label);
 

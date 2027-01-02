@@ -4,6 +4,7 @@ import {
 } from '@alga-psa/shared/lib/algapay';
 import { algapayAdjustmentTables, algapayTables } from '@alga-psa/db';
 import { hasUnresolvedDirectCollection } from '../directCollectionState';
+import { recordAdjustmentNotices } from './adjustmentNoticeIntents';
 import { readOutstandingRepaymentAmount } from './adjustmentQuoteLedger';
 import { hasUnresolvedOutsideSettlementMismatch } from './delegationMutationGuard';
 import {
@@ -201,6 +202,10 @@ export function createAlgaPayRepaymentReleaseHandler(): AlgaPayCommandHandler {
               remote_amount_remaining_minor: fresh.amount_remaining,
             },
           });
+          await recordAdjustmentNotices(locked.trx, ctx.tenant, [{
+            adjustmentId: payload.adjustment_id, kind: 'repayment_requested',
+            subjectId: ctx.command.command_id, amountMinor: fresh.amount_remaining,
+          }]);
           return { status: 'activated' };
         },
       });

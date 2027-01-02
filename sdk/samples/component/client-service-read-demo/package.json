@@ -24,7 +24,7 @@
     "@alga-psa/cli": "^0.2.0",
     "@bytecodealliance/componentize-js": "^0.19.3",
     "esbuild": "^0.28.1",
-    "rimraf": "^6.0.0",
+    "rimraf": "^6.1.7",
     "vitest": "^4.1.11"
   }
 }
