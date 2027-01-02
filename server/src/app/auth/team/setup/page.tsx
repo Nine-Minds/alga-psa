@@ -160,9 +160,9 @@ function TeamSetupContent() {
     return (
       <PublicPage className="bg-[rgb(var(--color-border-50))]">
         <Card>
-          <CardContent className="pt-card-y">
+          <CardContent>
             <div className="animate-pulse space-y-block">
-              <div className="h-8 bg-[rgb(var(--color-border-200))] rounded"></div>
+              <div className="h-control bg-[rgb(var(--color-border-200))] rounded"></div>
               <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-3/4"></div>
               <div className="h-32 bg-[rgb(var(--color-border-200))] rounded"></div>
             </div>
@@ -219,7 +219,7 @@ function TeamSetupContent() {
               {t('teamSetup.accountInformation', { defaultValue: 'Account information' })}
             </div>
 
-            <div className="space-y-2 text-sm">
+            <div className="space-y-head text-sm">
               <div>
                 <span className="text-muted-foreground">{t('teamSetup.name', { defaultValue: 'Name:' })}</span>{' '}
                 {invitee.first_name} {invitee.last_name}
@@ -228,7 +228,7 @@ function TeamSetupContent() {
                 <span className="text-muted-foreground">{t('teamSetup.email', { defaultValue: 'Email:' })}</span> {invitee.email}
               </div>
               {invitee.role_name && (
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-toolbar">
                   <Briefcase className="h-3 w-3" />
                   <span className="text-muted-foreground">{t('teamSetup.role', { defaultValue: 'Role:' })}</span> {invitee.role_name}
                 </div>
@@ -239,58 +239,54 @@ function TeamSetupContent() {
           <form onSubmit={handleSubmit} className="space-y-field">
             <div className="space-y-label">
               <Label htmlFor="password">{t('teamSetup.password', { defaultValue: 'Password' })}</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={formData.password}
-                  onChange={handleInputChange}
-                  placeholder={t('teamSetup.passwordPlaceholder', { defaultValue: 'Enter your password' })}
-                  className="pr-10"
-                  required
-                />
-                <button
-                  type="button"
-                  id={showPassword ? 'hide-password-button' : 'show-password-button'}
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3"
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
-                  ) : (
-                    <Eye className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
-                  )}
-                </button>
-              </div>
+              <Input
+                id="password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                value={formData.password}
+                onChange={handleInputChange}
+                placeholder={t('teamSetup.passwordPlaceholder', { defaultValue: 'Enter your password' })}
+                trailingAdornment={
+                  <button
+                    type="button"
+                    id={showPassword ? 'hide-password-button' : 'show-password-button'}
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                    ) : (
+                      <Eye className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                    )}
+                  </button>
+                }
+                required
+              />
             </div>
 
             <div className="space-y-label">
               <Label htmlFor="confirmPassword">{t('teamSetup.confirmPassword', { defaultValue: 'Confirm password' })}</Label>
-              <div className="relative">
-                <Input
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  value={formData.confirmPassword}
-                  onChange={handleInputChange}
-                  placeholder={t('teamSetup.confirmPasswordPlaceholder', { defaultValue: 'Confirm your password' })}
-                  className="pr-10"
-                  required
-                />
-                <button
-                  type="button"
-                  id={showConfirmPassword ? 'hide-confirm-password-button' : 'show-confirm-password-button'}
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3"
-                >
-                  {showConfirmPassword ? (
-                    <EyeOff className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
-                  ) : (
-                    <Eye className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
-                  )}
-                </button>
-              </div>
+              <Input
+                id="confirmPassword"
+                name="confirmPassword"
+                type={showConfirmPassword ? 'text' : 'password'}
+                value={formData.confirmPassword}
+                onChange={handleInputChange}
+                placeholder={t('teamSetup.confirmPasswordPlaceholder', { defaultValue: 'Confirm your password' })}
+                trailingAdornment={
+                  <button
+                    type="button"
+                    id={showConfirmPassword ? 'hide-confirm-password-button' : 'show-confirm-password-button'}
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                    ) : (
+                      <Eye className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                    )}
+                  </button>
+                }
+                required
+              />
             </div>
 
             <div className="space-y-label">

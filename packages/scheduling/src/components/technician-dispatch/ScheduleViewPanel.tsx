@@ -174,7 +174,7 @@ const ScheduleViewPanel: React.FC<ScheduleViewPanelProps> = ({
                   defaultValue: 'Previous {{mode}}',
                   mode: currentModeLabel,
                 })}
-                className="px-3 py-1 rounded-none border-r border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]"
+                className="rounded-none border-r border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]"
               >
                 {t('schedule.prev', { defaultValue: '< Prev' })}
               </Button>
@@ -183,7 +183,7 @@ const ScheduleViewPanel: React.FC<ScheduleViewPanelProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={() => onNavigate('today')}
-                className="px-3 py-1 rounded-none border-r border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]"
+                className="rounded-none border-r border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]"
               >
                 {t('schedule.today', { defaultValue: 'Today' })}
               </Button>
@@ -196,7 +196,7 @@ const ScheduleViewPanel: React.FC<ScheduleViewPanelProps> = ({
                   defaultValue: 'Next {{mode}}',
                   mode: currentModeLabel,
                 })}
-                className="px-3 py-1 rounded-none text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]"
+                className="rounded-none text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]"
               >
                 {t('schedule.next', { defaultValue: 'Next >' })}
               </Button>

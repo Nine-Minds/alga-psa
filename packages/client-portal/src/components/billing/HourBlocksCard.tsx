@@ -75,7 +75,7 @@ export default function HourBlocksCard() {
             {t('hourBlocks.title', 'Prepaid hour blocks')}
           </p>
           {blocks.length === 0 ? (
-            <Skeleton className="mt-2 h-8 w-3/4" />
+            <Skeleton className="mt-head h-control w-3/4" />
           ) : (
             <ul className="mt-block space-y-block">
               {blocks.map((block) => {
@@ -83,7 +83,7 @@ export default function HourBlocksCard() {
                   ? Math.max(0, Math.min(100, ((block.hours_total - block.hours_remaining) / block.hours_total) * 100))
                   : 0;
                 return (
-                  <li key={block.block_id} className="rounded-md border border-[rgb(var(--color-border-100))] p-2.5">
+                  <li key={block.block_id} className="rounded-md border border-[rgb(var(--color-border-100))] p-inset">
                     <div className="flex items-baseline justify-between gap-toolbar">
                       <span className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
                         {block.service_name
@@ -111,14 +111,14 @@ export default function HourBlocksCard() {
                         })}
                       </p>
                     )}
-                    <div className="mt-1.5 h-1.5 w-full rounded-full bg-gray-200">
+                    <div className="mt-fact h-1.5 w-full rounded-full bg-gray-200">
                       <div
                         className="h-1.5 rounded-full bg-[rgb(var(--color-primary-500))]"
                         style={{ width: `${fillPercent}%` }}
                       ></div>
                     </div>
                     {block.remaining_value > 0 && block.currency_code && (
-                      <p id={`hour-block-remaining-${block.block_id}`} className="mt-1 text-xs text-gray-500">
+                      <p id={`hour-block-remaining-${block.block_id}`} className="mt-fact text-xs text-gray-500">
                         {t('hourBlocks.hoursLeftValue', {
                           hours: block.hours_remaining.toFixed(1),
                           value: formatCurrencyFromMinorUnits(block.remaining_value, locale, block.currency_code),

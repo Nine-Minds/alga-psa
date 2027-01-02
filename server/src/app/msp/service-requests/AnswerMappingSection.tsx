@@ -463,7 +463,7 @@ export function AnswerMappingSection({
             <Button
               id={`service-request-answer-mapping-actions-${record.ruleId}`}
               variant="ghost"
-              size="sm"
+              size="icon"
               aria-label={t('editor.answerMapping.actionsFor', { question: questionLabel(record.questionKey) })}
             >
               <MoreVertical className="h-4 w-4" />

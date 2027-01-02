@@ -336,7 +336,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
           id={`remove-fixed-line-${index}`}
           type="button"
           variant="ghost"
-          size="sm"
+          size="icon"
           onClick={onRemove}
           aria-label={t('wizard.fixedLines.removeLine', { defaultValue: 'Remove fixed line' })}
           className="text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
@@ -500,9 +500,9 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
               id={`${idPrefix}-remove-service-${serviceIndex}`}
               type="button"
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={() => handleRemoveService(serviceIndex)}
-              className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+              className="text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
             >
               <X className="h-4 w-4" />
             </Button>
@@ -529,7 +529,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
       )}
 
       {(line.services.length > 0 || servicelessWarning) && (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <Label htmlFor={`${idPrefix}-billing-timing`} className="text-sm">
             {t('wizardFixed.billingTimingLabel', { defaultValue: 'Billing timing' })}
           </Label>
@@ -557,12 +557,12 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
       />
 
       {line.services.length > 0 && (
-        <Alert variant="info" className="mt-2">
+        <Alert variant="info" className="mt-head">
           <AlertDescription>
             <h4 className="text-sm font-semibold mb-head">
               {t('wizardFixed.preview.title', { defaultValue: 'Recurring preview before save' })}
             </h4>
-            <div className="text-sm space-y-1">
+            <div className="text-sm space-y-fact">
               <p>
                 <strong>{t('wizardFixed.preview.labels.services', { defaultValue: 'Services:' })}</strong>{' '}
                 {line.services.length}
@@ -578,7 +578,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
                   <strong>
                     {t('wizardFixed.preview.labels.recurringUnits', { defaultValue: 'Recurring seats/units:' })}
                   </strong>
-                  <ul className="list-disc pl-5 space-y-fact">
+                  <ul className="list-disc pl-indent space-y-fact">
                     {unitServices.map((service) => (
                       <li key={service.service_id}>
                         {t('wizardFixed.preview.unitRow', {
@@ -620,8 +620,8 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
                   {formatBillingFrequency(line.billing_frequency)}
                 </p>
               )}
-              <div className="pt-2">
-                <p className="flex items-center gap-1">
+              <div className="pt-head">
+                <p className="flex items-center gap-toolbar">
                   <strong>{recurringPreview.materializedPeriodsHeading}:</strong>
                   <Tooltip
                     content={t('wizardFixed.preview.materializedPeriods.tooltip', {
@@ -633,7 +633,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
                   </Tooltip>
                 </p>
                 <p>{recurringPreview.materializedPeriodsSummary}</p>
-                <ul className="list-disc pl-5 space-y-fact">
+                <ul className="list-disc pl-indent space-y-fact">
                   {recurringPreview.materializedPeriods.map((period) => (
                     <li key={`${period.servicePeriodLabel}:${period.invoiceWindowLabel}`}>
                       <span>

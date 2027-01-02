@@ -475,7 +475,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                   }`}
                 >
                   <div className="flex min-w-0 items-start gap-block">
-                    <div className="chip-primary mt-0.5 rounded-md p-2">
+                    <div className="chip-primary mt-title rounded-md p-toolbar">
                       <Boxes className="h-4 w-4" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -488,12 +488,12 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                         <span>{kit.kit_pricing_mode === 'fixed' ? t('kits.pricing.fixed', { defaultValue: 'Fixed price' }) : t('kits.pricing.sum', { defaultValue: 'Sum of component prices' })}</span>
                       </div>
                       <div className="mt-head grid grid-cols-2 gap-toolbar text-xs">
-                        <span className="rounded-md bg-[rgb(var(--color-border-50))] px-2 py-1 text-[rgb(var(--color-text-600))]">
+                        <Badge variant="default-muted">
                           {t('kits.stock.canBuildLabel', { defaultValue: 'Can build' })}: <strong className="text-[rgb(var(--color-text-900))]">{renderBuildable(kit)}</strong>
-                        </span>
-                        <span className="rounded-md bg-[rgb(var(--color-border-50))] px-2 py-1 text-[rgb(var(--color-text-600))]">
+                        </Badge>
+                        <Badge variant="default-muted">
                           {t('kits.bom.componentCount', { defaultValue: '{{count}} components', count: kit.component_count })}
-                        </span>
+                        </Badge>
                       </div>
                     </div>
                   </div>
@@ -521,7 +521,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                 <AlertDescription className="space-y-head">
                   <p>{detailError}</p>
                   <Button id="kits-detail-retry-button" variant="outline" size="sm" onClick={() => selectedKitId && loadDetail(selectedKitId)}>
-                    <RefreshCw className="mr-toolbar h-4 w-4" />
+                    <RefreshCw className="h-4 w-4" />
                     {t('common.retry', { defaultValue: 'Retry' })}
                   </Button>
                 </AlertDescription>
@@ -561,7 +561,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                   )}
                   <Button id="kit-product-settings-link" variant="outline" size="sm" asChild>
                     <Link href="/msp/billing?tab=products">
-                      <ExternalLink className="mr-toolbar h-4 w-4" />
+                      <ExternalLink className="h-4 w-4" />
                       {t('kits.actions.productSettings', { defaultValue: 'Open product settings' })}
                     </Link>
                   </Button>
@@ -959,7 +959,7 @@ function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md border border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-border-50))] p-tile">
       <p className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">{label}</p>
-      <p className="mt-1 truncate tabular-nums text-base font-semibold text-[rgb(var(--color-text-900))]">{value}</p>
+      <p className="mt-title truncate tabular-nums text-base font-semibold text-[rgb(var(--color-text-900))]">{value}</p>
     </div>
   );
 }

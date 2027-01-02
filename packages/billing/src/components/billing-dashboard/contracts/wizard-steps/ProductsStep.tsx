@@ -259,9 +259,9 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
                   id={`remove-product-${index}`}
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={() => handleRemoveProduct(index)}
-                  className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+                  className="text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -278,7 +278,7 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
           />
 
           {data.product_services.length > 0 ? (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <Label htmlFor="products-billing-timing" className="text-sm">
                 {t('wizardProducts.billingTimingLabel', { defaultValue: 'Billing timing' })}
               </Label>

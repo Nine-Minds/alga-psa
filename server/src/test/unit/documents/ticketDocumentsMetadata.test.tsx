@@ -10,7 +10,7 @@ import TicketDocumentsSection from '@alga-psa/tickets/components/ticket/TicketDo
 vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
   useDocumentsCrossFeature: () => ({
     getDocumentByTicketId: vi.fn().mockResolvedValue([]),
-    renderDocuments: (props: React.ComponentProps<typeof Documents>) => <Documents {...props} gridColumns={3} />,
+    renderDocuments: (props: React.ComponentProps<typeof Documents>) => <Documents {...props} />,
   }),
 }));
 vi.mock('@alga-psa/ui/components', () => ({ useContentCardVariant: () => 'default' }));

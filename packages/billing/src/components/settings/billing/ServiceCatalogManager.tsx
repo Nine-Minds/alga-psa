@@ -878,7 +878,7 @@ const ServiceCatalogManager: React.FC = () => {
           // not mistaken for cancelling (or applying) it. The list shows the
           // current price; the badge names the next change's date.
           return (
-            <span className="inline-flex items-center gap-2">
+            <span className="inline-flex items-center gap-toolbar">
               {primaryDisplay}
               <Badge variant="info">
                 {t('serviceCatalog.scheduledPriceBadge', {
@@ -956,8 +956,7 @@ const ServiceCatalogManager: React.FC = () => {
               id={`service-contract-usage-${index}`}
               data-service-id={serviceId}
               variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs"
+              size="xs"
               onClick={(event) => {
                 event.stopPropagation();
                 setReviewingService(record);
@@ -990,7 +989,7 @@ const ServiceCatalogManager: React.FC = () => {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               id={`service-actions-menu-${record.service_id}`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -1303,7 +1302,7 @@ const ServiceCatalogManager: React.FC = () => {
               <div className="flex justify-between items-center mb-field">
                 <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
                   {t('serviceCatalog.fields.pricing.label', { defaultValue: 'Pricing *' })}
-                  <span className="text-xs font-normal text-muted-foreground ml-2">
+                  <span className="text-xs font-normal text-muted-foreground ml-toolbar">
                     (
                     {editingService?.billing_method === 'fixed'
                       ? t('serviceCatalog.fields.pricing.rateType.monthly', { defaultValue: 'Monthly' })
@@ -1417,7 +1416,7 @@ const ServiceCatalogManager: React.FC = () => {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10 px-2"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
                         onClick={() => {
                           const newPrices = editingPrices.filter((_, i) => i !== index);
                           setEditingPrices(newPrices);
@@ -1436,7 +1435,7 @@ const ServiceCatalogManager: React.FC = () => {
                   </div>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground mt-2">
+              <p className="text-xs text-muted-foreground mt-head">
                 {t('serviceCatalog.fields.pricing.multiCurrencyHelp', {
                   defaultValue: 'Add prices in multiple currencies. The first currency is the primary rate.'
                 })}

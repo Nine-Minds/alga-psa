@@ -392,7 +392,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
+      <div className="flex items-center justify-center min-h-96">
         <div className="text-center space-y-block">
           <Spinner size="lg" />
           <div className="space-y-fact">
@@ -406,7 +406,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
 
   if (loadError) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
+      <div className="flex items-center justify-center min-h-96">
         <div className="text-center space-y-field">
           <AlertTriangle className="h-8 w-8 text-red-500 mx-auto" />
           <p className="text-sm text-gray-700 dark:text-[rgb(var(--color-text-700))]">

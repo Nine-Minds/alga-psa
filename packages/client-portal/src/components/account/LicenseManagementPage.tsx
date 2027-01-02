@@ -46,7 +46,7 @@ export default function LicenseManagementPage() {
           title={t('account.licenseManagement.howToPurchaseTitle')}
           description={t('account.licenseManagement.howToPurchaseDescription')}
         >
-          <ol className="list-decimal space-y-2 pl-5 text-sm">
+          <ol className="list-decimal space-y-head pl-indent text-sm">
             <li>{t('account.licenseManagement.step1')}</li>
             <li>{t('account.licenseManagement.step2')}</li>
             <li>{t('account.licenseManagement.step3')}</li>

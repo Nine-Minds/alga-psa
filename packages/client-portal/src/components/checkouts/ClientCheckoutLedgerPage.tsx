@@ -199,7 +199,7 @@ export function ClientCheckoutLedgerPage() {
       keep: 1,
       sortable: false,
       render: (_: unknown, row) => (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-toolbar">
           {row.is_overdue ? (
             <Badge variant="error">{t('checkouts.status.overdue', 'Overdue')}</Badge>
           ) : row.state === 'open' ? (

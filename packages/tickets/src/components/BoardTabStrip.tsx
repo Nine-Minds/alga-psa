@@ -35,10 +35,10 @@ export const BoardTabStrip: React.FC<BoardTabStripProps> = ({
       tabs.map(tab => ({
         id: tab.id,
         label: (
-          <span className="flex items-center gap-1.5 whitespace-nowrap">
+          <span className="flex items-center gap-toolbar whitespace-nowrap">
             <span className={tab.isInactive ? 'italic' : undefined}>{tab.label}</span>
             {tab.openTicketCount !== null && (
-              <span className="chip-neutral inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold">
+              <span className="chip-neutral inline-flex h-4 min-w-[18px] items-center justify-center rounded-full px-fact text-[11px] font-semibold">
                 {tab.openTicketCount}
               </span>
             )}

@@ -26,7 +26,7 @@ export function BillableLegend({ className = '' }: BillableLegendProps): React.J
                     {([0, 25, 50, 75, 100] as BillabilityPercentage[]).map((percentage) => {
                         const colors = billabilityColorScheme[percentage];
                         return (
-                            <div key={percentage} className="flex items-center gap-1.5">
+                            <div key={percentage} className="flex items-center gap-toolbar">
                                 <div
                                     className="w-5 h-5 rounded border"
                                     style={{

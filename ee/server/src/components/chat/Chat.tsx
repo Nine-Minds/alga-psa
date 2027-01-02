@@ -1774,7 +1774,7 @@ export const Chat: React.FC<ChatProps> = ({
                   width={150}
                   height={150}
                 />
-                <h1 className="mt-block text-2xl mx-1">
+                <h1 className="mt-block text-2xl mx-fact">
                   {t('chat.greeting')}
                 </h1>
               </div>

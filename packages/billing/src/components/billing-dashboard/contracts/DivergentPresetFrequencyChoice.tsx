@@ -88,7 +88,7 @@ export function DivergentPresetFrequencyChoice({
         return (
           <div
             key={presetId}
-            className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile"
+            className="space-y-head rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile"
             data-automation-id={`divergent-preset-choice-${presetId}`}
           >
             <p className="text-sm font-medium">{preset.preset_name}</p>

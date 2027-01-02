@@ -214,7 +214,7 @@ export function TelephonyCallsPanel({
           ) : (
             <ul className="divide-y">
               {overview?.recentCalls.map((call) => (
-                <li key={call.callRecordId} className="flex items-center gap-toolbar py-2 text-sm" id={`telephony-call-row-${call.callRecordId}`}>
+                <li key={call.callRecordId} className="flex items-center gap-toolbar py-list-row text-sm" id={`telephony-call-row-${call.callRecordId}`}>
                   <DirectionIcon direction={call.direction} />
                   <span className="font-medium">{call.counterpartyNumber ?? t('integrations.telephony.unknownNumber', { defaultValue: 'Unknown number' })}</span>
                   <span className="text-muted-foreground">{call.durationSeconds == null ? '—' : formatDuration(call.durationSeconds, locale)}</span>
@@ -301,7 +301,7 @@ export function TelephonyCallsPanel({
           ) : (
             <ul className="divide-y">
               {overview?.unresolvedCalls.map((call) => (
-                <li key={call.callRecordId} className="space-y-2 py-list-row text-sm" id={`telephony-unmatched-row-${call.callRecordId}`}>
+                <li key={call.callRecordId} className="space-y-head py-list-row text-sm" id={`telephony-unmatched-row-${call.callRecordId}`}>
                   <div className="flex items-center gap-toolbar">
                     <DirectionIcon direction={call.direction} />
                     <span className="font-medium">{call.counterpartyNumber ?? t('integrations.telephony.unknownNumber', { defaultValue: 'Unknown number' })}</span>
@@ -345,7 +345,7 @@ export function TelephonyCallsPanel({
                 </li>
               ))}
               {chats.map((chat) => (
-                <li key={chat.chatRecordId} className="space-y-2 py-list-row text-sm" id={`telephony-unmatched-chat-row-${chat.chatRecordId}`}>
+                <li key={chat.chatRecordId} className="space-y-head py-list-row text-sm" id={`telephony-unmatched-chat-row-${chat.chatRecordId}`}>
                   <div className="flex items-center gap-toolbar">
                     <MessageSquare className="h-4 w-4 text-muted-foreground" />
                     <span className="font-medium">

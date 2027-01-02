@@ -151,7 +151,7 @@ export function OpportunityDocumentsTile({
                 id={`${id}-view-all`}
                 type="button"
                 onClick={() => setIsManagerOpen(true)}
-                className="mt-2 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+                className="mt-head text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
               >
                 {t('opportunities.detail.viewAllDocuments', 'View all {{count}}', { count: documents.length })}
               </button>

@@ -1623,7 +1623,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                   id="contract-line-conflict-reload"
                   variant="outline"
                   size="sm"
-                  className="ml-3"
+                  className="ml-toolbar"
                   onClick={() => { void handleReloadAfterConflict(); }}
                 >
                   {t('contractLines.errors.reloadLatest', { defaultValue: 'Reload latest' })}
@@ -1694,13 +1694,13 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                         <Button
                           id={`remove-pending-location-group-${group.key}`}
                           variant="ghost"
-                          size="sm"
+                          size="icon-xs"
                           onClick={() =>
                             setPendingLocationIds((prev) =>
                               prev.filter((id) => id !== group.locationId),
                             )
                           }
-                          className="h-7 text-muted-foreground hover:text-destructive"
+                          className="text-muted-foreground hover:text-destructive"
                         >
                           <X className="h-4 w-4" />
                           <span className="sr-only">
@@ -1750,10 +1750,11 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                 >
                   {/* Header */}
                   <div className="flex items-center gap-block p-card bg-muted border-b">
-                    <button
-                      type="button"
+                    <Button
+                      id={`contract-line-toggle-${line.contract_line_id}`}
                       onClick={() => toggleExpand(line.contract_line_id)}
-                      className="p-1 hover:bg-muted rounded transition-colors"
+                      variant="ghost"
+                      size="icon-xs"
                       aria-label={isExpanded
                         ? t('contractLines.actions.collapseLine', { defaultValue: 'Collapse contract line' })
                         : t('contractLines.actions.expandLine', { defaultValue: 'Expand contract line' })}
@@ -1763,7 +1764,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                       ) : (
                         <ChevronDown className="h-5 w-5 text-muted-foreground" />
                       )}
-                    </button>
+                    </Button>
 
                     <div className="flex-1 min-w-0">
                       <div className="font-medium text-[rgb(var(--color-text-900))]">
@@ -1938,7 +1939,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                         className="text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
                         disabled={isReadOnly}
                       >
-                        <Edit className="h-4 w-4 mr-1" />
+                        <Edit className="h-4 w-4" />
                         {t('common.actions.edit', { defaultValue: 'Edit' })}
                       </Button>
                       {line.custom_rate !== null && line.custom_rate !== undefined && (
@@ -1954,7 +1955,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                           className="text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
                           disabled={isReadOnly || isPreparingReset || isResettingLine}
                         >
-                          <RotateCcw className="h-4 w-4 mr-1" />
+                          <RotateCcw className="h-4 w-4" />
                           {t('contractLines.actions.resetToStandard', { defaultValue: 'Reset to standard' })}
                         </Button>
                       )}
@@ -1974,7 +1975,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                         className="text-destructive hover:text-destructive hover:bg-destructive/10"
                         disabled={isReadOnly}
                       >
-                        <Trash2 className="h-4 w-4 mr-1" />
+                        <Trash2 className="h-4 w-4" />
                         {t('common.actions.remove', { defaultValue: 'Remove' })}
                       </Button>
                     </div>
@@ -2045,7 +2046,6 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                     size="sm"
                                     variant="outline"
                                     onClick={handleCancelEdit}
-                                    className="gap-toolbar"
                                     disabled={isSavingLine}
                                   >
                                     <X className="h-4 w-4" />
@@ -2056,7 +2056,6 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                     type="button"
                                     size="sm"
                                     onClick={() => handleSaveContractLine(line.contract_line_id)}
-                                    className="gap-toolbar"
                                     disabled={isSavingLine || frequencyChoiceRequired || hasMissingProductRate(line.contract_line_id) || (requiresEffectiveBoundary && !effectiveBoundary)}
                                   >
                                     {isSavingLine ? (
@@ -2614,7 +2613,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                             className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                                             disabled={isSavingLine}
                                           >
-                                            <Trash2 className="mr-1 h-4 w-4" />
+                                            <Trash2 className="h-4 w-4" />
                                             {t('common.actions.remove', { defaultValue: 'Remove' })}
                                           </Button>
                                         )}

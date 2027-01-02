@@ -69,7 +69,7 @@ export default function PrivacyPolicy() {
             <strong>Mobile Application</strong><br />
             When you use our mobile application, we collect the following additional information:
           </p>
-          <ul className="list-disc list-inside ml-4 space-y-fact">
+          <ul className="list-disc list-inside ml-indent space-y-fact">
             <li><strong>Device Identifiers:</strong> We collect a stable device identifier to associate your device with your account. On iOS, this is the Identifier for Vendor (IDFV), which is unique to our app on your device. On Android, this is the Android ID. This identifier is stored securely on your device and sent with API requests to authenticate your device.</li>
             <li><strong>Push Notification Tokens:</strong> If you enable push notifications, we collect a push notification token from your device along with your device identifier, platform type (iOS or Android), and app version. This information is sent to our servers solely to deliver push notifications to your device. You can disable push notifications at any time through your device settings.</li>
             <li><strong>Device Metadata:</strong> With each API request, we send your device platform, app version, and app build number. This information is used for compatibility, debugging, and to ensure you receive the correct version of our Services.</li>
@@ -122,7 +122,7 @@ export default function PrivacyPolicy() {
 
           <h4 className="text-base font-bold text-gray-800">Cookie Categories</h4>
           <p>With respect to Cookies, we use first-party and third-party cookies to:</p>
-          <ul className="list-disc list-inside ml-4 space-y-fact">
+          <ul className="list-disc list-inside ml-indent space-y-fact">
             <li>Make our Services function properly</li>
             <li>Improve our Services</li>
             <li>Make access to our Services easier</li>
@@ -135,7 +135,7 @@ export default function PrivacyPolicy() {
           </ul>
 
           <p>The categories of cookies used or that may be used on our Services include:</p>
-          <ul className="list-disc list-inside ml-4 space-y-fact">
+          <ul className="list-disc list-inside ml-indent space-y-fact">
             <li><strong>Strictly Necessary Cookies</strong>, which are needed for the Services to operate as you reasonably expect.</li>
             <li><strong>Functional or Preference Cookies</strong>, which are used to remember your name or choices.</li>
             <li><strong>Performance or Analytic Cookies</strong>, which collect passive information about your use of the Services.</li>
@@ -168,7 +168,7 @@ export default function PrivacyPolicy() {
           <p>
             We may use the information we collect for various lawful business purposes. Among others, these purposes may include using this information, including Your Information, to:
           </p>
-          <ul className="list-disc list-inside ml-4 space-y-fact">
+          <ul className="list-disc list-inside ml-indent space-y-fact">
             <li><strong>Present and provide our Services and related content to you.</strong> For example, to provide our Services, including its features, products and services to you and/or other users. We may also use Your Information to manage our relationship and contracts with customers and clients, including billing, compliance with contractual obligations, and related administration.</li>
             <li><strong>Contact you and provide you with information.</strong> For example, if you complete the &ldquo;contact us&rdquo; form on our Services, we might contact you via e-mail or other communications to provide you with information regarding our Services, products, promotions, offers, personalized information and other information from us or our Third-Party Service Providers or business partners or to respond to comments, questions, inquiries, and other information submitted by you. We may also use Your Information to send you promotional materials, offers, and/or messages related to our Services.</li>
             <li><strong>Provide you with customer support.</strong> For example, if you request us to contact you in connection with any customer support matters, we may collect certain information from you in order to assist you as requested.</li>
@@ -187,7 +187,7 @@ export default function PrivacyPolicy() {
 
           <h4 className="text-base font-bold text-gray-800">General Disclosure of Your Information</h4>
           <p>We may disclose or share the information we collect, including Your Information:</p>
-          <ul className="list-disc list-inside ml-4 space-y-fact">
+          <ul className="list-disc list-inside ml-indent space-y-fact">
             <li>To our Third-Party Service Providers, vendors or suppliers (including our payment processing third-party provider and our hosting provider) so that they may provide support for our internal and business operations, including for the processing of your payment for a product or service, data verification, data storage, surveys, research, internal marketing, delivery of promotional, marketing and transaction materials and our Services&apos; maintenance and security.</li>
             <li>To our affiliates and their respective employees, agents and representatives involved in delivering our Services, products and other services to you;</li>
             <li>To fulfill the purpose for which you provide it;</li>
@@ -296,7 +296,7 @@ export default function PrivacyPolicy() {
 
           <h4 className="text-base font-bold text-gray-800">What Google Data We Access</h4>
           <p>Each Google integration is optional and must be configured by an administrator. By default, our Services request no access to Google data; we request only the permissions needed for the specific integrations an administrator enables:</p>
-          <ul className="list-disc list-inside ml-4 space-y-fact">
+          <ul className="list-disc list-inside ml-indent space-y-fact">
             <li><strong>Gmail (only if inbound email is configured):</strong> To read email messages and metadata for creating service tickets in response to inbound emails</li>
             <li><strong>Google Calendar (only if calendar sync is configured):</strong> To read and update calendar events so that scheduled work in our Services and technician calendars stay consistent</li>
             <li><strong>Basic account information (only if Google sign-in is enabled):</strong> Your name, email address, and profile picture, to authenticate you and link your Google identity to your account in our Services</li>
@@ -309,7 +309,7 @@ export default function PrivacyPolicy() {
           <p>
             We use data obtained from Google APIs solely to provide and improve the specific features of our Services that you have chosen to use. Specifically:
           </p>
-          <ul className="list-disc list-inside ml-4 space-y-fact">
+          <ul className="list-disc list-inside ml-indent space-y-fact">
             <li>Gmail data is used only to provide inbound ticketing for the AlgaPSA service desk</li>
             <li>Google Calendar data is used only to provide two-way calendar sync between AlgaPSA schedules and technician calendars</li>
             <li>Basic account information is used only to sign you in and associate your Google identity with your AlgaPSA account</li>
@@ -319,7 +319,7 @@ export default function PrivacyPolicy() {
           <p>
             Notwithstanding anything else in this Privacy Policy, our use of data obtained through Google APIs is subject to these additional restrictions:
           </p>
-          <ul className="list-disc list-inside ml-4 space-y-fact">
+          <ul className="list-disc list-inside ml-indent space-y-fact">
             <li><strong>No Sale of Data:</strong> We will never sell Google user data to third parties.</li>
             <li><strong>No Use for Advertising:</strong> We will not use Google user data to serve advertisements or for ad targeting purposes.</li>
             <li><strong>Limited Purpose:</strong> We will only use Google user data for the specific purposes described in this section and as necessary to provide or improve user-facing features that are prominent in our Services&apos; user interface.</li>
@@ -329,7 +329,7 @@ export default function PrivacyPolicy() {
 
           <h4 className="text-base font-bold text-gray-800">Data Retention for Google User Data</h4>
           <p>We retain Google user data only for as long as necessary to provide the services you have requested. Specifically:</p>
-          <ul className="list-disc list-inside ml-4 space-y-fact">
+          <ul className="list-disc list-inside ml-indent space-y-fact">
             <li><strong>Active use data:</strong> Retained while your account is active and you maintain the Google connection</li>
             <li><strong>Deleted data:</strong> When you disconnect your Google account or delete your account with us, we will delete your Google user data within 30 days, except where retention is required by law</li>
           </ul>
@@ -338,7 +338,7 @@ export default function PrivacyPolicy() {
           <p>
             In addition to the security measures described elsewhere in this Privacy Policy, we implement additional safeguards for Google user data:
           </p>
-          <ul className="list-disc list-inside ml-4 space-y-fact">
+          <ul className="list-disc list-inside ml-indent space-y-fact">
             <li>All Google user data is encrypted in transit using TLS/SSL</li>
             <li>Access to Google user data is restricted to authorized personnel only on a need-to-know basis</li>
             <li>We regularly audit access logs and security practices</li>
@@ -347,7 +347,7 @@ export default function PrivacyPolicy() {
 
           <h4 className="text-base font-bold text-gray-800">Your Control Over Google User Data</h4>
           <p>You maintain control over your Google user data at all times:</p>
-          <ul className="list-disc list-inside ml-4 space-y-fact">
+          <ul className="list-disc list-inside ml-indent space-y-fact">
             <li><strong>Revoke Access:</strong> You can revoke our access to your Google account at any time through your Google Account permissions page</li>
             <li><strong>Delete Data:</strong> You can request deletion of your Google user data by contacting us at <a href="mailto:info@nineminds.com" className="text-primary-600 hover:underline">info@nineminds.com</a> or through your account settings</li>
             <li><strong>Review Permissions:</strong> You can review which Google permissions our Services are using at any time</li>
@@ -358,7 +358,7 @@ export default function PrivacyPolicy() {
 
           <h4 className="text-base font-bold text-gray-800">Changes to Google Data Usage</h4>
           <p>If we change how we use Google user data in any material way, we will:</p>
-          <ul className="list-disc list-inside ml-4 space-y-fact">
+          <ul className="list-disc list-inside ml-indent space-y-fact">
             <li>Update this Privacy Policy with the new use case</li>
             <li>Notify you via email or prominent notice in our Services</li>
             <li>Request your consent for the new use if required by applicable law or Google&apos;s policies</li>

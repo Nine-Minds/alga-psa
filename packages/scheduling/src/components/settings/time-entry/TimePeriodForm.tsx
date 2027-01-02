@@ -322,7 +322,7 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
                     {t('timeEntry.periods.form.deletePeriod')}
                 </Button>
             ) : <div />}
-            <div className="flex ml-auto space-x-2">
+            <div className="flex ml-auto space-x-toolbar">
                 <Button id="close-button" variant="outline" onClick={onClose}>
                     {canSave ? t('common:actions.cancel') : t('common:actions.close')}
                 </Button>
@@ -342,7 +342,7 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
     );
 
     const deleteFooter = (
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
             <Button
                 id="cancel-delete-button"
                 variant="outline"

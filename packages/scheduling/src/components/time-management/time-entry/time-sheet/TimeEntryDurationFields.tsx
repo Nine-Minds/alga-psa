@@ -75,7 +75,7 @@ export function TimeEntryDurationFields({
         />
       </div>
       {billable && (
-        <div className="inline-flex h-control items-center gap-toolbar px-1">
+        <div className="inline-flex h-control items-center gap-toolbar px-fact">
           <Switch
             id={billable.id}
             checked={billable.checked}

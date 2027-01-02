@@ -270,4 +270,4 @@ See [LICENSE.md](../LICENSE.md) for details. If your deployment model requires c
 Contributions are welcome. Start with the [Contributing Guide](../docs/contributing.md) for development setup, coding expectations, pull request guidance, and module conventions.
 
 ---
-Copyright (c) 2026 Nine Minds LLC
+Copyright (c) 2027 Nine Minds LLC

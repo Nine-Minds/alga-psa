@@ -155,7 +155,7 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
                       </label>
                       
                       {conflict.conflictType === 'name' && (
-                        <div className="space-y-2">
+                        <div className="space-y-head">
                           <label className="flex items-center space-x-toolbar cursor-pointer">
                             <Radio
                               id={`conflict-${itemId}-rename`}
@@ -167,7 +167,7 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
                             <span className="font-normal">{t('importConflicts.rename', 'Import with a different name')}</span>
                           </label>
                           {resolution.action === 'rename' && (
-                            <div className="ml-6">
+                            <div className="ml-indent">
                               <Input
                                 value={resolution.newName || `${itemName}_imported`}
                                 onChange={(e) => handleNameChange(index, e.target.value)}
@@ -180,7 +180,7 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
                       )}
                       
                       {conflict.conflictType === 'order' && (
-                        <div className="space-y-2">
+                        <div className="space-y-head">
                           <label className="flex items-center space-x-toolbar cursor-pointer">
                             <Radio
                               id={`conflict-${itemId}-reorder`}
@@ -192,7 +192,7 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
                             <span className="font-normal">{t('importConflicts.reorder', 'Import with a different order')}</span>
                           </label>
                           {resolution.action === 'reorder' && (
-                            <div className="ml-6">
+                            <div className="ml-indent">
                               <NumericInput
                                 className="max-w-xs"
                                 maxDecimals={0}

@@ -389,7 +389,7 @@ export function AccountingMappingDialog({
             {targetConfig && staleTarget ? (
               <p
                 data-testid={`${module.id}-stale-target-notice`}
-                className="rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] px-3 py-2 text-xs text-[rgb(var(--badge-warning-text))]"
+                className="rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-inset text-xs text-[rgb(var(--badge-warning-text))]"
               >
                 {targetConfig.invalidNotice}
               </p>
@@ -446,7 +446,7 @@ export function AccountingMappingDialog({
             </div>
           ) : null}
 
-          {error ? <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p> : null}
+          {error ? <p className="rounded-md bg-destructive/10 p-inset text-sm text-destructive">{error}</p> : null}
         </form>
       </DialogContent>
     </Dialog>

@@ -176,9 +176,9 @@ export default function LoginPolicySettings() {
               <div
                 key={stale.userId}
                 id={`login-policy-break-glass-stale-${stale.userId}`}
-                className="flex items-center justify-between gap-4"
+                className="flex items-center justify-between gap-block"
               >
-                <div className="space-y-0.5">
+                <div className="space-y-title">
                   <p className="text-sm font-medium">
                     {stale.name ? `${stale.name} (${stale.email})` : stale.userId}
                   </p>
@@ -251,7 +251,7 @@ export default function LoginPolicySettings() {
       {guardErrors.length > 0 && (
         <Alert variant="destructive" id="login-policy-guard-errors">
           <AlertDescription>
-            <ul className="list-disc pl-4">
+            <ul className="list-disc pl-indent">
               {guardErrors.map((code) => (
                 <li key={code}>{t(`loginPolicy.guard.${code}`)}</li>
               ))}

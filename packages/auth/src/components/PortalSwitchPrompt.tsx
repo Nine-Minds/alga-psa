@@ -59,7 +59,7 @@ export default function PortalSwitchPrompt({
       <Card>
         <CardHeader className="text-center">
           <div className="flex justify-center mb-head">
-            <div className="rounded-full bg-warning/15 p-3">
+            <div className="rounded-full bg-warning/15 p-field">
               <AlertCircle className="h-8 w-8 text-warning" />
             </div>
           </div>
@@ -95,7 +95,7 @@ export default function PortalSwitchPrompt({
               className="w-full"
               onClick={handleStay}
             >
-              <ArrowRight className="h-4 w-4 mr-toolbar" />
+              <ArrowRight className="h-4 w-4" />
               {t('portalSwitch.continueTo', 'Continue to {{portal}}', { portal: currentPortalName })}
             </Button>
 
@@ -107,7 +107,7 @@ export default function PortalSwitchPrompt({
               onClick={handleSwitch}
               disabled={isSwitching}
             >
-              <LogOut className="h-4 w-4 mr-toolbar" />
+              <LogOut className="h-4 w-4" />
               {isSwitching
                 ? t('portalSwitch.switching', 'Switching...')
                 : t('portalSwitch.signOutAndSwitch', 'Sign out and switch to {{portal}}', {

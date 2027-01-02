@@ -27,8 +27,8 @@ export function ManagedRoleNotice({ role, roleName }: { role: ManagedRoleMarker;
   return (
     <Alert variant="info" id={`managed-role-notice-${role.managed_by}`}>
       <AlertDescription>
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col gap-fact">
+          <div className="flex items-center gap-toolbar">
             <ManagedRoleBadge role={role} />
             <span className="min-w-0 flex-1">{roleName ? t('managedRole.permissionsLocked', { role: roleName }) : t('managedRole.readOnlyNotice')}</span>
           </div>

@@ -389,9 +389,9 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
             {t('wizardReview.sections.contractBasics', { defaultValue: 'Contract basics' })}
           </h4>
         </div>
-        <div className="space-y-2 text-sm">
+        <div className="space-y-head text-sm">
           <div className="flex items-start gap-toolbar">
-            <Building2 className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
+            <Building2 className="h-4 w-4 mt-title text-[rgb(var(--color-text-300))]" />
             <div>
               <p className="text-[rgb(var(--color-text-500))]">
                 {t('wizardReview.fields.client', { defaultValue: 'Client' })}
@@ -403,7 +403,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
           </div>
           {isProfileSegmented && (
             <div className="flex items-start gap-toolbar">
-              <Wallet className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
+              <Wallet className="h-4 w-4 mt-title text-[rgb(var(--color-text-300))]" />
               <div>
                 <p className="text-[rgb(var(--color-text-500))]">
                   {t('wizardReview.fields.billingProfile', { defaultValue: 'Billing profile' })}
@@ -418,7 +418,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
             </div>
           )}
           <div className="flex items-start gap-toolbar">
-            <FileText className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
+            <FileText className="h-4 w-4 mt-title text-[rgb(var(--color-text-300))]" />
             <div>
               <p className="text-[rgb(var(--color-text-500))]">
                 {t('wizardReview.fields.contractName', { defaultValue: 'Contract name' })}
@@ -430,7 +430,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
             </div>
           </div>
           <div className="flex items-start gap-toolbar">
-            <Repeat className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
+            <Repeat className="h-4 w-4 mt-title text-[rgb(var(--color-text-300))]" />
             <div>
               <p className="text-[rgb(var(--color-text-500))]">
                 {t('wizardReview.fields.billingFrequency', { defaultValue: 'Billing frequency' })}
@@ -439,7 +439,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
             </div>
           </div>
           <div className="flex items-start gap-toolbar">
-            <Coins className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
+            <Coins className="h-4 w-4 mt-title text-[rgb(var(--color-text-300))]" />
             <div>
               <p className="text-[rgb(var(--color-text-500))]">
                 {t('wizardReview.fields.currency', { defaultValue: 'Currency' })}
@@ -452,7 +452,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
             </div>
           </div>
           <div className="flex items-start gap-toolbar">
-            <Calendar className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
+            <Calendar className="h-4 w-4 mt-title text-[rgb(var(--color-text-300))]" />
             <div>
               <p className="text-[rgb(var(--color-text-500))]">
                 {t('wizardReview.fields.startDate', { defaultValue: 'Start date' })}
@@ -461,7 +461,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
             </div>
           </div>
           <div className="flex items-start gap-toolbar">
-            <Calendar className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
+            <Calendar className="h-4 w-4 mt-title text-[rgb(var(--color-text-300))]" />
             <div>
               <p className="text-[rgb(var(--color-text-500))]">
                 {t('wizardReview.fields.endDate', { defaultValue: 'End date' })}
@@ -475,7 +475,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
           </div>
           {data.renewal_mode && (
             <div className="flex items-start gap-toolbar">
-              <Repeat className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
+              <Repeat className="h-4 w-4 mt-title text-[rgb(var(--color-text-300))]" />
               <div>
                 <p className="text-[rgb(var(--color-text-500))]">
                   {t('wizardReview.fields.renewalMode', { defaultValue: 'Renewal mode' })}
@@ -492,7 +492,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
           )}
           {data.renewal_mode && data.renewal_mode !== 'none' && data.notice_period_days !== undefined && (
             <div className="flex items-start gap-toolbar">
-              <Clock className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
+              <Clock className="h-4 w-4 mt-title text-[rgb(var(--color-text-300))]" />
               <div>
                 <p className="text-[rgb(var(--color-text-500))]">
                   {t('wizardReview.fields.noticePeriod', { defaultValue: 'Notice period' })}
@@ -513,7 +513,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
           )}
           {data.renewal_mode === 'auto' && data.renewal_term_months !== undefined && (
             <div className="flex items-start gap-toolbar">
-              <Calendar className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
+              <Calendar className="h-4 w-4 mt-title text-[rgb(var(--color-text-300))]" />
               <div>
                 <p className="text-[rgb(var(--color-text-500))]">
                   {t('wizardReview.fields.renewalTerm', { defaultValue: 'Renewal term' })}
@@ -593,7 +593,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                   })}
             </Badge>
           </div>
-          <div className="space-y-2 text-sm">
+          <div className="space-y-head text-sm">
             {(hasBundleFixedService(lineServices) || lineServices.length === 0) && (
               <div className="flex items-center gap-toolbar" id={`review-fixed-line-${lineIndex}-base-rate`}>
                 <Coins className="h-4 w-4 text-[rgb(var(--color-text-300))]" />
@@ -606,7 +606,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                 </span>
               </div>
             )}
-            <ul className="list-disc list-inside space-y-fact ml-2">
+            <ul className="list-disc list-inside space-y-fact ml-toolbar">
               {lineServices.map((service, idx) => (
                 <li key={idx} className="space-y-fact">
                   <span className="font-medium">
@@ -627,7 +627,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                         })}
                   </span>
                   {formatBucketSummary(service.bucket_overlay, 'hours') && (
-                    <p className="text-xs text-[rgb(var(--color-secondary-600))] pl-4">
+                    <p className="text-xs text-[rgb(var(--color-secondary-600))] pl-indent">
                       {t('wizardReview.common.bucketLabel', { defaultValue: 'Bucket:' })}{' '}
                       {formatBucketSummary(service.bucket_overlay, 'hours')}
                     </p>
@@ -635,7 +635,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                 </li>
               ))}
             </ul>
-            <div className="pt-2 border-t space-y-fact">
+            <div className="pt-line border-t space-y-fact">
               <div className="flex items-center gap-toolbar">
                 <CheckCircle2 className="h-4 w-4 text-[rgb(var(--color-status-success))]" />
                 <p className="text-[rgb(var(--color-text-500))]">
@@ -648,8 +648,8 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                 </p>
               </div>
               <div className="flex items-start gap-toolbar">
-                <CheckCircle2 className="h-4 w-4 text-[rgb(var(--color-status-success))] mt-0.5" />
-                <div className="text-[rgb(var(--color-text-500))] space-y-1">
+                <CheckCircle2 className="h-4 w-4 text-[rgb(var(--color-status-success))] mt-title" />
+                <div className="text-[rgb(var(--color-text-500))] space-y-fact">
                   <p>
                     <strong>{t('wizardReview.recurring.cadenceOwner.label', { defaultValue: 'Cadence owner:' })}</strong>{' '}
                     {recurringCadenceOwnerLabel(line.cadence_owner ?? data.cadence_owner)}
@@ -666,12 +666,12 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                     startDate={data.start_date}
                     clientId={data.client_id}
                     billingProfileId={data.billing_profile_id}
-                    className="space-y-1"
+                    className="space-y-fact"
                   />
                   <p>{partialPeriodSummaryFor(line.enable_proration)}</p>
                   <p className="font-medium">{recurringMaterializedHeading}</p>
                   <p>{recurringMaterializedSummary}</p>
-                  <ul className="list-disc pl-5 space-y-fact">
+                  <ul className="list-disc pl-indent space-y-fact">
                     {recurringPreview.materializedPeriods.map((period) => (
                       <li key={`${period.servicePeriodLabel}:${period.invoiceWindowLabel}`}>
                         <span>
@@ -738,7 +738,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                   })}
             </Badge>
           </div>
-          <ul className="list-disc list-inside space-y-fact ml-2 text-sm" aria-busy={isRefreshingProductRates}>
+          <ul className="list-disc list-inside space-y-fact ml-toolbar text-sm" aria-busy={isRefreshingProductRates}>
             {data.product_services.map((product, idx) => (
               <li key={idx}>
                 <span className="font-medium">
@@ -767,7 +767,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                     startDate={data.start_date}
                     clientId={data.client_id}
                     billingProfileId={data.billing_profile_id}
-                    className="space-y-1 text-sm text-muted-foreground mt-head"
+                    className="space-y-fact text-sm text-muted-foreground mt-head"
                   />
                 )}
               </li>
@@ -786,7 +786,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               startDate={data.start_date}
               clientId={data.client_id}
               billingProfileId={data.billing_profile_id}
-              className="space-y-1 text-sm text-[rgb(var(--color-text-500))] mt-head"
+              className="space-y-fact text-sm text-[rgb(var(--color-text-500))] mt-head"
             />
           )}
         </Card>
@@ -816,7 +816,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                   })}
             </Badge>
           </div>
-          <div className="space-y-2 text-sm">
+          <div className="space-y-head text-sm">
             <p id="contract-wizard-review-hourly-timing" className="text-[rgb(var(--color-text-500))]">
               <strong>{t('wizardReview.billingTiming.label', { defaultValue: 'Billing timing:' })}</strong>{' '}
               {reviewTimingLabel('Hourly', undefined)}
@@ -825,7 +825,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               <p className="text-[rgb(var(--color-text-500))] mb-label">
                 {t('wizardReview.hourly.servicesAndRates', { defaultValue: 'Services and rates' })}
               </p>
-              <ul className="list-disc list-inside space-y-fact ml-2">
+              <ul className="list-disc list-inside space-y-fact ml-toolbar">
                 {data.hourly_services.map((service, idx) => (
                   <li key={idx} className="space-y-fact">
                     <span className="font-medium">
@@ -836,7 +836,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                       })}
                     </span>
                     {formatBucketSummary(service.bucket_overlay, 'hours') && (
-                      <p className="text-xs text-[rgb(var(--color-secondary-600))] pl-4">
+                      <p className="text-xs text-[rgb(var(--color-secondary-600))] pl-indent">
                         {t('wizardReview.common.bucketLabel', { defaultValue: 'Bucket:' })}{' '}
                         {formatBucketSummary(service.bucket_overlay, 'hours')}
                       </p>
@@ -847,7 +847,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
             </div>
             {/* The minimum and rounding always show: these lines bill under them whether or not
                 the user typed anything, and an explicit 0 is "none", not "unset". */}
-            <div className="pt-2 border-t space-y-fact">
+            <div className="pt-line border-t space-y-fact">
               <p id="contract-wizard-review-hourly-minimum" className="text-[rgb(var(--color-text-500))]">
                 <strong>{t('wizardReview.hourly.minimumTimeLabel', { defaultValue: 'Minimum time:' })}</strong>{' '}
                 {effectiveMinimumBillableTime === 0
@@ -908,12 +908,12 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               const config = 'input' in parsed ? parsed.input : null;
               const overageRateMinor = prepaidLineSoldAsRate(line);
               return (
-                <li key={idx} id={`wizard-review-prepaid-block-${idx}`} className="space-y-1">
+                <li key={idx} id={`wizard-review-prepaid-block-${idx}`} className="space-y-fact">
                   <p className="font-medium">
                     {line.name?.trim() ||
                       t('wizardPrepaidBlock.lineNamePlaceholder', { defaultValue: 'Prepaid block' })}
                   </p>
-                  <ul className="list-disc list-inside ml-2">
+                  <ul className="list-disc list-inside ml-toolbar">
                     {line.services
                       .filter((service) => service.service_id)
                       .map((service) => (
@@ -987,12 +987,12 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                   })}
             </Badge>
           </div>
-          <div className="space-y-2 text-sm">
+          <div className="space-y-head text-sm">
             <p id="contract-wizard-review-usage-timing" className="text-[rgb(var(--color-text-500))]">
               <strong>{t('wizardReview.billingTiming.label', { defaultValue: 'Billing timing:' })}</strong>{' '}
               {reviewTimingLabel('Usage', undefined)}
             </p>
-            <ul className="list-disc list-inside space-y-fact ml-2">
+            <ul className="list-disc list-inside space-y-fact ml-toolbar">
               {(data.usage_services || []).map((service, idx) => (
                 <li key={idx} className="space-y-fact">
                   <span className="font-medium">
@@ -1008,7 +1008,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                     })}
                   </span>
                   {formatBucketSummary(service.bucket_overlay, 'usage', service.unit_of_measure) && (
-                    <p className="text-xs text-[rgb(var(--color-secondary-600))] pl-4">
+                    <p className="text-xs text-[rgb(var(--color-secondary-600))] pl-indent">
                       {t('wizardReview.common.bucketLabel', { defaultValue: 'Bucket:' })}{' '}
                       {formatBucketSummary(service.bucket_overlay, 'usage', service.unit_of_measure)}
                     </p>
@@ -1017,7 +1017,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               ))}
             </ul>
             {data.usage_billing_frequency && data.usage_billing_frequency !== data.billing_frequency && (
-              <div className="pt-2 border-t">
+              <div className="pt-line border-t">
                 <div className="flex items-center gap-toolbar">
                   <Repeat className="h-4 w-4 text-[rgb(var(--color-text-300))]" />
                   <p className="text-[rgb(var(--color-text-500))]">
@@ -1115,7 +1115,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
         <p className="text-sm text-[rgb(var(--color-accent-800))]">
           <strong>{t('wizardReview.finalChecklist.title', { defaultValue: 'Before you finish:' })}</strong>
         </p>
-        <ul className="text-sm text-[rgb(var(--color-accent-800))] list-disc list-inside space-y-fact mt-head ml-2">
+        <ul className="text-sm text-[rgb(var(--color-accent-800))] list-disc list-inside space-y-fact mt-head ml-toolbar">
           <li>
             {t('wizardReview.finalChecklist.itemRates', {
               defaultValue: 'Double-check all rates, quantities, and buckets',

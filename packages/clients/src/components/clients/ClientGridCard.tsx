@@ -9,6 +9,7 @@ import ClientAvatar from '@alga-psa/ui/components/ClientAvatar';
 import { TagManager, type SharedTagChoices, type TagManagerPermissions } from '@alga-psa/tags/components';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface ClientGridCardProps {
@@ -80,7 +81,7 @@ const ClientGridCard = ({
     // Without tags the plus sign stands at the end of the card's last line instead of on a row of its
     // own, so that line leaves it room.
     const hasTags = tags.length > 0;
-    const lastLineClass = onTagsChange && !hasTags ? 'pr-6' : '';
+    const lastLineClass = onTagsChange && !hasTags ? 'max-w-[calc(100%-var(--ui-control-height-xs))]' : '';
 
     return (
         <div
@@ -125,22 +126,22 @@ const ClientGridCard = ({
                     {/* Badges are exception-only. In production 'active' covers
                         99.8% of clients and tax exemption 0.2%, so a permanent slot
                         for either would be noise on nearly every card. */}
-                    <div className="flex flex-wrap items-center gap-1 mt-1 empty:hidden">
+                    <div className="flex flex-wrap items-center gap-toolbar mt-title empty:hidden">
                         {isDefault && (
-                            <span className="chip-primary inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+                            <Badge size="sm" className="chip-primary uppercase tracking-wide border-transparent">
                                 {t('clientGridCard.default', { defaultValue: 'Default' })}
-                            </span>
+                            </Badge>
                         )}
                         {lifecycle && lifecycle !== 'active' && (
-                            <span className="chip-neutral inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+                            <Badge size="sm" className="chip-neutral uppercase tracking-wide border-transparent">
                                 {t(`clientGridCard.lifecycle.${lifecycle}`, { defaultValue: lifecycle })}
-                            </span>
+                            </Badge>
                         )}
                         {client.is_tax_exempt && (
                             <Tooltip content={t('clientGridCard.taxExemptTooltip', { defaultValue: 'This client is tax exempt - no taxes will be applied to their invoices' })}>
-                                <span className="chip-accent inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+                                <Badge size="sm" className="chip-accent uppercase tracking-wide border-transparent">
                                     {t('clientGridCard.taxExempt', { defaultValue: 'Tax exempt' })}
-                                </span>
+                                </Badge>
                             </Tooltip>
                         )}
                     </div>
@@ -148,13 +149,13 @@ const ClientGridCard = ({
 
                 <div className="flex items-center gap-toolbar flex-shrink-0">
                     {openTicketCount ? (
-                        <span className="chip-primary inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold">
+                        <Badge className="chip-primary border-transparent">
                             <Ticket className="h-3 w-3" />
                             {t('clientGridCard.openTickets', {
                                 defaultValue: '{{count}} open',
                                 count: openTicketCount
                             })}
-                        </span>
+                        </Badge>
                     ) : null}
                     <div onClick={stopPropagation} className="flex">
                     <ReflectedDropdownMenu
@@ -164,8 +165,8 @@ const ClientGridCard = ({
                             <Button
                                 id={`client-actions-trigger-${client.client_id}`}
                                 variant="ghost"
-                                size="sm"
-                                className="h-6 w-6 p-0 text-[rgb(var(--color-text-500))]"
+                                size="icon-xs"
+                                className="text-[rgb(var(--color-text-500))]"
                                 onClick={(e) => e.stopPropagation()}
                             >
                                 <MoreVertical className="h-4 w-4" />
@@ -247,7 +248,7 @@ const ClientGridCard = ({
             )}
 
             {accountManager && (
-                <div className={`mt-card-head flex items-center gap-1.5 min-w-0 text-xs text-[rgb(var(--color-text-500))] ${lastLineClass}`}>
+                <div className={`mt-card-head flex items-center gap-toolbar min-w-0 text-xs text-[rgb(var(--color-text-500))] ${lastLineClass}`}>
                     <UserCircle2 className="h-3.5 w-3.5 flex-shrink-0 text-[rgb(var(--color-text-400))]" />
                     <span className="truncate">{accountManager}</span>
                 </div>

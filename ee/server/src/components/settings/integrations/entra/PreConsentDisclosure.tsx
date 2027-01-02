@@ -69,17 +69,17 @@ export function PreConsentDisclosure(): React.JSX.Element {
       title={t('integrations.entra.setup.disclosure.title')}
       description={t('integrations.entra.setup.disclosure.description')}
     >
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-block sm:grid-cols-2">
         <div>
           <p className="text-sm font-medium">
             {t('integrations.entra.setup.disclosure.capabilitiesTitle')}
           </p>
           <MarkList
             id="entra-disclosure-capabilities"
-            className="mt-2"
+            className="mt-head"
             items={toItems(ENTRA_CAPABILITY_STATEMENTS)}
           />
-          <p className="mt-3 text-xs text-muted-foreground" id="entra-disclosure-scopes">
+          <p className="mt-block text-xs text-muted-foreground" id="entra-disclosure-scopes">
             {t('integrations.entra.setup.disclosure.scopesTitle')}{': '}
             {ENTRA_SCOPE_DISCLOSURES.map((entry, index) => (
               <React.Fragment key={entry.scope}>
@@ -100,10 +100,10 @@ export function PreConsentDisclosure(): React.JSX.Element {
           </p>
           <MarkList
             id="entra-disclosure-contact-effects"
-            className="mt-2"
+            className="mt-head"
             items={toItems(ENTRA_CONTACT_EFFECT_STATEMENTS)}
           />
-          <p className="mt-3 text-xs text-muted-foreground">
+          <p className="mt-block text-xs text-muted-foreground">
             {t('integrations.entra.setup.disclosure.inactiveNote')}
           </p>
         </div>
