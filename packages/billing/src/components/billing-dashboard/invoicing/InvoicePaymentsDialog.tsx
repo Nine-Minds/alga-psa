@@ -186,11 +186,11 @@ export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({
     }
 
     return (
-      <div className="space-y-2 pt-2">
+      <div className="space-y-head pt-head">
         {row.requiresAlgaOnly && (
           <Alert variant="warning" id={`invoice-payments-provider-warning-${row.paymentId}`}>
             <AlertDescription className="text-xs">
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <p>
                   {t('invoicePayments.notes.providerOwned', {
                     defaultValue: 'This payment came from {{provider}} payment {{reference}}. Delete or edit it there and the next sync will reverse it here.',
@@ -248,7 +248,7 @@ export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({
             onClick={() => { void handleReverse(row); }}
             disabled={saving || !reason.trim() || (row.requiresAlgaOnly && !algaOnly)}
           >
-            {saving && <Loader2 className="h-4 w-4 mr-toolbar animate-spin" />}
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
             {t('invoicePayments.actions.confirmReverse', { defaultValue: 'Reverse payment' })}
           </Button>
         </div>
@@ -301,7 +301,7 @@ export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({
             ) : (
               <ul className="divide-y divide-border" id="invoice-payments-list">
                 {payments.map((row) => (
-                  <li key={row.paymentId} className="py-list-row space-y-1" id={`invoice-payments-row-${row.paymentId}`}>
+                  <li key={row.paymentId} className="py-list-row space-y-fact" id={`invoice-payments-row-${row.paymentId}`}>
                     <div className="flex items-start justify-between gap-toolbar">
                       <div className="text-sm">
                         <div className="font-medium">

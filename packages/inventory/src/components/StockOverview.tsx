@@ -738,7 +738,7 @@ export function StockOverview({
           {levelsLoading ? (
             <p className="text-sm text-[rgb(var(--color-text-500))]">{t('stock.levels.loading', 'Loading stock…')}</p>
           ) : levelsError ? (
-            <div className="flex items-center justify-between gap-toolbar rounded-md border border-red-200 bg-red-50 px-3 py-2">
+            <div className="flex items-center justify-between gap-toolbar rounded-md border border-red-200 bg-red-50 p-inset">
               <p className="text-sm text-red-700">{levelsError}</p>
               {levelsProduct && (
                 <Button id="stock-levels-retry" variant="outline" size="sm" onClick={() => loadLevels(levelsProduct)}>

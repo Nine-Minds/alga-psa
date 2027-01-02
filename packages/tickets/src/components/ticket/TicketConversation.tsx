@@ -902,7 +902,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
         {commentsToRender.map((conversation) => {
           const key = `ext-${conversation.child_ticket_id || 'unknown'}-${conversation.comment_id || conversation.created_at || ''}`;
           return (
-            <div key={key} className="mb-2">
+            <div key={key} className="mb-head">
               <div className="text-xs text-gray-600 mb-label">
                 {conversation.child_client_name ? `${conversation.child_client_name} • ` : ''}
                 {conversation.child_ticket_number ? t('conversation.ticketPrefix', { number: conversation.child_ticket_number }) : t('conversation.childTicket')}
@@ -1016,7 +1016,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   // One composer, rendered into whichever sticky slot was asked for.
   const composerBlock = (
     <div className='flex items-start min-w-0 max-w-full'>
-      <div className="mr-2">
+      <div className="mr-toolbar">
         {/* Use UserAvatar component for current user */}
         <UserAvatar
           {...withDataAutomationId({ id: `${id}-current-user-avatar` })}
@@ -1028,7 +1028,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       </div>
       <div className='flex-grow min-w-0 max-w-full'>
         {/* Toggle switches above the editor */}
-        <div className="flex flex-wrap items-center gap-field mb-field ml-2">
+        <div className="flex flex-wrap items-center gap-field mb-field ml-toolbar">
           {useAudienceComposer && (
             <CommentAudienceSelect
               id={`${compId}-audience-select`}
@@ -1111,7 +1111,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
           {(timeLog.isActive || !dataSource.capabilities.commentStatusChange) && timeLogControl}
         </div>
         {!hideInternalTab && !isInternalToggle && isScheduleToggle && (
-          <div className="mb-field ml-2 flex flex-wrap items-center gap-toolbar">
+          <div className="mb-field ml-toolbar flex flex-wrap items-center gap-toolbar">
             <DateTimePicker
               id={`${compId}-scheduled-publish-at`}
               label={`${t('conversation.publishAt', 'Publish at')} (${getUserTimeZone()})`}
@@ -1173,7 +1173,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             autoFocus
           />
         </Suspense>
-        <div className="flex justify-end space-x-toolbar mt-1">
+        <div className="flex justify-end space-x-toolbar mt-fact">
           {isScheduleToggle ? (
             <Button
               id={`${compId}-add-comment-btn`}
@@ -1235,7 +1235,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             <button
               id={`${compId}-toggle-order-btn`}
               onClick={toggleCommentOrder}
-              className="flex items-center gap-1 text-sm font-medium text-gray-500 hover:text-gray-700 border-b-2 border-transparent px-4 py-2 ml-auto"
+              className="flex items-center gap-toolbar text-sm font-medium text-gray-500 hover:text-gray-700 border-b-2 border-transparent px-tile-x py-list-row ml-auto"
             >
               <ArrowUpDown className="w-4 h-4" />
               <span>{reverseOrder ? t('conversation.newestFirst', 'Newest first') : t('conversation.oldestFirst', 'Oldest first')}</span>

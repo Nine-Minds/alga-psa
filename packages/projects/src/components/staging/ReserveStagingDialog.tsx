@@ -246,9 +246,9 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
         )}
 
         {serialized && canReadInventory && units.length > 0 && (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <Label>{st('units', 'Units (optional: leave empty to take the oldest)')}</Label>
-            <div className="max-h-40 overflow-y-auto rounded border p-2 space-y-fact">
+            <div className="max-h-40 overflow-y-auto rounded border p-inset space-y-fact">
               {units.map((unit) => (
                 <Checkbox
                   key={unit.unit_id}
@@ -341,7 +341,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
           {t('common:actions.cancel', 'Cancel')}
         </Button>
         <Button id="staging-reserve-submit" onClick={handleReserve} disabled={isSaving || !productId}>
-          {isSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+          {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
           {st('submit', 'Reserve')}
         </Button>
       </DialogFooter>

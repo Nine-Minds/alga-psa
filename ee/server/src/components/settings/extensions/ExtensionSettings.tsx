@@ -648,7 +648,7 @@ export default function ExtensionSettings() {
                           const label = (
                             <>
                               {setting.label || setting.key}
-                              {setting.required && <span className="text-destructive ml-1">*</span>}
+                              {setting.required && <span className="text-destructive ml-toolbar">*</span>}
                             </>
                           );
                           return setting.type === 'boolean' ? (
@@ -704,7 +704,7 @@ export default function ExtensionSettings() {
                     id={`toggle-custom-setting-sensitive-${item.id}`}
                     variant="ghost"
                     onClick={() => handleCustomSettingToggleSensitive(item.id)}
-                    className="h-control w-control p-0"
+                    size="icon"
                     title={item.isSensitive ? t('settings.customConfig.markPublic') : t('settings.customConfig.markSensitive')}
                   >
                     {item.isSensitive ? <Lock className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -713,7 +713,7 @@ export default function ExtensionSettings() {
                     id={`remove-custom-setting-${item.id}`}
                     variant="ghost"
                     onClick={() => handleRemoveCustomSetting(item.id)}
-                    className="h-control w-control p-0 hover:text-destructive"
+                    size="icon" className="hover:text-destructive"
                     data-automation-id={`remove-custom-setting-${item.id}`}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -1002,7 +1002,7 @@ export default function ExtensionSettings() {
                   <>
                     {t('settings.secrets.descriptionPrefix')} {hasStoredSecrets ? t('settings.secrets.descriptionHasStored') : t('settings.secrets.descriptionNoStored')}
                     {secretsVersion && (
-                      <span className="ml-2 text-xs">{t('settings.secrets.version', { version: secretsVersion })}</span>
+                      <span className="ml-toolbar text-xs">{t('settings.secrets.version', { version: secretsVersion })}</span>
                     )}
                   </>
                 )}
@@ -1013,7 +1013,7 @@ export default function ExtensionSettings() {
                     label={(
                       <>
                         {secret.label || secret.key}
-                        {secret.required && <span className="text-destructive ml-1">*</span>}
+                        {secret.required && <span className="text-destructive ml-toolbar">*</span>}
                       </>
                     )}
                     htmlFor={`secret-${secret.key}`}

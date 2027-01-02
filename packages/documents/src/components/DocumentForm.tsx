@@ -66,7 +66,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                 <Alert variant="destructive">
                     <AlertDescription>
                         {t('form.errorsHeading', { defaultValue: 'Please fix the following errors:' })}
-                        <ul className="list-disc pl-5 mt-1 text-sm">
+                        <ul className="list-disc pl-indent mt-fact text-sm">
                             {validationErrors.map((err, index) => (
                                 <li key={index}>{err}</li>
                             ))}
@@ -172,7 +172,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                     )}
                 />
                 {errors.order_number && (
-                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-1">
+                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-fact">
                         {errors.order_number.message}
                     </p>
                 )}

@@ -68,7 +68,7 @@ export default function CoManagedConversationFiles({ session, resource, staging,
       const thread = items.filter(item => `${item.storeTenant}:${item.threadId}` === key);
       const root = thread[0];
       const ref = { storeTenant: root.storeTenant, threadId: root.threadId };
-      return <div key={key} id={`co-managed-thread-${root.threadId}-files`} className="space-y-2">
+      return <div key={key} id={`co-managed-thread-${root.threadId}-files`} className="space-y-board-card">
         {headerSlots.map(slot => {
           const Slot = COMPONENTS[slot.props?.component ?? ''];
           if (!Slot) return null;

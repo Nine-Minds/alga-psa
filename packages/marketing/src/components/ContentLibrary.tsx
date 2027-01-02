@@ -90,7 +90,7 @@ export function ContentLibrary({
       minWidth: '200px',
       sortable: false,
       render: (_value: string, record: IMarketingContent) => (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-toolbar">
           <Button
             id={`marketing-content-edit-${record.content_id}`}
             type="button"

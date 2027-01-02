@@ -82,10 +82,10 @@ export default function ClientPortalConfigEditor({
       <Alert variant="info">
         <AlertTitle>{t('clientPortal.clientsWillSee', 'Clients will see:')}</AlertTitle>
         <AlertDescription>
-          <ul className="space-y-fact mt-1">
+          <ul className="space-y-fact mt-fact">
             {getVisibilitySummary().map((item, index) => (
-              <li key={index} className="flex items-start gap-1.5">
-                <span className="mt-0.5">•</span>
+              <li key={index} className="flex items-start gap-toolbar">
+                <span className="mt-title">•</span>
                 <span>{item}</span>
               </li>
             ))}
@@ -93,7 +93,7 @@ export default function ClientPortalConfigEditor({
         </AlertDescription>
       </Alert>
 
-      <div className="space-y-field border-l-2 border-gray-200 pl-4">
+      <div className="space-y-field border-l-2 border-gray-200 pl-inset-x">
         {/* Show Budget Hours Toggle */}
         <div className="space-y-field">
           <div className="flex items-center justify-between">
@@ -162,7 +162,7 @@ export default function ClientPortalConfigEditor({
 
           {/* Show Phase Completion (nested under Show Phases) */}
           {config.show_phases && (
-            <div className="ml-6 border-l-2 border-gray-200 pl-4">
+            <div className="ml-indent border-l-2 border-gray-200 pl-inset-x">
               <div className="flex items-center gap-toolbar">
                 <Checkbox
                   id="show-phase-completion"
@@ -204,7 +204,7 @@ export default function ClientPortalConfigEditor({
 
           {/* Task Fields Selection (nested under Show Tasks) */}
           {config.show_tasks && config.show_phases && (
-            <div className="ml-6 border-l-2 border-gray-200 pl-4">
+            <div className="ml-indent border-l-2 border-gray-200 pl-inset-x">
               <label className="text-sm font-medium text-gray-700 block mb-label">
                 {t('clientPortal.visibleTaskFields', 'Visible task fields')}
               </label>
@@ -219,15 +219,15 @@ export default function ClientPortalConfigEditor({
                       checked={(config.visible_task_fields ?? []).includes(field.key)}
                       onChange={() => toggleTaskField(field.key)}
                       disabled={disabled || field.required}
-                      containerClassName="mt-0.5"
+                      containerClassName="mt-title"
                     />
-                    <div className="ml-2">
+                    <div className="ml-toolbar">
                       <label
                         htmlFor={`field-${field.key}`}
                         className={`text-sm ${field.required ? 'text-gray-500' : 'text-gray-700'}`}
                       >
                         {t(`clientPortal.fieldLabels.${field.key}`, field.label)}
-                        {field.required && <span className="text-xs ml-1">{t('clientPortal.required', '(required)')}</span>}
+                        {field.required && <span className="text-xs ml-toolbar">{t('clientPortal.required', '(required)')}</span>}
                       </label>
                     </div>
                   </div>

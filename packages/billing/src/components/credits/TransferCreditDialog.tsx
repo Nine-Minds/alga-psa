@@ -123,7 +123,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
                 />
                 {targetClientId && targetClient && (() => {
                   const targetCurrency = targetClient.default_currency_code || 'USD';
-                  return <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+                  return <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
                     {targetCurrency === creditCurrency
                       ? t('transferDialog.hints.currencyMatch', { defaultValue: 'The selected client uses the same currency.' })
                       : t('transferDialog.hints.currencyMismatch', { defaultValue: 'The selected client uses a different currency; conversion may apply.' })}
@@ -164,7 +164,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
             </div>
 
             <div className="bg-[rgb(var(--color-border-100))] p-tile rounded-md">
-              <div className="grid grid-cols-2 gap-2 text-sm">
+              <div className="grid grid-cols-2 gap-toolbar text-sm">
                 <span className="text-[rgb(var(--color-text-500))]">
                   {t('transferDialog.impact.current', { defaultValue: 'Current remaining' })}:
                 </span>

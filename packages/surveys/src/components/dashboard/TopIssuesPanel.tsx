@@ -4,6 +4,7 @@ import { MessageCircleWarning } from 'lucide-react';
 
 import type { SurveyIssueSummary } from '@alga-psa/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 type TopIssuesPanelProps = {
@@ -20,14 +21,14 @@ export default function TopIssuesPanel({ issues }: TopIssuesPanelProps) {
         <CardTitle className="text-base font-semibold text-text-900">
           {t('dashboard.topIssues.title', { defaultValue: 'Top issues' })}
         </CardTitle>
-        <div className="rounded-lg bg-destructive/10 p-2 shadow-sm">
+        <div className="rounded-lg bg-destructive/10 p-toolbar shadow-sm">
           <MessageCircleWarning className="h-4 w-4 text-rose-500 dark:text-rose-400" />
         </div>
       </CardHeader>
       <CardContent className="mt-head flex-1">
         {issues.length === 0 ? (
           <div className="flex h-48 flex-col items-center justify-center gap-block rounded-lg bg-gradient-to-br from-destructive/5 to-transparent p-tile">
-            <div className="rounded-full bg-destructive/15 p-3">
+            <div className="rounded-full bg-destructive/15 p-field">
               <MessageCircleWarning className="h-6 w-6 text-rose-500" />
             </div>
             <p className="text-center text-sm font-medium text-text-600">
@@ -60,9 +61,9 @@ export default function TopIssuesPanel({ issues }: TopIssuesPanelProps) {
                   </div>
                 </div>
                 <div className="mt-fact flex items-center gap-toolbar text-sm">
-                  <span className="inline-flex items-center rounded-full bg-destructive/10 px-2 py-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                  <Badge className="bg-destructive/10 text-rose-600 dark:text-rose-400 border-transparent">
                     {issue.rating} ★
-                  </span>
+                  </Badge>
                   <span className="text-muted-foreground">
                     {issue.projectId ? t('dashboard.topIssues.fallbacks.project', {
                       defaultValue: 'Project {{project}}', project: issue.projectNumber ?? issue.projectId.slice(0, 7),

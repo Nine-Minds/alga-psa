@@ -385,14 +385,15 @@ export function ImapProviderForm({
                   id="password"
                   type={showPassword ? 'text' : 'password'}
                   {...form.register('password')} error={form.formState.errors.password?.message}
+                  trailingAdornment={
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  }
                 />
-                <button
-                  type="button"
-                  className="absolute inset-y-0 right-2 flex items-center text-gray-500"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
               </div>
             </SettingsField>
           )}
@@ -437,14 +438,15 @@ export function ImapProviderForm({
                     id="oauthClientSecret"
                     type={showClientSecret ? 'text' : 'password'}
                     {...form.register('oauthClientSecret')} error={form.formState.errors.oauthClientSecret?.message}
+                    trailingAdornment={
+                      <button
+                        type="button"
+                        onClick={() => setShowClientSecret(!showClientSecret)}
+                      >
+                        {showClientSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    }
                   />
-                  <button
-                    type="button"
-                    className="absolute inset-y-0 right-2 flex items-center text-gray-500"
-                    onClick={() => setShowClientSecret(!showClientSecret)}
-                  >
-                    {showClientSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
                 </div>
               </SettingsField>
               <SettingsField label={t('forms.imap.auth.scopes', { defaultValue: 'OAuth scopes' })} htmlFor="oauthScopes">

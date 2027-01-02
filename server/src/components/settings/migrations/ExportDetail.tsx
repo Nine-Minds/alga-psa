@@ -279,7 +279,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                 {[...byReason.entries()].map(([reason, details_]) => (
                   <div key={reason} className="text-sm">
                     <p className="font-medium text-foreground">{exportExclusionReasonLabel(reason, t)}</p>
-                    <ul className="mt-help list-disc space-y-fact pl-5 text-muted-foreground">
+                    <ul className="mt-help list-disc space-y-fact pl-indent text-muted-foreground">
                       {[...new Set(details_)].map((detail, index) => (
                         <li key={`${reason}-${index}`}>{detail}</li>
                       ))}
@@ -383,7 +383,7 @@ const RestoreVerdict = ({ record }: { record: TenantExportDetails['export'] }): 
   const badge = exportRestoreBadge(verdict, t);
   const money = reasons.filter(reason => reason.category === 'money'), others = reasons.filter(reason => reason.category !== 'money');
   const list = (items: typeof reasons) => (
-    <ul className="list-disc space-y-fact pl-5">
+    <ul className="list-disc space-y-fact pl-indent">
       {[...new Set(items.map(item => exportExclusionDetailMessage(item, t)))].map(message => <li key={message}>{message}</li>)}
     </ul>
   );

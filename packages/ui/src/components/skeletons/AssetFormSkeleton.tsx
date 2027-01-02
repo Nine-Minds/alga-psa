@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Spinner from '../Spinner';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../Card';
 import { Package, Tag, Building, User, Calendar, FileText } from 'lucide-react';
@@ -173,7 +174,7 @@ const AssetFormSkeleton = ({
           {/* Loading indicator */}
           <div className="flex items-center justify-center py-8">
             <div className="text-center">
-              <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-4"></div>
+              <Spinner size="sm" className="mb-block" />
               <p className="text-gray-500">{t('skeletons.assetForm.loading')}</p>
             </div>
           </div>

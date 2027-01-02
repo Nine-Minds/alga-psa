@@ -473,7 +473,7 @@ export function useTicketListFilters({ id, filterValues, ...source }: {
     texts: [...dueDateOptions({ mode: 'all', date: '' }).map((option) => option.label), ...(dateIsShown ? ['0'.repeat(36)] : [])],
     wholeText: dateIsShown,
     render: ({ value, onChange }) => (
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-toolbar">
         <CustomSelect
           data-automation-id={`${id}-due-date-filter`}
           options={dueDateOptions(value)}

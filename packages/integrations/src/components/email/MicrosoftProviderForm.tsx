@@ -616,7 +616,7 @@ export function MicrosoftProviderForm({
                       id="retry-microsoft-issuer-options-button"
                       type="button"
                       variant="link"
-                      className="h-auto p-0"
+                      size="inline"
                       onClick={() => void loadIssuerOptions()}
                     >
                       {t('forms.microsoft.issuer.retry', { defaultValue: 'Try again' })}
@@ -699,7 +699,7 @@ export function MicrosoftProviderForm({
                       id="microsoft-issuer-none-open-providers-button"
                       type="button"
                       variant="link"
-                      className="h-auto p-0"
+                      size="inline"
                       onClick={() => window.location.assign(PROVIDER_SETUP_ENTRY_PATH)}
                     >
                       {t('forms.microsoft.readiness.openProviders', { defaultValue: 'Open Providers' })}
@@ -722,7 +722,7 @@ export function MicrosoftProviderForm({
                 id="microsoft-issuer-own-app-providers-link"
                 type="button"
                 variant="link"
-                className="h-auto p-0 text-xs"
+                size="inline" className="text-xs"
                 onClick={() => window.location.assign(PROVIDER_SETUP_ENTRY_PATH)}
               >
                 {ownAppPendingConsent
@@ -777,7 +777,7 @@ export function MicrosoftProviderForm({
               disabled={issuerOptionsLoading || !selectedIssuer || oauthStatus === 'authorizing'}
             >
               {oauthStatus === 'authorizing' && t('forms.microsoft.oauth.signingIn', { defaultValue: 'Signing in…' })}
-              {oauthStatus === 'success' && <><CheckCircle className="mr-toolbar h-4 w-4" />{t('forms.common.oauth.authorized', { defaultValue: 'Authorized' })}</>}
+              {oauthStatus === 'success' && <><CheckCircle className="h-4 w-4" />{t('forms.common.oauth.authorized', { defaultValue: 'Authorized' })}</>}
               {(oauthStatus === 'idle' || oauthStatus === 'error') && t('forms.microsoft.oauth.signIn', { defaultValue: 'Sign in with Microsoft' })}
             </Button>
           </SettingsRow>

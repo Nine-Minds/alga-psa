@@ -289,9 +289,9 @@ export function EntraCippConnectDialog({
                 <form id="entra-cipp-form" onSubmit={handleSubmit} className="space-y-field" autoComplete="off">
                     {isApiClient ? (
                         <>
-                            <div className="rounded-md border p-tile text-sm space-y-2" id="entra-cipp-help">
+                            <div className="rounded-md border p-tile text-sm space-y-head" id="entra-cipp-help">
                                 <p className="font-medium">{t('integrations.entra.cippDialog.help.title')}</p>
-                                <ol className="list-decimal pl-5 space-y-fact text-muted-foreground">
+                                <ol className="list-decimal pl-indent space-y-fact text-muted-foreground">
                                     {HELP_STEP_KEYS.map((key) => (
                                         <li key={key}>{t(`integrations.entra.cippDialog.help.steps.${key}`)}</li>
                                     ))}

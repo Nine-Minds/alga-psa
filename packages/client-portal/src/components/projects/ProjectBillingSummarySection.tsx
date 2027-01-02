@@ -11,6 +11,7 @@ import {
   type ClientProjectBillingSummary,
 } from '@alga-psa/client-portal/actions';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface ProjectBillingSummarySectionProps {
   projectId: string;
@@ -83,13 +84,13 @@ export default function ProjectBillingSummarySection({ projectId }: ProjectBilli
                   <div className="flex items-center gap-toolbar shrink-0">
                     <span className="text-sm font-medium text-gray-900">{money(entry.computed_amount, currency)}</span>
                     {entry.status === 'invoiced' ? (
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700">
+                      <Badge className="bg-green-100 text-green-700 border-transparent">
                         {t('billing.status.invoiced', 'Invoiced')}
-                      </span>
+                      </Badge>
                     ) : (
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
+                      <Badge variant="default-muted">
                         {t('billing.status.upcoming', 'Upcoming')}
-                      </span>
+                      </Badge>
                     )}
                   </div>
                 </li>

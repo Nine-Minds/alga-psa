@@ -134,8 +134,7 @@ export function DocumentsTile({
           <Button
             id={`${id}-manage-btn`}
             variant="ghost"
-            size="sm"
-            className="h-6 w-6 p-0"
+            size="icon-xs"
             aria-label={t('bento.tiles.addOrManageDocuments', 'Add or manage documents')}
             onClick={() => setIsManagerOpen(true)}
           >
@@ -171,7 +170,7 @@ export function DocumentsTile({
                 id={`${id}-view-all`}
                 type="button"
                 onClick={() => setIsManagerOpen(true)}
-                className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-2"
+                className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-head"
               >
                 {t('bento.tiles.viewAllCount', 'View all {{count}}', { count: documents.length })}
               </button>
