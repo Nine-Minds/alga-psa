@@ -136,7 +136,7 @@ export default function SecretsManagement() {
       dataIndex: 'name',
       kind: 'name',
       render: (value: string) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Key className="h-4 w-4 text-gray-400" />
           <Code boxed className="text-sm">{value}</Code>
         </div>
@@ -170,11 +170,11 @@ export default function SecretsManagement() {
       dataIndex: 'actions',
       kind: 'actions',
       render: (_: unknown, record: TenantSecretMetadata) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Button
             id={`edit-secret-${record.name}`}
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={() => handleEdit(record)}
             disabled={!storagePosture.writable || permissionDenied}
             title={t('secrets.list.tooltips.edit')}
@@ -184,7 +184,7 @@ export default function SecretsManagement() {
           <Button
             id={`delete-secret-${record.name}`}
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={() => handleDeleteClick(record)}
             disabled={!storagePosture.writable || permissionDenied}
             title={t('secrets.list.tooltips.delete')}
@@ -273,7 +273,7 @@ export default function SecretsManagement() {
               {getUsageForSecret(secretToDelete.name).length > 0 && (
                 <div className="p-tile bg-warning/10 border border-warning/30 rounded-lg">
                   <div className="flex items-start gap-toolbar">
-                    <AlertTriangle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
+                    <AlertTriangle className="h-5 w-5 text-warning flex-shrink-0 mt-title" />
                     <div>
                       <p className="font-medium text-[rgb(var(--color-text-800))]">
                         {t('secrets.dialog.delete.usedByWorkflows', { count: getUsageForSecret(secretToDelete.name).length })}

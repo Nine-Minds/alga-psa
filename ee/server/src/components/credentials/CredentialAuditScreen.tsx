@@ -88,7 +88,7 @@ interface AuditMetricProps {
 function AuditMetric({ label, value, icon, accentClassName, iconClassName }: AuditMetricProps) {
   return (
     <Card className={`overflow-hidden border-2 ${accentClassName}`}>
-      <CardContent className="!p-tile">
+      <CardContent>
         <div className="flex items-center justify-between gap-block">
           <div>
             <div className="text-3xl font-semibold tabular-nums tracking-tight text-[rgb(var(--color-text-900))]">
@@ -98,7 +98,7 @@ function AuditMetric({ label, value, icon, accentClassName, iconClassName }: Aud
               {label}
             </div>
           </div>
-          <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${iconClassName}`}>
+          <div className={`flex h-control-lg w-control-lg items-center justify-center rounded-xl ${iconClassName}`}>
             {icon}
           </div>
         </div>
@@ -268,7 +268,7 @@ export function CredentialAuditScreen() {
             onClick={() => void refresh()}
             disabled={isLoading}
           >
-            <RefreshCw className={`mr-toolbar h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
             {t('credentials.screen.refresh')}
           </Button>
         }
@@ -351,7 +351,7 @@ export function CredentialAuditScreen() {
                               <div className="text-base font-medium text-[rgb(var(--color-text-800))]">
                                 {formatDate(when, { dateStyle: 'medium' })}
                               </div>
-                              <div className="mt-0.5 text-sm text-[rgb(var(--color-text-600))]">
+                              <div className="mt-title text-sm text-[rgb(var(--color-text-600))]">
                                 {formatDate(when, { timeStyle: 'short' })}
                               </div>
                             </div>
@@ -380,7 +380,7 @@ export function CredentialAuditScreen() {
                             {credentialCell(event.credentialId, event.credentialName)}
                           </div>
                           {event.clientName && (
-                            <div className="mt-0.5 text-sm text-[rgb(var(--color-text-600))]">
+                            <div className="mt-title text-sm text-[rgb(var(--color-text-600))]">
                               {event.clientName}
                             </div>
                           )}

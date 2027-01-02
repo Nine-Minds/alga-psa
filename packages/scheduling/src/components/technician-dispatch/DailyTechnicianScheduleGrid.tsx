@@ -544,7 +544,7 @@ const DailyTechnicianScheduleGrid: React.FC<DailyTechnicianScheduleGridProps> = 
                 <Button
                   id={`view-week-${tech.user_id}`}
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={() => onTechnicianClick(tech.user_id)}
                   tooltipText={t('schedule.viewWeekTooltip', { defaultValue: 'View week' })}
                   tooltip={true}

@@ -310,7 +310,7 @@ export default function PriceChangeRolloutDialog({
             </div>
           ) : preview ? (
             <div className="space-y-block">
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <p className="text-sm font-medium text-foreground">
                   {isReview
                     ? t('priceChangeRollout.followsCatalog', {
@@ -335,7 +335,7 @@ export default function PriceChangeRolloutDialog({
                 )}
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <p className="text-sm font-medium text-foreground">
                   {t('priceChangeRollout.custom', { defaultValue: "Won't change — custom" })}{' '}
                   <span className="text-muted-foreground">({preview.custom.length})</span>
@@ -362,7 +362,7 @@ export default function PriceChangeRolloutDialog({
                 )}
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <p className="text-sm font-medium text-foreground">
                   {t('priceChangeRollout.unreviewed', {
                     defaultValue: "Won't change — not yet classified",
@@ -395,7 +395,7 @@ export default function PriceChangeRolloutDialog({
                 )}
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <p className="text-sm font-medium text-foreground">
                   {t('priceChangeRollout.excluded', { defaultValue: 'Excluded — already invoiced' })}{' '}
                   <span className="text-muted-foreground">({preview.excluded.length})</span>

@@ -374,14 +374,12 @@ export default function KBArticleList({
     <div className="space-y-block">
       {/* Table */}
       {articles.length === 0 ? (
-        <Card>
-          <CardContent className="p-empty text-center">
-            <BookOpen className="w-12 h-12 mx-auto mb-head text-muted-foreground opacity-50" />
-            <p className="text-muted-foreground mb-block">{t('list.empty', { defaultValue: 'No articles found' })}</p>
-            {onCreateNew && (
-              <CreateButton id="kb-list-create-empty" onClick={onCreateNew} variant="outline" label={t('page.actions.newArticle', { defaultValue: 'New article' })} />
-            )}
-          </CardContent>
+        <Card className="p-empty text-center">
+          <BookOpen className="w-12 h-12 mx-auto mb-head text-muted-foreground opacity-50" />
+          <p className="text-muted-foreground mb-block">{t('list.empty', { defaultValue: 'No articles found' })}</p>
+          {onCreateNew && (
+            <CreateButton id="kb-list-create-empty" onClick={onCreateNew} variant="outline" label={t('page.actions.newArticle', { defaultValue: 'New article' })} />
+          )}
         </Card>
       ) : (
         <div className="border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg overflow-hidden">
@@ -489,15 +487,15 @@ export default function KBArticleList({
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-block text-sm text-muted-foreground">
-                      <span className="flex items-center gap-1" title={t('list.stats.views', { defaultValue: 'Views' })}>
+                      <span className="flex items-center gap-toolbar" title={t('list.stats.views', { defaultValue: 'Views' })}>
                         <Eye className="w-3 h-3" />
                         {article.view_count}
                       </span>
-                      <span className="flex items-center gap-1" title={t('list.stats.helpful', { defaultValue: 'Helpful' })}>
+                      <span className="flex items-center gap-toolbar" title={t('list.stats.helpful', { defaultValue: 'Helpful' })}>
                         <ThumbsUp className="w-3 h-3" />
                         {article.helpful_count}
                       </span>
-                      <span className="flex items-center gap-1" title={t('list.stats.notHelpful', { defaultValue: 'Not helpful' })}>
+                      <span className="flex items-center gap-toolbar" title={t('list.stats.notHelpful', { defaultValue: 'Not helpful' })}>
                         <ThumbsDown className="w-3 h-3" />
                         {article.not_helpful_count}
                       </span>
@@ -509,7 +507,7 @@ export default function KBArticleList({
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button id={`kb-article-menu-${article.article_id}`} variant="ghost" size="sm" className="h-control w-control p-0">
+                        <Button id={`kb-article-menu-${article.article_id}`} variant="ghost" size="icon-xs">
                           <MoreVertical className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>

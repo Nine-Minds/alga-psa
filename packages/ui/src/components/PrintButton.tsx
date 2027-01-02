@@ -152,7 +152,7 @@ export function PrintButton({
         if (!disabled) void triggerPrint();
       }}
     >
-      <Printer className="h-4 w-4 mr-2" />
+      <Printer className="h-4 w-4" />
       {buttonLabel}
     </Button>
   );

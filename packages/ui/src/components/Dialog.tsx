@@ -89,6 +89,8 @@ interface DialogProps {
   children: ReactNode;
   /** An ordinary form, the default, or one with several `FormSection`s. No other width is allowed. */
   width?: keyof typeof DIALOG_WIDTH;
+  /** One fixed height, for a dialog whose content changes with a tab or a step and would make it jump. */
+  tall?: boolean;
   className?: string;
   contentClassName?: string;
   title?: string;
@@ -130,6 +132,7 @@ export function Dialog({
   onClose,
   children,
   width,
+  tall = false,
   className,
   contentClassName,
   title = '',
@@ -467,7 +470,7 @@ export function Dialog({
 
   const closeButtonClass = `${OVERLAY_CLOSE} ${title ? OVERLAY_CLOSE_BESIDE_TITLE : OVERLAY_CLOSE_ALONE}`;
 
-  const widthClass = cn((width || !className) && DIALOG_WIDTH[width ?? 'ordinary'], className);
+  const widthClass = cn((width || !className) && DIALOG_WIDTH[width ?? 'ordinary'], tall && 'h-[85vh]', className);
 
   // Stays in view while the body scrolls. A `Form` in the body puts its error box here.
   const pinned = <div ref={setPinnedSlot} className="max-h-[30vh] flex-shrink-0 overflow-y-auto" />;

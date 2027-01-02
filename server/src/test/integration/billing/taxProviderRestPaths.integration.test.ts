@@ -215,3 +215,58 @@ describe('REST header edit', () => {
     expect([after.header, after.ledger]).toEqual([[1000, 11000], 11000]);
   });
 });
+
+describe('REST send', () => {
+  const items = () => [{ service_id: serviceId, description: 'Work', quantity: 1, unit_price: 10000 }];
+  const send = (invoiceId: string) => service().sendInvoice({ invoice_id: invoiceId } as any, context());
+  const bulkSend = (invoiceId: string) =>
+    service().bulkSendInvoices({ invoice_ids: [invoiceId] } as any, context());
+  const audits = (invoiceId: string) => db('audit_logs').where({ tenant, record_id: invoiceId });
+  const NOT_CALCULATED = 'Cannot finalize: tax has not been calculated for this invoice yet.';
+
+  it.each([
+    ['missing', (id: string) => db('tax_provider_documents').where({ tenant, invoice_id: id }).del(), NOT_CALCULATED],
+    ['pending or stale', (id: string) => db('tax_provider_documents').where({ tenant, invoice_id: id })
+      .update({ status: 'pending' }), NOT_CALCULATED],
+    ['failed', (id: string) => db('tax_provider_documents').where({ tenant, invoice_id: id })
+      .update({ status: 'failed', last_error: 'Bad address.' }),
+    'Cannot finalize: tax calculation failed. Bad address.'],
+  ])('refuses a provider draft whose tax is %s, alone and in bulk', async (_name, spoil, reason) => {
+    const { clientId } = await insertClient();
+    const invoiceId = await createViaRest(clientId, items());
+    await spoil(invoiceId);
+    const before = (await audits(invoiceId)).length;
+
+    await expect(send(invoiceId)).rejects.toMatchObject({ statusCode: 409, message: reason });
+    expect(await bulkSend(invoiceId)).toEqual({ sent_count: 0, errors: [`${invoiceId}: ${reason}`] });
+
+    const { invoice } = await saved(invoiceId);
+    expect([invoice.status, invoice.finalized_at]).toEqual(['draft', null]);
+    expect(await audits(invoiceId)).toHaveLength(before);
+  });
+
+  // Sending does not finalize, so nothing is committed: a known gap.
+  it('sends a provider draft with current tax as before', async () => {
+    const { clientId } = await insertClient();
+    const invoiceId = await createViaRest(clientId, items());
+
+    await send(invoiceId);
+
+    const after = await saved(invoiceId);
+    expect([after.invoice.status, after.invoice.finalized_at]).toEqual(['sent', null]);
+    expect(after.operations.map((op) => op.operation)).toEqual(['calculate']);
+  });
+
+  it('sends a draft without a provider as before', async () => {
+    await db('tenant_settings').where({ tenant }).update({ default_tax_provider: null });
+    try {
+      const { clientId } = await insertClient();
+      const invoiceId = await createViaRest(clientId, items());
+
+      expect(await bulkSend(invoiceId)).toEqual({ sent_count: 1, errors: [] });
+      expect((await db('invoices').where({ tenant, invoice_id: invoiceId }).first()).status).toBe('sent');
+    } finally {
+      await db('tenant_settings').where({ tenant }).update({ default_tax_provider: 'fake' });
+    }
+  });
+});

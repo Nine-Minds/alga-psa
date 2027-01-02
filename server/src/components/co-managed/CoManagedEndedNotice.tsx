@@ -15,7 +15,7 @@ export default function CoManagedEndedNotice({ ended, idPrefix }: { ended: CoMan
   const { t } = useTranslation('msp/licensing');
   const { formatDate } = useFormatters();
   return <Card id={`${idPrefix}-ended`}>
-    <CardContent className="space-y-block pt-card-y">
+    <CardContent className="space-y-block">
       <p role="status" className="font-medium">
         {t('coManaged.ended.title', { defaultValue: 'Co-managed IT ended {{date}}', date: formatDate(new Date(ended.endedAt), { dateStyle: 'medium' }) })}
       </p>

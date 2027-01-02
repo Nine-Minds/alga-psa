@@ -214,7 +214,6 @@ export function SlaDashboardView({
           variant="outline"
           onClick={() => void fetchData()}
           disabled={loading}
-          className="gap-1"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           {t('reportsPage.actions.refresh', { defaultValue: 'Refresh' })}

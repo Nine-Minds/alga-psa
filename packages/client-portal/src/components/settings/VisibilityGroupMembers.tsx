@@ -89,7 +89,7 @@ export function VisibilityGroupMembers({ groupId, limitsPortalVisibility, servic
   return (
     <div className="mt-field space-y-field border-t pt-field">
       {members.length > 0 ? (
-        <ul className="space-y-1">
+        <ul className="space-y-fact">
           {members.map((member) => (
             <li key={member.contact_name_id} className="flex items-center justify-between gap-toolbar text-sm">
               <span className="min-w-0 truncate">
@@ -119,7 +119,7 @@ export function VisibilityGroupMembers({ groupId, limitsPortalVisibility, servic
         <p className="text-sm text-muted-foreground">{t('clientSettings.visibilityGroups.noMembers', 'No members yet')}</p>
       )}
 
-      <div className="flex items-end gap-2">
+      <div className="flex items-end gap-toolbar">
         <div className="min-w-0 flex-1">
           <SearchableSelect
             id={`visibility-group-add-member-select-${groupId}`}

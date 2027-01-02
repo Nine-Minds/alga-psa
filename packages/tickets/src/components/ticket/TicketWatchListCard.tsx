@@ -317,13 +317,13 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
         <Tabs value={watcherAddMode} onValueChange={(value) => handleModeChange(value)}>
           <div className="flex flex-wrap items-center gap-toolbar">
             <TabsList className="gap-0 flex-1 min-w-max">
-              <TabsTrigger value="client-contact" className="px-2 py-1 text-sm" disabled={isWatchListSaving}>
+              <TabsTrigger value="client-contact" className="text-sm" disabled={isWatchListSaving}>
                 {t('watchList.tabs.contact', 'Contact')}
               </TabsTrigger>
-              <TabsTrigger value="internal-user" className="px-2 py-1 text-sm" disabled={isWatchListSaving}>
+              <TabsTrigger value="internal-user" className="text-sm" disabled={isWatchListSaving}>
                 {t('watchList.tabs.internal', 'Internal')}
               </TabsTrigger>
-              <TabsTrigger value="email" className="px-2 py-1 text-sm" disabled={isWatchListSaving}>
+              <TabsTrigger value="email" className="text-sm" disabled={isWatchListSaving}>
                 {t('watchList.tabs.email', 'Email')}
               </TabsTrigger>
             </TabsList>
@@ -428,7 +428,7 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
         </Tabs>
 
         {watchListError ? (
-          <p className="text-xs text-red-600 flex items-center gap-1">
+          <p className="text-xs text-red-600 flex items-center gap-toolbar">
             <AlertCircle className="h-3 w-3 flex-shrink-0" />
             {watchListError}
           </p>
@@ -444,7 +444,7 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
             {watchList.map((entry) => (
               <div
                 key={entry.email}
-                className="flex items-center gap-toolbar px-2 py-1.5 rounded-md hover:bg-[rgb(var(--color-border-50))] transition-colors"
+                className="flex items-center gap-toolbar p-inset rounded-md hover:bg-[rgb(var(--color-border-50))] transition-colors"
               >
                 <Checkbox
                   checked={entry.active}
@@ -454,7 +454,7 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
                   skipRegistration
                 />
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-toolbar">
                     <span className={`text-sm truncate ${entry.active ? 'text-[rgb(var(--color-text-900))]' : 'text-[rgb(var(--color-text-500))] line-through'}`}>
                       {entry.name || entry.email}
                     </span>
@@ -473,7 +473,7 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
                 <Button
                   id={`${id}-remove-btn-${entry.email}`}
                   variant="ghost"
-                  size="icon"
+                  size="icon-bare"
                   disabled={isWatchListSaving}
                   onClick={() => void handleRemoveWatcher(entry.email)}
                   aria-label={t('watchList.removeWatcher', 'Remove watcher')}

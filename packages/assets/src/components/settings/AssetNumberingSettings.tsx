@@ -94,7 +94,7 @@ export default function AssetNumberingSettings() {
       title: t('assets.numbering.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
       kind: 'name',
-      render: (name: string, row) => <span>{name}{row.is_inactive && <span className="ml-2 text-xs text-[rgb(var(--color-text-500))]">{t('assets.numbering.inactive', { defaultValue: 'Inactive' })}</span>}</span>,
+      render: (name: string, row) => <span>{name}{row.is_inactive && <span className="ml-toolbar text-xs text-[rgb(var(--color-text-500))]">{t('assets.numbering.inactive', { defaultValue: 'Inactive' })}</span>}</span>,
     },
     {
       title: t('assets.numbering.columns.prefix', { defaultValue: 'Prefix' }),
@@ -110,7 +110,7 @@ export default function AssetNumberingSettings() {
       sortable: false,
       render: (_: string, row: ClientPrefix) => <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button id={`asset-prefix-actions-${row.client_id}`} variant="ghost" className="h-8 w-8 p-0">
+          <Button id={`asset-prefix-actions-${row.client_id}`} variant="ghost" size="icon-xs">
             <span className="sr-only">{t('assets.numbering.openMenu', { defaultValue: 'Open menu' })}</span>
             <MoreVertical className="h-4 w-4" />
           </Button>

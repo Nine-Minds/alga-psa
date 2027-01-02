@@ -48,10 +48,10 @@ export function BulkActionBar({
   if (count === 0) return null;
 
   const wrapperClass = [
-    'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3',
+    'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-toolbar',
     'bg-white dark:bg-[rgb(var(--color-card))]',
     'border border-gray-200 dark:border-[rgb(var(--color-border-200))]',
-    'rounded-lg shadow-lg px-4 py-2.5',
+    'rounded-lg shadow-lg p-tile',
     className ?? '',
   ].filter(Boolean).join(' ');
 
@@ -76,7 +76,7 @@ export function BulkActionBar({
               : 'whitespace-nowrap'
           }
         >
-          {action.icon ? <span className="mr-1.5 flex h-4 w-4 items-center">{action.icon}</span> : null}
+          {action.icon ? <span className="flex h-4 w-4 items-center">{action.icon}</span> : null}
           {action.label}
         </Button>
       ))}
@@ -89,7 +89,7 @@ export function BulkActionBar({
               size="sm"
               className="whitespace-nowrap"
             >
-              <MoreHorizontal className="h-4 w-4 mr-1.5" />
+              <MoreHorizontal className="h-4 w-4" />
               {overflowLabel ?? t('actions.more')}
             </Button>
           </DropdownMenuTrigger>
@@ -123,7 +123,7 @@ export function BulkActionBar({
             onClick={onClear}
             className="whitespace-nowrap"
           >
-            <X className="h-4 w-4 mr-1.5" />
+            <X className="h-4 w-4" />
             {clearLabel ?? t('actions.clear')}
           </Button>
         </>

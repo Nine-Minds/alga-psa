@@ -96,7 +96,7 @@ function FolderTreeNode({ node, selectedPath, onSelect, level = 0 }: FolderTreeN
   return (
     <div>
       <div
-        className={`flex items-center gap-1 py-1.5 px-2 cursor-pointer rounded transition-colors ${
+        className={`flex items-center gap-toolbar py-list-row px-inset-x cursor-pointer rounded transition-colors ${
           isSelected
             ? 'bg-primary/10 text-primary'
             : 'hover:bg-muted'
@@ -105,21 +105,23 @@ function FolderTreeNode({ node, selectedPath, onSelect, level = 0 }: FolderTreeN
         onClick={() => onSelect(node.path)}
       >
         {hasChildren && (
-          <button
+          <Button
+            id={`client-document-folder-toggle-${node.path}`}
             onClick={(e) => {
               e.stopPropagation();
               setIsExpanded(!isExpanded);
             }}
-            className="p-0.5 hover:bg-muted rounded"
+            variant="ghost"
+            size="icon-xs"
           >
             {isExpanded ? (
               <ChevronDown className="w-3 h-3" />
             ) : (
               <ChevronRight className="w-3 h-3" />
             )}
-          </button>
+          </Button>
         )}
-        {!hasChildren && <span className="w-4" />}
+        {!hasChildren && <span className="w-control-xs shrink-0" />}
         <FolderOpen className="w-4 h-4 text-muted-foreground" />
         <span className="text-sm truncate">{node.name}</span>
       </div>
@@ -151,16 +153,16 @@ interface DocumentCardProps {
 function DocumentCard({ document, onView, onDownload, isDownloading, labels }: DocumentCardProps) {
   return (
     <Card className="hover:shadow-md transition-shadow">
-      <CardContent className="pt-card-y !pt-card-y">
+      <CardContent>
         {/* Beside an expanded folder sidebar an 800px portal leaves a 224px card,
             and sharing the name's row with the actions cut the name to ~15px.
             Under 18rem of card width the actions take their own line (~126px of
             name instead); wider cards keep the original single row. */}
         <div className="@container flex items-start gap-block">
-          <div className="flex-shrink-0 p-2 bg-muted rounded-lg">
+          <div className="flex-shrink-0 p-toolbar bg-muted rounded-lg">
             {getDocumentIcon(document.mime_type)}
           </div>
-          <div className="flex flex-1 min-w-0 flex-col gap-1 @[18rem]:flex-row @[18rem]:items-start @[18rem]:gap-toolbar">
+          <div className="flex flex-1 min-w-0 flex-col gap-fact @[18rem]:flex-row @[18rem]:items-start @[18rem]:gap-toolbar">
             <div className="flex-1 min-w-0">
               <button type="button" id={`client-docs-title-view-${document.document_id}`} className="block w-full text-sm font-medium truncate text-left" title={document.document_name} onClick={() => onView(document)}>{document.document_name}</button>
               <div className="flex flex-wrap items-center gap-toolbar mt-help text-xs text-muted-foreground">
@@ -169,15 +171,15 @@ function DocumentCard({ document, onView, onDownload, isDownloading, labels }: D
                 <span>{formatDate(document.entered_at)}</span>
               </div>
             </div>
-            <div className="flex flex-shrink-0 items-center justify-end gap-1">
+            <div className="flex flex-shrink-0 items-center justify-end gap-toolbar">
               <Button
                 id={`client-docs-view-document-${document.document_id}`}
-                variant="ghost" size="sm" onClick={() => onView(document)} aria-label={labels.view}
+                variant="ghost" size="icon" onClick={() => onView(document)} aria-label={labels.view}
                 className="flex-shrink-0"><Eye className="w-4 h-4" /></Button>
               {document.file_id ? <Button
                 id={`client-docs-download-document-${document.document_id}`}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => onDownload(document)}
                 disabled={isDownloading}
                 className="flex-shrink-0"
@@ -185,7 +187,7 @@ function DocumentCard({ document, onView, onDownload, isDownloading, labels }: D
                 <Download className="w-4 h-4" />
               </Button> : <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button id={`client-docs-download-document-${document.document_id}`} variant="ghost" size="sm" disabled={isDownloading} aria-label={labels.download} className="flex-shrink-0">
+                  <Button id={`client-docs-download-document-${document.document_id}`} variant="ghost" size="icon" disabled={isDownloading} aria-label={labels.download} className="flex-shrink-0">
                     <Download className="w-4 h-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -371,8 +373,8 @@ export default function ClientDocumentsPage() {
       <div className="flex flex-1 gap-block min-h-0">
         {/* Folder Sidebar */}
         {folders.length > 0 && (
-          <div className={`flex-shrink-0 transition-all ${isFolderSidebarCollapsed ? 'w-10' : 'w-64'}`}>
-            <Card className="h-full">
+          <div className={`flex flex-shrink-0 transition-all ${isFolderSidebarCollapsed ? 'w-10' : 'w-64'}`}>
+            <Card className="w-full">
               <div className="p-tile h-full overflow-auto">
                 {isFolderSidebarCollapsed ? (
                   <CollapseToggleButton
@@ -386,7 +388,7 @@ export default function ClientDocumentsPage() {
                   />
                 ) : (
                   <>
-                    <div className="flex items-center justify-between px-2 py-1 mb-label">
+                    <div className="flex items-center justify-between px-inset-x py-fact mb-label">
                       <span className="text-sm font-medium">{t('folders.title', 'Folders')}</span>
                       <CollapseToggleButton
                         id="client-docs-collapse-sidebar"
@@ -398,7 +400,7 @@ export default function ClientDocumentsPage() {
                       />
                     </div>
                     <div
-                      className={`py-1.5 px-2 cursor-pointer rounded transition-colors ${
+                      className={`py-list-row px-inset-x cursor-pointer rounded transition-colors ${
                         selectedFolder === null
                           ? 'bg-primary/10 text-primary'
                           : 'hover:bg-muted'

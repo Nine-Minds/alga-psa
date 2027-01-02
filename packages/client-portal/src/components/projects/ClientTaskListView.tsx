@@ -25,6 +25,7 @@ import { RequesterTaskConversation } from './RequesterTaskConversation';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useResponsiveColumns, ColumnConfig } from '@alga-psa/ui/hooks';
 
 interface Phase {
@@ -323,7 +324,7 @@ export default function ClientTaskListView({
       {hiddenColumnCount > 0 && (
         <Alert variant="info" className="rounded-none border-x-0 border-t-0">
           <AlertDescription className="flex items-center text-sm">
-            <Zap className="h-4 w-4 mr-1" />
+            <Zap className="h-4 w-4 mr-toolbar" />
             {hiddenColumnCount} {t('columnsHidden', 'column(s) hidden due to limited space. Resize browser to see more.')}
           </AlertDescription>
         </Alert>
@@ -338,49 +339,49 @@ export default function ClientTaskListView({
           </colgroup>
           <thead className="bg-white border-b border-gray-200">
             <tr>
-              <th className="px-3 py-list-row" />
+              <th className="px-cell-x py-list-row" />
               {shouldShowColumn('task_name') && (
-                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
+                <th className="px-cell-x py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.taskName')}
                 </th>
               )}
               {shouldShowColumn('dependencies') && (
-                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
+                <th className="px-cell-x py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.dependencies')}
                 </th>
               )}
               {shouldShowColumn('checklist_progress') && (
-                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
+                <th className="px-cell-x py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.checklist')}
                 </th>
               )}
               {shouldShowColumn('assigned_to') && (
-                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
+                <th className="px-cell-x py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.assignee')}
                 </th>
               )}
               {shouldShowColumn('estimated_hours') && (
-                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
+                <th className="px-cell-x py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.estHours')}
                 </th>
               )}
               {shouldShowColumn('actual_hours') && (
-                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
+                <th className="px-cell-x py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.hoursLogged')}
                 </th>
               )}
               {shouldShowColumn('start_date') && (
-                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
+                <th className="px-cell-x py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.startDate', 'Start date')}
                 </th>
               )}
               {shouldShowColumn('due_date') && (
-                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
+                <th className="px-cell-x py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.dueDate')}
                 </th>
               )}
               {shouldShowColumn('document_uploads') && (
-                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
+                <th className="px-cell-x py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.attachments')}
                 </th>
               )}
@@ -403,7 +404,7 @@ export default function ClientTaskListView({
               >
                 <div className="p-tile">
                   <div className="flex items-start gap-toolbar">
-                    <div className="pt-0.5 text-gray-400">
+                    <div className="pt-title text-gray-400">
                       {isPhaseExpanded ? (
                         <ChevronDown className="h-5 w-5" />
                       ) : (
@@ -416,32 +417,32 @@ export default function ClientTaskListView({
                           <div className="flex items-center gap-toolbar flex-wrap">
                             <span className="text-base font-semibold text-gray-900">{phase.phase_name}</span>
                             {showTasks && (
-                              <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium">
+                              <Badge className="chip-primary border-transparent">
                                 {t('phases.taskCount', {
                                   count: totalTasks,
                                   defaultValue_one: '{{count}} task',
                                   defaultValue_other: '{{count}} tasks',
                                 })}
-                              </span>
+                              </Badge>
                             )}
                           </div>
 
                           {/* Phase description - always show if available */}
                           {phase.description && (
-                            <p className="text-sm text-gray-500 mt-1">{phase.description}</p>
+                            <p className="text-sm text-gray-500 mt-fact">{phase.description}</p>
                           )}
 
                           {/* Phase dates - always show if available */}
                           {(phase.start_date || phase.end_date) && (
                             <div className="flex items-center gap-block mt-fact text-sm text-gray-500">
                               {phase.start_date && (
-                                <span className="flex items-center gap-1">
+                                <span className="flex items-center gap-toolbar">
                                   <Calendar className="w-3.5 h-3.5" />
                                   {t('startDate', 'Start date')}: {format(new Date(phase.start_date), 'PP', { locale: dateLocale })}
                                 </span>
                               )}
                               {phase.end_date && (
-                                <span className="flex items-center gap-1">
+                                <span className="flex items-center gap-toolbar">
                                   <Calendar className="w-3.5 h-3.5" />
                                   {t('endDate', 'End date')}: {format(new Date(phase.end_date), 'PP', { locale: dateLocale })}
                                 </span>
@@ -482,17 +483,17 @@ export default function ClientTaskListView({
                       <div key={statusGroup.status_name}>
                         {/* Status header row */}
                         <div
-                          className="bg-gray-50 hover:bg-gray-100 cursor-pointer transition-colors py-2 px-3"
+                          className="bg-gray-50 hover:bg-gray-100 cursor-pointer transition-colors py-list-row px-inset-x"
                           onClick={() => toggleStatus(phase.phase_id, statusGroup.status_name)}
                         >
-                          <div className="flex items-center gap-toolbar pl-6">
+                          <div className="flex items-center gap-toolbar pl-indent">
                             {isStatusExpanded ? (
                               <ChevronDown className="h-4 w-4 text-gray-400" />
                             ) : (
                               <ChevronRight className="h-4 w-4 text-gray-400" />
                             )}
-                            <span
-                              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium"
+                            <Badge
+                              className="border-transparent"
                               style={{
                                 backgroundColor: `${statusColor}20`,
                                 color: statusColor,
@@ -504,7 +505,7 @@ export default function ClientTaskListView({
                                 style={{ backgroundColor: statusColor }}
                               />
                               {statusGroup.status_name}
-                            </span>
+                            </Badge>
                             <span className="text-xs text-gray-500">
                               ({statusGroup.tasks.length})
                             </span>
@@ -525,12 +526,12 @@ export default function ClientTaskListView({
                                   key={task.task_id}
                                   className={`${index % 2 === 0 ? 'bg-gray-50' : 'bg-white'} hover:bg-primary/10 transition-colors`}
                                 >
-                                  <td className="px-3 py-list-row" />
+                                  <td className="px-cell-x py-list-row" />
 
                                   {/* Task Name */}
                                   {shouldShowColumn('task_name') && (
-                                    <td className="px-3 py-list-row text-sm text-gray-700">
-                                      <div className="pl-6 truncate">
+                                    <td className="px-cell-x py-list-row text-sm text-gray-700">
+                                      <div className="pl-indent truncate">
                                         <div className="flex items-center gap-toolbar">
                                           <span className="font-medium text-gray-900">{task.task_name}</span>
                                           <RequesterTaskConversation projectId={projectId} taskId={task.task_id} />
@@ -544,7 +545,7 @@ export default function ClientTaskListView({
                                           )}
                                         </div>
                                         {visibleFields.includes('description') && task.description && (
-                                          <RichTextViewer className="text-xs text-gray-500 mt-0.5 line-clamp-1" content={task.description} />
+                                          <RichTextViewer className="text-xs text-gray-500 mt-title line-clamp-1" content={task.description} />
                                         )}
                                       </div>
                                     </td>
@@ -552,7 +553,7 @@ export default function ClientTaskListView({
 
                                   {/* Dependencies */}
                                   {shouldShowColumn('dependencies') && (
-                                    <td className="px-3 py-list-row text-sm text-gray-700">
+                                    <td className="px-cell-x py-list-row text-sm text-gray-700">
                                       {(() => {
                                         const deps = taskDependencies?.[task.task_id];
                                         if (!deps || (deps.predecessors.length === 0 && deps.successors.length === 0)) {
@@ -564,14 +565,14 @@ export default function ClientTaskListView({
                                         return (
                                           <Tooltip
                                             content={
-                                              <div className="text-xs space-y-2">
+                                              <div className="text-xs space-y-head">
                                                 {deps.predecessors.length > 0 && (
                                                   <div>
                                                     <div className="font-medium text-gray-300 mb-label">{t('dependencies.dependsOn', 'Depends on')}:</div>
                                                     {deps.predecessors.map((d, i) => {
                                                       const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                                                       return (
-                                                        <div key={i} className="flex items-center gap-1.5 ml-2">
+                                                        <div key={i} className="flex items-center gap-toolbar ml-toolbar">
                                                           <span className={isBlocking ? 'text-orange-400' : 'text-blue-400'}>
                                                             {isBlocking ? <Ban className="h-3 w-3" /> : <GitBranch className="h-3 w-3" />}
                                                           </span>
@@ -587,7 +588,7 @@ export default function ClientTaskListView({
                                                     {deps.successors.map((d, i) => {
                                                       const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                                                       return (
-                                                        <div key={i} className="flex items-center gap-1.5 ml-2">
+                                                        <div key={i} className="flex items-center gap-toolbar ml-toolbar">
                                                           <span className={isBlocking ? 'text-red-400' : 'text-blue-400'}>
                                                             {isBlocking ? <Ban className="h-3 w-3" /> : <GitBranch className="h-3 w-3" />}
                                                           </span>
@@ -600,7 +601,7 @@ export default function ClientTaskListView({
                                               </div>
                                             }
                                           >
-                                            <div className={`flex items-center gap-1 ${hasBlockingDeps ? 'text-red-500' : 'text-blue-500'}`}>
+                                            <div className={`flex items-center gap-toolbar ${hasBlockingDeps ? 'text-red-500' : 'text-blue-500'}`}>
                                               {hasBlockingDeps ? <Ban className="w-3.5 h-3.5" /> : <GitBranch className="w-3.5 h-3.5" />}
                                               <span>{count}</span>
                                             </div>
@@ -612,7 +613,7 @@ export default function ClientTaskListView({
 
                                   {/* Checklist Progress */}
                                   {shouldShowColumn('checklist_progress') && (
-                                    <td className="px-3 py-list-row text-sm text-gray-700">
+                                    <td className="px-cell-x py-list-row text-sm text-gray-700">
                                       {task.checklist_total != null && task.checklist_total > 0 && (
                                         <Tooltip
                                           content={
@@ -620,7 +621,7 @@ export default function ClientTaskListView({
                                               <div className="text-xs space-y-fact max-w-xs">
                                                 <div className="font-medium text-gray-300 mb-label">{t('tasks.checklistItems', 'Checklist items')}:</div>
                                                 {task.checklist_items.map((item: { item_name: string; completed: boolean }, i: number) => (
-                                                  <div key={i} className="flex items-center gap-1.5">
+                                                  <div key={i} className="flex items-center gap-toolbar">
                                                     <CheckSquare className={`h-3 w-3 ${item.completed ? 'text-green-400' : 'text-gray-400'}`} />
                                                     <span className={item.completed ? 'line-through text-gray-400' : ''}>{item.item_name}</span>
                                                   </div>
@@ -631,7 +632,7 @@ export default function ClientTaskListView({
                                             )
                                           }
                                         >
-                                          <div className="flex items-center gap-1 cursor-help">
+                                          <div className="flex items-center gap-toolbar cursor-help">
                                             <CheckSquare className={`h-3.5 w-3.5 ${(task.checklist_completed ?? 0) === task.checklist_total ? 'text-green-500' : 'text-gray-400'}`} />
                                             <span>{task.checklist_completed ?? 0}/{task.checklist_total}</span>
                                           </div>
@@ -642,7 +643,7 @@ export default function ClientTaskListView({
 
                                   {/* Assignee */}
                                   {shouldShowColumn('assigned_to') && (
-                                    <td className="px-3 py-list-row text-sm text-gray-700">
+                                    <td className="px-cell-x py-list-row text-sm text-gray-700">
                                       <div className="flex items-center gap-toolbar min-w-0">
                                         {task.assigned_to_name && task.assigned_to_id ? (
                                           <UserAvatar
@@ -652,7 +653,7 @@ export default function ClientTaskListView({
                                             size="sm"
                                           />
                                         ) : (
-                                          <div className="h-8 w-8 shrink-0" />
+                                          <div className="h-control w-control shrink-0" />
                                         )}
                                         <span className="truncate">
                                           {task.assigned_to_name || (
@@ -693,15 +694,15 @@ export default function ClientTaskListView({
                                               </div>
                                             }
                                           >
-                                            <span
-                                              className="text-xs font-medium cursor-help px-1.5 py-0.5 rounded shrink-0"
+                                            <Badge
+                                              className="cursor-help shrink-0 border-transparent"
                                               style={{
                                                 color: 'rgb(var(--color-primary-500))',
                                                 backgroundColor: 'rgb(var(--color-primary-50))'
                                               }}
                                             >
                                               +{task.additional_agents.length}
-                                            </span>
+                                            </Badge>
                                           </Tooltip>
                                         )}
                                       </div>
@@ -710,35 +711,35 @@ export default function ClientTaskListView({
 
                                   {/* Estimated Hours */}
                                   {shouldShowColumn('estimated_hours') && (
-                                    <td className="px-3 py-list-row text-sm text-gray-700">
+                                    <td className="px-cell-x py-list-row text-sm text-gray-700">
                                       {task.estimated_hours != null && (task.estimated_hours / 60).toFixed(1)}
                                     </td>
                                   )}
 
                                   {/* Actual Hours */}
                                   {shouldShowColumn('actual_hours') && (
-                                    <td className="px-3 py-list-row text-sm text-gray-700">
+                                    <td className="px-cell-x py-list-row text-sm text-gray-700">
                                       {task.actual_hours != null && (task.actual_hours / 60).toFixed(1)}
                                     </td>
                                   )}
 
                                   {/* Start Date */}
                                   {shouldShowColumn('start_date') && (
-                                    <td className="px-3 py-list-row text-sm text-gray-700">
+                                    <td className="px-cell-x py-list-row text-sm text-gray-700">
                                       {task.start_date && format(new Date(task.start_date), 'PP', { locale: dateLocale })}
                                     </td>
                                   )}
 
                                   {/* Due Date */}
                                   {shouldShowColumn('due_date') && (
-                                    <td className="px-3 py-list-row text-sm text-gray-700">
+                                    <td className="px-cell-x py-list-row text-sm text-gray-700">
                                       {task.due_date && format(new Date(task.due_date), 'PP', { locale: dateLocale })}
                                     </td>
                                   )}
 
                                   {/* Document Upload */}
                                   {shouldShowColumn('document_uploads') && (
-                                    <td className="px-3 py-list-row text-sm text-gray-700">
+                                    <td className="px-cell-x py-list-row text-sm text-gray-700">
                                       <TaskDocumentUpload taskId={task.task_id} compact />
                                     </td>
                                   )}

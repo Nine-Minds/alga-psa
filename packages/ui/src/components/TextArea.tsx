@@ -11,10 +11,16 @@ type TextAreaSize = 'sm' | 'md' | 'lg';
 
 const textAreaSizeClasses: Record<TextAreaSize, string> = {
   sm: 'py-1 px-2 text-xs',
-  // One row is as tall as a field: a 24px line plus this padding.
-  md: 'py-[calc((var(--ui-control-height)-1.5rem)/2)] px-control-x',
+  // One row is as tall as a field: a 24px line, this padding and the border.
+  md: 'py-[calc((var(--ui-control-height)-1.5rem-2px)/2)] px-control-x',
   lg: 'py-3 px-4 text-base',
 };
+
+/** How tall an empty area opens: 4 or 6 lines of 24px. */
+const textAreaMinLines = {
+  few: 'min-h-24',
+  many: 'min-h-36',
+} as const;
 
 interface TextAreaProps extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'id'> {
   label?: string;
@@ -28,6 +34,8 @@ interface TextAreaProps extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaEl
   wrapperClassName?: string;
   /** Size variant */
   size?: TextAreaSize;
+  /** An area for longer text opens at 4 (`few`) or 6 (`many`) lines. Every area grows with its text. */
+  minLines?: keyof typeof textAreaMinLines;
 }
 
 export function TextArea(allProps: TextAreaProps & AutomationProps) {
@@ -41,6 +49,7 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
     disabled,
     required: ownRequired,
     size = 'md',
+    minLines,
     ref: forwardedRef,
     wrapperClassName,
     "data-automation-id": dataAutomationId,
@@ -71,15 +80,12 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
     // Temporarily collapse to get the minimum height
     element.style.height = 'auto';
 
-    // Get the computed line height to ensure proper minimum height
-    const computedStyle = window.getComputedStyle(element);
-    const lineHeight = parseInt(computedStyle.lineHeight);
+    const style = window.getComputedStyle(element);
+    const border = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+    const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
 
-    // Calculate height based on content
-    const newHeight = Math.max(
-      element.scrollHeight,
-      lineHeight * 1.5 // Minimum height of ~1.5 lines
-    );
+    // A hidden area has no scroll height, so it opens at one line.
+    const newHeight = Math.max(element.scrollHeight, parseFloat(style.lineHeight) + padding) + border;
 
     // Set the new height
     element.style.height = `${newHeight}px`;
@@ -158,8 +164,9 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
         ref={mergedRef}
         rows={1}
         className={`
-          w-full ${field.inField ? '' : 'max-w-4xl'}
+          block w-full ${field.inField ? '' : 'max-w-4xl'}
           ${textAreaSizeClasses[size]}
+          ${minLines ? textAreaMinLines[minLines] : ''}
           border
           border-border
           rounded-lg
