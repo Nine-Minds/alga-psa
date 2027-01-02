@@ -13,7 +13,7 @@ import { ClientPicker, type PickerClientOption } from '@alga-psa/ui/components/C
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { getContactFormContext, type ContactFormContext } from '@alga-psa/clients/actions/contactFormContextActions';
 import { findContactByEmailAddress } from '@alga-psa/clients/actions/queryActions';
-import type { ContactLocationInput, ContactPhoneNumberInput, ContactWorkArrangement, CreateContactInput, IClient } from '@alga-psa/types';
+import type { ClientLocationView, ContactLocationInput, ContactPhoneNumberInput, ContactWorkArrangement, CreateContactInput, IClient } from '@alga-psa/types';
 import QuickAddClient from '../clients/QuickAddClient';
 import { IContact } from '@alga-psa/types';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -59,6 +59,7 @@ interface QuickAddContactProps {
   /** @deprecated No longer used: the client picker searches on the server. Callers may drop this prop. */
   clients?: IClient[];
   selectedClientId?: string | null;
+  loadClientLocations?: (clientId: string) => Promise<ClientLocationView[] | null>;
   /** Pre-resolved client rows (e.g. current client on detail page) so ClientPicker skips its `ids` lookup POST. */
   knownClients?: readonly PickerClientOption[];
   /** Seeds the first phone row (e.g. the caller ID of an unmatched incoming call). */
@@ -76,11 +77,11 @@ function ErrorFallback({ error, resetErrorBoundary }: { error: Error; resetError
             defaultValue: 'Something went wrong:'
           })}
         </h2>
-        <pre className="mt-2 text-sm">{error.message}</pre>
+        <p className="mt-head break-words text-sm">{error.message}</p>
         <Button
           id='try-again-button'
           onClick={resetErrorBoundary}
-          className="mt-4"
+          className="mt-block"
           variant="secondary"
         >
           {t('quickAddContact.errorFallback.tryAgain', {
@@ -97,6 +98,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
   onClose,
   onContactAdded,
   selectedClientId = null,
+  loadClientLocations,
   knownClients,
   initialPhoneNumber = null,
 }) => {
@@ -141,6 +143,9 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
   const [isBootstrapLoading, setIsBootstrapLoading] = useState(isOpen);
   // An in-scope contact that already holds the email, offered in place of creating a duplicate.
   const [existingContact, setExistingContact] = useState<IContact | null>(null);
+  // The save's own sentence about who holds the email (it names the client, and says inactive or additional
+  // address, when the server decided this user may read the holder); shown with the offer instead of a generic line.
+  const [existingContactConflict, setExistingContactConflict] = useState<string | null>(null);
   const fixedClient = formContext?.fixedClient ?? null;
   const canCreateClient = formContext?.canCreateClient === true;
 
@@ -229,6 +234,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
       }
       setError(null);
       setExistingContact(null);
+      setExistingContactConflict(null);
     } else {
       setFullName('');
       setEmailState({
@@ -244,6 +250,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         setClientId(null);
       }
       setExistingContact(null);
+      setExistingContactConflict(null);
       setIsInactive(false);
       setRole('');
       setNotes('');
@@ -409,6 +416,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
     try {
       setError(null);
       setExistingContact(null);
+      setExistingContactConflict(null);
       const sanitizedEmails = compactContactEmailAddresses(emailState);
       const sanitizedPhoneNumbers = compactContactPhoneNumbers(phoneNumbers);
       const contactData = {
@@ -450,6 +458,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           }
           if (found) {
             setExistingContact(found);
+            setExistingContactConflict(detail || null);
             setIsSubmitting(false);
             return;
           }
@@ -591,7 +600,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="quick-add-contact-cancel"
         type="button"
@@ -630,7 +639,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
     >
       <DialogContent>
         {hasAttemptedSubmit && validationErrors.length > 0 && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>
               {t('quickAddContact.validation.alertIntro', { defaultValue: 'Please fix the following errors:' })}
               <ul className="list-disc pl-5 mt-1 text-sm">
@@ -642,12 +651,13 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           </Alert>
         )}
         {existingContact && (
-          <Alert id="quick-add-contact-existing-offer" className="mb-4">
+          <Alert id="quick-add-contact-existing-offer" className="mb-block">
             <AlertDescription>
-              <p className="text-sm">
-                {t('quickAddContact.duplicate.message', { defaultValue: 'A contact with this email address already exists.' })}
+              <p className="text-sm" id="quick-add-contact-existing-conflict">
+                {existingContactConflict
+                  || t('quickAddContact.duplicate.message', { defaultValue: 'A contact with this email address already exists.' })}
               </p>
-              <p className="text-sm font-medium mt-1">
+              <p className="text-sm font-medium mt-fact">
                 {t('quickAddContact.duplicate.existing', {
                   defaultValue: 'Existing contact: {{name}}',
                   name: existingContact.full_name,
@@ -658,7 +668,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="mt-2"
+                className="mt-head"
                 onClick={() => {
                   onContactAdded(existingContact);
                   onClose();
@@ -670,7 +680,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           </Alert>
         )}
         {error && (
-          <Alert variant="destructive" className="mb-4 relative" role="alert">
+          <Alert variant="destructive" className="mb-block relative" role="alert">
             <button
               onClick={() => setError(null)}
               className="absolute top-2 right-2 p-1 hover:bg-destructive/20 rounded-full transition-colors"
@@ -679,7 +689,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
               <X className="h-5 w-5" />
             </button>
             <AlertDescription>
-              <h4 className="font-semibold mb-2">
+              <h4 className="font-semibold mb-head">
                 {t('quickAddContact.errors.createContactHeading', { defaultValue: 'Error creating contact:' })}
               </h4>
               <div className="text-sm">
@@ -704,7 +714,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           e.preventDefault();
           e.stopPropagation();
         }}>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
               <Label htmlFor="fullName">
                 {t('quickAddContact.fields.fullName', { defaultValue: 'Full name *' })}
@@ -725,7 +735,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                 className={fieldErrors.contact_name ? 'border-red-500' : ''}
               />
               {fieldErrors.contact_name && (
-                <p className="text-sm text-red-600 mt-1">{fieldErrors.contact_name}</p>
+                <p className="text-sm text-red-600 mt-help">{fieldErrors.contact_name}</p>
               )}
               <FieldWarnings warnings={fieldWarnings.contact_name ?? []} />
             </div>
@@ -783,7 +793,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                     required
                   />
                   {fieldErrors.client && (
-                    <p className="text-sm text-destructive mt-1">{fieldErrors.client}</p>
+                    <p className="text-sm text-destructive mt-help">{fieldErrors.client}</p>
                   )}
                 </>
               ) : (
@@ -828,7 +838,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                 className={fieldErrors.role ? 'border-red-500' : ''}
               />
               {fieldErrors.role && (
-                <p className="text-sm text-red-600 mt-1">{fieldErrors.role}</p>
+                <p className="text-sm text-red-600 mt-help">{fieldErrors.role}</p>
               )}
             </div>
             <div>
@@ -853,7 +863,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                 className={fieldErrors.notes ? 'border-red-500' : ''}
               />
               {fieldErrors.notes && (
-                <p className="text-sm text-red-600 mt-1">{fieldErrors.notes}</p>
+                <p className="text-sm text-red-600 mt-help">{fieldErrors.notes}</p>
               )}
             </div>
             {/* Collapsed by default: most quick adds are a name and an email, and the editor needs
@@ -879,6 +889,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                   onWorkArrangementChange={setWorkArrangement}
                   value={locationLinks}
                   onChange={setLocationLinks}
+                  loadLocations={loadClientLocations}
                   disabled={isSubmitting}
                 />
               )}

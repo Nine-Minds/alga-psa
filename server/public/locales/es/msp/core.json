@@ -171,6 +171,7 @@
       "importExport": "Importar/exportar",
       "email": "Correo",
       "integrations": "Integraciones",
+      "mcpServer": "Servidor MCP",
       "extensions": "Extensiones",
       "experimentalFeatures": "Funciones experimentales",
       "profile": "Perfil",
@@ -351,7 +352,8 @@
       },
       "rmm": {
         "syncError": "{{providerName}} informó un error de sincronización, por lo que los datos de dispositivos y alertas pueden estar desactualizados.",
-        "reconnectRequired": "Debe volver a conectar {{providerName}}: sus credenciales ya no se pueden renovar."
+        "reconnectRequired": "Debe volver a conectar {{providerName}}: sus credenciales ya no se pueden renovar.",
+        "webhookSetupRequired": "La configuración del webhook de {{providerName}} está incompleta, por lo que no se reciben actualizaciones en tiempo real de dispositivos y alertas. Vuelva a conectar para repararlo."
       },
       "accounting": {
         "reconnectRequired": "Debe volver a conectar {{providerName}} antes de que la sincronización contable pueda ejecutarse de nuevo.",
@@ -414,6 +416,7 @@
     "emptyBroadenQuery": "Pruebe una consulta más amplia.",
     "emptyRemoveFilter": "Pruebe quitar el filtro de tipo.",
     "error": "La búsqueda falló. Inténtelo de nuevo.",
+    "unnamedRequest": "Solicitud sin nombre",
     "filters": {
       "all": "Todos",
       "client": "Clientes",
@@ -730,7 +733,7 @@
         "delayAfterEnroll": "tras la inscripción",
         "delayAfterPrevious": "tras el paso anterior",
         "bodyPlaceholder": "Cuerpo (markdown, admite {{merge.fields}})",
-        "addStep": "Añadir paso",
+        "addStep": "Agregar paso",
         "unit": {
           "minutes": "minutos",
           "hours": "horas",
@@ -912,7 +915,7 @@
       "openContact": "Abrir contacto",
       "openClient": "Abrir cliente",
       "newTicket": "Nuevo ticket",
-      "createContact": "Crear contacto",
+      "createContact": "Nuevo contacto",
       "dismiss": "Descartar",
       "answer": "Contestar",
       "answerFailed": "La centralita no pudo contestar la llamada",

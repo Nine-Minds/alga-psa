@@ -26,6 +26,7 @@ function fakeTransaction() {
     async first(): Promise<Record<string, unknown> | undefined> {
       if (this.table === 'vendors') return { vendor_id: 'vendor-1', vendor_name: 'Vendor One' };
       if (this.table === 'vendor_products') return undefined;
+      if (this.table === 'stock_locations' || this.table === 'service_catalog') return {};
       return undefined;
     }
 

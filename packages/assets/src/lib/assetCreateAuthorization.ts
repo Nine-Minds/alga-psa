@@ -1,18 +1,15 @@
 import type { Knex } from 'knex';
-import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
-import type { SubjectUserInput } from '@alga-psa/authorization/subject';
+import { RecordCreateDeniedError } from '@alga-psa/authorization/recordCreateAuthorization';
+import { authorizeAssetCreate, createAssetReadContext, type AssetAuthUser } from './assetReadAuthorization';
 
-/** The create gate for MSP asset creation: the candidate asset's client is judged by the asset read rules. */
 export async function assertAssetCreateAllowed(
   trx: Knex.Transaction,
   tenant: string,
-  user: SubjectUserInput,
+  user: AssetAuthUser,
   clientId: string | null | undefined,
 ): Promise<void> {
-  await assertRecordCreateAllowed(trx, {
-    tenant,
-    user,
-    resourceType: 'asset',
-    record: { clientId: clientId ?? null },
-  }, 'assets');
+  const context = await createAssetReadContext(trx, tenant, user);
+  if (!await authorizeAssetCreate(trx, context, { clientId: clientId ?? null })) {
+    throw new RecordCreateDeniedError('asset', 'assets');
+  }
 }

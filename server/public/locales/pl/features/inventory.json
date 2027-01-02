@@ -25,7 +25,6 @@
     "runReport": "Uruchom raport",
     "running": "Uruchamianie…",
     "saveFailed": "Zapisywanie nie powiodło się",
-    "search": "Szukaj",
     "status": "Status",
     "to": "Do",
     "today": "Dzisiaj",
@@ -174,6 +173,7 @@
         "cutoverRisk": "przełączenie {{date}} — {{backordered}} z {{ordered}} w zaległości",
         "cutoverStaging": "przełączenie {{date}} — {{staged}} z {{ordered}} przygotowane",
         "vanShortage": "niedobór {{service}} przy {{jobs}} instalacjach dziś",
+        "vanShortageNoJobs": "niedobór {{service}}",
         "overdueLoaner": "wypożyczenie {{service}} {{days}}d po terminie",
         "ghostTech": "zamknięto {{count}} zgłoszeń sprzętowych bez rozliczonych części",
         "rmaVendor": "zaległy zwrot — brak odpowiedzi od {{days}} dni",
@@ -338,9 +338,12 @@
       },
       "margin": {
         "title": "Marża MTD",
+        "atRiskTitle": "Zagrożona marża",
         "vsLastMonth": "vs poprz. mies.",
         "meta": "{{margin}} marży · {{revenue}} przych. · {{cogs}} COGS",
         "priceCreep": "{{count}} wycen i {{sos}} wciąż po starym koszcie — {{amount}} marży zagrożone.",
+        "priceCreepQuotes": "{{count}} wycen wciąż po starym koszcie — {{amount}} marży zagrożone.",
+        "priceCreepSos": "{{sos}} wciąż po starym koszcie — {{amount}} marży zagrożone.",
         "noSos": "brak otwartych SO"
       },
       "rma": {
@@ -358,8 +361,10 @@
       "subtitle": "{{count}} zaplanowanych przełączeń",
       "eyebrow": "W tym tygodniu",
       "scope": "{{qty}}× {{name}} — {{staged}} przygotowane · {{backordered}} w zaległości",
+      "scopeStaged": "{{qty}}× {{name}} — {{staged}} przygotowane",
       "itemFallback": "pozycja",
       "scopeFallback": "{{staged}} przygotowane · {{backordered}} w zaległości",
+      "scopeStagedFallback": "{{staged}} przygotowane",
       "feeder": "Zasilane przez {{po}} {{vendor}}, ETA {{eta}} — {{slack}}d zapasu.",
       "vendorFallback": "dostawca",
       "noEta": "brak ETA",
@@ -712,6 +717,7 @@
     },
     "vendorProducts": {
       "costNonNegative": "Koszt dostawcy nie może być ujemny.",
+      "currencyRequired": "Wybierz walutę dla tej pozycji cennika.",
       "duplicate": "Ta oferta dostawcy już istnieje. Odśwież stronę i edytuj istniejącą ofertę.",
       "recordInvalid": "Wybrany dostawca lub produkt nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie.",
       "vendorAndProductRequired": "Wybierz zarówno dostawcę, jak i produkt przed zapisaniem oferty."
@@ -925,7 +931,8 @@
     "actions": {
       "addComponent": "Dodaj komponent",
       "createKit": "Utwórz zestaw",
-      "createSalesOrder": "Utwórz zamówienie sprzedaży",
+      "newKit": "Nowy zestaw",
+      "createSalesOrder": "Nowe zamówienie sprzedaży",
       "productSettings": "Otwórz ustawienia produktu",
       "updateQuantity": "Zaktualizuj ilość",
       "viewSalesOrders": "Wyświetl zamówienia sprzedaży"
@@ -1092,8 +1099,6 @@
       "overdueSuffix": " · {{n}} po terminie"
     },
     "filter": {
-      "label": "Pokaż",
-      "all": "Wszystkie wypożyczenia",
       "overdue": "Tylko po terminie"
     },
     "empty": {
@@ -1122,6 +1127,7 @@
   },
   "locations": {
     "addLocation": "Dodaj lokalizację",
+    "newLocation": "Nowa lokalizacja",
     "addressLabel": "Adres (opcjonalnie)",
     "assignedPlaceholder": "Czyja to lokalizacja?",
     "cityPlaceholder": "Miasto",
@@ -1271,6 +1277,7 @@
       "submit": "Prześlij"
     },
     "addPurchaseOrder": "Dodaj zamówienie zakupu",
+    "newPurchaseOrder": "Nowe zamówienie zakupu",
     "allVendors": "Wszyscy dostawcy",
     "amountOnOrder": "{{amount}} zamówione",
     "mixedCurrencyOnOrder": "{{count}} zamówień zakupu w toku w wielu walutach",
@@ -1419,9 +1426,6 @@
       "repaired": "Naprawione"
     },
     "ageAtVendor": "u dostawcy od {{days}} dni",
-    "filters": {
-      "statusActive": "Wyświetlanie spraw RMA ze statusem {{status}}."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "Numer referencyjny RMA",
@@ -1560,7 +1564,7 @@
       "confirmShipment": "Potwierdź wysyłkę",
       "confirming": "Potwierdzanie…",
       "createBackorderPo": "Utwórz szkic PO dla zamówienia zaległego",
-      "createDropShipPo": "Utwórz PO drop-ship",
+      "createDropShipPo": "Dodaj PO drop-ship",
       "createPo": "Utwórz PO",
       "creating": "Tworzenie…",
       "document": "Dokument",
@@ -1578,6 +1582,7 @@
       "printLabel": "Drukuj etykietę"
     },
     "addSalesOrder": "Dodaj zamówienie sprzedaży",
+    "newSalesOrder": "Nowe zamówienie sprzedaży",
     "allocationMode": {
       "hard": "Twarda",
       "soft": "Miękka"
@@ -1676,8 +1681,8 @@
       "unitPriceIn": "Cena jednostkowa ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Wyświetlanie zamówień sprzedaży używających zestawu {{kit}}.",
-      "invoiceableActive": "Wyświetlanie zamówień sprzedaży ze zrealizowanymi, niezafakturowanymi pozycjami."
+      "invoiceable": "Zrealizowane, niezafakturowane",
+      "kit": "Zestaw: {{kit}}"
     },
     "fromQuote": "Z oferty",
     "fulfillDialog": {
@@ -2047,7 +2052,7 @@
       "open": "Otwórz",
       "void": "Unieważnij"
     },
-    "addBill": "Dodaj rachunek",
+    "addBill": "Nowy rachunek",
     "allStatuses": "Wszystkie statusy",
     "billCreated": "Rachunek utworzony (szkic).",
     "billLoadError": "Nie udało się wczytać rachunku.",
@@ -2145,6 +2150,7 @@
   },
   "vendors": {
     "addVendor": "Dodaj dostawcę",
+    "newVendor": "Nowy dostawca",
     "columns": {
       "contact": "Kontakt",
       "email": "E-mail",

@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Duplica",
       "back": "Indietro",
-      "moreActions": "Altre azioni",
       "cancel": "Annulla",
       "previewPdf": "Anteprima PDF",
       "convertToSalesOrder": "Converti in ordine di vendita",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Modifica preventivo",
-      "editTemplate": "Modifica modello di preventivo",
       "newQuote": "Nuovo preventivo",
       "newTemplate": "Nuovo modello di preventivo",
       "quote": "Preventivo",
@@ -278,15 +276,13 @@
       "newTemplate": "Nuovo modello preventivo",
       "editQuote": "Modifica preventivo",
       "newQuote": "Nuovo preventivo",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Totale preventivo"
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Nuovo preventivo",
       "newQuoteTemplate": "Nuovo modello di preventivo"
     },
     "subtitle": {
-      "template": "Modello · {{description}}",
       "forClient": "Per {{clientName}}",
       "expires": "Scade il {{date}}"
     },
@@ -332,7 +328,7 @@
       "mixBoth": "ricorrente e una tantum",
       "mixRecurring": "ricorrente",
       "mixOneTime": "una tantum",
-      "addLocation": "+ Aggiungi sede",
+      "addLocation": "Aggiungi sede",
       "fromTemplate": "+ Da modello"
     },
     "locations": {
@@ -393,7 +389,10 @@
       "standardLayout": "Standard",
       "customLayout": "Personalizzato",
       "tenantDefault": "Predefinito tenant",
-      "changeLayout": "Modifica"
+      "changeLayout": "Modifica",
+      "savedTotalReason": "Totale salvato: {{amount}}. Il salvataggio ricalcola questo preventivo con le voci e le aliquote fiscali attuali.",
+      "totalsError": "Non è stato possibile calcolare imposte e totali, che restano nascosti fino al prossimo aggiornamento riuscito: modifica di nuovo le voci o ricarica la pagina.",
+      "hidden": "Nascosto"
     },
     "sectionTitles": {
       "title": "Titoli delle sezioni del preventivo raggruppato",
@@ -402,6 +401,14 @@
       "oneTimeLabel": "Titolo della sezione una tantum",
       "monthlyPlaceholder": "Mensile",
       "oneTimePlaceholder": "Una tantum"
+    },
+    "taxAreas": {
+      "changed_one": "Area fiscale modificata su {{count}} riga in base a {{clientName}}.",
+      "changed_other": "Area fiscale modificata su {{count}} righe in base a {{clientName}}.",
+      "kept_one": "{{count}} riga mantiene la propria area fiscale ({{areas}}). Verifica che sia corretta per {{clientName}}.",
+      "kept_other": "{{count}} righe mantengono la propria area fiscale ({{areas}}). Verifica che sia corretta per {{clientName}}.",
+      "useClientArea": "Usa l’area fiscale di {{clientName}}",
+      "newClient": "il nuovo cliente"
     }
   },
   "quoteDetail": {
@@ -552,10 +559,12 @@
         "viewed": "Visualizzato",
         "contractDeleted": "Contratto convertito eliminato"
       }
+    },
+    "banners": {
+      "convertedTitle": "Preventivo convertito"
     }
   },
   "quoteLineItems": {
-    "title": "Elementi pubblicitari",
     "actions": {
       "addDiscount": "Aggiungi sconto",
       "collapse": "Crollo",
@@ -593,7 +602,8 @@
       "taxable": "Imponibile",
       "ungroupedItems": "Elementi non raggruppati",
       "itemCount_one": "{{count}} articolo",
-      "itemCount_other": "{{count}} articoli"
+      "itemCount_other": "{{count}} articoli",
+      "hidden": "Nascosto"
     },
     "placeholders": {
       "phaseSection": "per esempio. Scoperta, implementazione, in corso",
@@ -640,10 +650,22 @@
       "quoteWideHint": "Gli sconti si applicano all’intero preventivo, quindi non sono legati a una sede.",
       "removeGroup": "Rimuovi sede",
       "subtotal": "Subtotale sede",
-      "addLocationButton": "+ Aggiungi sede",
+      "addLocationButton": "Aggiungi sede",
       "needMoreLocations": "Questo cliente ha una sola sede attiva. Aggiungi una seconda sede nelle impostazioni cliente per abilitare i preventivi multi-sede.",
       "allLocationsInUse": "Ogni sede attiva di questo cliente ha già un gruppo in questo preventivo.",
       "emptyGroup": "Ancora nessuna voce per questa sede."
+    },
+    "productDescription": {
+      "edited": "Modificata per questo preventivo",
+      "label": "Descrizione del prodotto",
+      "matchesProduct": "Corrisponde al prodotto",
+      "productGone": "Prodotto non più presente nel catalogo",
+      "useCurrent": "Usa la descrizione attuale del prodotto"
+    },
+    "taxUnresolved": {
+      "badge": "Nessuna aliquota fiscale per {{region}}",
+      "badgeNoRegion": "Aliquota fiscale predefinita non disponibile",
+      "totalsNote": "Non è stato possibile calcolare l'imposta per alcune righe. Tali righe mostrano 0 di imposta."
     },
     "image": {
       "afterSave": "L'immagine attuale del prodotto verrà usata dopo il salvataggio.",
@@ -755,7 +777,6 @@
   },
   "quoteApproval": {
     "title": "Approvazioni preventivi",
-    "description": "Esamina i preventivi in ​​attesa dell'approvazione del manager prima che possano essere inviati ai clienti.",
     "settings": {
       "label": "Approvazione richiesta prima dell'invio",
       "enabled": "Le bozze dei preventivi devono essere approvate prima dell'invio.",
@@ -799,7 +820,7 @@
       "description": "Utilizza Salva come modello da un preventivo per creare il tuo primo modello riutilizzabile."
     },
     "actions": {
-      "createQuoteFromTemplate": "Crea preventivo da modello",
+      "createQuoteFromTemplate": "Nuovo preventivo da modello",
       "delete": "Eliminare",
       "editTemplate": "Modifica modello",
       "templateActions": "Azioni del modello"
@@ -922,12 +943,8 @@
   },
   "templatesPage": {
     "title": "Layout preventivo",
-    "description": "Progetta i layout utilizzati per il rendering dei PDF e delle anteprime dei preventivi.",
     "actions": {
       "openMenu": "Apri il menu"
-    },
-    "cards": {
-      "availableLayouts": "Layout disponibili"
     },
     "dialogs": {
       "deleteConfirm": "Sei sicuro di voler eliminare \"{{name}}\"?"
@@ -961,6 +978,7 @@
       "formInvalid": "Il modulo del preventivo contiene valori non validi. Controllarlo e riprovare.",
       "notFoundRefresh": "Preventivo non trovato. Potrebbe essere stato aggiornato o eliminato. Aggiornare la pagina e riprovare.",
       "itemNotFoundRefresh": "Voce del preventivo non trovata. Potrebbe essere stata aggiornata o eliminata. Aggiornare la pagina e riprovare.",
+      "linesChangedRefresh": "Le voci del preventivo sono cambiate dopo il caricamento. Aggiornare la pagina e riprovare.",
       "templateNotFoundRefresh": "Modello di preventivo non trovato. Potrebbe essere stato aggiornato o eliminato. Aggiornare la pagina e riprovare.",
       "invalidValue": "Uno dei valori del preventivo selezionati non è valido. Aggiornare la pagina e riprovare.",
       "referenceMissing": "Il preventivo, il cliente, il contatto o il servizio selezionato non esiste più. Aggiornare la pagina e riprovare.",
@@ -970,7 +988,11 @@
       "missingFieldNamed": "Manca un campo obbligatorio del preventivo: {{field}}.",
       "templateCannotBeAccepted": "I modelli di preventivo non possono essere segnati come accettati",
       "onlySentCanBeAccepted": "Solo i preventivi inviati possono essere segnati come accettati",
-      "priceRequired": "Inserisci un prezzo esplicito per l’articolo nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale."
+      "priceRequired": "Inserisci un prezzo esplicito per l’articolo nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale.",
+      "hiddenPriceNotEditable": "Un prezzo o un costo di questo preventivo è nascosto per te e quindi non può essere modificato. Aggiorna la pagina e salva di nuovo.",
+      "hiddenPriceTemplateUnmatched": "Alcuni prezzi o costi di questo modello sono nascosti per te e queste voci non possono essere abbinate al modello. Aggiorna la pagina e scegli di nuovo il modello. Se il problema persiste, chiedi di creare il preventivo a chi può vederli.",
+      "templateLinesMismatch": "Queste voci non corrispondono più al modello. Aggiorna la pagina e scegli di nuovo il modello.",
+      "hiddenPriceCurrency": "I prezzi di questo modello sono nascosti per te e quindi non possono essere copiati in questa valuta. Usa la valuta del modello o chiedi di creare il preventivo a chi può vedere i prezzi."
     },
     "emailLinkReview": {
       "invalidLifetime": "La durata del link deve essere un numero intero di ore tra 24 e 2160"

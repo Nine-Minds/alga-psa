@@ -1,13 +1,13 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
 import type { VariantProps } from 'class-variance-authority';
 import type { IDisplayTag, ITag } from '@alga-psa/types';
 
 import { AsyncSearchableSelect, type SelectOption } from './AsyncSearchableSelect';
 import CustomSelect from './CustomSelect';
-import { Button, buttonVariants } from './Button';
+import { buttonVariants } from './Button';
+import { CreateButton } from './CreateButton';
 import ClientAvatar from './ClientAvatar';
 import { EntityTagBadges } from './EntityChip';
 import { TagFilter } from './tags/TagFilter';
@@ -28,7 +28,7 @@ export interface PickerClientOption {
   client_id: string;
   client_name: string;
   client_type?: string | null;
-  is_inactive?: boolean;
+  is_inactive?: boolean | null;
   logoUrl?: string | null;
   /** Read by id for the picked client (see `PickerClient` in the shared model). */
   lifecycle_status?: string | null;
@@ -389,7 +389,7 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
       placeholder={placeholder}
       selectedLabel={(() => {
         const label = isMulti ? multiLabel : selected?.client_name;
-        return label && formatSelectedLabel ? formatSelectedLabel(label) : label;
+        return label ? (formatSelectedLabel?.(label) ?? label) : placeholder;
       })()}
       selectedTrailing={isMulti ? undefined : <EntityTagBadges tags={selected?.displayTags} maxBadges={2} />}
       selectedIcon={
@@ -431,22 +431,20 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
               <>
                 {(!isMulti || selectedIds.length > 0) && extraFooter}
                 {onAddNew && (
-                  <Button
+                  <CreateButton
                     id="client-picker-add-new-btn"
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="w-full justify-start gap-2 rounded-none text-primary"
+                    className="w-full justify-start rounded-none text-primary"
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
                       close();
                       onAddNew();
                     }}
-                  >
-                    <Plus className="h-4 w-4" />
-                    {t('pickers.addNewClient', { defaultValue: 'Add new client' })}
-                  </Button>
+                    label={t('pickers.addNewClient', { defaultValue: 'New client' })}
+                  />
                 )}
               </>
             )

@@ -10,6 +10,9 @@ import { createTenantKnex } from '@alga-psa/db';
 import { recoverFileUploads } from '@alga-psa/storage/fileUploadTransaction';
 import { expireUploadSessions } from '@alga-psa/documents/lib/documentUploadSessions';
 import { maintainRecordsImports } from '@alga-psa/jobs/lib/migrations/recordsImport/maintenance';
+import { registerTaxProviderCalculateHandler } from '@alga-psa/billing/lib/tax-provider/registerCalculateHandler';
+import { registerTaxProviderCommitHandler } from '@alga-psa/billing/lib/tax-provider/registerCommitHandler';
+import { tenantsWithDueTaxProviderOperations } from '@alga-psa/billing/lib/tax-provider/operationWorker';
 import { registerMaintenanceJob } from '@alga-psa/jobs/fanout';
 import type { TenantSelector } from '@alga-psa/jobs/fanout';
 import { cleanupAiSessionKeysHandler } from './handlers/cleanupAiSessionKeysHandler';
@@ -19,6 +22,10 @@ import { opportunityGeneratorsHandler } from './handlers/opportunityGeneratorsHa
 import { opportunityWeeklyDigestHandler } from './handlers/opportunityWeeklyDigestHandler';
 import { projectDateReadinessHandler } from './handlers/projectDateReadinessHandler';
 import { accountingSyncCycleHandler } from './handlers/accountingSyncCycleHandler';
+import { taxProviderOperationsHandler } from './handlers/taxProviderOperationsHandler';
+import { serviceRequestRecoveryHandler } from './handlers/serviceRequestRecoveryHandler';
+import { tenantsWithRecoverableServiceRequests } from '../service-requests/submissionRecovery';
+import { getAdminConnection } from '@alga-psa/db/admin';
 import { huduAutoSyncHandler } from './handlers/huduAutoSyncHandler';
 import { reconcileScheduledCommentPublications } from './handlers/publishScheduledCommentHandler';
 import { createClientContractLineCyclesForAllTenants, createNextTimePeriodForTenant } from './tenantPeriodMaintenance';
@@ -31,7 +38,8 @@ import { registerCoManagedUploadCleanup } from './handlers/coManagedUploadCleanu
 import { SERVER_MAINTENANCE_JOBS } from './serverMaintenanceJobNames';
 import { defineScheduleReminderScanJob } from './handlers/scheduleReminderScanJob';
 import { runBoardUnassignedEscalationSweep } from '../notifications/boardUnassignedEscalationSweep';
-import { algapaySyncHandler, tenantsWithActiveAlgaPayConnections } from './handlers/algapaySyncHandler';
+import { fulfillAlgaPayAdjustmentCredit, tenantsWithAlgaPayAdjustmentCredit } from './handlers/algapayAdjustmentCreditHandler';
+import { algapaySyncHandler, tenantsWithAlgaPaySyncWork } from './handlers/algapaySyncHandler';
 import { marketplaceRenewalWindowScanHandler } from './handlers/marketplaceRenewalWindowScanHandler';
 
 // The Temporal worker's maintenance-fanout:<jobName> schedules name these jobs
@@ -55,6 +63,9 @@ const tenantsWithMarketplaceRenewalRules: TenantSelector = async (db) => {
     : [];
 };
 
+// Held conversation replies are EE-only; the @enterprise alias resolves to a stub that selects no tenants.
+const heldReplySourceCleanup = () => import('@enterprise/lib/conversations/heldReplySourceCleanup');
+
 /** Tenants with at least one enabled board notification rule that has an unassigned escalation threshold. */
 export const tenantsWithBoardUnassignedEscalationRules: TenantSelector = (db) => db
   .unscoped<{ tenant: string; is_enabled: boolean; unassigned_escalation_minutes: number | null }>(
@@ -64,6 +75,9 @@ export const tenantsWithBoardUnassignedEscalationRules: TenantSelector = (db) =>
   .where({ is_enabled: true })
   .whereNotNull('unassigned_escalation_minutes')
   .distinct('tenant');
+
+// Loaded on use to keep the conversation engine out of the registry's import graph.
+const conversationFileCleanup = () => import('./handlers/conversationFileCleanupHandler');
 
 // Loaded on use, like the handler, to keep the webhook model out of the registry's import graph.
 const webhookSubscriptionCleanup = () => import('./handlers/cleanupExpiredWebhookSubscriptionsHandler');
@@ -107,6 +121,22 @@ export function registerServerMaintenanceJobs(): void {
       await expireUploadSessions(knex, tenant);
     },
   });
+  // Every tenant, not capability-gated: switching ticket conversations off must not strand files.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.conversationFileCleanup, {
+    scope: 'tenant',
+    includeSuspended: true,
+    run: async tenant => (await conversationFileCleanup()).conversationFileCleanupHandler(tenant),
+  });
+  // Retention of a held mail body: suspension, a downgrade or the kill switch must not extend it.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.heldReplySourceCleanup, {
+    scope: 'tenant',
+    includeSuspended: true,
+    run: async tenant => {
+      const { knex } = await createTenantKnex(tenant);
+      await (await heldReplySourceCleanup()).purgeHeldReplySources(knex, tenant);
+    },
+    tenants: async (db) => (await heldReplySourceCleanup()).tenantsWithHeldReplySources(db),
+  });
   // Sweeps every tenant in one statement; returns immediately outside Enterprise.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupAiSessionKeys, {
     scope: 'system',
@@ -137,6 +167,23 @@ export function registerServerMaintenanceJobs(): void {
     scope: 'tenant',
     run: (tenantId) => accountingSyncCycleHandler({ tenantId }),
     concurrency: 5,
+  });
+  // What performs each queued operation type is registered here, where the job runs.
+  registerTaxProviderCalculateHandler();
+  registerTaxProviderCommitHandler();
+  // Narrow to tenants with queued work: the job runs every minute, and without a provider there is none.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.taxProviderOperations, {
+    scope: 'tenant',
+    run: (tenantId) => taxProviderOperationsHandler({ tenantId }),
+    tenants: (db) => tenantsWithDueTaxProviderOperations(db),
+    concurrency: 5,
+  });
+  // Narrow to tenants with an abandoned request: the job runs every minute and there is rarely one.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.serviceRequestRecovery, {
+    scope: 'tenant',
+    run: (tenantId) => serviceRequestRecoveryHandler({ tenantId }),
+    tenants: async (db) => tenantsWithRecoverableServiceRequests(db, await getAdminConnection()),
+    concurrency: 3,
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.huduAutoSync, {
     scope: 'tenant',
@@ -188,11 +235,17 @@ export function registerServerMaintenanceJobs(): void {
     tenants: tenantsWithBoardUnassignedEscalationRules,
     concurrency: 5,
   });
-  // Outbound AlgaPay sync engine: shared CE + EE; narrows to tenants with a non-disconnected connection.
+  // Shared CE + EE AlgaPay sync and credit recovery.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.algapaySync, {
     scope: 'tenant',
     run: (tenantId) => algapaySyncHandler({ tenantId }),
-    tenants: tenantsWithActiveAlgaPayConnections,
+    tenants: tenantsWithAlgaPaySyncWork,
+    concurrency: 3,
+  });
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.algapayAdjustmentCredit, {
+    scope: 'tenant',
+    run: fulfillAlgaPayAdjustmentCredit,
+    tenants: tenantsWithAlgaPayAdjustmentCredit,
     concurrency: 3,
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupExpiredWebhookSubscriptions, {

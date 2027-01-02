@@ -5,7 +5,7 @@ import useSWR, { unstable_serialize, useSWRConfig } from 'swr';
 import type { Asset, AssetAssociation, AssetListResponse } from '@alga-psa/types';
 import { listEntityAssets, createAssetAssociation, removeAssetAssociation, listAssets, getAssetSurfaceAccess, linkAssetToTicket } from '../actions/assetActions';
 import { entityAssetsCacheKey } from '../lib/assetCacheKeys';
-import { unwrapAssetActionResult } from '../actions/assetActionErrors';
+import { isAssetActionError, unwrapAssetActionResult } from '../actions/assetActionErrors';
 import { loadAssetDetailDrawerData } from '../actions/assetDrawerActions';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -151,7 +151,11 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
             defaultValue: type.charAt(0).toUpperCase() + type.slice(1)
         });
 
+    // Separate from lastRequestIdRef (drawer): only the newest picker request may write state.
+    const availableAssetsRequestIdRef = useRef(0);
+
     const loadAvailableAssets = useCallback(async () => {
+        const requestId = ++availableAssetsRequestIdRef.current;
         try {
             setIsLoadingAssets(true);
             const response: AssetListResponse = unwrapAssetActionResult(await listAssets({
@@ -160,6 +164,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                 limit: pageSize,
                 search: searchTerm || undefined
             }));
+            if (requestId !== availableAssetsRequestIdRef.current) return;
             // Filter out already-associated assets
             const filteredAssets = response.assets.filter(
                 asset => !associatedAssetIds.has(asset.asset_id)
@@ -168,13 +173,32 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
             // Adjust total count (approximate - server-side filtering would be more accurate)
             setTotalAssets(Math.max(0, response.total - associatedAssetIds.size));
         } catch (error) {
+            if (requestId !== availableAssetsRequestIdRef.current) return;
             handleError(error, t('associatedAssets.errors.loadAvailableAssets', {
                 defaultValue: 'Failed to load available assets'
             }));
         } finally {
-            setIsLoadingAssets(false);
+            if (requestId === availableAssetsRequestIdRef.current) {
+                setIsLoadingAssets(false);
+            }
         }
     }, [clientId, currentPage, pageSize, searchTerm, associatedAssetIds, t]);
+
+    // A different client has a different asset list: drop the picker's page, filter and
+    // selection so a stale page number or search can't hide the new client's assets.
+    // Already-linked assets are left alone — they belong to the entity, not the client.
+    const previousClientIdRef = useRef(clientId);
+    useEffect(() => {
+        if (previousClientIdRef.current === clientId) return;
+        previousClientIdRef.current = clientId;
+        // Invalidate any in-flight request for the previous client.
+        availableAssetsRequestIdRef.current++;
+        setCurrentPage(1);
+        setSearchTerm('');
+        setSelectedAssets(new Map());
+        setAvailableAssets([]);
+        setTotalAssets(0);
+    }, [clientId]);
 
     // Load available assets when dialog opens or search/pagination changes
     useEffect(() => {
@@ -314,7 +338,12 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
 
     const handleRemoveAsset = async (assetId: string) => {
         try {
-            unwrapAssetActionResult(await removeAssetAssociation(assetId, entityId, entityType));
+            const result = await removeAssetAssociation(assetId, entityId, entityType);
+            // Pass the returned error itself: rethrown, handleError would show only the fallback.
+            if (isAssetActionError(result)) {
+                handleError(result);
+                return;
+            }
             toast.success(t('associatedAssets.success.removed', {
                 defaultValue: 'Asset association removed'
             }));
@@ -465,11 +494,11 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                 }}
             >
                 {isLoading ? (
-                    <div className="text-gray-500 text-center py-8">
+                    <div className="text-gray-500 text-center py-empty">
                         {t('associatedAssets.loading.assets', { defaultValue: 'Loading assets...' })}
                     </div>
                 ) : associatedAssets.length === 0 ? (
-                    <div className="text-gray-500 text-center py-8">
+                    <div className="text-gray-500 text-center py-empty">
                         {t('associatedAssets.empty.noneAssociated', {
                             defaultValue: 'No assets associated with this ticket.'
                         })}
@@ -479,11 +508,11 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                         {visibleAssets.map((association): React.JSX.Element => (
                             <div
                                 key={`${association.asset_id}-${association.entity_id}`}
-                                className="p-3 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+                                className="p-tile bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
                             >
                                 {/* Row 1: Name + RMM indicator + Remove (fixed-size icon buttons only on the right) */}
-                                <div className="flex items-center justify-between gap-2" data-testid={`associated-asset-name-row-${association.asset_id}`}>
-                                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                                <div className="flex items-center justify-between gap-toolbar" data-testid={`associated-asset-name-row-${association.asset_id}`}>
+                                    <div className="flex min-w-0 flex-1 items-center gap-toolbar">
                                 {association.asset ? (
                                     (() => {
                                         const asset = association.asset;
@@ -552,11 +581,11 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                     )}
                                 </div>
                                 {/* Row 2: Icon + Tag + Type + Relationship */}
-                                <div className="flex min-w-0 items-center gap-2 mt-1.5 text-xs text-gray-500">
+                                <div className="flex min-w-0 items-center gap-toolbar mt-help text-xs text-gray-500">
                                     {association.asset && (
                                         <span className="flex-shrink-0">{getAssetTypeIcon(association.asset.asset_type)}</span>
                                     )}
-                                    <span className="min-w-0 truncate font-mono" title={association.asset?.asset_tag || undefined}>
+                                    <span className={`min-w-0 truncate ${association.asset?.asset_tag ? 'font-identifier' : ''}`} title={association.asset?.asset_tag || undefined}>
                                         {association.asset?.asset_tag || t('common.states.na', { defaultValue: 'N/A' })}
                                     </span>
                                     <span className="flex-shrink-0">•</span>
@@ -577,7 +606,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                 id="expand-assets-button"
                                 variant="outline"
                                 onClick={() => setIsExpanded(!isExpanded)}
-                                className="flex items-center gap-1 px-4 py-3 w-full text-left text-primary-600 hover:text-primary-700 justify-start"
+                                className="flex items-center gap-1 px-tile-x py-list-row w-full text-left text-primary-600 hover:text-primary-700 justify-start"
                             >
                                 <span className="text-lg">+</span>
                                 <span className="underline">
@@ -607,7 +636,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                     onClose={handleCloseDialog}
                     title={t('associatedAssets.dialog.title', { defaultValue: 'Add asset' })}
                     footer={(
-                        <div className="flex justify-end space-x-3">
+                        <div className="flex justify-end space-x-toolbar">
                             <Button
                                 id='cancel-button'
                                 variant="outline"
@@ -628,10 +657,10 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                         </div>
                     )}
                 >
-                    <div className="space-y-4" style={{ minWidth: '700px' }}>
+                    <div className="space-y-field" style={{ minWidth: '700px' }}>
                         {/* Search input */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                            <label className="block text-sm font-medium text-gray-700 mb-label">
                                 {t('associatedAssets.dialog.search.label', { defaultValue: 'Search assets' })}
                             </label>
                             <SearchInput
@@ -648,11 +677,11 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                         {/* Asset selection table */}
                         <div className="border rounded-lg overflow-hidden">
                             {isLoadingAssets ? (
-                                <div className="p-8 text-center text-gray-500">
+                                <div className="p-empty text-center text-gray-500">
                                     {t('associatedAssets.dialog.loadingAssets', { defaultValue: 'Loading assets...' })}
                                 </div>
                             ) : availableAssets.length === 0 ? (
-                                <div className="p-8 text-center text-gray-500">
+                                <div className="p-empty text-center text-gray-500">
                                     {searchTerm
                                         ? t('associatedAssets.dialog.empty.search', {
                                             defaultValue: 'No assets found matching your search'
@@ -665,7 +694,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                 <table className="min-w-full divide-y divide-gray-200">
                                     <thead className="bg-gray-50">
                                         <tr>
-                                            <th className="px-4 py-3 text-left w-10">
+                                            <th className="px-tile-x py-list-row text-left w-10">
                                                 <Checkbox
                                                     id="select-all-assets"
                                                     checked={areAllCurrentPageSelected()}
@@ -673,16 +702,16 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                                     onChange={handleSelectAll}
                                                 />
                                             </th>
-                                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            <th className="px-tile-x py-list-row text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                                 {t('associatedAssets.table.name', { defaultValue: 'Name' })}
                                             </th>
-                                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            <th className="px-tile-x py-list-row text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                                 {t('associatedAssets.table.assetTag', { defaultValue: 'Asset tag' })}
                                             </th>
-                                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            <th className="px-tile-x py-list-row text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                                 {t('associatedAssets.table.type', { defaultValue: 'Type' })}
                                             </th>
-                                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            <th className="px-tile-x py-list-row text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                                 {t('associatedAssets.table.status', { defaultValue: 'Status' })}
                                             </th>
                                         </tr>
@@ -697,26 +726,26 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                                     className={`hover:bg-gray-50 cursor-pointer ${isSelected ? 'bg-primary-50' : ''}`}
                                                     onClick={() => handleAssetToggle(asset)}
                                                 >
-                                                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                                                    <td className="px-tile-x py-list-row" onClick={(e) => e.stopPropagation()}>
                                                         <Checkbox
                                                             id={`select-asset-${asset.asset_id}`}
                                                             checked={isSelected}
                                                             onChange={() => handleAssetToggle(asset)}
                                                         />
                                                     </td>
-                                                    <td className="px-4 py-3">
-                                                        <div className="flex items-center gap-2">
+                                                    <td className="px-tile-x py-list-row">
+                                                        <div className="flex items-center gap-toolbar">
                                                             <span className="font-medium text-gray-900">{asset.name}</span>
                                                             <RmmStatusIndicator asset={asset} size="sm" />
                                                         </div>
                                                     </td>
-                                                    <td className="px-4 py-3 text-gray-600">
+                                                    <td className="px-tile-x py-list-row text-gray-600">
                                                         {asset.asset_tag}
                                                     </td>
-                                                    <td className="px-4 py-3 text-gray-600">
+                                                    <td className="px-tile-x py-list-row text-gray-600">
                                                         {getAssetTypeLabel(asset.asset_type)}
                                                     </td>
-                                                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                                                    <td className="px-tile-x py-list-row" onClick={(e) => e.stopPropagation()}>
                                                         {isSelected ? (
                                                             <CustomSelect
                                                                 options={relationshipOptions}
@@ -758,7 +787,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
 
                         {/* Selected assets indicator */}
                         {selectedAssets.size > 0 && (
-                            <div className="p-3 bg-primary-50 rounded-lg text-sm text-primary-700">
+                            <div className="p-tile bg-primary-50 rounded-lg text-sm text-primary-700">
                                 <span className="font-medium">
                                     {t('associatedAssets.dialog.selectedAssetsLabel', { defaultValue: 'Selected:' })}
                                 </span>{' '}

@@ -25,6 +25,11 @@ import {
   previewClientCadenceScheduleChange,
   type ClientCadenceChangePreview,
 } from '@alga-psa/shared/billingClients';
+import { profileBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+
+import type { PreviewClientCadenceChangeInput } from '@alga-psa/shared/billingClients/clientCadencePeriodValue';
+
+export type { PreviewClientCadenceChangeInput };
 
 function isDateObject(val: unknown): val is Date {
   return Object.prototype.toString.call(val) === '[object Date]';
@@ -65,12 +70,17 @@ export const getClientBillingScheduleSummaries = withAuth(async (
     const db = tenantDb(trx, tenant);
     const query = db.table('clients as c');
     db.tenantJoin(query, 'client_billing_settings as s', 's.client_id', 'c.client_id', { type: 'left' });
+    db.tenantJoin(query, 'client_billing_profiles as p', 'p.client_id', 'c.client_id', {
+      type: 'left',
+      on: (join) => join.andOn('p.is_default', '=', trx.raw('true')),
+    });
 
     return await query
       .whereIn('c.client_id', clientIds)
       .select({
         client_id: 'c.client_id',
         billing_cycle: 'c.billing_cycle',
+        profile_billing_cycle: 'p.billing_cycle',
         billing_cycle_anchor_day_of_month: 's.billing_cycle_anchor_day_of_month',
         billing_cycle_anchor_month_of_year: 's.billing_cycle_anchor_month_of_year',
         billing_cycle_anchor_day_of_week: 's.billing_cycle_anchor_day_of_week',
@@ -80,7 +90,9 @@ export const getClientBillingScheduleSummaries = withAuth(async (
 
   const summaries: Record<string, ClientBillingScheduleConfig> = {};
   for (const row of rows) {
-    const billingCycle = (row.billing_cycle ?? 'monthly') as BillingCycleType;
+    // The default profile's own cycle is the one the client's invoices follow.
+    const billingCycle = profileBillingCycle(row.profile_billing_cycle)
+      ?? ((row.billing_cycle ?? 'monthly') as BillingCycleType);
     summaries[row.client_id] = {
       billingCycle,
       anchor: normalizeAnchorSettingsForCycle(billingCycle, {
@@ -128,12 +140,6 @@ export const updateClientBillingSchedule = withAuth(async (
   return { success: true };
 });
 
-export type PreviewClientCadenceChangeInput = {
-  clientId: string;
-  billingCycle: BillingCycleType;
-  anchor?: BillingCycleAnchorSettingsInput;
-};
-
 /**
  * Dry-run a cadence change so the UI can show the impact before applying it.
  * Reads only — no scalar, anchor, cycle-window, or ledger rows are written.
@@ -151,10 +157,7 @@ export const previewClientCadenceChange = withAuth(async (
   }
   const { knex } = await createTenantKnex();
 
-  // The preview reports how many of this client's contract lines follow the
-  // schedule and what one of them charges per period, so the actor's client
-  // scope has to reach the client: a client their bundle rules hide is not one
-  // whose contract amounts they may read.
+  // The preview returns contract rates, so it must respect client scope.
   if (!(await (await createClientScopeContext(knex, tenant, user as any)).permits('client', input.clientId))) {
     return permissionError('Permission denied: you do not have access to this client’s billing.', 'msp/billing:errors.permissions.clientBillingAccess');
   }
@@ -188,6 +191,9 @@ export const previewClientCadenceChange = withAuth(async (
       clientId: input.clientId,
       billingCycle: input.billingCycle,
       anchor: normalized,
+    }, async (projection) => {
+      const { BillingEngine } = await import('../lib/billing/billingEngine');
+      return BillingEngine.forTransaction(trx, tenant).projectClientCadenceLineValues(projection);
     });
   });
 });

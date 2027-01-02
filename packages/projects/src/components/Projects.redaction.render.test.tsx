@@ -6,8 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { IProject } from '@alga-psa/types';
 
 const searchState = vi.hoisted(() => ({ result: [] as string[] }));
+const capability = vi.hoisted(() => ({ served: false }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('next/link', () => ({ default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a> }));
+vi.mock('@alga-psa/ui/hooks/useCapability', () => ({ useCapability: () => ({ enabled: capability.served, admitted: capability.served, resolved: true }) }));
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ data, columns }: any) => {
     const nameColumn = columns.find((column: any) => column.dataIndex === 'project_name');
@@ -46,17 +52,16 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (_key: string, options?: any) => options?.defaultValue ?? _key }),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, options?: any) => options?.defaultValue ?? _key }) }));
-vi.mock('@alga-psa/projects/actions/projectActions', () => ({ deleteProject: vi.fn(), loadProjectListItemsByIds: vi.fn(), searchProjectListIds: vi.fn(async () => searchState.result) }));
+vi.mock('@alga-psa/projects/actions/projectActions', () => ({ deleteProject: vi.fn(), searchProjectClientsForPicker: vi.fn(async () => ({ clients: [], total: 0 })), getProjectTableClients: vi.fn(async () => []), loadProjectListItemsByIds: vi.fn(), searchProjectListIds: vi.fn(async () => searchState.result) }));
 vi.mock('@alga-psa/user-composition/actions', () => ({ findUserById: vi.fn(), getAllUsersBasic: vi.fn().mockResolvedValue([]), getUserAvatarUrlsBatchAction: vi.fn() }));
 vi.mock('@alga-psa/tags/actions', () => ({ findTagsByEntityIds: vi.fn().mockResolvedValue([]), findAllTagsByType: vi.fn().mockResolvedValue([]), isTagActionError: () => false }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
-vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: vi.fn() }));
+vi.mock('@alga-psa/tags/hooks', () => ({ useListTagPermissions: () => ({ permissions: undefined, loading: false }) }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/components/SmartSearchResults', () => ({}));
 vi.mock('@alga-psa/auth/lib/preCheckDeletion', () => ({ preCheckDeletion: vi.fn() }));
 vi.mock('./ProjectQuickAdd', () => ({ default: () => null }));
 vi.mock('./ProjectDetailsEdit', () => ({ default: () => null }));
-vi.mock('./DeadlineFilter', () => ({ DeadlineFilter: () => null }));
 vi.mock('./project-templates/ApplyTemplateDialog', () => ({ ApplyTemplateDialog: () => null }));
 vi.mock('../context/ClientIntegrationContext', () => ({ useClientIntegration: () => ({
   getAllContacts: vi.fn().mockResolvedValue([]),
@@ -64,14 +69,39 @@ vi.mock('../context/ClientIntegrationContext', () => ({ useClientIntegration: ()
   renderQuickAddContact: () => null,
   renderClientDetails: () => null,
 }) }));
-vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: () => ({ views: [], isLoading: false }) }));
-vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
+vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: () => ({ views: [], isLoading: false }), useOpenedListViews: () => ({ hasFilters: false }) }));
+vi.mock('@alga-psa/list-views/components', () => ({ ListViewMenu: () => null }));
 vi.mock('@enterprise/components/smartSearch/SmartSearchResults', () => ({ SmartSearchResults: () => null }));
 
 import Projects from './Projects';
 import { searchProjectListIds } from '../actions/projectActions';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, '', '/');
+});
+
+describe('Projects page actions', () => {
+  const sharedTasks = () => document.getElementById('co-managed-shared-tasks-link');
+
+  it('offers the shared tasks in the heading row only when co-managed work is served', () => {
+    render(<Projects initialProjects={[]} />);
+    expect(sharedTasks()).toBeNull();
+    cleanup();
+
+    capability.served = true;
+    render(<Projects initialProjects={[]} canCreateProjects={false} />);
+    capability.served = false;
+    expect(sharedTasks()?.querySelector('a')?.getAttribute('href') ?? sharedTasks()?.getAttribute('href')).toBe('/msp/co-management/tasks');
+    expect(sharedTasks()?.closest('[data-page-header]')?.querySelector('h1')).not.toBeNull();
+    expect(document.getElementById('add-project-button')).toBeNull();
+  });
+});
+
+const openWith = (search: string, page: React.ReactElement) => {
+  window.history.replaceState(null, '', `/?${new URLSearchParams({ status: 'all', projectStatus: 'all', searchQuery: search })}`);
+  return render(page);
+};
 
 describe('Projects consumer with redacted project records', () => {
   it('renders the wildcard-suppressed list as empty', () => {
@@ -99,20 +129,20 @@ describe('Projects consumer with redacted project records', () => {
     const project = { project_id: 'p-hidden', project_number: 'PRJ-9163', is_inactive: false } as IProject;
 
     searchState.result = [];
-    const view = render(<Projects initialProjects={[project]} initialFilters={{ status: 'all', projectStatus: 'all', searchQuery: hiddenName }} />);
+    const view = openWith(hiddenName, <Projects initialProjects={[project]} />);
     await vi.advanceTimersByTimeAsync(350);
     expect(searchProjectListIds).toHaveBeenCalledWith(hiddenName);
     expect(screen.queryByTestId('project-row')).toBeNull();
 
     view.unmount();
-    const fragmentView = render(<Projects initialProjects={[project]} initialFilters={{ status: 'all', projectStatus: 'all', searchQuery: 'Nacre-9162' }} />);
+    const fragmentView = openWith('Nacre-9162', <Projects initialProjects={[project]} />);
     await vi.advanceTimersByTimeAsync(350);
     expect(searchProjectListIds).toHaveBeenLastCalledWith('Nacre-9162');
     expect(screen.queryByTestId('project-row')).toBeNull();
 
     searchState.result = ['p-hidden'];
     fragmentView.unmount();
-    render(<Projects initialProjects={[project]} initialFilters={{ status: 'all', projectStatus: 'all', searchQuery: 'PRJ-9163' }} />);
+    openWith('PRJ-9163', <Projects initialProjects={[project]} />);
     await vi.advanceTimersByTimeAsync(350);
     expect(screen.getByTestId('project-row')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Project name hidden' })).toBeTruthy();

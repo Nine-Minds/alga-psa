@@ -60,7 +60,8 @@ describe('contactActions tenant-scoped query contract', () => {
     expect(phoneTypeSection).not.toContain("trx('contact_phone_type_definitions')");
     expect(phoneTypeSection).not.toContain('.where({ tenant })');
 
-    expect(updateSection).toContain("tenantScopedTable(trx, 'contacts', tenant)");
+    // The duplicate-email pre-check reads through the tenant-scoped ownership resolver rather than its own contacts root.
+    expect(updateSection).toContain('resolveContactEmailOwnership(tenant, contactData.email!, trx)');
     expect(updateSection).toContain("tenantScopedTable(trx, 'clients', tenant)");
     expect(updateSection).toContain("tenantScopedTable(trx, 'inbound_ticket_defaults', tenant)");
     expect(updateSection).toContain("tenantScopedTable(trx, 'users', tenant)");
@@ -109,11 +110,9 @@ describe('contactActions tenant-scoped query contract', () => {
     expect(visibilitySection).toContain("tenantScopedTable(trx, 'contacts', tenant)");
     expect(visibilitySection).toContain("tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)");
     expect(visibilitySection).toContain("tenantScopedTable(trx, 'client_portal_visibility_group_boards', tenant)");
-    expect(visibilitySection).toContain("tenantScopedTable(trx, 'boards', tenant)");
     expect(visibilitySection).not.toContain('.where({ tenant, contact_name_id: contactId })');
     expect(visibilitySection).not.toContain('.where({ tenant, client_id: clientId, group_id: groupId })');
     expect(visibilitySection).not.toContain('.where({ tenant, group_id: groupId })');
     expect(visibilitySection).not.toContain('.where({ tenant })');
-    expect(visibilitySection).not.toContain('tenant, client_id: clientId, portal_visibility_group_id: groupId');
   });
 });

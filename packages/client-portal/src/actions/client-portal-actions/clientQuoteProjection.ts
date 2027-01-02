@@ -5,6 +5,8 @@ export {
   CLIENT_QUOTE_ITEM_FIELDS,
   projectClientQuoteListItem,
   projectClientQuoteDetail,
+  projectClientQuoteSnapshot,
+  projectClientQuoteSnapshotLocations,
   buildPortalQuoteDetail,
   loadPortalQuoteImages,
   loadPortalQuoteLocations,

@@ -1,14 +1,18 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
+import { isConversationUuid } from '@alga-psa/conversations/server';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isMspPrincipalUserType } from '@alga-psa/types';
 import { authorizeTicketRecordAccessConcealed } from './ticketRecordAuthorization';
 import { commentVisibleToClient, type CommentThreadVisibility } from './commentVisibility';
+import { resolveNamedCommentMutationTarget } from './conversations/namedCommentMutationTarget';
 
 type Conn = Knex | Knex.Transaction;
 
 export interface ReactionTarget {
   comment_id: string;
   ticket_id: string;
+  named?: true;
 }
 
 export interface ReactionTargetResolution {
@@ -24,8 +28,10 @@ export interface ReactionTargetResolution {
 /**
  * Single authorized resolver for comment-reaction actions.
  *
- * - One tenant-scoped `comments` query for all (deduplicated) IDs, plus at most one
- *   `comment_threads` query (only needed for non-MSP principals).
+ * - Mutations may also resolve a named message in the owning transaction, with current conversation
+ *   access checked before ticket mutation rules. Native reaction reads only include the main stream.
+ * - One tenant-scoped main-stream query for all (deduplicated) IDs, plus at most one
+ *   visibility query for non-MSP principals.
  * - The ticket authorizer runs once per distinct `ticket_id`, never once per comment; a
  *   ticket denial (or error, including a missing ticket) denies every comment on it.
  *   `action` is 'update' for reaction writes and 'read' for reaction reads.
@@ -40,16 +46,18 @@ export interface ReactionTargetResolution {
 export async function resolveReactionTargets(
   trx: Conn,
   tenant: string,
-  user: { user_type?: string | null } & Record<string, any>,
+  user: { user_id: string; user_type?: string | null } & Record<string, any>,
   commentIds: string[],
   action: 'read' | 'update',
 ): Promise<ReactionTargetResolution> {
   const ids = [...new Set(commentIds)];
   const authorized = new Map<string, ReactionTarget>();
   const denied = new Set<string>(ids);
-  if (ids.length === 0) return { authorized, denied };
+  const validIds = ids.filter(isConversationUuid);
+  if (validIds.length === 0) return { authorized, denied };
 
   const rows: Array<{
+    named?: true;
     comment_id: string;
     ticket_id: string | null;
     thread_id: string | null;
@@ -57,8 +65,23 @@ export async function resolveReactionTargets(
     publish_state: 'published' | 'scheduled' | 'canceled' | null;
     deleted_at: string | null;
   }> = await tenantDb(trx, tenant).table('comments')
-    .whereIn('comment_id', ids)
+    .whereIn('comment_id', validIds)
+    .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
     .select('comment_id', 'ticket_id', 'thread_id', 'is_internal', 'publish_state', 'deleted_at');
+
+  if (action === 'update' && trx.isTransaction) {
+    const nativeIds = new Set(rows.map((row) => row.comment_id));
+    for (const id of validIds) {
+      if (nativeIds.has(id)) continue;
+      const comment = (await resolveNamedCommentMutationTarget(trx as Knex.Transaction, tenant, user, id))?.comment;
+      if (comment?.ticket_id) {
+        rows.push({
+          comment_id: id, ticket_id: comment.ticket_id, thread_id: comment.thread_id ?? null,
+          is_internal: true, publish_state: 'published', deleted_at: null, named: true,
+        });
+      }
+    }
+  }
 
   const isMsp = isMspPrincipalUserType(user?.user_type);
 
@@ -96,7 +119,7 @@ export async function resolveReactionTargets(
 
   for (const row of candidates) {
     if (ticketAllowed.get(row.ticket_id as string)) {
-      authorized.set(row.comment_id, { comment_id: row.comment_id, ticket_id: row.ticket_id as string });
+      authorized.set(row.comment_id, { comment_id: row.comment_id, ticket_id: row.ticket_id as string, ...(row.named ? { named: row.named } : {}) });
       denied.delete(row.comment_id);
     }
   }

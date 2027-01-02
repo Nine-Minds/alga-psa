@@ -274,3 +274,27 @@ describe('renewalsQueueActions create draft behavior', () => {
      vi.useRealTimers();
    }
  });
+
+
+describe('markRenewalQueueItemRenewing transaction outcome', () => {
+  it('maps a rejected transaction and preserves a successful result', async () => {
+    hasPermission.mockResolvedValue(true);
+    const success = {
+      client_contract_id: 'source',
+      previous_status: 'pending',
+      status: 'renewing',
+      updated_at: '2026-11-25T00:00:00Z',
+    };
+    const transaction = vi.fn()
+      .mockRejectedValueOnce(new Error('Renewal work item not found'))
+      .mockResolvedValueOnce(success);
+    createTenantKnex.mockResolvedValue({ knex: { transaction } });
+
+    const { markRenewalQueueItemRenewing } = await import('@alga-psa/billing/actions/renewalsQueueActions');
+    await expect(markRenewalQueueItemRenewing('source')).resolves.toEqual({
+      actionError: 'Renewal work item not found. It may have been updated or deleted. Please refresh and try again.',
+      messageKey: 'msp/contracts:errors.renewals.workItemNotFound',
+    });
+    await expect(markRenewalQueueItemRenewing('source')).resolves.toEqual(success);
+  });
+});

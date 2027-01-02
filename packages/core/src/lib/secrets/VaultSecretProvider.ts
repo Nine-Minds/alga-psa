@@ -15,6 +15,38 @@ type SecretDocument = Record<string, unknown>;
 /** App secrets are edited by hand and rarely, so a change may take this long to reach a running process. */
 const APP_SECRET_DOCUMENT_TTL_MS = 60_000;
 
+type KvV2Document = {
+  data?: Record<string, unknown>;
+  metadata?: { version?: number };
+};
+
+const MAX_KV_CAS_ATTEMPTS = 12;
+
+function vaultStatus(error: unknown): number | undefined {
+  return (error as { response?: { statusCode?: number } })?.response?.statusCode;
+}
+
+/**
+ * KV v2 also answers 404 when the latest version is soft-deleted or destroyed. That body
+ * carries the version's metadata, and a later write must compare-and-set against it.
+ */
+function deletedKvVersion(error: unknown): number {
+  const body = (error as { response?: { body?: { data?: KvV2Document } } })?.response?.body;
+  const version = Number(body?.data?.metadata?.version);
+  return Number.isInteger(version) && version > 0 ? version : 0;
+}
+
+function isKvCasConflict(error: unknown): boolean {
+  const vaultError = error as {
+    response?: { statusCode?: number; body?: { errors?: unknown } };
+    message?: string;
+  };
+  if (vaultError.response?.statusCode !== 400) return false;
+  const errors = vaultError.response.body?.errors;
+  const detail = Array.isArray(errors) ? errors.join(' ') : '';
+  return /check.and.set|cas|current version/i.test(`${detail} ${vaultError.message ?? ''}`);
+}
+
 /**
  * A secret provider that retrieves secrets from HashiCorp Vault.
  *
@@ -80,8 +112,9 @@ export class VaultSecretProvider implements ISecretProvider {
    * Reads the secret document at a path. Assumes KV v2, where the keys are nested under `data.data`.
    * @returns The document (empty when the path has none), or undefined when the read failed.
    */
-  private async readSecretDocument(secretPath: string): Promise<SecretDocument | undefined> {
+  private async readSecretDocument(secretPath: string, options?: { strict?: boolean }): Promise<SecretDocument | undefined> {
     if (!this.isInitialized || !this.client) {
+      if (options?.strict) throw new Error('Vault secret provider is not initialized');
       logger.error('VaultSecretProvider: Attempted to read secret while provider is not initialized.');
       return undefined;
     }
@@ -98,6 +131,7 @@ export class VaultSecretProvider implements ISecretProvider {
         logger.debug(`VaultSecretProvider: Secret path not found (404): ${secretPath}`);
         return {};
       }
+      if (options?.strict) throw new Error(`Unable to read tenant secrets from Vault (status ${statusCode ?? 'unknown'})`);
       logger.error(`VaultSecretProvider: Error reading secret from path ${secretPath}: ${errorMessage} (Status: ${statusCode || 'N/A'})`);
       return undefined;
     }
@@ -107,12 +141,14 @@ export class VaultSecretProvider implements ISecretProvider {
     document: SecretDocument | undefined,
     secretPath: string,
     secretName: string,
+    options?: { strict?: boolean },
   ): string | undefined {
     const secretValue = document?.[secretName];
-    if (!secretValue) {
+    if (secretValue == null || (!options?.strict && !secretValue)) {
       return undefined;
     }
     if (typeof secretValue !== 'string') {
+      if (options?.strict) throw new Error('Vault secret value must be a string');
       logger.warn(`VaultSecretProvider: Secret value for key '${secretName}' at path '${secretPath}' is not a string.`);
       return undefined;
     }
@@ -150,8 +186,10 @@ export class VaultSecretProvider implements ISecretProvider {
    * @param name - The name (key) of the secret within the application secret path.
    * @returns A promise resolving to the secret string or undefined.
    */
-  async getAppSecret(name: string): Promise<string | undefined> {
-    return this.secretFromDocument(await this.readAppSecretDocument(), this.appSecretPath, name);
+  async getAppSecret(name: string, options?: { strict?: boolean }): Promise<string | undefined> {
+    const document = await this.readAppSecretDocument();
+    if (document === undefined && options?.strict) throw new Error('Unable to read application secrets from Vault');
+    return this.secretFromDocument(document, this.appSecretPath, name);
   }
 
   /**
@@ -161,14 +199,14 @@ export class VaultSecretProvider implements ISecretProvider {
    * @param name - The name (key) of the secret within the tenant's secret path.
    * @returns A promise resolving to the secret string or undefined.
    */
-  async getTenantSecret(tenantId: string, name: string): Promise<string | undefined> {
+  async getTenantSecret(tenantId: string, name: string, options?: { strict?: boolean }): Promise<string | undefined> {
     if (!tenantId) {
       logger.warn('VaultSecretProvider: tenantId is required for getTenantSecret.');
       return undefined;
     }
     // Replace placeholder in the template
     const tenantPath = this.tenantSecretPathTemplate.replace('{tenantId}', tenantId);
-    return this.secretFromDocument(await this.readSecretDocument(tenantPath), tenantPath, name);
+    return this.secretFromDocument(await this.readSecretDocument(tenantPath, options), tenantPath, name, options);
   }
 
   /**
@@ -201,25 +239,10 @@ export class VaultSecretProvider implements ISecretProvider {
     }
 
     try {
-      // For KV v2, we need to merge the new secret with existing ones at the path
-      let existingData: Record<string, unknown> = {};
-      try {
-        const response = await (await this.authenticated(this.client)).read(tenantPath);
-        if (response && response.data && response.data.data) {
-          existingData = response.data.data;
-        }
-      } catch (readError: unknown) {
-        const vaultError = readError as { response?: { statusCode?: number } };
-        // Ignore 404 errors, as the path might not exist yet
-        if (vaultError.response?.statusCode !== 404) {
-          throw readError;
-        }
-        logger.debug(`VaultSecretProvider: Secret path '${tenantPath}' not found during read for set, will create.`);
-      }
-
-      const newData = { ...existingData, [name]: value };
-      logger.debug(`VaultSecretProvider: Writing secret key '${name}' to path: ${tenantPath}`);
-      await (await this.authenticated(this.client)).write(tenantPath, { data: newData });
+      await this.mutateTenantSecretDocument(tenantPath, (existingData) => ({
+        ...existingData,
+        [name]: value,
+      }));
       logger.info(`VaultSecretProvider: Successfully set secret key '${name}' for tenant '${tenantId}'.`);
     } catch (error: unknown) {
       const vaultError = error as { response?: { statusCode?: number }; message?: string };
@@ -251,30 +274,13 @@ export class VaultSecretProvider implements ISecretProvider {
     const tenantPath = this.tenantSecretPathTemplate.replace('{tenantId}', tenantId);
 
     try {
-      // Read the current secrets at the path
-      logger.debug(`VaultSecretProvider: Reading path '${tenantPath}' to delete key '${name}'.`);
-      const response = await (await this.authenticated(this.client)).read(tenantPath);
-
-      // Check if the path and data exist
-      if (response && response.data && response.data.data) {
-        const currentData = response.data.data as Record<string, unknown>;
-
-        // Check if the key exists
-        if (name in currentData) {
-          logger.debug(`VaultSecretProvider: Found key '${name}' at path '${tenantPath}', preparing to delete.`);
-          delete currentData[name];
-
-          logger.debug(`VaultSecretProvider: Writing updated data (without key '${name}') back to path: ${tenantPath}`);
-          await (await this.authenticated(this.client)).write(tenantPath, { data: currentData });
-          logger.info(`VaultSecretProvider: Successfully deleted secret key '${name}' for tenant '${tenantId}'.`);
-        } else {
-          // Key doesn't exist, consider it deleted (idempotent)
-          logger.debug(`VaultSecretProvider: Key '${name}' not found at path '${tenantPath}' during delete operation (already deleted?).`);
-        }
-      } else {
-        // Path doesn't exist, consider it deleted (idempotent)
-        logger.debug(`VaultSecretProvider: Secret path '${tenantPath}' not found during delete operation (already deleted?).`);
-      }
+      await this.mutateTenantSecretDocument(tenantPath, (currentData) => {
+        if (!(name in currentData)) return null;
+        const nextData = { ...currentData };
+        delete nextData[name];
+        return nextData;
+      });
+      logger.info(`VaultSecretProvider: Successfully deleted secret key '${name}' for tenant '${tenantId}'.`);
     } catch (error: unknown) {
       const vaultError = error as { response?: { statusCode?: number }; message?: string };
       const statusCode = vaultError.response?.statusCode;
@@ -288,5 +294,58 @@ export class VaultSecretProvider implements ISecretProvider {
         throw new Error(`Failed to delete tenant secret: ${errorMessage}`);
       }
     }
+  }
+
+  /**
+   * Mutates a KV v2 document with compare-and-set. Vault's version check makes
+   * the read/merge/write atomic across processes; conflicts retry from the latest
+   * version so unrelated tenant keys are preserved.
+   */
+  private async mutateTenantSecretDocument(
+    tenantPath: string,
+    mutate: (data: Record<string, unknown>) => Record<string, unknown> | null,
+  ): Promise<void> {
+    if (!this.client) throw new Error('Vault provider not initialized.');
+
+    for (let attempt = 0; attempt < MAX_KV_CAS_ATTEMPTS; attempt += 1) {
+      let currentData: Record<string, unknown> = {};
+      let version = 0;
+      // Authenticate outside the try blocks: an unreadable token file is neither a missing
+      // document nor a compare-and-set conflict.
+      const reader = await this.authenticated(this.client);
+      try {
+        const response = await reader.read(tenantPath);
+        const document = response?.data as KvV2Document | undefined;
+        currentData = document?.data ?? {};
+        version = Number(document?.metadata?.version);
+        if (!Number.isInteger(version) || version < 1) {
+          throw new Error('Vault KV v2 response did not include a valid secret version.');
+        }
+      } catch (error: unknown) {
+        if (vaultStatus(error) !== 404) throw error;
+        version = deletedKvVersion(error);
+      }
+
+      const nextData = mutate(currentData);
+      if (nextData === null) return;
+
+      const writer = await this.authenticated(this.client);
+      try {
+        await writer.write(tenantPath, {
+          options: { cas: version },
+          data: nextData,
+        });
+        return;
+      } catch (error: unknown) {
+        if (isKvCasConflict(error) && attempt < MAX_KV_CAS_ATTEMPTS - 1) {
+          const backoffMs = Math.min(5 * (2 ** attempt), 100) + Math.floor(Math.random() * 11);
+          await new Promise((resolve) => setTimeout(resolve, backoffMs));
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    throw new Error(`Vault KV v2 compare-and-set did not converge after ${MAX_KV_CAS_ATTEMPTS} attempts.`);
   }
 }

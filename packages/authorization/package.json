@@ -18,6 +18,10 @@
       "types": "./src/kernel/*.ts",
       "import": "./dist/kernel/*.js"
     },
+    "./catalogCostAccess": {
+      "import": "./dist/catalogCostAccess.js",
+      "types": "./src/catalogCostAccess.ts"
+    },
     "./quoteSelfApproval": {
       "import": "./dist/quoteSelfApproval.js",
       "types": "./src/quoteSelfApproval.ts"
@@ -62,9 +66,21 @@
       "import": "./dist/assetReadAuthorization.js",
       "types": "./src/assetReadAuthorization.ts"
     },
+    "./roleGrantAuthorization": {
+      "import": "./dist/roleGrantAuthorization.js",
+      "types": "./src/roleGrantAuthorization.ts"
+    },
+    "./permissionSubset": {
+      "import": "./dist/permissionSubset.js",
+      "types": "./src/permissionSubset.ts"
+    },
     "./ticketRecordAuthorization": {
       "import": "./dist/ticketRecordAuthorization.js",
       "types": "./src/ticketRecordAuthorization.ts"
+    },
+    "./slaCorrectionAuthorization": {
+      "import": "./dist/slaCorrectionAuthorization.js",
+      "types": "./src/slaCorrectionAuthorization.ts"
     },
     "./rbac": {
       "import": "./dist/rbac.js",
@@ -134,6 +150,10 @@
       "import": "./dist/ticketReadAuthorization.js",
       "types": "./src/ticketReadAuthorization.ts"
     },
+    "./serviceRequestReadAuthorization": {
+      "import": "./dist/serviceRequestReadAuthorization.js",
+      "types": "./src/serviceRequestReadAuthorization.ts"
+    },
     "./clientScopeAuthorization": {
       "import": "./dist/clientScopeAuthorization.js",
       "types": "./src/clientScopeAuthorization.ts"
@@ -158,9 +178,29 @@
       "import": "./dist/recordProjectionDescriptors.js",
       "types": "./src/recordProjectionDescriptors.ts"
     },
+    "./catalogQuery": {
+      "import": "./dist/catalogQuery.js",
+      "types": "./src/catalogQuery.ts"
+    },
     "./recordCreateAuthorization": {
       "import": "./dist/recordCreateAuthorization.js",
       "types": "./src/recordCreateAuthorization.ts"
+    },
+    "./clientReadAuthorization": {
+      "types": "./src/clientReadAuthorization.ts",
+      "import": "./dist/clientReadAuthorization.js"
+    },
+    "./redaction": {
+      "types": "./src/redaction.ts",
+      "import": "./dist/redaction.js"
+    },
+    "./clientFieldRedaction": {
+      "types": "./src/clientFieldRedaction.ts",
+      "import": "./dist/clientFieldRedaction.js"
+    },
+    "./quoteActionAuthorization": {
+      "import": "./dist/quoteActionAuthorization.js",
+      "types": "./src/quoteActionAuthorization.ts"
     }
   },
   "scripts": {

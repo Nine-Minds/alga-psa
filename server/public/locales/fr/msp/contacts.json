@@ -34,13 +34,9 @@
     "description": "Page principale de gestion des contacts avec recherche, filtres, vue en liste et actions groupées",
     "heading": "Contacts",
     "sharedMailbox": "Boîte aux lettres partagée",
-    "addContact": "+ Ajouter un contact",
+    "addContact": "Nouveau contact",
     "actions": "Actions",
     "searchPlaceholder": "Rechercher des contacts, notes et interactions",
-    "clientFilter": {
-      "placeholder": "Tous les clients"
-    },
-    "resetFilters": "Réinitialiser",
     "loadFailed": "Impossible de charger les contacts.",
     "unknownClient": "Client inconnu",
     "noClient": "Aucun client",
@@ -411,7 +407,7 @@
       "resendCount_other": "renvoyée {{count}} fois",
       "unusable": {
         "contactInactive": "Ce contact est inactif, le lien ne peut donc pas être utilisé. Réactivez le contact, puis envoyez une nouvelle invitation.",
-        "emailChanged": "Cette invitation a été envoyée à une adresse que le contact n'a plus, le lien ne fonctionne donc plus. Renvoyez-la pour qu'un nouveau lien parte vers l'adresse actuelle du contact."
+        "emailChanged": "Ce lien a expiré, car il a été envoyé à une ancienne adresse e-mail principale. Renvoyez l’invitation pour envoyer un nouveau lien à l’adresse e-mail principale actuelle."
       }
     },
     "actions": {
@@ -554,6 +550,7 @@
       "invalidEmail": "Veuillez saisir une adresse e-mail valide"
     },
     "errors": {
+      "emailExistsPrefix": "L’e-mail existe déjà :",
       "validationPrefix": "Veuillez corriger ce qui suit :",
       "emailExists": "L’e-mail existe déjà : un contact avec cette adresse e-mail existe déjà dans le système",
       "invalidReferencePrefix": "Référence invalide :",
@@ -579,7 +576,7 @@
       "reportsTo": "Rattaché à :",
       "reportsToPlaceholder": "Aucun responsable",
       "reportsToClear": "Effacer",
-      "reportsToHelp": "Doit être une personne du même client. Utilisé pour la visibilité « mon équipe » des tickets, appareils et projets dans le portail."
+      "reportsToHelp": "Doit être une personne du même client. Dans le portail, cette personne peut voir les demandes de service de toutes les personnes qui lui sont rattachées, directement ou indirectement, y compris les réponses. Cela s’applique même sans groupe de contacts. Également utilisé pour la visibilité « mon équipe » des tickets, appareils et projets dans le portail."
     },
     "loading": {
       "destinations": "Chargement des destinations..."
@@ -656,7 +653,6 @@
       "portalInvitation": "Invitation au portail"
     },
     "filter": {
-      "show": "Afficher :",
       "active": "Contacts actifs",
       "inactive": "Contacts inactifs",
       "all": "Tous les contacts",
@@ -671,7 +667,7 @@
     "actions": {
       "openMenu": "Ouvrir le menu",
       "quickView": "Aperçu rapide",
-      "addNewContact": "Ajouter un nouveau contact",
+      "addNewContact": "Ajouter un contact",
       "selectAll": "Sélectionner tous les contacts",
       "selectContact": "Sélectionner {{name}}",
       "inviteSelected": "Inviter au portail ({{selected}})",
@@ -700,7 +696,7 @@
     "loading": "Vérification des personnes pouvant être invitées...",
     "inviteCount": "{{total}} contacts seront invités au portail client.",
     "skipCount": "{{total}} seront ignorés :",
-    "visibilityNote": "Chaque invitation accorde l’accès que le contact possède déjà : {{grouped}} sont limités à un groupe de visibilité du portail, {{full}} obtiennent un accès complet aux données de portail de leur client.",
+    "visibilityNote": "Chaque invitation accorde l’accès que le contact possède déjà : {{grouped}} sont limités par un groupe de contacts, {{full}} voient tous les tickets, appareils et projets de leur client. Les demandes de service restent limitées aux leurs et à celles des personnes sous leur responsabilité, sauf si un groupe de contacts en partage davantage.",
     "skipReasons": {
       "alreadyHasPortalAccess": "a déjà accès au portail",
       "missingEmail": "aucune adresse e-mail utilisable",
@@ -790,12 +786,7 @@
       "addTicket": "Ajouter un ticket",
       "empty": "Aucun ticket trouvé pour ce contact",
       "filters": {
-        "allAssignees": "Tous les assignés",
-        "allPriorities": "Toutes les priorités",
-        "categoryPlaceholder": "Filtrer par catégorie",
-        "reset": "Réinitialiser",
-        "searchPlaceholder": "Rechercher des tickets...",
-        "statusPlaceholder": "Sélectionner un statut"
+        "searchPlaceholder": "Rechercher des tickets..."
       },
       "loadMore": {
         "label": "Charger plus de tickets",
@@ -890,8 +881,7 @@
     },
     "tickets": {
       "title": "Tickets",
-      "create": "Créer un ticket",
-      "createFirst": "Créer un ticket",
+      "create": "Ajouter un ticket",
       "empty": "Aucun ticket pour le moment",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -906,7 +896,6 @@
     "documents": {
       "title": "Documents",
       "add": "Ajouter un document",
-      "addFirst": "Ajouter un document",
       "empty": "Aucun document pour le moment",
       "fallbackTitle": "Document",
       "dialogTitle": "Documents du contact"
@@ -936,6 +925,16 @@
   },
   "errors": {
     "contact": {
+      "emailConflict": {
+        "additional": "Cette adresse e-mail est déjà une adresse supplémentaire de {{name}}.",
+        "additionalAtClient": "Cette adresse e-mail est déjà une adresse supplémentaire de {{name}} chez {{client}}.",
+        "additionalInactive": "Cette adresse e-mail est déjà une adresse supplémentaire de {{name}}, un contact inactif. Réactivez plutôt ce contact.",
+        "additionalInactiveAtClient": "Cette adresse e-mail est déjà une adresse supplémentaire de {{name}} chez {{client}}, un contact inactif. Réactivez plutôt ce contact.",
+        "inactive": "Cette adresse e-mail appartient déjà à {{name}}, un contact inactif. Réactivez plutôt ce contact.",
+        "inactiveAtClient": "Cette adresse e-mail appartient déjà à {{name}} chez {{client}}, un contact inactif. Réactivez plutôt ce contact.",
+        "named": "Cette adresse e-mail appartient déjà à {{name}} chez {{client}}.",
+        "namedNoClient": "Cette adresse e-mail appartient déjà à {{name}}, un contact sans client."
+      },
       "notFound": "Contact introuvable",
       "otherClient": "Autorisation refusée : impossible de gérer les contacts d’un autre client",
       "notAssociatedWithClient": "Le contact n’est associé à aucun client",
@@ -948,11 +947,11 @@
       "invalidDataFields": "Données de contact non valides. Veuillez vérifier tous les champs et réessayer.",
       "bulkEmailExists": "Un ou plusieurs contacts ont déjà cette adresse e-mail",
       "invalidReference": "Référence non valide dans les données de mise à jour",
-      "visibilityMissingField": "Un champ obligatoire du groupe de visibilité est manquant.",
-      "visibilityMissingFieldNamed": "Un champ obligatoire du groupe de visibilité est manquant : {{field}}.",
-      "visibilityReferenceInvalid": "Le contact, le groupe de visibilité ou le tableau sélectionné n’est plus valide. Veuillez actualiser la page et réessayer.",
-      "visibilityDuplicate": "Un groupe de visibilité avec ces informations existe déjà pour ce client.",
-      "visibilityInvalidData": "Données de groupe de visibilité non valides. Veuillez vérifier les informations du groupe et les tableaux sélectionnés.",
+      "visibilityMissingField": "Un champ obligatoire du groupe de contacts est manquant.",
+      "visibilityMissingFieldNamed": "Un champ obligatoire du groupe de contacts est manquant : {{field}}.",
+      "visibilityReferenceInvalid": "Le contact, le groupe de contacts ou le tableau sélectionné n’est plus valide. Veuillez actualiser la page et réessayer.",
+      "visibilityDuplicate": "Un groupe de contacts avec ces informations existe déjà pour ce client.",
+      "visibilityInvalidData": "Données de groupe de contacts non valides. Veuillez vérifier les informations du groupe et les tableaux sélectionnés.",
       "groupNameRequired": "Le nom du groupe est obligatoire",
       "readPermission": "Autorisation refusée : impossible de lire des contacts",
       "idRequired": "L’identifiant du contact est obligatoire",
@@ -979,11 +978,9 @@
       "validEmailsRequired": "Aucune adresse e-mail valide fournie",
       "checkEmailsFailed": "Une erreur inattendue s’est produite lors de la vérification des adresses e-mail existantes",
       "portalAdminRequired": "Un accès administrateur au portail client est requis",
-      "assignedGroupInvalid": "Le groupe de visibilité attribué n’est pas valide pour ce contact",
-      "groupNotFound": "Groupe de visibilité introuvable",
+      "assignedGroupInvalid": "Le groupe de contacts attribué n’est pas valide pour ce contact",
+      "groupNotFound": "Groupe de contacts introuvable",
       "boardsInvalid": "Un ou plusieurs tableaux ne sont pas valides pour ce locataire",
-      "groupCreateFailed": "La création du groupe de visibilité s’est terminée sans renvoyer d’identifiant de groupe",
-      "groupInUse": "Impossible de supprimer le groupe de visibilité tant qu’il est attribué à des contacts",
       "importEmailInvalid": "Format d’e-mail invalide pour le contact : {{name}}",
       "importClientMissing": "Client introuvable pour le contact : {{name}}",
       "importClientAmbiguous": "Plusieurs clients portent le nom {{name}} avec des majuscules différentes",
@@ -1028,52 +1025,25 @@
   },
   "portal": {
     "visibilityGroups": {
-      "scopeLabel": "Visibilité des tickets",
-      "scopeClient": "Tous les tickets de ce client",
-      "scopeContact": "Uniquement leurs propres tickets",
-      "scopeClientDescription": "Les membres voient tous les tickets de ce client sur les tableaux sélectionnés.",
-      "scopeContactDescription": "Les membres voient les tickets dont ils sont le contact, ceux des personnes qui leur sont rattachées et ceux qu’ils suivent. Les administrateurs du client voient toujours tout sur les tableaux sélectionnés, y compris les tickets sans contact.",
-      "assignmentHelp": "Attribuez un groupe pour limiter les tableaux ainsi que les tickets, appareils et projets visibles par cette personne, ou conservez l’accès complet au client.",
-      "assetScopeLabel": "Visibilité des appareils",
-      "assetScopeClient": "Tous les appareils de ce client",
-      "assetScopeContact": "Uniquement leurs propres appareils",
-      "assetScopeClientDescription": "Les membres voient tous les appareils de ce client, y compris ceux qui ne sont pas attribués.",
-      "assetScopeContactDescription": "Les membres ne voient que les appareils qui leur sont attribués ou qui sont attribués aux personnes qui leur sont rattachées. Les appareils non attribués sont masqués. Les administrateurs du client voient toujours tout.",
-      "projectScopeLabel": "Visibilité des projets",
-      "projectScopeClient": "Tous les projets de ce client",
-      "projectScopeContact": "Uniquement leurs propres projets",
-      "projectScopeClientDescription": "Les membres voient tous les projets de ce client.",
-      "projectScopeContactDescription": "Les membres ne voient que les projets dont le contact est eux-mêmes ou une personne qui leur est rattachée. Les projets sans contact sont masqués. Les administrateurs du client voient toujours tout.",
-      "scopeSummary": "Tickets : {{tickets}} · Appareils : {{devices}} · Projets : {{projects}}",
-      "scopeSummaryAll": "Tous",
-      "scopeSummaryOwn": "Propres",
+      "assignmentHelp": "Un groupe peut limiter les tableaux, tickets, appareils et projets que cette personne voit dans le portail client, et partager des demandes de service avec elle.",
       "managerScopeNote_one": "Sa vue inclut aussi les éléments de {{count}} personne qui lui est rattachée.",
       "managerScopeNote_other": "Sa vue inclut aussi les éléments de {{count}} personnes qui lui sont rattachées.",
       "managerScopeNote_few": "Sa vue inclut aussi les éléments de {{count}} personnes qui lui sont rattachées.",
       "managerScopeNote_many": "Sa vue inclut aussi les éléments de {{count}} de personnes qui lui sont rattachées.",
-      "assignmentLabel": "Groupe de visibilité des tickets",
-      "assignmentPlaceholder": "Sélectionner une affectation de visibilité",
-      "assignmentUpdated": "Affectation de visibilité du contact mise à jour",
-      "assignFailed": "Impossible d’attribuer le groupe de visibilité",
-      "manageLabel": "Groupes de visibilité du client",
-      "manageHelp": "Créez ou modifiez des groupes de tableaux et utilisez-les pour les affectations des contacts.",
-      "nameLabel": "Nom du groupe",
-      "nameRequired": "Le nom du groupe de visibilité est obligatoire",
-      "descriptionLabel": "Description",
-      "descriptionPlaceholder": "Description facultative",
-      "boardsLabel": "Tableaux",
-      "noBoards": "Aucun tableau disponible",
-      "createGroup": "Créer un groupe",
-      "updateGroup": "Mettre à jour le groupe",
-      "created": "Groupe de visibilité créé",
-      "updated": "Groupe de visibilité mis à jour",
-      "deleted": "Groupe de visibilité supprimé",
-      "deleteConfirm": "Supprimer ce groupe de visibilité ?",
-      "deleteFailed": "Impossible de supprimer le groupe de visibilité",
-      "saveFailed": "Impossible d’enregistrer le groupe de visibilité",
-      "loadFailed": "Impossible de charger le groupe de visibilité à modifier",
-      "empty": "Aucun groupe de visibilité pour le moment",
-      "fullAccess": "Accès complet"
+      "assignmentLabel": "Groupes de contacts",
+      "assignmentUpdated": "Groupes de contacts mis à jour",
+      "assignFailed": "Impossible de modifier les groupes de contacts",
+      "scopeSummaryGroup": "Du groupe et de l’équipe",
+      "serviceRequestSummary": "Demandes de service : {{serviceRequests}}",
+      "serviceRequestSummaryClient": "Toute l’entreprise",
+      "serviceRequestSummaryContact": "Propres et de l’équipe",
+      "notLimited": "non limité",
+      "manageLink": "Gérer les groupes de contacts de ce client",
+      "assignmentRules": "Chaque groupe restrictif accorde ses propres tableaux avec sa propre visibilité des tickets, et les groupes s’additionnent. Sans groupe restrictif, cette personne voit tous les tickets, appareils et projets de ce client. Les demandes de service restent limitées aux siennes et à celles des personnes sous sa responsabilité, sauf si un groupe en partage davantage.",
+      "noGroups": "Ce client n’a pas encore de groupe de contacts.",
+      "scopeSummary": "Tickets : {{tickets}} · Appareils : {{devices}} · Projets : {{projects}} · Demandes de service : {{serviceRequests}}",
+      "scopeSummaryAll": "Tous",
+      "scopeSummaryOwn": "Propres"
     }
   },
   "messages": {
@@ -1118,7 +1088,8 @@
     "clientChange": {
       "title": "Changer de client ?",
       "message": "Cette action supprime {{count}} lien(s) de site. Les sites appartiennent à un client et ne peuvent pas suivre le contact.",
-      "confirm": "Changer de client"
+      "confirm": "Changer de client",
+      "groupsMessage": "Cette action retire le contact de ses groupes de contacts : {{groups}}. Les groupes de contacts appartiennent à un client et ne peuvent pas suivre le contact."
     }
   }
 }

@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Benoemde betalingsvoorwaarden",
     "help": "Wijzigingen gelden voor toekomstige facturen. Gearchiveerde voorwaarden blijven gelden waar ze zijn toegewezen. U kunt een gearchiveerde naam opnieuw gebruiken.",
-    "add": "Voorwaarde toevoegen",
+    "add": "Nieuwe betalingsvoorwaarde",
     "name": "Naam",
     "rule": "Vervaldatumregel",
     "days": "Dagen na factuurdatum",
@@ -63,7 +63,6 @@
       "subtotal": "Subtotaal locatie",
       "unassigned": "Items zonder locatie",
       "pickerPlaceholder": "Selecteer een locatie",
-      "addLocationButton": "+ Locatie toevoegen",
       "removeGroup": "Locatie verwijderen",
       "emptyGroup": "Nog geen items voor deze locatie.",
       "needMoreLocations": "Deze klant heeft slechts één actieve locatie. Voeg een tweede locatie toe in de klantinstellingen om facturatie voor meerdere locaties mogelijk te maken.",
@@ -230,7 +229,6 @@
       "notSet": "Geen locatie geselecteerd",
       "groupHeading": "Locatie",
       "pickerPlaceholder": "Selecteer een locatie",
-      "addLocationButton": "+ Locatie toevoegen",
       "removeGroup": "Locatie verwijderen",
       "needMoreLocations": "Deze klant heeft slechts één actieve locatie. Voeg een tweede locatie toe in de klantinstellingen om offertes voor meerdere locaties mogelijk te maken.",
       "emptyGroup": "Nog geen items voor deze locatie.",
@@ -295,7 +293,11 @@
       "validUntil": "Geldig tot",
       "loadFailed": "Kan de offertegegevens niet laden. Mogelijk hebt u geen toegang tot deze offerte.",
       "acceptFailed": "Kan de offerte niet accepteren. Probeer het opnieuw.",
-      "rejectFailed": "Kan de offerte niet afwijzen. Probeer het opnieuw."
+      "rejectFailed": "Kan de offerte niet afwijzen. Probeer het opnieuw.",
+      "totalChanged": {
+        "title": "Het totaal is gewijzigd",
+        "body": "Het totaal is gewijzigd van {{previous}} naar {{total}}. Deze offerte is niet geaccepteerd. Selecteer opnieuw Offerte accepteren om de offerte voor het nieuwe totaal te accepteren."
+      }
     },
     "publicDecision": {
       "accepted": {
@@ -313,7 +315,7 @@
       },
       "changed": {
         "title": "Deze offerte is gewijzigd",
-        "body": "Deze offerte is gewijzigd sinds u hem opende. Neem contact met ons op."
+        "body": "Deze offerte is gewijzigd sinds u hem opende. Laad de pagina opnieuw om het bijgewerkte totaal te zien."
       },
       "optionalItems": "Optionele items",
       "optionalHint": "Kies de optionele items die u wilt. Uw keuze wordt verzonden wanneer u accepteert.",
@@ -521,7 +523,6 @@
       "mixBoth": "terugkerend en eenmalig",
       "mixRecurring": "terugkerend",
       "mixOneTime": "eenmalig",
-      "addLocation": "+ Locatie toevoegen",
       "fromTemplate": "+ Uit sjabloon"
     },
     "clientFacing": {
@@ -581,6 +582,42 @@
       "transferred": "Overgedragen",
       "transaction": "Kredietactiviteit",
       "balance": "saldo {{amount}}"
+    },
+    "client": {
+      "title": "Tegoed en terugbetalingen",
+      "policyAutomatic": "Tegoed wordt automatisch gebruikt op facturen die daarvoor in aanmerking komen.",
+      "policyStaff": "Medewerkers van uw leverancier verrekenen uw tegoed met facturen.",
+      "refundCredit": "Terugbetalingstegoed (verloopt nooit)",
+      "neverExpires": "Verloopt nooit",
+      "includesNeverExpires": "Inclusief {{amount}} tegoed dat nooit verloopt",
+      "held": "{{amount}} vastgehouden, nu niet te gebruiken",
+      "onHold": "Vastgehouden",
+      "none": "Geen beschikbaar tegoed",
+      "repaymentDue": "Nieuwe betaling verschuldigd",
+      "amountDue": "Nu verschuldigd bedrag: {{amount}}",
+      "remaining": "{{amount}} resterend",
+      "remainingHeld": "{{amount}} resterend, vastgehouden",
+      "fromInvoice": "Van factuur",
+      "usedOnInvoice": "Gebruikt op factuur",
+      "restoredFromInvoice": "Teruggezet van factuur",
+      "creditNote": "Creditnota",
+      "invoiceHistory": "Terugbetalingen en tegoed voor deze factuur",
+      "historyFailed": "De tegoedgeschiedenis kan niet worden geladen.",
+      "method": {
+        "card": "oorspronkelijke kaart",
+        "bankAccount": "oorspronkelijke bankrekening",
+        "original": "oorspronkelijke betaalmethode"
+      },
+      "event": {
+        "cashReturned": "Teruggestort: {{method}}",
+        "repayment": "Opnieuw betalen: teruggestort naar {{method}}",
+        "cashInProgress": "Terugbetaling loopt: {{method}}",
+        "cashNotCompleted": "Terugbetaling niet voltooid: {{method}}",
+        "refundCreditIssued": "Terugbetalingstegoed toegekend",
+        "creditIssued": "Tegoed toegekend",
+        "creditApplied": "Tegoed gebruikt",
+        "creditRestored": "Tegoed teruggezet"
+      }
     }
   },
   "dashboard": {

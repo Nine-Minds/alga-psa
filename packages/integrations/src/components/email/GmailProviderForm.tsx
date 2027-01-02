@@ -10,8 +10,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
+import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ExternalLink } from 'lucide-react';
 import type { PublicEmailProvider } from './types';
@@ -50,7 +50,7 @@ export function GmailProviderForm({
   const [error, setError] = useState<string | null>(null);
   const [setupWarnings, setSetupWarnings] = useState<string[]>([]);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
-  const { oauthStatus, oauthData, autoSubmitCountdown, openOAuthPopup, cancelAutoSubmit, setOauthStatus } = useOAuthPopup<any>({ provider: 'google', countdownSeconds: 0 });
+  const { oauthStatus, autoSubmitCountdown, openOAuthPopup, cancelAutoSubmit, setOauthStatus } = useOAuthPopup<any>({ provider: 'google', countdownSeconds: 0 });
   const [defaultsOptions, setDefaultsOptions] = useState<{ value: string; label: string }[]>([]);
   const [googleConfigReady, setGoogleConfigReady] = useState(false);
 
@@ -119,7 +119,7 @@ export function GmailProviderForm({
     return () => window.removeEventListener('inbound-defaults-updated', onUpdate as any);
   }, []);
 
-  const onSubmit = async (data: GmailProviderFormData, providedOauthData?: any) => {
+  const onSubmit = async (data: GmailProviderFormData) => {
     setHasAttemptedSubmit(true);
     
     // Check if form is valid
@@ -131,18 +131,6 @@ export function GmailProviderForm({
     try {
       setLoading(true);
       setError(null);
-
-      // Use provided OAuth data if available, otherwise fall back to state
-      const activeOauthData = providedOauthData || oauthData;
-
-      // Debug OAuth data
-      console.log('🔧 Submitting Gmail provider with OAuth data:', {
-        hasProvidedOauthData: !!providedOauthData,
-        hasStateOauthData: !!oauthData,
-        hasActiveOauthData: !!activeOauthData,
-        activeOauthDataKeys: activeOauthData ? Object.keys(activeOauthData) : 'N/A',
-        activeOauthData: activeOauthData
-      });
 
       const payload = {
         tenant,
@@ -158,18 +146,11 @@ export function GmailProviderForm({
           client_secret: null,
           auto_process_emails: data.autoProcessEmails,
           label_filters: data.labelFilters ? data.labelFilters.split(',').map(l => l.trim()) : ['INBOX'],
-          max_emails_per_sync: data.maxEmailsPerSync,
-          // Include OAuth tokens if available from authorization
-          ...(activeOauthData && {
-            access_token: activeOauthData.accessToken,
-            refresh_token: activeOauthData.refreshToken,
-            token_expires_at: activeOauthData.expiresAt
-          })
+          max_emails_per_sync: data.maxEmailsPerSync ?? 50,
+          // The OAuth callback stores the tokens; they never pass through the browser.
         }
 
       }
-
-      console.log('📤 Final payload being sent:', JSON.stringify(payload, null, 2));
 
       // After OAuth, run automation once to set up Pub/Sub + watch
       const result = isEditing
@@ -270,15 +251,18 @@ export function GmailProviderForm({
       });
 
       if (!oauthResult.success) {
-        throw new Error((oauthResult as { success: false; error: string }).error || t('forms.gmail.validation.oauthInitiateFailed', { defaultValue: 'Failed to initiate OAuth' }));
+        // Show the server's reason (e.g. the application is open at another address).
+        setOauthStatus('error');
+        setError((oauthResult as { success: false; error: string }).error || t('forms.gmail.validation.oauthInitiateFailed', { defaultValue: 'Failed to initiate OAuth' }));
+        return;
       }
       const { authUrl } = oauthResult;
 
       // Open popup and handle callback + auto-submit
       openOAuthPopup(authUrl, {
         onAfterSuccess: () => {},
-        onAutoSubmit: (oauthDataForSubmit) => {
-          form.handleSubmit((data) => onSubmit(data, oauthDataForSubmit))();
+        onAutoSubmit: () => {
+          form.handleSubmit((data) => onSubmit(data))();
         },
         onError: (message) => setError(message),
       });
@@ -292,13 +276,13 @@ export function GmailProviderForm({
 
 
   return (
-    <form noValidate onSubmit={handleFormSubmit} className="space-y-6">
+    <form noValidate onSubmit={handleFormSubmit} className="space-y-block">
       {/* Error Display */}
       {hasAttemptedSubmit && Object.keys(form.formState.errors).length > 0 && (
         <Alert variant="destructive">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('forms.common.validation.requiredFieldsTitle', { defaultValue: 'Please fill in the required fields:' })}</p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="font-medium mb-head">{t('forms.common.validation.requiredFieldsTitle', { defaultValue: 'Please fill in the required fields:' })}</p>
+            <ul className="list-disc list-inside space-y-fact">
               {form.formState.errors.providerName && <li>{t('forms.gmail.requiredFields.providerName', { defaultValue: 'Configuration name' })}</li>}
               {form.formState.errors.mailbox && <li>{t('forms.gmail.requiredFields.gmailAddress', { defaultValue: 'Gmail address' })}</li>}
             </ul>
@@ -315,8 +299,8 @@ export function GmailProviderForm({
       {setupWarnings.length > 0 && (
         <Alert variant="warning">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('forms.gmail.messages.warningsTitle', { defaultValue: 'Setup completed with warnings:' })}</p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="font-medium mb-head">{t('forms.gmail.messages.warningsTitle', { defaultValue: 'Setup completed with warnings:' })}</p>
+            <ul className="list-disc list-inside space-y-fact">
               {setupWarnings.map((warning, idx) => (
                 <li key={idx}>{warning}</li>
               ))}
@@ -355,7 +339,7 @@ export function GmailProviderForm({
         <Alert variant="warning">
           <AlertDescription>
             <h4 className="font-medium">{t('forms.gmail.oauth.requiredTitle', { defaultValue: 'OAuth authorization required' })}</h4>
-            <p className="text-sm mt-1">
+            <p className="text-sm mt-title">
               {isEditing
                 ? t('forms.gmail.oauth.requiredDescriptionUpdate', {
                   defaultValue: 'You must complete OAuth authorization above before updating the provider to enable Gmail notifications.',
@@ -368,33 +352,20 @@ export function GmailProviderForm({
         </Alert>
       )}
 
-      {/* Basic Configuration */}
-      <BasicConfigCard
-        form={form}
-        hasAttemptedSubmit={hasAttemptedSubmit}
-        title={t('forms.gmail.basic.title', { defaultValue: 'Basic configuration' })}
-        description={t('forms.gmail.basic.description', { defaultValue: 'Basic settings for your Gmail email provider' })}
-      />
+      <SettingsSections>
+        {/* Basic Configuration */}
+        <BasicConfigCard
+          form={form}
+          hasAttemptedSubmit={hasAttemptedSubmit}
+          title={t('forms.gmail.basic.title', { defaultValue: 'Basic configuration' })}
+          description={t('forms.gmail.basic.description', { defaultValue: 'Basic settings for your Gmail email provider' })}
+        />
 
-      {/* Google OAuth */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('forms.gmail.oauth.sectionTitle', { defaultValue: 'Google OAuth' })}</CardTitle>
-          <CardDescription>
-            {t('forms.gmail.oauth.sectionDescription', { defaultValue: 'Uses the tenant-owned Google app configured in Settings → Integrations → Providers.' })}
-            <Button
-              id="google-console-link"
-              type="button"
-              variant="link"
-              className="p-0 h-auto ml-2"
-              onClick={() => window.open('https://console.cloud.google.com/apis/credentials', '_blank')}
-            >
-              <ExternalLink className="h-3 w-3 mr-1" />
-              {t('forms.gmail.oauth.setupLabel', { defaultValue: 'Google Cloud Console' })}
-            </Button>
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+        {/* Google OAuth */}
+        <SettingsSection
+          title={t('forms.gmail.oauth.sectionTitle', { defaultValue: 'Google OAuth' })}
+          description={t('forms.gmail.oauth.sectionDescription', { defaultValue: 'Uses the tenant-owned Google app configured in Settings → Integrations → Providers.' })}
+        >
           {!googleConfigReady && (
             <Alert variant="destructive">
               <AlertDescription>
@@ -418,50 +389,50 @@ export function GmailProviderForm({
               buttonSuccessText: t('forms.common.oauth.authorized', { defaultValue: 'Authorized' }),
             }}
           />
-        </CardContent>
-      </Card>
 
-  {/* Ticket Defaults selection */}
-  <Card>
-    <CardHeader>
-      <CardTitle>{t('forms.common.ticketDefaults.title', { defaultValue: 'Ticket defaults' })}</CardTitle>
-      <CardDescription>
-        {t('forms.common.ticketDefaults.description', { defaultValue: 'Select defaults to apply to email-created tickets' })}
-        <Button
-          id="manage-defaults-link"
-          type="button"
-          variant="link"
-          className="ml-2 p-0 h-auto"
-          onClick={() => window.dispatchEvent(new CustomEvent('open-defaults-tab'))}
+          <SettingsRow>
+            <Button
+              id="google-console-link"
+              type="button"
+              variant="link"
+              onClick={() => window.open('https://console.cloud.google.com/apis/credentials', '_blank')}
+            >
+              <ExternalLink className="h-3 w-3 mr-1" />
+              {t('forms.gmail.oauth.setupLabel', { defaultValue: 'Google Cloud Console' })}
+            </Button>
+          </SettingsRow>
+        </SettingsSection>
+
+        {/* Ticket Defaults selection */}
+        <SettingsSection
+          title={t('forms.common.ticketDefaults.title', { defaultValue: 'Ticket defaults' })}
+          description={t('forms.common.ticketDefaults.description', { defaultValue: 'Select defaults to apply to email-created tickets' })}
         >
-          {t('forms.common.actions.manageDefaults', { defaultValue: 'Manage defaults' })}
-        </Button>
-      </CardDescription>
-    </CardHeader>
-    <CardContent>
-      <CustomSelect
-        id="gmail-inbound-defaults-select"
-        label={t('forms.common.ticketDefaults.label', { defaultValue: 'Inbound ticket defaults' })}
-        value={(form.watch('inboundTicketDefaultsId') as any) || ''}
-        onValueChange={(v) => form.setValue('inboundTicketDefaultsId', v || undefined)}
-        options={defaultsOptions}
-        placeholder={t('forms.common.ticketDefaults.placeholder', { defaultValue: 'Select defaults (optional)' })}
-        allowClear
-      />
-      <div className="text-right">
-        <Button id="refresh-defaults-list" type="button" variant="outline" size="sm" onClick={() => window.dispatchEvent(new CustomEvent('inbound-defaults-updated'))}>
-          {t('forms.common.actions.refreshList', { defaultValue: 'Refresh list' })}
-        </Button>
-      </div>
-    </CardContent>
-  </Card>
+          <SettingsRow>
+            <CustomSelect
+              id="gmail-inbound-defaults-select"
+              label={t('forms.common.ticketDefaults.label', { defaultValue: 'Inbound ticket defaults' })}
+              value={(form.watch('inboundTicketDefaultsId') as any) || ''}
+              onValueChange={(v) => form.setValue('inboundTicketDefaultsId', v || undefined)}
+              options={defaultsOptions}
+              placeholder={t('forms.common.ticketDefaults.placeholder', { defaultValue: 'Select defaults (optional)' })}
+              allowClear
+            />
+            <Button id="refresh-defaults-list" type="button" variant="outline" onClick={() => window.dispatchEvent(new CustomEvent('inbound-defaults-updated'))}>
+              {t('forms.common.actions.refreshList', { defaultValue: 'Refresh list' })}
+            </Button>
+            <Button id="manage-defaults-link" type="button" variant="link" onClick={() => window.dispatchEvent(new CustomEvent('open-defaults-tab'))}>
+              {t('forms.common.actions.manageDefaults', { defaultValue: 'Manage defaults' })}
+            </Button>
+          </SettingsRow>
+        </SettingsSection>
 
-
-      <ProcessingSettingsCard
-        form={form}
-        title={t('forms.gmail.advanced.title', { defaultValue: 'Advanced settings' })}
-        description={t('forms.gmail.advanced.description', { defaultValue: 'Configure advanced email processing options' })}
-      />
+        <ProcessingSettingsCard
+          form={form}
+          title={t('forms.gmail.advanced.title', { defaultValue: 'Advanced settings' })}
+          description={t('forms.gmail.advanced.description', { defaultValue: 'Configure advanced email processing options' })}
+        />
+      </SettingsSections>
 
       {/* Form Actions */}
       <DrawerFooter className="items-center">

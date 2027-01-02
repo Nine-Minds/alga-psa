@@ -74,6 +74,77 @@ describe('resolveSelfHostTier — per-tenant binding', () => {
     const result = resolveSelfHostTier(makeRow());
     expect(result?.state).toBe('licensed');
   });
+
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  it('keeps a running trial when the stored license belongs to another tenant, and says so', () => {
+    verifyLicenseMock.mockReturnValue(validResult('tenant-A'));
+    const started = new Date(Date.now() - 5 * DAY_MS);
+    expect(resolveSelfHostTier(makeRow({ trial_started_at: started }), 'tenant-B')).toEqual({
+      state: 'trial',
+      tier: 'pro',
+      expiresAt: new Date(started.getTime() + 15 * DAY_MS),
+      daysRemaining: 10,
+      subscription: null,
+      licenseForOtherTenant: true,
+    });
+  });
+
+  it.each([
+    ['the trial has ended', { trial_started_at: new Date(Date.now() - 16 * DAY_MS) }],
+    ['there was no trial', { trial_started_at: null }],
+    ['the install chose CE', { edition_choice: 'ce', trial_started_at: new Date() }],
+  ])('reports the wrong tenant when %s', (_name, overrides) => {
+    verifyLicenseMock.mockReturnValue(validResult('tenant-A'));
+    expect(resolveSelfHostTier(makeRow(overrides), 'tenant-B')).toEqual({
+      state: 'license_wrong_tenant', tier: 'essentials', expiresAt: null, daysRemaining: null,
+      subscription: null, licenseForOtherTenant: true,
+    });
+  });
+
+  // verifyLicense reports an expired token as a failure; a token that expired
+  // after it was cached still comes back as valid.
+  const PAST_EXP = Math.floor(Date.now() / 1000) - 3600;
+  const expiredResults = (aud?: string) => [
+    ['reported expired', { valid: false, reason: 'expired', expiredAt: PAST_EXP, ...(aud ? { aud } : {}) }],
+    ['cached as valid', { valid: true, claims: { ...validResult(aud).claims, exp: PAST_EXP } }],
+  ] as const;
+
+  it.each(expiredResults('tenant-A'))('keeps a running trial when another tenant’s license has expired (%s)', (_name, verified) => {
+    verifyLicenseMock.mockReturnValue(verified);
+    const started = new Date(Date.now() - 5 * DAY_MS);
+    expect(resolveSelfHostTier(makeRow({ trial_started_at: started }), 'tenant-B')).toEqual({
+      state: 'trial', tier: 'pro', expiresAt: new Date(started.getTime() + 15 * DAY_MS), daysRemaining: 10,
+      subscription: null, licenseForOtherTenant: true,
+    });
+
+    expect(resolveSelfHostTier(makeRow({ trial_started_at: new Date(Date.now() - 16 * DAY_MS) }), 'tenant-B'))
+      .toMatchObject({ state: 'license_expired', tier: 'essentials', licenseForOtherTenant: true });
+    expect(resolveSelfHostTier({ ...makeRow({ trial_started_at: started }), license_scope: 'tenant' }, 'tenant-B'))
+      .toMatchObject({ state: 'license_expired', tier: 'essentials' });
+  });
+
+  it.each([...expiredResults('tenant-B'), ...expiredResults()])('still reports this tenant’s own or an unbound license as expired during a trial (%s)', (_name, verified) => {
+    verifyLicenseMock.mockReturnValue(verified);
+    const result = resolveSelfHostTier(makeRow({ trial_started_at: new Date() }), 'tenant-B');
+    expect(result).toMatchObject({ state: 'license_expired', tier: 'essentials' });
+    expect(result).not.toHaveProperty('licenseForOtherTenant');
+  });
+
+  it('never marks a license that is this tenant’s own or unbound', () => {
+    for (const aud of ['tenant-B', undefined]) {
+      verifyLicenseMock.mockReturnValue(validResult(aud));
+      const result = resolveSelfHostTier(makeRow({ trial_started_at: new Date() }), 'tenant-B');
+      expect(result).toMatchObject({ state: 'licensed' });
+      expect(result).not.toHaveProperty('licenseForOtherTenant');
+    }
+  });
+});
+
+it('independent scope never falls back to a running installation trial', () => {
+  verifyLicenseMock.mockReturnValue(validResult('tenant-A'));
+  expect(resolveSelfHostTier({ ...makeRow({ trial_started_at: new Date() }), license_scope: 'tenant' }, 'tenant-B'))
+    .toMatchObject({ state: 'license_wrong_tenant', tier: 'essentials' });
 });
 
 it.each([undefined, 'tenant-A', 'tenant-B'])('independent scope rejects unbound tokens even with expected tenant %s', expectedTenant => {

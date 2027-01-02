@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Create asset",
+        "label": "New asset",
         "description": "Open quick add to register a new asset"
       },
       "refreshData": {
@@ -116,7 +116,6 @@
   },
   "assetDashboardClient": {
     "title": "Asset workspace",
-    "description": "Operate at scale with filters, saved views, and bulk actions.",
     "reflection": {
       "label": "Asset dashboard"
     },
@@ -144,7 +143,7 @@
       "openActionsForAsset": "Open actions for asset {{name}}",
       "viewDetails": "View details",
       "editAsset": "Edit asset",
-      "createTicket": "Create ticket",
+      "createTicket": "Add ticket",
       "refreshData": "Refresh data",
       "fullAdd": "Full add"
     },
@@ -155,6 +154,7 @@
       "details": "Details",
       "status": "Status",
       "agent": "Agent",
+      "agentStatus": "Agent status",
       "client": "Client",
       "location": "Location",
       "actions": "Actions",
@@ -202,15 +202,12 @@
     },
     "filters": {
       "searchPlaceholder": "Search by name, tag, serial number, or source ID",
-      "reset": "Reset",
       "status": "Status",
       "type": "Type",
       "agent": "Agent",
-      "columns": "Columns",
       "client": {
         "loading": "Loading clients…",
-        "placeholder": "Client",
-        "clear": "Clear client filter"
+        "placeholder": "Client"
       },
       "rmmManaged": {
         "managed": "RMM managed",
@@ -235,39 +232,15 @@
         "stale": "Not audited in 90 days"
       },
       "sourceIdPlaceholder": "Source ID",
-      "sourceIdLabel": "Filter by source ID",
       "holderKind": {
         "any": "Any holder"
       },
       "overdue": {
-        "any": "Any due date",
         "overdue": "Overdue"
       },
       "acceptance": {
         "any": "Any acceptance"
       }
-    },
-    "activeFilters": {
-      "status": "Status: {{value}}",
-      "type": "Type: {{value}}",
-      "client": "Client: {{value}}",
-      "agent": "Agent: {{value}}",
-      "sourceId": "Source ID: {{value}}"
-    },
-    "columns": {
-      "select": "select",
-      "name": "name",
-      "asset_tag": "asset tag",
-      "asset_type": "asset type",
-      "details": "details",
-      "status": "status",
-      "agent_status": "agent status",
-      "client_name": "client name",
-      "location": "location",
-      "actions": "actions",
-      "import_source": "import source",
-      "held_by": "Held by",
-      "due": "Due"
     },
     "print": {
       "title": "Assets",
@@ -509,8 +482,7 @@
     "description": "Header chrome for the asset detail experience including identity, badges, and refresh actions",
     "assetTag": "Asset tag: {{tag}}",
     "actions": {
-      "createTicket": "Create ticket",
-      "menu": "Actions",
+      "createTicket": "Add ticket",
       "refreshing": "Refreshing...",
       "refreshData": "Refresh data",
       "rebootDevice": "Reboot device",
@@ -683,7 +655,7 @@
     "actions": {
       "viewClient": "View client",
       "manageClientLocations": "Manage client locations",
-      "createVendor": "Create vendor",
+      "createVendor": "New vendor",
       "clearHolder": "Clear holder"
     },
     "alerts": {
@@ -757,7 +729,6 @@
       "selectContact": "Select a contact",
       "noVendor": "No vendor",
       "selectVendor": "Select a vendor",
-      "purchaseCost": "0.00",
       "clientDefaultProfile": "Client default",
       "loadingOwnCompany": "Loading your company…"
     },
@@ -1039,7 +1010,7 @@
     },
     "defaultTitle": "Issue with {{name}}",
     "actions": {
-      "open": "Create ticket",
+      "open": "Add ticket",
       "create": "Create ticket",
       "creating": "Creating..."
     },
@@ -1091,7 +1062,7 @@
     "title": "Quick add asset",
     "description": "Quick-create asset flow with essential fields for adding a new asset record",
     "actions": {
-      "addAsset": "Add asset",
+      "addAsset": "New asset",
       "creating": "Creating...",
       "createAsset": "Create asset"
     },
@@ -1156,7 +1127,6 @@
       "modelName": "e.g., ThinkPad T14",
       "noVendor": "No vendor",
       "selectVendor": "Select vendor",
-      "purchaseCost": "0.00",
       "orderNumber": "Enter order number"
     },
     "sections": {
@@ -1375,7 +1345,6 @@
       "description": "Optional description...",
       "maintenanceType": "Select maintenance type",
       "frequency": "Select frequency",
-      "interval": "1",
       "nextMaintenanceDate": "Select date"
     },
     "frequencyOptions": {
@@ -1522,7 +1491,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Maintenance",
-    "description": "Command center for preventive work across all client assets.",
     "assetsLink": "Assets",
     "notRecorded": "Not recorded",
     "system": "System",
@@ -1571,7 +1539,7 @@
       "skip": "Skip",
       "skipTooltip": "Skip with a required reason — the plan advances to its next occurrence",
       "complete": "Complete maintenance",
-      "createTicket": "Create ticket",
+      "createTicket": "Add ticket",
       "openTicket": "Open ticket ↗",
       "pausePlan": "Pause plan"
     },
@@ -1606,14 +1574,13 @@
       "allStatuses": "All statuses",
       "completed": "Completed",
       "skipped": "Skipped",
-      "button": "Filters",
-      "allClients": "All clients",
       "allAssetTypes": "All asset types",
       "allPlanTypes": "All plan types",
       "due": "Due",
-      "clearAll": "Clear all",
-      "done": "Done",
-      "clientChip": "Client"
+      "clientChip": "Client",
+      "status": "Status",
+      "assetType": "Asset type",
+      "planType": "Plan type"
     },
     "viewMode": {
       "list": "List",
@@ -1676,7 +1643,8 @@
       "noChecklistPrefix": "No checklist on this plan —",
       "addStepsLink": "add steps on the asset",
       "noChecklistSuffix": "to guide technicians.",
-      "timeline": "Timeline"
+      "timeline": "Timeline",
+      "ticketRestricted": "A ticket is linked, but you do not have access to it."
     },
     "timeline": {
       "created": "Occurrence created",
@@ -1775,7 +1743,7 @@
     "title": "Service history",
     "description": "Service history tab summarizing maintenance and ticket activity for the asset",
     "actions": {
-      "createTicket": "Create ticket"
+      "createTicket": "Add ticket"
     },
     "table": {
       "ticketId": "Ticket ID",
@@ -2050,6 +2018,10 @@
       "shippedVendor": "Shipped to vendor",
       "returnedTo": "Returned to client ({{counterparty}})",
       "returned": "Returned to client",
+      "sealed": "Sealed in {{box}}",
+      "unsealed": "Box reopened: {{box}}",
+      "installedAtClient": "Installed at client site",
+      "aBox": "a staging box",
       "updated": "Custody details updated",
       "fields": {
         "purpose": "purpose",
@@ -2151,7 +2123,10 @@
       "workspaceMember": "This asset belongs to a shared workspace, so it cannot be assigned to one person.",
       "billingProfileUnavailable": "Selected billing profile is not available for this client.",
       "mspDefaultCompanyMissing": "Cannot save an MSP-owned asset because this tenant has no default company configured",
-      "mspClientMismatch": "MSP-owned assets must belong to your own company client record"
+      "mspClientMismatch": "MSP-owned assets must belong to your own company client record",
+      "ticketUpdateDenied": "You don't have permission to update this ticket.",
+      "projectUpdateDenied": "You don't have permission to update this project.",
+      "removeLinkDenied": "You don't have permission to remove this asset link."
     },
     "assetGroup": {
       "not_found": "Asset group not found.",
@@ -2237,7 +2212,7 @@
       "kind": "Lifecycle"
     },
     "actions": {
-      "add": "Add status",
+      "add": "New status",
       "rename": "Rename",
       "archive": "Archive",
       "openMenu": "Open menu",
@@ -2445,7 +2420,8 @@
         "allLocations": "All locations",
         "holder": "Holder",
         "allPurposes": "All purposes",
-        "mine": "Mine"
+        "mine": "Mine",
+        "anyHolder": "Any holder"
       },
       "empty": "No equipment is in custody for this view."
     },
@@ -2600,7 +2576,7 @@
       "empty": "No assets in this view.",
       "markPresent": "Mark present",
       "undoMark": "Undo",
-      "createTicket": "Create ticket",
+      "createTicket": "Add ticket",
       "ticketTitle": "Missing at site audit: {{asset}}",
       "ticketDescription": "Not found during the site audit started on {{date}}."
     },
@@ -2838,6 +2814,7 @@
       "location": "No equipment currently held at this location."
     },
     "errors": {
+      "load": "Could not load equipment.",
       "permissionDenied": "You do not have permission to view held equipment."
     },
     "sheet": {
@@ -2913,7 +2890,7 @@
       "expiringSoon": "Expiring soon"
     },
     "actions": {
-      "create": "Create license",
+      "create": "New license",
       "edit": "Edit",
       "delete": "Delete",
       "cancel": "Cancel",
@@ -3121,7 +3098,6 @@
   },
   "checkoutLedger": {
     "title": "Checkouts",
-    "description": "Every checkout across assets, licenses and stock: who holds what, when it is due and whether it has been accepted.",
     "filters": {
       "itemKind": "Item kind",
       "holderKind": "Holder kind",
@@ -3130,10 +3106,8 @@
       "acceptance": "Acceptance",
       "from": "Checked out from",
       "to": "Checked out to",
-      "clear": "Clear filters",
       "allItemKinds": "All item kinds",
       "allHolderKinds": "All holder kinds",
-      "allClients": "All clients",
       "allStatuses": "All statuses",
       "allAcceptance": "All acceptance states"
     },
@@ -3167,5 +3141,10 @@
     "loadError": "Unable to load the checkout ledger.",
     "exportFailed": "Unable to export the checkout ledger.",
     "exportTruncated": "Only the first {{cap}} of {{total}} checkouts were exported. Narrow the filters to export the rest."
+  },
+  "assetTagPreview": {
+    "loading": "Loading the next tag…",
+    "notAllowed": "You do not have permission to create assets for this client.",
+    "failed": "The next tag could not be loaded."
   }
 }

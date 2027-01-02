@@ -461,6 +461,21 @@ describe('qbo emulator', { shuffle: false }, () => {
     expect(((await unmodeled.json()) as any).Fault.Error[0].code).toBe('SIM_UNSUPPORTED');
   });
 
+  it('answers the bulk mapping Id lookup with inactive items only when asked, and omits unknown ids', async () => {
+    await controlPost('/control/qbo/seed/item', { id: '7001', name: 'Bulk Active', type: 'Service' });
+    await controlPost('/control/qbo/seed/item', { id: '7002', name: 'Bulk Retired', type: 'Service', active: false });
+    const run = async (q: string) =>
+      (await (await fetch(api(`/query?query=${encodeURIComponent(q)}`), { headers: authed })).json()) as any;
+    const where = `SELECT Id FROM Item WHERE Id IN ('7001', '7002', '99999999')`;
+
+    const all = await run(`${where} AND Active IN (true, false) MAXRESULTS 1000`);
+    expect(all.QueryResponse.Item).toEqual([{ Id: '7001' }, { Id: '7002' }]);
+    const activeOnly = await run(`${where} MAXRESULTS 1000`);
+    expect(activeOnly.QueryResponse.Item).toEqual([{ Id: '7001' }]);
+    const capped = await run(`${where} AND Active IN (true, false) MAXRESULTS 1`);
+    expect(capped.QueryResponse.Item).toHaveLength(1);
+  });
+
   it('reads catalog items by ID through the vendor endpoint with realm isolation and missing-object faults', async () => {
     for (const realmId of ['catalog-one', 'catalog-two']) {
       await controlPost('/control/qbo/seed/realm', { realmId });
@@ -591,4 +606,43 @@ describe('qbo emulator', { shuffle: false }, () => {
     });
     expect(ok.status).toBe(200);
   });
+});
+
+it('serves journal entries on the wire: create, dated query, closed books and delete', async () => {
+  await controlPost('/control/qbo/seed/client', { clientId: 'journal-app', clientSecret: 'journal-secret' });
+  const tokens = await authorizeRealm('realm-sim', 'journal-app', 'journal-secret');
+  const headers = { authorization: `Bearer ${tokens.access_token}`, 'content-type': 'application/json' };
+  const post = async (path: string, body: unknown) =>
+    (await fetch(api(path), { method: 'POST', headers, body: JSON.stringify(body) })).json() as Promise<any>;
+  const query = async (text: string) =>
+    ((await (await fetch(api(`/query?query=${encodeURIComponent(text)}`), { headers })).json()) as any).QueryResponse;
+
+  const customer = (await controlPost('/control/qbo/seed/customer', { name: 'Journal Buyer' })).result;
+  const receivable = (await controlPost('/control/qbo/seed/account',
+    { name: 'Journal A/R', accountType: 'Accounts Receivable' })).result;
+  const clearing = (await controlPost('/control/qbo/seed/account', { name: 'Journal Bank', accountType: 'Bank' })).result;
+  expect((await query("SELECT * FROM Account WHERE AccountType = 'Accounts Receivable'")).Account)
+    .toEqual([expect.objectContaining({ Id: receivable.Id })]);
+  const line = (PostingType: string, value: string, extra = {}) => ({
+    Amount: 75, DetailType: 'JournalEntryLineDetail',
+    JournalEntryLineDetail: { PostingType, AccountRef: { value }, ...extra },
+  });
+  const body = { TxnDate: '2026-03-01', Line: [
+    line('Debit', receivable.Id, { Entity: { Type: 'Customer', EntityRef: { value: customer.Id } } }),
+    line('Credit', clearing.Id),
+  ] };
+
+  await controlPost('/control/qbo/actions/configure', { bookCloseDate: '2026-12-31' });
+  expect((await post('/journalentry', body)).Fault.Error[0].code).toBe('6210');
+  expect((await query('SELECT * FROM Preferences')).Preferences[0].AccountingInfoPrefs)
+    .toEqual({ BookCloseDate: '2026-12-31' });
+  await controlPost('/control/qbo/actions/configure', { bookCloseDate: null });
+
+  const entry = (await post('/journalentry', body)).JournalEntry;
+  const dated = "SELECT * FROM JournalEntry WHERE TxnDate >= '2026-03-01' STARTPOSITION 1 MAXRESULTS 10";
+  expect((await query(dated)).JournalEntry).toEqual([expect.objectContaining({ Id: entry.Id })]);
+  await post('/journalentry?operation=delete', { Id: entry.Id, SyncToken: entry.SyncToken });
+  expect(await query(dated)).toEqual({});
+  const gone = await fetch(api(`/journalentry/${entry.Id}`), { headers });
+  expect([gone.status, ((await gone.json()) as any).Fault.Error[0].code]).toEqual([400, '610']);
 });

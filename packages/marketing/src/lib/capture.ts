@@ -4,6 +4,7 @@ import { queueContactCreated, queueContactUpdated } from '@alga-psa/shared/lib/c
 import { persistGeneratedSuggestions, type GeneratedSuggestion } from '@alga-psa/opportunities/lib';
 import { recordMarketingEngagement } from './engagements';
 import { normalizeEmail } from './suppression';
+import { clearContactGroupForClientChange } from '@alga-psa/shared/models/contactModel';
 import { createClientWithDefaults } from '@alga-psa/shared/models/clientCreation';
 import type { CaptureSubmission } from '../schemas/marketingSchemas';
 
@@ -92,6 +93,12 @@ export async function submitCaptureInternal(
         clientId = String(client.client_id);
 
         if (contact) {
+          await clearContactGroupForClientChange(trx, tenant, {
+            contactId: String(contact.contact_name_id),
+            previousClientId: null,
+            nextClientId: clientId,
+            source: 'marketing_capture',
+          });
           await db.table('contacts')
             .where({ tenant, contact_name_id: contact.contact_name_id })
             .update({ client_id: clientId, updated_at: now });

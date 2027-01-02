@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/auth';
 import { getClientIdFromPortalUser } from '@alga-psa/db';
-import { isMspPrincipalUserType, type IUserWithRoles } from '@alga-psa/types';
+import { isClientUserType, isMspPrincipalUserType, type IUserWithRoles } from '@alga-psa/types';
 import { FEATURE_MINIMUM_TIER, TIER_LABELS, type TIER_FEATURES } from '@alga-psa/types';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import { resolveReportClientScope, type ReportDataResources } from '../../lib/reports/clientScope/reportClientScope';
@@ -130,7 +130,7 @@ export async function clientOutOfScopeError(
   clientId: string,
   dataResources?: ReportDataResources,
 ): Promise<ReportingActionError | null> {
-  if (user.user_type === 'client' && user.contact_id) {
+  if (isClientUserType(user.user_type) && user.contact_id) {
     const ownClient = await getClientIdFromPortalUser(conn, { user_type: 'client', contact_id: user.contact_id }, tenant);
     if (ownClient === clientId) return null;
   } else if (isMspPrincipalUserType(user.user_type)) {

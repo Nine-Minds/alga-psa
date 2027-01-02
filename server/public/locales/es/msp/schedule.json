@@ -176,14 +176,14 @@
       "teamsMeetingGenerated": "Reunión de Microsoft Teams creada"
     },
     "filters": {
-      "statusLabel": "Filtrar por estado",
       "statusOptions": {
         "all": "Todo",
         "pending": "Pendiente",
         "approved": "Aprobado",
         "declined": "Rechazado",
         "cancelled": "Cancelado"
-      }
+      },
+      "status": "Estado"
     },
     "fallbacks": {
       "invalidDateTime": "Fecha/hora no válida"
@@ -372,8 +372,7 @@
           "placeholder": "Déjelo vacío para usar el servicio predeterminado"
         },
         "bufferAfter": {
-          "label": "Tiempo de reserva entre citas (minutos)",
-          "placeholder": "15"
+          "label": "Tiempo de reserva entre citas (minutos)"
         },
         "defaultApprover": {
           "label": "Aprobadores",
@@ -511,6 +510,10 @@
     "exceptions": {
       "form": {
         "title": "Agregar excepción",
+        "rangeTitle": "Añadir excepciones",
+        "dateRange": {
+          "label": "Intervalo de fechas"
+        },
         "date": {
           "label": "Seleccionar fecha"
         },
@@ -519,6 +522,7 @@
           "placeholder": "Seleccionar usuario"
         },
         "isAvailable": {
+          "rangeLabel": "Disponible en estas fechas",
           "label": "Disponible en este día"
         },
         "reason": {
@@ -527,9 +531,12 @@
         }
       },
       "common": {
+        "unknownUser": "Usuario desconocido",
         "companyWide": "En toda la empresa"
       },
       "actions": {
+        "addingRange": "Añadiendo excepciones…",
+        "addRange": "Añadir excepciones",
         "add": "Agregar excepción"
       },
       "list": {
@@ -541,6 +548,10 @@
         }
       },
       "feedback": {
+        "addRangeError": "No se pudieron añadir las excepciones",
+        "invalidRange": "Selecciona un intervalo de 1 a {{maxDays}} días.",
+        "rangeResult": "Fechas añadidas: {{added}}. Fechas omitidas: {{skipped}}.",
+        "refreshError": "No se pudieron actualizar las excepciones existentes",
         "selectDateError": "Por favor seleccione una fecha",
         "addSuccess": "Excepción agregada",
         "addError": "No se pudo agregar la excepción",

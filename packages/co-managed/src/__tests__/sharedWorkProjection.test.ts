@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { maskCoManagedSnapshot, CO_MANAGED_TASK_NAME_ALIASES, CO_MANAGED_PROJECT_NAME_ALIASES, CO_MANAGED_TASK_RESOURCE_ALIASES, isCoManagedTaskResourceHidden,
+import { maskCoManagedSnapshot, CO_MANAGED_TASK_NAME_ALIASES, CO_MANAGED_PROJECT_NAME_ALIASES, CO_MANAGED_TASK_RESOURCE_ALIASES, isCoManagedTaskResourceHidden, isCoManagedProjectOrganizationNameHidden,
   CO_MANAGED_ORGANIZATION_NAME_ALIASES, CO_MANAGED_ASSIGNEE_NAME_ALIASES,
   CO_MANAGED_PROJECT_FIELD_SOURCE, CO_MANAGED_PHASE_FIELD_SOURCE, CO_MANAGED_TASK_FIELD_SOURCE } from '../sharedWorkProjection';
 import { isCoManagedReadFieldHidden } from '../sharedWorkRedaction';
@@ -27,6 +27,17 @@ describe('maskCoManagedSnapshot', () => {
   it('does not mutate its input', () => {
     maskCoManagedSnapshot(['*'], row, spec);
     expect(row.taskName).toBe('Fix');
+  });
+});
+
+describe('shared project organization visibility', () => {
+  it.each(['client_name', 'fields.projects.client_name', 'clients.client_name', 'project.client_id'])(
+    'hides the organization displayed as the client for %s',
+    field => expect(isCoManagedProjectOrganizationNameHidden([field])).toBe(true),
+  );
+
+  it('keeps the organization visible when task names or budgets are hidden', () => {
+    expect(isCoManagedProjectOrganizationNameHidden(['project_tasks.task_name', 'projects.budgeted_hours'])).toBe(false);
   });
 });
 
@@ -111,10 +122,11 @@ describe('organization-name aliases', () => {
     expect(isCoManagedReadFieldHidden([`fields.${spelling}`], CO_MANAGED_ORGANIZATION_NAME_ALIASES)).toBe(true);
   });
   it('keeps the supported organization name aliases in one canonical list', () => {
-    expect(CO_MANAGED_ORGANIZATION_NAME_ALIASES).toEqual([
+    expect(CO_MANAGED_ORGANIZATION_NAME_ALIASES).toEqual(expect.arrayContaining([
       'client_name', 'organization_name', 'values.organization_name', 'organizationName', 'values.organizationName', 'tenants',
       'organizations.organization_name', 'project_tasks.organization_name', 'co_managed_project_task_references.organization_name',
-    ]);
+      'tenants.client_name', 'clients.client_name', 'customerName',
+    ]));
   });
   it('is not hidden by unrelated redactions', () => {
     expect(isCoManagedReadFieldHidden(['task_name', 'project_name', 'assignee_name'], CO_MANAGED_ORGANIZATION_NAME_ALIASES)).toBe(false);

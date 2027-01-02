@@ -36,6 +36,8 @@ export interface HybridThreadNodeProps<TComment> {
    * Applies to the root level only; omit to always render every reply.
    */
   autoCollapseAfter?: number;
+  /** Reveal a linked reply, including replies in collapsed branches. */
+  revealCommentId?: string;
   /**
    * Deepest indent level. Replies below it render flat, in order, at that
    * level (no further indentation or thread bar), so narrow columns keep
@@ -125,6 +127,7 @@ export function HybridThreadNode<TComment>({
   onOpenPanel,
   depth = 0,
   autoCollapseAfter,
+  revealCommentId,
   maxIndentDepth,
 }: HybridThreadNodeProps<TComment>): React.ReactElement | null {
   const { t } = useTranslation('common');
@@ -139,6 +142,14 @@ export function HybridThreadNode<TComment>({
     }
     prevChildCountRef.current = children.length;
   }, [children.length]);
+  const linkedReply = revealCommentId && (depth > 0 || group.comments.some((entry) => getCommentId(entry) === revealCommentId))
+    ? revealCommentId : undefined;
+  React.useEffect(() => {
+    if (linkedReply) {
+      setIsExpanded(true);
+      setShowAllChildren(true);
+    }
+  }, [linkedReply]);
   if (!commentId) {
     return null;
   }
@@ -174,6 +185,7 @@ export function HybridThreadNode<TComment>({
                 renderThreadBar={renderThreadBar}
                 onOpenPanel={onOpenPanel}
                 depth={depth}
+                revealCommentId={linkedReply}
                 maxIndentDepth={maxIndentDepth}
               />
             </div>
@@ -238,6 +250,7 @@ export function HybridThreadNode<TComment>({
                     onOpenPanel={onOpenPanel}
                     depth={depth + 1}
                     autoCollapseAfter={autoCollapseAfter}
+                    revealCommentId={linkedReply}
                     maxIndentDepth={maxIndentDepth}
                   />
                 );

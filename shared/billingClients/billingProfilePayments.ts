@@ -19,6 +19,26 @@ import { ensureClientDefaultBillingProfile } from './billingProfiles';
 
 export const PAYMENT_METHODS_TABLE = 'payment_methods';
 
+/** Match absence of the payments entry point itself, including its exact specifier. */
+export function isMissingEnterprisePaymentsModule(error: unknown): boolean {
+  const loaderError = error as { code?: string; message?: string } | null;
+  return (
+    (loaderError?.code === 'MODULE_NOT_FOUND' || loaderError?.code === 'ERR_MODULE_NOT_FOUND') &&
+    /^Cannot find (?:module|package) ['"]@enterprise\/lib\/payments['"](?:\s|$)/.test(loaderError.message ?? '')
+  );
+}
+
+/** PostgreSQL may omit the table field on undefined-relation errors. */
+export function isMissingPaymentRelation(error: unknown, ...relations: string[]): boolean {
+  const dbError = error as { code?: string; table?: string; message?: string } | null;
+  if (dbError?.code !== '42P01') return false;
+
+  // Knex prefixes the server message with the query. Match only the relation
+  // in the diagnostic suffix so a table mentioned in the SQL cannot match.
+  const relation = dbError.table ?? dbError.message?.match(/relation "([^"]+)" does not exist\s*$/)?.[1];
+  return typeof relation === 'string' && relations.includes(relation.replace(/^public\./, ''));
+}
+
 export interface PaymentMethodRow {
   payment_method_id: string;
   client_id: string;
@@ -72,7 +92,7 @@ export async function listPaymentMethods(
   clientId: string,
   billingProfileId?: string | null,
   permittedProfileIds?: readonly string[],
-): Promise<PaymentMethodRow[]> {
+): Promise<Array<PaymentMethodRow & { status: string }>> {
   const query = tenantDb(knex, tenant)
     .table(PAYMENT_METHODS_TABLE)
     .where({ client_id: clientId, is_deleted: false });
@@ -94,6 +114,7 @@ export async function listPaymentMethods(
       'exp_month',
       'exp_year',
       'is_default',
+      'status',
     );
 }
 

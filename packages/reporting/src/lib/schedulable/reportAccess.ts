@@ -18,7 +18,8 @@ import { getUserWithRoles, tenantDb } from '@alga-psa/db';
 import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { assertReportAccess, resolveRosterScope } from '../../catalog/assertReportAccess';
 import { ClientScopeRefusedError } from '../reports/clientScope/refusal';
-import type { ReportId } from '../../catalog/reportCatalog';
+import { resolveProfitabilityFigures } from '../../catalog/profitabilityFigures';
+import { reportScopeResources, type ReportId } from '../../catalog/reportCatalog';
 import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 import type { ProductCode, TenantTier, IUserWithRoles } from '@alga-psa/types';
 import { resolveReportClientScope } from '../reports/clientScope/reportClientScope';
@@ -130,12 +131,30 @@ export async function checkScheduledReportAccess(
     }
   }
 
+  // The file is rendered as its owner and the same bytes go to every recipient, so it
+  // may hold no more than this person's own rules let them see.
+  if (entry.id === 'profitability') {
+    const requestCache = input.caches?.authorization;
+    const figures = await resolveProfitabilityFigures(knex, { tenant, user: user as IUserWithRoles, requestCache });
+    if (figures === 'refused') {
+      return refuse('missing_permission', 'This user’s access rules hide fields the report needs');
+    }
+    if (figures === 'cost-hidden' && input.dataOwnerId && input.dataOwnerId !== user.user_id) {
+      const owner = await getUserWithRoles(input.dataOwnerId, tenant);
+      if (!owner) return refuse('missing_permission', 'The schedule owner no longer exists');
+      if ((await resolveProfitabilityFigures(knex, { tenant, user: owner, requestCache })) === 'full') {
+        return refuse('missing_permission', 'The document contains fields hidden from this user');
+      }
+    }
+  }
+
   // Client scope last: it is the only check that costs a statement for a tenant
   // that uses no client-narrowing bundles (one cached probe), and the cheaper
   // refusals above have already run.
   const scope = await resolveReportClientScope(knex, {
     tenant,
     user,
+    resources: reportScopeResources(entry),
     requestCache: input.caches?.authorization,
     dataResources: entry.dataResources,
   });

@@ -10,11 +10,17 @@ import {
   AMP_LIMITS,
   AMP_MONEY_CURRENCY_SOURCES,
   AMP_TABLE_COLUMNS,
+  columnsRequiringAmp216,
+  columnsRequiringAmp217,
+  columnsRequiringAmp218,
+  columnsRequiringAmp219,
   moneyFields,
   type AmpEntityType,
   type AmpPackageRows,
 } from '@alga-psa/migration-spec';
 import { minorUnitsToPlainDecimalText } from '@alga-psa/core/formatters';
+import { streamedBatches, type AmpStreamedEntity } from './auditEntries';
+import type { InvoicePdf } from './invoicePdfs';
 import { createAmpTemporaryDirectory, ZipFileWriter, type AmpAttachmentInput } from '@alga-psa/migration-sdk';
 
 /** Above this, an entry is stored rather than deflated: deflate needs the whole entry in memory. */
@@ -34,7 +40,11 @@ export interface CsvBundleInput {
   rows: AmpPackageRows;
   /** Staged attachment bytes from the same snapshot, keyed by digest. */
   attachments: readonly AmpAttachmentInput[];
+  /** Record types on disk rather than in `rows`. */
+  streamed?: readonly AmpStreamedEntity[];
   includeFiles: boolean;
+  /** Where the PDF of each finalized invoice is; with it, `invoices.csv` names the file. */
+  invoicePdfs?: ReadonlyMap<string, InvoicePdf>;
   signal?: AbortSignal;
   manifest: {
     packageId: string;
@@ -142,6 +152,10 @@ function referenceTargets(entity: AmpEntityType): Record<string, AmpEntityType> 
   return Object.fromEntries(AMP_ENTITY_REFERENCES[entity].map(edge => [edge.column, edge.targetTable]));
 }
 
+async function* spooledRows(entity: AmpStreamedEntity): AsyncGenerator<Record<string, unknown>> {
+  for await (const batch of streamedBatches(entity)) yield* batch;
+}
+
 /** Streams one CSV to disk; a row is handed to the OS as soon as it is formatted. */
 class CsvWriter {
   private readonly stream;
@@ -207,6 +221,14 @@ const README = `This ZIP is a CSV rendering of one Alga export snapshot.
                 exported text as a formula.
 manifest.json   The package id this bundle shares with its .amp sibling, the
                 snapshot window, the producer, and the record count per entity.
+audit_entries.csv
+                The log of recorded changes: when, who, what was done and to
+                which record. An entry stays when its record or its author is
+                gone; actor_source_id and record_source_id then hold their
+                original ids and the exported ids beside them are empty. The
+                entries are not in order of time: sort them by occurred_at.
+                Entries about credentials, passwords and sign-in are never
+                here; exclusions.csv says how many were left out, and of what.
 exclusions.csv  Everything the export deliberately left out, with the reason.
 custom_field_values.csv
                 Present when the export carries user-defined field values (an
@@ -218,10 +240,28 @@ package_diagnostics.csv
 files.csv       The exported file records. When files were included, each row
                 also carries the path of its bytes under files/, their SHA-256
                 and their byte size.
+invoices.csv    When files were included, pdf_path names the PDF of each finalized
+                invoice and credit note under files/. pdf_origin is "stored"
+                for the PDF that was emailed, shown to the client or made
+                after the invoice was finalized, "rendered_for_export" for one
+                made for this export because no stored PDF could be confirmed
+                as the issued one (pdf_rendered_at says when; it may differ
+                from what the client received, and its file name says that it
+                is not the original), and "none" when there is no PDF. A copy
+                that could not be confirmed is among the other files. A draft
+                has none of the three.
 attachments.csv Present when files were included: every exported byte stream,
                 including conversation attachments that belong to a comment
                 rather than to a file record, mapped to its path under files/.
 files/          The file bytes themselves.
+protected_files.csv
+                Files posted in named ticket conversations, with the conversation
+                and audience each came from. They were readable only by that
+                conversation's audience, so treat them accordingly. An import of
+                the .amp package holds them back. With files included, their
+                bytes are under protected-files/.
+protected-files/
+                The bytes of those files, kept apart from files/.
 
 The .amp package of the same export is the re-importable form; this bundle is
 for reading. Both are generated from the same database snapshot, so their
@@ -244,19 +284,31 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
     // Every staged byte, named once, so the files entity and the byte index agree.
     const stagedByDigest = new Map(input.attachments.map(attachment => [attachment.sha256, attachment]));
     const files: Array<{ name: string; staged: AmpAttachmentInput; record: Record<string, unknown> }> = [];
+    /** What the ZIP holds under `files/`. */
+    const packed: Array<{ name: string; staged: AmpAttachmentInput }> = [];
+    const nameByAttachment = new Map<string, string>();
     if (input.includeFiles) {
       const taken = new Set<string>();
       for (const attachment of input.rows.attachments ?? []) {
         const staged = stagedByDigest.get(attachment.sha256);
         if (!staged) continue;
-        files.push({
-          name: sanitizedFileEntryName(attachment.file_name, attachment.sha256, taken),
-          staged,
-          record: attachment as unknown as Record<string, unknown>,
-        });
+        // A stored PDF that is attached to its invoice as well is one file with two owners.
+        const pdf = attachment.entity_type === 'invoices' ? input.invoicePdfs?.get(attachment.entity_package_record_id) : undefined;
+        const shared = pdf?.attachmentId === attachment.package_record_id ? undefined : nameByAttachment.get(pdf?.attachmentId ?? '');
+        const name = shared ?? sanitizedFileEntryName(attachment.file_name, attachment.sha256, taken);
+        nameByAttachment.set(attachment.package_record_id, name);
+        if (!shared) packed.push({ name, staged });
+        files.push({ name, staged, record: attachment as unknown as Record<string, unknown> });
       }
     }
     const bytesByOwner = new Map(files.map(file => [String(file.record.entity_package_record_id), file]));
+    // Named-conversation files have no owner and sit in a folder of their own.
+    const protectedNames = new Set<string>();
+    const protectedFiles = (input.rows.protected_files ?? []).map(record => {
+      const staged = input.includeFiles ? stagedByDigest.get(record.sha256) : undefined;
+      const name = staged ? sanitizedFileEntryName(record.file_name, record.sha256, protectedNames).replace(/^files\//, 'protected-files/') : null;
+      return { record, staged, name };
+    });
 
     // Display names are resolved from the snapshot itself, so a reference never
     // needs a second database read.
@@ -273,13 +325,17 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
     }
 
     for (const entity of AMP_ENTITY_TABLES) {
-      const records = rows[entity] ?? [];
-      if (records.length === 0) continue;
+      const spooled = input.streamed?.find(candidate => candidate.table === entity);
+      const records = spooled?.count ? spooledRows(spooled) : rows[entity] ?? [];
+      if (Array.isArray(records) && records.length === 0) continue;
       const targets = referenceTargets(entity);
       const columns: string[] = [];
       /** Only the columns this writer adds; a native `status_name` stays the record's own value. */
       const resolvedNames = new Map<string, { column: string; target: AmpEntityType }>();
+      // A workspace without a tax provider gets the headers it always got.
+      const absent = [...columnsRequiringAmp216(input.manifest.formatVersion, entity), ...columnsRequiringAmp217(input.manifest.formatVersion, entity), ...columnsRequiringAmp218(input.manifest.formatVersion, entity), ...columnsRequiringAmp219(input.manifest.formatVersion, entity)];
       for (const column of AMP_TABLE_COLUMNS[entity]) {
+        if (absent.includes(column)) continue;
         columns.push(column);
         const nameColumn = referenceNameColumn(column);
         const target = targets[column];
@@ -306,17 +362,24 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
       // file records carry their path and digest beside their metadata.
       const byteColumns = entity === 'files' && input.includeFiles ? ['path', 'sha256', 'byte_size'] : [];
       columns.push(...byteColumns);
+      const pdfColumns = entity === 'invoices' && input.includeFiles && input.invoicePdfs ? ['pdf_path', 'pdf_origin', 'pdf_rendered_at'] : [];
+      columns.push(...pdfColumns);
       const path = join(directory, `${entity}.csv`);
       const writer = new CsvWriter(path, columns);
       await writer.begin();
-      for (const record of records) {
+      for await (const record of records) {
         const bytes = byteColumns.length ? bytesByOwner.get(String(record.package_record_id)) : undefined;
+        const pdf = pdfColumns.length ? input.invoicePdfs?.get(String(record.package_record_id)) : undefined;
         await writer.writeRow(
           columns.map(column => {
             if (byteColumns.includes(column)) {
               if (column === 'path') return bytes?.name ?? null;
               if (column === 'sha256') return bytes?.staged.sha256 ?? null;
               if (column === 'byte_size') return bytes?.staged.size ?? null;
+            }
+            if (pdfColumns.includes(column)) {
+              if (column === 'pdf_path') return pdf?.attachmentId ? nameByAttachment.get(pdf.attachmentId) ?? null : null;
+              return (column === 'pdf_origin' ? pdf?.origin : pdf?.renderedAt) ?? null;
             }
             const minorColumn = decimals.get(column);
             if (minorColumn) {
@@ -346,7 +409,7 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
     // the catalog, so a new auxiliary table needs no code here; the two with a
     // shape of their own are written below.
     for (const table of AMP_AUXILIARY_TABLES) {
-      if (table === 'exclusions' || table === 'attachments') continue;
+      if (table === 'exclusions' || table === 'attachments' || table === 'protected_files') continue;
       const records = rows[table] ?? [];
       if (records.length === 0) continue;
       const columns = AMP_TABLE_COLUMNS[table];
@@ -357,6 +420,19 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
       await writer.close();
       rowCounts[table] = writer.rowsWritten;
       entries.push({ name: `${table}.csv`, path });
+    }
+
+    if (protectedFiles.length) {
+      const columns = AMP_TABLE_COLUMNS.protected_files;
+      const protectedPath = join(directory, 'protected_files.csv');
+      const writer = new CsvWriter(protectedPath, ['path', ...columns]);
+      await writer.begin();
+      for (const file of protectedFiles) {
+        await writer.writeRow([file.name, ...columns.map(column => (file.record as unknown as Record<string, unknown>)[column])]);
+      }
+      await writer.close();
+      rowCounts.protected_files = writer.rowsWritten;
+      entries.push({ name: 'protected_files.csv', path: protectedPath });
     }
 
     const exclusionsPath = join(directory, 'exclusions.csv');
@@ -390,6 +466,7 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
       entries.push({ name: 'attachments.csv', path: attachmentsPath });
     }
 
+    const byteEntries = [...packed, ...protectedFiles.flatMap(({ name, staged }) => name && staged ? [{ name, staged }] : [])];
     const manifestPath = join(directory, 'manifest.json');
     await writeTextFile(manifestPath, `${JSON.stringify({
       package_id: input.manifest.packageId,
@@ -400,7 +477,7 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
       export_completed_at: input.manifest.exportCompletedAt,
       include_files: input.includeFiles,
       row_counts: Object.fromEntries(Object.entries(rowCounts).filter(([entity]) => !entity.endsWith('.csv'))),
-      file_count: files.length,
+      file_count: byteEntries.length,
       exclusion_count: (input.rows.exclusions ?? []).length,
     }, null, 2)}\n`);
     entries.push({ name: 'manifest.json', path: manifestPath });
@@ -409,8 +486,8 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
     await writeTextFile(readmePath, README);
     entries.push({ name: 'README.txt', path: readmePath });
 
-    if (entries.length + files.length > AMP_LIMITS.zipEntries) {
-      throw new Error(`The CSV bundle would need ${entries.length + files.length} ZIP entries, more than the ${AMP_LIMITS.zipEntries} allowed.`);
+    if (entries.length + byteEntries.length > AMP_LIMITS.zipEntries) {
+      throw new Error(`The CSV bundle would need ${entries.length + byteEntries.length} ZIP entries, more than the ${AMP_LIMITS.zipEntries} allowed.`);
     }
 
     const bundlePath = join(directory, 'export-csv.zip');
@@ -421,7 +498,7 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
         writer.addFile(entry.name, entry.path, size > DEFLATE_MAX_BYTES ? 'store' : 'deflate');
         await setImmediate();
       }
-      for (const file of files) {
+      for (const file of byteEntries) {
         writer.addFile(file.name, file.staged.filePath, file.staged.size > DEFLATE_MAX_BYTES ? 'store' : 'deflate');
         input.signal?.throwIfAborted();
         await setImmediate();
@@ -437,7 +514,7 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
     return {
       path: bundlePath,
       size: (await stat(bundlePath)).size,
-      entryCount: entries.length + files.length,
+      entryCount: entries.length + byteEntries.length,
       rowCounts,
       dispose,
     };

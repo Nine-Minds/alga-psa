@@ -86,6 +86,7 @@ vi.mock('@alga-psa/db', () => ({
   withAdminTransaction: (callback: (trx: any) => Promise<any>) =>
     withAdminTransactionMock(callback),
   tenantDb: (conn: any, tenant: string) => ({
+    tenantJoin: (builder: any) => builder,
     table: (table: string) => conn(table).where({ tenant }),
   }),
 }));
@@ -107,7 +108,10 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
   findInboundEmailDomainMapping: (...args: any[]) => findInboundEmailDomainMappingMock(...args),
   createContactForInboundSender: (...args: any[]) => createContactForInboundSenderMock(...args),
   findValidClientPrimaryContactId: (...args: any[]) => findValidClientPrimaryContactIdMock(...args),
-  findEmailProviderMailboxAddress: (...args: any[]) => findEmailProviderMailboxAddressMock(...args),
+  findInboundEmailProviderMailbox: async (...args: any[]) => ({
+    address: await findEmailProviderMailboxAddressMock(...args),
+    conversationReplyAcceptedAt: null,
+  }),
   upsertTicketWatchListRecipients: (...args: any[]) => upsertTicketWatchListRecipientsMock(...args),
   createTicketFromEmail: (...args: any[]) => createTicketFromEmailMock(...args),
   createCommentFromEmail: (...args: any[]) => createCommentFromEmailMock(...args),
@@ -126,7 +130,7 @@ describe('processInboundEmailInApp additional authorship paths', () => {
     oneOffRecipientRows.rows = [];
 
     withAdminTransactionMock.mockImplementation(async (callback: (trx: any) => Promise<any>) => {
-      const trx = vi.fn((table: string) => {
+      const trx: any = vi.fn((table: string) => {
         if (table === 'comments') {
           return makeRowListQueryBuilder(oneOffRecipientRows.rows);
         }
@@ -144,6 +148,7 @@ describe('processInboundEmailInApp additional authorship paths', () => {
         throw new Error(`Unexpected table in unit test: ${table}`);
       });
 
+      trx.raw = (sql: string) => sql;
       return callback(trx);
     });
 
@@ -593,6 +598,7 @@ describe('processInboundEmailInApp additional authorship paths', () => {
     expect(upsertTicketWatchListRecipientsMock).toHaveBeenCalledWith(
       {
         ticketId: 'ticket-oneoff-2',
+        activity: expect.objectContaining({ source: 'inbound_email' }),
         recipients: [
           { email: 'newcomer@example.com', active: true, source: 'inbound_cc', name: 'Newcomer' },
         ],

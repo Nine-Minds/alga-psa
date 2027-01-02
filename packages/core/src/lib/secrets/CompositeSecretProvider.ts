@@ -28,15 +28,16 @@ export class CompositeSecretProvider implements ISecretProvider {
    * @param name - The name of the secret to retrieve
    * @returns The secret value from the first provider that has it, or undefined if none found
    */
-  async getAppSecret(name: string): Promise<string | undefined> {
+  async getAppSecret(name: string, options?: { strict?: boolean }): Promise<string | undefined> {
     for (let i = 0; i < this.readProviders.length; i++) {
       const provider = this.readProviders[i];
       try {
-        const value = await provider.getAppSecret(name);
+        const value = await provider.getAppSecret(name, options);
         if (value !== undefined) {
           return value;
         }
       } catch (error) {
+        if (options?.strict) throw error;
         logger.warn(`CompositeSecretProvider: read provider ${i} failed for app secret lookup`, error);
         // Continue to next provider on error
       }
@@ -52,15 +53,16 @@ export class CompositeSecretProvider implements ISecretProvider {
    * @param name - The name of the secret to retrieve
    * @returns The secret value from the first provider that has it, or undefined if none found
    */
-  async getTenantSecret(tenantId: string, name: string): Promise<string | undefined> {
+  async getTenantSecret(tenantId: string, name: string, options?: { strict?: boolean }): Promise<string | undefined> {
     for (let i = 0; i < this.readProviders.length; i++) {
       const provider = this.readProviders[i];
       try {
-        const value = await provider.getTenantSecret(tenantId, name);
+        const value = await provider.getTenantSecret(tenantId, name, options);
         if (value !== undefined) {
           return value;
         }
       } catch (error) {
+        if (options?.strict) throw error;
         logger.warn(`CompositeSecretProvider: read provider ${i} failed for tenant secret lookup`, error);
         // Continue to next provider on error
       }

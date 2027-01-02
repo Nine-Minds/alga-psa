@@ -28,6 +28,7 @@ import {
   convertRecurrenceLinesToPattern,
   isUnsupportedRecurrence,
 } from '../../utils/calendar/recurrenceConverter';
+import { getMicrosoftCalendarCategoryConsentWarning, MicrosoftCalendarRefreshError } from '@alga-psa/shared/services/email/microsoftOAuthErrors';
 import ScheduleEntry, { scheduleSeriesHasRemainingOccurrence } from '@alga-psa/shared/models/scheduleEntry';
 import { addScheduleOccurrenceException, isScheduleOccurrenceExcepted, rezoneScheduleRecurrence } from '@alga-psa/shared/utils/recurrenceUtils';
 import type { ResolvedScheduleWeekStart, ScheduleWeekStartMappingSnapshot } from '@alga-psa/shared/utils/scheduleWeekStart';
@@ -44,6 +45,7 @@ import { evaluateEntryAccess, resolveCalendarAccess } from '@alga-psa/scheduling
  * with code ErrorItemNotFound.
  */
 function isProviderEventGone(error: any): boolean {
+  if (error instanceof MicrosoftCalendarRefreshError) return false;
   return error?.status === 404 || error?.status === 410
     || error?.code === 404 || error?.code === 410
     || error?.code === 'ErrorItemNotFound';
@@ -115,6 +117,24 @@ function instanceIdOccurrenceStart(externalEventId: string): Date | null {
 /** Escape a provider id for use as a LIKE prefix (ids may contain _ and %). */
 function likePrefix(value: string): string {
   return value.replace(/[\\%_]/g, (character) => `\\${character}`);
+}
+
+/**
+ * Unique index on (tenant, external_event_id, calendar_provider_id). Postgres
+ * truncates identifiers to 63 bytes, so the name it reports is a prefix of this.
+ */
+const EXTERNAL_EVENT_MAPPING_UNIQUE_INDEX = 'calendar_event_mappings_tenant_external_event_id_calendar_provider_id_unique';
+
+/**
+ * True for a Postgres unique violation (23505) on the external-event mapping
+ * index and nothing else, so other errors still surface as provider errors.
+ * Citus routes a tenant-scoped insert to one shard, which enforces the index
+ * and reports the same code, so this holds there as well.
+ */
+function isExternalEventMappingRace(error: unknown): boolean {
+  const e = error as { code?: unknown; constraint?: unknown } | null;
+  if (!e || e.code !== '23505' || typeof e.constraint !== 'string') return false;
+  return e.constraint.length > 0 && EXTERNAL_EVENT_MAPPING_UNIQUE_INDEX.startsWith(e.constraint);
 }
 
 /** `calendar_event_mappings.occurrence_index`, however the driver hands it over. */
@@ -454,6 +474,7 @@ export class CalendarSyncService {
         // Create event in external calendar
         const createdEvent = await adapter.createEvent(externalEvent);
 
+        // LEVERAGE: pattern mapping-unique-race — a lost unique-index race here (schedule_entry or external_event index) still surfaces as a provider error; the inbound insert classifies it via isExternalEventMappingRace.
         // Create mapping
         const [mapping] = await tenantDb(trx, tenant).table('calendar_event_mappings')
           .insert({
@@ -963,6 +984,18 @@ export class CalendarSyncService {
       }
       return result;
     } catch (error: any) {
+      // Lost the race to import this event: a concurrent call (another inbound
+      // notification) committed the entry and its
+      // mapping first, and our transaction - entry included - rolled back. That
+      // is success, not a provider fault, so the status is left alone.
+      if (isExternalEventMappingRace(error)) {
+        console.log('[CalendarSyncService] Concurrent sync already imported this event', {
+          externalEventId,
+          calendarProviderId
+        });
+        return { success: true, skipped: true, reason: 'Concurrent sync already imported this event' };
+      }
+
       console.error(`Failed to sync external event ${externalEventId} to schedule entry:`, error);
 
       await this.markProviderError(calendarProviderId, error.message);
@@ -1835,7 +1868,8 @@ export class CalendarSyncService {
         result = await this.syncScheduleEntryToExternal(entry.entry_id, mapping.calendar_provider_id, true);
       }
       if (result.success) {
-        await this.markProviderConnected(provider.id);
+        // The sync creates its own adapter and may have resolved the category warning.
+        await this.markProviderConnected(provider.id, undefined, provider.provider_type === 'microsoft' ? tenant : undefined);
       }
       return result;
     } catch (error: any) {
@@ -1884,14 +1918,17 @@ export class CalendarSyncService {
         };
       }
 
-      const result = await withTransaction(knex, async (trx) => {
+      let adapter: BaseCalendarAdapter | undefined;
+      const refreshFailure = await withTransaction(knex, async (trx) => {
+        let externalRefreshFailure: MicrosoftCalendarRefreshError | undefined;
         // Delete from external calendar (unless already deleted externally)
         if (!skipExternalDelete) {
           try {
-            const adapter = await this.createAdapter(provider);
+            adapter = await this.createAdapter(provider);
             await adapter.connect();
             await adapter.deleteEvent(mapping.external_event_id);
           } catch (error: any) {
+            if (error instanceof MicrosoftCalendarRefreshError) externalRefreshFailure = error;
             console.warn(`Failed to delete external event ${mapping.external_event_id}:`, error.message);
             // Continue with local deletion even if external deletion fails
           }
@@ -1905,12 +1942,14 @@ export class CalendarSyncService {
           .where('id', mapping.id)
           .del();
 
-        return { success: true };
+        return externalRefreshFailure;
       });
-      if (result.success) {
-        await this.markProviderConnected(provider.id);
+      if (refreshFailure) {
+        await this.markProviderError(provider.id, refreshFailure.message);
+      } else if (!skipExternalDelete || provider.provider_type !== 'microsoft') {
+        await this.markProviderConnected(provider.id, adapter);
       }
-      return result;
+      return { success: true };
     } catch (error: any) {
       console.error(`Failed to delete schedule entry ${entryId}:`, error);
       return {
@@ -2134,12 +2173,21 @@ export class CalendarSyncService {
     };
   }
 
-  private async markProviderConnected(providerId: string, adapter?: BaseCalendarAdapter): Promise<void> {
+  private async markProviderConnected(
+    providerId: string,
+    adapter?: BaseCalendarAdapter,
+    tenantForStoredWarning?: string
+  ): Promise<void> {
     try {
+      const warning = tenantForStoredWarning
+        ? getMicrosoftCalendarCategoryConsentWarning(
+            (await this.providerService.getProvider(providerId, tenantForStoredWarning, { includeSecrets: false }))?.error_message
+          )
+        : adapter instanceof MicrosoftCalendarAdapter ? adapter.getProviderStatusWarning() : undefined;
       await this.providerService.updateProviderStatus(providerId, {
         status: 'connected',
         lastSyncAt: new Date().toISOString(),
-        errorMessage: adapter instanceof MicrosoftCalendarAdapter ? adapter.getProviderStatusWarning() ?? null : null
+        errorMessage: warning ?? null
       });
     } catch (statusError) {
       console.warn('[CalendarSyncService] Failed to update provider status to connected', {

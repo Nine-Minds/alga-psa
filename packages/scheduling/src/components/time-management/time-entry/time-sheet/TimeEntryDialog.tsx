@@ -8,11 +8,12 @@ import {
   handleError,
   isActionMessageError,
   isActionPermissionError,
+  toastReturnedActionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatStopwatchDuration } from '@alga-psa/ui/context';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
+import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import {
@@ -27,7 +28,6 @@ import {
   ITimeEntry, 
   ITimeEntryWithWorkItem,
   ITimePeriodView,
-  TimeSheetStatus, 
   ITimeEntryWithWorkItemString 
 } from '@alga-psa/types';
 import { IExtendedWorkItem } from '@alga-psa/types';
@@ -57,12 +57,12 @@ interface TimeEntryDialogProps {
   id?: string;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (timeEntry: Omit<ITimeEntry, 'tenant'>) => Promise<void>;
+  onSave: (timeEntry: Omit<ITimeEntry, 'tenant' | 'approval_status'>) => Promise<void>;
   /**
    * Saves every entry of a multi-day stopwatch plan in one atomic call. Required whenever
    * `defaultEntries` holds more than one item.
    */
-  onSaveAll?: (timeEntries: Array<Omit<ITimeEntry, 'tenant'>>) => Promise<void>;
+  onSaveAll?: (timeEntries: Array<Omit<ITimeEntry, 'tenant' | 'approval_status'>>) => Promise<void>;
   workItem: Omit<IExtendedWorkItem, 'tenant'>;
   date: Date;
   existingEntries?: ITimeEntryWithWorkItem[];
@@ -281,7 +281,8 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
   const buildSavePayload = useCallback((entry: (typeof entries)[number]) => {
     const isAdHoc = workItem.type === 'ad_hoc';
     const isOperational = operationalMode || (serviceOptional && !entry.service_id?.trim());
-    const { isNew, isDirty, tempId, ...cleanedEntry } = entry;
+    const { isNew, isDirty, tempId, approval_status: _approvalStatus, ...cleanedEntry } = entry;
+    void _approvalStatus;
     const durationToSend = isAdHoc || isOperational ? 0 : entry.billable_duration;
 
     return {
@@ -295,7 +296,6 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
       created_at: entry.created_at || formatISO(new Date()),
       updated_at: formatISO(new Date()),
       notes: entry.notes || '',
-      approval_status: 'DRAFT' as TimeSheetStatus,
       // Operational mode never sends a commercial field; the server would reject one.
       ...(operationalMode
         ? { service_id: undefined, tax_region: undefined, tax_rate_id: undefined, contract_line_id: undefined, contract_line_source: undefined }
@@ -372,8 +372,9 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
       const entry = entries[index];
       if (entry?.entry_id) {
         const result = await deleteTimeEntry(entry.entry_id);
-        if (isReturnedActionError(result)) {
-          throw new Error(getErrorMessage(result));
+        // A refusal the server wrote for the user is shown as-is; the dialog stays open.
+        if (toastReturnedActionError(result)) {
+          return;
         }
       }
 
@@ -467,7 +468,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
   ));
   const totalDurationMinutes = totalDurations.reduce((sum, minutes) => sum + minutes, 0);
   const footerActions = (
-    <div className={`flex items-center space-x-2 ${isMultiDay ? 'justify-between' : 'justify-end'}`}>
+    <div className={`flex items-center space-x-toolbar ${isMultiDay ? 'justify-between' : 'justify-end'}`}>
       {isMultiDay && (
         <span id={`${id}-total`} className="text-sm font-medium text-[rgb(var(--color-text-700))]">
           {t('workItemEntry.multiDay.total', {
@@ -499,17 +500,17 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
       data-automation-id={id}
       data-automation-type="container"
     >
-      {inDrawer && <h2 className="mb-4 text-lg font-semibold">{title}</h2>}
+      {inDrawer && <DrawerHeader title={title} />}
       {inDrawer && periodContextLabel && (
-        <p className="mb-3 text-sm text-[rgb(var(--color-text-600))]">{periodContextLabel}</p>
+        <p className="mb-block text-sm text-[rgb(var(--color-text-600))]">{periodContextLabel}</p>
       )}
       {notice && (
-        <Alert id={`${id}-notice`} variant="info" className="mb-3">
+        <Alert id={`${id}-notice`} variant="info" className="mb-block">
           <AlertDescription>{notice}</AlertDescription>
         </Alert>
       )}
       {hasProjectPaymentWarning && (
-        <Alert id={`${id}-project-payment-warning`} variant="warning" className="mb-3">
+        <Alert id={`${id}-project-payment-warning`} variant="warning" className="mb-block">
           <AlertDescription>
             <span className="font-medium">
               {t('workItemPicker.paymentWarningTitle', {
@@ -522,7 +523,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
         </Alert>
       )}
       {workItem.type === 'ticket' && workItem.master_ticket_id && (
-        <div className="mb-3 rounded-md bg-blue-50 dark:bg-blue-900/20 p-3 text-sm text-[rgb(var(--color-text-700))]">
+        <div className="mb-block rounded-md bg-blue-50 dark:bg-blue-900/20 p-tile text-sm text-[rgb(var(--color-text-700))]">
           {workItem.master_ticket_number
             ? t('bundleNotice.withNumber', {
                 defaultValue: 'This ticket is bundled under {{number}}. Bundle time is usually logged on the master ticket.',
@@ -536,7 +537,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
       {isLoading ? (
         <TimeEntrySkeletons />
       ) : isMultiDay ? (
-        <div className="mt-2 space-y-6">
+        <div className="space-y-block">
           <Alert id={`${id}-multi-day-notice`} variant="info">
             <AlertDescription>
               {t('workItemEntry.multiDay.notice', {
@@ -550,7 +551,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
             <section
               key={entry.tempId ?? index}
               id={`${id}-entry-${index}`}
-              className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-4"
+              className="space-y-head rounded-md border border-[rgb(var(--color-border-200))] p-tile"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">
@@ -604,7 +605,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
           ))}
         </div>
       ) : entries[0] ? (
-        <div className="mt-2">
+        <div>
           <SingleTimeEntryForm
             id={id}
             entry={entries[0]}

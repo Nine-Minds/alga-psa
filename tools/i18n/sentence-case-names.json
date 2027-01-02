@@ -15,6 +15,7 @@
     "Alt",
     "America",
     "America/New_York",
+    "Amerikaanse",
     "Android",
     "App Store",
     "Apple",
@@ -115,7 +116,9 @@
     "NinjaOne",
     "NinjaOne Remote",
     "Office 365",
+    "OnlineMeetingRecording.Read.All",
     "OnlineMeetings.ReadWrite.All",
+    "OnlineMeetingTranscript.Read.All",
     "OpenID Connect",
     "Outlook",
     "Outlook Calendar",
@@ -178,6 +181,9 @@
     "Zoom Phone"
   ],
   "keep": {
+    "msp/reports": {
+      "reportsPage.sections.ticketEntriesDrillDown": ["Ticket"]
+    },
     "common": {
       "clients.locations.form.locationNameHelper": ["Warehouse"],
       "clients.locations.form.placeholder.locationName": ["Warehouse"],
@@ -185,7 +191,7 @@
       "pages.errors.teamsSetupNotFinishedHint": ["Teams"],
       "pages.errors.teamsTabAdminHint": ["Teams"],
       "pages.errors.teamsTabEnableHint": ["Teams"],
-      "pages.mcpAuthorize.consentScope": ["Settings"],
+      "pages.mcpAuthorize.consentScope": ["Profile"],
       "pages.teamsTab.*": ["Teams"],
       "surveys.settings.templateForm.placeholders.ratingLabels": "*"
     },
@@ -197,7 +203,7 @@
       "billing.schedule.productsMovedToHold": ["On"],
       "materials.productsMovedToHoldOnClose": ["On"],
       "quickAddStatus.namePlaceholder": ["Done", "Review"],
-      "settings.statuses.all_library_statuses_used": ["Create"],
+      "settings.statuses.all_library_statuses_used": ["New"],
       "settings.statuses.no_statuses_available_hint": ["Settings"],
       "settings.statuses.status_name_placeholder": ["Blocked"],
       "staging.overrideMessage": ["Installing"],
@@ -230,6 +236,8 @@
       "clients.locations.form.locationNameHelper": ["Warehouse"],
       "clients.locations.form.placeholder.locationName": ["Warehouse"],
       "clientsPage.defaultClientDeleteError": ["General"],
+      "interactions.onlineMeeting.transcriptAccessDisabled": ["Teams"],
+      "interactions.onlineMeeting.transcriptPermissionDenied": ["Teams"],
       "interactions.quickAdd.teams.*": ["Teams"],
       "taxSettingsForm.taxSourceHelp": ["Billing"]
     },
@@ -257,6 +265,7 @@
       "errors.statusUpdate.emailNotConfigured": ["Settings"]
     },
     "features/billing": {
+      "quotes.detail.totalChanged.body": ["Accept"],
       "namedTerms.system": ["Net"],
       "invoices.locations.needMoreLocations": ["Client"],
       "quotes.locations.needMoreLocations": ["Client"]
@@ -302,6 +311,7 @@
       "marketplaceIssues.proFeature.description": ["Marketplace"]
     },
     "msp/contract-lines": {
+      "errors.line.bundledServiceRateNotAllowed": ["Unit"],
       "configuration.hourly.planWideSettings.afterHours.tooltip": ["Business"],
       "configuration.hourly.services.nonHourlyServiceMessage": ["Billing"],
       "forms.usageConfig.tooltips.unitOfMeasure": ["User", "Device"]
@@ -404,6 +414,8 @@
       "integrations.entra.cippDialog.reconnectNote": "*",
       "integrations.entra.cippDialog.reconnectNoteLegacy": "*",
       "integrations.entra.console.clients.*": ["Connection"],
+      "integrations.entra.console.overwrites.description": ["Field"],
+      "integrations.entra.console.schedule.overviewDescription": ["Sync"],
       "integrations.entra.settings.connection.callbackErrors.appNotInDirectory": ["Tenant"],
       "integrations.entra.settings.connection.callbackErrors.consentMissing": "*",
       "integrations.entra.settings.connection.callbackErrors.invalidClientSecret": "*",
@@ -487,9 +499,12 @@
       "integrations.teams.*": ["Teams", "Graph"],
       "integrations.teams.settings.diagnostics.channelTest.result.capabilityDisabled": ["Channel"],
       "integrations.teams.settings.diagnostics.recommendation.botProfile": ["Settings"],
+      "integrations.teams.settings.diagnostics.recommendation.speakerAttribution": ["Meetings", "Configure"],
+      "integrations.teams.settings.diagnostics.recommendation.transcriptAccess": ["Meetings"],
       "integrations.teams.settings.wizard.step.sideload.body": "*",
       "integrations.teams.settings.wizard.step.verify.hint": ["Diagnostics"],
       "integrations.telephony.providers.threecx.pbx.contactsBlocked": "*",
+      "integrations.telephony.providers.threecx.pbx.description": ["Call Control", "Configuration"],
       "integrations.telephony.providers.threecx.pbx.help": "*",
       "integrations.telephony.providers.threecx.pbx.usersBlocked": "*",
       "integrations.telephony.providers.yeastar.pbx.help": "*",
@@ -497,7 +512,7 @@
       "integrations.telephony.providers.yeastar.webhook.callStatusMonitor": "*",
       "integrations.telephony.providers.yeastar.webhook.help": "*",
       "integrations.telephony.providers.yeastar.webhook.title": "*",
-      "integrations.telephony.providers.zoomPhone.heading": "*",
+      "integrations.telephony.providers.zoomPhone.connectionDescription": ["Server-to-Server"],
       "integrations.xero.csv.clientSync.description": "*",
       "integrations.xero.csv.clientSync.exportDescription": "*",
       "integrations.xero.csv.clientSync.importDescription": "*",
@@ -638,7 +653,6 @@
       "settings.assetTypes.editor.fieldOptionsPlaceholder": "*",
       "sla.businessHours.fields.holidayNamePlaceholder": "*",
       "ssoBulk.proFeature.description": ["Security"],
-      "ticketing.boards.appearance.arrangeNote": ["View"],
       "ticketing.boards.appearance.pinHelp": ["All"],
       "ticketing.boards.editor.sections.notificationsDeliveryChannelsHelp": ["Email", "In"],
       "ticketing.boards.editor.sections.notificationsDeliveryPathRequired": ["Email", "In"],
@@ -911,6 +925,8 @@
       "integrations.rmm.unifi.credentials.addHelp": "*",
       "integrations.stripe.form.dashboardLink": "*",
       "integrations.teams.*": ["Graph"],
+      "integrations.teams.settings.diagnostics.recommendation.speakerAttribution": ["Meetings", "Configure"],
+      "integrations.teams.settings.diagnostics.recommendation.transcriptAccess": ["Meetings"],
       "integrations.teams.settings.wizard.step.sideload.body": "*",
       "integrations.telephony.providers.threecx.pbx.contactsBlocked": "*",
       "integrations.telephony.providers.threecx.pbx.help": "*",
@@ -920,7 +936,6 @@
       "integrations.telephony.providers.yeastar.webhook.callStatusMonitor": "*",
       "integrations.telephony.providers.yeastar.webhook.help": "*",
       "integrations.telephony.providers.yeastar.webhook.title": "*",
-      "integrations.telephony.providers.zoomPhone.heading": "*",
       "integrations.xero.csv.clientSync.description": "*",
       "integrations.xero.csv.clientSync.exportDescription": "*",
       "integrations.xero.csv.clientSync.importDescription": "*",
@@ -1034,10 +1049,13 @@
   },
   "localizedKeep": {
     "af": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ondersteuningskaartjie"]
+      },
       "common": {
         "clients.locations.form.locationNameHelper": ["Pakhuis"],
         "clients.locations.form.placeholder.locationName": ["Pakhuis"],
-        "pages.mcpAuthorize.consentScope": ["Instellings"],
+        "pages.mcpAuthorize.consentScope": ["Profiel"],
         "timezonePicker.regions.Atlantic": ["Oseaan"],
         "timezonePicker.regions.Indian": ["Oseaan"],
         "timezonePicker.regions.Pacific": ["Oseaan"]
@@ -1070,6 +1088,7 @@
         "launch.noPeriods": ["Instellings"]
       },
       "features/billing": {
+        "quotes.detail.totalChanged.body": ["Aanvaar"],
         "namedTerms.system": ["Netto"]
       },
       "features/inventory": {
@@ -1110,6 +1129,8 @@
         "integrations.accounting.adjustmentMappings.desktopTerms": ["Desktop"],
         "integrations.csv.settings.exports.managedTitle": ["Rekeningadministrasie"],
         "integrations.csv.settings.qbo.note": ["Rekeningadministrasie"],
+        "integrations.entra.console.overwrites.description": ["Veldreëls"],
+        "integrations.entra.console.schedule.overviewDescription": ["Sinchronisasie"],
         "integrations.entra.settings.connection.types.direct": ["Direct"],
         "integrations.entra.setup.chooser.continueDirect": ["Direct"],
         "integrations.entra.userImportFilter.transitive": ["Direct"],
@@ -1121,6 +1142,7 @@
         "integrations.rmm.action1.regions.uk": ["Koninkryk"],
         "integrations.sso.msp.moved.body": ["Sekuriteit"],
         "integrations.teams.settings.diagnostics.recommendation.botProfile": ["Instellings"],
+        "integrations.telephony.providers.threecx.pbx.description": ["Call Control", "Configuration"],
         "integrations.xero.*": ["Rekeningadministrasie"]
       },
       "msp/email-providers": {
@@ -1190,12 +1212,15 @@
       }
     },
     "es": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ticket"]
+      },
       "common": {
         "clients.locations.form.locationNameHelper": ["Almacén"],
         "clients.locations.form.placeholder.locationName": ["Almacén"],
         "labels.layout.letter-2x5": ["Carta"],
         "labels.layout.letter-full": ["Carta"],
-        "pages.mcpAuthorize.consentScope": ["Configuración"],
+        "pages.mcpAuthorize.consentScope": ["Perfil"],
         "timezonePicker.regions.Indian": ["Índico"]
       },
       "features/documents": {
@@ -1339,6 +1364,8 @@
         "integrations.csv.settings.exports.managedTitle": ["Facturación"],
         "integrations.csv.settings.qbo.note": ["Facturación"],
         "integrations.entra.console.clients.*": ["Conexión"],
+        "integrations.entra.console.overwrites.description": ["Reglas"],
+        "integrations.entra.console.schedule.overviewDescription": ["Sincronización"],
         "integrations.entra.settings.connection.types.direct": ["Directo"],
         "integrations.entra.setup.chooser.*": ["Directo"],
         "integrations.entra.userImportFilter.transitive": ["Direct"],
@@ -1358,7 +1385,6 @@
         "integrations.rmm.action1.regions.na": ["Norte"],
         "integrations.rmm.action1.regions.na-2": ["Norte"],
         "integrations.rmm.action1.regions.uk": ["Unido"],
-        "integrations.rmm.datto.sections.alertsDescription": ["Automatización"],
         "integrations.rmm.levelio.connection.description": ["Settings"],
         "integrations.rmm.levelio.mappings.noGroups": ["Descubrir"],
         "integrations.rmm.levelio.webhook.*": ["Configuración"],
@@ -1523,14 +1549,20 @@
         "groupedAction.disconnected.message": ["Configuración"],
         "graph.errors.switchToList": ["Lista"],
         "textTemplateEditor.placeholder": ["Insertar"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Aceptar"]
       }
     },
     "fr": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ticket"]
+      },
       "common": {
         "emailRecipients.placeholder": ["Entrée"],
         "labels.layout.letter-2x5": ["Lettre"],
         "labels.layout.letter-full": ["Lettre"],
-        "pages.mcpAuthorize.consentScope": ["Paramètres"],
+        "pages.mcpAuthorize.consentScope": ["Profil"],
         "timezonePicker.regions.Indian": ["Indien"]
       },
       "features/documents": {
@@ -1671,6 +1703,8 @@
         "integrations.csv.settings.exports.managedTitle": ["Facturation"],
         "integrations.csv.settings.qbo.note": ["Facturation"],
         "integrations.entra.console.clients.*": ["Connexion"],
+        "integrations.entra.console.overwrites.description": ["Règles"],
+        "integrations.entra.console.schedule.overviewDescription": ["Synchronisation"],
         "integrations.entra.settings.actions.hideReviewRemap": ["Vérifier"],
         "integrations.entra.settings.connection.types.direct": ["Direct"],
         "integrations.entra.setup.chooser.*": ["Direct"],
@@ -1691,7 +1725,6 @@
         "integrations.rmm.action1.regions.na": ["Nord"],
         "integrations.rmm.action1.regions.na-2": ["Nord"],
         "integrations.rmm.action1.regions.uk": ["Uni"],
-        "integrations.rmm.datto.sections.alertsDescription": ["Automatisation"],
         "integrations.rmm.levelio.connection.description": ["Settings"],
         "integrations.rmm.levelio.mappings.noGroups": ["Découvrir"],
         "integrations.rmm.levelio.webhook.*": ["Paramètres"],
@@ -1706,6 +1739,7 @@
         "integrations.teams.settings.diagnostics.recommendation.botProfile": ["Paramètres"],
         "integrations.teams.settings.wizard.step.package.hint": ["Package"],
         "integrations.teams.settings.wizard.step.verify.hint": ["Diagnostics"],
+        "integrations.telephony.providers.threecx.pbx.description": ["Call Control", "Configuration"],
         "integrations.xero.csv.settings.overview.note": ["Facturation"],
         "integrations.xero.csv.settings.workflow.export.s1": ["Facturation"],
         "integrations.xero.settings.connection.notConnected": ["Connecter"],
@@ -1830,16 +1864,22 @@
         "graph.errors.switchToList": ["Liste"],
         "textTemplateEditor.placeholder": ["Insérer"],
         "emailRecipientsEditor.placeholder": ["Entrée"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Accepter"]
       }
     },
     "it": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ticket"]
+      },
       "common": {
         "clients.locations.form.locationNameHelper": ["Magazzino"],
         "clients.locations.form.placeholder.locationName": ["Magazzino"],
         "emailRecipients.placeholder": ["Invio"],
         "labels.layout.letter-2x5": ["Lettera"],
         "labels.layout.letter-full": ["Lettera"],
-        "pages.mcpAuthorize.consentScope": ["Impostazioni"],
+        "pages.mcpAuthorize.consentScope": ["Profilo"],
         "timezonePicker.regions.Indian": ["Indiano"]
       },
       "features/documents": {
@@ -1983,6 +2023,8 @@
         "integrations.csv.settings.exports.managedTitle": ["Fatturazione"],
         "integrations.csv.settings.qbo.note": ["Fatturazione"],
         "integrations.entra.console.clients.*": ["Connessione"],
+        "integrations.entra.console.overwrites.description": ["Regole"],
+        "integrations.entra.console.schedule.overviewDescription": ["Sincronizzazione"],
         "integrations.entra.settings.connection.types.direct": ["Diretto"],
         "integrations.entra.setup.chooser.continueDirect": ["Direct"],
         "integrations.entra.setup.chooser.recommendation": ["Diretto"],
@@ -2003,7 +2045,6 @@
         "integrations.rmm.action1.regions.na": ["Nord"],
         "integrations.rmm.action1.regions.na-2": ["Nord"],
         "integrations.rmm.action1.regions.uk": ["Unito"],
-        "integrations.rmm.datto.sections.alertsDescription": ["Automazione"],
         "integrations.rmm.levelio.connection.description": ["Settings"],
         "integrations.rmm.levelio.mappings.noGroups": ["Rileva"],
         "integrations.rmm.levelio.webhook.*": ["Impostazioni"],
@@ -2167,13 +2208,19 @@
         "groupedAction.disconnected.message": ["Impostazioni"],
         "textTemplateEditor.placeholder": ["Inserisci"],
         "emailRecipientsEditor.placeholder": ["Invio"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Accetta"]
       }
     },
     "nl": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ticket"]
+      },
       "common": {
         "clients.locations.form.locationNameHelper": ["Magazijn"],
         "clients.locations.form.placeholder.locationName": ["Magazijn"],
-        "pages.mcpAuthorize.consentScope": ["Instellingen"],
+        "pages.mcpAuthorize.consentScope": ["Profiel"],
         "timezonePicker.regions.Atlantic": ["Oceaan"],
         "timezonePicker.regions.Indian": ["Oceaan"],
         "timezonePicker.regions.Pacific": ["Oceaan"]
@@ -2315,6 +2362,8 @@
         "integrations.csv.settings.qbo.note": ["Facturatie"],
         "integrations.entra.cippDialog.errors.missingFields": ["Basis"],
         "integrations.entra.console.clients.*": ["Verbinding"],
+        "integrations.entra.console.overwrites.description": ["Veldregels"],
+        "integrations.entra.console.schedule.overviewDescription": ["Synchronisatie"],
         "integrations.entra.settings.connection.types.direct": ["Direct"],
         "integrations.entra.settings.wizard.connect.description": ["Direct"],
         "integrations.entra.setup.chooser.continueDirect": ["Direct"],
@@ -2334,7 +2383,6 @@
         "integrations.rmm.action1.regions.na": ["Amerika"],
         "integrations.rmm.action1.regions.na-2": ["Amerika"],
         "integrations.rmm.action1.regions.uk": ["Koninkrijk"],
-        "integrations.rmm.datto.sections.alertsDescription": ["Waarschuwingsautomatisering"],
         "integrations.rmm.levelio.connection.description": ["Settings"],
         "integrations.rmm.levelio.mappings.noGroups": ["Groepen"],
         "integrations.rmm.levelio.webhook.*": ["Instellingen"],
@@ -2347,6 +2395,7 @@
         "integrations.stripe.webhook.failedBody": ["Opnieuw"],
         "integrations.teams.settings.diagnostics.recommendation.botProfile": ["Instellingen"],
         "integrations.teams.settings.wizard.step.verify.hint": ["Diagnostiek"],
+        "integrations.telephony.providers.threecx.pbx.description": ["Call Control", "Configuration"],
         "integrations.xero.csv.settings.overview.note": ["Facturatie"],
         "integrations.xero.csv.settings.workflow.export.s1": ["Facturatie"],
         "integrations.xero.settings.csvAvailableMiddle": ["Boekhouding"]
@@ -2487,15 +2536,21 @@
         "inputMappingEditor.removeMapping": ["Delete"],
         "groupedAction.disconnected.message": ["Instellingen"],
         "textTemplateEditor.placeholder": ["Veld"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Offerte"]
       }
     },
     "pl": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Zgłoszenie"]
+      },
       "common": {
         "clients.locations.form.locationNameHelper": ["Magazyn"],
         "clients.locations.form.placeholder.locationName": ["Magazyn"],
         "labels.layout.letter-2x5": ["Letter"],
         "labels.layout.letter-full": ["Letter"],
-        "pages.mcpAuthorize.consentScope": ["Ustawienia"],
+        "pages.mcpAuthorize.consentScope": ["Profil"],
         "timezonePicker.regions.Indian": ["Indyjski"]
       },
       "features/documents": {
@@ -2627,6 +2682,7 @@
         "templateEditor.codeReadonly": ["Visual"]
       },
       "features/billing": {
+        "quotes.detail.totalChanged.body": ["Zaakceptuj"],
         "quotes.detail.rejectPrompt": ["Ci"]
       },
       "msp/integrations": {
@@ -2640,6 +2696,8 @@
         "integrations.csv.settings.qbo.note": ["Rozliczenia"],
         "integrations.entra.cippDialog.errors.missingFields": ["Base"],
         "integrations.entra.console.clients.*": ["Połączenie"],
+        "integrations.entra.console.overwrites.description": ["Reguły"],
+        "integrations.entra.console.schedule.overviewDescription": ["Synchronizacja"],
         "integrations.entra.settings.actions.hideReviewRemap": ["Przejrzyj"],
         "integrations.entra.settings.connection.types.direct": ["Bezpośrednio"],
         "integrations.entra.setup.chooser.continueDirect": ["Direct"],
@@ -2662,7 +2720,6 @@
         "integrations.rmm.action1.regions.na": ["Północna"],
         "integrations.rmm.action1.regions.na-2": ["Północna"],
         "integrations.rmm.action1.regions.uk": ["Brytania"],
-        "integrations.rmm.datto.sections.alertsDescription": ["Automatyzacja"],
         "integrations.rmm.levelio.connection.description": ["Settings"],
         "integrations.rmm.levelio.mappings.noGroups": ["Wykryj"],
         "integrations.rmm.levelio.webhook.*": ["Ustawienia"],
@@ -2811,12 +2868,15 @@
       }
     },
     "pt": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Chamado"]
+      },
       "common": {
         "labels.layout.letter-2x5": ["Letter"],
         "labels.layout.letter-full": ["Letter"],
         "labels.paper.legal": ["Legal"],
         "labels.paper.letter": ["Letter"],
-        "pages.mcpAuthorize.consentScope": ["Configurações"],
+        "pages.mcpAuthorize.consentScope": ["Perfil"],
         "statusDialog.namePlaceholder": ["Em"],
         "pages.errors.teamsTabUnavailable": ["Equipes"]
       },
@@ -2969,6 +3029,8 @@
         "integrations.csv.export.errors.missingDiscountMapping": ["Descontos"],
         "integrations.csv.settings.qbo.note": ["Faturamento"],
         "integrations.entra.console.clients.*": ["Conexão"],
+        "integrations.entra.console.overwrites.description": ["Regras"],
+        "integrations.entra.console.schedule.overviewDescription": ["Sincronização"],
         "integrations.entra.settings.connection.types.direct": ["Direto"],
         "integrations.entra.setup.*": ["Direto"],
         "integrations.entra.userImportFilter.transitive": ["Direct"],
@@ -2992,7 +3054,6 @@
         "integrations.rmm.action1.regions.na": ["Norte"],
         "integrations.rmm.action1.regions.na-2": ["Norte"],
         "integrations.rmm.action1.regions.uk": ["Unido"],
-        "integrations.rmm.datto.sections.alertsDescription": ["Automação"],
         "integrations.rmm.levelio.connection.description": ["Nível", "Configurações"],
         "integrations.rmm.levelio.mappings.noGroups": ["Discover"],
         "integrations.rmm.levelio.webhook.*": ["Configurações"],
@@ -3183,12 +3244,18 @@
         "inputMappingEditor.removeMapping": ["Excluir"],
         "groupedAction.disconnected.message": ["Configurações"],
         "textTemplateEditor.placeholder": ["Inserir"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Aceitar"]
       }
     },
     "sv": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ärende"]
+      },
       "common": {
         "emailRecipients.placeholder": ["Retur"],
-        "pages.mcpAuthorize.consentScope": ["Inställningar"]
+        "pages.mcpAuthorize.consentScope": ["Profil"]
       },
       "features/documents": {
         "templatesSettings.help.description": ["Fakturor"]
@@ -3304,6 +3371,8 @@
         "integrations.csv.settings.exports.managedTitle": ["Fakturering"],
         "integrations.csv.settings.qbo.note": ["Fakturering"],
         "integrations.entra.console.clients.*": ["Anslutning"],
+        "integrations.entra.console.overwrites.description": ["Fältregler"],
+        "integrations.entra.console.schedule.overviewDescription": ["Synkronisering"],
         "integrations.entra.userImportFilter.recommendedHint": ["Endast"],
         "integrations.google.*": ["Kalender"],
         "integrations.hudu.clientTab.*": ["Inställningar"],
@@ -3317,7 +3386,6 @@
         "integrations.qbo.settings.connection.notConnected": ["Anslut"],
         "integrations.qbo.settings.credentialSource.app": ["Anslut"],
         "integrations.qbo.settings.registerSteps.connect": ["Anslut"],
-        "integrations.rmm.datto.sections.alertsDescription": ["Automatisering"],
         "integrations.rmm.levelio.mappings.noGroups": ["Identifiera"],
         "integrations.rmm.levelio.webhook.*": ["Inställningar"],
         "integrations.rmm.xcitium.monitorAlertsHelp": ["Larmavfrågning"],
@@ -3380,7 +3448,6 @@
         "managedRole.*": ["Co"],
         "notifications.emailBranding.enterprise.noLogo": ["Inställningar"],
         "permissions.descriptions.service_summary_report.read": ["Serviceöversikt"],
-        "ticketing.boards.appearance.arrangeNote": ["Visa"],
         "ticketing.boards.appearance.pinHelp": ["Alla"],
         "ticketing.checklistTemplates.fields.availableTo.help": ["Alla"],
         "ticketing.statuses.retiredAlert": ["Tavlor"],
@@ -3453,6 +3520,9 @@
         "inputMappingEditor.removeMapping": ["Delete"],
         "groupedAction.disconnected.message": ["Inställningar"],
         "textTemplateEditor.placeholder": ["Infoga"]
+      },
+      "features/billing": {
+        "quotes.detail.totalChanged.body": ["Acceptera"]
       }
     }
   }

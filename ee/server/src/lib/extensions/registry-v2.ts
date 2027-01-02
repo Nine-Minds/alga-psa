@@ -1,15 +1,14 @@
-// EE-only registry service v2 (Knex-backed)
-import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+// EE-only registry service v2
 import type { ManifestV2, ManifestEndpoint } from './bundles/manifest';
 import { isValidSemverLike, isWildcardVersion, resolveWildcardVersion } from './bundles/manifest';
-import type { SignatureVerificationResult } from './bundles/verify';
-import { computeDomain, enqueueProvisioningWorkflow } from './runtime/provision';
-import { isKnownCapability, normalizeCapability } from './providers';
-import { upsertInstallConfigRecord } from './installConfig';
+import { BundlePolicyError, type SignatureVerificationResult } from './bundles/verify';
 
 export const DUPLICATE_EXTENSION_VERSION_CODE = 'EXTENSION_VERSION_ALREADY_EXISTS';
-const EXTENSION_REGISTRY_GLOBAL_TENANT = '__extension_registry_global__';
+export const EXTENSION_ENTRY_UNASSIGNED_CODE = 'EXTENSION_ENTRY_UNASSIGNED';
+export const EXTENSION_PUBLISHER_REQUIRED_CODE = 'EXTENSION_PUBLISHER_REQUIRED';
+
+/** Stored for a manifest that names no publisher. */
+export const DEFAULT_PUBLISHER = 'local-dev';
 
 export class DuplicateExtensionVersionError extends Error {
   readonly status: number;
@@ -39,6 +38,30 @@ export function isDuplicateExtensionVersionError(error: unknown): error is Dupli
   );
 }
 
+/** The manifest does not lead to one entry the caller may publish to; nothing was written. */
+export class ExtensionEntryRefusedError extends Error {
+  readonly status = 409;
+
+  constructor(readonly code: string, message: string) {
+    super(message);
+    this.name = 'ExtensionEntryRefusedError';
+  }
+}
+
+const entryUnassigned = () => new ExtensionEntryRefusedError(
+  EXTENSION_ENTRY_UNASSIGNED_CODE,
+  'This extension is not assigned to your workspace, so new versions of it cannot be uploaded. Contact support to have this extension assigned to your workspace.',
+);
+
+const publisherRequired = () => new ExtensionEntryRefusedError(
+  EXTENSION_PUBLISHER_REQUIRED_CODE,
+  'Your workspace has more than one extension with this name. Add a publisher to the manifest and try again.',
+);
+
+function isUniqueViolation(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === '23505';
+}
+
 function isVersionUniqueConstraintError(error: unknown): boolean {
   const maybe = error as { code?: unknown; constraint?: unknown; detail?: unknown; message?: unknown } | null;
   if (!maybe || typeof maybe !== 'object') return false;
@@ -57,366 +80,12 @@ function isVersionUniqueConstraintError(error: unknown): boolean {
   return message.includes('extension_version') && message.includes('registry_id') && message.includes('version');
 }
 
-export type RegistryId = string;
-export type VersionId = string;
-
-export interface ApiEndpointDef {
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-  path: string;
-  handler: string; // e.g., "dist/handlers/http/sync#handle"
-}
-
-export interface UiDef {
-  type: 'iframe';
-  entry: string;
-  routes?: { path: string; iframePath: string }[];
-}
-
-export interface RegistryEntry {
-  id: RegistryId;
-  publisher: string;
-  name: string;
-  displayName?: string;
-  description?: string;
-}
-
-export interface VersionEntry {
-  id: VersionId;
-  registryId: RegistryId;
-  version: string;
-  runtime: string; // e.g., wasm-js@1
-  mainEntry: string;
-  api: { endpoints: ApiEndpointDef[] };
-  ui?: UiDef;
-  capabilities: string[];
-}
-
-export interface BundleDescriptor {
-  id: string;
-  versionId: VersionId;
-  contentHash: string; // sha256:...
-  signature?: string; // detached signature text
-  precompiled?: Record<string, string>; // target -> path
-  // Optional fields supported by DB (not required by type)
-  // storageUrl?: string;
-  // sizeBytes?: number;
-}
-
-export class ExtensionRegistryServiceV2 {
-  constructor(private db: Knex) {}
-
-  // 1) Create registry entry
-  async createRegistryEntry(input: Omit<RegistryEntry, 'id'>): Promise<RegistryEntry> {
-    try {
-      const row = {
-        publisher: input.publisher,
-        name: input.name,
-        display_name: input.displayName ?? null,
-        description: input.description ?? null,
-      };
-      const [inserted] = await tenantDb(this.db, EXTENSION_REGISTRY_GLOBAL_TENANT).table('extension_registry')
-        .insert(row)
-        .returning(['id', 'publisher', 'name', 'display_name', 'description']);
-      return {
-        id: inserted.id,
-        publisher: inserted.publisher,
-        name: inserted.name,
-        displayName: inserted.display_name ?? undefined,
-        description: inserted.description ?? undefined,
-      };
-    } catch (err: any) {
-      // Postgres unique_violation
-      if (err && (err.code === '23505' || /unique/i.test(String(err.message)))) {
-        throw new Error('Registry entry already exists for publisher/name');
-      }
-      throw err;
-    }
-  }
-
-  // 2) List registry entries
-  async listRegistryEntries(): Promise<RegistryEntry[]> {
-    const rows = await tenantDb(this.db, EXTENSION_REGISTRY_GLOBAL_TENANT).table('extension_registry')
-      .select([
-        'id',
-        'publisher',
-        'name',
-        'display_name',
-        'description',
-        // created_at is available but not part of RegistryEntry type
-      ])
-      .orderBy([{ column: 'publisher', order: 'asc' }, { column: 'name', order: 'asc' }]);
-
-    return rows.map((r: any) => ({
-      id: r.id,
-      publisher: r.publisher,
-      name: r.name,
-      displayName: r.display_name ?? undefined,
-      description: r.description ?? undefined,
-    }));
-  }
-
-  // 3) Get by (publisher, name)
-  async getRegistryEntryByName(publisher: string, name: string): Promise<RegistryEntry | null> {
-    const r = await tenantDb(this.db, EXTENSION_REGISTRY_GLOBAL_TENANT).table('extension_registry')
-      .where({ publisher, name })
-      .first(['id', 'publisher', 'name', 'display_name', 'description']);
-    if (!r) return null;
-    return {
-      id: r.id,
-      publisher: r.publisher,
-      name: r.name,
-      displayName: r.display_name ?? undefined,
-      description: r.description ?? undefined,
-    };
-  }
-
-  // 4) Add version to registry entry
-  async addVersion(
-    entryId: RegistryId,
-    v: Omit<VersionEntry, 'id' | 'registryId'>
-  ): Promise<VersionEntry> {
-    const normalizedCapabilities = (v.capabilities ?? []).map(normalizeCapability);
-    const unknownCaps = normalizedCapabilities.filter((cap) => !isKnownCapability(cap));
-    if (unknownCaps.length > 0) {
-      throw new Error(`Unknown capabilities requested: ${unknownCaps.join(', ')}`);
-    }
-
-    try {
-      const row = {
-        registry_id: entryId,
-        version: v.version,
-        runtime: v.runtime,
-        main_entry: v.mainEntry,
-        capabilities: JSON.stringify(normalizedCapabilities),
-        api_endpoints: JSON.stringify(v.api?.endpoints ?? []),
-        ui: v.ui ? JSON.stringify(v.ui) : null,
-      };
-
-      const [ins] = await tenantDb(this.db, EXTENSION_REGISTRY_GLOBAL_TENANT).table('extension_version')
-        .insert(row)
-        .returning([
-          'id',
-          'registry_id',
-          'version',
-          'runtime',
-          'main_entry',
-          'capabilities',
-          'api_endpoints',
-          'ui',
-        ]);
-
-      return {
-        id: ins.id,
-        registryId: ins.registry_id,
-        version: ins.version,
-        runtime: ins.runtime,
-        mainEntry: ins.main_entry,
-        capabilities: Array.isArray(ins.capabilities) ? ins.capabilities : JSON.parse(ins.capabilities || '[]'),
-        api: { endpoints: Array.isArray(ins.api_endpoints) ? ins.api_endpoints : JSON.parse(ins.api_endpoints || '[]') },
-        ui: ins.ui ? (typeof ins.ui === 'string' ? JSON.parse(ins.ui) : ins.ui) : undefined,
-      };
-    } catch (err: any) {
-      if (err && (err.code === '23505' || /unique/i.test(String(err.message)))) {
-        throw new Error('Version already exists for this registry entry');
-      }
-      throw err;
-    }
-  }
-
-  // 5) Attach bundle to a version
-  async attachBundle(
-    versionId: VersionId,
-    b: Omit<BundleDescriptor, 'id' | 'versionId'>
-  ): Promise<BundleDescriptor> {
-    const contentHash = b.contentHash;
-    const signature = b.signature;
-
-    if (!/^sha256:[0-9a-f]{64}$/i.test(contentHash)) {
-      throw new Error('Invalid content_hash format; expected sha256:<64-hex>');
-    }
-
-    if (signature) {
-      const ok = await this.verifySignature(contentHash, signature);
-      if (!ok) {
-        throw new Error('Signature verification failed');
-      }
-    }
-
-    const row: any = {
-      version_id: versionId,
-      content_hash: contentHash,
-      signature: signature ?? null,
-      precompiled: b.precompiled ? JSON.stringify(b.precompiled) : null,
-      // storage_url / size_bytes are optional; set via future publish pipeline
-      storage_url: null,
-      size_bytes: null,
-    };
-
-    const [ins] = await tenantDb(this.db, EXTENSION_REGISTRY_GLOBAL_TENANT).table('extension_bundle')
-      .insert(row)
-      .returning(['id', 'version_id', 'content_hash', 'signature', 'precompiled']);
-
-    return {
-      id: ins.id,
-      versionId: ins.version_id,
-      contentHash: ins.content_hash,
-      signature: ins.signature ?? undefined,
-      precompiled: ins.precompiled
-        ? (typeof ins.precompiled === 'string' ? JSON.parse(ins.precompiled) : ins.precompiled)
-        : undefined,
-    };
-  }
-
-  // 6a) Install (upsert) for tenant
-  async install(
-    tenantId: string,
-    registryId: string,
-    version: string,
-    opts?: { grantedCaps?: string[]; config?: any }
-  ): Promise<boolean> {
-    // Resolve version_id
-    const v = await tenantDb(this.db, tenantId).table('extension_version')
-      .where({ registry_id: registryId, version })
-      .first(['id', 'capabilities']);
-    if (!v) {
-      throw new Error('Version not found for provided registry/version');
-    }
-
-    let versionCaps: string[] = [];
-    try {
-      if (Array.isArray((v as any).capabilities)) {
-        versionCaps = ((v as any).capabilities as string[]).filter((cap) => typeof cap === 'string');
-      } else if (typeof (v as any).capabilities === 'string') {
-        const parsed = JSON.parse((v as any).capabilities as string);
-        if (Array.isArray(parsed)) {
-          versionCaps = parsed.filter((cap: unknown): cap is string => typeof cap === 'string');
-        }
-      }
-    } catch (err) {
-      console.warn('[ExtensionRegistryServiceV2] failed to parse version capabilities', {
-        registryId,
-        version,
-        error: (err as any)?.message,
-      });
-    }
-    const normalizedCaps =
-      opts?.grantedCaps?.length
-        ? opts.grantedCaps.map(normalizeCapability).filter((cap) => isKnownCapability(cap))
-        : versionCaps.map((cap) => normalizeCapability(cap)).filter((cap) => isKnownCapability(cap));
-
-    const now = this.db.fn.now();
-    // Compute per-install domain
-    let runnerDomain: string | null = null;
-    try {
-      runnerDomain = computeDomain(tenantId, registryId);
-    } catch (_e) {
-      runnerDomain = null;
-    }
-    const payload = {
-      tenant_id: tenantId,
-      registry_id: registryId,
-      version_id: v.id,
-      status: 'enabled',
-      granted_caps: JSON.stringify(normalizedCaps),
-      config: JSON.stringify(opts?.config ?? {}),
-      is_enabled: true,
-      runner_domain: runnerDomain,
-      runner_status: JSON.stringify({ state: 'pending', message: 'Provisioning requested' }),
-      created_at: now,
-      updated_at: now,
-    };
-
-    const rows = await tenantDb(this.db, tenantId).table('tenant_extension_install')
-      .insert(payload)
-      .onConflict(['tenant_id', 'registry_id'])
-      .merge({
-        version_id: payload.version_id,
-        status: payload.status,
-        granted_caps: payload.granted_caps,
-        config: payload.config,
-        is_enabled: payload.is_enabled,
-        runner_domain: payload.runner_domain,
-        runner_status: payload.runner_status,
-        updated_at: payload.updated_at,
-      })
-      .returning(['id', 'tenant_id']);
-
-    const installRow = rows[0];
-
-    if (installRow?.id) {
-      try {
-        await upsertInstallConfigRecord({
-          installId: installRow.id,
-          tenantId,
-          config: opts?.config ?? {},
-          providers: normalizedCaps,
-          connection: this.db,
-        });
-      } catch (error: any) {
-        console.error('[ExtensionRegistryServiceV2] failed to upsert install config record', {
-          installId: installRow.id,
-          tenantId,
-          error: error?.message,
-        });
-      }
-    }
-
-    // Fire-and-forget: enqueue provisioning workflow
-    try {
-      const installId = installRow?.id;
-      if (installId && runnerDomain) {
-        await enqueueProvisioningWorkflow({ tenantId, extensionId: registryId, installId });
-      }
-    } catch (_e) {
-      // swallow errors; status remains pending and can be retried from UI
-    }
-
-    return true;
-    }
-
-  // 6b) Get tenant install resolved to latest bundle content hash for the version
-  async getTenantInstall(
-    tenantId: string,
-    registryId: string
-  ): Promise<{ version_id: string; content_hash: string } | null> {
-    const ti = await tenantDb(this.db, tenantId).table('tenant_extension_install')
-      .where({ registry_id: registryId })
-      .first(['version_id']);
-    if (!ti) return null;
-
-    const bundle = await tenantDb(this.db, tenantId).table('extension_bundle')
-      .where({ version_id: ti.version_id })
-      .orderBy([{ column: 'created_at', order: 'desc' }, { column: 'content_hash', order: 'desc' }])
-      .first(['content_hash']);
-    if (!bundle) return null;
-
-    return { version_id: ti.version_id, content_hash: bundle.content_hash };
-  }
-
-  // Signature verification seam
-  // See ee/docs/extension-system/security_signing.md
-  private async verifySignature(contentHash: string, signature: string): Promise<boolean> {
-    const trustBundle = process.env.SIGNING_TRUST_BUNDLE;
-    // TODO: Implement actual crypto verification. Load PEMs from trustBundle (or path), verify detached signature.
-    // Stub acceptance for now: ensure shapes are present; log for observability.
-    const hashOk = /^sha256:[0-9a-f]{64}$/i.test(contentHash);
-    const sigOk = typeof signature === 'string' && signature.trim().length > 0;
-
-    // eslint-disable-next-line no-console
-    console.info(
-      '[ext-registry-v2] verifySignature (stub):',
-      { contentHash, signaturePreview: signature.slice(0, 16) + '...', hasTrustBundle: !!trustBundle }
-    );
-
-    return hashOk && sigOk;
-  }
-}
-
 // ========= M1 Task Additions: Adapter-agnostic registry v2 with content-hash version methods =========
 
 // 1) Types
 
 export interface CreateExtensionIfMissingInput {
+  tenantId: string; // verified tenant of the caller
   name: string; // manifest.name
   publisher?: string;
 }
@@ -440,18 +109,20 @@ export interface CreateExtensionVersionInput {
   signature?: {
     required: boolean;
     verified: boolean;
-    algorithm?: 'cosign' | 'x509' | 'pgp';
+    algorithm?: 'ed25519';
     subject?: string;
     issuer?: string;
     timestamp?: string;
     reason?: string;
+    text?: string;
   };
 }
 
 export interface ExtensionRecord {
   id: string;
   name: string;
-  publisher?: string;
+  publisher: string;
+  ownerTenantId: string | null;
   createdAt: Date;
 }
 
@@ -480,14 +151,19 @@ export interface ExtensionVersionRecord {
 // 2) Repository interfaces (adapter seam). TODO: wire real DAL implementation.
 
 interface ExtensionsRepo {
-  findByNamePublisher(name: string, publisher?: string): Promise<ExtensionRecord | null>;
-  create(input: { name: string; publisher?: string }): Promise<ExtensionRecord>;
+  findOwned(ownerTenantId: string, name: string, publisher: string): Promise<ExtensionRecord | null>;
+  listOwnedByName(ownerTenantId: string, name: string): Promise<ExtensionRecord[]>;
+  /** Entries without an owner that the tenant has installed; a null publisher matches any. */
+  listUnownedInstalledBy(tenantId: string, name: string, publisher: string | null): Promise<ExtensionRecord[]>;
+  /** Every tenant with the entry installed, disabled installs included. */
+  listInstallingTenants(registryId: string): Promise<string[]>;
+  /** Null when the entry got an owner in the meantime. */
+  claimUnowned(registryId: string, tenantId: string): Promise<ExtensionRecord | null>;
+  create(input: { ownerTenantId: string; name: string; publisher: string }): Promise<ExtensionRecord>;
 }
 
 interface VersionsRepo {
   create(input: Omit<ExtensionVersionRecord, 'id' | 'createdAt'>): Promise<ExtensionVersionRecord>;
-  findByHash(contentHash: string): Promise<ExtensionVersionRecord | null>;
-  findLatestForExtension(extensionId: string): Promise<ExtensionVersionRecord | null>;
   findByExtensionAndVersion(extensionId: string, version: string): Promise<ExtensionVersionRecord | null>;
   listVersionStringsForExtension(extensionId: string): Promise<string[]>;
 }
@@ -536,7 +212,7 @@ function ensureLeadingSlash(p: string): string {
   return p.startsWith('/') ? p : `/${p}`;
 }
 
-function normalizeEndpoints(endpoints: Array<{ method: string; path: string; handler: string }>): Array<{ method: string; path: string; handler: string }> {
+export function normalizeEndpoints(endpoints: Array<{ method: string; path: string; handler: string }>): Array<{ method: string; path: string; handler: string }> {
   const eps = Array.isArray(endpoints) ? endpoints : [];
   return eps.map((e) => ({
     method: String(e.method || '').toUpperCase(),
@@ -545,29 +221,72 @@ function normalizeEndpoints(endpoints: Array<{ method: string; path: string; han
   }));
 }
 
-function normalizeCapabilities(capabilities?: string[]): string[] {
+export function normalizeCapabilities(capabilities?: string[]): string[] {
   if (!Array.isArray(capabilities)) return [];
   return capabilities.filter((c) => typeof c === 'string' && c.trim().length > 0);
 }
 
 // 4) Service methods (exported)
 
-export async function getExtensionByNamePublisher(name: string, publisher?: string): Promise<ExtensionRecord | null> {
-  const repo = requireRepo();
-  return repo.extensions.findByNamePublisher(name, publisher);
+/**
+ * The caller's own entry for a manifest, created when there is none. Never another tenant's entry.
+ *
+ * A manifest without a publisher means the one entry of that name the caller already has, so that leaving
+ * the publisher out does not start a second copy.
+ */
+export async function createExtensionIfMissing(input: CreateExtensionIfMissingInput): Promise<ExtensionRecord> {
+  const { extensions } = requireRepo();
+  const tenantId = (input.tenantId || '').trim();
+  const name = (input.name || '').trim();
+  const publisher = (typeof input.publisher === 'string' && input.publisher.trim()) || null;
+  if (!tenantId) throw new Error("Missing required 'tenantId'");
+  if (!name) throw new Error("Missing required 'name'");
+
+  const own = publisher
+    ? await extensions.findOwned(tenantId, name, publisher)
+    : soleOrDefaultEntry(await extensions.listOwnedByName(tenantId, name));
+  if (own) return own;
+
+  const unowned = await extensions.listUnownedInstalledBy(tenantId, name, publisher);
+  if (unowned.length > 0) return claimEntry(tenantId, unowned);
+
+  const created = { ownerTenantId: tenantId, name, publisher: publisher ?? DEFAULT_PUBLISHER };
+  try {
+    return await extensions.create(created);
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    // Another first publish of this name won the race; its entry is the caller's too.
+    const raced = await extensions.findOwned(tenantId, name, created.publisher);
+    if (!raced) throw error;
+    return raced;
+  }
 }
 
-export async function createExtensionIfMissing(input: CreateExtensionIfMissingInput): Promise<ExtensionRecord> {
-  const repo = requireRepo();
-  const name = (input.name || '').trim();
-  const publisher = typeof input.publisher === 'string' ? input.publisher.trim() : undefined;
-  if (!name) throw new Error("Missing required 'name'");
-  // Find by unique (name,publisher)
-  const existing = await repo.extensions.findByNamePublisher(name, publisher);
-  if (existing) return existing;
-  // Create
-  // TODO: handle unique race with retry if underlying DB throws unique violation
-  return repo.extensions.create({ name, publisher });
+function soleOrDefaultEntry(entries: ExtensionRecord[]): ExtensionRecord | undefined {
+  if (entries.length <= 1) return entries[0];
+  const fallback = entries.find((entry) => entry.publisher === DEFAULT_PUBLISHER);
+  if (!fallback) throw publisherRequired();
+  return fallback;
+}
+
+/** Assign an entry without an owner to the only tenant that has it installed. */
+async function claimEntry(tenantId: string, candidates: ExtensionRecord[]): Promise<ExtensionRecord> {
+  const { extensions } = requireRepo();
+  if (candidates.length > 1) throw entryUnassigned();
+  const [entry] = candidates;
+  const installers = await extensions.listInstallingTenants(entry.id);
+  if (installers.some((installer) => installer.trim().toLowerCase() !== tenantId.toLowerCase())) throw entryUnassigned();
+
+  let claimed: ExtensionRecord | null = null;
+  try {
+    claimed = await extensions.claimUnowned(entry.id, tenantId);
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+  }
+  // Not claimed: a concurrent publish claimed or created the caller's entry first.
+  const owned = claimed ?? await extensions.findOwned(tenantId, entry.name, entry.publisher);
+  if (!owned) throw entryUnassigned();
+  return owned;
 }
 
 export async function createExtensionVersion(input: CreateExtensionVersionInput): Promise<ExtensionVersionRecord> {
@@ -599,6 +318,7 @@ export async function createExtensionVersion(input: CreateExtensionVersionInput)
         issuer: input.signature.issuer,
         timestamp: input.signature.timestamp,
         reason: input.signature.reason,
+        text: input.signature.text,
       }
     : undefined;
 
@@ -630,19 +350,6 @@ export async function createExtensionVersion(input: CreateExtensionVersionInput)
   }
 }
 
-export async function getExtensionVersionByHash(contentHash: string): Promise<ExtensionVersionRecord | null> {
-  const repo = requireRepo();
-  const ch = validateContentHash(contentHash);
-  return repo.versions.findByHash(ch);
-}
-
-export async function getLatestVersionForExtension(extensionId: string): Promise<ExtensionVersionRecord | null> {
-  const repo = requireRepo();
-  const id = (extensionId || '').trim();
-  if (!id) throw new Error("Missing required 'extensionId'");
-  return repo.versions.findLatestForExtension(id);
-}
-
 export async function listVersionStringsForExtension(extensionId: string): Promise<string[]> {
   const repo = requireRepo();
   const id = (extensionId || '').trim();
@@ -653,6 +360,7 @@ export async function listVersionStringsForExtension(extensionId: string): Promi
 // 5) Higher-level helper for finalize flow
 
 export interface UpsertVersionFromManifestInput {
+  tenantId: string; // verified tenant of the caller; owns the entry
   manifest: ManifestV2;
   contentHash: string;
   parsed: {
@@ -672,10 +380,16 @@ export interface UpsertVersionFromManifestInput {
 export async function upsertVersionFromManifest(
   input: UpsertVersionFromManifestInput
 ): Promise<{ extension: ExtensionRecord; version: ExtensionVersionRecord; resolvedVersion?: string }> {
-  const { manifest, contentHash, parsed, signature } = input;
+  const { tenantId, manifest, contentHash, parsed, signature } = input;
 
-  // Ensure extension registry record exists
+  // A caller that skips the policy check must not be able to publish.
+  if (signature.required && !signature.verified) {
+    throw new BundlePolicyError(400, 'SIGNATURE_INVALID', 'Refusing to register a bundle whose required signature is unverified');
+  }
+
+  // Ensure the tenant's own extension registry record exists
   const extension = await createExtensionIfMissing({
+    tenantId,
     name: manifest.name,
     publisher: manifest.publisher,
   });
@@ -702,6 +416,7 @@ export async function upsertVersionFromManifest(
     issuer: signature.issuer,
     timestamp: signature.timestamp,
     reason: signature.reason,
+    text: signature.text,
   } as CreateExtensionVersionInput['signature'];
 
   // Create version; enforce strict immutability on (extensionId, version).

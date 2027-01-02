@@ -17,6 +17,13 @@ import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { preloadEnterprisePaymentsModule } from '../enterprisePaymentsBridge';
+import { listOutstandingInvoicePaymentLinks, stripeCheckoutIntentReceipts } from '../directCollectionState';
+
+export {
+  CHECKOUT_INTENT_CANCELLED, EXPIRATION_RECEIPT_INTENT, SCHEDULED_CHECKOUT_READ,
+  STRIPE_CHECKOUT_CREATING, STRIPE_CHECKOUT_CREATION_STATES, listOutstandingInvoicePaymentLinks,
+  stripeCheckoutIntentReceipts, stripeCheckoutReceiptRows, unresolvedCompletedCheckoutObservations,
+} from '../directCollectionState';
 
 export interface InvoiceTerminalStatusParams {
   knex: Knex;
@@ -30,6 +37,8 @@ export interface InvoiceTerminalStatusParams {
    * credit application must not leave a full-balance Checkout session live.
    */
   balanceDue?: number;
+  /** During flag-off credit preflight, retire only provider-verified legacy sessions. */
+  verifyLegacyCheckoutBeforeCredit?: boolean;
   /**
    * The payment reference that just settled. EE handlers use it as a secondary
    * match for the settling Stripe session's own link (its
@@ -167,4 +176,14 @@ export function listPendingInvoicePaymentLinks(
     .table<Record<string, unknown>>('invoice_payment_links')
     .where({ invoice_id: invoiceId, status: 'expire_pending' })
     .orderBy('created_at', 'asc');
+}
+
+/** Checkout creation, unresolved expiration, or an observed payment awaiting resolution. */
+export function listUnresolvedStripeCheckoutLinks(knex: Knex, tenantId: string, invoiceId: string) {
+  const receipts = stripeCheckoutIntentReceipts(
+    knex, tenantId, invoiceId, knex.raw('??::text', ['link.link_id']), knex.ref('link.external_link_id'),
+  );
+  return listOutstandingInvoicePaymentLinks(knex, tenantId, invoiceId)
+    .where('link.provider_type', 'stripe')
+    .where((query) => query.whereNot('link.status', 'active').orWhereExists(receipts.select(knex.raw('1'))));
 }

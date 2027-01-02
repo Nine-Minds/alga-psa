@@ -332,6 +332,7 @@ describe('Appointment Request Integration Tests', () => {
       })));
       await table('client_portal_visibility_groups').insert({ tenant: tenantId, group_id: group, client_id: clientId, name: 'Appointment scope', ticket_scope: 'contact' });
       await table('client_portal_visibility_group_boards').insert({ tenant: tenantId, group_id: group, board_id: visibleBoard });
+      await table('client_portal_visibility_group_contacts').insert({ tenant: tenantId, group_id: group, contact_name_id: contactId });
       await table('contacts').where({ contact_name_id: contactId }).update({ portal_visibility_group_id: group, is_client_admin: false });
       await table('tickets').insert(ticketIds.map((ticket_id, i) => ({
         tenant: tenantId, ticket_id, ticket_number: `APT-${ticket_id.slice(0, 8)}`, title: `Appointment ticket ${i}`,
@@ -367,6 +368,7 @@ describe('Appointment Request Integration Tests', () => {
         expect(await table('appointment_requests').where({ appointment_request_id: createdIds.appointmentRequestId }).first())
           .toMatchObject({ ticket_id: visibleTicket });
 
+        await table('client_portal_visibility_group_contacts').where({ group_id: group }).del();
         await table('contacts').where({ contact_name_id: contactId }).update({ portal_visibility_group_id: null });
         const unrestricted = await getAvailableServicesAndTickets();
         expect(unrestricted.data?.tickets.map((ticket) => ticket.ticket_id).sort()).toEqual(ticketIds.sort());
@@ -375,6 +377,7 @@ describe('Appointment Request Integration Tests', () => {
           await table('appointment_requests').where({ appointment_request_id: createdIds.appointmentRequestId }).update({ ticket_id: null });
         }
         await table('tickets').whereIn('ticket_id', ticketIds).del();
+        await table('client_portal_visibility_group_contacts').where({ group_id: group }).del();
         await table('contacts').where({ contact_name_id: contactId }).update({ portal_visibility_group_id: null });
         await table('client_portal_visibility_group_boards').where({ group_id: group }).del();
         await table('client_portal_visibility_groups').where({ group_id: group }).del();

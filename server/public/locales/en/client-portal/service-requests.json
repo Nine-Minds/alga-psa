@@ -42,13 +42,15 @@
   "myRequests": {
     "title": "My requests",
     "browseServices": "Browse services",
-    "empty": "You have not submitted any service requests yet.",
+    "empty": "No service requests to display.",
+    "unnamedRequest": "Unnamed request",
     "columns": {
       "request": "Request",
       "submitted": "Submitted",
       "status": "Status",
       "details": "Details",
-      "ticket": "Ticket"
+      "ticket": "Ticket",
+      "lastUpdated": "Last updated"
     },
     "view": "View",
     "unknownDate": "Unknown",
@@ -56,9 +58,12 @@
       "pending": "Pending",
       "succeeded": "Succeeded",
       "failed": "Failed",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "awaiting_payment": "Waiting for payment",
+      "unpaid": "Not paid"
     },
-    "noTicket": "No ticket"
+    "noTicket": "No ticket",
+    "unknownTicketStatus": "Status unavailable"
   },
   "submissionDetail": {
     "statusSection": "Status",
@@ -75,10 +80,21 @@
       "service_request_submission_created": "Request submitted",
       "service_request_submission_execution_succeeded": "Request processing completed",
       "service_request_submission_execution_failed": "Request processing failed",
-      "service_request_submission_cancelled": "Request cancelled"
+      "service_request_submission_cancelled": "Request cancelled",
+      "service_request_submission_awaiting_payment": "Waiting for payment",
+      "service_request_submission_payment_not_completed": "Payment was not completed"
     },
     "unnamedAttachment": "Attachment",
-    "lookupUnavailable": "(no longer available)"
+    "lookupUnavailable": "(no longer available)",
+    "requester": "Requested by {{name}}",
+    "lastUpdated": "Last updated {{date}}",
+    "conversationTitle": "Conversation",
+    "conversationEmpty": "No updates yet.",
+    "conversationUnavailable": "This request conversation is unavailable.",
+    "replyEmpty": "Enter a reply.",
+    "replyFailed": "Could not post your reply.",
+    "refreshFailed": "Could not refresh the conversation.",
+    "conversationAttachments": "Conversation attachments"
   },
   "recent": {
     "title": "Your recent requests",
@@ -91,7 +107,17 @@
     "title": "Your requests"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, submitted {{date}}"
+    "summary": "{{requestName}}, submitted {{date}}",
+    "failedTitle": "Request received, but not processed",
+    "failedBody": "Your request was received and saved, but it could not be processed automatically. Please do not submit it again. Contact your service provider for help.",
+    "pendingTitle": "Request received",
+    "pendingBody": "Your request was received and is still being processed.",
+    "cancelledTitle": "Request cancelled",
+    "cancelledBody": "This request was cancelled and is not being processed. Contact your service provider if you have questions.",
+    "awaitingPaymentTitle": "Waiting for payment",
+    "awaitingPaymentBody": "Your order was received. It is not complete until your payment is confirmed and your license is issued.",
+    "unpaidTitle": "Not paid",
+    "unpaidBody": "The checkout for this order ended without payment. You can place the order again."
   },
   "ticketReference": {
     "label": "Ticket",

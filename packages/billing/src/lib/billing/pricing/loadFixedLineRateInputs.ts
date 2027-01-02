@@ -13,6 +13,7 @@ import { priceBookCreatedCatalogItemIds } from "../../catalog/publishedPriceBook
 import { DEFAULT_BILLING_CURRENCY } from "../../catalog/tenantDefaultCurrency";
 import { tenantDb } from "@alga-psa/db";
 import { toCalendarDateString } from "@alga-psa/core";
+import { loadLineCycleOverrides } from "@alga-psa/shared/billingClients/billingProfileCadence";
 import type {
   ContractLineRateRow,
   PlanServiceRateRow,
@@ -177,6 +178,10 @@ export async function loadFixedLineRateInputs(
     ? await db.table("clients").whereIn("client_id", clientIdsForCadence).select("client_id", "billing_cycle")
     : [];
   const clientBillingCycleById = new Map((cadenceClients as any[]).map((row) => [String(row.client_id), String(row.billing_cycle ?? "monthly")]));
+  // A billing profile with its own cycle moves the lines it invoices onto it.
+  const cycleOverrides = clientIdsForCadence.length > 0
+    ? await loadLineCycleOverrides(trx, tenant, { clientIds: clientIdsForCadence, contractLineIds: uniqueIds })
+    : new Map<string, string>();
   const billingSettings = clientIdsForCadence.length > 0
     ? await db.table("client_billing_settings").whereIn("client_id", clientIdsForCadence).select("client_id", "billing_cycle_anchor_day_of_month", "billing_cycle_anchor_month_of_year", "billing_cycle_anchor_day_of_week", "billing_cycle_anchor_reference_date")
     : [];
@@ -217,6 +222,7 @@ export async function loadFixedLineRateInputs(
       "clsc.quantity as configuration_quantity",
       "clsc.custom_rate as configuration_custom_rate",
       "clsc.config_id",
+      "clsc.configuration_type",
       "clsfc.base_rate as service_base_rate",
       "clsfc.base_rate_basis as base_rate_basis",
       "clsfc.rate_provenance as base_rate_provenance",
@@ -406,7 +412,7 @@ export async function loadFixedLineRateInputs(
         isActive: row.is_active !== false,
         startDate: calendarDate(row.start_date),
         endDate: calendarDate(row.end_date),
-        billingCycle: clientBillingCycleById.get(String(row.client_id)) ?? 'monthly',
+        billingCycle: cycleOverrides.get(lineId) ?? clientBillingCycleById.get(String(row.client_id)) ?? 'monthly',
         billingCycleAnchors: anchorsFor(row.client_id),
       }));
 
@@ -428,7 +434,8 @@ export async function loadFixedLineRateInputs(
       assignmentExists: assignment !== null,
       assignmentIsActive: assignment?.is_active !== false,
       cadenceOwner: String(line.cadence_owner ?? 'client'),
-      clientBillingCycle: clientBillingCycleById.get(String(assignment?.client_id ?? '')) ?? 'monthly',
+      clientBillingCycle: cycleOverrides.get(lineId)
+        ?? clientBillingCycleById.get(String(assignment?.client_id ?? '')) ?? 'monthly',
       clientBillingCycleAnchors: anchorsFor(assignment?.client_id),
       contractIsActive,
       contractRecordActive,

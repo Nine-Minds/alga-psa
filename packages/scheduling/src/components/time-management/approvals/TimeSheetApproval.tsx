@@ -11,7 +11,9 @@ import { Check, Clock, Undo, ChevronDown, ChevronUp, Send } from 'lucide-react';
 import { IWorkItem } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
+import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { IUser } from '@alga-psa/types';
 import { fetchWorkItemsForTimeSheet, updateTimeEntryApprovalStatus } from '../../../actions/timeEntryActions';
@@ -22,19 +24,9 @@ import {
   TimeEntryChangeRequestPanel,
 } from '../time-entry/time-sheet/TimeEntryChangeRequestFeedback';
 import { toast } from 'react-hot-toast';
-import {
-  getErrorMessage,
-  isActionMessageError,
-  isActionPermissionError,
-} from '@alga-psa/ui/lib/errorHandling';
+import { toastReturnedActionError } from '@alga-psa/ui/lib/errorHandling';
 
-const showReturnedActionError = (result: unknown): boolean => {
-  if (isActionMessageError(result) || isActionPermissionError(result)) {
-    toast.error(getErrorMessage(result));
-    return true;
-  }
-  return false;
-};
+const showReturnedActionError = toastReturnedActionError;
 
 interface TimeSheetApprovalProps {
   timeSheet: ITimeSheetApprovalView;
@@ -151,14 +143,14 @@ const TimeEntryDetailPanel: React.FC<TimeEntryDetailPanelProps> = ({ entry, onUp
     type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
   return (
-    <div className="p-4 bg-[rgb(var(--color-border-100))] border-t border-b border-[rgb(var(--color-border-200))]">
-      <div className="flex items-center justify-between mb-3">
+    <div className="p-tile bg-[rgb(var(--color-border-100))] border-t border-b border-[rgb(var(--color-border-200))]">
+      <div className="flex items-center justify-between mb-head">
         <h4 className="font-semibold text-[rgb(var(--color-text-900))]">
           {t('approval.sections.timeEntryDetails', { defaultValue: 'Time entry details' })}
         </h4>
         <StatusBadge status={entry.approval_status} t={t} />
       </div>
-      <div className="grid grid-cols-2 gap-y-2 text-sm mb-3">
+      <div className="grid grid-cols-2 gap-y-2 text-sm mb-block">
         <span className="font-medium text-[rgb(var(--color-text-900))]">
           {t('approval.labels.workItem', { defaultValue: 'Work item' })}
         </span>
@@ -185,15 +177,15 @@ const TimeEntryDetailPanel: React.FC<TimeEntryDetailPanelProps> = ({ entry, onUp
         <span className="text-[rgb(var(--color-text-700))]">{formatDuration(entry.billable_duration / 60, t)}</span>
       </div>
       {entry.notes && (
-        <div className="mb-3">
+        <div className="mb-block">
           <span className="text-sm font-medium text-[rgb(var(--color-text-900))]">
             {t('approval.labels.notes', { defaultValue: 'Notes' })}
           </span>
-          <p className="text-sm whitespace-pre-wrap text-[rgb(var(--color-text-600))] mt-1">{entry.notes}</p>
+          <p className="text-sm whitespace-pre-wrap text-[rgb(var(--color-text-600))] mt-fact">{entry.notes}</p>
         </div>
       )}
       <TimeEntryChangeRequestPanel changeRequests={entry.change_requests} />
-      <div className="mb-3">
+      <div className="mb-block">
         <span className="text-sm font-medium text-[rgb(var(--color-text-900))]">
           {t('approval.labels.entryChangeSuggestion', { defaultValue: 'Entry change suggestion' })}
         </span>
@@ -205,7 +197,7 @@ const TimeEntryDetailPanel: React.FC<TimeEntryDetailPanelProps> = ({ entry, onUp
           })}
         />
       </div>
-      <div className="flex space-x-2 pt-3 border-t border-[rgb(var(--color-border-200))]">
+      <div className="flex flex-wrap gap-toolbar">
         {statusButtons.map(({ status, icon: Icon, label, variant }): React.JSX.Element => (
           <Button
             id={`update-status-${status}-btn`}
@@ -214,7 +206,7 @@ const TimeEntryDetailPanel: React.FC<TimeEntryDetailPanelProps> = ({ entry, onUp
             variant={variant}
             disabled={entry.approval_status === status}
           >
-            <Icon className="mr-2 h-4 w-4" />
+            <Icon className="mr-toolbar h-4 w-4" />
             {label}
           </Button>
         ))}
@@ -315,7 +307,10 @@ export function TimeSheetApproval({
 
     } catch (error) {
       console.error('Failed to update time entry status:', error);
-      // toast.error('Failed to update time entry status. Please try again.');
+      // A thrown refusal loses its message crossing the server-action boundary; never leave the click silent.
+      toast.error(t('managerDashboard.errors.actionFailed', {
+        defaultValue: 'This action could not be completed. Please try again.',
+      }));
     }
   };
 
@@ -405,20 +400,16 @@ export function TimeSheetApproval({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-block">
+      <DrawerHeader
+        title={t('approval.titleFor', {
+          defaultValue: 'Time sheet approval for {{name}}',
+          name: timeSheet.employee_name
+        })}
+        badges={<StatusBadge status={timeSheet.approval_status} t={t} />}
+      />
       <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>
-              {t('approval.titleFor', {
-                defaultValue: 'Time sheet approval for {{name}}',
-                name: timeSheet.employee_name
-              })}
-            </CardTitle>
-            <StatusBadge status={timeSheet.approval_status} t={t} />
-          </div>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="pt-card-y">
           <div className="grid grid-cols-2 gap-y-2 text-sm text-[rgb(var(--color-text-700))]">
             <span className="font-medium text-[rgb(var(--color-text-900))]">
               {t('approval.labels.period', { defaultValue: 'Period' })}
@@ -443,16 +434,16 @@ export function TimeSheetApproval({
           <CardTitle>{t('approval.sections.summary', { defaultValue: 'Summary' })}</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-3 gap-4">
-            <div className="text-center p-3 rounded-lg bg-[rgb(var(--color-border-100))]">
+          <div className="grid grid-cols-3 gap-block">
+            <div className="text-center p-tile rounded-lg bg-[rgb(var(--color-border-100))]">
               <p className="text-2xl font-bold text-[rgb(var(--color-text-900))]">{formatDuration(totalHours, t)}</p>
               <p className="text-xs text-[rgb(var(--color-text-600))]">{t('approval.labels.total', { defaultValue: 'Total' })}</p>
             </div>
-            <div className="text-center p-3 rounded-lg bg-[rgb(var(--color-border-100))]">
+            <div className="text-center p-tile rounded-lg bg-[rgb(var(--color-border-100))]">
               <p className="text-2xl font-bold text-[rgb(var(--color-primary-500))]">{formatDuration(totalBillableHours, t)}</p>
               <p className="text-xs text-[rgb(var(--color-text-600))]">{t('approval.labels.billable', { defaultValue: 'Billable' })}</p>
             </div>
-            <div className="text-center p-3 rounded-lg bg-[rgb(var(--color-border-100))]">
+            <div className="text-center p-tile rounded-lg bg-[rgb(var(--color-border-100))]">
               <p className="text-2xl font-bold text-[rgb(var(--color-text-600))]">{formatDuration(totalNonBillableHours, t)}</p>
               <p className="text-xs text-[rgb(var(--color-text-600))]">{t('approval.labels.nonBillable', { defaultValue: 'Non-billable' })}</p>
             </div>
@@ -467,7 +458,7 @@ export function TimeSheetApproval({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="space-y-2">
+          <div className="space-y-fact">
             {Object.entries(entriesByType).map(([type, hours]): React.JSX.Element => (
               <div key={type} className="flex items-center justify-between py-1.5 border-b border-[rgb(var(--color-border-200))] last:border-0">
                 <span className="text-sm text-[rgb(var(--color-text-700))]">{formatWorkItemType(type)}</span>
@@ -483,7 +474,7 @@ export function TimeSheetApproval({
           <CardTitle>{t('approval.sections.dailyBreakdown', { defaultValue: 'Daily breakdown' })}</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="space-y-2">
+          <div className="space-y-fact">
             {sortedEntriesByDate.map(([date, hours]): React.JSX.Element => (
               <div key={date} className="flex items-center justify-between py-1.5 border-b border-[rgb(var(--color-border-200))] last:border-0">
                 <span className="text-sm text-[rgb(var(--color-text-700))]">
@@ -505,13 +496,13 @@ export function TimeSheetApproval({
           <table className="min-w-full divide-y divide-[rgb(var(--color-border-200))]">
             <thead>
               <tr className="text-left text-xs font-medium text-[rgb(var(--color-text-600))] uppercase tracking-wider">
-                <th className="py-2 pr-3">{t('approval.table.date', { defaultValue: 'Date' })}</th>
-                <th className="py-2 pr-3">{t('approval.table.workItem', { defaultValue: 'Work item' })}</th>
-                <th className="py-2 pr-3">{t('approval.table.start', { defaultValue: 'Start' })}</th>
-                <th className="py-2 pr-3">{t('approval.table.end', { defaultValue: 'End' })}</th>
-                <th className="py-2 pr-3">{t('approval.table.billable', { defaultValue: 'Billable' })}</th>
-                <th className="py-2 pr-3 text-center">{t('approval.table.status', { defaultValue: 'Status' })}</th>
-                <th className="py-2"></th>
+                <th className="py-list-row pr-3">{t('approval.table.date', { defaultValue: 'Date' })}</th>
+                <th className="py-list-row pr-3">{t('approval.table.workItem', { defaultValue: 'Work item' })}</th>
+                <th className="py-list-row pr-3">{t('approval.table.start', { defaultValue: 'Start' })}</th>
+                <th className="py-list-row pr-3">{t('approval.table.end', { defaultValue: 'End' })}</th>
+                <th className="py-list-row pr-3">{t('approval.table.billable', { defaultValue: 'Billable' })}</th>
+                <th className="py-list-row pr-3 text-center">{t('approval.table.status', { defaultValue: 'Status' })}</th>
+                <th className="py-list-row"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[rgb(var(--color-border-100))]">
@@ -521,19 +512,19 @@ export function TimeSheetApproval({
                     className="cursor-pointer hover:bg-[rgb(var(--color-border-100))] text-sm text-[rgb(var(--color-text-700))]"
                     onClick={() => toggleEntryDetails(entry.entry_id as string)}
                   >
-                    <td className="py-2.5 pr-3">
+                    <td className="py-list-row pr-3">
                       {formatDate(parseISO(getTimeEntryWorkDate(entry)), { month: 'short', day: 'numeric' })}
                     </td>
-                    <td className="py-2.5 pr-3">{formatWorkItem(entry.workItem)}</td>
-                    <td className="py-2.5 pr-3">
+                    <td className="py-list-row pr-3">{formatWorkItem(entry.workItem)}</td>
+                    <td className="py-list-row pr-3">
                       {formatDate(new Date(entry.start_time), { hour: 'numeric', minute: '2-digit' })}
                     </td>
-                    <td className="py-2.5 pr-3">
+                    <td className="py-list-row pr-3">
                       {formatDate(new Date(entry.end_time), { hour: 'numeric', minute: '2-digit' })}
                     </td>
-                    <td className="py-2.5 pr-3 font-medium">{formatDuration(entry.billable_duration / 60, t)}</td>
-                    <td className="py-2.5 pr-3 text-center">
-                      <div className="flex flex-col items-center gap-1">
+                    <td className="py-list-row pr-3 font-medium">{formatDuration(entry.billable_duration / 60, t)}</td>
+                    <td className="py-list-row pr-3 text-center">
+                      <div className="flex flex-col items-center gap-fact">
                         <StatusIcon status={entry.approval_status} t={t} />
                         <TimeEntryChangeRequestIndicator changeRequests={entry.change_requests} />
                       </div>
@@ -588,14 +579,14 @@ export function TimeSheetApproval({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             {timeSheet.comments?.map((comment): React.JSX.Element => (
               <div 
                 key={comment.comment_id} 
-                className={`${comment.is_approver ? 'p-3 rounded shadow bg-orange-50 border border-orange-200' : 'p-3 rounded shadow bg-white'} mb-4`}
+                className={`${comment.is_approver ? 'p-tile rounded shadow bg-orange-50 border border-orange-200' : 'p-tile rounded shadow bg-white'} mb-block`}
               >
                 <div className="flex justify-between items-start">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <p className="font-semibold">
                       {comment.is_approver ? 
                         <span className="text-orange-600">
@@ -622,7 +613,7 @@ export function TimeSheetApproval({
               </div>
             ))}
           </div>
-          <div className="mt-4">
+          <div className="mt-field">
             <TextArea
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
@@ -632,22 +623,31 @@ export function TimeSheetApproval({
               className={timeSheet.approval_status === 'CHANGES_REQUESTED' ? 
                 "border-orange-200 focus:border-orange-500" : ""}
             />
-            <Button
-              id="add-comment-button"
-              onClick={handleAddComment}
-              className={`mt-2 ${timeSheet.approval_status === 'CHANGES_REQUESTED' ? 
-                'bg-orange-500 hover:bg-orange-600' : ''}`}
-              disabled={isAddingComment}
-            >
-              {isAddingComment ? t('common.actions.adding', { defaultValue: 'Adding...' }) : 
-                timeSheet.approval_status === 'CHANGES_REQUESTED' ? 
-                t('approval.comments.respondToChanges', { defaultValue: 'Respond to changes' }) : t('common.actions.addComment', { defaultValue: 'Add comment' })}
-            </Button>
+            {timeSheet.approval_status === 'CHANGES_REQUESTED' ? (
+              <Button
+                id="add-comment-button"
+                onClick={handleAddComment}
+                className="mt-head bg-orange-500 hover:bg-orange-600"
+                disabled={isAddingComment}
+              >
+                {isAddingComment
+                  ? t('common.actions.adding', { defaultValue: 'Adding...' })
+                  : t('approval.comments.respondToChanges', { defaultValue: 'Respond to changes' })}
+              </Button>
+            ) : (
+              <CreateButton
+                id="add-comment-button"
+                onClick={handleAddComment}
+                busy={isAddingComment}
+                className="mt-2"
+                label={t('common.actions.addComment', { defaultValue: 'Add comment' })}
+              />
+            )}
           </div>
         </CardContent>
       </Card>
 
-      <div className="flex justify-end space-x-4">
+      <DrawerFooter>
         {timeSheet.approval_status === 'APPROVED' && onReverseApproval ? (
           <Button
             id="timesheet-reverse-approval-btn"
@@ -676,7 +676,7 @@ export function TimeSheetApproval({
             </Button>
           </>
         )}
-      </div>
+      </DrawerFooter>
     </div>
   );
 }

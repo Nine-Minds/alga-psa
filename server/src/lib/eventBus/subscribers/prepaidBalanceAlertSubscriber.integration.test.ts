@@ -9,12 +9,13 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
-import { tenantDb } from '@alga-psa/db';
+import { listInvoiceAuditHistory, tenantDb } from '@alga-psa/db';
 import { registerFeatureFlagChecker, registerJobEnqueuer } from '@alga-psa/core';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 import { currentUserRef } from '../../../../test-utils/authModuleMock';
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
-import { finalizeInvoiceWithKnex, hardDeleteInvoice, settlePrepaidReplenishmentInvoice } from '@alga-psa/billing/actions/invoiceModification';
+import { finalizeInvoiceWithKnex, hardDeleteInvoice } from '@alga-psa/billing/actions/invoiceModification';
+import { settlePrepaidReplenishmentInvoice } from '@alga-psa/billing/services/prepaidReplenishmentSettlement';
 import { recordExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import { handlePrepaidBalanceAlertScanRequested } from './prepaidBalanceAlertSubscriber';
 import {
@@ -24,6 +25,8 @@ import {
   planAndDrainDeliveriesForTenant,
 } from './prepaidBalanceAlertDelivery';
 import { replenishOpenPrepaidBalanceAlerts } from './prepaidAutoReplenishment';
+import { createFakeTaxProvider } from '@alga-psa/billing/test-utils/fakeTaxProvider';
+import { registerTaxProvider } from '@alga-psa/billing/lib/tax-provider/registry';
 import { clearPrepaidReplenishmentForInvoice } from '@alga-psa/billing/lib/prepaidAutoReplenishment';
 import { createPrepaidReplenishmentInvoice } from '@alga-psa/billing/lib/prepaidAutoReplenishment';
 import { getAvailableHourBlockMinutesForSubjects } from '@alga-psa/shared/billingClients/hourBlockService';
@@ -374,6 +377,8 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantDb(db, tenantId).table('invoice_charges').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('invoices').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('service_catalog').where({ tenant: tenantId }).del();
+  await tenantDb(db, tenantId).table('tax_rates').where({ tenant: tenantId }).del();
+  await tenantDb(db, tenantId).table('tax_regions').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('service_types').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('client_contracts').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('contracts').where({ tenant: tenantId }).del();
@@ -384,6 +389,9 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantDb(db, tenantId).table('contacts').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('client_billing_profiles').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('clients').where({ tenant: tenantId }).del();
+  await tenantDb(db, tenantId).table('tax_provider_operations').where({ tenant: tenantId }).del();
+  await tenantDb(db, tenantId).table('tax_provider_documents').where({ tenant: tenantId }).del();
+  await tenantDb(db, tenantId).table('tenant_settings').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('next_number').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('tenants').where({ tenant: tenantId }).del();
 }
@@ -903,6 +911,11 @@ describe('prepaid balance alert scan (DB-backed)', () => {
       ? JSON.parse(after[0].payload)
       : after[0].payload as Record<string, unknown>;
     expect(payload.usedPercent).toBe(110);
+
+    // A deactivated line is not watched any more, and its alert closes.
+    await db('contract_lines').where({ tenant: tenantId }).update({ is_active: false });
+    await handlePrepaidBalanceAlertScanRequested(scanEvent(tenantId));
+    expect(await openAlerts(tenantId)).toEqual([]);
   });
 
   // -------------------------------------------------------------------------
@@ -2133,6 +2146,141 @@ describe('prepaid balance alert scan (DB-backed)', () => {
       expect(internal.template_name).toBe('prepaid-replenishment-created');
       expect(String(internal.message)).toContain('was issued automatically');
     });
+
+    it('leaves a top-up that cannot be taxed failed and retryable, with nothing written', async () => {
+      const tenantId = await createTenant('replenishment-untaxable');
+      createdTenants.push(tenantId);
+      const clientId = await createClient(tenantId);
+      await createBillingSettings(tenantId, clientId, {
+        percent: 80,
+        replenishmentTier: 'draft',
+        bucketReplenishmentMinutes: 300,
+      });
+      const today = new Date();
+      const fixture = await createBucketFixture(tenantId, clientId, {
+        totalMinutes: 1000,
+        minutesUsed: 900,
+        periodStart: today.toISOString().slice(0, 10),
+        periodEnd: new Date(today.getTime() + 30 * 86400_000).toISOString().slice(0, 10),
+      });
+      const serviceTypeId = randomUUID();
+      const taxRateId = randomUUID();
+      await db('service_types').insert({
+        id: serviceTypeId, tenant: tenantId, name: 'Untaxable service type', is_active: true, order_number: 0,
+      });
+      await db('tax_regions').insert({ tenant: tenantId, region_code: 'NO-RATE', region_name: 'No rate' });
+      await db('tax_rates').insert({
+        tenant: tenantId, tax_rate_id: taxRateId, region_code: 'NO-RATE', tax_percentage: 10,
+        start_date: '2020-01-01', is_active: false,
+      });
+      await db('service_catalog').insert({
+        tenant: tenantId, service_id: fixture.serviceId, service_name: 'Untaxable hours',
+        billing_method: 'hourly', custom_service_type_id: serviceTypeId, default_rate: 15000,
+        tax_rate_id: taxRateId,
+      });
+      await evaluatePrepaidBalanceAlertsForTenant(db, tenantId, clientId);
+
+      const refused = await replenishOpenPrepaidBalanceAlerts(db, tenantId, clientId);
+
+      expect(refused).toMatchObject({ failed: 1, created: 0 });
+      const alert = () => tenantDb(db, tenantId).table('prepaid_balance_alerts')
+        .where({ tenant: tenantId, client_id: clientId }).first();
+      expect(await alert()).toMatchObject({
+        replenishment_status: 'failed',
+        replenishment_invoice_id: null,
+        replenishment_error: expect.stringContaining('No active tax rate'),
+      });
+      expect(await invoiceCount(tenantId, clientId)).toBe(0);
+
+      await db('tax_rates').where({ tenant: tenantId, tax_rate_id: taxRateId }).update({ is_active: true });
+      expect(await replenishOpenPrepaidBalanceAlerts(db, tenantId, clientId)).toMatchObject({ created: 1 });
+      expect(await alert()).toMatchObject({ replenishment_status: 'pending', replenishment_error: null });
+    });
+
+    it.each(['up', 'down', 'timing out'] as const)(
+      'auto-issues a provider top-up with the provider %s',
+      async (provider) => {
+        const fake = createFakeTaxProvider();
+        const unregister = registerTaxProvider({
+          id: 'fake',
+          async forTenant(forTenant) {
+            const bound = await fake.definition.forTenant(forTenant);
+            return {
+              ...bound,
+              async calculate(input) {
+                // Past the 5 seconds a save waits; the late answer is still written.
+                if (provider === 'timing out') await new Promise((resolve) => setTimeout(resolve, 7_000));
+                return bound.calculate(input);
+              },
+            };
+          },
+        });
+        if (provider === 'down') fake.setFault('down');
+        try {
+          const tenantId = await createTenant('replenishment-provider');
+          createdTenants.push(tenantId);
+          await db('tenant_settings').insert({ tenant: tenantId, default_tax_provider: 'fake' });
+          const clientId = await createClient(tenantId);
+          await createBillingSettings(tenantId, clientId, {
+            percent: 80, replenishmentTier: 'auto_issue', bucketReplenishmentMinutes: 300,
+          });
+          const today = new Date();
+          const fixture = await createBucketFixture(tenantId, clientId, {
+            totalMinutes: 1000,
+            minutesUsed: 900,
+            periodStart: today.toISOString().slice(0, 10),
+            periodEnd: new Date(today.getTime() + 30 * 86400_000).toISOString().slice(0, 10),
+          });
+          const serviceTypeId = randomUUID();
+          await db('service_types').insert({
+            id: serviceTypeId, tenant: tenantId, name: 'Provider service type', is_active: true, order_number: 0,
+          });
+          await db('service_catalog').insert({
+            tenant: tenantId, service_id: fixture.serviceId, service_name: 'Provider hours',
+            billing_method: 'hourly', custom_service_type_id: serviceTypeId, default_rate: 15000,
+          });
+          await evaluatePrepaidBalanceAlertsForTenant(db, tenantId, clientId);
+
+          const summary = await replenishOpenPrepaidBalanceAlerts(db, tenantId, clientId);
+
+          const invoice = await db('invoices').where({ tenant: tenantId, client_id: clientId }).first();
+          const alert = await db('prepaid_balance_alerts').where({ tenant: tenantId, client_id: clientId }).first();
+          const commits = await db('tax_provider_operations')
+            .where({ tenant: tenantId, invoice_id: invoice.invoice_id, operation: 'commit' });
+          expect(invoice.tax_provider).toBe('fake');
+          if (provider === 'up') {
+            expect(summary).toMatchObject({ created: 1, failed: 0 });
+            expect(invoice.finalized_at).not.toBeNull();
+            expect(commits).toHaveLength(1);
+            expect(alert.replenishment_status).toBe('issued');
+          } else {
+            expect(summary).toMatchObject({ failed: 1 });
+            expect([invoice.status, invoice.finalized_at]).toEqual(['draft', null]);
+            expect(commits).toEqual([]);
+            expect(alert).toMatchObject({
+              replenishment_status: 'failed',
+              replenishment_invoice_id: invoice.invoice_id,
+              replenishment_error: 'Cannot finalize: tax has not been calculated for this invoice yet.',
+            });
+            expect(await listInvoiceAuditHistory(db, tenantId, invoice.invoice_id)).toEqual([
+              expect.objectContaining({
+                operation: 'invoice_auto_finalize_refused',
+                reason: 'Cannot finalize: tax has not been calculated for this invoice yet.',
+              }),
+            ]);
+          }
+          if (provider === 'timing out') {
+            // Let the abandoned attempt finish before the provider goes away.
+            await vi.waitFor(async () => expect(await db('tax_provider_documents')
+              .where({ tenant: tenantId, invoice_id: invoice.invoice_id }).first('status'))
+              .toEqual({ status: 'calculated' }), { timeout: 20_000, interval: 200 });
+          }
+        } finally {
+          unregister();
+        }
+      },
+      60_000,
+    );
 
     it('isolates an invoice/delivery failure and continues the tenant scan', async () => {
       const tenantId = await createTenant('replenishment-failure-isolation');

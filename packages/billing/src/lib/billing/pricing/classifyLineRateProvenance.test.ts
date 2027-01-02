@@ -49,6 +49,43 @@ function input(
 }
 
 describe("classifyLineRateProvenance", () => {
+  // Billing never reads a bundled member's custom rate: $150 catalog, $100
+  // leftover and a $100 line rate is a negotiated price, not an exact match.
+  it("does not call an ignored member price an exact match", () => {
+    const base = input().resolver;
+    const result = classifyLineRateProvenance(
+      input({
+        resolver: {
+          ...base,
+          line: { ...base.line, custom_rate: 10000 },
+          planServices: [{ ...base.planServices[0], configuration_custom_rate: 10000 }],
+          catalogPrices: [{ ...base.catalogPrices[0], rate: 15000 }],
+        },
+        storedRateCents: 10000,
+      }),
+    );
+    expect(result.classification).toBe("custom");
+    expect(result.resolvedRateCents).toBe(15000);
+  });
+
+  it("compares the bundle alone, without per-unit members or products", () => {
+    const base = input().resolver;
+    const result = classifyLineRateProvenance(
+      input({
+        resolver: {
+          ...base,
+          planServices: [
+            base.planServices[0],
+            { service_id: "svc-a", config_id: "cfg-seat", configuration_quantity: 5, pricing_basis: "unit" },
+            { service_id: "svc-a", config_id: "cfg-product", item_kind: "product" },
+          ],
+        },
+      }),
+    );
+    expect(result.classification).toBe("inherited");
+    expect(result.resolvedRateCents).toBe(6000);
+  });
+
   it("proposes inherited when the stored rate equals the catalog rate", () => {
     const result = classifyLineRateProvenance(input());
     expect(result.classification).toBe("inherited");

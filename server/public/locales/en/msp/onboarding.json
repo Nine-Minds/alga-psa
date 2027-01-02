@@ -137,7 +137,7 @@
       "actions": {
         "manage": "Manage service types",
         "import": "Import from standard",
-        "add": "Add new",
+        "add": "Add service type",
         "confirmAdd": "Add service type"
       },
       "noteLabel": "Note:",
@@ -491,7 +491,7 @@
     },
     "actions": {
       "saveCurrentFirst": "Save current team member first",
-      "addAnother": "Add another team member"
+      "addAnother": "Add team member"
     },
     "unsaved": {
       "title": "Unsaved team member",
@@ -521,7 +521,8 @@
         "defaultRequired": "At least one board must be set as default",
         "defaultUpdate": "Failed to set default board",
         "duplicate": "Board already exists",
-        "create": "Failed to create board. Please try again."
+        "create": "Failed to create board. Please try again.",
+        "createItil": "Failed to create as ITIL board"
       },
       "delete": {
         "fallbackEntity": "this board"
@@ -531,7 +532,7 @@
       "tip": "Click the star in the Default column to change which board is the default.",
       "actions": {
         "import": "Import from standard",
-        "add": "Add new board",
+        "add": "Add board",
         "confirmAdd": "Add board"
       },
       "addForm": {
@@ -562,7 +563,11 @@
           "one": "Successfully imported 1 board.",
           "other": "Successfully imported {{count}} boards."
         },
-        "empty": "All standard boards are already imported."
+        "empty": "All standard boards are already imported.",
+        "skipped": {
+          "one": "1 board could not be imported:",
+          "other": "{{count}} boards could not be imported:"
+        }
       },
       "table": {
         "headers": {
@@ -613,7 +618,7 @@
       "description": "Categories help organize tickets by type of issue or request. You can create parent categories with subcategories for better organization. Examples include Technical Support (with subcategories like Hardware, Software, Network) or Service Requests.",
       "actions": {
         "import": "Import from standard",
-        "add": "Add new category",
+        "add": "Add category",
         "confirmAdd": "Add category"
       },
       "addForm": {
@@ -681,7 +686,7 @@
       "noBoardWarning": "Create or import a board before configuring statuses. Each board needs its own open default status.",
       "actions": {
         "import": "Import from standard",
-        "add": "Add new status",
+        "add": "Add status",
         "confirmAdd": "Add status"
       },
       "addForm": {
@@ -756,7 +761,7 @@
       "description": "Priorities help determine the urgency of tickets and service level agreements (SLAs). Each priority has a color for quick visual identification. Typical priorities include Critical (red), High (orange), Medium (blue), and Low (green).",
       "actions": {
         "import": "Import from standard",
-        "add": "Add new priority",
+        "add": "Add priority",
         "confirmAdd": "Add priority"
       },
       "addForm": {

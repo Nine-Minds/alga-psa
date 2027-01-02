@@ -38,6 +38,12 @@ vi.mock('./clientBillingPermissions', () => ({
   getClientIdFromPortalUser: vi.fn(),
 }));
 
+vi.mock('@alga-psa/authorization/serviceRequestReadAuthorization', () => ({
+  createServiceRequestReadScope: vi.fn().mockResolvedValue({}),
+  countReadableServiceRequests: vi.fn().mockResolvedValue(0),
+  selectReadableServiceRequests: vi.fn().mockResolvedValue([]),
+}));
+
 function buildChain(result: any) {
   const builder: any = {};
   builder.select = vi.fn(() => builder);
@@ -46,6 +52,7 @@ function buildChain(result: any) {
   builder.where = vi.fn(() => builder);
   builder.whereIn = vi.fn(() => builder);
   builder.whereNotNull = vi.fn(() => builder);
+  builder.whereRaw = vi.fn(() => builder);
   builder.modify = vi.fn((callback: (query: any) => void) => {
     callback(builder);
     return builder;
@@ -64,16 +71,24 @@ function buildTrx(invoiceRows: any[]) {
         return { select: async () => [] };
       }
 
+      // The contact is in no contact group.
+      if (table === 'client_portal_visibility_group_contacts as cvgc') {
+        const query: any = { join: () => query, where: () => query, select: () => query, orderBy: async () => [] };
+        return query;
+      }
+
       if (table === 'contacts') {
         const contactRow = {
           contact_name_id: 'contact-1',
           client_id: 'client-1',
-          portal_visibility_group_id: null,
         };
         return {
           where: vi.fn(() => ({
             select: vi.fn(() => ({
               first: vi.fn().mockResolvedValue(contactRow),
+            })),
+            whereNotNull: vi.fn(() => ({
+              select: vi.fn().mockResolvedValue([]),
             })),
             first: vi.fn().mockResolvedValue(contactRow),
           })),

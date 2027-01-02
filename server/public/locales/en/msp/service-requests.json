@@ -1,10 +1,8 @@
 {
   "management": {
     "title": "Service requests",
-    "description": "Manage draft, published, and archived service request definitions.",
-    "showArchived": "Show archived",
     "showArchivedWithCount": "Show archived ({{count}})",
-    "createBlank": "Create blank",
+    "createBlank": "New service request",
     "startFromExample": "Start from example",
     "loading": "Loading service requests…",
     "columns": {
@@ -274,10 +272,10 @@
           "noClients": "No clients selected yet.",
           "selectedClients": "Selected clients",
           "removeClient": "Remove {{name}}",
-          "groupsOf": "Client-user groups of {{name}}",
+          "groupsOf": "Contact groups of {{name}}",
           "groupLabel": "{{group}} ({{client}})",
           "loadingGroups": "Loading groups...",
-          "noGroups": "This client has no client-user groups.",
+          "noGroups": "This client has no contact groups.",
           "groupsHelp": "Each client is either all of its users, or only the members of selected groups. A group only grants access to its own client's members. A client cannot be set to all users and also have its groups selected.",
           "emptyWarning": "Nobody can see this form until you add an audience.",
           "save": "Save audience",
@@ -341,7 +339,9 @@
         "pending": "Pending",
         "succeeded": "Succeeded",
         "failed": "Failed",
-        "cancelled": "Cancelled"
+        "cancelled": "Cancelled",
+        "awaiting_payment": "Waiting for payment",
+        "unpaid": "Not paid"
       },
       "requesterUser": "Requester user",
       "client": "Client",
@@ -373,7 +373,9 @@
         "service_request_submission_cancelled": "Submission cancelled",
         "service_request_submission_mapping_applied": "Answer mapping applied",
         "service_request_submission_mapping_field_applied": "Mapped field updated",
-        "service_request_submission_mapping_field_failed": "Mapped field failed"
+        "service_request_submission_mapping_field_failed": "Mapped field failed",
+        "service_request_submission_awaiting_payment": "Waiting for payment",
+        "service_request_submission_payment_not_completed": "Payment was not completed"
       },
       "mapping": {
         "title": "Answer mapping",
@@ -757,7 +759,7 @@
       "choiceLabel": "Choice {{index}}",
       "newChoice": "Choice {{index}}",
       "removeChoice": "Remove this choice",
-      "addChoice": "Add a choice",
+      "addChoice": "Add choice",
       "checkTheAnswer": "Check the answer",
       "checkHelp": {
         "default": "Leave a box empty to skip that check.",
@@ -797,7 +799,7 @@
         "at-most": "at most",
         "at-least": "at least"
       },
-      "addVisibilityRule": "Add a condition",
+      "addVisibilityRule": "Add condition",
       "formSettings": {
         "title": "The whole form",
         "description": "How the form looks and what happens after it is sent.",
@@ -1022,6 +1024,15 @@
     "noAccess": {
       "title": "You cannot submit service requests",
       "description": "Submitting a request for a client contact requires permission to create tickets and to view clients and contacts. Ask an administrator to grant access."
-    }
+    },
+    "failedTitle": "Request saved, but processing failed",
+    "failedBody": "The request was saved, but processing it failed. See the request's submission details for the reason.",
+    "pendingTitle": "Request saved",
+    "pendingBody": "The request was saved and is still being processed.",
+    "awaitingPaymentTitle": "Request saved, waiting for payment",
+    "awaitingPaymentBody": "The order is not complete until the customer pays and the license is issued.",
+    "unpaidTitle": "Request saved, not paid",
+    "unpaidBody": "The checkout ended without payment. The request can be submitted again.",
+    "cancelledTitle": "This request was cancelled"
   }
 }

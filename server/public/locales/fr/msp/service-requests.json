@@ -1,10 +1,8 @@
 {
   "management": {
     "title": "Demandes de service",
-    "description": "Gérez les définitions de demandes de service en brouillon, publiées et archivées.",
-    "showArchived": "Afficher les archivées",
     "showArchivedWithCount": "Afficher les archivées ({{count}})",
-    "createBlank": "Créer un modèle vierge",
+    "createBlank": "Nouvelle demande de service",
     "startFromExample": "Commencer à partir d'un exemple",
     "loading": "Chargement des demandes de service…",
     "columns": {
@@ -274,10 +272,10 @@
           "noClients": "Aucun client sélectionné pour l'instant.",
           "selectedClients": "Clients sélectionnés",
           "removeClient": "Retirer {{name}}",
-          "groupsOf": "Groupes d'utilisateurs de {{name}}",
+          "groupsOf": "Groupes de contacts de {{name}}",
           "groupLabel": "{{group}} ({{client}})",
           "loadingGroups": "Chargement des groupes...",
-          "noGroups": "Ce client n'a aucun groupe d'utilisateurs.",
+          "noGroups": "Ce client n'a aucun groupe de contacts.",
           "groupsHelp": "Chaque client correspond soit à tous ses utilisateurs, soit uniquement aux membres des groupes sélectionnés. Un groupe n'accorde l'accès qu'aux membres de son propre client. Un client ne peut pas être réglé sur tous les utilisateurs et avoir aussi des groupes sélectionnés.",
           "emptyWarning": "Personne ne peut voir ce formulaire avant l’ajout d’un public.",
           "save": "Enregistrer l'audience",
@@ -341,7 +339,9 @@
         "pending": "En attente",
         "succeeded": "Réussie",
         "failed": "Échouée",
-        "cancelled": "Annulée"
+        "cancelled": "Annulée",
+        "awaiting_payment": "En attente de paiement",
+        "unpaid": "Non payée"
       },
       "requesterUser": "Utilisateur demandeur",
       "client": "Client",
@@ -373,7 +373,9 @@
         "service_request_submission_cancelled": "Soumission annulée",
         "service_request_submission_mapping_applied": "Correspondance des réponses appliquée",
         "service_request_submission_mapping_field_applied": "Champ mappé mis à jour",
-        "service_request_submission_mapping_field_failed": "Échec du champ mappé"
+        "service_request_submission_mapping_field_failed": "Échec du champ mappé",
+        "service_request_submission_awaiting_payment": "En attente de paiement",
+        "service_request_submission_payment_not_completed": "Le paiement n'a pas abouti"
       },
       "mapping": {
         "title": "Correspondance des réponses",
@@ -1022,6 +1024,15 @@
     "noAccess": {
       "title": "Vous ne pouvez pas soumettre de demandes de service",
       "description": "Soumettre une demande pour un contact client nécessite l'autorisation de créer des tickets et de consulter les clients et les contacts. Demandez à un administrateur de vous accorder l'accès."
-    }
+    },
+    "failedTitle": "Demande enregistrée, mais le traitement a échoué",
+    "failedBody": "La demande a été enregistrée, mais son traitement a échoué. Consultez les détails de soumission de la demande pour connaître la raison.",
+    "pendingTitle": "Demande enregistrée",
+    "pendingBody": "La demande a été enregistrée et est encore en cours de traitement.",
+    "awaitingPaymentTitle": "Demande enregistrée, en attente de paiement",
+    "awaitingPaymentBody": "La commande ne sera terminée qu'une fois le paiement du client reçu et la licence délivrée.",
+    "unpaidTitle": "Demande enregistrée, non payée",
+    "unpaidBody": "La page de paiement s'est fermée sans paiement. La demande peut être renvoyée.",
+    "cancelledTitle": "Cette demande a été annulée"
   }
 }

@@ -19,6 +19,7 @@ import { tenantDb, withTransaction, runWithTenant } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { getCurrentUser, getSession } from '@alga-psa/auth';
 import { buildDocumentMarkdown } from '@alga-psa/documents/lib/documentMarkdownExport';
+import { isHiddenInvoiceDocument } from '@alga-psa/shared/lib/invoiceDocumentAuthorization';
 
 // LEVERAGE: pattern document-byte-serving
 
@@ -56,7 +57,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ file
   // Wrap in runWithTenant to ensure tenant context persists across async boundaries
   return await runWithTenant(tenant, async () => {
     // Mirror downloadDocument()'s permission gate for every export format.
-    if (!(await canReadDocument(currentUser, lookupId))) {
+    const originalFile = format !== 'markdown' && format !== 'md' && format !== 'pdf';
+    if (!(await canReadDocument(currentUser, lookupId, { allowServiceRequestCommentAttachments: originalFile }))) {
       logger.warn(`User ${currentUser.user_id} lacks document:read permission. ID: ${lookupId}, Tenant: ${tenant}`);
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
@@ -209,6 +211,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ file
 
         if (!document || document.tenant !== tenant) {
           logger.warn(`Document not found or tenant mismatch. ID: ${lookupId}, Tenant: ${tenant}`);
+          return NextResponse.json({ error: 'Document not found.' }, { status: 404 });
+        }
+
+        // Another profile's invoice file answers like a document that does not exist.
+        if (await isHiddenInvoiceDocument(knex, tenant, currentUser, lookupId)) {
           return NextResponse.json({ error: 'Document not found.' }, { status: 404 });
         }
 

@@ -137,7 +137,7 @@
       "actions": {
         "manage": "Hantera tjänstetyper",
         "import": "Importera standardalternativ",
-        "add": "Lägg till ny",
+        "add": "Lägg till tjänstetyp",
         "confirmAdd": "Lägg till tjänstetyp"
       },
       "noteLabel": "Obs:",
@@ -491,7 +491,7 @@
     },
     "actions": {
       "saveCurrentFirst": "Spara den aktuella teammedlemmen först",
-      "addAnother": "Lägg till ytterligare en teammedlem"
+      "addAnother": "Lägg till teammedlem"
     },
     "unsaved": {
       "title": "Osparad teammedlem",
@@ -521,7 +521,8 @@
         "defaultRequired": "Minst en tavla måste anges som standard",
         "defaultUpdate": "Det gick inte att ange standardtavlan",
         "duplicate": "Tavlan finns redan",
-        "create": "Det gick inte att skapa tavlan. Försök igen."
+        "create": "Det gick inte att skapa tavlan. Försök igen.",
+        "createItil": "Det gick inte att skapa som ITIL-tavla"
       },
       "delete": {
         "fallbackEntity": "den här tavlan"
@@ -531,7 +532,7 @@
       "tip": "Klicka på stjärnan i kolumnen Standard för att ändra vilken tavla som är standard.",
       "actions": {
         "import": "Importera standardalternativ",
-        "add": "Lägg till ny tavla",
+        "add": "Lägg till tavla",
         "confirmAdd": "Lägg till tavla"
       },
       "addForm": {
@@ -562,7 +563,11 @@
           "one": "1 tavla har importerats.",
           "other": "{{count}} tavlor har importerats."
         },
-        "empty": "Alla standardtavlor har redan importerats."
+        "empty": "Alla standardtavlor har redan importerats.",
+        "skipped": {
+          "one": "1 tavla kunde inte importeras:",
+          "other": "{{count}} tavlor kunde inte importeras:"
+        }
       },
       "table": {
         "headers": {
@@ -613,7 +618,7 @@
       "description": "Kategorier hjälper dig att organisera ärenden efter typ av problem eller förfrågan. Du kan skapa överordnade kategorier med underkategorier för bättre struktur. Exempel är teknisk support (med underkategorier som maskinvara, programvara och nätverk) eller tjänsteförfrågningar.",
       "actions": {
         "import": "Importera standardalternativ",
-        "add": "Lägg till ny kategori",
+        "add": "Lägg till kategori",
         "confirmAdd": "Lägg till kategori"
       },
       "addForm": {
@@ -681,7 +686,7 @@
       "noBoardWarning": "Skapa eller importera en tavla innan du konfigurerar statusar. Varje tavla behöver en egen öppen standardstatus.",
       "actions": {
         "import": "Importera standardalternativ",
-        "add": "Lägg till ny status",
+        "add": "Lägg till status",
         "confirmAdd": "Lägg till status"
       },
       "addForm": {
@@ -756,7 +761,7 @@
       "description": "Prioriteter hjälper till att avgöra hur brådskande ärenden är och vilka servicenivåavtal (SLA) som gäller. Varje prioritet har en färg för snabb visuell identifiering. Vanliga prioriteter är kritisk (röd), hög (orange), medel (blå) och låg (grön).",
       "actions": {
         "import": "Importera standardalternativ",
-        "add": "Lägg till ny prioritet",
+        "add": "Lägg till prioritet",
         "confirmAdd": "Lägg till prioritet"
       },
       "addForm": {

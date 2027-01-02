@@ -11,6 +11,10 @@ import type {
 } from "@alga-psa/types";
 import { tenantDb } from "@alga-psa/db";
 import { toISODate, toPlainDate } from "@alga-psa/core";
+import { loadPoolBusinessHoursSchedule } from "@alga-psa/shared/billingClients/bucketUsageService";
+import { allocateBillableMinutes } from "@alga-psa/shared/billingClients/weightedBurn";
+import type { BusinessHoursScheduleInput } from "@alga-psa/shared/lib/businessHours/businessHoursSegmentation";
+import { hasAfterHoursRule, scenarioPoolForService } from "./scenarioPools";
 import { assumptionKey } from "./syntheticActivity";
 import {
   assignServicePeriodsToInvoicePeriods,
@@ -19,7 +23,11 @@ import {
 } from "./hypotheticalPeriods";
 import { validateScenarioTenantScope } from "./validateScenarioTenantScope";
 import { loadSimulatorInvoiceParties } from "./invoicePreviewContext";
-import { enrichWithGroupedItems } from "@alga-psa/billing/lib/adapters/invoiceAdapters";
+import {
+  applyInvoiceLocations,
+  enrichWithGroupedItems,
+} from "@alga-psa/billing/lib/adapters/invoiceAdapters";
+import { loadInvoiceLocations } from "@alga-psa/billing/lib/adapters/invoiceAdapters.server";
 import { roundInvoiceQuantity } from "@alga-psa/billing/lib/invoiceQuantity";
 import { simulationRefusal } from "./simulationRefusal";
 
@@ -115,6 +123,8 @@ function activityLine(
   kind: "time" | "usage",
 ): ScenarioLine | null {
   const candidates = scenario.lines.filter((line) => {
+    // Work on a removed line is not billed, so it assumes nothing.
+    if (line.is_active === false) return false;
     if (
       contractLineId &&
       line.key !== contractLineId &&
@@ -212,7 +222,7 @@ export function buildReplayActivityIndexer(
 
 function durationMinutes(row: HistoricalTimeActivityRow): number {
   const persisted = Number(row.billable_duration ?? 0);
-  if (Number.isFinite(persisted) && persisted > 0) return persisted;
+  if (row.billable_duration != null && Number.isFinite(persisted) && persisted >= 0) return persisted;
   if (row.start_time && row.end_time) {
     return Math.max(
       0,
@@ -229,6 +239,7 @@ export function aggregateActivityAssumptions(input: {
   timeRows: HistoricalTimeActivityRow[];
   usageRows: HistoricalUsageActivityRow[];
   mode: "average" | "replay";
+  schedules?: ReadonlyMap<string, BusinessHoursScheduleInput>;
 }): Record<string, ScenarioAssumption> {
   const { scenario, periods, timeRows, usageRows, mode } = input;
   const replayIndexer =
@@ -239,12 +250,13 @@ export function aggregateActivityAssumptions(input: {
     replayIndexer
       ? replayIndexer.indexFor(line, date)
       : periodIndexForDate(periods, date);
-  const values = new Map<string, number[]>();
-  const add = (key: string, periodIndex: number, value: number) => {
+  const values = new Map<string, { perPeriod: number[]; unitsPerQuantity: number }>();
+  const shapes = new Map<string, { entries: number; activePeriods: Set<number>; classifiedMinutes: number; afterHoursMinutes: number }>();
+  const add = (key: string, periodIndex: number, value: number, unitsPerQuantity = 1) => {
     if (periodIndex < 0 || !Number.isFinite(value)) return;
-    const perPeriod = values.get(key) ?? Array(periods.length).fill(0);
-    perPeriod[periodIndex] += value;
-    values.set(key, perPeriod);
+    const totals = values.get(key) ?? { perPeriod: Array<number>(periods.length).fill(0), unitsPerQuantity };
+    totals.perPeriod[periodIndex] += value;
+    values.set(key, totals);
   };
 
   for (const row of timeRows) {
@@ -255,11 +267,37 @@ export function aggregateActivityAssumptions(input: {
       "time",
     );
     if (!line) continue;
-    add(
-      assumptionKey(line.key, row.service_id),
-      indexOf(line, row.entry_date),
-      durationMinutes(row) / 60,
+    const key = assumptionKey(line.key, row.service_id);
+    const index = indexOf(line, row.entry_date);
+    const minutes = durationMinutes(row);
+    if (row.billable_duration != null && Number(row.billable_duration) === 0) continue;
+    // Keep time totals in minutes until the final conversion to hours.
+    add(key, index, minutes, 60);
+    if (index < 0 || !Number.isFinite(minutes) || minutes <= 0) continue;
+    if (!line.services.some((service) =>
+      service.service_id === row.service_id && service.item_kind !== "product" &&
+      (service.configuration.configuration_type === "Hourly" ||
+        service.configuration.configuration_type === "Bucket")
+    )) continue;
+
+    const shape = shapes.get(key) ?? { entries: 0, activePeriods: new Set<number>(), classifiedMinutes: 0, afterHoursMinutes: 0 };
+    shape.entries += 1;
+    shape.activePeriods.add(index);
+    shapes.set(key, shape);
+    const pool = scenarioPoolForService(line, row.service_id);
+    const schedule = hasAfterHoursRule(pool) && input.schedules?.get(pool.business_hours_schedule_id);
+    if (!schedule || !row.start_time || !row.end_time) continue;
+    const start = new Date(row.start_time);
+    const end = new Date(row.end_time);
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) continue;
+    const portions = allocateBillableMinutes(
+      { startTime: start, endTime: end, billableDuration: minutes },
+      schedule,
     );
+    for (const portion of portions) {
+      shape.classifiedMinutes += portion.billableMinutes;
+      if (!portion.isBusinessHours) shape.afterHoursMinutes += portion.billableMinutes;
+    }
   }
   for (const row of usageRows) {
     const line = activityLine(
@@ -277,20 +315,31 @@ export function aggregateActivityAssumptions(input: {
   }
 
   const assumptions: Record<string, ScenarioAssumption> = {};
-  for (const [key, perPeriod] of values) {
+  for (const [key, { perPeriod, unitsPerQuantity }] of values) {
+    const shape = shapes.get(key);
     assumptions[key] =
       mode === "average"
         ? {
             flat:
               perPeriod.reduce((sum, value) => sum + value, 0) /
-              Math.max(1, periods.length),
+              Math.max(1, periods.length) / unitsPerQuantity,
           }
         : {
             flat: 0,
             overrides: Object.fromEntries(
-              perPeriod.map((value, index) => [index, value]),
+              perPeriod.map((value, index) => [index, value / unitsPerQuantity]),
             ),
           };
+    if (shape) {
+      // Replay keeps each period's own hours, so a period without work (always the
+      // first arrears invoice) must not dilute the entry count of the others.
+      // The flat average spreads hours and entries over the same periods.
+      const periodCount = mode === "replay" ? shape.activePeriods.size : periods.length;
+      assumptions[key].entries_per_period = Math.max(1, Math.round(shape.entries / periodCount));
+      if (shape.classifiedMinutes > 0) {
+        assumptions[key].after_hours_percent = 100 * (shape.afterHoursMinutes / shape.classifiedMinutes);
+      }
+    }
   }
   return assumptions;
 }
@@ -304,8 +353,10 @@ async function loadActivityRows(
 ): Promise<{
   timeRows: HistoricalTimeActivityRow[];
   usageRows: HistoricalUsageActivityRow[];
+  schedules: ReadonlyMap<string, BusinessHoursScheduleInput>;
 }> {
-  if (periods.length === 0) return { timeRows: [], usageRows: [] };
+  const schedules = new Map<string, BusinessHoursScheduleInput>();
+  if (periods.length === 0) return { timeRows: [], usageRows: [], schedules };
   const db = tenantDb(knex, tenant);
   const start = periods[0].start;
   const end = periods[periods.length - 1].endExclusive;
@@ -343,7 +394,17 @@ async function loadActivityRows(
           .select("contract_line_id", "service_id", "usage_date", "quantity")
       : Promise.resolve([]),
   ]);
-  return { timeRows, usageRows };
+  const scheduleIds = new Set<string>();
+  for (const row of timeRows) {
+    const line = activityLine(scenario, row.service_id, row.contract_line_id, "time");
+    const pool = line && scenarioPoolForService(line, row.service_id);
+    if (pool && hasAfterHoursRule(pool)) scheduleIds.add(pool.business_hours_schedule_id);
+  }
+  await Promise.all(Array.from(scheduleIds, async (scheduleId) => {
+    const schedule = await loadPoolBusinessHoursSchedule(knex, tenant, scheduleId);
+    if (schedule) schedules.set(scheduleId, schedule);
+  }));
+  return { timeRows, usageRows, schedules };
 }
 
 /**
@@ -514,6 +575,7 @@ async function loadReplayInvoices(
         "ic.tax_amount",
         "ic.total_price",
         "ic.is_discount",
+        "ic.location_id",
         "sc.item_kind",
         "sc.is_license",
       );
@@ -615,6 +677,8 @@ async function loadReplayInvoices(
           servicePeriodEnd: line.service_period_end ?? null,
           billingTiming: null,
           isDiscount: charges[index]?.is_discount === true,
+          // The issued charge's own location, not the contract line's current one.
+          location_id: charges[index]?.location_id ?? null,
         })),
         subtotal,
         tax,
@@ -622,6 +686,16 @@ async function loadReplayInvoices(
         currencyCode: invoice.currency_code || scenario.currency_code,
       }),
     });
+  }
+  const locationsById = await loadInvoiceLocations(
+    knex,
+    tenant,
+    replayInvoices.flatMap((replay) =>
+      replay.invoice_view_model.items.map((item) => item.location_id),
+    ),
+  );
+  for (const replay of replayInvoices) {
+    applyInvoiceLocations(replay.invoice_view_model, locationsById);
   }
   return replayInvoices;
 }

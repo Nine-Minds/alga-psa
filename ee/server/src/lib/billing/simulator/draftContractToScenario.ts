@@ -21,6 +21,8 @@ import { hourlyMinutesOrNull } from "@alga-psa/billing/lib/billing/compute/hourl
 import { assumptionKey } from "./syntheticActivity";
 import { simulationRefusal } from "./simulationRefusal";
 
+import { scenarioCatalogQuery } from "./effectiveScenarioCatalogPrices";
+
 const midnight = (value: string): string =>
   `${toISODate(toPlainDate(value))}T00:00:00Z`;
 
@@ -125,19 +127,8 @@ export async function draftContractToScenario(
   }
 
   const currencyCode = draft.currency_code || "USD";
-  const catalogQuery = db.table("service_catalog as sc");
-  db.tenantJoin(
-    catalogQuery,
-    "service_prices as sp",
-    "sp.service_id",
-    "sc.service_id",
-    {
-      type: "left",
-      on(join) {
-        join.andOn("sp.currency_code", "=", knex.raw("?", [currencyCode]));
-      },
-    },
-  );
+  const catalogAsOf = draft.start_date ? toISODate(toPlainDate(draft.start_date)) : new Date().toISOString().slice(0, 10);
+  const catalogQuery = scenarioCatalogQuery(db, currencyCode, catalogAsOf);
   const catalogRows = await catalogQuery.select(
     "sc.service_id",
     "sc.service_name",
@@ -145,14 +136,17 @@ export async function draftContractToScenario(
     "sc.tax_rate_id",
     "sc.item_kind",
     "sc.is_license",
-    "sp.rate as currency_rate",
+    "sc.unit_code",
+    "sc.unit_of_measure",
+    "esp.rate as currency_rate",
+    "esp.is_retired as price_retired",
   );
   const availableServices: ScenarioCatalogService[] = catalogRows.map(
     (row) => ({
       service_id: row.service_id,
       service_name: row.service_name,
       currency_rate:
-        row.currency_rate == null
+        row.price_retired || row.currency_rate == null
           ? null
           : Math.round(Number(row.currency_rate)),
       legacy_default_rate:
@@ -160,6 +154,8 @@ export async function draftContractToScenario(
       tax_rate_id: row.tax_rate_id ?? null,
       item_kind: row.item_kind ?? null,
       is_license: Boolean(row.is_license),
+      unit_code: row.unit_code ?? null,
+      unit_of_measure: row.unit_of_measure ?? null,
     }),
   );
   const catalogById = new Map(
@@ -196,6 +192,8 @@ export async function draftContractToScenario(
       tax_rate_id: catalog.tax_rate_id,
       item_kind: catalog.item_kind,
       is_license: catalog.is_license,
+      unit_code: catalog.unit_code,
+      unit_of_measure: catalog.unit_of_measure,
       configuration,
     };
   };
@@ -427,6 +425,7 @@ export async function draftContractToScenario(
     knex,
     tenant,
     client.client_id,
+    { contractProfileId: draft.billing_profile_id },
   );
   const assumptions: ContractScenario["assumptions"] = {};
   for (const scenarioLine of lines) {

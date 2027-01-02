@@ -12,10 +12,11 @@ import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { CheckCircle, Users } from 'lucide-react';
 import {
   fetchTimeSheetsForApproval,
+  fetchIsSoleApproverForOwnTime,
   bulkApproveTimeSheets,
   approveTimeSheet,
   requestChangesForTimeSheet,
@@ -30,11 +31,7 @@ import { useDrawer } from "@alga-psa/ui";
 import { parseISO } from 'date-fns';
 import { useRangeSelection } from '@alga-psa/ui/hooks';
 import { toast } from 'react-hot-toast';
-import {
-  getErrorMessage,
-  isActionMessageError,
-  isActionPermissionError,
-} from '@alga-psa/ui/lib/errorHandling';
+import { toastReturnedActionError } from '@alga-psa/ui/lib/errorHandling';
 
 interface ManagerApprovalDashboardProps {
   currentUser: IUser;
@@ -50,12 +47,19 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
   const [pageSize, setPageSize] = useState(10);
   const [reverseConfirmOpen, setReverseConfirmOpen] = useState(false);
   const [timeSheetToReverse, setTimeSheetToReverse] = useState<ITimeSheetApprovalView | null>(null);
+  // Advisory only: the engine re-decides under locks and may still skip the sheet.
+  const [isSoleApprover, setIsSoleApprover] = useState(false);
   const { isManager } = useTeamAuth(currentUser);
   const { openDrawer, closeDrawer } = useDrawer();
   const selectedTimeSheetSet = useMemo(() => new Set(selectedTimeSheets), [selectedTimeSheets]);
   const selectableTimeSheets = useMemo(
-    () => timeSheets.filter((sheet) => sheet.approval_status !== 'CHANGES_REQUESTED' && sheet.approval_status !== 'APPROVED'),
-    [timeSheets],
+    () => timeSheets.filter((sheet) => (
+      sheet.approval_status !== 'CHANGES_REQUESTED'
+      && sheet.approval_status !== 'APPROVED'
+      // Offered only when nobody else could approve it (sole approver); otherwise another approver must.
+      && (sheet.user_id !== currentUser.user_id || isSoleApprover)
+    )),
+    [timeSheets, currentUser.user_id, isSoleApprover],
   );
   const rangeSelect = useRangeSelection<ITimeSheetApprovalView>({
     items: selectableTimeSheets,
@@ -64,13 +68,32 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
     onSelectedIdsChange: (next) => setSelectedTimeSheets(Array.from(next)),
   });
 
-  const showReturnedActionError = (result: unknown): boolean => {
-    if (isActionMessageError(result) || isActionPermissionError(result)) {
-      toast.error(getErrorMessage(result));
-      return true;
+  // LEVERAGE: pattern returned-action-error-toast — this helper and the one in TimeSheetApproval.tsx were
+  // byte-identical copies; both now alias the shared toastReturnedActionError. The remaining repeated shape is
+  // "await action → toast returned error → catch thrown → toast generic" (see runApprovalAction below).
+  const showReturnedActionError = toastReturnedActionError;
+
+  // A returned refusal is toasted by showReturnedActionError; a *thrown* one reaches the browser with its
+  // message stripped, so without this guard an uncaught rejection inside a click handler is a silent no-op.
+  const runApprovalAction = async (action: () => Promise<void>) => {
+    try {
+      await action();
+    } catch (error) {
+      console.error('Time sheet approval action failed:', error);
+      toast.error(t('managerDashboard.errors.actionFailed', {
+        defaultValue: 'This action could not be completed. Please try again.',
+      }));
     }
-    return false;
   };
+
+  useEffect(() => {
+    if (!isManager) return;
+    let cancelled = false;
+    fetchIsSoleApproverForOwnTime()
+      .then((value) => { if (!cancelled) setIsSoleApprover(value === true); })
+      .catch(() => { if (!cancelled) setIsSoleApprover(false); });
+    return () => { cancelled = true; };
+  }, [isManager]);
 
   useEffect(() => {
     if (isManager) {
@@ -123,14 +146,20 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
     }
   };
 
-  const handleBulkApprove = async () => {
+  const handleBulkApprove = () => runApprovalAction(async () => {
     const result = await bulkApproveTimeSheets(selectedTimeSheets, currentUser.user_id);
     if (showReturnedActionError(result)) {
       return;
     }
+    // Shown only when the engine actually skipped a sheet (a sole approver's own sheet is approved, not skipped).
+    if (result.skipped?.length) {
+      toast(t('managerDashboard.errors.ownSheetSkipped', {
+        defaultValue: 'Your own time sheet was skipped; another approver must approve it.',
+      }));
+    }
     await loadTimeSheets();
     setSelectedTimeSheets([]);
-  };
+  });
 
   const handleViewTimeSheet = async (timeSheet: ITimeSheetApprovalView) => {
     try {
@@ -152,22 +181,22 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           currentUser={currentUser}
           timeSheet={timeSheetWithComments}
           timeEntries={timeEntries}
-          onApprove={async () => {
+          onApprove={() => runApprovalAction(async () => {
            const result = await approveTimeSheet(timeSheet.id, currentUser.user_id);
            if (showReturnedActionError(result)) {
              return;
            }
            await loadTimeSheets();
            closeDrawer();
-          }}
-          onRequestChanges={async () => {
+          })}
+          onRequestChanges={() => runApprovalAction(async () => {
            const result = await requestChangesForTimeSheet(timeSheet.id, currentUser.user_id);
            if (showReturnedActionError(result)) {
              return;
            }
            await loadTimeSheets();
            closeDrawer();
-          }}
+          })}
           onReverseApproval={() => handleReverseApproval(timeSheet)}
         />
       );
@@ -179,16 +208,16 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
 
   if (!isManager) {
     return (
-      <div className="p-6 flex items-center justify-center">
-        <Card className="max-w-xl w-full p-6">
-          <CardHeader className="flex flex-row items-center gap-3 p-0 mb-4">
+      <ListPage className="items-center justify-center">
+        <Card className="max-w-xl w-full p-card">
+          <CardHeader className="flex flex-row items-center gap-block p-0 mb-block">
             <Users className="h-6 w-6 text-[rgb(var(--color-primary-500))]" />
             <CardTitle className="text-xl">
               {t('managerDashboard.access.title', { defaultValue: 'Team lead access required' })}
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-0">
-            <p className="text-[rgb(var(--color-text-700))] mb-4">
+          <CardContent>
+            <p className="text-[rgb(var(--color-text-700))] mb-block">
               {t('managerDashboard.access.description', {
                 defaultValue: 'To approve time sheets for your team members, you need to be a team lead.'
               })}
@@ -200,14 +229,13 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
             </Button>
           </CardContent>
         </Card>
-      </div>
+      </ListPage>
     );
   }
 
   return (
-    <div className="p-6">
-      <PageHeader
-        className="mb-6"
+    <ListPage>
+      <ListPageHeading
         title={t('managerDashboard.title', { defaultValue: 'Time sheet approvals' })}
         actions={
           <Button
@@ -246,10 +274,12 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.select', { defaultValue: 'Select' }),
             dataIndex: 'select',
-            width: '10%',
+            kind: 'selection',
             sortable: false, // Non-data column, sorting disabled
             render: (_, record) => {
-              const isDisabled = record.approval_status === 'CHANGES_REQUESTED' || record.approval_status === 'APPROVED';
+              const isDisabled = record.approval_status === 'CHANGES_REQUESTED'
+                || record.approval_status === 'APPROVED'
+                || (record.user_id === currentUser.user_id && !isSoleApprover);
               const isChecked = rangeSelect.isSelected(record.id);
               return (
                 <div onClick={(e) => e.stopPropagation()}>
@@ -274,7 +304,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.employee', { defaultValue: 'Employee' }),
             dataIndex: 'employee_name',
-            width: '20%'
+            kind: 'name',
           },
           {
             title: t('managerDashboard.columns.period', { defaultValue: 'Period' }),
@@ -283,7 +313,8 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
             // parses ISO-8601 date strings for accurate chronological sorting.
             // The render function displays both start and end dates from the full record.
             dataIndex: 'time_period.start_date',
-            width: '25%',
+            kind: 'text',
+            keep: 1,
             render: (_, record) => (
               <>
                 {record.time_period?.start_date ? formatDate(parseISO(record.time_period.start_date), { dateStyle: 'medium' }) : t('common.fallbacks.na', { defaultValue: 'N/A' })} -{' '}
@@ -294,7 +325,8 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.status', { defaultValue: 'Status' }),
             dataIndex: 'approval_status',
-            width: '20%',
+            keep: 2,
+            kind: 'status',
             // Badge variants align with TimeSheetApproval.tsx statusConfig
             render: (status) => {
               const badgeMap: Record<string, { variant: 'secondary' | 'success' | 'warning' | 'outline'; label: string }> = {
@@ -309,10 +341,12 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.actions', { defaultValue: 'Actions' }),
             dataIndex: 'actions',
-            width: '15%',
+            kind: 'actions',
+            // Row buttons cannot end in "…": wide enough for them in every language.
+            minWidth: '250px',
             sortable: false, // Non-data column, sorting disabled
             render: (_, record) => (
-              <div className="flex gap-2">
+              <div className="flex gap-toolbar">
                 {/* Unique IDs for UI reflection system */}
                 <Button
                   id={`view-timesheet-${record.id}-btn`}
@@ -373,6 +407,6 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
         confirmLabel={t('common.actions.reverseApproval', { defaultValue: 'Reverse approval' })}
         cancelLabel={t('common:actions.cancel', { defaultValue: 'Cancel' })}
       />
-    </div>
+    </ListPage>
   );
 }

@@ -522,6 +522,7 @@
       "importExport": "Import/export",
       "email": "E-post",
       "integrations": "Integrationer",
+      "mcpServer": "MCP-server",
       "extensions": "Tillägg",
       "experimentalFeatures": "Experimentella funktioner",
       "profile": "Profil",
@@ -702,7 +703,8 @@
       },
       "rmm": {
         "syncError": "{{providerName}} rapporterade ett synkroniseringsfel, så enhets- och larmdata kan vara inaktuella.",
-        "reconnectRequired": "{{providerName}} måste anslutas igen — dess autentiseringsuppgifter kan inte längre förnyas."
+        "reconnectRequired": "{{providerName}} måste anslutas igen — dess autentiseringsuppgifter kan inte längre förnyas.",
+        "webhookSetupRequired": "Webhook-konfigurationen för {{providerName}} är ofullständig, så realtidsuppdateringar om enheter och larm tas inte emot. Anslut igen för att åtgärda det."
       },
       "accounting": {
         "reconnectRequired": "{{providerName}} måste anslutas igen innan bokföringssynkroniseringen kan köras igen.",
@@ -765,6 +767,7 @@
     "emptyBroadenQuery": "Prova en bredare sökning.",
     "emptyRemoveFilter": "Prova att ta bort typfiltret.",
     "error": "Sökningen misslyckades. Försök igen.",
+    "unnamedRequest": "Namnlös förfrågan",
     "filters": {
       "all": "Alla",
       "client": "Kunder",
@@ -912,7 +915,7 @@
       "openContact": "Öppna kontakt",
       "openClient": "Öppna kund",
       "newTicket": "Nytt ärende",
-      "createContact": "Skapa kontakt",
+      "createContact": "Ny kontakt",
       "dismiss": "Avfärda",
       "answer": "Svara",
       "answerFailed": "PBX kunde inte besvara samtalet",

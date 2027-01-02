@@ -1,19 +1,24 @@
 'use server';
 
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
+import { canReadMaterialCatalog, type MaterialCatalogPicker } from '@alga-psa/authorization/catalogQuery';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
-import type { IService, IServicePrice, ITicketMaterial, IStockUnit, TicketMaterialBillingMode, AssetOwnership } from '@alga-psa/types';
+import type { IServicePrice, ITicketMaterial, TicketMaterialBillingMode, AssetOwnership } from '@alga-psa/types';
 import { isMspPrincipalUserType } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import {
   addMaterial,
+  authorizeMaterialParent,
+  authorizeMaterialParentById,
+  MaterialRecordAccessDeniedError,
+  hasMspMaterialPermission,
   deleteMaterial,
   listMaterials,
   MaterialValidationError,
   queryActiveClientContracts,
   validateTicketMaterialBilling,
   queryAvailableStockUnits,
+  type MaterialStockUnitChoice,
   queryCatalogPickerItems,
   queryServicePrices,
   recordStockConsumption,
@@ -25,7 +30,6 @@ import { z } from 'zod';
 import { InsufficientStockError, stockConflictResultFrom } from '@alga-psa/inventory/lib/consume';
 import type { StockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
 import {
-  authorizeTicketRecordAccess,
   TicketRecordAccessDeniedError,
 } from '@alga-psa/authorization/ticketRecordAuthorization';
 import {
@@ -39,7 +43,7 @@ import {
 type TicketMaterialActionError = ActionMessageError | ActionPermissionError;
 
 function ticketMaterialActionErrorFrom(error: unknown): TicketMaterialActionError | null {
-  if (error instanceof TicketRecordAccessDeniedError) {
+  if (error instanceof TicketRecordAccessDeniedError || error instanceof MaterialRecordAccessDeniedError) {
     return permissionError(error.message);
   }
   if (error instanceof Error) {
@@ -91,14 +95,7 @@ export interface CatalogPickerSearchOptions {
   billing_methods?: Array<'fixed' | 'hourly' | 'usage' | 'per_unit'>;
 }
 
-export type CatalogPickerItem = Pick<
-  IService,
-  'service_id' | 'service_name' | 'billing_method' | 'unit_of_measure' | 'item_kind' | 'sku' | 'product_category'
-> & {
-  default_rate: number;
-  cost: number | null;
-  cost_currency: string | null;
-} & import('@alga-psa/inventory/lib/integrationTypes').PickerStockFields;
+export type CatalogPickerItem = MaterialCatalogPicker;
 
 export const searchServiceCatalogForPicker = withAuth(async (
   user,
@@ -111,12 +108,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
   }
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    if (!await hasPermission(user, 'service', 'read', trx)
-      || !await hasPermission(user, 'inventory', 'read', trx)) {
-      return { items: [], totalCount: 0 };
-    }
-    const { items, totalCount } = await queryCatalogPickerItems(trx, tenant, options);
-    return { items: items as CatalogPickerItem[], totalCount };
+    return queryCatalogPickerItems(trx, tenant, user, options);
   });
 });
 
@@ -137,8 +129,7 @@ export const getTicketCatalogCategories = withAuth(async (
   const { item_kinds: itemKinds, billing_methods: billingMethods } = ticketCatalogCategoryScopeSchema.parse(scope);
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx: Knex.Transaction) => {
-    if (!await hasPermission(user, 'service', 'read', trx)
-      || !await hasPermission(user, 'inventory', 'read', trx)) {
+    if (!await canReadMaterialCatalog(trx, tenant, user)) {
       return [];
     }
     const db = tenantDb(trx, tenant);
@@ -163,8 +154,7 @@ export const getServicePrices = withAuth(async (
   if (!isMspPrincipalUserType(user.user_type)) return [];
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    if (!await hasPermission(user, 'service', 'read', trx)
-      || !await hasPermission(user, 'inventory', 'read', trx)) {
+    if (!await canReadMaterialCatalog(trx, tenant, user)) {
       return [];
     }
     return queryServicePrices(trx, tenant, serviceId);
@@ -176,17 +166,14 @@ export const listTicketMaterials = withAuth(async (
   { tenant },
   ticketId: string
 ): Promise<ITicketMaterial[] | TicketMaterialActionError> => {
-  if (!isMspPrincipalUserType(user.user_type)) {
-    return permissionError('Permission denied: MSP ticket access required');
-  }
-  if (!await hasPermission(user, 'ticket', 'read')) {
+  if (!await hasMspMaterialPermission(user, tenant, 'ticket', 'read')) {
     return permissionError('Permission denied: ticket read required');
   }
   try {
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
-      await authorizeTicketRecordAccess({ trx, tenant, user, ticketId, action: 'read' });
-      return (await listMaterials(trx, tenant, 'ticket', ticketId)) as ITicketMaterial[];
+      await authorizeMaterialParent(trx, tenant, user, 'ticket', ticketId, 'read');
+      return (await listMaterials(trx, tenant, 'ticket', ticketId, user)) as ITicketMaterial[];
     });
   } catch (error) {
     const expected = ticketMaterialActionErrorFrom(error);
@@ -202,7 +189,6 @@ export const addTicketMaterial = withAuth(async (
   { tenant },
   input: {
     ticket_id: string;
-    client_id: string;
     service_id: string;
     quantity: number;
     rate: number;
@@ -217,10 +203,7 @@ export const addTicketMaterial = withAuth(async (
     asset_ownership?: AssetOwnership | null;
   }
 ): Promise<(ITicketMaterial & { warnings?: string[] }) | TicketMaterialActionError | StockConflictResult> => {
-  if (!isMspPrincipalUserType(user.user_type)) {
-    return permissionError('Permission denied: MSP ticket access required');
-  }
-  if (!await hasPermission(user, 'ticket', 'update')) {
+  if (!await hasMspMaterialPermission(user, tenant, 'ticket', 'update')) {
     return permissionError('Permission denied: ticket update required');
   }
   try {
@@ -229,7 +212,7 @@ export const addTicketMaterial = withAuth(async (
     // by the time withTransaction resolves; return them with the material so the technician hears about them.
     const assetWarnings: string[] = [];
     const material = await withTransaction(db, async (trx: Knex.Transaction) => {
-      await authorizeTicketRecordAccess({ trx, tenant, user, ticketId: input.ticket_id, action: 'update' });
+      await authorizeMaterialParent(trx, tenant, user, 'ticket', input.ticket_id, 'update');
       return (await addMaterial(
         trx,
         tenant,
@@ -258,10 +241,10 @@ export const listAvailableStockUnitsForMaterial = withAuth(async (
   user,
   { tenant },
   serviceId: string
-): Promise<IStockUnit[]> => {
-  if (!(await hasPermission(user, 'inventory', 'read'))) return [];
+): Promise<MaterialStockUnitChoice[]> => {
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
+    if (!await canReadMaterialCatalog(trx, tenant, user)) return [];
     return queryAvailableStockUnits(trx, tenant, serviceId);
   });
 });
@@ -270,19 +253,25 @@ export const listAvailableStockUnitsForMaterial = withAuth(async (
 export const listClientActiveContractsForMaterial = withAuth(async (
   user,
   { tenant },
-  clientId: string
+  ticketId: string
 ): Promise<Array<{ contract_id: string; contract_name: string }> | TicketMaterialActionError> => {
-  if (!isMspPrincipalUserType(user.user_type)) {
-    return permissionError('Permission denied: MSP ticket access required');
-  }
-  if (!await hasPermission(user, 'ticket', 'read')) {
+  if (!await hasMspMaterialPermission(user, tenant, 'ticket', 'read')) {
     return permissionError('Permission denied: ticket read required');
   }
-  if (!z.string().uuid().safeParse(clientId).success) {
-    return actionError('A valid client is required.', 'features/tickets:errors.material.invalidClient');
+  if (!z.string().uuid().safeParse(ticketId).success) {
+    return actionError('A valid ticket is required.');
   }
   const { knex: db } = await createTenantKnex();
-  return withTransaction(db, (trx: Knex.Transaction) => queryActiveClientContracts(trx, tenant, clientId));
+  try {
+    return await withTransaction(db, async (trx) => {
+      const ticket = await authorizeMaterialParent(trx, tenant, user, 'ticket', ticketId, 'read');
+      return ticket.client_id ? queryActiveClientContracts(trx, tenant, ticket.client_id) : [];
+    });
+  } catch (error) {
+    const expected = ticketMaterialActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
 });
 
 export const deleteTicketMaterial = withAuth(async (
@@ -290,22 +279,14 @@ export const deleteTicketMaterial = withAuth(async (
   { tenant },
   ticketMaterialId: string
 ): Promise<void | TicketMaterialActionError> => {
-  if (!isMspPrincipalUserType(user.user_type)) {
-    return permissionError('Permission denied: MSP ticket access required');
-  }
-  if (!await hasPermission(user, 'ticket', 'update')) {
+  if (!await hasMspMaterialPermission(user, tenant, 'ticket', 'update')) {
     return permissionError('Permission denied: ticket update required');
   }
   try {
     const { knex: db } = await createTenantKnex();
     await withTransaction(db, async (trx: Knex.Transaction) => {
-      const material = await tenantDb(trx, tenant)
-        .table('ticket_materials')
-        .where({ ticket_material_id: ticketMaterialId })
-        .first('ticket_id') as { ticket_id: string } | undefined;
-      if (!material) return;
-      await authorizeTicketRecordAccess({ trx, tenant, user, ticketId: material.ticket_id, action: 'update' });
-      await deleteMaterial(trx, tenant, 'ticket', ticketMaterialId, (user as any)?.user_id ?? null);
+      await authorizeMaterialParentById(trx, tenant, user, 'ticket', ticketMaterialId);
+      if (!await deleteMaterial(trx, tenant, 'ticket', ticketMaterialId, (user as any)?.user_id ?? null)) throw new MaterialRecordAccessDeniedError();
     });
   } catch (error) {
     const expected = ticketMaterialActionErrorFrom(error);
@@ -326,10 +307,7 @@ export const updateTicketMaterial = withAuth(async (
     contract_id?: string | null;
   },
 ) => {
-  if (!isMspPrincipalUserType(user.user_type)) {
-    return permissionError('Permission denied: MSP ticket access required');
-  }
-  if (!await hasPermission(user, 'ticket', 'update')) {
+  if (!await hasMspMaterialPermission(user, tenant, 'ticket', 'update')) {
     return permissionError('Permission denied: ticket update required');
   }
   const parsed = z.object({
@@ -345,14 +323,13 @@ export const updateTicketMaterial = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     const signal = await withTransaction(knex, async (trx) => {
+      await authorizeMaterialParentById(trx, tenant, user, 'ticket', materialId);
       const db = tenantDb(trx, tenant);
       const material = await db.table('ticket_materials')
         .where({ ticket_material_id: materialId }).forUpdate().first();
-      if (material) {
-        await authorizeTicketRecordAccess({ trx, tenant, user, ticketId: material.ticket_id, action: 'update' });
-      }
       // Editing billed rows would invalidate both their invoice and inventory cost attribution.
-      if (!material || material.is_billed) {
+      if (!material) throw new MaterialRecordAccessDeniedError();
+      if (material.is_billed) {
         throw new CodedError('Billed or removed entries cannot be edited. Refresh and try again.', 'TICKET_MATERIAL_EDIT', 'features/tickets:chargeEdit.errors.notEditable');
       }
       // Effective values: input when supplied, otherwise the stored row. Same rules as addMaterial.

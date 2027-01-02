@@ -137,7 +137,7 @@
       "actions": {
         "manage": "Diensttypen verwalten",
         "import": "Aus Standard importieren",
-        "add": "Neu hinzufügen",
+        "add": "Servicetyp hinzufügen",
         "confirmAdd": "Diensttyp hinzufügen"
       },
       "noteLabel": "Hinweis:",
@@ -491,7 +491,7 @@
     },
     "actions": {
       "saveCurrentFirst": "Zuerst aktuelles Teammitglied speichern",
-      "addAnother": "Weiteres Teammitglied hinzufügen"
+      "addAnother": "Teammitglied hinzufügen"
     },
     "unsaved": {
       "title": "Ungespeichertes Teammitglied",
@@ -521,7 +521,8 @@
         "defaultRequired": "Mindestens ein Board muss als Standard festgelegt sein",
         "defaultUpdate": "Standard-Board konnte nicht festgelegt werden",
         "duplicate": "Board existiert bereits",
-        "create": "Board konnte nicht erstellt werden. Bitte versuchen Sie es erneut."
+        "create": "Board konnte nicht erstellt werden. Bitte versuchen Sie es erneut.",
+        "createItil": "Konnte nicht als ITIL-Board erstellt werden"
       },
       "delete": {
         "fallbackEntity": "dieses Board"
@@ -531,7 +532,7 @@
       "tip": "Klicken Sie auf den Stern in der Spalte „Standard“, um zu ändern, welches Board der Standard ist.",
       "actions": {
         "import": "Aus Standard importieren",
-        "add": "Neues Board hinzufügen",
+        "add": "Board hinzufügen",
         "confirmAdd": "Board hinzufügen"
       },
       "addForm": {
@@ -562,7 +563,11 @@
           "one": "1 Board erfolgreich importiert.",
           "other": "{{count}} Boards erfolgreich importiert."
         },
-        "empty": "Alle Standard-Boards wurden bereits importiert."
+        "empty": "Alle Standard-Boards wurden bereits importiert.",
+        "skipped": {
+          "one": "1 Board konnte nicht importiert werden:",
+          "other": "{{count}} Boards konnten nicht importiert werden:"
+        }
       },
       "table": {
         "headers": {
@@ -613,7 +618,7 @@
       "description": "Kategorien helfen, Tickets nach Art des Problems oder der Anfrage zu organisieren. Sie können übergeordnete Kategorien mit Unterkategorien für eine bessere Organisation erstellen. Beispiele sind technischer Support (mit Unterkategorien wie Hardware, Software, Netzwerk) oder Serviceanfragen.",
       "actions": {
         "import": "Aus Standard importieren",
-        "add": "Neue Kategorie hinzufügen",
+        "add": "Kategorie hinzufügen",
         "confirmAdd": "Kategorie hinzufügen"
       },
       "addForm": {
@@ -681,7 +686,7 @@
       "noBoardWarning": "Erstellen oder importieren Sie zuerst ein Board, bevor Sie Status konfigurieren. Jedes Board benötigt einen eigenen offenen Standardstatus.",
       "actions": {
         "import": "Aus Standard importieren",
-        "add": "Neuen Status hinzufügen",
+        "add": "Status hinzufügen",
         "confirmAdd": "Status hinzufügen"
       },
       "addForm": {
@@ -756,7 +761,7 @@
       "description": "Prioritäten helfen dabei, die Dringlichkeit von Tickets und Service-Level-Agreements (SLAs) festzulegen. Jede Priorität hat eine Farbe zur schnellen visuellen Identifikation. Typische Prioritäten sind Kritisch (rot), Hoch (orange), Mittel (blau) und Niedrig (grün).",
       "actions": {
         "import": "Aus Standard importieren",
-        "add": "Neue Priorität hinzufügen",
+        "add": "Priorität hinzufügen",
         "confirmAdd": "Priorität hinzufügen"
       },
       "addForm": {

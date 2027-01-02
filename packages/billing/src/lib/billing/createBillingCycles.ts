@@ -5,6 +5,7 @@ import type { IClientContractLineCycle, IClient, ISO8601String, BillingCycleType
 import { parseISO } from 'date-fns';
 import { replenishClientCadenceServicePeriods } from '@alga-psa/shared/billingClients/clientCadenceScheduleRegeneration';
 import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
+import { profileBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { listSeparatelyBillingProfiles } from '@alga-psa/shared/billingClients/billingProfileSettings';
 import {
   ensureUtcMidnightIsoDate,
@@ -225,6 +226,9 @@ export async function createClientContractLineCycles(
   }
 
   const defaultProfileId = await ensureClientDefaultBillingProfile(knex, tenant, client.client_id);
+  const defaultProfile = await tenantDb(knex, tenant).table('client_billing_profiles')
+    .where({ billing_profile_id: defaultProfileId })
+    .first('billing_cycle') as { billing_cycle: string | null } | undefined;
   const separatelyBilling = await listSeparatelyBillingProfiles(knex, tenant, client.client_id);
 
   // The default profile always gets a pass; separately-billing profiles get
@@ -233,13 +237,13 @@ export async function createClientContractLineCycles(
   const passes = new Map<string, { billingProfileId: string; billingCycle: BillingCycleType }>();
   passes.set(defaultProfileId, {
     billingProfileId: defaultProfileId,
-    billingCycle: client.billing_cycle as BillingCycleType,
+    // NULL means inherit the client's cadence, like every other profile field.
+    billingCycle: profileBillingCycle(defaultProfile?.billing_cycle) ?? (client.billing_cycle as BillingCycleType),
   });
   for (const profile of separatelyBilling) {
     passes.set(profile.billing_profile_id, {
       billingProfileId: profile.billing_profile_id,
-      // NULL means inherit the client's cadence, like every other profile field.
-      billingCycle: (profile.billing_cycle ?? client.billing_cycle) as BillingCycleType,
+      billingCycle: profileBillingCycle(profile.billing_cycle) ?? (client.billing_cycle as BillingCycleType),
     });
   }
 
@@ -269,12 +273,17 @@ async function createCyclesForBillingProfile(
     const anchorSettings = await loadClientAnchorSettings(trx, client, billingCycle);
     const db = tenantDb(trx, tenant);
 
+    // Replenishment covers every line of the client, not only this profile's,
+    // and applies each line's profile cycle itself: it takes the client's schedule.
     const finishSuccessfulPass = async (): Promise<BillingCycleCreationResult> => {
+      const clientCycle = client.billing_cycle as BillingCycleType;
       await replenishClientCadenceServicePeriods(trx, {
         tenant,
         clientId: client.client_id,
-        billingCycle,
-        anchor: anchorSettings
+        billingCycle: clientCycle,
+        anchor: clientCycle === billingCycle
+          ? anchorSettings
+          : await loadClientAnchorSettings(trx, client, clientCycle)
       });
       return { success: true };
     };

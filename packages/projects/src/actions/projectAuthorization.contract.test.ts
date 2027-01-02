@@ -34,13 +34,30 @@ describe('project authorization kernel contracts', () => {
     expect(projectTaskActionsSource).toContain('createProjectMutationAuthorizer');
     expect(projectActionsSource).not.toContain('async function createProjectReadAuthorizer(');
     expect(projectTaskActionsSource).not.toContain('async function createProjectReadAuthorizer(');
-    expect(projectActionsSource).toContain('async function filterAuthorizedProjects<T extends Partial<IProject>>(');
-    expect(projectActionsSource).toContain('async function assertProjectReadAllowed(');
+    // filterAuthorizedProjects moved with the shared projects-with-phases helpers (alga-2026-0003109).
+    expect(readSource('../lib/projectsWithPhases.ts')).toContain('export async function filterAuthorizedProjects<T extends Partial<IProject>>(');
+    expect(projectActionsSource).toContain("from '../lib/projectsWithPhases'");
+    // The per-project read authorization of getProjectsWithPhases lives in the shared body, so the action and
+    // loadReferenceLists redact identically (alga-2026-0003109).
+    const projectsWithPhasesSource = readSource('../lib/projectsWithPhases.ts');
+    expect(projectsWithPhasesSource).toContain('const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user);');
+    expect(projectsWithPhasesSource).toContain('decision.allowed ? projectReadProjection(project, decision.redactedFields) : null');
+    expect(projectsWithPhasesSource).toContain(".whereIn('project_id', projectIds)");
+    expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(decision.redactedFields, 'project_phases', 'phase_name')");
+    expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(decision.redactedFields, 'project_phases', 'wbs_code') ? '' : projected.wbs_code");
+    expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(decision.redactedFields, 'project_status_mappings', 'custom_name')");
+    expect(projectsWithPhasesSource).toContain("isProjectChildFieldRedacted(decision.redactedFields, 'statuses', 'is_closed')");
+    expect(projectsWithPhasesSource).toContain('export async function loadProjectsWithPhases(');
+    expect(projectActionsSource).toContain('return await loadProjectsWithPhases(knex, tenant, user);');
+    expect(projectsWithPhasesSource).not.toContain('createProjectReadDecider');
+    expect(projectActionsSource).toContain('await readProjectRecord(trx, tenant, user as IUserWithRoles, projectId);');
     expect(projectActionsSource).toContain('async function resolveProjectIdForPhase(');
     expect(projectActionsSource).toContain('async function resolveProjectIdsForStatus(');
     expect(projectActionsSource).toContain('const authorizedProjects = validProjects.flatMap((originalProject, index) => {');
-    expect(projectActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);');
-    expect(projectActionsSource).toContain("const beforeProject = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');");
+    expect(projectActionsSource).toContain('await readProjectRecord(trx, tenant, user as IUserWithRoles, projectId);');
+    expect(projectActionsSource).toContain('await authorizeProjectEdit(trx, tenant, user, projectId);');
+    expect(projectActionsSource).toContain('await authorizeProjectEdit(trx, tenant, user, projectId, true);');
+    expect(projectActionsSource).toContain("const project = await ProjectModel.getById(trx, tenant, projectId, lockForUpdate);");
     expect(projectActionsSource).toContain('const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);');
     expect(projectActionsSource).toContain('const projectIds = await resolveProjectIdsForStatus(trx, tenant, statusId);');
   });
@@ -145,13 +162,14 @@ describe('project authorization kernel contracts', () => {
     expect(importActionsSource).toContain('export const getImportReferenceData = withAuth(async (');
     expect(importActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);');
 
-    expect(exportActionsSource).toContain("import { assertProjectReadAllowed } from '../lib/projectReadAuthorization';");
+    expect(exportActionsSource).toContain("import { readProjectRecord } from '../lib/projectReadAuthorization';");
     expect(exportActionsSource).toContain('export const exportProjectTasksToCSV = withAuth(async (');
-    expect(exportActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, _user as IUserWithRoles, projectId);');
+    expect(exportActionsSource).toContain('await readProjectRecord(trx, tenant, _user as IUserWithRoles, projectId);');
     const stagingActionsSource = readSource('stagingActions.ts');
     expect(stagingActionsSource).toContain("if (action === 'update') {");
     expect(stagingActionsSource).toContain("await assertProjectMutationAllowed(db, tenant, user, projectId, 'update');");
-    expect(stagingActionsSource).toContain('await assertProjectReadAllowed(db, tenant, user, projectId);');
+    expect(stagingActionsSource).toContain('const { decision } = await readProjectRecord(db, tenant, user, projectId);');
+    expect(stagingActionsSource).toContain('redactedFields: decision.redactedFields');
   });
 
   it('F033: linked ticket payloads in project structural surfaces apply assignee-set restriction semantics', () => {
@@ -165,9 +183,8 @@ describe('project authorization kernel contracts', () => {
     expect(projectTaskActionsSource).toContain('await assertTicketReadAllowedById(trx, tenant, user as IUserWithRoles, ticketId);');
     expect(projectTaskActionsSource).toContain('const allowedTicketIds = await filterAuthorizedTicketIds(');
     expect(projectTaskActionsSource).toContain('applyTicketLinkRestriction(link, allowedTicketIds)');
-    expect(projectActionsSource).toContain('const allowedTicketIds = await withTransaction(knex, async (trx: Knex.Transaction) =>');
-    expect(projectActionsSource).toContain('ticketLinks.map((link) => link.ticket_id)');
-    expect(projectActionsSource).toContain('const authorizedTicketLinks = ticketLinks.map((link) => applyTicketLinkRestriction(link, allowedTicketIds));');
-    expect(projectActionsSource).toContain('ticketLinks: authorizedTicketLinks,');
+    expect(projectActionsSource).toContain('const allowedTicketIds = await filterAuthorizedTicketIds(');
+    expect(projectActionsSource).toContain('ticketLinks.map(link => link.ticket_id)');
+    expect(projectActionsSource).toContain('ticketLinks: ticketLinks.map(link => applyTicketLinkRestriction(link, allowedTicketIds)),');
   });
 });

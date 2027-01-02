@@ -30,6 +30,13 @@ import { withAuth, hasPermission, checkMultiplePermissions } from '@alga-psa/aut
 import type { IUserWithRoles } from '@alga-psa/types';
 import { getClientLogoUrl } from '@alga-psa/formatting/avatarUtils';
 import { createClientScopeContext, type ClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { createClientAccessDecider, createContactReadDecider } from '@alga-psa/authorization/clientReadAuthorization';
+import { isClientLocationFieldHidden, isClientLocationResourceHidden, isClientQuickViewFieldHidden, isClientQuickViewPropertiesHidden, isContactIdentityHidden, isClientPropertyObject, projectClientQuickViewProperties } from '@alga-psa/authorization/clientFieldRedaction';
+import { projectTicketClientOption } from '../lib/ticketClientOptions';
+import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
+import { countGroupMembersWithoutBoard } from '@alga-psa/authorization/portal/visibility.server';
+import { countMembersForGroups } from '@alga-psa/shared/models/contactGroupMembership';
+import { countMailableMembersForGroups } from '@alga-psa/shared/lib/tickets/ticketContactGroupRecipients';
 
 // LEVERAGE: pattern client-scope-per-action — every action here (and the twins in @alga-psa/clients) opens one
 // scope per call, narrows, and turns "out of scope" into its own not-found shape; a lookup layer that took the
@@ -75,7 +82,8 @@ export const getClientById = withAuth(async (user, { tenant }, clientId: string)
   const { billingVisible } = await assertInternalClientRowAccess(user);
   const { knex } = await createTenantKnex();
 
-  const narrowing = await (await scopeFor(knex, tenant, user)).narrowing('client', 'clients');
+  const scope = await scopeFor(knex, tenant, user);
+  const narrowing = await scope.narrowing('client', 'clients');
   const client = await withTransaction(knex, async (trx: Knex.Transaction) => {
     return getClientByIdModel(trx, tenant, clientId, { narrowQuery: (query) => { narrowing.apply(query); } });
   });
@@ -85,10 +93,51 @@ export const getClientById = withAuth(async (user, { tenant }, clientId: string)
     return null;
   }
 
+  const decision = scope.hasRecordPolicies === false
+    ? { allowed: true, redactedFields: [] }
+    : await (await createClientAccessDecider(knex, tenant, user))(client);
+  if (!decision.allowed || isClientQuickViewFieldHidden(decision.redactedFields, 'client_id')) return null;
+
+  const contactId = client.properties?.primary_contact_id;
+  const contactFields = ['properties.primary_contact_id', 'properties.primary_contact_name'];
+  const contact = typeof contactId === 'string' && contactId
+    && !contactFields.some(field => isClientQuickViewFieldHidden(decision.redactedFields, field))
+    && await hasPermission(user, 'contact', 'read', knex)
+    ? await withTransaction(knex, async (trx) => {
+      const narrowing = await scope.narrowing('contact', 'contacts');
+      const query = tenantDb(trx, tenant).table('contacts').where({ contact_name_id: contactId, client_id: clientId })
+        .whereRaw('coalesce(is_inactive, false) = false');
+      const row = await narrowing.apply(query).first<{ contact_name_id: string; full_name: string; client_id: string }>(
+        'contact_name_id', 'full_name', 'client_id'
+      );
+      if (!row || scope.hasRecordPolicies === false) return row ?? null;
+      const decide = await createContactReadDecider(trx, tenant, user);
+      const result = await decide(row);
+      return result.allowed && !isContactIdentityHidden(result.redactedFields) ? row : null;
+    })
+    : null;
+
+  const visibleClient = Object.fromEntries(Object.entries(client).flatMap(([field, value]) => {
+    if (field === 'properties' ? isClientQuickViewPropertiesHidden(decision.redactedFields) : isClientQuickViewFieldHidden(decision.redactedFields, field)) return [];
+    if (field === 'properties' && isClientPropertyObject(value)) {
+      const visibleProperties = projectClientQuickViewProperties(value, [
+        ...decision.redactedFields, ...contactFields,
+      ]);
+      if (contact) {
+        visibleProperties.primary_contact_id = contact.contact_name_id;
+        visibleProperties.primary_contact_name = contact.full_name;
+      }
+      return [[field, visibleProperties]];
+    }
+    return [[field, value]];
+  })) as IClient;
+
   // Resolve the uploaded logo so the client drawer opened from the tickets list
   // shows the real logo (matching the table), not just initials.
-  const logoUrl = await getClientLogoUrl(clientId, tenant);
-  const withLogo = { ...client, logoUrl };
+  const logoUrl = isClientQuickViewFieldHidden(decision.redactedFields, 'logoUrl')
+    ? null
+    : await getClientLogoUrl(clientId, tenant);
+  const withLogo = { ...visibleClient, logoUrl };
   return billingVisible ? withLogo : omitClientBillingColumns(withLogo);
 });
 
@@ -175,9 +224,17 @@ export const getClientLocations = withAuth(async (user, { tenant }, clientId: st
 
   // Out of scope: no locations.
   if (!(await (await scopeFor(knex, tenant, user)).permits('client', clientId))) return [];
+  const decide = await createClientAccessDecider(knex, tenant, user);
+  const decision = await decide({ client_id: clientId });
+  if (!decision.allowed
+    || isClientQuickViewFieldHidden(decision.redactedFields, 'client_id')
+    || isClientLocationResourceHidden(decision.redactedFields)) return [];
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
-    return getClientLocationsModel(trx, tenant, clientId);
+    const locations = await getClientLocationsModel(trx, tenant, clientId);
+    return locations.map((location) => Object.fromEntries(Object.entries(location).map(([field, value]) =>
+      [field, isClientLocationFieldHidden(decision.redactedFields, field) ? null : value],
+    )) as IClientLocation);
   });
 });
 
@@ -256,12 +313,104 @@ export const listTicketFilterLocations = withAuth(async (
       .orderBy([{ column: 'c.client_name', order: 'asc' }, { column: 'loc.location_name', order: 'asc' }]) as
       Array<{ location_id: string; location_name: string | null; address_line1: string | null; client_id: string; client_name: string | null }>;
 
-    return rows.map((row) => ({
-      location_id: row.location_id,
-      location_name: row.location_name?.trim() || row.address_line1?.trim() || row.location_id,
-      client_id: row.client_id,
-      client_name: clientId ? null : row.client_name,
+    const decideClientRead = await createClientAccessDecider(trx, tenant, user as IUserWithRoles);
+    const decisions = await Promise.all(rows.map((row) => decideClientRead({ client_id: row.client_id, client_name: row.client_name })));
+    return rows.flatMap((row, index) => {
+      const redactedFields = decisions[index]?.redactedFields ?? [];
+      if (!decisions[index]?.allowed
+        || isClientQuickViewFieldHidden(redactedFields, 'client_id')
+        || isClientLocationResourceHidden(redactedFields)) return [];
+      const fallbackAddress = isClientLocationFieldHidden(redactedFields, 'address_line1')
+        ? null : row.address_line1?.trim();
+      return [{
+        location_id: isClientLocationFieldHidden(redactedFields, 'location_id') ? '' : row.location_id,
+        location_name: isClientLocationFieldHidden(redactedFields, 'location_name')
+          ? '' : row.location_name?.trim() || fallbackAddress || row.location_id,
+        client_id: row.client_id,
+        client_name: clientId || isClientQuickViewFieldHidden(redactedFields, 'client_name') ? null : row.client_name,
+      }].filter((option) => Boolean(option.location_id && option.location_name));
+    });
+  });
+});
+
+export interface TicketContactGroupOption {
+  group_id: string;
+  name: string;
+  member_count: number;
+  /** Members a ticket email reaches: active, with an email address. */
+  mailable_count: number;
+  /** Members with an active portal login who cannot see the ticket's board there; 0 with no board. */
+  portal_blocked_count: number;
+  /** The group new tickets of this client start with. */
+  is_client_default: boolean;
+}
+
+/** The client's contact groups, for the ticket's contact group picker. */
+export const listTicketContactGroupOptions = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+  boardId?: string | null,
+): Promise<TicketContactGroupOption[]> => {
+  await assertInternalReadAccess(user, 'contact');
+  const { knex } = await createTenantKnex();
+
+  // Co-managed client technicians don't choose groups; an out-of-scope client reads as having none.
+  if (await isResolverGovernedUser(knex, { tenant, user })) return [];
+  if (!(await (await scopeFor(knex, tenant, user)).permits('client', clientId))) return [];
+
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const groups: Array<{ group_id: string; name: string; is_client_default: boolean }> = await tenantDb(trx, tenant)
+      .table('client_portal_visibility_groups')
+      .where({ client_id: clientId })
+      .orderBy('name', 'asc')
+      .select('group_id', 'name', 'is_client_default');
+    const groupIds = groups.map((group) => group.group_id);
+    const members = await countMembersForGroups(trx, tenant, { clientId, groupIds });
+    const mailable = await countMailableMembersForGroups(trx, tenant, groupIds);
+    const blocked = boardId
+      ? await countGroupMembersWithoutBoard(trx, tenant, { clientId, groupIds, boardId })
+      : new Map<string, number>();
+    return groups.map((group) => ({
+      group_id: group.group_id,
+      name: group.name,
+      member_count: members.get(group.group_id) ?? 0,
+      mailable_count: mailable.get(group.group_id) ?? 0,
+      portal_blocked_count: blocked.get(group.group_id) ?? 0,
+      is_client_default: group.is_client_default,
     }));
+  });
+});
+
+export interface TicketFilterContactGroupOption {
+  group_id: string;
+  name: string;
+  client_id: string;
+  /** Null when the list is narrowed to one client, where every row would carry the same name. */
+  client_name: string | null;
+}
+
+/** The options behind the Contact group `where` filter: one client's groups, or every group in scope. */
+export const listTicketFilterContactGroups = withAuth(async (
+  user,
+  { tenant },
+  clientId?: string | null,
+): Promise<TicketFilterContactGroupOption[]> => {
+  await assertInternalReadAccess(user, 'contact');
+  const { knex } = await createTenantKnex();
+  const narrowing = await (await scopeFor(knex, tenant, user)).narrowing('client', 'c');
+
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const db = tenantDb(trx, tenant);
+    const query = db.table('client_portal_visibility_groups as g');
+    db.tenantJoin(query, 'clients as c', 'c.client_id', 'g.client_id');
+    narrowing.apply(query);
+    if (clientId) query.where('g.client_id', clientId);
+
+    const rows: Array<Omit<TicketFilterContactGroupOption, 'client_name'> & { client_name: string }> = await query
+      .select('g.group_id', 'g.name', 'g.client_id', 'c.client_name')
+      .orderBy([{ column: 'c.client_name', order: 'asc' }, { column: 'g.name', order: 'asc' }]);
+    return rows.map((row) => ({ ...row, client_name: clientId ? null : row.client_name }));
   });
 });
 
@@ -278,15 +427,72 @@ export const searchClientsForPicker = withAuth(async (
   { tenant },
   params: SearchClientsForPickerParams = {}
 ): Promise<TaggedSearchClientsForPickerResult> => {
-  await assertInternalReadAccess(user, 'client');
+  const { billingVisible } = await assertInternalClientRowAccess(user);
   const { knex } = await createTenantKnex();
 
   // Resolved before the picker opens its own transaction; the predicate is applied inside its query.
-  const narrowing = await (await scopeFor(knex, tenant, user)).narrowing('client', 'c');
+  const scope = await scopeFor(knex, tenant, user);
+  const narrowing = await scope.narrowing('client', 'c');
+  const hasRecordPolicies = scope.hasRecordPolicies !== false;
+  const needsMatchProjection = hasRecordPolicies || !billingVisible;
+  const redactionsById = new Map<string, string[]>();
+  const isLookup = Boolean(params.ids?.length);
   const { clients, total } = await searchClientsForPickerModel(knex, tenant, user, params, {
     narrowQuery: (query) => { narrowing.apply(query); },
+    includeLogos: !needsMatchProjection,
+    requireClientName: true,
+    includeNameMatches: needsMatchProjection,
+    filterClientIds: needsMatchProjection ? async (ids, trx, nameMatches) => {
+      const decide = hasRecordPolicies ? await createClientAccessDecider(trx, tenant, user) : null;
+      const allowed = new Set<string>();
+      // Bound concurrent decisions while evaluating the full matching set.
+      for (let offset = 0; offset < ids.length; offset += 100) {
+        await Promise.all(ids.slice(offset, offset + 100).map(async (client_id) => {
+          const decision = decide ? await decide({ client_id }) : { allowed: true, redactedFields: [] };
+          const hidden = (field: string) => isClientQuickViewFieldHidden(decision.redactedFields, field);
+          if (!decision.allowed || hidden('client_id') || hidden('client_name')) return;
+          // The full search index includes billing and location data. A restricted match
+          // must be independently supported by the visible picker label.
+          if (nameMatches && (!billingVisible || decision.redactedFields.length > 0)
+            && !nameMatches.has(client_id)) return;
+          if (!isLookup && (
+            (params.status !== 'all' && hidden('is_inactive'))
+            || (params.clientType && params.clientType !== 'all' && hidden('client_type'))
+            || (params.tags?.length && (hidden('tags') || hidden('displayTags')))
+          )) return;
+          allowed.add(client_id);
+          redactionsById.set(client_id, decision.redactedFields);
+        }));
+      }
+      return allowed;
+    } : undefined,
   });
-  const withTags = await attachDisplayTags(knex, tenant, user, 'client', clients, (c) => c.client_id);
+  const allowedClients = clients.flatMap((client) => {
+    const redactedFields = needsMatchProjection ? redactionsById.get(client.client_id) : [];
+    return redactedFields ? [{ client, redactedFields }] : [];
+  });
+  const tagEligible = allowedClients.filter(({ redactedFields }) =>
+    !['tags', 'displayTags'].some(field => isClientQuickViewFieldHidden(redactedFields, field)));
+  const tagged = await attachDisplayTags(knex, tenant, user, 'client', tagEligible.map(({ client }) => client), (c) => c.client_id);
+  const tagsByClientId = new Map(tagged.map((client) => [client.client_id, client.displayTags ?? []]));
+  const projectedClients = allowedClients.flatMap(({ client, redactedFields }) => {
+    const projected = projectTicketClientOption({
+      allowed: true,
+      redactedFields,
+      client_id: client.client_id,
+      client_name: client.client_name,
+      client_type: client.client_type,
+      is_inactive: Boolean(client.is_inactive),
+      logoUrl: needsMatchProjection ? null : client.logoUrl ?? null,
+      lifecycle_status: client.lifecycle_status ?? null,
+      default_currency_code: client.default_currency_code ?? null,
+      displayTags: tagsByClientId.get(client.client_id) ?? [],
+    });
+    return projected ? [projected] : [];
+  });
 
-  return { clients: withTags, total };
+  return {
+    clients: projectedClients,
+    total,
+  };
 });

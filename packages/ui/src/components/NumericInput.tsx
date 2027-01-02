@@ -1,42 +1,129 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Input } from './Input';
 import { useOptionalI18n } from '../lib/i18n/client';
 import { LOCALE_CONFIG } from '../lib/i18n/config';
-import { getNumberSeparators } from './CurrencyInput';
+import { clampNumber, useNumberText } from '../lib/useNumberText';
+import { normalizeNumberText } from '../lib/numberText';
 
-export function parseNumericValue(raw: string, locale: string): number {
-  const { decimal } = getNumberSeparators(locale);
-  const normalized = Array.from(raw, (character) =>
-    (character >= '0' && character <= '9') || character === '-' ? character : character === decimal ? '.' : '',
-  ).join('');
-  return Number.parseFloat(normalized);
+/** NaN while the text is empty or incomplete ("-", "."). A whole number (`maxDecimals` 0) is cut, not rounded. */
+export function parseNumericValue(raw: string, locale: string, maxDecimals?: number): number {
+  const parsed = Number.parseFloat(normalizeNumberText(raw, locale));
+  if (Number.isNaN(parsed) || maxDecimals === undefined) return parsed;
+  if (maxDecimals === 0) return Math.trunc(parsed) + 0;
+  // Rounded by Intl so the number always equals the text formatNumericValue shows.
+  return Number(formatNumericValue(parsed, 'en', maxDecimals)) + 0;
 }
 
-export function NumericInput({ id, value, onChange, precision = 2, ...props }: Omit<React.ComponentProps<typeof Input>, 'value' | 'onChange' | 'type'> & {
-  value?: number;
+/** No thousands separators: they would turn into decimal signs while the number is edited. */
+export function formatNumericValue(value: number, locale: string, maxDecimals: number, minDecimals = 0): string {
+  return new Intl.NumberFormat(locale, {
+    useGrouping: false,
+    minimumFractionDigits: minDecimals,
+    maximumFractionDigits: maxDecimals,
+  }).format(value).replace('\u2212', '-');
+}
+
+/** One arrow key press. An empty field (NaN) starts from `min`, else from 0. */
+export function stepNumericValue(
+  value: number,
+  direction: 1 | -1,
+  { step = 1, min, max, maxDecimals = 2 }: { step?: number; min?: number; max?: number; maxDecimals?: number } = {},
+): number {
+  const next = (Number.isNaN(value) ? min ?? 0 : value) + direction * step;
+  return clampNumber(parseNumericValue(formatNumericValue(next, 'en', maxDecimals), 'en', maxDecimals), min, max);
+}
+
+/** Separators stay in whole-number fields too: dropping one would turn a typed "1.5" into 15. */
+function sanitizeNumberText(raw: string, allowNegative: boolean): string {
+  const kept = raw.replace(/\u2212/g, '-').replace(/[^\d.,-]/g, '');
+  return (allowNegative && kept.startsWith('-') ? '-' : '') + kept.replace(/-/g, '');
+}
+
+type NumericInputProps = Omit<React.ComponentProps<typeof Input>, 'value' | 'onChange' | 'type' | 'min' | 'max' | 'step'> & {
+  value?: number | null;
+  /** `undefined` while the field is empty or holds only a sign. */
   onChange?: (value: number | undefined) => void;
+  /** Most decimals the field keeps; 0 makes it a whole-number field, where a fraction is cut (1.9 is 1). */
+  maxDecimals?: number;
+  /** Decimals the field pads to when it is left. */
+  minDecimals?: number;
+  /** Shorthand for the same `maxDecimals` and `minDecimals`. */
   precision?: number;
-}) {
+  /** Applied when the field is left, not while typing. */
+  min?: number;
+  max?: number;
+  /** What the up and down arrow keys add. */
+  step?: number;
+  /** Shown beside the field, translated by the caller. */
+  unit?: string;
+};
+
+/**
+ * The shared number field. Rules: docs/ui/design_guidelines.md#number-fields.
+ * Money uses CurrencyInput.
+ */
+export function NumericInput({
+  value,
+  onChange,
+  precision,
+  maxDecimals = precision ?? 2,
+  minDecimals = precision ?? 0,
+  min,
+  max,
+  step = 1,
+  unit,
+  placeholder,
+  onBlur,
+  onKeyDown,
+  ...props
+}: NumericInputProps) {
   const i18n = useOptionalI18n();
   const locale = i18n?.locale ?? LOCALE_CONFIG.defaultLocale;
-  const [displayValue, setDisplayValue] = useState('');
+  const parse = (text: string) => parseNumericValue(text, locale, maxDecimals);
+  const format = (number: number) => formatNumericValue(number, locale, maxDecimals, minDecimals);
+  const { text, edit, enter, commit } = useNumberText({
+    value,
+    onChange,
+    parse,
+    format,
+    sanitize: (raw) => sanitizeNumberText(raw, min === undefined || min < 0),
+    min,
+    max,
+  });
 
-  const format = (number: number) => new Intl.NumberFormat(locale, {
-    minimumFractionDigits: precision,
-    maximumFractionDigits: precision,
-  }).format(number);
-
-  useEffect(() => setDisplayValue(value === undefined || Number.isNaN(value) ? '' : format(value)), [value, locale, precision]);
-
-  return <Input id={id} type="text" inputMode="decimal" value={displayValue} onChange={(event) => {
-    const raw = event.target.value;
-    setDisplayValue(raw);
-    const parsed = parseNumericValue(raw, locale);
-    onChange?.(raw === '' || Number.isNaN(parsed) ? undefined : parsed);
-  }} onBlur={() => {
-    const parsed = parseNumericValue(displayValue, locale);
-    setDisplayValue(Number.isNaN(parsed) ? '' : format(parsed));
-  }} {...props} />;
+  const input = (
+    <Input
+      {...props}
+      data-number-field=""
+      containerClassName={props.containerClassName ?? (unit ? 'min-w-0 flex-1' : undefined)}
+      type="text"
+      inputMode={maxDecimals === 0 ? 'numeric' : 'decimal'}
+      placeholder={placeholder ?? format(0)}
+      value={text}
+      onChange={(event) => edit(event.target.value)}
+      onBlur={(event) => {
+        commit();
+        onBlur?.(event);
+      }}
+      onKeyDown={(event) => {
+        const plainKey = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+        if (plainKey && !props.readOnly && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+          event.preventDefault();
+          enter(stepNumericValue(parse(text), event.key === 'ArrowUp' ? 1 : -1, { step, min, max, maxDecimals }));
+        }
+        // Enter submits a form without leaving the field.
+        if (event.key === 'Enter') commit();
+        onKeyDown?.(event);
+      }}
+    />
+  );
+  if (!unit) return input;
+  return (
+    <div className="flex items-center gap-2">
+      {input}
+      <span className="text-sm font-medium text-[rgb(var(--color-text-500))]">{unit}</span>
+    </div>
+  );
 }

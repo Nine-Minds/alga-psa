@@ -22,6 +22,7 @@ const interpolate = (template: string, values: Record<string, unknown> = {}) =>
 const spanish = createInstance();
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: (namespace: string) => ({
     t: (key: string, options?: Record<string, unknown>) =>
       mocks.spanish && namespace === 'features/tickets'
@@ -54,6 +55,7 @@ const mocks = vi.hoisted(() => ({
   importReferenceData: vi.fn(),
   deleteReferenceDataItem: vi.fn(),
   preCheckDeletion: vi.fn(),
+  createBoard: vi.fn(),
   spanish: false,
 }));
 
@@ -71,7 +73,7 @@ vi.mock('@alga-psa/reference-data/actions', () => ({
 }));
 
 vi.mock('@alga-psa/tickets/actions/board-actions/boardActions', () => ({
-  createBoard: vi.fn(),
+  createBoard: mocks.createBoard,
   updateBoard: vi.fn(),
   deleteBoard: vi.fn(),
 }));
@@ -463,4 +465,49 @@ describe('TicketingConfigStep import dialogs (alga-2026-0003385)', () => {
 
     await waitFor(() => expect(importButton).not.toBeDisabled());
   });
+});
+
+it('shows the priority-name collision from a skipped board in the alert and keeps the dialog open', async () => {
+  const collision = 'Cannot add the ITIL priority ‘Critical’: a priority of this tenant already uses that name. Rename ‘Critical’ and try again.';
+  const board = { id: 'standard-itil', board_name: 'ITIL Desk', description: '', display_order: 2, category_type: 'itil', priority_type: 'itil' };
+  mocks.getAvailableReferenceData.mockImplementation(async (type: string) => type === 'boards' ? [board] : []);
+  mocks.importReferenceData.mockResolvedValueOnce({ imported: [], skipped: [{ name: board.board_name, reason: collision }] });
+  await renderStep();
+  if (!document.getElementById('import-boards-button')) await userEvent.click(screen.getByRole('button', { name: /Boards/ }));
+  await userEvent.click(document.getElementById('import-boards-button')!);
+  await userEvent.click(await waitFor(() => {
+    const checkbox = document.getElementById(`select-board-${board.id}-checkbox`);
+    expect(checkbox).toBeInTheDocument();
+    return checkbox!;
+  }));
+  await userEvent.click(document.getElementById('confirm-import-boards')!);
+
+  const alert = await waitFor(() => {
+    const el = document.getElementById('import-boards-skipped-alert');
+    expect(el).toBeInTheDocument();
+    return el!;
+  });
+  expect(alert).toHaveTextContent('ITIL Desk');
+  expect(alert).toHaveTextContent(collision);
+  expect(document.getElementById('import-boards-success-banner')).not.toBeInTheDocument();
+  // The dialog stays open, with the selection retained for a retry after renaming.
+  expect(document.getElementById('confirm-import-boards')).toBeInTheDocument();
+  expect(document.getElementById(`select-board-${board.id}-checkbox`)).toBeChecked();
+});
+
+it.each([['', 2], ['7', 7]])('a new board whose order is left as "%s" is saved with order %i', async (typed, saved) => {
+  mocks.createBoard.mockReset().mockImplementation(async (board: object) => ({ ...board, board_id: 'board-2' }));
+  await renderStep();
+  if (!document.getElementById('add-board-button')) await userEvent.click(screen.getByRole('button', { name: /Boards/ }));
+  await userEvent.click(document.getElementById('add-board-button')!);
+  await userEvent.type(document.getElementById('new-board-name')!, 'Projects');
+  const order = document.getElementById('new-board-order')!;
+  await userEvent.type(order, '3');
+  await userEvent.clear(order);
+  expect(order).toHaveValue('');
+  if (typed) await userEvent.type(order, typed);
+  await userEvent.tab();
+  expect(order).toHaveValue(typed);
+  await userEvent.click(document.getElementById('save-add-board-form')!);
+  await waitFor(() => expect(mocks.createBoard).toHaveBeenCalledWith(expect.objectContaining({ display_order: saved })));
 });

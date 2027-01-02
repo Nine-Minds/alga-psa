@@ -5,14 +5,17 @@
  * …) are `withAuth`-wrapped and resolve the user from the NextAuth session, which is `null`
  * under API-key auth. These routes instead resolve the identity explicitly — session first,
  * then API key — and call the package's identity-explicit `*ForApi` cores under
- * `runWithTenant`. Modeled on `server/src/app/api/v1/storage/utils.ts`
+ * `runWithActivityAuth`. Modeled on `server/src/app/api/v1/storage/utils.ts`
  * (`resolveStorageAuthContext`).
  */
 
 import type { NextRequest } from 'next/server';
 import type { IUserWithRoles } from '@alga-psa/types';
+import { runWithWriteOrigin, type WriteOrigin } from '@alga-psa/db/writeOrigin';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
+import { runWithTenant } from '@/lib/db';
 import { authenticateApiKeyRequest } from '@/lib/api/middleware/apiAuthMiddleware';
+import { apiWriteOrigin } from '@/lib/api/middleware/apiWriteOrigin';
 import {
   UnauthorizedError,
   NotFoundError,
@@ -23,6 +26,14 @@ import {
 export interface ActivityAuthContext {
   tenant: string;
   user: IUserWithRoles;
+  /** Set when a principal acts as `user` through an API key. */
+  viaPrincipalUserId?: string;
+  origin: WriteOrigin;
+}
+
+/** Runs a route's work in the caller's tenant, with the session or the API key as the origin of its changes. */
+export function runWithActivityAuth<T>({ tenant, origin }: ActivityAuthContext, fn: () => Promise<T>): Promise<T> {
+  return runWithWriteOrigin(origin, () => runWithTenant(tenant, fn));
 }
 
 /**
@@ -36,14 +47,19 @@ export async function resolveActivityAuthContext(req: NextRequest): Promise<Acti
     if (!sessionUser.tenant) {
       throw new UnauthorizedError('Tenant not provided');
     }
-    return { tenant: sessionUser.tenant, user: sessionUser as IUserWithRoles };
+    return { tenant: sessionUser.tenant, user: sessionUser as IUserWithRoles, origin: { kind: 'ui' } };
   }
 
   const apiKey = req.headers.get('x-api-key');
   if (apiKey) {
     const apiRequest = await authenticateApiKeyRequest(req);
     const ctx = apiRequest.context;
-    return { tenant: ctx.tenant, user: ctx.user as unknown as IUserWithRoles };
+    return {
+      tenant: ctx.tenant,
+      user: ctx.user as unknown as IUserWithRoles,
+      origin: apiWriteOrigin(ctx),
+      ...(ctx.viaPrincipalUserId ? { viaPrincipalUserId: ctx.viaPrincipalUserId } : {}),
+    };
   }
 
   throw new UnauthorizedError('Authentication required');

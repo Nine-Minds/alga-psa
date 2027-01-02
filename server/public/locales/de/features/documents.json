@@ -14,7 +14,8 @@
     "visibleInPortal": "Im Kundenportal sichtbar",
     "hiddenFromPortal": "Im Kundenportal ausgeblendet",
     "folderPathPlaceholder": "{{folder}} oder {{nested}}",
-    "unsaved": "nicht gespeichert"
+    "unsaved": "nicht gespeichert",
+    "addFolder": "Ordner hinzufügen"
   },
   "title": "Dokumente",
   "noDocuments": "Keine Dokumente angehängt",
@@ -28,7 +29,7 @@
   "downloadToPlay": "Zum Abspielen herunterladen",
   "delete": "Löschen",
   "previewUnavailable": "Vorschau nicht verfügbar",
-  "newDocument": "Neues Dokument",
+  "newDocument": "Dokument hinzufügen",
   "uploadFile": "Datei hochladen",
   "deleteTitle": "Dokument löschen",
   "deleteMessage": "Möchten Sie \"{{name}}\" wirklich löschen? Dieser Vorgang kann nicht rückgängig gemacht werden.",
@@ -61,6 +62,7 @@
     "moveDocumentFailed": "Dokument konnte nicht verschoben werden",
     "createFailed": "Dokument konnte nicht erstellt werden",
     "saveFailed": "Dokument konnte nicht gespeichert werden",
+    "contentNotSyncedYet": "Ihre letzten Änderungen sind noch nicht gespeichert. Versuchen Sie es erneut, sobald die Verbindung wiederhergestellt ist.",
     "loadContentFailed": "Dokumentinhalt konnte nicht geladen werden",
     "downloadFailed": "Dokument konnte nicht heruntergeladen werden",
     "bulkDeleteFailed": "Einige Dokumente konnten nicht gelöscht werden",
@@ -267,9 +269,9 @@
     "no": "Nein",
     "feedbackThanks": "Vielen Dank für Ihr Feedback!",
     "feedbackError": "Fehler beim Senden des Feedbacks",
-    "filterByTags": "Nach Tags filtern...",
     "showCategories": "Kategorien anzeigen",
-    "collapseCategories": "Kategorien einklappen"
+    "collapseCategories": "Kategorien einklappen",
+    "tags": "Tags"
   },
   "visibility": {
     "cascadeTitle": "Dokumentensichtbarkeit aktualisieren",
@@ -330,7 +332,8 @@
     "edit": "Bearbeiten",
     "upload": "Hochladen",
     "closePreview": "Vorschau schließen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "close": "Schließen"
   },
   "card": {
     "noDate": "Kein Datum",
@@ -349,6 +352,7 @@
     "connection": {
       "connected": "Verbunden",
       "connecting": "Verbindung wird hergestellt",
+      "reconnecting": "Verbindung wird wiederhergestellt",
       "disconnected": "Getrennt",
       "restoreFailed": "Die gemeinsame Bearbeitung konnte nicht wiederhergestellt werden. Prüfen Sie Ihre Verbindung und den Dokumentzugriff und laden Sie dann den Editor neu."
     },
@@ -377,6 +381,11 @@
       "notAnImage": "Nur Bilddateien können in den Editor eingefügt werden",
       "noSession": "Melden Sie sich erneut an, um Bilder hochzuladen"
     }
+  },
+  "viewer": {
+    "empty": "Dieses Dokument ist leer.",
+    "degraded": "Einige Teile dieses Dokuments können nicht angezeigt werden. Der lesbare Text wird angezeigt.",
+    "unreadable": "Dieses Dokument kann nicht angezeigt werden. Lesbarer Text wird unten angezeigt."
   },
   "form": {
     "errorsHeading": "Beheben Sie die folgenden Fehler:",
@@ -439,7 +448,7 @@
     "limitDownloads": "Downloads begrenzen",
     "maxDownloadsPlaceholder": "Max. Downloads",
     "create": "Link erstellen",
-    "createNew": "Neuen Freigabelink erstellen"
+    "createNew": "Freigabelink hinzufügen"
   },
   "offlineManualSave": "Offline — manuelles Speichern"
 }

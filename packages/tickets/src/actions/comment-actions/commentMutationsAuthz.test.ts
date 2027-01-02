@@ -107,11 +107,17 @@ vi.mock('../../lib/ticketRecordAuthorization', async (importActual) => {
   const actual: any = await importActual();
   return { ...actual, authorizeTicketRecordAccessConcealed: vi.fn(actual.authorizeTicketRecordAccessConcealed) };
 });
+// These cases cover the rules that follow the client comment gate. The gate itself needs real row locks and is
+// covered in server/src/test/integration/portalCommentMutationGate.integration.test.ts; here the comment is visible.
+vi.mock('../../lib/portalCommentMutationGate', () => ({
+  lockPortalCommentForMutation: vi.fn(async () => ({})),
+  PortalCommentRefusedError: class extends Error {},
+}));
 vi.mock('../../lib/liveUpdates', () => ({ publishTicketUpdate: vi.fn(async () => undefined) }));
 vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({
   getClientContactVisibilityContext: async () => ({
     effectiveTicketScope: 'contact', ticketScope: 'contact', contactId: 'contact-1', clientId: 'client-1',
-    visibleBoardIds: ['board-1'], grantedTicketProfileIds: [], isClientAdmin: false, visibilityGroupId: 'g',
+    visibleBoardIds: ['board-1'], grantedTicketProfileIds: [], isClientAdmin: false, visibilityGroupIds: ['g'],
   }),
 }));
 vi.mock('@alga-psa/shared/lib/tickets/responseState', () => ({
@@ -131,17 +137,21 @@ vi.mock('@alga-psa/authorization/bundles/service', async (importOriginal) => ({
   })),
 }));
 
+const commentId = '2f037fa4-2b2a-4033-b804-10e6f6752330';
+const missingCommentId = '085ab9ab-244a-405e-9186-049f58c8bf3c';
+const visibleCommentId = '786f4409-25c5-45d3-a4e6-39ec897eb569';
+const hiddenCommentId = '1e8cd91b-e404-4af7-adde-617df91cdfca';
 const client = { user_id: 'client-user-1', user_type: 'client', tenant: 'tenant-1', contact_id: 'contact-1', clientId: 'client-1', roles: [{ role_id: 'rc' }] };
 const ownTicket = { ticket_id: 'ticket-1', tenant: 'tenant-1', client_id: 'client-1', board_id: 'board-1', contact_name_id: 'contact-1', billing_profile_id: null, attributes: {}, assigned_to: null, entered_by: 'x', assigned_team_id: null };
 const foreignTicket = { ...ownTicket, ticket_id: 'ticket-2', client_id: 'client-2', contact_name_id: 'contact-9' };
 // A comment the client authored (e.g. planted through the old unguarded path) on a ticket it cannot see.
-const ownComment = (ticket_id: string) => ({ comment_id: 'c-1', ticket_id, user_id: 'client-user-1', note: 'x', is_internal: false, publish_state: 'published', thread_id: 'th-1', deleted_at: null, tenant: 'tenant-1' });
+const ownComment = (ticket_id: string) => ({ comment_id: commentId, ticket_id, user_id: 'client-user-1', note: 'x', is_internal: false, publish_state: 'published', thread_id: 'th-1', deleted_at: null, tenant: 'tenant-1' });
 
 // A bundle-restricted MSP user: ticket read+update narrowed to own_or_assigned records.
 const mspUser = { user_id: 'i-1', user_type: 'internal', tenant: 'tenant-1', roles: [] };
 const ownOrAssignedRules = ['read', 'update'].map((action) => ({ id: `rule-${action}`, resource: 'ticket', action, templateKey: 'own_or_assigned' }));
 // Neither entered by nor assigned to i-1 (ownTicket is entered_by 'x', unassigned).
-const mspOwnComment = (ticket_id: string) => ({ comment_id: 'c-1', ticket_id, user_id: 'i-1', note: 'x', is_internal: false, tenant: 'tenant-1' });
+const mspOwnComment = (ticket_id: string) => ({ comment_id: commentId, ticket_id, user_id: 'i-1', note: 'x', is_internal: false, tenant: 'tenant-1' });
 
 describe('comment mutations: client principals need record access to the owning ticket', () => {
   beforeEach(() => {
@@ -162,12 +172,12 @@ describe('comment mutations: client principals need record access to the owning 
     commentDelete.mockReset().mockImplementation(() => {
       writes.push({ table: 'comments', op: 'delete' });
     });
-    createTenantKnexMock.mockReset().mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
+    createTenantKnexMock.mockReset().mockResolvedValue({ knex: { raw: (sql: string) => sql }, tenant: 'tenant-1' });
     withTransactionMock.mockReset().mockImplementation(async (_k: any, cb: any) => cb(makeTrx()));
   });
 
   it('updateComment: rejects a client editing their own comment on a ticket they cannot see', async () => {
-    const result: any = await updateComment('c-1', { note: 'edited' }).catch((e) => e);
+    const result: any = await updateComment(commentId, { note: 'edited' }).catch((e) => e);
     expect(JSON.stringify(result?.message ?? result)).toMatch(/denied|permission/i);
     expect(commentUpdate).not.toHaveBeenCalled();
   });
@@ -175,7 +185,7 @@ describe('comment mutations: client principals need record access to the owning 
   it('updateComment: still lets a client edit their own comment on a visible ticket', async () => {
     ticketRow = ownTicket;
     commentRow = ownComment('ticket-1');
-    await updateComment('c-1', { note: 'edited' });
+    await updateComment(commentId, { note: 'edited' });
     expect(commentUpdate).toHaveBeenCalledTimes(1);
     expect(vi.mocked(ticketAuthz.authorizeTicketRecordAccessConcealed).mock.calls.at(-1)?.[0]).toMatchObject({ action: 'update' });
   });
@@ -183,7 +193,7 @@ describe('comment mutations: client principals need record access to the owning 
   it('updateComment: ignores client attempts to change authorship and publication metadata', async () => {
     ticketRow = ownTicket;
     commentRow = ownComment('ticket-1');
-    await updateComment('c-1', {
+    await updateComment(commentId, {
       note: 'edited',
       is_resolution: true,
       user_id: 'another-user',
@@ -206,7 +216,7 @@ describe('comment mutations: client principals need record access to the owning 
   it('updateComment: ignores client attempts to change comment visibility', async () => {
     ticketRow = ownTicket;
     commentRow = ownComment('ticket-1');
-    await updateComment('c-1', { note: 'edited', is_internal: true });
+    await updateComment(commentId, { note: 'edited', is_internal: true });
     expect(commentUpdate).toHaveBeenCalledTimes(1);
     expect(commentUpdate.mock.calls[0][3]).toEqual(expect.objectContaining({ note: 'edited', markdown_content: 'md' }));
     expect(commentUpdate.mock.calls[0][3]).not.toHaveProperty('is_internal');
@@ -216,7 +226,7 @@ describe('comment mutations: client principals need record access to the owning 
     ticketRow = ownTicket;
     commentRow = { ...ownComment('ticket-1'), user_id: 'msp-user', author_type: 'internal' };
     currentUser = { user_id: 'msp-user', user_type: 'internal', tenant: 'tenant-1', roles: [] };
-    await updateComment('c-1', { note: 'edited by MSP', is_resolution: true, is_internal: true });
+    await updateComment(commentId, { note: 'edited by MSP', is_resolution: true, is_internal: true });
     expect(commentUpdate).toHaveBeenCalledTimes(1);
     expect(commentUpdate.mock.calls[0][3]).toMatchObject({ note: 'edited by MSP', markdown_content: 'md', is_resolution: true, is_internal: true });
   });
@@ -225,7 +235,7 @@ describe('comment mutations: client principals need record access to the owning 
     ticketRow = ownTicket;
     commentRow = ownComment('ticket-1');
     hasPermissionMock.mockResolvedValue(false);
-    await expect(updateComment('c-1', { note: 'edited' })).resolves.toMatchObject({ permissionError: expect.any(String) });
+    await expect(updateComment(commentId, { note: 'edited' })).resolves.toMatchObject({ permissionError: expect.any(String) });
     expect(commentUpdate).not.toHaveBeenCalled();
   });
 
@@ -233,7 +243,7 @@ describe('comment mutations: client principals need record access to the owning 
     ticketRow = ownTicket;
     commentRow = ownComment('ticket-1');
     hasPermissionMock.mockImplementation(async (_user: any, _resource: string, action: string) => action !== 'delete');
-    await expect(deleteComment('c-1')).resolves.toMatchObject({ permissionError: expect.any(String) });
+    await expect(deleteComment(commentId)).resolves.toMatchObject({ permissionError: expect.any(String) });
     expect(hasPermissionMock).toHaveBeenCalledWith(client, 'ticket', 'delete', expect.anything());
     expect(commentDelete).not.toHaveBeenCalled();
     expect(writes).toEqual([]);
@@ -242,7 +252,7 @@ describe('comment mutations: client principals need record access to the owning 
   // A seat technician (a governed subject) deletes their own comment on a ticket they may work, as on a project task.
   describe('a governed author (a co-managed seat technician)', () => {
     const seatUser = { user_id: 'seat-1', user_type: 'internal', tenant: 'tenant-1', roles: [] };
-    const seatComment = { comment_id: 'c-1', ticket_id: 'ticket-1', user_id: 'seat-1', note: 'x', is_internal: false, tenant: 'tenant-1' };
+    const seatComment = { comment_id: commentId, ticket_id: 'ticket-1', user_id: 'seat-1', note: 'x', is_internal: false, tenant: 'tenant-1' };
     const noTicketDelete = async (_user: any, _resource: string, action: string) => action !== 'delete';
 
     beforeEach(() => {
@@ -255,7 +265,7 @@ describe('comment mutations: client principals need record access to the owning 
 
     it('deletes their own comment with ticket update rights, without ticket:delete', async () => {
       commentRow = seatComment;
-      await deleteComment('c-1');
+      await deleteComment(commentId);
       expect(vi.mocked(ticketAuthz.authorizeTicketRecordAccessConcealed).mock.calls.at(-1)?.[0]).toMatchObject({ action: 'update' });
       expect(commentDelete).toHaveBeenCalledTimes(1);
     });
@@ -264,16 +274,16 @@ describe('comment mutations: client principals need record access to the owning 
       currentUser = mspUser;
       commentRow = mspOwnComment('ticket-1');
       hasPermissionMock.mockResolvedValue(true);
-      await deleteComment('c-1');
+      await deleteComment(commentId);
       expect(governedMock).not.toHaveBeenCalled();
       expect(commentDelete).toHaveBeenCalledTimes(1);
     });
 
     it('cannot delete anyone else\'s comment, including one with no author', async () => {
       commentRow = { ...seatComment, user_id: 'msp-user' };
-      await expect(deleteComment('c-1')).resolves.toMatchObject({ actionError: 'You can only edit your own comments' });
+      await expect(deleteComment(commentId)).resolves.toMatchObject({ actionError: 'You can only edit your own comments' });
       commentRow = { ...seatComment, user_id: null };
-      await expect(deleteComment('c-1')).resolves.toMatchObject({ actionError: 'You can only delete your own comments' });
+      await expect(deleteComment(commentId)).resolves.toMatchObject({ actionError: 'You can only delete your own comments' });
       expect(commentDelete).not.toHaveBeenCalled();
       expect(writes).toEqual([]);
     });
@@ -281,7 +291,7 @@ describe('comment mutations: client principals need record access to the owning 
     it('cannot delete their own comment on a ticket they may not update', async () => {
       commentRow = seatComment;
       hasPermissionMock.mockResolvedValue(false);
-      await expect(deleteComment('c-1')).resolves.toMatchObject({ permissionError: expect.any(String) });
+      await expect(deleteComment(commentId)).resolves.toMatchObject({ permissionError: expect.any(String) });
       expect(commentDelete).not.toHaveBeenCalled();
     });
   });
@@ -291,7 +301,7 @@ describe('comment mutations: client principals need record access to the owning 
     commentRow = { ...ownComment('ticket-1'), ticket_id: null };
     hasPermissionMock.mockResolvedValue(false);
 
-    await expect(deleteComment('c-1')).resolves.toMatchObject({ permissionError: expect.any(String) });
+    await expect(deleteComment(commentId)).resolves.toMatchObject({ permissionError: expect.any(String) });
 
     expect(hasPermissionMock).toHaveBeenCalledWith(client, 'ticket', 'delete', expect.anything());
     expect(commentDelete).not.toHaveBeenCalled();
@@ -308,10 +318,10 @@ describe('comment mutations: client principals need record access to the owning 
     ];
 
     // The ticket is readable, so the refusal names the comment delete rather than hiding the ticket.
-    await expect(deleteComment('c-1')).resolves.toMatchObject({ permissionError: 'Permission denied: Cannot delete comment' });
+    await expect(deleteComment(commentId)).resolves.toMatchObject({ permissionError: 'Permission denied: Cannot delete comment' });
 
     expect(vi.mocked(ticketAuthz.authorizeTicketRecordAccessConcealed).mock.calls.at(-1)?.[0]).toMatchObject({ action: 'delete' });
-    expect(commentRow).toMatchObject({ comment_id: 'c-1', ticket_id: 'ticket-1' });
+    expect(commentRow).toMatchObject({ comment_id: commentId, ticket_id: 'ticket-1' });
     expect(commentDelete).not.toHaveBeenCalled();
     expect(writes).toEqual([]);
   });
@@ -325,7 +335,7 @@ describe('comment mutations: client principals need record access to the owning 
       { id: 'delete-own', resource: 'ticket', action: 'delete', templateKey: 'own' },
     ];
 
-    await deleteComment('c-1');
+    await deleteComment(commentId);
 
     expect(vi.mocked(ticketAuthz.authorizeTicketRecordAccessConcealed).mock.calls.at(-1)?.[0]).toMatchObject({ action: 'delete' });
     expect(hasPermissionMock).toHaveBeenCalledTimes(1);
@@ -343,7 +353,7 @@ describe('comment mutations: client principals need record access to the owning 
     commentRow = { ...ownComment('ticket-1'), user_id: 'editor-1' };
     ticketRow = ownTicket;
     commentUpdate.mockResolvedValue({ ...commentRow, note: 'edited by viewer' });
-    await updateComment('c-1', { note: 'edited by viewer' });
+    await updateComment(commentId, { note: 'edited by viewer' });
 
     const audit = activityWrites[0];
     expect(audit).toMatchObject({ actor: { userId: 'editor-1' }, ticketId: 'ticket-1' });
@@ -356,7 +366,7 @@ describe('comment mutations: client principals need record access to the owning 
   });
 
   it('deleteComment: rejects a client deleting their own comment on a ticket they cannot see', async () => {
-    const result: any = await deleteComment('c-1').catch((e) => e);
+    const result: any = await deleteComment(commentId).catch((e) => e);
     expect(JSON.stringify(result?.message ?? result)).toMatch(/denied|permission/i);
     expect(commentDelete).not.toHaveBeenCalled();
     expect(writes).toEqual([]);
@@ -366,7 +376,7 @@ describe('comment mutations: client principals need record access to the owning 
     ticketRow = ownTicket;
     commentRow = ownComment('ticket-1');
 
-    await deleteComment('c-1');
+    await deleteComment(commentId);
 
     expect(writes).toEqual([
       { table: 'comment_reactions', op: 'delete', value: undefined },
@@ -376,14 +386,15 @@ describe('comment mutations: client principals need record access to the owning 
   });
 
   it('toggleCommentReaction: rejects a client reacting on a comment of a ticket they cannot see', async () => {
-    const result: any = await toggleCommentReaction('c-1', '👍').catch((e) => e);
+    listRows = { comments: [commentRow] };
+    const result: any = await toggleCommentReaction(commentId, '👍').catch((e) => e);
     expect(String(result?.message ?? result)).toMatch(/Permission denied/);
     expect(writes).toEqual([]);
   });
 
   it('toggleCommentReaction: gives a client the same denial for a missing comment', async () => {
     commentRow = null;
-    const result: any = await toggleCommentReaction('c-missing', '👍').catch((e) => e);
+    const result: any = await toggleCommentReaction(missingCommentId, '👍').catch((e) => e);
     expect(String(result?.message ?? result)).toMatch(/Permission denied/);
   });
 
@@ -391,7 +402,7 @@ describe('comment mutations: client principals need record access to the owning 
     ticketRow = ownTicket;
     commentRow = ownComment('ticket-1');
     listRows = { comments: [commentRow] };
-    await expect(toggleCommentReaction('c-1', '👍')).resolves.toEqual({ added: true });
+    await expect(toggleCommentReaction(commentId, '👍')).resolves.toEqual({ added: true });
   });
 
   describe('bundle-restricted MSP principals (own_or_assigned)', () => {
@@ -405,26 +416,26 @@ describe('comment mutations: client principals need record access to the owning 
     });
 
     it('updateComment: denies an MSP author editing a comment on a ticket they cannot see', async () => {
-      const result: any = await updateComment('c-1', { note: 'edited' }).catch((e) => e);
+      const result: any = await updateComment(commentId, { note: 'edited' }).catch((e) => e);
       expect(result?.actionError).toContain('Ticket not found');
       expect(commentUpdate).not.toHaveBeenCalled();
     });
 
     it('updateComment: allows an MSP author on an assigned ticket', async () => {
       ticketRow = { ...ownTicket, assigned_to: 'i-1' };
-      await updateComment('c-1', { note: 'edited' });
+      await updateComment(commentId, { note: 'edited' });
       expect(commentUpdate).toHaveBeenCalledTimes(1);
     });
 
     it('deleteComment: denies an MSP author deleting a comment on a ticket they cannot see', async () => {
-      const result: any = await deleteComment('c-1').catch((e) => e);
+      const result: any = await deleteComment(commentId).catch((e) => e);
       expect(result?.actionError).toContain('Ticket not found');
       expect(commentDelete).not.toHaveBeenCalled();
       expect(writes).toEqual([]);
     });
 
     it('toggleCommentReaction: denies an MSP user reacting on a ticket they cannot see', async () => {
-      const result: any = await toggleCommentReaction('c-1', '👍').catch((e) => e);
+      const result: any = await toggleCommentReaction(commentId, '👍').catch((e) => e);
       expect(String(result?.message ?? result)).toMatch(/Permission denied/);
       expect(writes).toEqual([]);
     });
@@ -432,13 +443,13 @@ describe('comment mutations: client principals need record access to the owning 
     it('toggleCommentReaction: gives an MSP user the same denial for a missing comment', async () => {
       commentRow = null;
       listRows = { comments: [] };
-      const result: any = await toggleCommentReaction('c-missing', '👍').catch((e) => e);
+      const result: any = await toggleCommentReaction(missingCommentId, '👍').catch((e) => e);
       expect(String(result?.message ?? result)).toMatch(/Permission denied/);
     });
 
     it('toggleCommentReaction: allows an MSP user on an assigned ticket', async () => {
       ticketRow = { ...ownTicket, assigned_to: 'i-1' };
-      await expect(toggleCommentReaction('c-1', '👍')).resolves.toEqual({ added: true });
+      await expect(toggleCommentReaction(commentId, '👍')).resolves.toEqual({ added: true });
       expect(publishTicketUpdate).toHaveBeenLastCalledWith(expect.objectContaining({
         updatedBy: { userId: 'i-1', displayName: 'Unknown User' },
       }));
@@ -451,7 +462,7 @@ describe('comment mutations: client principals need record access to the owning 
     ticketRow = { ...ownTicket, assigned_to: 'i-1' };
     commentRow = { ...ownComment('ticket-1'), is_internal: true };
     listRows = { comments: [commentRow] };
-    await expect(toggleCommentReaction('c-1', '👍')).resolves.toEqual({ added: true });
+    await expect(toggleCommentReaction(commentId, '👍')).resolves.toEqual({ added: true });
   });
 
   describe('toggleCommentReaction: comment-level visibility for clients', () => {
@@ -459,14 +470,14 @@ describe('comment mutations: client principals need record access to the owning 
     const deniedFor = async (overrides: Record<string, unknown>, thread?: Record<string, unknown>) => {
       commentRow = { ...ownComment('ticket-1'), ...overrides };
       listRows = { comments: [commentRow], comment_threads: thread ? [thread] : [] };
-      const result: any = await toggleCommentReaction('c-1', '👍').catch((e) => e);
+      const result: any = await toggleCommentReaction(commentId, '👍').catch((e) => e);
       expect(String(result?.message ?? result)).toBe('Permission denied: Cannot access ticket');
       expect(writes).toEqual([]);
     };
     const allowedFor = async (overrides: Record<string, unknown>) => {
       commentRow = { ...ownComment('ticket-1'), ...overrides };
       listRows = { comments: [commentRow], comment_threads: [{ thread_id: 'th-1', is_internal: false }] };
-      await expect(toggleCommentReaction('c-1', '👍')).resolves.toEqual({ added: true });
+      await expect(toggleCommentReaction(commentId, '👍')).resolves.toEqual({ added: true });
     };
 
     it('denies an internal comment on a ticket the client can see (no insert)', async () => {
@@ -490,22 +501,22 @@ describe('comment mutations: client principals need record access to the owning 
   });
 
   describe('getCommentsReactionsBatch', () => {
-    const visible = { ...ownComment('ticket-1'), comment_id: 'c-vis' };
-    const hidden = { ...ownComment('ticket-1'), comment_id: 'c-hid', is_internal: true };
+    const visible = { ...ownComment('ticket-1'), comment_id: visibleCommentId };
+    const hidden = { ...ownComment('ticket-1'), comment_id: hiddenCommentId, is_internal: true };
     beforeEach(() => {
       ticketRow = ownTicket;
       createTenantKnexMock.mockResolvedValue({ knex: makeTrx(), tenant: 'tenant-1' });
       listRows = {
         comments: [visible, hidden],
         comment_threads: [{ thread_id: 'th-1', is_internal: false }],
-        comment_reactions: [{ comment_id: 'c-vis', emoji: '👍', user_id: 'u-a' }],
+        comment_reactions: [{ comment_id: visibleCommentId, emoji: '👍', user_id: 'u-a' }],
         users: [{ user_id: 'u-a', first_name: 'Ann', last_name: 'A' }],
       };
     });
 
     it('returns reactions only for the visible comment and no names from the hidden one', async () => {
-      const result = await getCommentsReactionsBatch(['c-vis', 'c-hid']);
-      expect(Object.keys(result.reactions)).toEqual(['c-vis']);
+      const result = await getCommentsReactionsBatch([visibleCommentId, hiddenCommentId]);
+      expect(Object.keys(result.reactions)).toEqual([visibleCommentId]);
       expect(Object.keys(result.userNames)).toEqual(['u-a']);
     });
 
@@ -513,8 +524,8 @@ describe('comment mutations: client principals need record access to the owning 
       const seen: any[] = [];
       const trx = makeTrx();
       listRows.comment_reactions = [
-        { comment_id: 'c-vis', emoji: '👍', user_id: 'u-a' },
-        { comment_id: 'c-hid', emoji: '🎉', user_id: 'u-secret' },
+        { comment_id: visibleCommentId, emoji: '👍', user_id: 'u-a' },
+        { comment_id: hiddenCommentId, emoji: '🎉', user_id: 'u-secret' },
       ];
       // The fake returns whatever rows we list, so assert on the filter argument instead.
       const origTable = trx;
@@ -526,25 +537,27 @@ describe('comment mutations: client principals need record access to the owning 
           return target[prop];
         } });
       };
+      wrapped.raw = (sql: string) => sql;
       createTenantKnexMock.mockResolvedValue({ knex: wrapped, tenant: 'tenant-1' });
-      await getCommentsReactionsBatch(['c-vis', 'c-hid']);
-      expect(seen[0]).toEqual(['comment_id', ['c-vis']]);
+      await getCommentsReactionsBatch([visibleCommentId, hiddenCommentId]);
+      expect(seen[0]).toEqual(['comment_id', [visibleCommentId]]);
     });
 
     it('returns empty (no throw) for comments on a ticket the caller cannot see', async () => {
       ticketRow = foreignTicket;
       listRows.comments = [{ ...visible, ticket_id: 'ticket-2' }];
-      await expect(getCommentsReactionsBatch(['c-vis'])).resolves.toEqual({ reactions: {}, userNames: {} });
+      await expect(getCommentsReactionsBatch([visibleCommentId])).resolves.toEqual({ reactions: {}, userNames: {} });
     });
 
     it('returns empty for missing IDs', async () => {
       listRows.comments = [];
-      await expect(getCommentsReactionsBatch(['nope'])).resolves.toEqual({ reactions: {}, userNames: {} });
+      await expect(getCommentsReactionsBatch([missingCommentId])).resolves.toEqual({ reactions: {}, userNames: {} });
     });
 
     it('authorizes once per ticket, not once per comment', async () => {
-      listRows.comments = ['a', 'b', 'c'].map((id) => ({ ...visible, comment_id: id }));
-      await getCommentsReactionsBatch(['a', 'b', 'c']);
+      const ids = [visibleCommentId, hiddenCommentId, commentId];
+      listRows.comments = ids.map((id) => ({ ...visible, comment_id: id }));
+      await getCommentsReactionsBatch(ids);
       const spy = vi.mocked(ticketAuthz.authorizeTicketRecordAccessConcealed);
       expect(spy).toHaveBeenCalledTimes(1);
       expect(spy.mock.calls[0][0]).toMatchObject({ ticketId: 'ticket-1', action: 'read' });
@@ -672,7 +685,7 @@ describe('scheduled comment management: real ticket authorization plus authorshi
     ticketRow = ownTicket;
     commentRow = scheduledComment('i-1');
     hasPermissionMock.mockReset().mockResolvedValue(true);
-    createTenantKnexMock.mockReset().mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
+    createTenantKnexMock.mockReset().mockResolvedValue({ knex: { raw: (sql: string) => sql }, tenant: 'tenant-1' });
     withTransactionMock.mockReset().mockImplementation(async (_k: any, cb: any) => cb(makeTrx()));
     vi.mocked(cancelScheduledJob).mockReset().mockResolvedValue(true);
     vi.mocked(scheduleJobAt).mockReset().mockResolvedValue({ jobId: 'job-2' } as any);

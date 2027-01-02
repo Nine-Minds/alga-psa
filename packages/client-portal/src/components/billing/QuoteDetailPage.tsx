@@ -15,10 +15,14 @@ import {
   getClientQuoteById,
   rejectClientQuote,
   type ClientQuoteDetail,
+  type ClientQuoteTotalChanged,
 } from '@alga-psa/client-portal/actions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useCurrencyFormat } from '@alga-psa/ui/lib';
+import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { getActionErrorMessageKey, getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { QuoteDocumentView, UNASSIGNED_KEY } from './QuoteDocumentView';
+import { RecordPage } from '@alga-psa/ui/components/RecordPage';
 
 const isBillingActionError = (
   value: unknown
@@ -45,10 +49,15 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [reloadVersion, setReloadVersion] = useState(0);
   const [confirmAction, setConfirmAction] = useState<'accept' | 'reject' | null>(null);
+  // Set when an accept was refused because the total moved. The server's totals then
+  // override the browser preview, which can differ from the tax engine for good.
+  const [changedTotal, setChangedTotal] = useState<{ previous: number; totals: ClientQuoteTotalChanged['totals'] } | null>(null);
+  const { money } = useCurrencyFormat();
   useEffect(() => {
     const fetchQuote = async () => {
       setIsLoading(true);
       setError(null);
+      setChangedTotal(null);
       try {
         const fetched = await getClientQuoteById(quoteId);
         if (isBillingActionError(fetched)) {
@@ -56,6 +65,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
           setError(getErrorMessage(fetched));
           return;
         }
+
         setQuote(fetched);
       } catch (err) {
         console.error('Error loading quote:', err);
@@ -89,6 +99,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   const canEditSelections = quote?.status === 'sent';
 
   const handleSelectionToggle = (quoteItemId: string, checked: boolean) => {
+    setChangedTotal(null);
     setSelectedOptionalIds((current) => {
       const next = new Set(current);
       if (checked) {
@@ -105,9 +116,11 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   const previewItems = useMemo(
     () =>
       (quote?.quote_items || []).map((item) =>
-        item.is_optional ? { ...item, is_selected: selectedOptionalIds.has(item.quote_item_id) } : item
+        canEditSelections && item.is_optional
+          ? { ...item, is_selected: selectedOptionalIds.has(item.quote_item_id) }
+          : item
       ),
-    [quote, selectedOptionalIds]
+    [quote, selectedOptionalIds, canEditSelections]
   );
 
   // Preview totals come from the same pure function the server's
@@ -133,12 +146,19 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   // LEVERAGE: friction quote-tax-resolution — tax is only resolvable through the DB-backed engine, so the portal needs a server-resolved per-row tax input instead of deriving it from tax_rate
   const previewUnavailable = canEditSelections && hasOptionalItems && preview === null;
 
-  const displayTotals = {
-    subtotal: preview ? preview.subtotal : quote?.subtotal || 0,
-    discountTotal: preview ? preview.discountTotal : quote?.discount_total || 0,
-    tax: preview ? preview.tax : quote?.tax || 0,
-    totalAmount: preview ? preview.totalAmount : quote?.total_amount || 0,
-  };
+  const displayTotals = changedTotal
+    ? {
+        subtotal: changedTotal.totals.subtotal || 0,
+        discountTotal: changedTotal.totals.discount_total || 0,
+        tax: changedTotal.totals.tax || 0,
+        totalAmount: changedTotal.totals.total_amount || 0,
+      }
+    : {
+        subtotal: preview ? preview.subtotal : quote?.subtotal || 0,
+        discountTotal: preview ? preview.discountTotal : quote?.discount_total || 0,
+        tax: preview ? preview.tax : quote?.tax || 0,
+        totalAmount: preview ? preview.totalAmount : quote?.total_amount || 0,
+      };
 
   const handleAcceptQuote = async () => {
     if (!quote || quote.status !== 'sent') return;
@@ -147,16 +167,37 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
     setIsSubmittingDecision(true);
 
     try {
-      const acceptedQuote = await acceptClientQuote(quote.quote_id, [...selectedOptionalIds], quote.contentFingerprint);
-      if (isBillingActionError(acceptedQuote)) {
-        setDecisionError(getErrorMessage(acceptedQuote));
-        if (getActionErrorMessageKey(acceptedQuote) === 'client-portal:errors.billing.quoteChanged') {
+      // Stored amounts are bigint columns and can arrive as strings.
+      const shownTotal = Number(displayTotals.totalAmount);
+      const result = await acceptClientQuote(quote.quote_id, [...selectedOptionalIds], shownTotal, quote.contentFingerprint);
+      if (isBillingActionError(result)) {
+        setDecisionError(getErrorMessage(result));
+        if (getActionErrorMessageKey(result) === 'client-portal:errors.billing.quoteChanged') {
           setReloadVersion((version) => version + 1);
         }
         setConfirmAction(null);
         return;
       }
-      setQuote({ ...acceptedQuote, locations: quote.locations, images: quote.images });
+      if (result.status === 'changed') {
+        setChangedTotal({ previous: shownTotal, totals: result.totals });
+        // The selection is re-initialised from `is_selected`, so carry the client's choices.
+        setQuote({
+          ...result.quote,
+          locations: result.quote.locations ?? quote.locations,
+          images: result.quote.images ?? quote.images,
+          quote_items: result.quote.quote_items.map((item) =>
+            item.is_optional ? { ...item, is_selected: selectedOptionalIds.has(item.quote_item_id) } : item
+          ),
+        });
+        setConfirmAction(null);
+        return;
+      }
+      setChangedTotal(null);
+      setQuote({
+        ...result,
+        locations: result.locations ?? quote.locations,
+        images: result.images ?? quote.images,
+      });
       setRejectionReason('');
       setConfirmAction(null);
     } catch (err) {
@@ -193,7 +234,12 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
         setConfirmAction(null);
         return;
       }
-      setQuote({ ...rejectedQuote, locations: quote.locations, images: quote.images });
+      setChangedTotal(null);
+      setQuote({
+        ...rejectedQuote,
+        locations: rejectedQuote.locations ?? quote.locations,
+        images: rejectedQuote.images ?? quote.images,
+      });
       setRejectionReason('');
       setConfirmAction(null);
     } catch (err) {
@@ -237,7 +283,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
 
   if (isLoading) {
     return (
-      <div className="py-12">
+      <div className="py-empty">
         <LoadingIndicator
           className="text-muted-foreground"
           layout="stacked"
@@ -251,17 +297,15 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
 
   if (error || !quote) {
     return (
-      <div className="py-4">
-        <Card className="flex items-center gap-3 p-6">
-          <BackNav id="quote-detail-back" href="/client-portal/billing?tab=quotes" backTo="portalQuotes" />
-          <p className="text-destructive">{error || t('quotes.detail.notFound', { defaultValue: 'Quote not found' })}</p>
-        </Card>
-      </div>
+      <Card className="flex items-center gap-block p-card">
+        <BackNav id="quote-detail-back" href="/client-portal/billing?tab=quotes" backTo="portalQuotes" />
+        <p className="text-destructive">{error || t('quotes.detail.notFound', { defaultValue: 'Quote not found' })}</p>
+      </Card>
     );
   }
 
   return (
-    <div className="space-y-6 py-4">
+    <RecordPage edge="shell">
       <QuoteDocumentView
         back={<BackNav id="quote-detail-back" href="/client-portal/billing?tab=quotes" backTo="portalQuotes" />}
         actions={
@@ -271,7 +315,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
             onClick={() => void handleDownloadPdf()}
             disabled={isDownloadingPdf}
           >
-            <Download className="mr-2 h-4 w-4" />
+            <Download className="mr-toolbar h-4 w-4" />
             {isDownloadingPdf
               ? t('quotes.detail.downloading', { defaultValue: 'Downloading...' })
               : t('quotes.detail.downloadPdf', { defaultValue: 'Download PDF' })}
@@ -279,7 +323,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
         }
         quote={quote}
         items={previewItems}
-        locations={clientLocations ?? []}
+        locations={quote.snapshotLocations ?? clientLocations ?? []}
         images={images}
         totals={displayTotals}
         preview={preview}
@@ -300,8 +344,22 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
           <>
           {/* Accept / Reject actions */}
           {quote.status === 'sent' && (
-            <div className="space-y-4 rounded-lg border border-primary/20 bg-primary/5 px-4 py-4">
-              <div className="sm:flex sm:items-center sm:justify-between sm:gap-4">
+            <div className="space-y-block rounded-lg border border-primary/20 bg-primary/5 px-tile-x py-tile-y">
+              {changedTotal && (
+                <Alert id="quote-total-changed" variant="warning">
+                  <AlertTitle>
+                    {t('quotes.detail.totalChanged.title', { defaultValue: 'The total has changed' })}
+                  </AlertTitle>
+                  <AlertDescription>
+                    {t('quotes.detail.totalChanged.body', {
+                      defaultValue: 'The total changed from {{previous}} to {{total}}. This quote has not been accepted. To accept it at the new total, select Accept quote again.',
+                      previous: money(changedTotal.previous, quote.currency_code),
+                      total: money(changedTotal.totals.total_amount, quote.currency_code),
+                    })}
+                  </AlertDescription>
+                </Alert>
+              )}
+              <div className="sm:flex sm:items-center sm:justify-between sm:gap-field">
                 <div>
                   <p className="text-sm font-medium">{t('quotes.detail.readyToRespond', { defaultValue: 'Ready to respond?' })}</p>
                   <p className="text-sm text-muted-foreground">
@@ -320,7 +378,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
                 </Button>
               </div>
 
-              <div className="space-y-2 rounded-md border bg-background/70 p-3">
+              <div className="space-y-2 rounded-md border bg-background/70 p-tile">
                 <p className="text-sm text-muted-foreground">
                   {t('quotes.detail.rejectPrompt', { defaultValue: "If this quote doesn't work for you, leave a comment so the MSP can revise it." })}
                 </p>
@@ -353,7 +411,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
           )}
 
           {quote.status === 'accepted' && (
-            <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm">
+            <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-tile-x py-tile-y text-sm">
               {hasOptionalItems
                 ? t('quotes.detail.acceptedBannerOptional', { defaultValue: 'Quote accepted. Your selected optional items have been shared with the MSP.' })
                 : t('quotes.detail.acceptedBanner', { defaultValue: 'Quote accepted.' })}
@@ -361,7 +419,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
           )}
 
           {quote.status === 'rejected' && (
-            <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm">
+            <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-tile-x py-tile-y text-sm">
               {quote.rejection_reason
                 ? t('quotes.detail.rejectedBannerWithReason', { defaultValue: 'Quote rejected: {{reason}}', reason: quote.rejection_reason })
                 : t('quotes.detail.rejectedBanner', { defaultValue: 'Quote rejected.' })}
@@ -381,7 +439,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
           ? t('quotes.detail.acceptQuote', { defaultValue: 'Accept quote' })
           : t('quotes.detail.rejectQuote', { defaultValue: 'Reject quote' })}
         footer={
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="quote-confirm-cancel"
               variant="outline"
@@ -414,7 +472,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
           </DialogDescription>
         </DialogContent>
       </Dialog>
-    </div>
+    </RecordPage>
   );
 };
 

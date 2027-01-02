@@ -227,8 +227,7 @@
   "tax": {
     "defaultRate": {
       "title": "Verstekbelastingtarief",
-      "tooltip": "Kies die belastingtarief wat nuwe kliënte, produkte en dienste erf.",
-      "description": "Stel die belastingtarief in wat aan nuwe kliënte en katalogusitems toegewys word. Bestaande rekords bly onveranderd.",
+      "description": "Kies die belastingtarief wat nuwe kliënte, produkte en dienste erf. Bestaande rekords bly onveranderd.",
       "loading": "Die verstekbelastingtarief word gelaai...",
       "empty": "Skep ’n aktiewe belastingtarief voordat u ’n verstek kies.",
       "invalid": "Die ingestelde verstek is nie meer aktief of geldig nie. Kies ’n ander tarief.",
@@ -239,9 +238,6 @@
         "none": "Geen huurderverstek nie"
       },
       "help": "As u geen verstek kies nie, bly nuwe katalogusitems onbelasbaar. Nuwe kliënte gebruik dan die oudste aktiewe tarief indien daar een is.",
-      "actions": {
-        "save": "Stoor verstek"
-      },
       "toast": {
         "saved": "Die verstekbelastingtarief is gestoor."
       },
@@ -280,8 +276,7 @@
     },
     "source": {
       "title": "Bron vir belastingberekening",
-      "tooltip": "Kies wie die belasting moet bereken – AlgaPSA of u eksterne rekeningkundige stelsel.",
-      "description": "Stel in hoe belastingbedrae vir fakture bereken word.",
+      "description": "Kies of die belasting op fakture deur AlgaPSA of deur u eksterne rekeningkundige stelsel bereken word.",
       "fields": {
         "defaultMethod": {
           "label": "Verstekmetode vir belastingberekening"
@@ -308,10 +303,6 @@
         "warning": "Belangrik: Vir kliënte wat eksterne belastingberekening gebruik, kan fakture eers gefinaliseer word nadat die belasting weer uit u rekeningkundige stelsel ingevoer is. U moet ’n rekeningkundige integrasie (QuickBooks of Xero) koppel en die faktuur eers daarheen uitvoer. Anders bly dié fakture in die konsepstadium. Om ’n individuele faktuur in Alga te finaliseer, skakel vir daardie faktuur terug na interne belastingberekening."
       },
       "loading": "Instellings word gelaai...",
-      "actions": {
-        "cancel": "Kanselleer",
-        "save": "Stoor instellings"
-      },
       "toast": {
         "saved": "Die instellings vir die belastingbron is suksesvol gestoor."
       },
@@ -322,6 +313,7 @@
     },
     "regions": {
       "title": "Belastingstreke en -tariewe",
+      "description": "Die plekke waar u belasting hef en die tariewe wat op elkeen van toepassing is.",
       "loading": "Streke word gelaai...",
       "fields": {
         "code": {
@@ -342,7 +334,7 @@
         "editTitle": "Wysig belastingstreek"
       },
       "actions": {
-        "add": "Voeg belastingstreek by",
+        "add": "Nuwe belastingstreek",
         "edit": "Wysig",
         "activate": "Aktiveer",
         "deactivate": "Deaktiveer"
@@ -422,7 +414,7 @@
     },
     "thresholds": {
       "title": "Progressiewe belastingkerwe",
-      "tooltip": "Stel belastingkerwe op om verskillende dele van die bedrag teen verskillende tariewe te belas. Elke tarief geld slegs vir die deel van die bedrag wat binne die betrokke kerf val.",
+      "help": "Stel belastingkerwe op om verskillende dele van die bedrag teen verskillende tariewe te belas. Elke tarief geld slegs vir die deel van die bedrag wat binne die betrokke kerf val.",
       "loading": "Belastingkerwe word gelaai...",
       "empty": "Geen belastingkerwe is opgestel nie. Voeg kerwe by om progressiewe belasting te gebruik.",
       "noLimit": "Geen beperking nie",
@@ -437,7 +429,7 @@
       "issueOverlap": "Belastingkerwe oorvleuel by {{at}}",
       "preview": {
         "title": "Voorskou van berekening",
-        "amount": "Bedrag:",
+        "amount": "Bedrag",
         "taxable": "{{amount}} belasbaar = {{tax}}",
         "totalTax": "Totale belasting:",
         "effective": "Effektiewe tarief: {{rate}}%"
@@ -449,16 +441,13 @@
       },
       "fields": {
         "minAmount": {
-          "label": "Minimumbedrag *",
-          "placeholder": "bv. 0"
+          "label": "Minimumbedrag *"
         },
         "maxAmount": {
-          "label": "Maksimumbedrag (laat leeg vir geen beperking nie)",
-          "placeholder": "bv. 10 000 of laat leeg"
+          "label": "Maksimumbedrag (laat leeg vir geen beperking nie)"
         },
         "rate": {
-          "label": "Tarief (%) *",
-          "placeholder": "bv. 10"
+          "label": "Tarief (%) *"
         }
       },
       "actions": {
@@ -492,7 +481,7 @@
     },
     "components": {
       "title": "Belastingkomponente",
-      "tooltip": "Die komponente word in die aangeduide volgorde toegepas. Vir kumulatiewe komponente word belasting op die basisbedrag plus die vorige belastings bereken.",
+      "help": "Die komponente word in die aangeduide volgorde toegepas. Vir kumulatiewe komponente word belasting op die basisbedrag plus die vorige belastings bereken.",
       "loading": "Komponente word gelaai...",
       "empty": "Geen belastingkomponente is opgestel nie. Voeg komponente by om ’n saamgestelde belasting te skep.",
       "preview": {
@@ -512,12 +501,10 @@
           "placeholder": "bv. federale belasting, deelstaatbelasting"
         },
         "rate": {
-          "label": "Tarief (%) *",
-          "placeholder": "bv. 10"
+          "label": "Tarief (%) *"
         },
         "sequence": {
-          "label": "Volgorde *",
-          "placeholder": "bv. 1"
+          "label": "Volgorde *"
         },
         "compound": {
           "label": "Kumulatiewe belasting",
@@ -567,7 +554,7 @@
     "holidays": {
       "title": "Tydelike belastingvrystellings",
       "titleWithName": "Tydelike belastingvrystellings vir {{name}}",
-      "tooltip": "Gedurende ’n tydelike belastingvrystelling word hierdie belasting nie gehef nie. Gebruik dié opsie vir promosies, seisoenale vrystellings of tydelike vrystellings wat die regering voorskryf.",
+      "help": "Gedurende ’n tydelike belastingvrystelling word hierdie belasting nie gehef nie. Gebruik dié opsie vir promosies, seisoenale vrystellings of tydelike vrystellings wat die regering voorskryf.",
       "loading": "Tydelike belastingvrystellings word gelaai...",
       "empty": "Geen tydelike belastingvrystellings is opgestel nie. Voeg vrystellings by om hierdie belasting vir bepaalde tydperke op te skort.",
       "summary": {
@@ -668,7 +655,6 @@
     "loading": "Betalingsinstellings word gelaai..."
   },
   "serviceCategories": {
-    "title": "Dienskategorieë",
     "description": "U kan u produkte in kategorieë groepeer. Die kolom en filter “Kategorie” op die oortjie “Produkte” gebruik hierdie kategorieë. Dit staan los van dienstipes, wat verpligtend is en vir verslagdoening en tydinskrywings gebruik word.",
     "dialog": {
       "addTitle": "Voeg dienskategorie by",
@@ -686,12 +672,11 @@
       },
       "displayOrder": {
         "label": "Vertoonvolgorde",
-        "placeholder": "Voer vertoonvolgorde in",
         "help": "Bepaal die volgorde van dienskategorieë in aftrekkieslyste op die hele platform. Kategorieë met laer nommers verskyn eerste."
       }
     },
     "actions": {
-      "add": "Voeg dienskategorie by",
+      "add": "Nuwe dienskategorie",
       "importFromStandard": "Voer standaardkategorieë in",
       "create": "Skep",
       "update": "Werk by"
@@ -733,8 +718,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Pasgemaakte dienstipes",
-    "description": "Bestuur u organisasie se pasgemaakte dienstipes.",
     "loading": "Dienstipes word gelaai...",
     "dialog": {
       "addTitle": "Voeg pasgemaakte dienstipe by",
@@ -756,13 +739,12 @@
       },
       "displayOrder": {
         "label": "Vertoonvolgorde *",
-        "placeholder": "bv. 1, 2, 3...",
         "help": "Bepaal die volgorde van dienstipes in aftrekkieslyste op die hele platform. Dienstipes met laer nommers verskyn eerste.",
         "usedOrders": "Volgordenommers in gebruik: {{orders}}"
       }
     },
     "actions": {
-      "add": "Voeg pasgemaakte tipe by",
+      "add": "Nuwe dienstipe",
       "importFromStandard": "Voer standaarddienstipes in",
       "close": "Sluit"
     },
@@ -812,9 +794,7 @@
     },
     "filters": {
       "allServiceTypes": "Alle dienstipes",
-      "serviceTypePlaceholder": "Filtreer volgens dienstipe...",
       "allBillingMethods": "Alle faktureringsmetodes",
-      "billingMethodPlaceholder": "Filtreer volgens faktureringsmetode...",
       "searchPlaceholder": "Soek dienste volgens naam, SKU of beskrywing..."
     },
     "fields": {
@@ -839,8 +819,7 @@
         "primaryRateHelp": "Die tarief in die eerste geldeenheid is die primêre tarief.",
         "multiCurrencyHelp": "Voeg pryse in verskeie geldeenhede by. Die tarief in die eerste geldeenheid is die primêre tarief.",
         "placeholders": {
-          "currency": "Geldeenheid",
-          "rate": "0,00"
+          "currency": "Geldeenheid"
         },
         "rateType": {
           "monthly": "Maandeliks",
@@ -864,12 +843,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Voorraadtelling",
-        "placeholder": "Voorraadtelling"
+        "label": "Voorraadtelling"
       },
       "seatLimit": {
-        "label": "Maksimum aantal gebruikers",
-        "placeholder": "Maksimum aantal gebruikers"
+        "label": "Maksimum aantal gebruikers"
       },
       "licenseTerm": {
         "label": "Lisensietydperk",
@@ -879,7 +856,7 @@
     "actions": {
       "edit": "Wysig",
       "delete": "Skrap",
-      "addCurrency": "+ Voeg geldeenheid by",
+      "addCurrency": "Voeg geldeenheid by",
       "remove": "Verwyder",
       "cancel": "Kanselleer"
     },
@@ -946,11 +923,10 @@
     }
   },
   "products": {
-    "title": "Produkte",
     "loading": "Produkte word gelaai",
     "thisProduct": "hierdie produk",
     "actions": {
-      "add": "Voeg produk by",
+      "add": "Nuwe produk",
       "search": "Soek",
       "edit": "Wysig",
       "restore": "Herstel",
@@ -993,7 +969,7 @@
       "inactive": "Onaktief",
       "allCategories": "Alle kategorieë",
       "allTypes": "Alle tipes",
-      "loading": "Word gelaai..."
+      "status": "Status"
     },
     "table": {
       "product": "Produk",
@@ -1030,8 +1006,8 @@
       "title": "Voeg nuwe diens by"
     },
     "actions": {
-      "trigger": "Voeg diens by",
-      "addCurrency": "+ Voeg geldeenheid by",
+      "trigger": "Nuwe diens",
+      "addCurrency": "Voeg geldeenheid by",
       "remove": "Verwyder",
       "cancel": "Kanselleer",
       "save": "Stoor diens"
@@ -1057,8 +1033,7 @@
         "label": "Pryse *",
         "help": "Voeg pryse in verskeie geldeenhede by. Die tarief in die eerste geldeenheid is die primêre tarief.",
         "placeholders": {
-          "currency": "Geldeenheid",
-          "rate": "0,00"
+          "currency": "Geldeenheid"
         },
         "rateType": {
           "monthly": "Maandeliks",
@@ -1085,12 +1060,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Voorraadtelling",
-        "placeholder": "Voorraadtelling"
+        "label": "Voorraadtelling"
       },
       "seatLimit": {
-        "label": "Maksimum aantal gebruikers",
-        "placeholder": "Maksimum aantal gebruikers"
+        "label": "Maksimum aantal gebruikers"
       },
       "licenseTerm": {
         "label": "Lisensietydperk",
@@ -1121,7 +1094,7 @@
       "editTitle": "Wysig produk"
     },
     "actions": {
-      "addCurrency": "+ Voeg geldeenheid by",
+      "addCurrency": "Voeg geldeenheid by",
       "remove": "Verwyder",
       "cancel": "Kanselleer",
       "create": "Skep"
@@ -1154,8 +1127,7 @@
         "label": "Vervaardiger"
       },
       "cost": {
-        "label": "Koste",
-        "placeholder": "0,00"
+        "label": "Koste"
       },
       "billingMethod": {
         "label": "Faktureringsmetode"
@@ -1167,8 +1139,7 @@
           "rate": "Tarief"
         },
         "placeholders": {
-          "currency": "Geldeenheid",
-          "rate": "0,00"
+          "currency": "Geldeenheid"
         }
       },
       "taxRate": {
@@ -1498,8 +1469,7 @@
       },
       "initialValue": {
         "label": "Beginwaarde",
-        "help": "Stel die beginnommer vir die reeks in. U kan dit net een keer doen.",
-        "placeholder": "Voer waarde in"
+        "help": "Stel die beginnommer vir die reeks in. U kan dit net een keer doen."
       },
       "lastUsedNumber": {
         "label": "Laaste nommer wat gebruik is",
@@ -1533,67 +1503,54 @@
   "payment": {
     "import": {
       "title": "Voer bestaande Stripe-kliënte in",
-      "description": "Voer Stripe-kliënte en gestoorde kaarte uit ’n ander stelsel in. Die invoer alleen aktiveer nooit outomatiese betaling nie. U moet die inskrywing vir elke ry afsonderlik bevestig.",
+      "methodDescription": "Bring Stripe-kliënte en gestoorde betaalmetodes van 'n ander stelsel oor. Bevestig outobetaling-inskrywing vir elke kliënt wat herhalende betalings gemagtig het.",
       "open": "Begin invoer",
-      "preview": "Bekyk voorskou",
       "execute": "Voer in",
       "reset": "Begin van voor af",
       "default": "verstek",
       "done": "Invoer voltooi",
-      "attest": "Die kliënt het herhalende heffings op hierdie kaart gemagtig.",
+      "doneWithFailures": "Invoer voltooi met foute. Geslaag: {{succeeded}}. Misluk: {{failed}}.",
+      "noneImported": "Invoer het misluk. Geen kliënte is ingevoer nie. Misluk: {{failed}}.",
+      "methodAttest": "Die kliënt het herhalende betalings met hierdie betaalmetode gemagtig",
       "alreadyEnrolled": "Reeds ingeskryf",
       "scaRisk": "SCA-risiko: Geen bewys dat die kaart vir gebruik buite ’n sessie gestoor is nie",
-      "cardsImported": "Kaarte ingevoer: {{count}}",
+      "methodsImported_one": "{{count}} betaalmetode ingevoer",
+      "methodsImported_other": "{{count}} betaalmetodes ingevoer",
+      "bankAccount": "Amerikaanse bankrekening",
+      "bankUsdOnly": "Fakturering in USD word vereis vir verstekkeuse en outobetaling.",
       "csv": {
-        "label": "Rye (kliënt, faktureringsprofiel, Stripe-kliënt-ID)",
-        "upload": "Laai CSV op"
-      },
-      "assisted": {
-        "run": "Vergelyk eers e-posadresse, dan name",
-        "summary": "Voorgestel: {{matched}}. Veelvuldige passings (nie voorgestel nie): {{ambiguous}}{{truncated}}",
-        "truncated": " (lys verkort)",
-        "ambiguousTitle": "Veelvuldige passings (nie voorgestel nie)",
-        "addRow": "Voeg as ry by",
-        "matchedBy": "Passing volgens {{by}}",
-        "by": {
-          "email": "e-posadres",
-          "name": "naam"
-        },
-        "ambiguousReasons": {
-          "multiple-profiles": "Pas by verskeie faktureringsprofiele",
-          "multiple-customers": "Pas by verskeie Stripe-kliënte"
-        }
+        "label": "Of vul keuses uit ’n lêer in (kliënt, faktureringsprofiel, Stripe-kliënt-ID)",
+        "upload": "Laai CSV op",
+        "fill": "Vul uit lêer in"
       },
       "errors": {
-        "preview": "Voorskou het misluk",
         "noRows": "Voeg minstens een ry by",
-        "match": "Passing het misluk",
-        "execute": "Invoer het misluk"
+        "execute": "Invoer het misluk",
+        "list": "Stripe-kliënte kon nie gelys word nie",
+        "read": "Hierdie kliënt kon nie uit Stripe gelees word nie"
       },
       "table": {
         "customer": "Stripe-kliënt",
-        "plan": "Plan",
-        "cards": "Kaarte",
-        "enroll": "Skryf vir outomatiese betaling in",
-        "clientProfile": "Kliënt / faktureringsprofiel",
-        "include": "Sluit in"
+        "methods": "Gestoorde betaalmetodes",
+        "enroll": "Outomatiese betaling",
+        "importTo": "Voer in na",
+        "status": "Status"
       },
-      "actions": {
-        "adopt": "Neem oor",
-        "already-imported": "Reeds ingevoer",
-        "conflict": "Konflik",
-        "skip": "Slaan oor"
+      "methodActions": {
+        "import": "sal ingevoer word",
+        "already-imported": "reeds ingevoer",
+        "conflict": "sal nie ingevoer word nie",
+        "skip": "sal nie ingevoer word nie"
       },
-      "cardActions": {
-        "import": "Voer in",
-        "already-imported": "Reeds ingevoer",
-        "conflict": "Konflik",
-        "skip": "Slaan oor"
-      },
-      "cardReasons": {
+      "methodReasons": {
         "unsupported-method": "metode word nie ondersteun nie",
-        "expired-card": "kaart het verval",
-        "card-claimed-elsewhere": "kaart behoort aan ’n ander kliënt"
+        "expired-card": "vervalde kaart",
+        "method-claimed-elsewhere": "behoort aan 'n ander kliënt of faktureringsprofiel",
+        "bank-not-attached": "bankrekening is nie aan hierdie Stripe-kliënt gekoppel nie",
+        "bank-verification-pending": "verifikasie hangende. Vra die kliënt om Stripe-verifikasie te voltooi",
+        "bank-verification-unproven": "verifikasie kon nie bevestig word nie. Vra die kliënt om 'n bankrekening te verifieer",
+        "bank-mandate-unusable": "geen bruikbare magtiging vir herhalende debiete nie. Vra die kliënt om 'n bankrekening te magtig",
+        "bank-authorization-update-required": "magtiging moet bygewerk word. Vra die kliënt om 'n bankrekening weer te magtig"
       },
       "reasons": {
         "invalid-customer-id": "Nie ’n geldige Stripe-kliënt-ID nie",
@@ -1606,27 +1563,98 @@
         "duplicate-customer-in-input": "Dieselfde Stripe-kliënt verskyn in meer as een ry.",
         "duplicate-profile-in-input": "Dieselfde faktureringsprofiel verskyn by meer as een Stripe-kliënt.",
         "customer-claimed-by-other": "Die Stripe-kliënt is reeds na ’n ander kliënt of faktureringsprofiel gekarteer.",
+        "customer-import-in-progress": "Iemand anders voer tans hierdie Stripe-kliënt in. Probeer oor ’n oomblik weer.",
         "customer-metadata-owned-by-other": "Die Stripe-kliënt se metadata verwys na ’n ander huurder, kliënt of faktureringsprofiel.",
-        "profile-mapped-to-other-customer": "Hierdie faktureringsprofiel gebruik reeds ’n ander Stripe-kliënt."
+        "profile-mapped-to-other-customer": "Hierdie faktureringsprofiel gebruik reeds ’n ander Stripe-kliënt.",
+        "client-not-found": "Kliënt nie gevind nie",
+        "client-inactive": "Die kliënt is onaktief. Heraktiveer dit of kies ’n ander",
+        "duplicate-profile-name-in-input": "Dieselfde nuwe profielnaam word in ’n ander ry gebruik",
+        "client-name-required": "Voer ’n kliëntnaam in",
+        "client-name-taken": "’n Kliënt met hierdie naam bestaan reeds. Koppel daaraan of verander die naam",
+        "client-name-inactive": "’n Onaktiewe kliënt het hierdie naam. Heraktiveer dit of verander die naam",
+        "profile-name-required": "Voer ’n naam vir die faktureringsprofiel in",
+        "profile-name-taken": "Hierdie kliënt het reeds ’n faktureringsprofiel met daardie naam",
+        "invalid-billing-email": "Die faktuur-e-pos is nie ’n geldige adres nie",
+        "shared-client-email-invalid": "Die faktuur-e-pos van die gedeelde kliënt is ongeldig",
+        "permission-create-client": "U het nie toestemming om kliënte te skep nie",
+        "permission-create-profile": "U het nie toestemming om faktureringsprofiele te skep nie"
       },
       "warnings": {
-        "no-cards": "Die kliënt het geen betaalmetodes nie.",
+        "no-payment-methods": "Kliënt het geen betaalmetodes nie",
         "customer-currency-mismatch": "Die Stripe-kliënt se geldeenheid verskil van die faktureringsgeldeenheid.",
-        "no-importable-card": "Geen kaart kan ingevoer word nie."
+        "no-importable-method": "Geen betaalmetodes kom vir invoer in aanmerking nie",
+        "no-billing-email": "Geen faktuur-e-pos gevind nie. Betalingskakels sal misluk totdat u een byvoeg."
       },
       "resultStatus": {
         "imported": "Ingevoer",
         "unchanged": "Niks om te doen nie",
-        "skipped": "Oorgeslaan",
-        "conflict": "Konflik",
-        "failed": "Misluk"
+        "skipped": "Nie ingevoer nie",
+        "failed": "Misluk",
+        "changed": "Nie ingevoer nie: verander sedert u dit nagegaan het"
       },
       "enrollment": {
         "enrolled": "vir outomatiese betaling ingeskryf",
         "not-eligible": "kwalifiseer nie vir inskrywing nie",
         "already-enrolled": "reeds ingeskryf",
         "failed": "inskrywing het misluk"
-      }
+      },
+      "listing": "Stripe-kliënte word gelys…",
+      "retry": "Probeer weer",
+      "progress": "Lees {{done}} van {{total}} kliënte",
+      "truncated": "Slegs die eerste {{count}} Stripe-kliënte word gelys. Voeg die ander met ’n lêer by om hulle in te voer.",
+      "fromFile": "Uit u lêer: {{line}}",
+      "alsoOn": "Ook by: {{names}}",
+      "fixOn": "Maak dit reg by: {{names}}",
+      "createdClient": "Kliënt {{name}} geskep",
+      "createdProfile": "Faktureringsprofiel {{name}} geskep",
+      "disabled": {
+        "importing": "Voer tans in…",
+        "reading": "Betaalmetodes word nog uit Stripe gelees.",
+        "nothing": "Daar is niks om in te voer nie.",
+        "needsChoice_one": "Geen ry is gereed nie. {{count}} ry benodig nog ’n keuse.",
+        "needsChoice_other": "Geen ry is gereed nie. {{count}} rye benodig nog ’n keuse."
+      },
+      "choice": {
+        "placeholder": "Kies…",
+        "link": "Koppel aan ’n kliënt",
+        "create": "Skep ’n kliënt",
+        "skip": "Moenie invoer nie",
+        "keep": "Laat gekoppel",
+        "update": "Werk vanaf Stripe by",
+        "defaultProfile": "(verstek)",
+        "profileTaken": "gebruik ’n ander Stripe-kliënt",
+        "profileChosen": "gekies vir {{name}}",
+        "suggested": "Voorgestel:",
+        "chooseProfile": "Kies ’n faktureringsprofiel",
+        "newProfile": "Nuwe faktureringsprofiel…",
+        "profileName": "Naam van faktureringsprofiel",
+        "clientName": "Kliëntnaam",
+        "billingEmail": "Faktuur-e-pos",
+        "sharedEmail": "Faktuur-e-pos van die gedeelde kliënt: {{email}}",
+        "sharedWith": "Een nuwe kliënt, gedeel met {{names}}",
+        "linkExisting": "Koppel aan {{name}}"
+      },
+      "status": {
+        "needsChoice": "Keuse nodig",
+        "ready": "Gereed",
+        "blocked": "Kan nie invoer nie",
+        "linked": "Reeds gekoppel",
+        "notImporting": "Word nie ingevoer nie",
+        "reading": "Lees uit Stripe…",
+        "readFailed": "Kan nie invoer nie",
+        "all": "Almal"
+      },
+      "candidates": {
+        "multiple-clients": "Pas by verskeie kliënte",
+        "multiple-profiles": "Pas by verskeie faktureringsprofiele",
+        "multiple-customers": "Verskeie Stripe-kliënte pas by hierdie faktureringsprofiel",
+        "profile-taken": "Die passende faktureringsprofiel gebruik reeds ’n ander Stripe-kliënt",
+        "client-inactive": "Die passende kliënt is onaktief",
+        "no-profile": "Die passende kliënt het nog nie ’n faktureringsprofiel nie",
+        "none": "Geen passende kliënt"
+      },
+      "readyCount_one": "{{count}} ry sal ingevoer word",
+      "readyCount_other": "{{count}} rye sal ingevoer word"
     },
     "messages": {
       "loadConfigFailed": "Die betalingsopstelling kon nie gelaai word nie.",
@@ -1673,9 +1701,6 @@
       "paymentLinkExpiration": {
         "label": "Verval van betalingskakels",
         "description": "Hoe lank die betalingskakel in e-posboodskappe met fakture geldig bly (1 uur tot 30 dae). Solank die faktuur onbetaald is, maak elke klik ’n nuwe, veilige betaalblad oop."
-      },
-      "actions": {
-        "save": "Stoor instellings"
       },
       "autopay": {
         "label": "Laat outomatiese betaling toe",
@@ -1777,7 +1802,7 @@
     },
     "actions": {
       "setDefault": "Stel verstektarief in",
-      "addRate": "Voeg tarief by",
+      "addRate": "Nuwe kostetarief",
       "addUserRate": "Voeg tarief vir gebruiker by",
       "edit": "Wysig",
       "delete": "Skrap",
@@ -1875,6 +1900,11 @@
       "exact": "Presiese passing",
       "differs": "Verskil van die katalogustarief",
       "needsDecision": "Besluit nodig"
+    },
+    "ignoredRates": {
+      "intro": "{{contract}}: sodra hierdie reël die katalogus volg, ignoreer fakturering hierdie pasgemaakte pryse op dienste in die bondel. Om hulle uit te vee, verander nie die faktuur nie.",
+      "alsoClear": "Vee ook hierdie pryse uit",
+      "changed": "{{refused}} ry(e) is geweier omdat hul geïgnoreerde dienspryse sedert die voorskou verander het. Niks is daarop verander nie."
     }
   },
   "priceBooks": {

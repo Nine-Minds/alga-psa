@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Własne terminy płatności",
     "help": "Zmiany dotyczą przyszłych faktur. Zarchiwizowane terminy pozostają w mocy tam, gdzie je przypisano. Nazwy zarchiwizowanego terminu można użyć ponownie.",
-    "add": "Dodaj termin",
+    "add": "Nowy termin płatności",
     "name": "Nazwa",
     "rule": "Reguła terminu płatności",
     "days": "Dni od wystawienia faktury",
@@ -63,7 +63,6 @@
       "subtotal": "Suma częściowa lokalizacji",
       "unassigned": "Elementy bez lokalizacji",
       "pickerPlaceholder": "Wybierz lokalizację",
-      "addLocationButton": "+ Dodaj lokalizację",
       "removeGroup": "Usuń lokalizację",
       "emptyGroup": "Brak elementów dla tej lokalizacji.",
       "needMoreLocations": "Ten klient ma tylko jedną aktywną lokalizację. Dodaj drugą lokalizację w ustawieniach klienta, aby włączyć fakturowanie wielolokalizacyjne.",
@@ -230,7 +229,6 @@
       "notSet": "Nie wybrano lokalizacji",
       "groupHeading": "Lokalizacja",
       "pickerPlaceholder": "Wybierz lokalizację",
-      "addLocationButton": "+ Dodaj lokalizację",
       "removeGroup": "Usuń lokalizację",
       "needMoreLocations": "Ten klient ma tylko jedną aktywną lokalizację. Dodaj drugą lokalizację w ustawieniach klienta, aby włączyć ofertowanie wielolokalizacyjne.",
       "emptyGroup": "Brak elementów dla tej lokalizacji.",
@@ -295,7 +293,11 @@
       "validUntil": "Ważne do",
       "loadFailed": "Nie udało się załadować szczegółów oferty. Możesz nie mieć dostępu do tej oferty.",
       "acceptFailed": "Nie udało się zaakceptować oferty. Spróbuj ponownie.",
-      "rejectFailed": "Nie udało się odrzucić oferty. Spróbuj ponownie."
+      "rejectFailed": "Nie udało się odrzucić oferty. Spróbuj ponownie.",
+      "totalChanged": {
+        "title": "Suma uległa zmianie",
+        "body": "Suma zmieniła się z {{previous}} na {{total}}. Ta oferta nie została zaakceptowana. Aby zaakceptować ją z nową sumą, ponownie wybierz Zaakceptuj ofertę."
+      }
     },
     "publicDecision": {
       "accepted": {
@@ -313,7 +315,7 @@
       },
       "changed": {
         "title": "Ta oferta uległa zmianie",
-        "body": "Ta oferta zmieniła się od momentu jej otwarcia. Skontaktuj się z nami."
+        "body": "Ta oferta zmieniła się od momentu jej otwarcia. Odśwież stronę, aby zobaczyć zaktualizowaną kwotę całkowitą."
       },
       "optionalItems": "Pozycje opcjonalne",
       "optionalHint": "Wybierz pozycje opcjonalne, które chcesz uwzględnić. Twój wybór zostanie wysłany po akceptacji.",
@@ -521,7 +523,6 @@
       "mixBoth": "cykliczny i jednorazowy",
       "mixRecurring": "cykliczny",
       "mixOneTime": "jednorazowy",
-      "addLocation": "+ Dodaj lokalizację",
       "fromTemplate": "+ Z szablonu"
     },
     "clientFacing": {
@@ -581,6 +582,42 @@
       "transferred": "Przeniesiono",
       "transaction": "Aktywność kredytu",
       "balance": "saldo {{amount}}"
+    },
+    "client": {
+      "title": "Saldo i zwroty",
+      "policyAutomatic": "Saldo jest automatycznie wykorzystywane na kwalifikujących się fakturach.",
+      "policyStaff": "Pracownicy dostawcy rozliczają Twoje saldo z fakturami.",
+      "refundCredit": "Saldo ze zwrotu (nie wygasa)",
+      "neverExpires": "Nie wygasa",
+      "includesNeverExpires": "Obejmuje {{amount}} salda, które nie wygasa",
+      "held": "{{amount}} wstrzymane, obecnie niedostępne",
+      "onHold": "Wstrzymane",
+      "none": "Brak dostępnego salda",
+      "repaymentDue": "Wymagana ponowna płatność",
+      "amountDue": "Kwota do zapłaty: {{amount}}",
+      "remaining": "Pozostało {{amount}}",
+      "remainingHeld": "Pozostało {{amount}}, wstrzymane",
+      "fromInvoice": "Z faktury",
+      "usedOnInvoice": "Wykorzystane na fakturze",
+      "restoredFromInvoice": "Przywrócone z faktury",
+      "creditNote": "Nota kredytowa",
+      "invoiceHistory": "Zwroty i saldo dla tej faktury",
+      "historyFailed": "Nie udało się wczytać historii salda.",
+      "method": {
+        "card": "pierwotna karta",
+        "bankAccount": "pierwotne konto bankowe",
+        "original": "pierwotna metoda płatności"
+      },
+      "event": {
+        "cashReturned": "Zwrócono na: {{method}}",
+        "repayment": "Ponowna płatność: zwrócono na {{method}}",
+        "cashInProgress": "Zwrot w toku: {{method}}",
+        "cashNotCompleted": "Zwrot niezrealizowany: {{method}}",
+        "refundCreditIssued": "Przyznano saldo ze zwrotu",
+        "creditIssued": "Przyznano saldo",
+        "creditApplied": "Wykorzystano saldo",
+        "creditRestored": "Przywrócono saldo"
+      }
     }
   },
   "dashboard": {

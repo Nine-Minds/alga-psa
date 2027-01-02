@@ -7,16 +7,21 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import {
+  SettingsField,
+  SettingsPart,
+  SettingsSection,
+  SettingsSections,
+  SettingsSwitchField,
+} from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Switch } from '@alga-psa/ui/components/Switch';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
-import { Mail, Globe, Settings, CheckCircle, XCircle, Clock, Eye, EyeOff, Send, Inbox } from 'lucide-react';
+import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
+import { CheckCircle, XCircle, Clock, Eye, EyeOff, Send, Inbox } from 'lucide-react';
 import { createDefaultProviderConfig } from '@alga-psa/email/providerConfig';
 import {
   getEmailSettings,
@@ -296,41 +301,48 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
     if (!config) return null;
 
     return (
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <Label htmlFor="smtp-host">{t('email.smtp.host.label', { defaultValue: 'SMTP host' })}</Label>
+      <>
+        <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
+          <SettingsField
+            label={t('email.smtp.host.label', { defaultValue: 'SMTP host' })}
+            htmlFor="smtp-host"
+          >
             <Input
               id="smtp-host"
               value={config.config.host || ''}
               placeholder={t('email.smtp.host.placeholder', { defaultValue: 'smtp.example.com' })}
               onChange={(e) => updateProviderConfig(config.providerId, { host: e.target.value })}
             />
-          </div>
-          <div>
-            <Label htmlFor="smtp-port">{t('email.smtp.port.label', { defaultValue: 'Port' })}</Label>
-            <Input
+          </SettingsField>
+          <SettingsField
+            label={t('email.smtp.port.label', { defaultValue: 'Port' })}
+            htmlFor="smtp-port"
+          >
+            <NumericInput
               id="smtp-port"
-              type="number"
+              maxDecimals={0}
               value={config.config.port || 587}
-              placeholder={t('email.smtp.port.placeholder', { defaultValue: '587' })}
-              onChange={(e) => updateProviderConfig(config.providerId, { port: parseInt(e.target.value) })}
+              onChange={(value) => updateProviderConfig(config.providerId, { port: value ?? 587 })}
             />
-          </div>
+          </SettingsField>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <Label htmlFor="smtp-username">{t('email.smtp.username.label', { defaultValue: 'Username' })}</Label>
+        <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
+          <SettingsField
+            label={t('email.smtp.username.label', { defaultValue: 'Username' })}
+            htmlFor="smtp-username"
+          >
             <Input
               id="smtp-username"
               value={config.config.username || ''}
               placeholder={t('email.smtp.username.placeholder', { defaultValue: 'your-email@example.com' })}
               onChange={(e) => updateProviderConfig(config.providerId, { username: e.target.value })}
             />
-          </div>
-          <div>
-            <Label htmlFor="smtp-password">{t('email.smtp.password.label', { defaultValue: 'Password' })}</Label>
+          </SettingsField>
+          <SettingsField
+            label={t('email.smtp.password.label', { defaultValue: 'Password' })}
+            htmlFor="smtp-password"
+          >
             <div className="relative">
               <Input
                 id="smtp-password"
@@ -341,13 +353,13 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
               />
               <button
                 type="button"
-                className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                className="absolute inset-y-0 right-0 pr-control-x flex items-center"
                 onClick={() => setShowPassword(!showPassword)}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-          </div>
+          </SettingsField>
         </div>
 
         <p className="text-sm text-muted-foreground">
@@ -356,50 +368,32 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
           })}
         </p>
 
-        <div className="border-t pt-4 space-y-4">
-          <h4 className="text-sm font-medium">
-            {t('email.smtp.security.title', { defaultValue: 'Connection security' })}
-          </h4>
+        <SettingsPart title={t('email.smtp.security.title', { defaultValue: 'Connection security' })}>
+          <SettingsSwitchField
+            id="smtp-secure"
+            checked={config.config.secure ?? (Number(config.config.port) === 465)}
+            onCheckedChange={(checked: boolean) => updateProviderConfig(config.providerId, { secure: checked })}
+            label={t('email.smtp.security.secure', { defaultValue: 'Use implicit TLS (SSL on connect, typically port 465)' })}
+          />
 
-          <div className="flex items-center space-x-2">
-            <Switch
-              id="smtp-secure"
-              checked={config.config.secure ?? (Number(config.config.port) === 465)}
-              onCheckedChange={(checked: boolean) => updateProviderConfig(config.providerId, { secure: checked })}
-            />
-            <Label htmlFor="smtp-secure">
-              {t('email.smtp.security.secure', { defaultValue: 'Use implicit TLS (SSL on connect, typically port 465)' })}
-            </Label>
-          </div>
+          <SettingsSwitchField
+            id="smtp-require-tls"
+            checked={config.config.requireTLS ?? false}
+            onCheckedChange={(checked: boolean) => updateProviderConfig(config.providerId, { requireTLS: checked })}
+            label={t('email.smtp.security.requireTls', { defaultValue: 'Require STARTTLS upgrade (ports 587 / 25)' })}
+          />
 
-          <div className="flex items-center space-x-2">
-            <Switch
-              id="smtp-require-tls"
-              checked={config.config.requireTLS ?? false}
-              onCheckedChange={(checked: boolean) => updateProviderConfig(config.providerId, { requireTLS: checked })}
-            />
-            <Label htmlFor="smtp-require-tls">
-              {t('email.smtp.security.requireTls', { defaultValue: 'Require STARTTLS upgrade (ports 587 / 25)' })}
-            </Label>
-          </div>
-
-          <div className="flex items-center space-x-2">
-            <Switch
-              id="smtp-reject-unauthorized"
-              checked={config.config.rejectUnauthorized !== false}
-              onCheckedChange={(checked: boolean) => updateProviderConfig(config.providerId, { rejectUnauthorized: checked })}
-            />
-            <Label htmlFor="smtp-reject-unauthorized">
-              {t('email.smtp.security.verifyCert', { defaultValue: 'Verify server certificate' })}
-            </Label>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {t('email.smtp.security.verifyCertHint', {
+          <SettingsSwitchField
+            id="smtp-reject-unauthorized"
+            checked={config.config.rejectUnauthorized !== false}
+            onCheckedChange={(checked: boolean) => updateProviderConfig(config.providerId, { rejectUnauthorized: checked })}
+            label={t('email.smtp.security.verifyCert', { defaultValue: 'Verify server certificate' })}
+            help={t('email.smtp.security.verifyCertHint', {
               defaultValue: 'Turn this off only for a trusted relay on your own network that uses a self-signed certificate.'
             })}
-          </p>
-        </div>
-      </div>
+          />
+        </SettingsPart>
+      </>
     );
   };
 
@@ -408,9 +402,17 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
     if (!config) return null;
 
     return (
-      <div className="space-y-4">
-        <div>
-          <Label htmlFor="resend-api-key">{t('email.resend.apiKey.label', { defaultValue: 'Resend API key' })}</Label>
+      <>
+        <SettingsField
+          label={t('email.resend.apiKey.label', { defaultValue: 'Resend API key' })}
+          htmlFor="resend-api-key"
+          help={(
+            <>
+              {t('email.resend.apiKey.helpPrefix', { defaultValue: 'Get your API key from' })}{' '}
+              <a href="https://resend.com/api-keys" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">resend.com/api-keys</a>
+            </>
+          )}
+        >
           <div className="relative">
             <Input
               id="resend-api-key"
@@ -421,19 +423,14 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
             />
             <button
               type="button"
-              className="absolute inset-y-0 right-0 pr-3 flex items-center"
+              className="absolute inset-y-0 right-0 pr-control-x flex items-center"
               onClick={() => setShowApiKey(!showApiKey)}
             >
               {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
-          <p className="text-sm text-muted-foreground mt-1">
-            {t('email.resend.apiKey.helpPrefix', { defaultValue: 'Get your API key from' })}{' '}
-            <a href="https://resend.com/api-keys" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">resend.com/api-keys</a>
-          </p>
-        </div>
-
-      </div>
+        </SettingsField>
+      </>
     );
   };
 
@@ -442,11 +439,11 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
     if (!config) return null;
 
     return (
-      <div className="space-y-3">
-        <div>
-          <Label htmlFor="microsoft-outbound-mailbox">
-            {t('email.microsoft.mailbox.label', { defaultValue: 'Sending mailbox' })}
-          </Label>
+      <>
+        <SettingsField
+          label={t('email.microsoft.mailbox.label', { defaultValue: 'Sending mailbox' })}
+          htmlFor="microsoft-outbound-mailbox"
+        >
           <CustomSelect
             id="microsoft-outbound-mailbox"
             value={config.config.inboundProviderId || ''}
@@ -457,7 +454,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
             }))}
             placeholder={t('email.microsoft.mailbox.placeholder', { defaultValue: 'Select a connected Microsoft 365 mailbox' })}
           />
-        </div>
+        </SettingsField>
         {microsoftMailboxError ? (
           <p className="text-sm text-red-600 dark:text-red-400">{microsoftMailboxError}</p>
         ) : microsoftMailboxes.length === 0 ? (
@@ -473,7 +470,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
             })}
           </p>
         )}
-      </div>
+      </>
     );
   };
 
@@ -498,13 +495,13 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
     };
 
     return (
-      <div key={domain.domain} className="border rounded-lg p-4">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
+      <div key={domain.domain} className="space-y-field rounded-md border border-border p-tile">
+        <div className="flex flex-wrap items-center justify-between gap-toolbar">
+          <div className="flex items-center gap-toolbar">
             {getStatusIcon()}
             <span className="font-medium">{domain.domain}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {getStatusBadge()}
             {domain.status === 'pending' && (
               <Button
@@ -520,13 +517,13 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
         </div>
 
         {domain.dnsRecords && domain.status !== 'verified' && (
-          <div className="mt-3">
-            <p className="text-sm text-muted-foreground mb-2">
+          <div>
+            <p className="mb-label text-sm text-muted-foreground">
               {t('email.domains.requiredDnsRecords', { defaultValue: 'Required DNS records:' })}
             </p>
-            <div className="space-y-2 text-sm">
+            <div className="space-y-fact text-sm">
               {domain.dnsRecords.map((record, idx) => (
-                <div key={idx} className="bg-muted p-2 rounded font-mono text-xs">
+                <div key={idx} className="break-all rounded bg-muted p-tile font-code text-xs">
                   <strong>{record.type}</strong> {record.name} → {record.value}
                 </div>
               ))}
@@ -566,213 +563,178 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
       ? t('email.senderIdentities.ticket.microsoftMismatch', { mailbox: selectedMicrosoftMailbox })
       : null;
 
-  return (
-    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-      <TabsList className="grid w-full grid-cols-2 mb-6">
-        <TabsTrigger value="inbound" className="flex items-center gap-2">
-          <Inbox className="h-4 w-4" />
-          {t('email.tabs.inbound', { defaultValue: 'Inbound email' })}
-        </TabsTrigger>
-        <TabsTrigger value="outbound" className="flex items-center gap-2">
-          <Send className="h-4 w-4" />
-          {t('email.tabs.outbound', { defaultValue: 'Outbound email' })}
-        </TabsTrigger>
-      </TabsList>
+  const outboundContent = (
+    <SettingsSections>
+      <SettingsSection
+        title={t('email.providerConfig.title', { defaultValue: 'Email provider configuration' })}
+        description={t('email.descriptions.outbound', {
+          defaultValue: 'Configure SMTP or API settings for sending emails from your application'
+        })}
+      >
+        <SettingsField
+          label={t('email.providerConfig.providerLabel', { defaultValue: 'Email provider' })}
+          htmlFor="provider-select"
+          help={selectedProvider === 'smtp'
+            ? t('email.providerConfig.descriptions.smtp', {
+                defaultValue: 'Configure traditional SMTP email server settings'
+              })
+            : selectedProvider === 'resend'
+            ? t('email.providerConfig.descriptions.resend', {
+                defaultValue: 'Configure Resend API for modern email delivery'
+              })
+            : t('email.providerConfig.descriptions.microsoft', {
+                defaultValue: 'Send through the OAuth-connected Microsoft 365 mailbox used for inbound email'
+              })
+          }
+        >
+          <CustomSelect
+            id="provider-select"
+            value={selectedProvider}
+            onValueChange={(value: string) => handleProviderChange(value as 'smtp' | 'resend' | 'microsoft')}
+            options={[
+              {
+                value: 'smtp',
+                label: t('email.providerConfig.options.smtp', { defaultValue: 'SMTP (traditional email server)' })
+              },
+              {
+                value: 'resend',
+                label: t('email.providerConfig.options.resend', { defaultValue: 'Resend (modern API service)' })
+              },
+              {
+                value: 'microsoft',
+                label: t('email.providerConfig.options.microsoft', { defaultValue: 'Microsoft 365 (Microsoft Graph)' })
+              }
+            ]}
+            placeholder={t('email.providerConfig.placeholder', { defaultValue: 'Select email provider' })}
+          />
+        </SettingsField>
 
-      <TabsContent value="outbound" className="space-y-6">
-        <>
-            <div className="text-sm text-muted-foreground mb-4">
-              {t('email.descriptions.outbound', {
-                defaultValue: 'Configure SMTP or API settings for sending emails from your application'
-              })}
-            </div>
-
-            {/* Provider Configuration Section */}
-            <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Mail className="h-5 w-5" />
-                {t('email.providerConfig.title', { defaultValue: 'Email provider configuration' })}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              {/* Provider Selection */}
-              <div>
-                <Label htmlFor="provider-select">
-                  {t('email.providerConfig.providerLabel', { defaultValue: 'Email provider' })}
-                </Label>
-                <CustomSelect
-                  id="provider-select"
-                  value={selectedProvider}
-                  onValueChange={(value: string) => handleProviderChange(value as 'smtp' | 'resend' | 'microsoft')}
-                  options={[
-                    {
-                      value: 'smtp',
-                      label: t('email.providerConfig.options.smtp', { defaultValue: 'SMTP (traditional email server)' })
-                    },
-                    {
-                      value: 'resend',
-                      label: t('email.providerConfig.options.resend', { defaultValue: 'Resend (modern API service)' })
-                    },
-                    {
-                      value: 'microsoft',
-                      label: t('email.providerConfig.options.microsoft', { defaultValue: 'Microsoft 365 (Microsoft Graph)' })
-                    }
-                  ]}
-                  placeholder={t('email.providerConfig.placeholder', { defaultValue: 'Select email provider' })}
-                />
-                <p className="text-sm text-muted-foreground mt-1">
-                  {selectedProvider === 'smtp'
-                    ? t('email.providerConfig.descriptions.smtp', {
-                        defaultValue: 'Configure traditional SMTP email server settings'
-                      })
-                    : selectedProvider === 'resend'
-                    ? t('email.providerConfig.descriptions.resend', {
-                        defaultValue: 'Configure Resend API for modern email delivery'
-                      })
-                    : t('email.providerConfig.descriptions.microsoft', {
-                        defaultValue: 'Send through the OAuth-connected Microsoft 365 mailbox used for inbound email'
-                      })
-                  }
-                </p>
-              </div>
-
-              {/* Provider Status */}
-              <div className="flex items-center gap-2">
-                <Badge variant={getCurrentProviderConfig()?.isEnabled ? "default" : "secondary"}>
-                  {getCurrentProviderConfig()?.isEnabled
-                    ? t('common.states.active', { defaultValue: 'Active' })
-                    : t('common.states.inactive', { defaultValue: 'Inactive' })}
-                </Badge>
-                <span className="text-sm text-muted-foreground">
-                  {t('email.providerConfig.status.provider', {
-                    defaultValue: '{{provider}} provider',
-                    provider: selectedProvider.toUpperCase(),
-                  })}
-                </span>
-              </div>
-
-              {/* Provider-specific Configuration */}
-              {selectedProvider === 'smtp' && renderSMTPConfig()}
-              {selectedProvider === 'resend' && renderResendConfig()}
-              {selectedProvider === 'microsoft' && renderMicrosoftConfig()}
-
-              {/* General Settings */}
-              <div className="border-t pt-6">
-                <h3 className="text-lg font-medium mb-4">
-                  {t('email.general.title', { defaultValue: 'General settings' })}
-                </h3>
-                <div className="space-y-4">
-                  <div className="flex items-center space-x-2">
-                    <Switch
-                      id="tracking-enabled"
-                      checked={settings?.trackingEnabled || false}
-                      onCheckedChange={(checked: boolean) => {
-                        if (settings) {
-                          setSettings({ ...settings, trackingEnabled: checked });
-                        }
-                      }}
-                    />
-                    <Label htmlFor="tracking-enabled">
-                      {t('email.general.trackingEnabled', { defaultValue: 'Enable email tracking' })}
-                    </Label>
-                  </div>
-
-                  <div>
-                    <Label htmlFor="daily-limit">
-                      {t('email.general.dailyLimit', { defaultValue: 'Daily email limit' })}
-                    </Label>
-                    <Input
-                      id="daily-limit"
-                      type="number"
-                      value={settings?.maxDailyEmails || 1000}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                        if (settings) {
-                          setSettings({
-                            ...settings,
-                            maxDailyEmails: parseInt(e.target.value) || undefined
-                          });
-                        }
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-            <EmailSenderCardsProvider>
-              <EmailSenderAddressesCard transport={selectedProvider} verifiedDomains={domains.filter(domain => domain.status === 'verified').map(domain => domain.domain)} microsoftMailboxes={microsoftMailboxes.map(mailbox => ({ providerId: mailbox.providerId, mailbox: mailbox.mailbox, providerName: mailbox.providerName }))} />
-              <EmailSenderRoutingCard transport={selectedProvider} />
-            </EmailSenderCardsProvider>
-
-
-
-            {/* Outbound diagnostics */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Send className="h-5 w-5" />
-                  {t('email.test.title', { defaultValue: 'Test outbound email' })}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  {t('email.test.description', {
-                    defaultValue: 'Saves the current settings, then verifies the provider connection. Enter an address to also send a test message.'
-                  })}
-                </p>
-                <Button
-                  id="outbound-diagnostics-open"
-                  variant="outline"
-                  onClick={() => setDiagnosticsOpen(true)}
-                  disabled={!settings}
-                >
-                  <Send className="h-4 w-4 mr-2" />
-                  {t('email.test.run', { defaultValue: 'Test connection' })}
-                </Button>
-              </CardContent>
-            </Card>
-
-            <OutboundEmailDiagnosticsDialog
-              isOpen={diagnosticsOpen}
-              onClose={() => setDiagnosticsOpen(false)}
-              hasUnsavedChanges={hasUnsavedChanges}
-            />
-
-            {/* Save Button */}
-            <FormActions
-              id="email-settings"
-              saveId="save-email-settings"
-              mode="edit"
-              isSaving={saving}
-              saveDisabled={!!ticketIdentityError}
-              onSave={saveSettings}
-            />
-          </>
-      </TabsContent>
-
-      <TabsContent value="inbound" className="space-y-6">
-        <div className="text-sm text-muted-foreground mb-4">
-          {t('email.descriptions.inbound', {
-            defaultValue: 'Configure email providers to receive and process emails as tickets'
-          })}
+        <div className="flex items-center gap-head">
+          <Badge variant={getCurrentProviderConfig()?.isEnabled ? "default" : "secondary"}>
+            {getCurrentProviderConfig()?.isEnabled
+              ? t('common.states.active', { defaultValue: 'Active' })
+              : t('common.states.inactive', { defaultValue: 'Inactive' })}
+          </Badge>
+          <span className="text-sm text-muted-foreground">
+            {t('email.providerConfig.status.provider', {
+              defaultValue: '{{provider}} provider',
+              provider: selectedProvider.toUpperCase(),
+            })}
+          </span>
         </div>
-        <EmailProviderConfiguration
-          onProviderAdded={(provider) => {
-            // Optional: Handle provider added event
-            console.log('Provider added:', provider);
-          }}
-          onProviderUpdated={(provider) => {
-            // Optional: Handle provider updated event
-            console.log('Provider updated:', provider);
-          }}
-          onProviderDeleted={(providerId) => {
-            // Optional: Handle provider deleted event
-            console.log('Provider deleted:', providerId);
-          }}
+
+        {selectedProvider === 'smtp' && renderSMTPConfig()}
+        {selectedProvider === 'resend' && renderResendConfig()}
+        {selectedProvider === 'microsoft' && renderMicrosoftConfig()}
+
+        <SettingsPart title={t('email.general.title', { defaultValue: 'General settings' })}>
+          <SettingsSwitchField
+            id="tracking-enabled"
+            checked={settings?.trackingEnabled || false}
+            onCheckedChange={(checked: boolean) => {
+              if (settings) {
+                setSettings({ ...settings, trackingEnabled: checked });
+              }
+            }}
+            label={t('email.general.trackingEnabled', { defaultValue: 'Enable email tracking' })}
+          />
+
+          <SettingsField
+            label={t('email.general.dailyLimit', { defaultValue: 'Daily email limit' })}
+            htmlFor="daily-limit"
+          >
+            <NumericInput
+              id="daily-limit"
+              maxDecimals={0}
+              min={1}
+              value={settings?.maxDailyEmails || 1000}
+              onChange={(value) => {
+                if (settings) setSettings({ ...settings, maxDailyEmails: value ?? 1000 });
+              }}
+            />
+          </SettingsField>
+        </SettingsPart>
+
+        <FormActions
+          id="email-settings"
+          saveId="save-email-settings"
+          mode="edit"
+          isSaving={saving}
+          saveDisabled={!!ticketIdentityError}
+          onSave={saveSettings}
         />
-      </TabsContent>
-    </Tabs>
+      </SettingsSection>
+
+      <EmailSenderCardsProvider>
+        <EmailSenderAddressesCard transport={selectedProvider} verifiedDomains={domains.filter(domain => domain.status === 'verified').map(domain => domain.domain)} microsoftMailboxes={microsoftMailboxes.map(mailbox => ({ providerId: mailbox.providerId, mailbox: mailbox.mailbox, providerName: mailbox.providerName }))} />
+        <EmailSenderRoutingCard transport={selectedProvider} />
+      </EmailSenderCardsProvider>
+
+      <SettingsSection
+        title={t('email.test.title', { defaultValue: 'Test outbound email' })}
+        description={t('email.test.description', {
+          defaultValue: 'Saves the current settings, then verifies the provider connection. Enter an address to also send a test message.'
+        })}
+      >
+        <Button
+          id="outbound-diagnostics-open"
+          variant="outline"
+          onClick={() => setDiagnosticsOpen(true)}
+          disabled={!settings}
+        >
+          <Send className="h-4 w-4 mr-2" />
+          {t('email.test.run', { defaultValue: 'Test connection' })}
+        </Button>
+      </SettingsSection>
+
+      <OutboundEmailDiagnosticsDialog
+        isOpen={diagnosticsOpen}
+        onClose={() => setDiagnosticsOpen(false)}
+        hasUnsavedChanges={hasUnsavedChanges}
+      />
+    </SettingsSections>
+  );
+
+  return (
+    <CustomTabs
+      value={activeTab}
+      onTabChange={setActiveTab}
+      tabs={[
+        {
+          id: 'inbound',
+          label: t('email.tabs.inbound', { defaultValue: 'Inbound email' }),
+          icon: Inbox,
+          content: (
+            <div className="space-y-field">
+              <p className="text-sm text-muted-foreground">
+                {t('email.descriptions.inbound', {
+                  defaultValue: 'Configure email providers to receive and process emails as tickets'
+                })}
+              </p>
+              <EmailProviderConfiguration
+                onProviderAdded={(provider) => {
+                  // Optional: Handle provider added event
+                  console.log('Provider added:', provider);
+                }}
+                onProviderUpdated={(provider) => {
+                  // Optional: Handle provider updated event
+                  console.log('Provider updated:', provider);
+                }}
+                onProviderDeleted={(providerId) => {
+                  // Optional: Handle provider deleted event
+                  console.log('Provider deleted:', providerId);
+                }}
+              />
+            </div>
+          ),
+        },
+        {
+          id: 'outbound',
+          label: t('email.tabs.outbound', { defaultValue: 'Outbound email' }),
+          icon: Send,
+          content: outboundContent,
+        },
+      ]}
+    />
   );
 };

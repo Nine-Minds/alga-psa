@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Duplizieren",
       "back": "Zurück",
-      "moreActions": "Weitere Aktionen",
       "cancel": "Abbrechen",
       "previewPdf": "PDF-Vorschau",
       "convertToSalesOrder": "In Kundenauftrag umwandeln",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Angebot bearbeiten",
-      "editTemplate": "Angebotsvorlage bearbeiten",
       "newQuote": "Neues Angebot",
       "newTemplate": "Neue Angebotsvorlage",
       "quote": "Angebot",
@@ -278,15 +276,13 @@
       "newTemplate": "Neue Angebotsvorlage",
       "editQuote": "Angebot bearbeiten",
       "newQuote": "Neues Angebot",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Angebotsgesamtbetrag"
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Neues Angebot",
       "newQuoteTemplate": "Neue Angebotsvorlage"
     },
     "subtitle": {
-      "template": "Vorlage · {{description}}",
       "forClient": "Für {{clientName}}",
       "expires": "Läuft ab am {{date}}"
     },
@@ -332,7 +328,7 @@
       "mixBoth": "wiederkehrend und einmalig",
       "mixRecurring": "wiederkehrend",
       "mixOneTime": "einmalig",
-      "addLocation": "+ Standort hinzufügen",
+      "addLocation": "Standort hinzufügen",
       "fromTemplate": "+ Aus Vorlage"
     },
     "locations": {
@@ -393,7 +389,10 @@
       "standardLayout": "Standard",
       "customLayout": "Benutzerdefiniert",
       "tenantDefault": "Mandanten-Standard",
-      "changeLayout": "Ändern"
+      "changeLayout": "Ändern",
+      "savedTotalReason": "Gespeicherter Gesamtbetrag: {{amount}}. Beim Speichern wird dieses Angebot mit den aktuellen Positionen und Steuersätzen neu berechnet.",
+      "totalsError": "Steuer und Summen konnten nicht berechnet werden und werden bis zur nächsten erfolgreichen Aktualisierung ausgeblendet – bearbeiten Sie die Positionen erneut oder laden Sie die Seite neu.",
+      "hidden": "Ausgeblendet"
     },
     "sectionTitles": {
       "title": "Abschnittstitel für gruppierte Angebote",
@@ -402,6 +401,14 @@
       "oneTimeLabel": "Titel des einmaligen Abschnitts",
       "monthlyPlaceholder": "Monatlich",
       "oneTimePlaceholder": "Einmalig"
+    },
+    "taxAreas": {
+      "changed_one": "Steuergebiet bei {{count}} Position an {{clientName}} angepasst.",
+      "changed_other": "Steuergebiet bei {{count}} Positionen an {{clientName}} angepasst.",
+      "kept_one": "{{count}} Position behält ihr eigenes Steuergebiet ({{areas}}). Prüfen Sie, ob es für {{clientName}} richtig ist.",
+      "kept_other": "{{count}} Positionen behalten ihr eigenes Steuergebiet ({{areas}}). Prüfen Sie, ob es für {{clientName}} richtig ist.",
+      "useClientArea": "Steuergebiet von {{clientName}} verwenden",
+      "newClient": "den neuen Kunden"
     }
   },
   "quoteDetail": {
@@ -552,10 +559,12 @@
         "viewed": "Angesehen",
         "contractDeleted": "Umgewandelter Vertrag gelöscht"
       }
+    },
+    "banners": {
+      "convertedTitle": "Angebot konvertiert"
     }
   },
   "quoteLineItems": {
-    "title": "Werbebuchungen",
     "actions": {
       "addDiscount": "Rabatt hinzufügen",
       "collapse": "Zusammenbruch",
@@ -593,7 +602,8 @@
       "taxable": "Steuerpflichtig",
       "ungroupedItems": "Nicht gruppierte Elemente",
       "itemCount_one": "{{count}} Artikel",
-      "itemCount_other": "{{count}} Artikel"
+      "itemCount_other": "{{count}} Artikel",
+      "hidden": "Ausgeblendet"
     },
     "placeholders": {
       "phaseSection": "z.B. Entdeckung, Einführung, fortlaufend",
@@ -640,10 +650,22 @@
       "quoteWideHint": "Rabatte gelten für das gesamte Angebot und sind daher keinem Standort zugeordnet.",
       "removeGroup": "Standort entfernen",
       "subtotal": "Standort-Zwischensumme",
-      "addLocationButton": "+ Standort hinzufügen",
+      "addLocationButton": "Standort hinzufügen",
       "needMoreLocations": "Dieser Kunde hat nur einen aktiven Standort. Fügen Sie in den Kundeneinstellungen einen zweiten Standort hinzu, um Multi-Site-Angebote zu aktivieren.",
       "allLocationsInUse": "Jeder aktive Standort dieses Kunden hat auf diesem Angebot bereits eine Gruppe.",
       "emptyGroup": "Noch keine Positionen für diesen Standort."
+    },
+    "productDescription": {
+      "edited": "Für dieses Angebot bearbeitet",
+      "label": "Produktbeschreibung",
+      "matchesProduct": "Entspricht dem Produkt",
+      "productGone": "Produkt nicht mehr im Katalog",
+      "useCurrent": "Aktuelle Produktbeschreibung verwenden"
+    },
+    "taxUnresolved": {
+      "badge": "Kein Steuersatz für {{region}}",
+      "badgeNoRegion": "Standardsteuersatz nicht verfügbar",
+      "totalsNote": "Für einige Positionen konnte die Steuer nicht berechnet werden. Diese Positionen zeigen 0 Steuer."
     },
     "image": {
       "afterSave": "Nach dem Speichern wird das aktuelle Produktbild verwendet.",
@@ -755,7 +777,6 @@
   },
   "quoteApproval": {
     "title": "Angebotsfreigaben",
-    "description": "Überprüfen Sie Angebote, die auf die Genehmigung durch den Manager warten, bevor sie an Kunden gesendet werden können.",
     "settings": {
       "label": "Vor dem Versand ist eine Genehmigung erforderlich",
       "enabled": "Angebotsentwürfe müssen vor dem Absenden genehmigt werden.",
@@ -799,7 +820,7 @@
       "description": "Verwenden Sie „Als Vorlage speichern“ aus einem Angebot, um Ihre erste wiederverwendbare Vorlage zu erstellen."
     },
     "actions": {
-      "createQuoteFromTemplate": "Angebot aus Vorlage erstellen",
+      "createQuoteFromTemplate": "Neues Angebot aus Vorlage",
       "delete": "Löschen",
       "editTemplate": "Vorlage bearbeiten",
       "templateActions": "Vorlagenaktionen"
@@ -922,12 +943,8 @@
   },
   "templatesPage": {
     "title": "Angebotslayouts",
-    "description": "Entwerfen Sie die Layouts, die zum Rendern von Angebots-PDFs und Vorschauen verwendet werden.",
     "actions": {
       "openMenu": "Menü öffnen"
-    },
-    "cards": {
-      "availableLayouts": "Verfügbare Layouts"
     },
     "dialogs": {
       "deleteConfirm": "Sind Sie sicher, dass Sie „{{name}}“ löschen möchten?"
@@ -961,6 +978,7 @@
       "formInvalid": "Das Angebotsformular enthält ungültige Werte. Bitte prüfen Sie es und versuchen Sie es erneut.",
       "notFoundRefresh": "Angebot nicht gefunden. Es wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "itemNotFoundRefresh": "Angebotsposition nicht gefunden. Sie wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "linesChangedRefresh": "Die Angebotspositionen wurden seit dem Laden dieses Angebots geändert. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "templateNotFoundRefresh": "Angebotsvorlage nicht gefunden. Sie wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "invalidValue": "Einer der ausgewählten Angebotswerte ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "referenceMissing": "Das ausgewählte Angebot, der Kunde, Kontakt oder Dienst existiert nicht mehr. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -970,7 +988,11 @@
       "missingFieldNamed": "Erforderliches Angebotsfeld fehlt: {{field}}.",
       "templateCannotBeAccepted": "Angebotsvorlagen können nicht als angenommen markiert werden",
       "onlySentCanBeAccepted": "Nur gesendete Angebote können als angenommen markiert werden",
-      "priceRequired": "Geben Sie vor dem Speichern einen ausdrücklichen Artikelpreis in der Angebotswährung ein. Geben Sie 0 ein, wenn der Preis bewusst null sein soll."
+      "priceRequired": "Geben Sie vor dem Speichern einen ausdrücklichen Artikelpreis in der Angebotswährung ein. Geben Sie 0 ein, wenn der Preis bewusst null sein soll.",
+      "hiddenPriceNotEditable": "Ein Preis oder Kostenwert in diesem Angebot ist für Sie ausgeblendet und kann daher nicht geändert werden. Laden Sie die Seite neu und speichern Sie erneut.",
+      "hiddenPriceTemplateUnmatched": "Einige Preise oder Kosten dieser Vorlage sind für Sie ausgeblendet, und diese Positionen lassen sich ihr nicht zuordnen. Laden Sie die Seite neu und wählen Sie die Vorlage erneut aus. Falls das Problem bleibt, bitten Sie jemanden mit Einsicht, das Angebot zu erstellen.",
+      "templateLinesMismatch": "Diese Positionen passen nicht mehr zur Vorlage. Laden Sie die Seite neu und wählen Sie die Vorlage erneut aus.",
+      "hiddenPriceCurrency": "Die Preise dieser Vorlage sind für Sie ausgeblendet und können daher nicht in diese Währung übernommen werden. Verwenden Sie die Währung der Vorlage oder bitten Sie jemanden mit Einsicht in die Preise, das Angebot zu erstellen."
     },
     "emailLinkReview": {
       "invalidLifetime": "Die Link-Gültigkeit muss eine ganze Zahl von Stunden zwischen 24 und 2160 sein"

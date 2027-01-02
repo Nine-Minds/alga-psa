@@ -25,7 +25,6 @@
     "runReport": "Ejecutar informe",
     "running": "Ejecutando…",
     "saveFailed": "Error al guardar",
-    "search": "Buscar",
     "status": "Estado",
     "to": "Hasta",
     "today": "Hoy",
@@ -174,6 +173,7 @@
         "cutoverRisk": "migración {{date}} — {{backordered}} de {{ordered}} en pedido pendiente",
         "cutoverStaging": "migración {{date}} — {{staged}} de {{ordered}} preparados",
         "vanShortage": "escasez de {{service}} con {{jobs}} instalaciones hoy",
+        "vanShortageNoJobs": "escasez de {{service}}",
         "overdueLoaner": "préstamo de {{service}} vencido {{days}}d",
         "ghostTech": "cerró {{count}} tickets de hardware, sin piezas facturadas",
         "rmaVendor": "adeuda crédito — sin respuesta en {{days}} días",
@@ -338,9 +338,12 @@
       },
       "margin": {
         "title": "Margen del mes",
+        "atRiskTitle": "Margen en riesgo",
         "vsLastMonth": "vs mes ant.",
         "meta": "{{margin}} margen · {{revenue}} ingr. · {{cogs}} COGS",
         "priceCreep": "{{count}} cotización(es) y {{sos}} aún con el costo anterior — {{amount}} de margen en riesgo.",
+        "priceCreepQuotes": "{{count}} cotización(es) aún con el costo anterior — {{amount}} de margen en riesgo.",
+        "priceCreepSos": "{{sos}} aún con el costo anterior — {{amount}} de margen en riesgo.",
         "noSos": "sin OV abiertas"
       },
       "rma": {
@@ -358,8 +361,10 @@
       "subtitle": "{{count}} migración(es) con fecha",
       "eyebrow": "Esta semana",
       "scope": "{{qty}}× {{name}} — {{staged}} preparadas · {{backordered}} en pedido pendiente",
+      "scopeStaged": "{{qty}}× {{name}} — {{staged}} preparadas",
       "itemFallback": "artículo",
       "scopeFallback": "{{staged}} preparadas · {{backordered}} en pedido pendiente",
+      "scopeStagedFallback": "{{staged}} preparadas",
       "feeder": "Abastecido por {{po}} {{vendor}}, ETA {{eta}} — {{slack}}d de margen.",
       "vendorFallback": "proveedor",
       "noEta": "sin ETA",
@@ -712,6 +717,7 @@
     },
     "vendorProducts": {
       "costNonNegative": "El costo del proveedor no puede ser negativo.",
+      "currencyRequired": "Elija una moneda para esta entrada de la lista de precios.",
       "duplicate": "Esta oferta del proveedor ya existe. Actualice la página y edite la oferta existente.",
       "recordInvalid": "El proveedor o el producto seleccionados ya no son válidos. Actualice la página e inténtelo de nuevo.",
       "vendorAndProductRequired": "Elija tanto un proveedor como un producto antes de guardar la oferta."
@@ -925,7 +931,8 @@
     "actions": {
       "addComponent": "Agregar componente",
       "createKit": "Crear kit",
-      "createSalesOrder": "Crear orden de venta",
+      "newKit": "Nuevo kit",
+      "createSalesOrder": "Nueva orden de venta",
       "productSettings": "Abrir la configuración de productos",
       "updateQuantity": "Actualizar cantidad",
       "viewSalesOrders": "Ver órdenes de venta"
@@ -1092,8 +1099,6 @@
       "overdueSuffix": " · {{n}} vencidas"
     },
     "filter": {
-      "label": "Mostrar",
-      "all": "Todas las unidades en préstamo",
       "overdue": "Solo vencidas"
     },
     "empty": {
@@ -1122,6 +1127,7 @@
   },
   "locations": {
     "addLocation": "Añadir ubicación",
+    "newLocation": "Nueva ubicación",
     "addressLabel": "Dirección (opcional)",
     "assignedPlaceholder": "¿De quién es esta ubicación?",
     "cityPlaceholder": "Ciudad",
@@ -1263,7 +1269,7 @@
   },
   "purchaseOrders": {
     "actions": {
-      "addItem": "Añadir artículo",
+      "addItem": "Agregar artículo",
       "create": "Crear",
       "landedCost": "Costo de importación",
       "receive": "Recibir",
@@ -1271,6 +1277,7 @@
       "submit": "Enviar"
     },
     "addPurchaseOrder": "Añadir orden de compra",
+    "newPurchaseOrder": "Nueva orden de compra",
     "allVendors": "Todos los proveedores",
     "amountOnOrder": "{{amount}} en pedido",
     "mixedCurrencyOnOrder": "{{count}} órdenes de compra en pedido en varias monedas",
@@ -1419,9 +1426,6 @@
       "repaired": "Reparado"
     },
     "ageAtVendor": "{{days}} d con el proveedor",
-    "filters": {
-      "statusActive": "Se muestran los casos de RMA con estado {{status}}."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "Referencia de RMA",
@@ -1556,11 +1560,11 @@
   },
   "salesOrders": {
     "actions": {
-      "addLine": "Añadir línea",
+      "addLine": "Agregar línea",
       "confirmShipment": "Confirmar envío",
       "confirming": "Confirmando…",
       "createBackorderPo": "Crear borrador de orden de compra para pedido pendiente",
-      "createDropShipPo": "Crear orden de compra de envío directo",
+      "createDropShipPo": "Agregar orden de compra de envío directo",
       "createPo": "Crear orden de compra",
       "creating": "Creando…",
       "document": "Documento",
@@ -1578,6 +1582,7 @@
       "printLabel": "Imprimir etiqueta"
     },
     "addSalesOrder": "Añadir orden de venta",
+    "newSalesOrder": "Nueva orden de venta",
     "allocationMode": {
       "hard": "Firme",
       "soft": "Flexible"
@@ -1631,7 +1636,7 @@
     "draftPosCreated": "Borradores de órdenes de compra creados: {{numbers}}",
     "dropShipBadge": "Envío directo",
     "dropShipDialog": {
-      "addSerial": "Añadir número de serie",
+      "addSerial": "Agregar número de serie",
       "confirmNote": "Confirme que el proveedor envió las {{count}} unidad(es) pendiente(s) al cliente. La línea se marcará como cumplida; las existencias nunca se modifican.",
       "macPlaceholder": "MAC (opcional)",
       "serialPlaceholder": "Número de serie",
@@ -1676,8 +1681,8 @@
       "unitPriceIn": "Precio unitario ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Se muestran las órdenes de venta que usan {{kit}}.",
-      "invoiceableActive": "Se muestran las órdenes de venta con artículos cumplidos y sin facturar."
+      "invoiceable": "Completado, sin facturar",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "Desde cotización",
     "fulfillDialog": {
@@ -1975,7 +1980,7 @@
     "printFailed": "No se pudo imprimir esta etiqueta."
   },
   "transfers": {
-    "addLine": "Añadir línea",
+    "addLine": "Agregar línea",
     "cancelConfirm": "¿Está seguro de que desea cancelar esta transferencia? Esta acción no se puede deshacer.",
     "cancelFailed": "Error al cancelar",
     "cancelTitle": "Cancelar transferencia",
@@ -2047,7 +2052,7 @@
       "open": "Abrir",
       "void": "Anular"
     },
-    "addBill": "Añadir factura",
+    "addBill": "Nueva factura",
     "allStatuses": "Todos los estados",
     "billCreated": "Factura creada (borrador).",
     "billLoadError": "No se pudo cargar la factura.",
@@ -2145,6 +2150,7 @@
   },
   "vendors": {
     "addVendor": "Añadir proveedor",
+    "newVendor": "Nuevo proveedor",
     "columns": {
       "contact": "Contacto",
       "email": "Correo electrónico",

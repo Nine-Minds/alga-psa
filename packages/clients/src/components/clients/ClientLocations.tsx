@@ -1,23 +1,24 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { formatPostalAddress } from '@alga-psa/core/address';
 import { displayAddressField, displayCountry } from '@alga-psa/core/formatters';
-import type { IClientLocation } from '@alga-psa/types';
+import { isClientLocationFieldWriteRestricted } from '@alga-psa/authorization/clientFieldRedaction';
+import type { ClientLocationMutation, ClientQuickViewAccess, IClientLocation, ClientLocationView } from '@alga-psa/types';
 import { 
-  getClientLocations, 
-  getClientLocationsWithContacts,
+  getClientLocations,
+  getClientLocationContacts,
   createClientLocation, 
   updateClientLocation, 
   deleteClientLocation,
   setDefaultClientLocation 
 } from '@alga-psa/clients/actions';
-import type { ClientLocationContact } from '../../actions/clientLocationActions';
-import Link from 'next/link';
 import { getActiveTaxRegionsAsync } from '../../lib/billingHelpers';
 import { getAllCountries, getTenantDefaultCountry, ICountry } from '@alga-psa/clients/actions';
 import { ITaxRegion } from '@alga-psa/types';
 import CountryPicker from '@alga-psa/ui/components/CountryPicker';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { PhoneInput } from '@alga-psa/ui/components/PhoneInput';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
@@ -31,7 +32,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
 import { getClientBillingProfiles } from '../../actions/clientBillingProfileActions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Plus, Edit2, Trash2, MapPin, Star, ChevronDown, ChevronRight, HardDrive } from 'lucide-react';
+import { Edit2, Trash2, MapPin, Star, ChevronDown, ChevronRight, HardDrive } from 'lucide-react';
 import { useOptionalClientCrossFeature } from '../../context/ClientCrossFeatureContext';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
@@ -50,6 +51,8 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import type { ClientLocationContact } from '../../actions/clientLocationActions';
+import Link from 'next/link';
 
 type ClientLocationActionError = ActionMessageError | ActionPermissionError;
 
@@ -60,16 +63,18 @@ function isClientLocationActionError(value: unknown): value is ClientLocationAct
 interface ClientLocationsProps {
   clientId: string;
   isEditing: boolean;
-  /**
-   * Show who works at each location, each name linking to its MSP contact page. MSP-only: the
-   * client portal has no such page and its users are not entitled to the client's contact list.
-   */
+  /** Show the location contact roster. */
   showContacts?: boolean;
-  /**
-   * Show held equipment (assets, license seats, accessories, components) and print-sheet action
-   * for each location via the cross-feature seam. MSP-only: must stay false in the client portal.
-   */
+  /** Optional MSP-only held equipment panel. */
   showEquipment?: boolean;
+  sourceProjectId?: string;
+  /** Quick-view callers must provide the authorized, field-masked loader. */
+  loadLocations?: () => Promise<ClientLocationView[] | null>;
+  /** Client-level masks are available for creation even when the client has no locations. */
+  creationAccess?: Pick<ClientQuickViewAccess, 'redactedFields' | 'writeRestrictedFields'>;
+  /** Quick-view caller applies source-project and field-mask checks before a location update. */
+  mutateLocation?: (mutation: ClientLocationMutation) => Promise<void | ClientLocationActionError>;
+  updateLocation?: (locationId: string, patch: Partial<Omit<IClientLocation, 'location_id' | 'tenant' | 'client_id' | 'created_at'>>) => Promise<void | ClientLocationActionError>;
 }
 
 /**
@@ -111,15 +116,12 @@ interface LocationFormData {
 }
 
 interface LocationCardProps {
-  location: IClientLocation;
-  onEdit: (location: IClientLocation) => void;
+  location: ClientLocationView;
+  onEdit: (location: ClientLocationView) => void;
   onDelete: (locationId: string) => void;
   onSetDefault: (locationId: string) => void;
-  formatAddress: (location: IClientLocation) => string;
   showActions?: boolean;
-  /** The people who work here. The card shows a count that expands to their names. */
   contacts?: ClientLocationContact[];
-  /** Optional MSP-only renderer for held equipment at this location. */
   renderEquipment?: () => React.ReactNode;
 }
 
@@ -143,12 +145,19 @@ const LocationDetailField: React.FC<{
   return <div {...automationIdProps}>{children}</div>;
 };
 
-const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete, onSetDefault, formatAddress, showActions = true, contacts = [], renderEquipment }) => {
+const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete, onSetDefault, showActions = true, contacts = [], renderEquipment }) => {
   const { t } = useTranslation('msp/clients');
   const [areContactsExpanded, setAreContactsExpanded] = useState(false);
   const [isEquipmentExpanded, setIsEquipmentExpanded] = useState(false);
   const locationLabel = location.location_name || t('clients.locations.card.unnamed', 'Unnamed location');
-  const formattedAddress = formatAddress(location);
+  const formattedAddress = formatPostalAddress([
+    displayAddressField(location.address_line1),
+    location.address_line2,
+    location.address_line3,
+    displayAddressField(location.city),
+    formatPostalAddress([location.state_province, location.postal_code], { separator: ' ' }),
+    displayCountry(location.country_name, location.country_code),
+  ]);
 
   return (
     <ReflectionContainer 
@@ -158,7 +167,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
       <Card className="relative">
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-base flex items-center gap-2">
+            <CardTitle className="text-base flex items-center gap-toolbar">
               <MapPin className="h-4 w-4" />
               {locationLabel}
               {location.is_default && (
@@ -167,13 +176,14 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
             </CardTitle>
             
             {showActions && (
-              <div className="flex gap-2">
+              <div className="flex gap-toolbar">
                 {!location.is_default && (
                   <Button
                     id={`set-default-location-${location.location_id}-button`}
                     data-automation-id={`set-default-location-${location.location_name ? sanitizeIdString(location.location_name) : location.location_id}-button`}
                     variant="ghost"
                     size="sm"
+                    disabled={location.redactedFields?.includes('is_default') || location.writeRestrictedFields?.includes('is_default')}
                     onClick={() => onSetDefault(location.location_id)}
                     title={t('clients.locations.card.setDefault', 'Set as default')}
                     aria-label={t('clients.locations.card.setDefault', 'Set as default')}
@@ -230,7 +240,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                 helperText={t('clients.locations.card.phoneHelper', 'Phone number for this location')}
               >
                 <div className="mt-1">
-                  <><span>{t('clients.locations.card.phoneLabel', 'Phone')}: </span><PhoneText value={location.phone} extension={location.phone_extension} defaultCountry={location.country_code} /></>
+                  <><span>{t('clients.locations.card.phoneLabel', 'Phone')}: </span><PhoneText value={location.phone} extension={location.phone_extension} defaultCountry={location.country_code ?? undefined} /></>
                 </div>
               </LocationDetailField>
             )}
@@ -245,7 +255,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                 {`${t('clients.locations.card.emailLabel', 'Email')}: ${location.email}`}
               </LocationDetailField>
             )}
-            
+
             {contacts.length > 0 && (
               <div className="mt-2">
                 <button
@@ -256,24 +266,17 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                   onClick={() => setAreContactsExpanded((previous) => !previous)}
                 >
                   {t('clients.locations.card.contactCount', {
-                    defaultValue_one: '1 contact',
-                    defaultValue_other: '{{count}} contacts',
-                    count: contacts.length,
+                    defaultValue_one: '1 contact', defaultValue_other: '{{count}} contacts', count: contacts.length,
                   })}
                 </button>
                 {areContactsExpanded && (
                   <ul className="mt-1 space-y-0.5">
                     {contacts.map((contact) => (
                       <li key={contact.contact_name_id} className="text-xs">
-                        <Link
-                          href={`/msp/contacts/${contact.contact_name_id}`}
-                          className="text-[rgb(var(--color-primary-600))] hover:underline"
-                        >
+                        <Link href={`/msp/contacts/${contact.contact_name_id}`} className="text-[rgb(var(--color-primary-600))] hover:underline">
                           {contact.full_name}
                         </Link>
-                        {contact.is_primary
-                          ? ` • ${t('clients.locations.card.contactPrimary', { defaultValue: 'Primary' })}`
-                          : ''}
+                        {contact.is_primary ? ` • ${t('clients.locations.card.contactPrimary', { defaultValue: 'Primary' })}` : ''}
                       </li>
                     ))}
                   </ul>
@@ -281,7 +284,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
               </div>
             )}
 
-            <div className="flex gap-4 mt-2">
+            <div className="flex gap-toolbar mt-2">
               {location.is_billing_address && (
                 <Badge variant="info" size="sm">
                   {t('clients.locations.card.billingTag', 'Billing')}
@@ -306,9 +309,8 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                 </div>
               </LocationDetailField>
             )}
-
             {renderEquipment && (
-              <div className="mt-3 border-t border-[rgb(var(--color-border-100))] pt-2">
+              <div className="mt-block border-t border-[rgb(var(--color-border-100))] pt-2">
                 <button
                   type="button"
                   id={`client-location-equipment-toggle-${location.location_id}`}
@@ -317,11 +319,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
                   onClick={() => setIsEquipmentExpanded((previous) => !previous)}
                 >
-                  {isEquipmentExpanded ? (
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  )}
+                  {isEquipmentExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                   <HardDrive className="h-3.5 w-3.5" />
                   <span>{t('clients.locations.card.equipment', 'Equipment')}</span>
                 </button>
@@ -337,19 +335,19 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
 
 const ReadOnlyLocationSummarySkeleton: React.FC = () => {
   return (
-    <div className="space-y-3" aria-hidden="true">
+    <div className="space-y-block" aria-hidden="true">
       {Array.from({ length: 2 }).map((_, index) => (
         <Card key={`location-skeleton-${index}`} className="relative">
           <CardHeader className="pb-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Skeleton className="h-4 w-4 rounded-full" />
               <Skeleton className="h-5 w-40" />
             </div>
           </CardHeader>
-          <CardContent className="pt-0 space-y-3">
+          <CardContent className="pt-0 space-y-block">
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-4/5" />
-            <div className="flex gap-2">
+            <div className="flex gap-toolbar">
               <Skeleton className="h-5 w-16 rounded-full" />
               <Skeleton className="h-5 w-20 rounded-full" />
             </div>
@@ -385,15 +383,16 @@ const initialFormData: LocationFormData = {
 
 const loadClientBillingProfiles = (clientId: string) => getClientBillingProfiles(clientId);
 
-export default function ClientLocations({ clientId, isEditing, showContacts = true, showEquipment = true }: ClientLocationsProps) {
+export default function ClientLocations({ clientId, isEditing, showContacts = true, showEquipment = true, sourceProjectId, creationAccess, loadLocations: loadAuthorizedLocations, updateLocation: updateAuthorizedLocation, mutateLocation: mutateAuthorizedLocation }: ClientLocationsProps) {
   const { t } = useTranslation('msp/clients');
   const crossFeature = useOptionalClientCrossFeature();
+  const loadAuthorizedContacts = crossFeature?.loadClientQuickViewLocationContacts;
   const renderLocationEquipment = showEquipment ? crossFeature?.renderLocationEquipment : undefined;
-  const [locations, setLocations] = useState<IClientLocation[]>([]);
+  const [locations, setLocations] = useState<ClientLocationView[]>([]);
   const [contactsByLocation, setContactsByLocation] = useState<Record<string, ClientLocationContact[]>>({});
   const [isLocationsLoading, setIsLocationsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingLocation, setEditingLocation] = useState<IClientLocation | null>(null);
+  const [editingLocation, setEditingLocation] = useState<ClientLocationView | null>(null);
   const [formData, setFormData] = useState<LocationFormData>(initialFormData);
   const [isLoading, setIsLoading] = useState(false);
   const [taxRegions, setTaxRegions] = useState<Pick<ITaxRegion, 'region_code' | 'region_name'>[]>([]);
@@ -401,9 +400,19 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
   const [tenantDefaultCountry, setTenantDefaultCountry] = useState<ICountry | null>(null);
   const [isLoadingCountries, setIsLoadingCountries] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [locationToDelete, setLocationToDelete] = useState<IClientLocation | null>(null);
+  const [locationToDelete, setLocationToDelete] = useState<ClientLocationView | null>(null);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  const loadRequestRef = useRef(0);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const savedFormRef = useRef<LocationFormData | null>(null);
+  const creationRestrictions = [...(creationAccess?.redactedFields ?? []), ...(creationAccess?.writeRestrictedFields ?? [])];
+  const isFieldDisabled = (field: keyof LocationFormData) => editingLocation
+    ? Boolean(editingLocation.redactedFields?.includes(field) || editingLocation.writeRestrictedFields?.includes(field))
+    : isClientLocationFieldWriteRestricted(creationRestrictions, field);
+  const isResolvingLegacyCountry = isLoadingCountries && Boolean(editingLocation?.country_code)
+    && !/^[A-Z]{2}$/.test(editingLocation?.country_code ?? '') && !isFieldDisabled('country_code');
+
   const { toast } = useToast();
 
   // Form field automation IDs
@@ -534,10 +543,6 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
   });
 
 
-  useEffect(() => {
-    loadLocations();
-  }, [clientId, showContacts]);
-
   // The tax-region / country lists only feed the add/edit dialog (cards render stored
   // names), so they are fetched the first time the dialog opens.
   const lookupsRequestedRef = useRef(false);
@@ -589,51 +594,85 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     }
   };
 
-  const loadLocations = async () => {
+  const equipmentRendererFor = (location: ClientLocationView) => {
+    const props = { locationId: location.location_id, locationName: location.location_name, clientId };
+    if (loadAuthorizedLocations) {
+      const renderSecure = crossFeature?.renderQuickViewLocationEquipment;
+      return showEquipment && location.quickViewResources?.canReadEquipment && renderSecure
+        ? () => renderSecure({ ...props, sourceProjectId })
+        : undefined;
+    }
+    return renderLocationEquipment ? () => renderLocationEquipment(props) : undefined;
+  };
+
+  const loadLocations = useCallback(async () => {
+    const requestId = ++loadRequestRef.current;
+    setLocations([]);
+    setContactsByLocation({});
     setIsLocationsLoading(true);
     try {
-      if (showContacts) {
-        const bundle = await getClientLocationsWithContacts(clientId);
-        if (isClientLocationActionError(bundle)) {
-          toast({
-            title: t('status.error', 'Error'),
-            description: getErrorMessage(bundle),
-            variant: 'destructive',
-          });
-          setLocations([]);
-          setContactsByLocation({});
-          return;
-        }
-        setLocations(bundle.locations);
-        setContactsByLocation(bundle.contactsByLocation);
-      } else {
-        const fetchedLocations = await getClientLocations(clientId);
-        if (isClientLocationActionError(fetchedLocations)) {
-          toast({
-            title: t('status.error', 'Error'),
-            description: getErrorMessage(fetchedLocations),
-            variant: 'destructive',
-          });
-          setLocations([]);
-          return;
-        }
-        setLocations(fetchedLocations);
-        setContactsByLocation({});
+      const fetchedLocations: ClientLocationView[] | null = loadAuthorizedLocations
+        ? await loadAuthorizedLocations()
+        : await getClientLocations(clientId);
+      if (requestId !== loadRequestRef.current) return;
+      if (isClientLocationActionError(fetchedLocations)) {
+        toast({
+          title: t('status.error', 'Error'),
+          description: getErrorMessage(fetchedLocations),
+          variant: 'destructive',
+        });
+        setLocations([]);
+        return;
       }
+      if (!fetchedLocations) {
+        setLocations([]);
+        toast({
+          title: t('status.error', 'Error'),
+          description: t('clients.locations.errors.loadLocations', 'Failed to load client locations'),
+          variant: 'destructive',
+        });
+        return;
+      }
+      setLocations(fetchedLocations);
     } catch (error) {
+      if (requestId !== loadRequestRef.current) return;
       console.error('Error loading locations:', error);
+      setLocations([]);
       toast({
         title: t('status.error', 'Error'),
         description: t('clients.locations.errors.loadLocations', 'Failed to load client locations'),
         variant: 'destructive',
       });
+      return;
     } finally {
-      setIsLocationsLoading(false);
+      if (requestId === loadRequestRef.current) setIsLocationsLoading(false);
     }
-  };
+
+    const readContacts = loadAuthorizedLocations
+      ? loadAuthorizedContacts && (() => loadAuthorizedContacts(clientId, sourceProjectId))
+      : () => getClientLocationContacts(clientId);
+    if (!showContacts || !readContacts) return;
+    void (async () => {
+      try {
+        const fetchedContacts = await readContacts();
+        if (requestId !== loadRequestRef.current) return;
+        setContactsByLocation(isClientLocationActionError(fetchedContacts) ? {} : fetchedContacts);
+      } catch (error) {
+        if (requestId !== loadRequestRef.current) return;
+        console.error('Error loading location contacts:', error);
+        setContactsByLocation({});
+      }
+    })();
+  }, [clientId, loadAuthorizedContacts, loadAuthorizedLocations, showContacts, sourceProjectId, t, toast]);
+
+  useEffect(() => {
+    void loadLocations();
+    return () => { loadRequestRef.current += 1; };
+  }, [clientId, loadLocations]);
 
   const handleAddLocation = () => {
     setEditingLocation(null);
+    savedFormRef.current = null;
     setFormData({
       ...initialFormData,
       ...(tenantDefaultCountry
@@ -644,6 +683,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     setIsDialogOpen(true);
     setHasAttemptedSubmit(false);
     setValidationErrors([]);
+    setSaveError(null);
     void loadDialogLookups();
   };
 
@@ -659,7 +699,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
         }
         return prev;
       }
-      if (!prev.country_code && tenantDefaultCountry) {
+      if (prev.country_code === initialFormData.country_code && prev.country_name === initialFormData.country_name && tenantDefaultCountry) {
         return { ...prev, country_code: tenantDefaultCountry.code, country_name: tenantDefaultCountry.name };
       }
       return prev;
@@ -673,7 +713,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
    * Kingdom". Match the stored name instead, so the field shows the country and
    * saving repairs the code.
    */
-  const storedCountryForPicker = (location: IClientLocation) => {
+  const storedCountryForPicker = (location: ClientLocationView) => {
     const code = (location.country_code || '').trim().toUpperCase();
     if (!code || !countries.some((country) => country.code === code)) {
       const name = (location.country_name || '').trim().toLowerCase();
@@ -682,17 +722,17 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
         return { country_code: byName.code, country_name: byName.name };
       }
     }
-    return { country_code: location.country_code, country_name: location.country_name };
+    return { country_code: location.country_code ?? '', country_name: location.country_name ?? '' };
   };
 
-  const handleEditLocation = (location: IClientLocation) => {
+  const handleEditLocation = (location: ClientLocationView) => {
     setEditingLocation(location);
-    setFormData({
+    const nextFormData: LocationFormData = {
       location_name: location.location_name || '',
-      address_line1: location.address_line1,
+      address_line1: location.address_line1 ?? '',
       address_line2: location.address_line2 || '',
       address_line3: location.address_line3 || '',
-      city: location.city,
+      city: location.city ?? '',
       state_province: location.state_province || '',
       postal_code: location.postal_code || '',
       ...storedCountryForPicker(location),
@@ -707,7 +747,16 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       default_billing_profile_id: location.default_billing_profile_id ?? null,
       is_shipping_address: location.is_shipping_address || false,
       is_default: location.is_default || false
-    });
+    };
+    savedFormRef.current = {
+      ...nextFormData,
+      country_code: location.country_code ?? '',
+      country_name: location.country_name ?? '',
+    };
+    setFormData(nextFormData);
+    setHasAttemptedSubmit(false);
+    setValidationErrors([]);
+    setSaveError(null);
     setIsDialogOpen(true);
     void loadDialogLookups();
   };
@@ -718,18 +767,28 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     }
   };
 
+  const showSaveError = (message: string) => {
+    if (loadAuthorizedLocations) {
+      setSaveError(message);
+    } else {
+      toast({ title: t('status.error', 'Error'), description: message, variant: 'destructive' });
+    }
+  };
+
   const handleSaveLocation = async () => {
+    if (isResolvingLegacyCountry) return;
     setHasAttemptedSubmit(true);
+    setSaveError(null);
     const errors: string[] = [];
     
     // Validate required fields
-    if (!formData.address_line1.trim()) {
+    if (!isFieldDisabled('address_line1') && !formData.address_line1.trim()) {
       errors.push(t('clients.locations.form.addressLine1', 'Address line 1'));
     }
-    if (!formData.city.trim()) {
+    if (!isFieldDisabled('city') && !formData.city.trim()) {
       errors.push(t('clients.locations.form.city', 'City'));
     }
-    if (!formData.country_code || !formData.country_name) {
+    if (!isFieldDisabled('country_code') && !isFieldDisabled('country_name') && (!formData.country_code || !formData.country_name)) {
       errors.push(t('clients.locations.form.country', 'Country'));
     }
     
@@ -749,14 +808,17 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       };
 
       if (editingLocation) {
-        const { client_id, ...updateData } = locationData;
-        const result = await updateClientLocation(editingLocation.location_id, updateData);
+        if (loadAuthorizedLocations && !updateAuthorizedLocation) throw new Error('Secure client location actions are unavailable');
+        const updateData = Object.fromEntries(Object.entries(locationData).filter(([field, value]) =>
+          field !== 'client_id'
+          && !isFieldDisabled(field as keyof LocationFormData)
+          && value !== savedFormRef.current?.[field as keyof LocationFormData]
+        ));
+        const result = updateAuthorizedLocation
+          ? await updateAuthorizedLocation(editingLocation.location_id, updateData)
+          : await updateClientLocation(editingLocation.location_id, updateData);
         if (isClientLocationActionError(result)) {
-          toast({
-            title: t('status.error', 'Error'),
-            description: getErrorMessage(result),
-            variant: 'destructive',
-          });
+          showSaveError(getErrorMessage(result));
           return;
         }
         toast({
@@ -764,13 +826,17 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
           description: t('clients.locations.success.update', 'Location updated successfully'),
         });
       } else {
-        const result = await createClientLocation(clientId, locationData);
+        if (loadAuthorizedLocations && !mutateAuthorizedLocation) throw new Error('Secure client location actions are unavailable');
+        const result = mutateAuthorizedLocation
+          ? await mutateAuthorizedLocation({
+            kind: 'create',
+            data: Object.fromEntries(Object.entries(locationData).filter(([field]) =>
+              field === 'client_id' || !isFieldDisabled(field as keyof LocationFormData),
+            )) as typeof locationData,
+          })
+          : await createClientLocation(clientId, locationData);
         if (isClientLocationActionError(result)) {
-          toast({
-            title: t('status.error', 'Error'),
-            description: getErrorMessage(result),
-            variant: 'destructive',
-          });
+          showSaveError(getErrorMessage(result));
           return;
         }
         toast({
@@ -783,11 +849,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       await loadLocations();
     } catch (error) {
       console.error('Error saving location:', error);
-      toast({
-        title: t('status.error', 'Error'),
-        description: t('clients.locations.errors.save', 'Failed to save location'),
-        variant: 'destructive',
-      });
+      showSaveError(t('clients.locations.errors.save', 'Failed to save location'));
     } finally {
       setIsLoading(false);
     }
@@ -805,7 +867,10 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     if (!locationToDelete) return;
 
     try {
-      const result = await deleteClientLocation(locationToDelete.location_id);
+      if (loadAuthorizedLocations && !mutateAuthorizedLocation) throw new Error('Secure client location actions are unavailable');
+      const result = mutateAuthorizedLocation
+        ? await mutateAuthorizedLocation({ kind: 'delete', locationId: locationToDelete.location_id })
+        : await deleteClientLocation(locationToDelete.location_id);
       if (isClientLocationActionError(result)) {
         toast({
           title: t('status.error', 'Error'),
@@ -834,7 +899,10 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
 
   const handleSetDefault = async (locationId: string) => {
     try {
-      const result = await setDefaultClientLocation(locationId);
+      if (loadAuthorizedLocations && !mutateAuthorizedLocation) throw new Error('Secure client location actions are unavailable');
+      const result = mutateAuthorizedLocation
+        ? await mutateAuthorizedLocation({ kind: 'setDefault', locationId })
+        : await setDefaultClientLocation(locationId);
       if (isClientLocationActionError(result)) {
         toast({
           title: t('status.error', 'Error'),
@@ -866,48 +934,6 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     }));
   };
 
-  const formatAddress = (location: IClientLocation) => {
-    const addressParts: string[] = [];
-    
-    // Combine address lines (address_line1, address_line2, address_line3)
-    const addressLines = [
-      displayAddressField(location.address_line1),
-      location.address_line2,
-      location.address_line3
-    ].filter(Boolean);
-
-    if (addressLines.length > 0) {
-      addressParts.push(addressLines.join(', '));
-    }
-
-    // Add city if present
-    const cityDisplay = displayAddressField(location.city);
-    if (cityDisplay) {
-      addressParts.push(cityDisplay);
-    }
-    
-    // Add state/province and postal code together (space-separated, not comma-separated)
-    const statePostalParts: string[] = [];
-    if (location.state_province) {
-      statePostalParts.push(location.state_province);
-    }
-    if (location.postal_code) {
-      statePostalParts.push(location.postal_code);
-    }
-    if (statePostalParts.length > 0) {
-      addressParts.push(statePostalParts.join(' '));
-    }
-    
-    // Add country if present (placeholder 'Unknown'/'XX' is omitted)
-    const countryDisplay = displayCountry(location.country_name, location.country_code);
-    if (countryDisplay) {
-      addressParts.push(countryDisplay);
-    }
-    
-    // Join all major address components with comma-space
-    return addressParts.join(', ');
-  };
-
   // Read-only mode - show all locations
   if (!isEditing) {
     if (isLocationsLoading) {
@@ -916,15 +942,15 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
 
     if (locations.length === 0) {
       return (
-        <div className="text-center py-4 text-gray-500">
-          <MapPin className="h-8 w-8 mx-auto mb-2 text-gray-300" />
+        <div className="text-center py-empty text-gray-500">
+          <MapPin className="h-8 w-8 mx-auto mb-head text-gray-300" />
           <p className="text-sm">{t('clients.locations.empty.title', 'No locations added yet')}</p>
         </div>
       );
     }
     
     return (
-      <div className="space-y-3">
+      <div className="space-y-block">
         {locations.map((location) => (
           <LocationCard
             key={location.location_id}
@@ -932,18 +958,9 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
             onEdit={() => {}} // No-op in read-only mode
             onDelete={() => {}} // No-op in read-only mode
             onSetDefault={() => {}} // No-op in read-only mode
-            formatAddress={formatAddress}
             showActions={false}
             contacts={showContacts ? contactsByLocation[location.location_id] ?? [] : []}
-            renderEquipment={
-              renderLocationEquipment
-                ? () => renderLocationEquipment({
-                    locationId: location.location_id,
-                    locationName: location.location_name,
-                    clientId,
-                  })
-                : undefined
-            }
+            renderEquipment={equipmentRendererFor(location)}
           />
         ))}
       </div>
@@ -953,20 +970,18 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
   // Editing mode - show full management interface
   return (
     <ReflectionContainer id="client-locations-manager" label={t('clients.locations.managerLabel', 'Client locations manager')}>
-      <div className="space-y-4">
-        <div className="flex items-center justify-between mb-4">
+      <div className="space-y-field">
+        <div className="flex items-center justify-between mb-head">
           <h3 className="text-lg font-medium">{t('clients.locations.listTitle', 'Locations')}</h3>
-          <Button 
+          <CreateButton
             id="add-client-location-button"
             variant="default"
             data-automation-id="add-client-location-button"
             onClick={handleAddLocation} 
             size="sm"
             disabled={isLocationsLoading}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('clients.locations.buttons.add', 'Add location')}
-          </Button>
+            label={t('clients.locations.buttons.add', 'Add location')}
+          />
         </div>
       </div>
       {/* Location Form Dialog */}
@@ -983,7 +998,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
           ? t('clients.locations.dialog.editTitle', 'Edit location')
           : t('clients.locations.dialog.addTitle', 'Add new location')}
         footer={
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-location-button"
               data-automation-id="cancel-location-button"
@@ -993,7 +1008,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                 setHasAttemptedSubmit(false);
                 setValidationErrors([]);
               }}
-              disabled={isLoading}
+              disabled={isLoading || isResolvingLegacyCountry}
               type="button"
             >
               {t('actions.cancel', 'Cancel')}
@@ -1003,8 +1018,8 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               data-automation-id="save-location-button"
               type="button"
               onClick={() => (document.getElementById('client-location-form') as HTMLFormElement | null)?.requestSubmit()}
-              disabled={isLoading}
-              className={!formData.address_line1 || !formData.city || !formData.country_name ? 'opacity-50' : ''}
+              disabled={isLoading || isResolvingLegacyCountry}
+              className={(!isFieldDisabled('address_line1') && !formData.address_line1) || (!isFieldDisabled('city') && !formData.city) || (!isFieldDisabled('country_name') && !formData.country_name) ? 'opacity-50' : ''}
             >
               {isLoading
                 ? t('common:actions.saving')
@@ -1015,12 +1030,13 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       >
         <DialogContent>
 
-          <form id="client-location-form" onSubmit={(e) => { e.preventDefault(); handleSaveLocation(); }} className="space-y-4" noValidate>
+          <form id="client-location-form" onSubmit={(e) => { e.preventDefault(); handleSaveLocation(); }} className="space-y-field" noValidate>
+            {saveError && <Alert variant="destructive"><AlertDescription>{saveError}</AlertDescription></Alert>}
             {hasAttemptedSubmit && validationErrors.length > 0 && (
-              <Alert variant="destructive" className="mb-4">
+              <Alert variant="destructive" className="mb-block">
                 <AlertDescription>
-                  <p className="font-medium mb-2">{t('clients.locations.validation.title', 'Please fill in the required fields:')}</p>
-                  <ul className="list-disc list-inside space-y-1">
+                  <p className="font-medium mb-head">{t('clients.locations.validation.title', 'Please fill in the required fields:')}</p>
+                  <ul className="list-disc list-inside space-y-fact">
                     {validationErrors.map((err, index) => (
                       <li key={index}>{err}</li>
                     ))}
@@ -1032,6 +1048,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               <Label htmlFor="location-name-input">{t('clients.locations.form.locationName', 'Location name')}</Label>
               <Input
                 id="location-name-input"
+                disabled={isFieldDisabled('location_name')}
                 value={formData.location_name}
                 onChange={(e) => {
                   setFormData(prev => ({ ...prev, location_name: e.target.value }));
@@ -1042,17 +1059,18 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
             </div>
             
             <div {...addressLine1FieldProps}>
-              <Label htmlFor="address-line1-input">{t('clients.locations.form.addressLine1', 'Address line 1')} *</Label>
+              <Label htmlFor="address-line1-input">{t('clients.locations.form.addressLine1', 'Address line 1')}{!isFieldDisabled('address_line1') && ' *'}</Label>
               <Input
                 id="address-line1-input"
+                disabled={isFieldDisabled('address_line1')}
                 value={formData.address_line1}
                 onChange={(e) => {
                   setFormData(prev => ({ ...prev, address_line1: e.target.value }));
                   clearErrorIfSubmitted();
                 }}
                 placeholder={t('clients.locations.form.placeholder.addressLine1', 'Enter address *')}
-                className={hasAttemptedSubmit && !formData.address_line1.trim() ? 'border-red-500' : ''}
-                required
+                className={hasAttemptedSubmit && !isFieldDisabled('address_line1') && !formData.address_line1.trim() ? 'border-red-500' : ''}
+                required={!isFieldDisabled('address_line1')}
               />
             </div>
             
@@ -1060,6 +1078,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               <Label htmlFor="address-line2-input">{t('clients.locations.form.addressLine2', 'Address line 2')}</Label>
               <Input
                 id="address-line2-input"
+                disabled={isFieldDisabled('address_line2')}
                 value={formData.address_line2}
                 onChange={(e) => setFormData(prev => ({ ...prev, address_line2: e.target.value }))}
               />
@@ -1069,24 +1088,26 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               <Label htmlFor="address-line3-input">{t('clients.locations.form.addressLine3', 'Address line 3')}</Label>
               <Input
                 id="address-line3-input"
+                disabled={isFieldDisabled('address_line3')}
                 value={formData.address_line3}
                 onChange={(e) => setFormData(prev => ({ ...prev, address_line3: e.target.value }))}
               />
             </div>
             
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-field">
               <div {...cityFieldProps}>
-                <Label htmlFor="city-input">{t('clients.locations.form.city', 'City')} *</Label>
+                <Label htmlFor="city-input">{t('clients.locations.form.city', 'City')}{!isFieldDisabled('city') && ' *'}</Label>
                 <Input
                   id="city-input"
+                  disabled={isFieldDisabled('city')}
                   value={formData.city}
                   onChange={(e) => {
                     setFormData(prev => ({ ...prev, city: e.target.value }));
                     clearErrorIfSubmitted();
                   }}
                   placeholder={t('clients.locations.form.placeholder.city', 'Enter city *')}
-                  className={hasAttemptedSubmit && !formData.city.trim() ? 'border-red-500' : ''}
-                  required
+                  className={hasAttemptedSubmit && !isFieldDisabled('city') && !formData.city.trim() ? 'border-red-500' : ''}
+                  required={!isFieldDisabled('city')}
                 />
               </div>
               
@@ -1094,6 +1115,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                 <Label htmlFor="state-province-input">{t('clients.locations.form.stateProvince', 'State/province')}</Label>
                 <Input
                   id="state-province-input"
+                  disabled={isFieldDisabled('state_province')}
                   value={formData.state_province}
                   onChange={(e) => setFormData(prev => ({ ...prev, state_province: e.target.value }))}
                 />
@@ -1103,14 +1125,15 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                 <Label htmlFor="postal-code-input">{t('clients.locations.form.postalCode', 'Postal code')}</Label>
                 <Input
                   id="postal-code-input"
+                  disabled={isFieldDisabled('postal_code')}
                   value={formData.postal_code}
                   onChange={(e) => setFormData(prev => ({ ...prev, postal_code: e.target.value }))}
                 />
               </div>
               
               <div {...countryPickerFieldProps}>
-                <Label htmlFor="country-picker">{t('clients.locations.form.country', 'Country')} *</Label>
-                <div className={hasAttemptedSubmit && (!formData.country_code || !formData.country_name) ? 'ring-1 ring-red-500 rounded-lg' : ''}>
+                <Label htmlFor="country-picker">{t('clients.locations.form.country', 'Country')}{!isFieldDisabled('country_code') && ' *'}</Label>
+                <div className={hasAttemptedSubmit && !isFieldDisabled('country_code') && (!formData.country_code || !formData.country_name) ? 'ring-1 ring-red-500 rounded-lg' : ''}>
                   <CountryPicker
                     data-automation-id="country-picker"
                     value={formData.country_code}
@@ -1119,7 +1142,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                       clearErrorIfSubmitted();
                     }}
                     countries={countries}
-                    disabled={isLoadingCountries || isLoading}
+                    disabled={isLoadingCountries || isLoading || isFieldDisabled('country_code') || isFieldDisabled('country_name')}
                     placeholder={isLoadingCountries
                       ? t('clients.locations.form.placeholder.loadingCountries', 'Loading countries...')
                       : t('clients.locations.form.placeholder.country', 'Select country *')}
@@ -1130,6 +1153,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               
               <div {...phoneFieldProps}>
                 <PhoneInput
+                  disabled={isFieldDisabled('phone') || isFieldDisabled('phone_extension')}
                   label={t('clients.locations.form.phone', 'Phone')}
                   value={formData.phone || ''}
                   onChange={(value) => setFormData(prev => ({ ...prev, phone: value }))}
@@ -1142,10 +1166,11 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                 />
               </div>
               
-              <div {...emailFieldProps} className="space-y-1">
+              <div {...emailFieldProps} className="space-y-label">
                 <Label htmlFor="email-input" className="block">{t('clients.locations.form.email', 'Email')}</Label>
                 <Input
                   id="email-input"
+                  disabled={isFieldDisabled('email')}
                   type="email"
                   value={formData.email}
                   onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
@@ -1157,6 +1182,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               <Label htmlFor="tax-region-select">{t('clients.locations.form.taxRegion', 'Tax region')}</Label>
               <CustomSelect
                 id="tax-region-select"
+                disabled={isLoadingCountries || isFieldDisabled('region_code')}
                 value={formData.region_code || 'none'}
                 onValueChange={(value) => setFormData(prev => ({ ...prev, region_code: value === 'none' ? null : value }))}
                 options={[
@@ -1167,7 +1193,6 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                   }))
                 ]}
                 placeholder={t('clients.locations.form.placeholder.taxRegion', 'Select a tax region...')}
-                disabled={isLoadingCountries}
               />
             </div>
             
@@ -1175,34 +1200,38 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               <Label htmlFor="notes-input">{t('clients.locations.form.notes', 'Notes')}</Label>
               <TextArea
                 id="notes-input"
+                disabled={isFieldDisabled('notes')}
                 value={formData.notes}
                 onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
                 rows={3}
               />
             </div>
             
-            <div className="space-y-4">
-              <div className="flex items-center space-x-2" {...isDefaultFieldProps}>
+            <div className="space-y-field">
+              <div className="flex items-center space-x-toolbar" {...isDefaultFieldProps}>
                 <Switch
                   id="is-default-switch"
+                  disabled={isFieldDisabled('is_default')}
                   checked={formData.is_default}
                   onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_default: checked }))}
                 />
                 <Label htmlFor="is-default-switch">{t('clients.locations.form.defaultLocation', 'Default location')}</Label>
               </div>
               
-              <div className="flex items-center space-x-2" {...isBillingAddressFieldProps}>
+              <div className="flex items-center space-x-toolbar" {...isBillingAddressFieldProps}>
                 <Switch
                   id="is-billing-address-switch"
+                  disabled={isFieldDisabled('is_billing_address')}
                   checked={formData.is_billing_address}
                   onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_billing_address: checked }))}
                 />
                 <Label htmlFor="is-billing-address-switch">{t('clients.locations.form.billingAddress', 'Billing address')}</Label>
               </div>
               
-              <div className="flex items-center space-x-2" {...isShippingAddressFieldProps}>
+              <div className="flex items-center space-x-toolbar" {...isShippingAddressFieldProps}>
                 <Switch
                   id="is-shipping-address-switch"
+                  disabled={isFieldDisabled('is_shipping_address')}
                   checked={formData.is_shipping_address}
                   onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_shipping_address: checked }))}
                 />
@@ -1219,6 +1248,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
             */}
             <BillingProfilePicker
               id="location-default-billing-profile"
+              disabled={isFieldDisabled('default_billing_profile_id')}
               clientId={clientId}
               loadProfiles={loadClientBillingProfiles}
               value={formData.default_billing_profile_id ?? null}
@@ -1263,10 +1293,10 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       />
       
       {/* Locations List */}
-      <div className="space-y-3">
+      <div className="space-y-block">
         {isLocationsLoading ? (
           <div
-            className="flex flex-col items-center justify-center gap-3 py-12"
+            className="flex flex-col items-center justify-center gap-block py-empty"
             aria-busy="true"
             data-automation-id="client-locations-loading"
           >
@@ -1284,23 +1314,14 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                 onEdit={handleEditLocation}
                 onDelete={handleDeleteLocation}
                 onSetDefault={handleSetDefault}
-                formatAddress={formatAddress}
                 contacts={showContacts ? contactsByLocation[location.location_id] ?? [] : []}
-                renderEquipment={
-                  renderLocationEquipment
-                    ? () => renderLocationEquipment({
-                        locationId: location.location_id,
-                        locationName: location.location_name,
-                        clientId,
-                      })
-                    : undefined
-                }
+                renderEquipment={equipmentRendererFor(location)}
               />
             ))}
 
             {locations.length === 0 && (
-              <div className="text-center py-8 text-gray-500">
-                <MapPin className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+              <div className="text-center py-empty text-gray-500">
+                <MapPin className="h-12 w-12 mx-auto mb-head text-gray-300" />
                 <p>{t('clients.locations.empty.title', 'No locations added yet')}</p>
                 <p className="text-sm">{t('clients.locations.empty.description', 'Click "Add location" to get started')}</p>
               </div>

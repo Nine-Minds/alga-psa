@@ -1,10 +1,8 @@
 {
   "management": {
     "title": "Richieste di servizio",
-    "description": "Gestisci le definizioni delle richieste di servizio in stato di bozza, pubblicate e archiviate.",
-    "showArchived": "Mostra archiviate",
     "showArchivedWithCount": "Mostra archiviate ({{count}})",
-    "createBlank": "Crea vuota",
+    "createBlank": "Nuova richiesta di servizio",
     "startFromExample": "Parti da un esempio",
     "loading": "Caricamento delle richieste di servizio…",
     "columns": {
@@ -274,10 +272,10 @@
           "noClients": "Nessun cliente selezionato.",
           "selectedClients": "Clienti selezionati",
           "removeClient": "Rimuovi {{name}}",
-          "groupsOf": "Gruppi di utenti di {{name}}",
+          "groupsOf": "Gruppi di contatti di {{name}}",
           "groupLabel": "{{group}} ({{client}})",
           "loadingGroups": "Caricamento dei gruppi...",
-          "noGroups": "Questo cliente non ha gruppi di utenti.",
+          "noGroups": "Questo cliente non ha gruppi di contatti.",
           "groupsHelp": "Ogni cliente corrisponde a tutti i suoi utenti oppure solo ai membri dei gruppi selezionati. Un gruppo concede l'accesso solo ai membri del proprio cliente. Un cliente non può essere impostato su tutti gli utenti e avere anche gruppi selezionati.",
           "emptyWarning": "Nessuno può vedere il modulo finché non aggiungi un pubblico.",
           "save": "Salva destinatari",
@@ -341,7 +339,9 @@
         "pending": "In attesa",
         "succeeded": "Riuscito",
         "failed": "Non riuscito",
-        "cancelled": "Annullato"
+        "cancelled": "Annullato",
+        "awaiting_payment": "In attesa di pagamento",
+        "unpaid": "Non pagato"
       },
       "requesterUser": "Utente richiedente",
       "client": "Cliente",
@@ -373,7 +373,9 @@
         "service_request_submission_cancelled": "Invio annullato",
         "service_request_submission_mapping_applied": "Mappatura delle risposte applicata",
         "service_request_submission_mapping_field_applied": "Campo mappato aggiornato",
-        "service_request_submission_mapping_field_failed": "Campo mappato non riuscito"
+        "service_request_submission_mapping_field_failed": "Campo mappato non riuscito",
+        "service_request_submission_awaiting_payment": "In attesa di pagamento",
+        "service_request_submission_payment_not_completed": "Il pagamento non è stato completato"
       },
       "mapping": {
         "title": "Mappatura delle risposte",
@@ -757,7 +759,7 @@
       "choiceLabel": "Scelta {{index}}",
       "newChoice": "Scelta {{index}}",
       "removeChoice": "Rimuovi questa scelta",
-      "addChoice": "Aggiungi una scelta",
+      "addChoice": "Aggiungi scelta",
       "checkTheAnswer": "Verifica la risposta",
       "checkHelp": {
         "default": "Lascia un campo vuoto per saltare quel controllo.",
@@ -797,7 +799,7 @@
         "at-most": "al massimo",
         "at-least": "almeno"
       },
-      "addVisibilityRule": "Aggiungi una condizione",
+      "addVisibilityRule": "Aggiungi condizione",
       "formSettings": {
         "title": "L'intero modulo",
         "description": "Come appare il modulo e cosa succede dopo l'invio.",
@@ -1022,6 +1024,15 @@
     "noAccess": {
       "title": "Non puoi inviare richieste di servizio",
       "description": "Inviare una richiesta per un contatto cliente richiede l'autorizzazione a creare ticket e a visualizzare clienti e contatti. Chiedi a un amministratore di concederti l'accesso."
-    }
+    },
+    "failedTitle": "Richiesta salvata, ma elaborazione non riuscita",
+    "failedBody": "La richiesta è stata salvata, ma la sua elaborazione non è riuscita. Consulta i dettagli di invio della richiesta per il motivo.",
+    "pendingTitle": "Richiesta salvata",
+    "pendingBody": "La richiesta è stata salvata ed è ancora in elaborazione.",
+    "awaitingPaymentTitle": "Richiesta salvata, in attesa di pagamento",
+    "awaitingPaymentBody": "L'ordine sarà completato solo dopo il pagamento del cliente e il rilascio della licenza.",
+    "unpaidTitle": "Richiesta salvata, non pagata",
+    "unpaidBody": "Il pagamento si è chiuso senza alcun addebito. La richiesta può essere inviata di nuovo.",
+    "cancelledTitle": "Questa richiesta è stata annullata"
   }
 }

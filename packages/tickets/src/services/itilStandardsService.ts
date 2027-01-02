@@ -1,7 +1,7 @@
-import { BoardLifecycleError } from '@alga-psa/shared/lib/tickets/boardCreateCore';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
+import { BoardLifecycleError } from '@alga-psa/shared/lib/tickets/boardCreateCore';
 import { resolveProductCode } from '@alga-psa/types';
 import {
   getItilSlaConfigurationHook,
@@ -28,13 +28,25 @@ export class ItilStandardsService {
   /**
    * Copy ITIL standard priorities to the tenant's priorities table.
    *
-   * An existing row is recognised by its family and `itil_priority_level`, never by its name: a
-   * tenant's own priority that happens to be called like an ITIL one is the tenant's, and flagging
-   * it would silently move it between the two families. Such a name is a collision against
-   * `UNIQUE (tenant, priority_name, item_type)`, so it is reported with the priority's name instead
-   * of being worked around.
+   * First checks for an existing ITIL priority by `(is_from_itil_standard = true, item_type,
+   * itil_priority_level)`. If none exists yet but the tenant already has a row matching
+   * `(priority_name, item_type)`, the rule is: an unused priority is adopted, an in-use priority is
+   * reported. A row nothing refers to (for example one left by importing standard priorities before
+   * ITIL metadata propagation) is adopted in place, so ITIL board setup is idempotent without
+   * violating `UNIQUE (tenant, priority_name, item_type)`. A row that tickets, board defaults,
+   * templates, schedules, SLA configuration or the like use would change meaning under its flag, so
+   * it is left alone and the call throws `itilPriorityNameCollision`.
+   *
+   * Every name is checked before any row is written, so a collision changes nothing. `excludeBoardId`
+   * is the board being set up or switched: its own default priority does not count as a use, other
+   * boards' defaults do.
    */
-  static async copyItilPrioritiesToTenant(trx: Knex.Transaction, tenant: string, createdBy: string): Promise<void> {
+  static async copyItilPrioritiesToTenant(
+    trx: Knex.Transaction,
+    tenant: string,
+    createdBy: string,
+    excludeBoardId?: string
+  ): Promise<void> {
     const db = tenantDb(trx, tenant);
 
     // Get ITIL standard priorities from reference table
@@ -49,6 +61,10 @@ export class ItilStandardsService {
       return;
     }
 
+    // Pass 1: decide every row; throw on the first in-use name before anything is written.
+    const toAdopt: Array<{ priorityId: string; priorityName: string; level: number }> = [];
+    const toInsert: any[] = [];
+
     for (const stdPriority of itilPriorities) {
       const existing = await db.table('priorities')
         .where('is_from_itil_standard', true)
@@ -61,19 +77,43 @@ export class ItilStandardsService {
         continue;
       }
 
-      const nameCollision = await db.table('priorities')
+      const existingByName = await db.table('priorities')
         .where('priority_name', stdPriority.priority_name)
         .where('item_type', stdPriority.item_type)
         .first('priority_id', 'priority_name');
 
-      if (nameCollision) {
-        throw new BoardLifecycleError(
-          `Cannot add the ITIL priority ‘${stdPriority.priority_name}’: a priority of this tenant already uses that name. Rename ‘${nameCollision.priority_name}’ and try again.`,
-          'features/tickets:errors.board.itilPriorityNameCollision',
-          { priority: nameCollision.priority_name }
-        );
+      if (existingByName) {
+        if (await this.isPriorityInUse(trx, tenant, existingByName.priority_id, excludeBoardId)) {
+          throw new BoardLifecycleError(
+            `Cannot add the ITIL priority ‘${stdPriority.priority_name}’: a priority of this tenant already uses that name. Rename ‘${existingByName.priority_name}’ and try again.`,
+            'features/tickets:errors.board.itilPriorityNameCollision',
+            { priority: existingByName.priority_name }
+          );
+        }
+        toAdopt.push({
+          priorityId: existingByName.priority_id,
+          priorityName: existingByName.priority_name,
+          level: stdPriority.itil_priority_level,
+        });
+        continue;
       }
 
+      toInsert.push(stdPriority);
+    }
+
+    // Pass 2: write.
+    for (const adopt of toAdopt) {
+      console.log(`[ItilStandardsService] Adopting unused priority "${adopt.priorityName}" (${adopt.priorityId}) as ITIL level ${adopt.level} for tenant ${tenant}`);
+      await db.table('priorities')
+        .where('priority_id', adopt.priorityId)
+        .update({
+          is_from_itil_standard: true,
+          itil_priority_level: adopt.level,
+          updated_at: trx.fn.now()
+        });
+    }
+
+    for (const stdPriority of toInsert) {
       const newPriorityId = uuidv4();
       console.log(`[ItilStandardsService] Inserting ITIL priority "${stdPriority.priority_name}" (${newPriorityId}) for tenant ${tenant}`);
       await db.table('priorities').insert({
@@ -92,6 +132,69 @@ export class ItilStandardsService {
     }
 
     console.log(`[ItilStandardsService] Completed copying ITIL priorities for tenant ${tenant}`);
+  }
+
+  /**
+   * Whether anything in the tenant refers to this priority by id. Every read is tenant-scoped and
+   * runs in the caller's transaction. JSON columns are matched on the id's text, which is portable
+   * and covers every shape (override objects, filter arrays, nested predicates); the id is a UUID,
+   * so a stray match can only err toward "in use".
+   *
+   * Not counted, on purpose: `board_close_rules.required_fields` (field names, not ids),
+   * `sla_organization_obligations.priority_id` (historical snapshot),
+   * `co_managed_sla_priority_mappings.customer_priority_id` (a priority of the customer's tenant),
+   * and `project_tasks` / `project_template_tasks.priority_id` (project_task priorities; the ITIL set
+   * is ticket-only, and the adopted row must match `item_type`).
+   *
+   * Checked and found to hold no ticket-priority id: `inbound_email_rules`, `rmm_alert_rules`
+   * (`priority_order` is a sort key), `co_managed_seat_arrangements.handoff_defaults`,
+   * `webhooks.event_filter`, `service_request_answer_mappings`, the text `priority` columns of
+   * notifications and workflow tasks. Not checkable: ids typed into free-form workflow definition
+   * action inputs.
+   */
+  private static async isPriorityInUse(
+    trx: Knex.Transaction,
+    tenant: string,
+    priorityId: string,
+    excludeBoardId?: string
+  ): Promise<boolean> {
+    const db = tenantDb(trx, tenant);
+    const idPattern = `%${priorityId}%`;
+
+    const columnReferrers: Array<[string, string]> = [
+      ['tickets', 'priority_id'],
+      ['ticket_templates', 'priority_id'],
+      ['recurring_ticket_definitions', 'priority_id'],
+      ['inbound_ticket_defaults', 'priority_id'],
+      ['sla_policy_targets', 'priority_id'],
+      ['co_managed_sla_priority_mappings', 'msp_priority_id'],
+      ['checklist_template_apply_rules', 'priority_id'],
+      // Renewal tickets are created with these priorities.
+      ['client_contracts', 'renewal_ticket_priority'],
+      ['default_billing_settings', 'renewal_ticket_priority'],
+    ];
+    for (const [table, column] of columnReferrers) {
+      if (await db.table(table).where(column, priorityId).first(column)) return true;
+    }
+
+    const boardDefault = db.table('boards').where('default_priority_id', priorityId);
+    if (excludeBoardId) boardDefault.whereNot('board_id', excludeBoardId);
+    if (await boardDefault.first('board_id')) return true;
+
+    // JSON: {priority: {priority_id}} overrides, the checklist rule predicate tree, notification filters.
+    const jsonReferrers: Array<[string, string]> = [
+      ['recurring_ticket_definitions', 'overrides'],
+      ['recurring_ticket_definition_clients', 'overrides'],
+      ['checklist_template_apply_rules', 'where'],
+      ['board_notification_rules', 'filter_priority_ids'],
+      ['list_views', 'settings'], // saved ticket filters: priorityId
+      ['survey_triggers', 'trigger_conditions'], // ticket_closed trigger: priority list
+    ];
+    for (const [table, column] of jsonReferrers) {
+      if (await db.table(table).whereRaw('CAST(?? AS text) LIKE ?', [column, idPattern]).first()) return true;
+    }
+
+    return false;
   }
 
   /**
@@ -188,7 +291,7 @@ export class ItilStandardsService {
   ): Promise<void> {
     // Copy ITIL priorities if priority_type is 'itil'
     if (priorityType === 'itil') {
-      await this.copyItilPrioritiesToTenant(trx, tenant, createdBy);
+      await this.copyItilPrioritiesToTenant(trx, tenant, createdBy, boardId);
 
       // SLA is a PSA-only capability. AlgaDesk tenants may use ITIL priorities for
       // ticket prioritization, but must NOT get an SLA policy auto-created — doing so

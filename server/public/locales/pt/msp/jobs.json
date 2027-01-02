@@ -96,6 +96,7 @@
     }
   },
   "stepHistory": {
+    "bankPaymentPending": "O e-mail não foi enviado porque há um pagamento bancário pendente.",
     "title": "Etapas do trabalho",
     "labels": {
       "processed": "Processado:",

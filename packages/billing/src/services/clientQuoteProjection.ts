@@ -1,10 +1,10 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { CLIENT_QUOTE_LIST_FIELDS } from '../lib/portalQuotePublication';
-import { fingerprintPublicQuoteView, PUBLIC_QUOTE_FIELDS, PUBLIC_QUOTE_ITEM_FIELDS, PUBLIC_QUOTE_LOCATION_FIELDS } from './publicQuoteView';
+import { fingerprintPublicQuoteView, PUBLIC_QUOTE_FIELDS, PUBLIC_QUOTE_ITEM_FIELDS, PUBLIC_QUOTE_LOCATION_FIELDS, type PublicQuoteView } from './publicQuoteView';
 import { resolveQuoteItemTaxesIfIncluded } from './quoteCalculationService';
 import { embedQuoteImages, resolveQuoteLineImageFiles } from './quoteLineImageService';
-import type { IQuote, IQuoteItem } from '@alga-psa/types';
+import type { IQuote, IQuoteItem, QuoteViewModel } from '@alga-psa/types';
 
 /**
  * What the signed-in portal sends to the browser for a quote.
@@ -56,6 +56,7 @@ export type ClientQuoteDetail = Pick<IQuote, (typeof CLIENT_QUOTE_DETAIL_FIELDS)
   quote_items: ClientQuoteItem[];
   contentFingerprint?: string;
   locations?: ClientQuoteLocation[];
+  snapshotLocations?: ClientQuoteLocation[];
   images?: Record<string, string>;
 };
 
@@ -130,6 +131,35 @@ export async function buildPortalQuoteDetail(
   return {
     detail: { ...fields, quote_items, locations, contentFingerprint: quote.status === 'sent' ? contentFingerprint : undefined },
     imageFiles,
+  };
+}
+
+export function projectClientQuoteSnapshotLocations(
+  locations: PublicQuoteView['locations'],
+): ClientQuoteLocation[] {
+  return locations.map(({ publicRef, ...location }) => ({ ...location, location_id: publicRef }));
+}
+
+export function projectClientQuoteSnapshot(
+  quote: Pick<IQuote, 'quote_id' | 'status'>,
+  view: PublicQuoteView,
+  lines: QuoteViewModel['line_items'],
+  rejectionReason: string | null,
+): ClientQuoteDetail {
+  const snapshotLocations = projectClientQuoteSnapshotLocations(view.locations);
+  return {
+    ...pick(view.quote as IQuote, CLIENT_QUOTE_DETAIL_FIELDS),
+    quote_id: quote.quote_id,
+    status: quote.status,
+    rejection_reason: rejectionReason,
+    quote_items: view.items.map(({ publicRef, locationRef, ...item }, index) => ({
+      ...pick(item as IQuoteItem, CLIENT_QUOTE_ITEM_FIELDS),
+      quote_item_id: publicRef,
+      location_id: locationRef,
+      is_recurring: lines[index]?.is_recurring ?? false,
+    })),
+    locations: snapshotLocations,
+    snapshotLocations,
   };
 }
 

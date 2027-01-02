@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Condiciones de pago personalizadas",
     "help": "Los cambios se aplican a futuras facturas. Las condiciones archivadas se mantienen donde ya se asignaron. Puede reutilizar un nombre archivado.",
-    "add": "Añadir condición",
+    "add": "Nueva condición de pago",
     "name": "Nombre",
     "rule": "Regla de vencimiento",
     "days": "Días después de la factura",
@@ -63,7 +63,6 @@
       "subtotal": "Subtotal de ubicación",
       "unassigned": "Elementos sin ubicación",
       "pickerPlaceholder": "Seleccione una ubicación",
-      "addLocationButton": "+ Agregar ubicación",
       "removeGroup": "Quitar ubicación",
       "emptyGroup": "Aún no hay elementos para esta ubicación.",
       "needMoreLocations": "Este cliente solo tiene una ubicación activa. Agregue una segunda ubicación en la configuración del cliente para habilitar la facturación multisitio.",
@@ -230,7 +229,6 @@
       "notSet": "Ninguna ubicación seleccionada",
       "groupHeading": "Ubicación",
       "pickerPlaceholder": "Seleccione una ubicación",
-      "addLocationButton": "+ Agregar ubicación",
       "removeGroup": "Quitar ubicación",
       "needMoreLocations": "Este cliente solo tiene una ubicación activa. Agregue una segunda ubicación en la configuración del cliente para habilitar la creación de cotizaciones para varias ubicaciones.",
       "emptyGroup": "Aún no hay elementos para esta ubicación.",
@@ -295,7 +293,11 @@
       "validUntil": "Válido hasta",
       "loadFailed": "No se pudieron cargar los detalles de la cotización. Es posible que no tenga acceso a esta cotización.",
       "acceptFailed": "No se pudo aceptar la cotización. Inténtelo de nuevo.",
-      "rejectFailed": "No se pudo rechazar la cotización. Inténtelo de nuevo."
+      "rejectFailed": "No se pudo rechazar la cotización. Inténtelo de nuevo.",
+      "totalChanged": {
+        "title": "El total ha cambiado",
+        "body": "El total cambió de {{previous}} a {{total}}. Esta cotización no se ha aceptado. Para aceptarla con el nuevo total, vuelva a seleccionar Aceptar cotización."
+      }
     },
     "publicDecision": {
       "accepted": {
@@ -313,7 +315,7 @@
       },
       "changed": {
         "title": "Esta cotización ha cambiado",
-        "body": "Esta cotización ha cambiado desde que la abrió. Póngase en contacto con nosotros."
+        "body": "Esta cotización ha cambiado desde que la abrió. Vuelva a cargar la página para ver el total actualizado."
       },
       "optionalItems": "Elementos opcionales",
       "optionalHint": "Elija los elementos opcionales que desea. Su selección se envía al aceptar.",
@@ -521,7 +523,6 @@
       "mixBoth": "recurrente y único",
       "mixRecurring": "recurrente",
       "mixOneTime": "único",
-      "addLocation": "+ Añadir ubicación",
       "fromTemplate": "+ Desde plantilla"
     },
     "clientFacing": {
@@ -581,6 +582,42 @@
       "transferred": "Transferido",
       "transaction": "Actividad de crédito",
       "balance": "saldo {{amount}}"
+    },
+    "client": {
+      "title": "Crédito y reembolsos",
+      "policyAutomatic": "El crédito se usa automáticamente en las facturas aptas.",
+      "policyStaff": "El personal de su proveedor aplica su crédito a las facturas.",
+      "refundCredit": "Crédito por reembolso (no caduca)",
+      "neverExpires": "No caduca",
+      "includesNeverExpires": "Incluye {{amount}} de crédito que no caduca",
+      "held": "{{amount}} retenido, no disponible por ahora",
+      "onHold": "Retenido",
+      "none": "No hay crédito disponible",
+      "repaymentDue": "Nuevo pago pendiente",
+      "amountDue": "Importe pendiente ahora: {{amount}}",
+      "remaining": "Quedan {{amount}}",
+      "remainingHeld": "Quedan {{amount}}, retenidos",
+      "fromInvoice": "De la factura",
+      "usedOnInvoice": "Usado en la factura",
+      "restoredFromInvoice": "Restituido desde la factura",
+      "creditNote": "Nota de crédito",
+      "invoiceHistory": "Reembolsos y crédito de esta factura",
+      "historyFailed": "No se pudo cargar el historial de crédito.",
+      "method": {
+        "card": "tarjeta original",
+        "bankAccount": "cuenta bancaria original",
+        "original": "método de pago original"
+      },
+      "event": {
+        "cashReturned": "Devuelto a: {{method}}",
+        "repayment": "Devolución de pago: reembolsado a {{method}}",
+        "cashInProgress": "Reembolso en curso: {{method}}",
+        "cashNotCompleted": "Reembolso no completado: {{method}}",
+        "refundCreditIssued": "Crédito por reembolso emitido",
+        "creditIssued": "Crédito emitido",
+        "creditApplied": "Crédito usado",
+        "creditRestored": "Crédito restituido"
+      }
     }
   },
   "dashboard": {

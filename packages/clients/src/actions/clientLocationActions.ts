@@ -1,6 +1,8 @@
 'use server';
 
+import type { ClientLocationContact } from '@alga-psa/types';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { BillingProfileAssignmentError } from '@alga-psa/shared/billingClients/billingProfileAssignment';
 import type { IClientLocation } from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth';
 import { withTransaction } from '@alga-psa/db';
@@ -77,6 +79,10 @@ function clientLocationActionErrorFrom(error: unknown): ClientLocationActionErro
   if (error instanceof StructuralLocationError) {
     return error.actionError;
   }
+  if (error instanceof BillingProfileAssignmentError) {
+    const key = error.code === 'noOwningClient' ? 'recordNotFound' : error.code;
+    return actionError(error.message, `msp/clients:errors.billingProfile.${key}`);
+  }
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {
       return permissionError(error.message);
@@ -152,11 +158,7 @@ export const getClientLocations = withAuth(async (user, { tenant }, clientId: st
   }
 });
 
-export interface ClientLocationContact {
-  contact_name_id: string;
-  full_name: string;
-  is_primary: boolean;
-}
+export type { ClientLocationContact } from '@alga-psa/types';
 
 async function readClientLocationContacts(
   trx: Knex.Transaction,

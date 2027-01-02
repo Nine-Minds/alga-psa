@@ -36,9 +36,14 @@ export interface IQuoteItem extends TenantEntity {
   /** Snapshot of the catalog item's description taken when the line was added
    *  or its catalog selection changed. Null for custom/discount lines, for
    *  catalog rows whose description was empty at capture time, and for rows
-   *  created before this column existed. Never refreshed from the catalog
-   *  after capture. */
+   *  created before this column existed. Never refreshed automatically: it
+   *  changes only through an explicit write that names this line (a user edit
+   *  or "Use current product description"). */
   catalog_description?: string | null;
+  /** True when, at the line's last explicit write, `catalog_description`
+   *  differed from the product's catalog text. Server-derived; never accepted
+   *  from callers. */
+  catalog_description_edited?: boolean;
   quantity: number;
   unit_price: number;
   cost?: number | null;
@@ -67,6 +72,8 @@ export interface IQuoteItem extends TenantEntity {
   /** Read-only, client-portal payload only: exact percentage behind `tax_amount_if_included`, so the preview can re-tax the row on its discounted base. Never persisted. */
   tax_rate_if_included?: number | null;
   location_id?: string | null;
+  /** Set by recalculation when this taxable row's region had no active rate: its tax is stored as 0, not calculated. */
+  tax_unresolved?: boolean;
   /** The document the line's picture came from. Server-written. */
   image_document_id?: string | null;
   /** The stored preview the quote shows; null while that preview is still being made. Server-written. */
@@ -167,6 +174,16 @@ export interface IQuote extends TenantEntity {
   updated_at?: ISO8601String;
   quote_items?: IQuoteItem[];
   quote_activities?: IQuoteActivity[];
+  /** Returned by an update that changed the client on a draft quote. Never stored on the quote. */
+  tax_area_changes?: IQuoteTaxAreaChanges;
+}
+
+/** What a client change did to the tax areas saved on a quote's non-discount lines. */
+export interface IQuoteTaxAreaChanges {
+  /** The old client's area was replaced; `to` is null when nothing resolves one. */
+  changed: Array<{ quote_item_id: string; from: string; to: string | null }>;
+  /** Not one of the old client's areas, so left as it was. */
+  kept: Array<{ quote_item_id: string; tax_region: string }>;
 }
 
 export interface IQuoteWithClient extends IQuote {

@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Conditions de paiement personnalisées",
     "help": "Les modifications concernent les prochaines factures. Les conditions archivées restent en vigueur là où elles sont attribuées. Vous pouvez réutiliser un nom archivé.",
-    "add": "Ajouter une condition",
+    "add": "Nouvelle condition de paiement",
     "name": "Nom",
     "rule": "Règle d’échéance",
     "days": "Jours après la facture",
@@ -63,7 +63,6 @@
       "subtotal": "Sous-total de l'emplacement",
       "unassigned": "Éléments sans emplacement",
       "pickerPlaceholder": "Sélectionnez un emplacement",
-      "addLocationButton": "+ Ajouter un emplacement",
       "removeGroup": "Retirer l'emplacement",
       "emptyGroup": "Aucun élément pour le moment pour cet emplacement.",
       "needMoreLocations": "Ce client n'a qu'un seul emplacement actif. Ajoutez un deuxième emplacement dans les paramètres du client pour activer la facturation multi-sites.",
@@ -230,7 +229,6 @@
       "notSet": "Aucun emplacement sélectionné",
       "groupHeading": "Emplacement",
       "pickerPlaceholder": "Sélectionnez un emplacement",
-      "addLocationButton": "+ Ajouter un emplacement",
       "removeGroup": "Retirer l'emplacement",
       "needMoreLocations": "Ce client n'a qu'un seul emplacement actif. Ajoutez un deuxième emplacement dans les paramètres du client pour activer les devis multi-sites.",
       "emptyGroup": "Aucun élément pour le moment pour cet emplacement.",
@@ -295,7 +293,11 @@
       "validUntil": "Valable jusqu'au",
       "loadFailed": "Impossible de charger les détails du devis. Vous n’avez peut-être pas accès à ce devis.",
       "acceptFailed": "Impossible d’accepter le devis. Veuillez réessayer.",
-      "rejectFailed": "Impossible de refuser le devis. Veuillez réessayer."
+      "rejectFailed": "Impossible de refuser le devis. Veuillez réessayer.",
+      "totalChanged": {
+        "title": "Le total a changé",
+        "body": "Le total est passé de {{previous}} à {{total}}. Ce devis n’a pas été accepté. Pour l’accepter au nouveau total, sélectionnez de nouveau Accepter le devis."
+      }
     },
     "publicDecision": {
       "accepted": {
@@ -313,7 +315,7 @@
       },
       "changed": {
         "title": "Ce devis a été modifié",
-        "body": "Ce devis a été modifié depuis que vous l'avez ouvert. Veuillez nous contacter."
+        "body": "Ce devis a été modifié depuis que vous l'avez ouvert. Veuillez recharger la page pour voir le total mis à jour."
       },
       "optionalItems": "Éléments facultatifs",
       "optionalHint": "Choisissez les éléments facultatifs souhaités. Votre choix est envoyé lors de l'acceptation.",
@@ -521,7 +523,6 @@
       "mixBoth": "récurrent et ponctuel",
       "mixRecurring": "récurrent",
       "mixOneTime": "ponctuel",
-      "addLocation": "+ Ajouter un emplacement",
       "fromTemplate": "+ À partir du modèle"
     },
     "clientFacing": {
@@ -581,6 +582,42 @@
       "transferred": "Transféré",
       "transaction": "Activité de crédit",
       "balance": "solde {{amount}}"
+    },
+    "client": {
+      "title": "Avoirs et remboursements",
+      "policyAutomatic": "L’avoir est utilisé automatiquement sur les factures éligibles.",
+      "policyStaff": "Le personnel de votre prestataire impute votre avoir sur les factures.",
+      "refundCredit": "Avoir de remboursement (n’expire jamais)",
+      "neverExpires": "N’expire jamais",
+      "includesNeverExpires": "Comprend {{amount}} d’avoir qui n’expire jamais",
+      "held": "{{amount}} bloqué, non disponible pour le moment",
+      "onHold": "Bloqué",
+      "none": "Aucun avoir disponible",
+      "repaymentDue": "Nouveau paiement à effectuer",
+      "amountDue": "Montant désormais dû : {{amount}}",
+      "remaining": "{{amount}} restant",
+      "remainingHeld": "{{amount}} restant, bloqué",
+      "fromInvoice": "Issu de la facture",
+      "usedOnInvoice": "Utilisé sur la facture",
+      "restoredFromInvoice": "Rétabli depuis la facture",
+      "creditNote": "Note de crédit",
+      "invoiceHistory": "Remboursements et avoirs de cette facture",
+      "historyFailed": "Impossible de charger l’historique des avoirs.",
+      "method": {
+        "card": "carte d’origine",
+        "bankAccount": "compte bancaire d’origine",
+        "original": "moyen de paiement d’origine"
+      },
+      "event": {
+        "cashReturned": "Remboursé sur : {{method}}",
+        "repayment": "Paiement à refaire : remboursé sur {{method}}",
+        "cashInProgress": "Remboursement en cours : {{method}}",
+        "cashNotCompleted": "Remboursement non abouti : {{method}}",
+        "refundCreditIssued": "Avoir de remboursement émis",
+        "creditIssued": "Avoir émis",
+        "creditApplied": "Avoir utilisé",
+        "creditRestored": "Avoir rétabli"
+      }
     }
   },
   "dashboard": {

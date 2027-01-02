@@ -16,7 +16,7 @@ import type { NarrowGhostTickets } from './ghostUsage';
  * The callback validates the ticket root even for a viewer without a restriction.
  */
 export async function ghostTicketNarrowing(
-  conn: Knex | Knex.Transaction,
+  conn: Knex,
   tenant: string,
   user: IUserWithRoles,
   requestCache?: AuthorizationRequestCache,

@@ -10,6 +10,7 @@ import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { TrendingUp, TrendingDown, Clock, AlertTriangle, CheckCircle, PauseCircle } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { SlaReportTicketLink } from '../SlaReportTicketLink';
 import { ISlaOverview } from '../../types';
 
 interface SlaMetricsCardsProps {
@@ -22,11 +23,11 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-block">
         {[...Array(4)].map((_, i) => (
           <Card key={i}>
-            <CardContent className="p-6">
-              <div className="animate-pulse pt-6">
+            <CardContent className="pt-card-y">
+              <div className="animate-pulse">
                 <div className="h-4 bg-muted rounded w-1/2 mb-2"></div>
                 <div className="h-8 bg-muted rounded w-3/4"></div>
               </div>
@@ -54,18 +55,30 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
     {
       title: t('sla.dashboard.metrics.overallCompliance', { defaultValue: 'Overall compliance' }),
       value: `${data.compliance.overallRate}%`,
-      subtitle: t('sla.dashboard.metrics.ticketsTracked', {
+      href: data.links?.tracked,
+      subtitle: <SlaReportTicketLink href={data.links?.tracked}>{t('sla.dashboard.metrics.ticketsTracked', {
         defaultValue_one: '{{count}} ticket tracked',
         defaultValue_other: '{{count}} tickets tracked',
         count: data.compliance.totalTickets
-      }),
+      })}</SlaReportTicketLink>,
       icon: data.compliance.overallRate >= 90 ? CheckCircle : data.compliance.overallRate >= 70 ? TrendingUp : TrendingDown,
       ...overallStatus
     },
     {
       title: t('sla.dashboard.labels.responseSla', { defaultValue: 'Response SLA' }),
       value: `${data.compliance.responseRate}%`,
-      subtitle: t('sla.dashboard.metrics.metBreached', {
+      href: data.links?.responseMeasured,
+      subtitle: data.links ? (
+        <>
+          <SlaReportTicketLink href={data.links.responseMet}>
+            {t('sla.dashboard.metrics.responseMet', { defaultValue: '{{count}} met', count: data.compliance.responseMetCount })}
+          </SlaReportTicketLink>
+          {' / '}
+          <SlaReportTicketLink href={data.links.responseBreached}>
+            {t('sla.dashboard.metrics.responseBreached', { defaultValue: '{{count}} breached', count: data.compliance.responseBreachedCount })}
+          </SlaReportTicketLink>
+        </>
+      ) : t('sla.dashboard.metrics.metBreached', {
         defaultValue: '{{met}} met / {{breached}} breached',
         met: data.compliance.responseMetCount,
         breached: data.compliance.responseBreachedCount
@@ -76,6 +89,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
     {
       title: t('sla.dashboard.metrics.atRisk', { defaultValue: 'At risk' }),
       value: data.atRiskCount.toString(),
+      href: data.links?.atRisk,
       subtitle: t('sla.dashboard.metrics.approachingBreach', { defaultValue: 'tickets approaching breach' }),
       icon: AlertTriangle,
       color: 'text-warning',
@@ -84,6 +98,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
     {
       title: t('sla.dashboard.metrics.currentlyPaused', { defaultValue: 'Currently paused' }),
       value: data.pausedCount.toString(),
+      href: data.links?.paused,
       subtitle: t('sla.dashboard.metrics.pausedSla', { defaultValue: 'tickets with paused SLA' }),
       icon: PauseCircle,
       color: 'text-primary',
@@ -92,15 +107,15 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
   ];
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-block">
       {metrics.map((metric, index) => (
         <Card key={index}>
-          <CardContent className="p-6">
-            <div className="flex items-start justify-between pt-6">
+          <CardContent className="pt-card-y">
+            <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">{metric.title}</p>
-                <p className={`text-2xl font-bold mt-1 ${metric.color}`}>{metric.value}</p>
-                <p className="text-xs text-muted-foreground mt-1">{metric.subtitle}</p>
+                <p className={`text-2xl font-bold mt-label ${metric.color}`}><SlaReportTicketLink href={metric.href}>{metric.value}</SlaReportTicketLink></p>
+                <p className="text-xs text-muted-foreground mt-title">{metric.subtitle}</p>
               </div>
               <div className={`p-2 rounded-lg ${metric.bgColor}`}>
                 <metric.icon className={`h-5 w-5 ${metric.color}`} />

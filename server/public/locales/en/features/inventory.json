@@ -25,7 +25,6 @@
     "runReport": "Run report",
     "running": "Running…",
     "saveFailed": "Save failed",
-    "search": "Search",
     "status": "Status",
     "to": "To",
     "today": "Today",
@@ -174,6 +173,7 @@
         "cutoverRisk": "cutover {{date}} — {{backordered}} of {{ordered}} backordered",
         "cutoverStaging": "cutover {{date}} — {{staged}} of {{ordered}} staged",
         "vanShortage": "{{service}} shortage with {{jobs}} installs today",
+        "vanShortageNoJobs": "{{service}} shortage",
         "overdueLoaner": "{{service}} loaner {{days}}d overdue",
         "ghostTech": "closed {{count}} hardware tickets, no parts billed",
         "rmaVendor": "owes credit — no response {{days}} days",
@@ -338,9 +338,12 @@
       },
       "margin": {
         "title": "Margin MTD",
+        "atRiskTitle": "Margin at risk",
         "vsLastMonth": "vs last mo",
         "meta": "{{margin}} margin · {{revenue}} rev · {{cogs}} COGS",
         "priceCreep": "{{count}} quote(s) and {{sos}} still at old cost — {{amount}} margin at risk.",
+        "priceCreepQuotes": "{{count}} quote(s) still at old cost — {{amount}} margin at risk.",
+        "priceCreepSos": "{{sos}} still at old cost — {{amount}} margin at risk.",
         "noSos": "no open SOs"
       },
       "rma": {
@@ -358,8 +361,10 @@
       "subtitle": "{{count}} dated cutover(s)",
       "eyebrow": "This week",
       "scope": "{{qty}}× {{name}} — {{staged}} staged · {{backordered}} backordered",
+      "scopeStaged": "{{qty}}× {{name}} — {{staged}} staged",
       "itemFallback": "item",
       "scopeFallback": "{{staged}} staged · {{backordered}} backordered",
+      "scopeStagedFallback": "{{staged}} staged",
       "feeder": "Fed by {{po}} {{vendor}}, ETA {{eta}} — {{slack}}d slack.",
       "vendorFallback": "vendor",
       "noEta": "no ETA",
@@ -712,6 +717,7 @@
     },
     "vendorProducts": {
       "costNonNegative": "Vendor cost must be a non-negative amount.",
+      "currencyRequired": "Choose a currency for this price list entry.",
       "duplicate": "This vendor offer already exists. Refresh and edit the existing offer.",
       "recordInvalid": "The selected vendor or product is no longer valid. Please refresh and try again.",
       "vendorAndProductRequired": "Choose both a vendor and a product before saving the offer."
@@ -925,7 +931,8 @@
     "actions": {
       "addComponent": "Add component",
       "createKit": "Create kit",
-      "createSalesOrder": "Create sales order",
+      "newKit": "New kit",
+      "createSalesOrder": "New sales order",
       "productSettings": "Open product settings",
       "updateQuantity": "Update quantity",
       "viewSalesOrders": "View sales orders"
@@ -1092,8 +1099,6 @@
       "overdueSuffix": " · {{n}} overdue"
     },
     "filter": {
-      "label": "Show",
-      "all": "All loaners",
       "overdue": "Overdue only"
     },
     "empty": {
@@ -1122,6 +1127,7 @@
   },
   "locations": {
     "addLocation": "Add location",
+    "newLocation": "New location",
     "addressLabel": "Address (optional)",
     "assignedPlaceholder": "Whose location is this?",
     "cityPlaceholder": "City",
@@ -1271,6 +1277,7 @@
       "submit": "Submit"
     },
     "addPurchaseOrder": "Add purchase order",
+    "newPurchaseOrder": "New purchase order",
     "allVendors": "All vendors",
     "amountOnOrder": "{{amount}} on order",
     "mixedCurrencyOnOrder": "{{count}} purchase orders on order across multiple currencies",
@@ -1419,9 +1426,6 @@
       "repaired": "Repaired"
     },
     "ageAtVendor": "{{days}}d at vendor",
-    "filters": {
-      "statusActive": "Showing {{status}} RMA cases."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "RMA reference",
@@ -1560,7 +1564,7 @@
       "confirmShipment": "Confirm shipment",
       "confirming": "Confirming…",
       "createBackorderPo": "Create draft PO for backorder",
-      "createDropShipPo": "Create drop-ship PO",
+      "createDropShipPo": "Add drop-ship PO",
       "createPo": "Create PO",
       "creating": "Creating…",
       "document": "Document",
@@ -1578,6 +1582,7 @@
       "printLabel": "Print label"
     },
     "addSalesOrder": "Add sales order",
+    "newSalesOrder": "New sales order",
     "allocationMode": {
       "hard": "Hard",
       "soft": "Soft"
@@ -1676,8 +1681,8 @@
       "unitPriceIn": "Unit price ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Showing sales orders using {{kit}}.",
-      "invoiceableActive": "Showing sales orders with fulfilled, uninvoiced items."
+      "invoiceable": "Fulfilled, not invoiced",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "From quote",
     "fulfillDialog": {
@@ -2047,7 +2052,7 @@
       "open": "Open",
       "void": "Void"
     },
-    "addBill": "Add bill",
+    "addBill": "New bill",
     "allStatuses": "All statuses",
     "billCreated": "Bill created (draft).",
     "billLoadError": "Couldn't load the bill.",
@@ -2145,6 +2150,7 @@
   },
   "vendors": {
     "addVendor": "Add vendor",
+    "newVendor": "New vendor",
     "columns": {
       "contact": "Contact",
       "email": "Email",

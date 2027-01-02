@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { formatLocalYMD } from '@alga-psa/ui/components/DateRangePicker';
 import { resolveReportRange } from '@alga-psa/reporting/actions/reportRange';
-import { formatHours } from '../reportPrimitives';
+import { formatHours, ReportTicketLink } from '../reportPrimitives';
 import type { ReportBucket, ReportRangeEcho } from '@alga-psa/reporting/actions/helpdeskReportActions';
 import type { ReportRangeInput } from '@alga-psa/reporting/actions/reportRange';
 import type { ReportRosterScope } from '@alga-psa/reporting/catalog';
@@ -121,28 +121,31 @@ export function formatDurationMinutes(value: number | null, emptyText: string): 
   return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
 }
 
-export function BucketList({ title, buckets, emptyText }: { title: string; buckets: ReportBucket[]; emptyText: string }) {
+export function BucketList({ title, buckets, emptyText, description }: { title: string; buckets: ReportBucket[]; emptyText: string; description?: string }) {
   const max = Math.max(...buckets.map((bucket) => bucket.count), 1);
 
   return (
-    <div className="rounded-md border border-[rgb(var(--color-border-200))] p-4">
+    <div className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
       <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">{title}</h3>
-      <div className="mt-3 space-y-3">
+      {description && <p className="mt-title text-sm text-[rgb(var(--color-text-500))]">{description}</p>}
+      <div className="mt-head space-y-block">
         {buckets.length === 0 ? (
           <p className="text-sm text-[rgb(var(--color-text-500))]">{emptyText}</p>
         ) : (
-          buckets.map((bucket) => (
-            <div key={bucket.label}>
-              <div className="mb-1 flex items-center justify-between gap-3 text-sm">
-                <span className="truncate text-[rgb(var(--color-text-700))]">{bucket.label}</span>
-                <span className="font-medium text-[rgb(var(--color-text-900))]">{bucket.count}</span>
-              </div>
-              <div className="h-2 rounded-full bg-[rgb(var(--color-border-200))]">
-                <div
-                  className="h-2 rounded-full bg-[rgb(var(--color-primary-500))]"
-                  style={{ width: `${Math.max(6, (bucket.count / max) * 100)}%` }}
-                />
-              </div>
+          buckets.map((bucket, index) => (
+            <div key={bucket.href ?? `${bucket.label}-${index}`}>
+              <ReportTicketLink href={bucket.href} className="block">
+                <div className="mb-fact flex items-center justify-between gap-block text-sm">
+                  <span className="truncate">{bucket.label}</span>
+                  <span className="font-medium">{bucket.count}</span>
+                </div>
+                <div aria-hidden="true" className="h-2 rounded-full bg-[rgb(var(--color-border-200))]">
+                  <div
+                    className="h-full rounded-full bg-[rgb(var(--color-primary-500))]"
+                    style={{ width: `${bucket.count > 0 ? Math.max(6, (bucket.count / max) * 100) : 0}%` }}
+                  />
+                </div>
+              </ReportTicketLink>
             </div>
           ))
         )}

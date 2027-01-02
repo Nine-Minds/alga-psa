@@ -3,7 +3,7 @@
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { Temporal } from '@js-temporal/polyfill';
-import { withTransaction, createTenantKnex, resolveTenantToday } from '@alga-psa/db';
+import { withTransaction, createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import {
@@ -25,10 +25,14 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { generateInvoiceNumber } from './invoiceGeneration';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
-import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
+import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
+import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { TaxService } from '../services/taxService';
+import { calculateTaxAfterCommit } from '../lib/tax-provider/calculateAfterCommit';
 import * as invoiceService from '../services/invoiceService';
+import { isTaxConfigurationError } from '../errors/manualInvoiceErrors';
 
 export interface InvoiceableSalesOrderForBilling {
   so_id: string;
@@ -171,6 +175,7 @@ function expectedSalesOrderInvoiceErrorMessage(error: unknown): string | null {
   if (!(error instanceof Error)) return null;
 
   if (
+    isTaxConfigurationError(error) ||
     error.message === 'Unauthorized' ||
     error.message === 'No tenant found' ||
     error.message === 'Quantity must be greater than 0' ||
@@ -225,8 +230,8 @@ export const generateInvoiceForSalesOrder = withAuth(
     // above is safe to key them on; the authoritative state is re-read under the lock.
     let session: Awaited<ReturnType<typeof invoiceService.validateSessionAndTenant>>['session'];
     let client: any;
-    let invoiceDate: string;
     let taxSource: any;
+    let taxProviderStamp: { tax_provider?: string } = {};
     try {
       ({ session } = await invoiceService.validateSessionAndTenant());
       client = await invoiceService.getClientDetails(db, tenant, header.client_id);
@@ -245,14 +250,12 @@ export const generateInvoiceForSalesOrder = withAuth(
             'Client billing email is required',
         };
       }
-      // Tenant-local today, resolved once per order: the invoice date and the due date
-      // derived from it share this value so they cannot drift (e.g. across midnight).
-      invoiceDate = (await resolveTenantToday(db, tenant)).toString();
       const source = await getInitialInvoiceTaxSource(header.client_id);
       if (isActionMessageError(source) || isActionPermissionError(source)) {
         return { success: false, invoiced: 0, error: getErrorMessage(source) };
       }
       taxSource = source;
+      taxProviderStamp = await resolveTaxProviderStamp(db, tenant, header.client_id, source as string);
     } catch (error) {
       const expected = expectedSalesOrderInvoiceErrorMessage(error);
       if (expected) {
@@ -262,7 +265,7 @@ export const generateInvoiceForSalesOrder = withAuth(
     }
 
     try {
-      return await withTransaction(db, async (trx: Knex.Transaction) => {
+      const result = await withTransaction(db, async (trx: Knex.Transaction) => {
         const so = await trx('sales_orders').where({ tenant, so_id: soId }).forUpdate().first();
         if (!so) {
           return {
@@ -351,10 +354,17 @@ export const generateInvoiceForSalesOrder = withAuth(
         const taxService = new TaxService();
         let invoiceId: string;
 
+        // The sales order screen has no tax control, so a line without a rate
+        // carries no choice. A tax provider invoice saves non-taxable only when
+        // someone chose it; other invoices keep reading the null as before.
+        const chargeItems = isTaxProviderInvoice(existingDraft ?? { ...taxProviderStamp, tax_source: taxSource })
+          ? items.map((item) => ({ ...item, tax_rate_id: item.tax_rate_id ?? undefined }))
+          : items;
+
         if (existingDraft) {
           invoiceId = existingDraft.invoice_id;
           const totalBefore = Math.round(Number(existingDraft.total_amount ?? 0));
-          await invoiceService.persistManualInvoiceCharges(trx, invoiceId, items as any, client, session, tenant);
+          await invoiceService.persistManualInvoiceCharges(trx, invoiceId, chargeItems as any, client, session, tenant);
           await invoiceService.calculateAndDistributeTax(trx, invoiceId, client, taxService, tenant);
 
           // Totals like updateInvoiceTotalsAndRecordTransaction, but the transaction row
@@ -389,12 +399,15 @@ export const generateInvoiceForSalesOrder = withAuth(
           // invoice and the invoiced counters share one commit.
           invoiceId = uuidv4();
           const invoiceNumber = await generateInvoiceNumber(trx);
+          const { invoiceDate, billingTerms } = await resolveInvoiceDates(trx, tenant, {
+            clientId: so.client_id,
+          });
           await trx('invoices').insert({
             invoice_id: invoiceId,
             tenant,
             client_id: so.client_id,
             invoice_date: invoiceDate,
-            ...invoiceTermSnapshot(await resolveInvoiceBillingTerms(trx, tenant, so.client_id, invoiceDate)),
+            ...invoiceTermSnapshot(billingTerms!),
             invoice_number: invoiceNumber,
             status: 'draft',
             currency_code: so.currency_code,
@@ -405,8 +418,9 @@ export const generateInvoiceForSalesOrder = withAuth(
             is_manual: true,
             is_prepayment: false,
             tax_source: taxSource,
+            ...taxProviderStamp,
           });
-          await invoiceService.persistManualInvoiceCharges(trx, invoiceId, items as any, client, session, tenant);
+          await invoiceService.persistManualInvoiceCharges(trx, invoiceId, chargeItems as any, client, session, tenant);
           await invoiceService.calculateAndDistributeTax(trx, invoiceId, client, taxService, tenant);
           await invoiceService.updateInvoiceTotalsAndRecordTransaction(
             trx,
@@ -442,6 +456,10 @@ export const generateInvoiceForSalesOrder = withAuth(
           invoiceId,
         };
       });
+      if (result.success && 'invoiceId' in result && result.invoiceId) {
+        await calculateTaxAfterCommit(db, tenant, result.invoiceId);
+      }
+      return result;
     } catch (error) {
       const expected = expectedSalesOrderInvoiceErrorMessage(error);
       if (expected) {

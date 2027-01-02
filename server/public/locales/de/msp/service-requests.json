@@ -1,10 +1,8 @@
 {
   "management": {
     "title": "Serviceanfragen",
-    "description": "Entwürfe, veröffentlichte und archivierte Serviceanfragen-Definitionen verwalten.",
-    "showArchived": "Archivierte anzeigen",
     "showArchivedWithCount": "Archivierte anzeigen ({{count}})",
-    "createBlank": "Leere erstellen",
+    "createBlank": "Neue Serviceanfrage",
     "startFromExample": "Mit Beispiel beginnen",
     "loading": "Serviceanfragen werden geladen…",
     "columns": {
@@ -274,10 +272,10 @@
           "noClients": "Noch keine Kunden ausgewählt.",
           "selectedClients": "Ausgewählte Kunden",
           "removeClient": "{{name}} entfernen",
-          "groupsOf": "Kundenbenutzergruppen von {{name}}",
+          "groupsOf": "Kontaktgruppen von {{name}}",
           "groupLabel": "{{group}} ({{client}})",
           "loadingGroups": "Gruppen werden geladen...",
-          "noGroups": "Dieser Kunde hat keine Kundenbenutzergruppen.",
+          "noGroups": "Dieser Kunde hat keine Kontaktgruppen.",
           "groupsHelp": "Jeder Kunde gilt entweder für alle seine Benutzer oder nur für die Mitglieder ausgewählter Gruppen. Eine Gruppe gewährt nur Mitgliedern des eigenen Kunden Zugriff. Ein Kunde kann nicht für alle Benutzer freigegeben sein und zugleich ausgewählte Gruppen haben.",
           "emptyWarning": "Niemand sieht dieses Formular, bis Sie eine Zielgruppe hinzufügen.",
           "save": "Zielgruppe speichern",
@@ -341,7 +339,9 @@
         "pending": "Ausstehend",
         "succeeded": "Erfolgreich",
         "failed": "Fehlgeschlagen",
-        "cancelled": "Abgebrochen"
+        "cancelled": "Abgebrochen",
+        "awaiting_payment": "Warten auf Zahlung",
+        "unpaid": "Nicht bezahlt"
       },
       "requesterUser": "Anfragender Benutzer",
       "client": "Kunde",
@@ -373,7 +373,9 @@
         "service_request_submission_cancelled": "Einreichung abgebrochen",
         "service_request_submission_mapping_applied": "Antwortzuordnung angewendet",
         "service_request_submission_mapping_field_applied": "Zugeordnetes Feld aktualisiert",
-        "service_request_submission_mapping_field_failed": "Zugeordnetes Feld fehlgeschlagen"
+        "service_request_submission_mapping_field_failed": "Zugeordnetes Feld fehlgeschlagen",
+        "service_request_submission_awaiting_payment": "Warten auf Zahlung",
+        "service_request_submission_payment_not_completed": "Zahlung wurde nicht abgeschlossen"
       },
       "mapping": {
         "title": "Antwortzuordnung",
@@ -1022,6 +1024,15 @@
     "noAccess": {
       "title": "Sie können keine Serviceanfragen einreichen",
       "description": "Zum Einreichen einer Anfrage für einen Kundenkontakt sind Berechtigungen zum Erstellen von Tickets sowie zum Anzeigen von Kunden und Kontakten erforderlich. Bitten Sie einen Administrator, den Zugriff zu gewähren."
-    }
+    },
+    "failedTitle": "Anfrage gespeichert, Verarbeitung fehlgeschlagen",
+    "failedBody": "Die Anfrage wurde gespeichert, aber die Verarbeitung ist fehlgeschlagen. Den Grund finden Sie in den Übermittlungsdetails der Anfrage.",
+    "pendingTitle": "Anfrage gespeichert",
+    "pendingBody": "Die Anfrage wurde gespeichert und wird noch verarbeitet.",
+    "awaitingPaymentTitle": "Anfrage gespeichert, wartet auf Zahlung",
+    "awaitingPaymentBody": "Die Bestellung ist erst abgeschlossen, wenn der Kunde bezahlt hat und die Lizenz ausgestellt wurde.",
+    "unpaidTitle": "Anfrage gespeichert, nicht bezahlt",
+    "unpaidBody": "Der Bezahlvorgang wurde ohne Zahlung beendet. Die Anfrage kann erneut eingereicht werden.",
+    "cancelledTitle": "Diese Anfrage wurde abgebrochen"
   }
 }

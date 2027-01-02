@@ -4,14 +4,16 @@ import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { getInvoiceForRendering } from './invoiceQueries';
+import { isNumberPendingExternal } from '../services/accountingSync/invoiceNumberSource';
 import { createPDFGenerationService, publishGeneratedDocumentsToClient } from '../services/pdfGenerationService';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
-import { formatCurrency, formatLocalizedCalendarDate, isValidEmail, enqueueImmediateJob } from '@alga-psa/core';
+import { formatCurrency, formatCurrencyFromMinorUnits, formatLocalizedCalendarDate, isValidEmail, enqueueImmediateJob } from '@alga-psa/core';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import Handlebars from 'handlebars';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { isMspPrincipalUserType } from '@alga-psa/types';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getClientById } from '@alga-psa/shared/billingClients/clients';
 import {
@@ -23,10 +25,16 @@ import {
   type InvoiceCopySource,
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { resolveInvoiceBillingRecipient } from '../services/invoiceBillingRecipientService';
-import { ensureInvoiceEmailLinks } from '../services/ensureInvoiceEmailLinks';
+import { ensureInvoiceEmailLinks, insertBeforeBodyClose } from '../services/ensureInvoiceEmailLinks';
+import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { getInvoiceEmailLinkContext } from './invoiceEmailLinkContext';
-import { hasAlgaPayPendingPayment } from '../services/algapay/hostedLinkResolver';
-import { buildInvoiceEmailJobPayload, type InvoiceCopyOptions } from '../lib/invoiceEmailJobPayload';
+import {
+  getAlgaPayInvoiceEmailCollection,
+  hasAlgaPayPendingPayment,
+  hasAlgaPayRepaymentHold,
+} from '../services/algapay/hostedLinkResolver';
+import { authorizeInvoicesForZip } from '../lib/invoiceZipAuthorization';
+import { buildInvoiceEmailJobPayload, isInvoicePaidReceipt, type InvoiceCopyOptions } from '../lib/invoiceEmailJobPayload';
 import {
   AlgaPayDeliveryOwnerConflictError,
   createKnexAlgaPaySyncStore,
@@ -35,6 +43,7 @@ import {
   isAlgaPayFlagEnabled,
   isAlreadyAcknowledgedDeliveryRetry,
   prepareAlgaPayDeliveryRecord,
+  resolveInitialInvoiceEmailBalance,
   resolveInvoiceDeliveryPlan,
   type AlgaPayDeliveryIncompatibilityCode,
   type AlgaPayDeliveryRouteDecision,
@@ -114,37 +123,48 @@ export const scheduleInvoiceZipAction = withAuth(async (
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
+  // The portal has its own single-invoice download.
+  if (!isMspPrincipalUserType(user.user_type)) {
+    return permissionError('Permission denied: operation not available in client portal', 'msp/billing:errors.permissions.clientPortalUnavailable');
+  }
 
   if (!invoiceIds || invoiceIds.length === 0) {
     return actionError('Select at least one invoice to generate PDFs.', 'msp/invoicing:errors.jobs.selectInvoicesPdf');
   }
-  const steps = [
-    ...invoiceIds.map((id, index) => ({
-      stepName: `Process Invoice ${index + 1}`,
-      type: 'invoice_processing',
-      metadata: { invoiceId: id, tenantId: tenant },
-    })),
-    {
-      stepName: 'Create ZIP Archive',
-      type: 'zip_creation',
-      metadata: { tenantId: tenant },
-    },
-  ];
-
-  const jobData: InitialJobData = {
-    requesterId: user.user_id,
-    user_id: user.user_id,
-    tenantId: tenant,
-    invoiceIds,
-    steps,
-    metadata: {
-      user_id: user.user_id,
-      invoice_count: invoiceIds.length,
-      tenantId: tenant,
-    },
-  };
+  const uniqueInvoiceIds = [...new Set(invoiceIds)];
 
   try {
+    const { knex } = await createTenantKnex();
+    if (!await authorizeInvoicesForZip(knex, tenant, user, uniqueInvoiceIds)) {
+      return permissionError('Permission denied: invoice access denied', 'msp/invoicing:errors.permissions.invoiceAccess');
+    }
+
+    const steps = [
+      ...uniqueInvoiceIds.map((id, index) => ({
+        stepName: `Process Invoice ${index + 1}`,
+        type: 'invoice_processing',
+        metadata: { invoiceId: id, tenantId: tenant },
+      })),
+      {
+        stepName: 'Create ZIP Archive',
+        type: 'zip_creation',
+        metadata: { tenantId: tenant },
+      },
+    ];
+
+    const jobData: InitialJobData = {
+      requesterId: user.user_id,
+      user_id: user.user_id,
+      tenantId: tenant,
+      invoiceIds: uniqueInvoiceIds,
+      steps,
+      metadata: {
+        user_id: user.user_id,
+        invoice_count: uniqueInvoiceIds.length,
+        tenantId: tenant,
+      },
+    };
+
     const { jobId, scheduledJobId } = await enqueueImmediateJob('invoice_zip', jobData);
     if (!scheduledJobId) {
       return actionError(INVOICE_ZIP_SCHEDULE_FAILURE, 'msp/invoicing:errors.jobs.schedulePdfFailed');
@@ -160,6 +180,11 @@ export const scheduleInvoiceZipAction = withAuth(async (
     return actionError(INVOICE_ZIP_SCHEDULE_FAILURE, 'msp/invoicing:errors.jobs.schedulePdfFailed');
   }
 });
+
+/** Shown when a client-facing send is attempted before Xero has numbered the invoice. */
+const INVOICE_NUMBER_PENDING_SEND_MESSAGE =
+  'This invoice is waiting for its invoice number from Xero. Export it to Xero, or wait for the next sync, before sending it.';
+const INVOICE_NUMBER_PENDING_SEND_KEY = 'msp/invoicing:errors.jobs.invoiceNumberPending';
 
 export const scheduleInvoiceEmailAction = withAuth(async (
   user,
@@ -189,6 +214,9 @@ export const scheduleInvoiceEmailAction = withAuth(async (
     if (!invoice) {
       return actionError(`Invoice ${invoiceId} was not found.`, 'msp/invoicing:errors.invoice.notFoundNumbered', { invoiceId });
     }
+    if (isNumberPendingExternal(invoice)) {
+      return actionError(INVOICE_NUMBER_PENDING_SEND_MESSAGE, INVOICE_NUMBER_PENDING_SEND_KEY);
+    }
     const client = await getClientById(knex, tenant, invoice.client_id);
     if (!client) {
       return actionError(
@@ -212,6 +240,7 @@ export const scheduleInvoiceEmailAction = withAuth(async (
     senderId,
     ...(deliveryOptions?.deliveryMode ? { deliveryMode: deliveryOptions.deliveryMode } : {}),
     ...(deliveryOptions?.isResend ? { isResend: true } : {}),
+    communicationKind: deliveryOptions?.communicationKind,
     ...(copyOptions ? { copyOverrides: copyOptions } : {}),
     labelFor: (invoiceId) => labels.get(invoiceId) ?? `Invoice ${invoiceId}`,
   });
@@ -327,6 +356,12 @@ export const getInvoiceEmailRecipientAction = withAuth(async (
         errors.push({ invoiceId, error: `Invoice not found` });
         continue;
       }
+      // Report it before the user presses Send: sendInvoiceEmailAction refuses it
+      // anyway, and the dialog would otherwise list it as ready to send.
+      if (isNumberPendingExternal(invoice)) {
+        errors.push({ invoiceId, error: INVOICE_NUMBER_PENDING_SEND_MESSAGE, messageKey: INVOICE_NUMBER_PENDING_SEND_KEY });
+        continue;
+      }
 
       const client = await getClientById(knex, tenant, invoice.client_id);
       if (!client) {
@@ -439,7 +474,12 @@ export const getInvoiceEmailRecipientAction = withAuth(async (
 
 export type SendInvoiceEmailRefusalReason =
   | 'invoice-cancelled'
+  | 'invoice-nothing-due'
   | 'algapay-payment-pending'
+  | 'algapay-credit-resolution-pending'
+  | 'stripe-checkout-pending'
+  | 'algapay-balance-refresh-pending'
+  | 'algapay-reconciliation-required'
   | AlgaPayDeliveryIncompatibilityCode;
 
 export interface SendInvoiceEmailResult {
@@ -481,14 +521,17 @@ const PAID_RECEIPT_TEMPLATE: InvoiceEmailTemplate = {
   subject: 'Receipt for paid invoice {{invoice.number}} from {{company.name}}',
   html_content: `
     <p>Dear {{recipient.name}},</p>
-    <p>Invoice {{invoice.number}} for {{invoice.amount}} has been paid. Thank you! Your receipt is attached.</p>
+    <p>Invoice {{invoice.number}}{{#unless invoice.verifiedReceipt}} for {{invoice.amount}}{{/unless}} has been paid. Thank you! Your receipt is attached.</p>
+    {{#if invoice.verifiedReceipt}}<p>Amount Paid: {{invoice.amount}}</p>{{/if}}
     {{#if customMessage}}<p><strong>Note:</strong> {{customMessage}}</p>{{/if}}
     <p>Best regards,<br>{{company.name}}</p>
   `,
   text_content: `Dear {{recipient.name}},
 
-Invoice {{invoice.number}} for {{invoice.amount}} has been paid. Thank you! Your receipt is attached.
+Invoice {{invoice.number}}{{#unless invoice.verifiedReceipt}} for {{invoice.amount}}{{/unless}} has been paid. Thank you! Your receipt is attached.
 
+{{#if invoice.verifiedReceipt}}Amount Paid: {{invoice.amount}}
+{{/if}}
 {{#if customMessage}}Note: {{customMessage}}{{/if}}
 
 Best regards,
@@ -621,6 +664,18 @@ export const sendInvoiceEmailAction = withAuth(async (
         continue;
       }
 
+      // A provisional number must never reach the client: the PDF issued with it
+      // would be frozen with the wrong number.
+      if (isNumberPendingExternal(invoice)) {
+        results.push({
+          success: false,
+          invoiceNumber: invoice.invoice_number,
+          recipientEmail: '',
+          error: INVOICE_NUMBER_PENDING_SEND_MESSAGE,
+        });
+        continue;
+      }
+
       // A voided invoice documents nothing. Refuse before any PDF is rendered
       // or email logged; there is deliberately no override.
       if ((invoice.status ?? '').toLowerCase() === 'cancelled') {
@@ -638,7 +693,7 @@ export const sendInvoiceEmailAction = withAuth(async (
 
       // Suppress reminder/collection emails while an AlgaPay payment (e.g. ACH) is
       // actively processing settlement.
-      if (await hasAlgaPayPendingPayment(knex, tenant, invoiceId)) {
+      if (deliveryOptions?.communicationKind !== 'receipt' && await hasAlgaPayPendingPayment(knex, tenant, invoiceId)) {
         results.push({
           success: false,
           ok: false,
@@ -649,7 +704,52 @@ export const sendInvoiceEmailAction = withAuth(async (
         });
         continue;
       }
-      const isPaidReceipt = (invoice.status ?? '').toLowerCase() === 'paid';
+      const initialBalance = await resolveInitialInvoiceEmailBalance(knex, tenant, invoiceId);
+      if (initialBalance.held === true) {
+        results.push({
+          success: false,
+          ok: false,
+          reason: initialBalance.reason,
+          invoiceNumber: invoice.invoice_number,
+          recipientEmail: '',
+          error: initialBalance.message,
+        });
+        continue;
+      }
+      const communicationKind = deliveryOptions?.communicationKind;
+      const algaPayEnabled = await isAlgaPayFlagEnabled({
+        tenantId: tenant,
+        userId: user.user_id,
+      });
+      const readCollection = async () => {
+        if (!algaPayEnabled) {
+          if (communicationKind !== 'receipt' && await hasAlgaPayRepaymentHold(knex, tenant, invoiceId)) {
+            throw new Error('Invoice email is suppressed while repayment collection is held.');
+          }
+          return null;
+        }
+        const collection = await getAlgaPayInvoiceEmailCollection(knex, tenant, invoiceId, communicationKind);
+        if (collection.reason) {
+          throw new Error(`Invoice email cannot be sent while collection is blocked (${collection.reason}). Refresh the invoice before retrying.`);
+        }
+        return collection;
+      };
+      const initialCollection = await readCollection();
+      // The invoice snapshot can predate credit recovery. When recovery supplied
+      // a current balance, its receipt amount decides whether this is settled.
+      const isPaidReceipt = initialCollection?.isPaidReceipt ?? (initialBalance.balanceDueMinor === undefined
+        ? isInvoicePaidReceipt(invoice.status, communicationKind)
+        : initialBalance.paidReceiptAmountMinor !== undefined);
+      if (communicationKind === 'receipt' && !isPaidReceipt) {
+        throw new Error('A receipt requires a settled invoice.');
+      }
+      const verifyDelivery = async () => {
+        const collection = await readCollection();
+        if (collection && collection.isPaidReceipt !== isPaidReceipt) {
+          throw new Error('Invoice collection changed while preparing the email. Refresh the invoice before retrying.');
+        }
+        return collection;
+      };
 
       const client = await getClientById(knex, tenant, invoice.client_id);
       if (!client) {
@@ -698,7 +798,12 @@ export const sendInvoiceEmailAction = withAuth(async (
           payment_method: invoice.payment_method ?? null,
         },
         senderId,
-        options: deliveryOptions,
+        algaPayEnabled,
+        options: isPaidReceipt && algaPayEnabled
+          ? { ...deliveryOptions, deliveryMode: 'nonpayment', communicationKind: 'receipt' }
+          : initialCollection?.suppressPaymentLink
+            ? { ...deliveryOptions, deliveryMode: 'nonpayment' }
+            : deliveryOptions,
       });
 
       let activeDeliveryPlan:
@@ -762,6 +867,12 @@ export const sendInvoiceEmailAction = withAuth(async (
           note: customMessage?.trim() || undefined,
           isResend: deliveryOptions?.isResend,
           sendReference: deliveryOptions?.sendReference,
+          verifyCollection: async () => {
+            const current = await verifyDelivery();
+            if (current?.suppressPaymentLink || current?.delegation?.revision !== activeDeliveryPlan.delegation?.revision) {
+              throw new Error('Invoice payment request changed. Refresh the invoice before retrying.');
+            }
+          },
         });
 
         if (delegated.acknowledged) {
@@ -869,7 +980,6 @@ export const sendInvoiceEmailAction = withAuth(async (
       // Currency decision: amounts follow the RECIPIENT's locale (as quote emails
       // do), so only separators/symbol placement change. The currency code stays
       // the invoice's, keeping the amount unambiguous. Dates use the same locale.
-      const totalAmount = formatCurrency((invoice.total_amount - (invoice.credit_applied ?? 0)) / 100, recipientLocale, currencyCode);
 
       const invoiceDate = invoice.invoice_date
         ? formatLocalizedCalendarDate(invoice.invoice_date, recipientLocale)
@@ -881,7 +991,7 @@ export const sendInvoiceEmailAction = withAuth(async (
 
       const rawLinkContext = await getInvoiceEmailLinkContext(tenant, {
         invoice_id: invoice.invoice_id,
-        status: invoice.status,
+        status: isPaidReceipt ? 'paid' : invoice.status,
         finalized_at: invoice.finalized_at,
         invoice_type: invoice.invoice_type,
         total_amount: invoice.total_amount,
@@ -889,21 +999,45 @@ export const sendInvoiceEmailAction = withAuth(async (
         payment_method: invoice.payment_method ?? null,
       });
 
-      const suppressPaymentLink = Boolean(activeDeliveryPlan?.decision.suppressPaymentLink);
-      const linkContext = suppressPaymentLink
-        ? { ...rawLinkContext, paymentUrl: undefined }
-        : rawLinkContext;
+      if (rawLinkContext.deliveryHold) {
+        results.push({
+          success: false,
+          ok: false,
+          reason: rawLinkContext.deliveryHold.reason,
+          invoiceNumber: invoice.invoice_number,
+          recipientEmail: '',
+          error: rawLinkContext.deliveryHold.message,
+        });
+        continue;
+      }
+
+      const suppressPaymentLink = isPaidReceipt || Boolean(activeDeliveryPlan?.decision.suppressPaymentLink);
+      const linkContext = { ...rawLinkContext };
+      if (suppressPaymentLink) linkContext.paymentUrl = undefined;
 
       const emailTemplate = await getInvoiceEmailTemplate(
         knex,
         tenant,
         recipientLocale,
-        isPaidReceipt ? 'invoice-receipt-email' : 'invoice-email',
+        isPaidReceipt || rawLinkContext.paidReceiptAmountMinor !== undefined ? 'invoice-receipt-email' : 'invoice-email',
       );
+      const currentCollection = await verifyDelivery();
+      if (currentCollection?.suppressPaymentLink ||
+          (currentCollection?.delegation && !linkContext.durablePaymentLink && linkContext.paymentUrl !== currentCollection.delegation.hosted_url)) {
+        linkContext.paymentUrl = undefined;
+      }
+      const receiptAmounts = currentCollection?.receiptAmounts;
+      const resolvedEmailAmount = receiptAmounts?.totalPaid ?? rawLinkContext.paidReceiptAmountMinor
+        ?? currentCollection?.balanceDue ?? rawLinkContext.verifiedBalanceDueMinor
+        ?? initialBalance.paidReceiptAmountMinor ?? initialBalance.balanceDueMinor;
+      const totalAmount = resolvedEmailAmount === undefined
+        ? formatCurrency((invoice.total_amount - (invoice.credit_applied ?? 0)) / 100, recipientLocale, currencyCode)
+        : formatCurrencyFromMinorUnits(resolvedEmailAmount, recipientLocale, currencyCode);
       const templateContext = {
         invoice: {
           number: invoice.invoice_number,
           amount: totalAmount,
+          verifiedReceipt: Boolean(receiptAmounts),
           invoiceDate,
           dueDate,
           paymentUrl: linkContext.paymentUrl || '',
@@ -925,8 +1059,18 @@ export const sendInvoiceEmailAction = withAuth(async (
       // Subject and plain-text are not HTML — disable Handlebars' HTML escape
       // so characters like `"` in client/invoice names don't render as `&quot;`.
       const subject = Handlebars.compile(emailTemplate.subject, { noEscape: true })(templateContext);
-      const renderedHtml = Handlebars.compile(emailTemplate.html_content)(templateContext);
-      const renderedText = Handlebars.compile(emailTemplate.text_content, { noEscape: true })(templateContext);
+      let renderedHtml = Handlebars.compile(emailTemplate.html_content)(templateContext);
+      let renderedText = Handlebars.compile(emailTemplate.text_content, { noEscape: true })(templateContext);
+      if (receiptAmounts && receiptAmounts.creditApplied > 0) {
+        const { t } = await getServerTranslation(recipientLocale, 'msp/credits');
+        const creditLine = t('expiration.creditsAppliedToInvoice', {
+          amount: formatCurrencyFromMinorUnits(receiptAmounts.creditApplied, recipientLocale, currencyCode),
+        });
+        renderedHtml = insertBeforeBodyClose(renderedHtml, `<p>${Handlebars.escapeExpression(creditLine)}</p>`);
+        renderedText = `${renderedText}
+
+${creditLine}`;
+      }
 
       // Tenant-authored templates may not reference the new variables. Append
       // missing CTAs so the email still carries the payment/portal links.

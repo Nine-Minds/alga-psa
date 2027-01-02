@@ -2371,7 +2371,10 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "hh",
+      "mm",
       "AlgaPay",
+      "Information",
       "true",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
@@ -2399,6 +2402,8 @@
       "Alt",
       "Android",
       "API",
+      "API & MCP",
+      "App",
       "App ID",
       "App IDs",
       "App Store (iOS)",
@@ -2656,7 +2661,7 @@
       "XML",
       "Zoom",
       "Zoom Phone",
-      "{{destination}} in AlgaPSA",
+      "{{destination}} in {{appName}}",
       "| null",
       "×",
       "—",
@@ -2705,7 +2710,8 @@
       "Polling",
       "Desktop/Laptop",
       "Malware/Virus",
-      "Afrikaans"
+      "Afrikaans",
+      "Kit: {{kit}}"
     ],
     "caseInsensitive": [
       "api",

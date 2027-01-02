@@ -77,7 +77,6 @@ const DefaultCurrencySettings = (): React.JSX.Element => {
         onValueChange={handleCurrencyChange}
         placeholder={t('general.currency.fields.currency.placeholder', { defaultValue: 'Select currency' })}
         label={t('general.currency.fields.currency.label', { defaultValue: 'Currency' })}
-        className="!w-fit"
         containerClassName="mb-0"
       />
     </SettingsField>

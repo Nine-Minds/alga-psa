@@ -4,6 +4,7 @@ import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { resolveProfitabilityFigures } from '@alga-psa/reporting/catalog/profitabilityFigures';
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import {
@@ -47,23 +48,27 @@ function isProfitabilityActionError(value: unknown): value is ProfitabilityActio
 export interface ProfitabilityMetricFields {
   revenue: number;
   write_downs: number;
-  laborCost: number;
-  materialCost: number;
-  margin: number;
+  /** The `null`-able cost figures below are all `null` when `costHidden` is set. */
+  laborCost: number | null;
+  materialCost: number | null;
+  margin: number | null;
+  /** Also `null` when there is no revenue to divide by. */
   marginPct: number | null;
   totalMinutes: number;
   effectiveHourlyRate: number | null;
-  uncostedMinutes: number;
+  uncostedMinutes: number | null;
   unattributedMinutes: number;
   unapprovedMinutes: number;
   zeroDurationEntryCount: number;
-  uncostedMaterialCount: number;
+  uncostedMaterialCount: number | null;
   unconvertedRevenueCount: number;
-  materialCurrencyMismatchCount: number;
+  materialCurrencyMismatchCount: number | null;
+  /** Present only when the viewer's access rules hide cost and margin. */
+  costHidden?: true;
 }
 
 export interface ProfitabilitySummary extends ProfitabilityMetricFields {
-  costRatesConfigured: boolean;
+  costRatesConfigured: boolean | null;
   currencyCode: string;
 }
 
@@ -103,7 +108,7 @@ export interface TicketProfitabilityRow extends ProfitabilityMetricFields {
   clientContractId: string | null;
   attribution: 'exact' | 'allocated' | 'none';
   billableMinutes: number;
-  uncosted: boolean;
+  uncosted: boolean | null;
 }
 
 interface RevenueFact {
@@ -221,6 +226,8 @@ interface TicketMeta {
 }
 
 type FactBundle = {
+  /** The viewer may not see cost or margin. */
+  costHidden: boolean;
   defaultCurrency: string;
   costRatesConfigured: boolean;
   revenueFacts: RevenueFact[];
@@ -245,8 +252,11 @@ class MetricAccumulator {
   uncostedMaterialCount = 0;
   unconvertedRevenueCount = 0;
   materialCurrencyMismatchCount = 0;
+  /** Something other than a cost fact reached this row. */
+  hasVisibleFact = false;
 
   addRevenue(amount: number | null, unconverted: boolean) {
+    this.hasVisibleFact = true;
     if (unconverted) {
       this.unconvertedRevenueCount += 1;
       return;
@@ -255,10 +265,12 @@ class MetricAccumulator {
   }
 
   addWriteDown(amount: number | null) {
+    this.hasVisibleFact = true;
     this.write_downs += Math.max(0, Math.round(amount ?? 0));
   }
 
   addLabor(fact: LaborFact, unattributed: boolean) {
+    this.hasVisibleFact = true;
     const minutes = Math.max(0, Math.round(Number(fact.actual_minutes) || 0));
     this.totalMinutes += minutes;
     if (fact.cost_rate === null || fact.cost_rate === undefined) {
@@ -302,6 +314,7 @@ class MetricAccumulator {
       this.materialCurrencyMismatchCount += 1;
     }
     if (includeRevenue) {
+      this.hasVisibleFact = true;
       this.revenue += fact.revenue_cents ?? 0;
     }
     if (fact.uncosted) {
@@ -311,10 +324,10 @@ class MetricAccumulator {
     }
   }
 
-  toFields(): ProfitabilityMetricFields {
+  toFields(costHidden: boolean): ProfitabilityMetricFields {
     const totalCost = this.laborCost + this.materialCost;
     const margin = this.revenue - totalCost;
-    return {
+    const fields: ProfitabilityMetricFields = {
       revenue: this.revenue,
       write_downs: this.write_downs,
       laborCost: this.laborCost,
@@ -331,7 +344,24 @@ class MetricAccumulator {
       unconvertedRevenueCount: this.unconvertedRevenueCount,
       materialCurrencyMismatchCount: this.materialCurrencyMismatchCount,
     };
+    if (!costHidden) return fields;
+    return {
+      ...fields,
+      laborCost: null,
+      materialCost: null,
+      margin: null,
+      marginPct: null,
+      uncostedMinutes: null,
+      uncostedMaterialCount: null,
+      materialCurrencyMismatchCount: null,
+      costHidden: true,
+    };
   }
+}
+
+/** With cost hidden, rows that only a cost fact created are left out. */
+function visibleRows<T extends { acc: MetricAccumulator }>(rows: Iterable<T>, costHidden: boolean): T[] {
+  return Array.from(rows).filter((row) => !costHidden || row.acc.hasVisibleFact);
 }
 
 function requireTenant(tenant: string | null | undefined): string | ProfitabilityActionError {
@@ -1296,7 +1326,7 @@ function buildAllocatedTicketRevenue(
   return allocated;
 }
 
-async function fetchFacts(knex: Knex, tenant: string, startDate: string, endDate: string): Promise<FactBundle> {
+async function fetchFacts(knex: Knex, tenant: string, startDate: string, endDate: string): Promise<Omit<FactBundle, 'costHidden'>> {
   const defaultCurrency = await getTenantDefaultCurrency(knex, tenant);
   const costRateCount = await tenantDb(knex, tenant).table('user_cost_rates').count<{ count: string }[]>({ count: '*' }).first();
   const [revenueFacts, laborFacts, materialFacts, salesOrderCogsFacts, projectWriteDownFacts, exactTicketRevenueFacts, allocationChargeFacts] = await Promise.all([
@@ -1407,7 +1437,11 @@ function applyAllFactsToAccumulator(acc: MetricAccumulator, facts: FactBundle) {
   }
 }
 
-async function getFactBundleForAction(user: Parameters<typeof hasPermission>[0], tenant: string | null | undefined, input: ProfitabilityDateInput) {
+async function getFactBundleForAction(
+  user: Parameters<typeof hasPermission>[0],
+  tenant: string | null | undefined,
+  input: ProfitabilityDateInput,
+): Promise<FactBundle | ProfitabilityActionError> {
   // Keep the existing cost-rate refusal. The shared catalog also requires ticket read.
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
@@ -1422,15 +1456,24 @@ async function getFactBundleForAction(user: Parameters<typeof hasPermission>[0],
   // viewer — the fact queries below are hand-written CTE SQL, so there is no root table to narrow.
   const refused = await reportAccessRefusal(user as IUserWithRoles, tenantId, 'profitability', knex);
   if (refused) return refused;
-  return fetchFacts(knex, tenantId, startDate, endDate);
+  // The viewer's hidden fields, decided before any fact is read.
+  const figures = await resolveProfitabilityFigures(knex, { tenant: tenantId, user: user as IUserWithRoles });
+  if (figures === 'refused') {
+    return permissionError(
+      'Permission denied: the report needs fields your access rules hide',
+      'msp/reports:errors.report.access.notPermitted',
+    );
+  }
+  const facts = await fetchFacts(knex, tenantId, startDate, endDate);
+  return { ...facts, costHidden: figures === 'cost-hidden' };
 }
 
 function summarizeProfitabilityFacts(facts: FactBundle): ProfitabilitySummary {
   const acc = new MetricAccumulator();
   applyAllFactsToAccumulator(acc, facts);
   return {
-    ...acc.toFields(),
-    costRatesConfigured: facts.costRatesConfigured,
+    ...acc.toFields(facts.costHidden),
+    costRatesConfigured: facts.costHidden ? null : facts.costRatesConfigured,
     currencyCode: facts.defaultCurrency,
   };
 }
@@ -1487,11 +1530,11 @@ export const getClientProfitability = withAuth(async (
     getRow(fact.client_id, fact.client_name).acc.addWriteDown(fact.amount_cents);
   }
 
-  return Array.from(rows.values()).map((row) => ({
+  return visibleRows(rows.values(), facts.costHidden).map((row) => ({
     clientId: row.clientId,
     clientName: row.clientName,
     clientNameKey: row.clientNameKey,
-    ...row.acc.toFields(),
+    ...row.acc.toFields(facts.costHidden),
   }));
 });
 
@@ -1627,7 +1670,7 @@ export const getAgreementProfitability = withAuth(async (
     getLine(bucket, null, null).acc.addWriteDown(fact.amount_cents);
   }
 
-  return Array.from(buckets.values()).map((bucket) => ({
+  return visibleRows(buckets.values(), facts.costHidden).map((bucket) => ({
     clientId: bucket.clientId,
     clientName: bucket.clientName,
     clientNameKey: bucket.clientNameKey,
@@ -1636,12 +1679,12 @@ export const getAgreementProfitability = withAuth(async (
     contractName: bucket.contractName,
     contractNameKey: bucket.contractNameKey,
     rowType: bucket.rowType,
-    ...bucket.acc.toFields(),
-    lines: Array.from(bucket.lines.values()).map((line) => ({
+    ...bucket.acc.toFields(facts.costHidden),
+    lines: visibleRows(bucket.lines.values(), facts.costHidden).map((line) => ({
       contractLineId: line.contractLineId,
       contractLineName: line.contractLineName,
       rowType: line.rowType,
-      ...line.acc.toFields(),
+      ...line.acc.toFields(facts.costHidden),
     })),
   }));
 });
@@ -1734,7 +1777,7 @@ export const getTicketProfitability = withAuth(async (
   }
 
   return Array.from(rows.values()).map((row) => {
-    const fields = row.acc.toFields();
+    const fields = row.acc.toFields(facts.costHidden);
     return {
       ticketId: row.ticketId,
       ticketNumber: row.ticketNumber,
@@ -1745,7 +1788,7 @@ export const getTicketProfitability = withAuth(async (
       clientContractId: row.clientContractId,
       attribution: row.attribution,
       billableMinutes: row.billableMinutes,
-      uncosted: fields.uncostedMinutes > 0 || fields.uncostedMaterialCount > 0,
+      uncosted: facts.costHidden ? null : row.acc.uncostedMinutes > 0 || row.acc.uncostedMaterialCount > 0,
       ...fields,
     };
   });

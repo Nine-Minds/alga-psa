@@ -5,6 +5,10 @@ import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutati
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import {
+  BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
+  isBundledServiceRateNotAllowedError,
+} from '@alga-psa/shared/billingClients/bundledServiceRateError';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { isMspPrincipalUserType, type IUserWithRoles, type RenewalWorkItemStatus } from '@alga-psa/types';
@@ -256,6 +260,10 @@ const RENEWAL_DRAFT_CLIENT_SCOPE_DENIED =
   'Permission denied: Cannot create a renewal draft for this client';
 
 function renewalQueueActionErrorFrom(error: unknown): RenewalQueueActionError | null {
+  if (isBundledServiceRateNotAllowedError(error)) {
+    return actionError(error.message, BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY, { service: error.serviceName });
+  }
+
   // Activation refusals the operator has to act on (adjust the draft's dates).
   const activationRefusal = describeRenewalActivationRefusal(error);
   if (activationRefusal) {
@@ -686,7 +694,7 @@ export const markRenewalQueueItemRenewing = withAuth(async (
     const actorUserId = resolveActorUserId(user);
     const normalizedNote = normalizeActionNote(note);
 
-    return knex.transaction(async (trx) => {
+    return await knex.transaction(async (trx) => {
       await lockTenantBilling(trx, tenant);
       const db = tenantDb(trx, tenant);
       const row = await db.table('client_contracts')
@@ -766,7 +774,7 @@ export const markRenewalQueueItemNonRenewing = withAuth(async (
     const actorUserId = resolveActorUserId(user);
     const normalizedNote = normalizeActionNote(note);
 
-    return knex.transaction(async (trx) => {
+    return await knex.transaction(async (trx) => {
       await lockTenantBilling(trx, tenant);
       const db = tenantDb(trx, tenant);
       const row = await db.table('client_contracts')

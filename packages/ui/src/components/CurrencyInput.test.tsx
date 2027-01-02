@@ -1,13 +1,15 @@
 /** @vitest-environment jsdom */
 
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {
   CurrencyInput,
   formatCurrencyValue,
   parseCurrencyValue,
 } from './CurrencyInput';
+import { CurrencyFormatProvider } from '../lib/currency/useCurrencyFormat';
 
 let mockLocale: string | null = 'en';
 
@@ -141,6 +143,20 @@ describe('CurrencyInput component', () => {
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('1,234');
   });
 
+  it("takes the tenant's currency when none is given", () => {
+    render(
+      <CurrencyFormatProvider currencyCode="EUR"><CurrencyInput id="c" value={1} /></CurrencyFormatProvider>,
+    );
+
+    expect(screen.getByText('€')).toBeTruthy();
+  });
+
+  it('does not round an amount that has decimals its currency lacks', () => {
+    render(<CurrencyInput id="c" value={12.5} currencyCode="JPY" />);
+
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('12.5');
+  });
+
   it('adorns with the product symbol, not the ISO code, for ZAR', () => {
     render(<CurrencyInput id="c" value={1234.56} currencyCode="ZAR" />);
 
@@ -227,6 +243,69 @@ describe('CurrencyInput with a controlled parent', () => {
     expect(input.value).toBe('');
   });
 
+  it('puts a parent default back only when the field is left, and takes no minus from 0 up', () => {
+    function PriceHarness() {
+      const [cents, setCents] = React.useState(1000);
+      return <CurrencyInput id="c" min={0} value={cents / 100} onChange={(next) => setCents(Math.round((next ?? 0) * 100))} />;
+    }
+    render(<PriceHarness />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input.value).toBe('');
+    fireEvent.blur(input);
+    expect(input.value).toBe('0.00');
+
+    fireEvent.change(input, { target: { value: '-5' } });
+    expect(input.value).toBe('5');
+  });
+
+  it('applies the upper bound when left or on Enter, not while typing', () => {
+    const onChange = vi.fn();
+    render(<CurrencyInput id="c" value={null} max={100} onChange={onChange} />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    expect(input.value).toBe('');
+
+    fireEvent.change(input, { target: { value: '150' } });
+    expect(onChange).toHaveBeenLastCalledWith(150);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChange).toHaveBeenLastCalledWith(100);
+    expect(input.value).toBe('100.00');
+
+    fireEvent.change(input, { target: { value: '101' } });
+    fireEvent.blur(input);
+    expect(input.value).toBe('100.00');
+  });
+
+  it('passes the other input props on and calls the caller’s handlers', () => {
+    const onBlur = vi.fn();
+    const onKeyDown = vi.fn();
+    const ref = React.createRef<HTMLInputElement>();
+    render(<CurrencyInput aria-label="Rate" name="rate" error="Enter a rate" ref={ref} onBlur={onBlur} onKeyDown={onKeyDown} />);
+    const input = screen.getByRole('textbox', { name: 'Rate' }) as HTMLInputElement;
+    expect(ref.current).toBe(input);
+    expect(input.name).toBe('rate');
+    expect(screen.getByText('Enter a rate')).toBeTruthy();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    fireEvent.blur(input);
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+    expect(onBlur).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores the mouse wheel, focused or not', () => {
+    const onValueChange = vi.fn();
+    render(<ControlledHarness initialValue={10} onValueChange={onValueChange} />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    // Not prevented: the page scrolls as usual.
+    expect(fireEvent.wheel(input, { deltaY: -100 })).toBe(true);
+    input.focus();
+    expect(fireEvent.wheel(input, { deltaY: 100 })).toBe(true);
+    expect(document.activeElement).toBe(input);
+    expect(input.type).toBe('text');
+    expect(input.value).toBe('10.00');
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
   it('still picks up external value changes (form reset)', () => {
     render(<ControlledHarness initialValue={10} externalValue={99.5} />);
     const input = screen.getByRole('textbox') as HTMLInputElement;
@@ -264,5 +343,235 @@ describe('CurrencyInput with a controlled parent', () => {
 
     fireEvent.blur(input);
     expect(input.value).toBe(formatCurrencyValue(12.5, 'fr'));
+  });
+});
+
+describe.each(['en', 'fr', 'de'])('CurrencyInput reads a dot or a comma under %s', (locale) => {
+  const english = locale === 'en';
+  const decimal = english ? '.' : ',';
+  /** 1234.56 as the focused field shows it. */
+  const plain = `1234${decimal}56`;
+  const grouped = (value: number, currencyCode?: string) => formatCurrencyValue(value, locale, currencyCode);
+
+  beforeEach(() => {
+    mockLocale = locale;
+  });
+
+  afterEach(() => {
+    cleanup();
+    mockLocale = 'en';
+  });
+
+  type FieldProps = Omit<React.ComponentProps<typeof CurrencyInput>, 'value' | 'onChange'> & {
+    initial?: number;
+    external?: number;
+    onValue?: (value: number | undefined) => void;
+  };
+
+  function Field({ initial, external, onValue, ...props }: FieldProps) {
+    const [value, setValue] = React.useState(initial);
+    return (
+      <>
+        <CurrencyInput
+          id="c"
+          {...props}
+          value={value}
+          onChange={(next) => {
+            onValue?.(next);
+            setValue(next);
+          }}
+        />
+        <button type="button" onClick={() => setValue(external)}>set externally</button>
+      </>
+    );
+  }
+
+  const setup = (props: FieldProps = {}) => {
+    const onValue = vi.fn();
+    const user = userEvent.setup();
+    render(<Field onValue={onValue} {...props} />);
+    return { user, onValue, input: screen.getByRole('textbox') as HTMLInputElement };
+  };
+  const nextFrame = () => act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+
+  it.each(['22.50', '22,50', '22.5', '22,5'])('parses "%s" as 22.5', (text) => {
+    expect(parseCurrencyValue(text, locale)).toBe(22.5);
+  });
+
+  it.each(['22.50', '22,50'])('takes "%s" typed and then left', async (text) => {
+    const { user, onValue, input } = setup();
+    await user.type(input, text);
+    await user.tab();
+    expect(onValue).toHaveBeenLastCalledWith(22.5);
+    expect(input.value).toBe(`22${decimal}50`);
+  });
+
+  it.each(['22.50', '22,50'])('takes "%s" typed and then Enter', async (text) => {
+    const { user, onValue, input } = setup();
+    await user.type(input, `${text}{Enter}`);
+    expect(onValue).toHaveBeenLastCalledWith(22.5);
+    expect(input.value).toBe(`22${decimal}50`);
+  });
+
+  it.each(['1,234.56', '1.234,56', '1 234,56', '1\u00A0234,56', '1\u202F234,56'])('parses "%s" as 1234.56', (text) => {
+    expect(parseCurrencyValue(text, locale)).toBe(1234.56);
+  });
+
+  it('reads three digits after one separator as the language writes them', () => {
+    expect(parseCurrencyValue('1,234', locale)).toBe(english ? 1234 : 1.234);
+    expect(parseCurrencyValue('1.234', locale)).toBe(english ? 1.234 : 1234);
+  });
+
+  it.each([
+    ['1,234,567', 1234567],
+    ['1.234.567', 1234567],
+    ['1,234,56', 1234.56],
+    ['1.234.56', 1234.56],
+    ['0.500', 0.5],
+    ['0,500', 0.5],
+  ])('parses "%s" as %s', (text, expected) => {
+    expect(parseCurrencyValue(text, locale)).toBe(expected);
+  });
+
+  it('deletes a digit from a grouped amount without making the group sign a decimal sign', async () => {
+    const { user, onValue, input } = setup({ initial: 1234, currencyCode: 'JPY' });
+    expect(input.value).toBe(grouped(1234, 'JPY'));
+    await user.click(input);
+    await user.keyboard('{Backspace}');
+    await user.tab();
+    expect(onValue.mock.calls).toEqual([[123]]);
+    expect(input.value).toBe('123');
+  });
+
+  it('shows no group sign while focused and emits nothing for a visit', () => {
+    const { onValue, input } = setup({ initial: 1234.56 });
+    act(() => input.focus());
+    expect(input.value).toBe(plain);
+    act(() => input.blur());
+    expect(input.value).toBe(grouped(1234.56));
+    expect(onValue).not.toHaveBeenCalled();
+  });
+
+  it('keeps the whole amount selected when focus ungroups it', () => {
+    const { input } = setup({ initial: 1234567.5 });
+    input.setSelectionRange(0, input.value.length);
+    act(() => input.focus());
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length]);
+  });
+
+  it('keeps the caret between the same digits when focus ungroups', () => {
+    const { input } = setup({ initial: 1234567.5 });
+    // After "1,234" of "1,234,567.50".
+    input.setSelectionRange(5, 5);
+    act(() => input.focus());
+    expect([input.selectionStart, input.selectionEnd]).toEqual([4, 4]);
+  });
+
+  it('replaces the amount when tabbed into and typed over', async () => {
+    const { user, onValue, input } = setup({ initial: 1234.56 });
+    await user.tab();
+    await user.keyboard('5');
+    expect(input.value).toBe('5');
+    expect(onValue).toHaveBeenLastCalledWith(5);
+  });
+
+  it('replaces the amount when tabbed back into after an edit', async () => {
+    const { user, onValue, input } = setup({ initial: 1234.56 });
+    await user.click(input);
+    await user.keyboard('{Backspace}');
+    await nextFrame();
+    await user.tab();
+    await user.tab({ shift: true });
+    await nextFrame();
+    expect(document.activeElement).toBe(input);
+    await user.keyboard('5');
+    expect(input.value).toBe('5');
+    expect(onValue).toHaveBeenLastCalledWith(5);
+  });
+
+  it('keeps the caret in place while digits are typed in the middle', async () => {
+    const { user, input } = setup({ initial: 1234.56 });
+    await user.click(input);
+    input.setSelectionRange(1, 1);
+    await user.keyboard('9');
+    await nextFrame();
+    await user.keyboard('8');
+    expect(input.value).toBe(`198234${decimal}56`);
+  });
+
+  it('stays ungrouped on Enter', async () => {
+    const { user, onValue, input } = setup({ initial: 1234.56 });
+    await user.click(input);
+    await user.keyboard('{Enter}');
+    expect(input.value).toBe(plain);
+    await user.keyboard('{Backspace}');
+    expect(input.value).toBe(`1234${decimal}5`);
+    await user.keyboard('{Enter}');
+    expect(input.value).toBe(`1234${decimal}50`);
+    expect(onValue).toHaveBeenLastCalledWith(1234.5);
+    await user.tab();
+    expect(input.value).toBe(grouped(1234.5));
+  });
+
+  it('is ungrouped when focused on mount', () => {
+    const { onValue, input } = setup({ initial: 1234.56, autoFocus: true });
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe(plain);
+    expect(onValue).not.toHaveBeenCalled();
+  });
+
+  it.each(['12.', '12,'])('keeps "%s" while it is being typed', async (text) => {
+    const { user, onValue, input } = setup();
+    await user.type(input, text);
+    expect(input.value).toBe(text);
+    expect(onValue).toHaveBeenLastCalledWith(12);
+  });
+
+  it('shows an outside change ungrouped while focused', () => {
+    const { input } = setup({ initial: 10, external: 9876.5 });
+    act(() => input.focus());
+    // A click by fireEvent leaves the focus in the field.
+    fireEvent.click(screen.getByRole('button', { name: 'set externally' }));
+    expect(input.value).toBe(`9876${decimal}50`);
+    act(() => input.blur());
+    expect(input.value).toBe(grouped(9876.5));
+  });
+
+  it('leaves a read-only field grouped', () => {
+    const { input } = setup({ initial: 1234.56, readOnly: true });
+    act(() => input.focus());
+    expect(input.value).toBe(grouped(1234.56));
+  });
+
+  it('calls the caller’s onFocus', () => {
+    const onFocus = vi.fn();
+    const { input } = setup({ initial: 1, onFocus });
+    act(() => input.focus());
+    expect(onFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes no U+2212 minus from 0 up', () => {
+    const { onValue, input } = setup({ min: 0 });
+    fireEvent.change(input, { target: { value: '\u22125' } });
+    expect(input.value).toBe('5');
+    expect(onValue).toHaveBeenLastCalledWith(5);
+  });
+});
+
+describe('CurrencyInput with a U+2212 minus (sv)', () => {
+  afterEach(() => {
+    cleanup();
+    mockLocale = 'en';
+  });
+
+  it('keeps the sign through format, parse and focus', () => {
+    mockLocale = 'sv';
+    const formatted = formatCurrencyValue(-5, 'sv');
+    expect(formatted.startsWith('\u2212')).toBe(true);
+    expect(parseCurrencyValue(formatted, 'sv')).toBe(-5);
+    render(<CurrencyInput id="c" value={-5} />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    act(() => input.focus());
+    expect(input.value).toBe('-5,00');
   });
 });

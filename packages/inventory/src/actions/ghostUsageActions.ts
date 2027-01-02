@@ -6,6 +6,7 @@ import { projectReadableTicketRows } from '@alga-psa/authorization/ticketRecordA
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { ghostTicketNarrowing } from '../lib/ghostUsageScope';
 import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
 import type { IUserWithRoles } from '@alga-psa/types';
 import {
@@ -16,7 +17,7 @@ import {
   queryGhostUsageReport,
   setGhostUsageReviewDisposition,
 } from '../lib/ghostUsage';
-import { ghostTicketNarrowing } from '../lib/ghostUsageScope';
+import { TicketPopulationPermissionError } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
 import type {
   GhostUsageActionError,
   GhostUsageFilters,
@@ -44,13 +45,18 @@ export const getGhostUsageReport = withAuth(async (
   // count and row list is built from.
   const refused = await reportAccessRefusal(_user as IUserWithRoles, _tenant, 'inventory-ghost-usage', db);
   if (refused) return refused;
-  return withTransaction(db, async (trx: Knex.Transaction) => {
-    const requestCache = new RequestLocalAuthorizationCache();
-    const narrow = await ghostTicketNarrowing(trx, _tenant, _user, requestCache);
-    return queryGhostUsageReport(trx, _tenant, _filters, 500, narrow, (rows) =>
-      projectReadableTicketRows(trx, _tenant, _user, rows, requestCache, ['ai_reason']),
-    );
-  });
+  try {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
+      const requestCache = new RequestLocalAuthorizationCache();
+      const narrow = await ghostTicketNarrowing(trx, _tenant, _user as IUserWithRoles, requestCache);
+      return queryGhostUsageReport(trx, _tenant, _filters, 500, narrow, (rows) =>
+        projectReadableTicketRows(trx, _tenant, _user, rows, requestCache, ['ai_reason']),
+      );
+    });
+  } catch (error) {
+    if (error instanceof TicketPopulationPermissionError) return permissionError(error.message);
+    throw error;
+  }
 });
 
 /** §17.6 — human disposition on a review row. Requires inventory:update. */
@@ -63,18 +69,25 @@ export const setGhostUsageDisposition = withAuth(async (
     return permissionError('Permission denied: inventory:update required', 'features/inventory:errors.permissions.inventoryUpdate');
   }
   const { knex: db } = await createTenantKnex();
-  return withTransaction(db, async (trx: Knex.Transaction) => {
-    const updated = await setGhostUsageReviewDisposition(
-      trx,
-      _tenant,
-      _user.user_id,
-      _input.review_id,
-      _input.disposition,
-    );
-    if (!updated) {
-      return actionError('Review not found. It may have already been updated. Refresh and try again.', 'features/inventory:errors.ghostUsage.reviewNotFound');
-    }
-  });
+  try {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
+      const narrow = await ghostTicketNarrowing(trx, _tenant, _user);
+      const updated = await setGhostUsageReviewDisposition(
+        trx,
+        _tenant,
+        _user.user_id,
+        _input.review_id,
+        _input.disposition,
+        narrow,
+      );
+      if (!updated) {
+        return actionError('Review not found. It may have already been updated. Refresh and try again.', 'features/inventory:errors.ghostUsage.reviewNotFound');
+      }
+    });
+  } catch (error) {
+    if (error instanceof TicketPopulationPermissionError) return permissionError(error.message);
+    throw error;
+  }
 });
 
 export type {

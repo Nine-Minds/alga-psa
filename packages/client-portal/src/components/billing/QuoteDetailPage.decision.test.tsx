@@ -15,6 +15,7 @@ vi.mock('@alga-psa/client-portal/actions', () => actions);
 vi.mock('@alga-psa/ui/components/BackNav', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }),
+  useOptionalI18n: () => null,
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ isOpen, children, footer }: { isOpen: boolean; children: ReactNode; footer: ReactNode }) =>
@@ -53,7 +54,7 @@ describe('portal quote decisions', () => {
     if (decision === 'accept') {
       fireEvent.click(screen.getByRole('button', { name: 'Accept quote' }));
       fireEvent.click(screen.getByRole('button', { name: /^Accept$/ }));
-      expect(actions.acceptClientQuote).toHaveBeenCalledExactlyOnceWith('quote-1', [], 'reviewed-content');
+      expect(actions.acceptClientQuote).toHaveBeenCalledExactlyOnceWith('quote-1', [], 0, 'reviewed-content');
     } else {
       fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Please revise' } });
       fireEvent.click(screen.getByRole('button', { name: 'Reject quote' }));

@@ -16,20 +16,21 @@ describe('projects smart search wiring contract', () => {
     expect(source).toContain('smartSearchAvailable?: boolean;');
     expect(source).toContain('smartSearchAvailable = false }: ProjectsProps)');
     expect(source).not.toContain('useSmartSearchAvailability');
-    expect(source).toContain("if (e.key === 'Enter' && smartSearchAvailable && (activeFilters.searchQuery ?? '').trim().length > 0) {");
-    expect(source).toContain("runSmartSearch(activeFilters.searchQuery ?? '');");
+    expect(source).toContain('onEnter: (text) => runSmartSearch(text)');
+    expect(source).toContain('if (!smartSearchAvailable || query.length === 0) {');
+    expect(source).toContain("runSmartSearch(list.search?.draft ?? '')");
     expect(source).toContain('id="projects-smart-search-run"');
-    expect(source).toContain('{smartSearchAvailable && (');
+    expect(source).toContain('{smartSearchAvailable && <Button');
   });
 
   it('scores the chip-filtered ids only: the typed text is the query, not a filter', () => {
     // The chips-only list exists apart from the keyword-filtered one.
-    expect(source).toContain('const chipFilteredProjects = useMemo(() => {');
-    expect(source).toContain('return chipFilteredProjects.filter(project =>');
+    expect(source).toContain('projectsByName.filter((project) => matchesFilters(project, filterValues))');
+    expect(source).toContain('match: (project, { search, values }) => matchesFilters(project, values) && (');
     expect(source).toContain("(): ProjectSmartSearchScope => ({ projectIds: chipFilteredProjects.map((project) => project.project_id) })");
     // While smart mode owns the box, the keyword index search is not issued.
-    const effectStart = source.indexOf('const query = activeFilters.searchQuery?.trim();');
-    const effectEnd = source.indexOf('}, [activeFilters.searchQuery, smartSearch.active]);', effectStart);
+    const effectStart = source.indexOf('const query = searchQuery.trim();');
+    const effectEnd = source.indexOf('}, [searchQuery, smartSearch.active]);', effectStart);
     expect(effectStart).toBeGreaterThanOrEqual(0);
     expect(effectEnd).toBeGreaterThan(effectStart);
     expect(source.slice(effectStart, effectEnd)).toContain('if (smartSearch.active) {');
@@ -47,7 +48,7 @@ describe('projects smart search wiring contract', () => {
     // the active run is scoring.
     expect(source).toContain('scope={smartSearch.scope ?? smartSearchScope}');
 
-    const runStart = source.indexOf('const runSmartSearch = useCallback(');
+    const runStart = source.indexOf('const runSmartSearch: (rawQuery: string) => void = useCallback(');
     const runEnd = source.indexOf('const exitSmartSearch', runStart);
     const run = source.slice(runStart, runEnd);
     expect(run).toContain('scope: smartSearchScope,');
@@ -80,14 +81,20 @@ describe('projects smart search wiring contract', () => {
   });
 
   it('leaves smart mode when the box is cleared and on Escape', () => {
-    expect(source).toContain("if (smartSearch.active && !(activeFilters.searchQuery ?? '')) {");
-    expect(source).toContain("} else if (e.key === 'Escape' && smartSearch.active) {");
+    expect(source).toContain("if (smartSearch.active && !searchQuery) {");
+    expect(source).toContain("onEscape: () => list.search?.setDraft(''),");
+  });
+
+  it('keeps the search and filter controls reachable when the row wraps, and clears the active search value', () => {
+    const toolbar = source.slice(source.indexOf('<ListFilterToolbar'), source.indexOf('</ListToolbarSurface>'));
+    expect(toolbar).toContain('controller={list}');
+    expect(toolbar).toContain('id="projects-search-clear"');
+    expect(toolbar).toContain("onClick={() => list.search?.setDraft('')}");
+    expect(toolbar).toContain('aria-label={');
   });
 
   it('does not mirror smart mode into the URL', () => {
     expect(source).not.toMatch(/params\.set\(['"]smart/);
-    const builderStart = source.indexOf('function buildURLFromFilters');
-    const builderEnd = source.indexOf('function parseFiltersFromSearch', builderStart);
-    expect(source.slice(builderStart, builderEnd)).not.toContain('smart');
+    expect(read('../lib/projectListAddress.ts')).not.toContain('smart');
   });
 });

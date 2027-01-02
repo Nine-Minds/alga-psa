@@ -304,7 +304,7 @@ describe('KB article client restriction (real DB)', () => {
   it('feedback on another client’s restricted article is refused', async () => {
     await expect(
       asPortal(portalUserB, () => recordClientKBFeedback(restrictedToA.articleId, true))
-    ).rejects.toThrow(/not found or not accessible/i);
+    ).resolves.toEqual({ actionError: 'Article not found or not accessible' });
     expect(await asPortal(portalUserA, () => recordClientKBFeedback(restrictedToA.articleId, true))).toBe(true);
   });
 

@@ -150,7 +150,7 @@ Line items modeled on `invoice_charges` with quote-specific fields.
 | `tax_amount` | BIGINT | Calculated tax (cents) |
 | `is_discount` | BOOLEAN | If true, this is a discount line |
 | `discount_type` | TEXT | percentage or fixed |
-| `discount_percentage` | DECIMAL | For percentage discounts |
+| `discount_percentage` | INTEGER | For percentage discounts; whole percentages only |
 | `applies_to_item_id` | UUID | Scoped to specific item |
 | `applies_to_service_id` | UUID | Scoped to specific service |
 | `phase` | TEXT | Phase/section label for grouping |
@@ -389,7 +389,7 @@ A "Quotes" tab is added to the client portal billing overview, accessible to all
 
 - Full line items display with optional item toggles
 - Toggling optional items recalculates totals client-side
-- Optional item selections are persisted server-side (survives page reload)
+- Optional item selections are saved only on accept; reloading the page before then restores the MSP's selection
 - Client-friendly status text ("Awaiting Your Response", "Accepted", etc.)
 - Terms and conditions display
 
@@ -397,6 +397,7 @@ A "Quotes" tab is added to the client portal billing overview, accessible to all
 
 - **Accept**: Persists client's optional item selections, sets `accepted_at` and `accepted_by` (portal user), status → `accepted`. The MSP then reviews the client's configuration choices before converting.
 - **Reject**: Opens comment field, sets `rejected_at` and `rejection_reason`, status → `rejected`
+- **Total changed before accept**: the page sends the total it shows, and the server compares it with the total it has just recalculated for the chosen optional items. Any difference, higher or lower, refuses the accept. The quote stays `sent` with the corrected total saved and the MSP's optional selection unchanged, and no decision, activity, event or notification is recorded. The page shows the new total with a "The total has changed" notice, keeps the client's optional choices, and the client can accept again without reloading. Reject is not checked.
 
 ### Data Returned to the Browser
 
@@ -436,7 +437,7 @@ Rejection requires a comment. The comment is stored as `rejection_reason`; the q
 
 ### Edge cases
 
-- **Quote changed between render and submit** ("changed since you opened it"): the page notifies the client that the quote has been updated and that they should contact the MSP. No decision is recorded.
+- **Quote changed between render and submit** ("changed since you opened it"): the page notifies the client that the quote has been updated and asks them to reload the page to see the updated total. The server has already saved the corrected totals, so the reloaded page shows the new figures and can be submitted. No decision is recorded for the stale submission.
 - **Quote already decided**: the page shows the decision date and the existing outcome instead of action buttons.
 - **Expired or revoked link**: the page shows a specific "link no longer valid" message. The submit endpoint returns a generic `404 invalid_link` to avoid leaking state.
 
@@ -460,16 +461,18 @@ A client may already have ordered from a quote built in an outside quoting tool.
 
 - The quote is created and moved straight from `draft` to `accepted`. The decision is recorded with method `external`, the `accepted_at` time supplied by the source (it may not be in the future), and the person who accepted (`accepted_by.name` and/or `accepted_by.email`) as the signer. The importing user is recorded as the actor, never as the signer.
 - The quote keeps its origin: `source.system` (a lowercase key such as `salesbuildr`), `source.external_quote_id`, and optionally `source.external_number` and `source.url`. The quote detail and quote form show **"Ordered in {source}, #{number}"** with a link back to the source, whatever the quote's later status. The decision and the activity log read "Ordered by … in an external quoting tool"; the signed document labels the method **External order** and does not name the tool.
-- Each line references either a catalog `service_id` or a `product` descriptor (name, SKU, MPN, vendor, manufacturer, cost, serialized). Amounts are integers in minor units. Lines may carry a percentage or fixed discount and, for recurring lines, a `billing_frequency`.
+- Each line is exactly one of: a catalog `service_id`, a `product` descriptor (name, SKU, MPN, vendor, manufacturer, cost, serialized), or `custom: true` for free text such as labour or a setup fee. Amounts are integers in minor units. Lines may carry a percentage or fixed discount and, for recurring lines, a `billing_frequency`.
+- A free-text line stays on the accepted quote and is converted from there. It cannot be recurring, because a contract bills recurring lines on a catalog item.
+- An optional `discount` (percentage or fixed) applies to the whole order and is spread over its lines, like a whole-quote discount entered in AlgaPSA. Quotes hold whole percentages only, so a fractional percentage on a line or on the order is stored as the fixed amount it takes off.
 
 ### Follow-on options
 
 | Option | Values | Effect |
 |--------|--------|--------|
-| `one_time_products` | `sales_order`, `ticket_materials`, `project_materials`, `none` (default) | Puts one-time product lines on a draft sales order, or adds them as materials on the ticket (`ticket_id`) or project (`project_id`) that delivers them |
+| `one_time_products` | `sales_order`, `ticket_materials`, `project_materials`, `none` (default) | Puts one-time product lines on a draft sales order, or adds them as materials on the ticket (`ticket_id`) or project (`project_id`) that delivers them. With `ticket_materials`, send `new_ticket` (`board_id`, optional `title`) instead of `ticket_id` to open a ticket for the order; it is created together with its materials, only when the order has product lines, and the contact is not notified |
 | `recurring_lines` | `draft_contract`, `none` (default) | Creates a draft contract for the recurring lines |
 | `create_missing_products` | boolean | Adds product descriptors that do not match the catalog as new products (needs `product_service_type_id`). Created products carry **no catalog price**; the response lists them with `needs: "catalog_price"` and the price quoted to this client for reference |
-| `win_opportunity` | boolean | Marks the linked `opportunity_id` as won, using the same close gates as a manual win |
+| `win_opportunity` | boolean | Marks the linked `opportunity_id` as won, using the same close gates as a manual win. An opportunity that is already won stays won. If it has no contract yet, the draft contract of this import is recorded on it, with or without this option |
 
 Each step reports its own outcome (`done`, `not_requested`, `nothing_to_do` or `not_done`, with a machine-readable code), and lines a step could not convert are listed under `not_converted`.
 
@@ -479,7 +482,7 @@ The import is keyed on `source.system` + `source.external_quote_id`. Sending the
 
 ### Permissions
 
-The import needs `billing:create` and `billing:update`, plus a permission for each record its options touch: `service:create` to create missing products (and `inventory:create` for serialized ones), `ticket:update` or `project:update` with record-level access to the target ticket or project, and `opportunities:update` when an opportunity is linked. All checks run before the first write. A ticket or project the caller cannot update is reported as not found. Client-portal users cannot import quotes.
+The import needs `billing:create` and `billing:update`, plus a permission for each record its options touch: `service:create` to create missing products (and `inventory:create` for serialized ones), `ticket:update` or `project:update` with record-level access to the target ticket or project, `ticket:create` when `new_ticket` is used, and `opportunities:update` when an opportunity is linked. All checks run before the first write. A ticket or project the caller cannot update is reported as not found. Client-portal users cannot import quotes.
 
 ### Unpriced catalog items
 

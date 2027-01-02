@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Condições de pagamento personalizadas",
     "help": "As alterações aplicam-se às faturas futuras. As condições arquivadas continuam válidas onde já foram atribuídas. Pode reutilizar um nome arquivado.",
-    "add": "Adicionar condição",
+    "add": "Nova condição de pagamento",
     "name": "Nome",
     "rule": "Regra de vencimento",
     "days": "Dias após a fatura",
@@ -136,7 +136,6 @@
       "subtotal": "Subtotal de localização",
       "unassigned": "Itens sem localização",
       "pickerPlaceholder": "Selecione um local",
-      "addLocationButton": "+ Adicionar localização",
       "removeGroup": "Remover local",
       "emptyGroup": "Ainda não há itens para este local.",
       "needMoreLocations": "Este cliente possui apenas um local ativo. Adicione um segundo local nas configurações do cliente para ativar o faturamento em vários locais.",
@@ -230,7 +229,6 @@
       "notSet": "Nenhum local selecionado",
       "groupHeading": "Localização",
       "pickerPlaceholder": "Selecione um local",
-      "addLocationButton": "+ Adicionar localização",
       "removeGroup": "Remover local",
       "needMoreLocations": "Este cliente possui apenas um local ativo. Adicione um segundo local nas configurações do cliente para ativar a cotação de vários sites.",
       "emptyGroup": "Ainda não há itens para este local.",
@@ -295,7 +293,11 @@
       "validUntil": "Válido até",
       "loadFailed": "Falha ao carregar os detalhes da cotação. Talvez você não tenha acesso a esta cotação.",
       "acceptFailed": "Falha ao aceitar a cotação. Tente novamente.",
-      "rejectFailed": "Falha ao rejeitar a cotação. Tente novamente."
+      "rejectFailed": "Falha ao rejeitar a cotação. Tente novamente.",
+      "totalChanged": {
+        "title": "O total mudou",
+        "body": "O total mudou de {{previous}} para {{total}}. Esta cotação não foi aceita. Para aceitá-la com o novo total, selecione Aceitar cotação novamente."
+      }
     },
     "publicDecision": {
       "accepted": {
@@ -313,7 +315,7 @@
       },
       "changed": {
         "title": "Este orçamento foi alterado",
-        "body": "Este orçamento foi alterado desde que você o abriu. Entre em contato conosco."
+        "body": "Este orçamento foi alterado desde que você o abriu. Recarregue a página para ver o total atualizado."
       },
       "optionalItems": "Itens opcionais",
       "optionalHint": "Escolha os itens opcionais que deseja. Sua escolha é enviada ao aceitar.",
@@ -451,7 +453,6 @@
       "mixBoth": "recorrente e único",
       "mixRecurring": "recorrente",
       "mixOneTime": "uma vez",
-      "addLocation": "+ Adicionar localização",
       "fromTemplate": "+ Do modelo"
     },
     "clientFacing": {
@@ -581,6 +582,42 @@
       "transferred": "Transferido",
       "transaction": "Atividade de crédito",
       "balance": "saldo {{amount}}"
+    },
+    "client": {
+      "title": "Crédito e reembolsos",
+      "policyAutomatic": "O crédito é usado automaticamente nas faturas elegíveis.",
+      "policyStaff": "A equipe do seu provedor aplica o crédito às faturas.",
+      "refundCredit": "Crédito de reembolso (nunca expira)",
+      "neverExpires": "Nunca expira",
+      "includesNeverExpires": "Inclui {{amount}} de crédito que nunca expira",
+      "held": "{{amount}} retido, indisponível no momento",
+      "onHold": "Retido",
+      "none": "Nenhum crédito disponível",
+      "repaymentDue": "Novo pagamento devido",
+      "amountDue": "Valor devido agora: {{amount}}",
+      "remaining": "{{amount}} restante",
+      "remainingHeld": "{{amount}} restante, retido",
+      "fromInvoice": "Da fatura",
+      "usedOnInvoice": "Usado na fatura",
+      "restoredFromInvoice": "Restaurado da fatura",
+      "creditNote": "Nota de crédito",
+      "invoiceHistory": "Reembolsos e crédito desta fatura",
+      "historyFailed": "Não foi possível carregar o histórico de crédito.",
+      "method": {
+        "card": "cartão original",
+        "bankAccount": "conta bancária original",
+        "original": "método de pagamento original"
+      },
+      "event": {
+        "cashReturned": "Devolvido para: {{method}}",
+        "repayment": "Novo pagamento: devolvido para {{method}}",
+        "cashInProgress": "Reembolso em andamento: {{method}}",
+        "cashNotCompleted": "Reembolso não concluído: {{method}}",
+        "refundCreditIssued": "Crédito de reembolso emitido",
+        "creditIssued": "Crédito emitido",
+        "creditApplied": "Crédito usado",
+        "creditRestored": "Crédito restaurado"
+      }
     }
   },
   "dashboard": {

@@ -94,7 +94,7 @@ describe('executeReport locale resolution', () => {
         resources: ['billing.read'],
       },
     });
-    hasPermissionMock.mockImplementation(async (_user: unknown, resource: string, action: string) =>
+    hasPermissionMock.mockImplementation(async (_user: unknown, resource: unknown, action: unknown) =>
       (resource === 'reports' || resource === 'billing') && action === 'read',
     );
 

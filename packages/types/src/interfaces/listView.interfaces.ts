@@ -8,9 +8,9 @@
  */
 
 /** Lists that support named views. Validated server-side against the registry. */
-export type ListViewKey = 'tickets' | 'projects' | 'clients' | 'contacts' | 'assets';
+export type ListViewKey = 'tickets' | 'projects' | 'clients' | 'contacts' | 'assets' | 'user_activities';
 
-export const LIST_VIEW_KEYS: readonly ListViewKey[] = ['tickets', 'projects', 'clients', 'contacts', 'assets'];
+export const LIST_VIEW_KEYS: readonly ListViewKey[] = ['tickets', 'projects', 'clients', 'contacts', 'assets', 'user_activities'];
 
 export type ListViewVisibility = 'private' | 'shared';
 
@@ -26,6 +26,37 @@ export interface ListViewColumns {
   order?: string[];
   /** Column id → width in px. */
   sizing?: Record<string, number>;
+}
+
+/**
+ * A column of a list as people choose it. The view control, the list view adapter and the table
+ * read the same description.
+ */
+export interface ListColumn {
+  /** The table's column id. Saved views store it, so it never changes. */
+  id: string;
+  /** Translation key in the catalog's namespace. Empty for a `fixed` column, which is not listed, and for a name people gave. */
+  labelKey: string;
+  /** English text behind `labelKey`, or the name people gave. */
+  label: string;
+  /** Colour people gave the column, such as the status of a board column. A dot before the name. */
+  color?: string;
+  /** Names the record: listed and movable, but always shown. */
+  required?: boolean;
+  /** Keeps its end of the table and is not listed: the checkbox column, the row menu. */
+  fixed?: 'first' | 'last';
+  hiddenByDefault?: boolean;
+  /** Joined the list after views were saved. A stored view that does not name it keeps it hidden. */
+  addedLater?: boolean;
+}
+
+export interface ListColumnCatalog {
+  /** Translation namespace of the labels. */
+  namespace: string;
+  /** In default order. */
+  columns: readonly ListColumn[];
+  /** The order is set elsewhere for everyone, as on a board: columns show and hide, but do not move. */
+  fixedOrder?: boolean;
 }
 
 export interface ListViewSettings<F = Record<string, unknown>> {
@@ -48,6 +79,10 @@ export interface ListViewSummary<F = Record<string, unknown>> {
   owner_name: string;
   settings: ListViewSettings<F>;
   schema_version: number;
+  /** Read-time migration changed the stored settings. Saving writes the current format. */
+  settingsMigrated?: boolean;
+  /** References removed when upgrading the stored settings. */
+  migrationDropped?: ListViewDroppedReference[];
   created_at: string;
   updated_at: string;
   /** The session user owns this view. */

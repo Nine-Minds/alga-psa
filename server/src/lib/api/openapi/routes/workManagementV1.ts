@@ -10,16 +10,27 @@ import {
   calendarResponseSchema,
   createScheduleEntrySchema,
   createTimePeriodSchema,
+  bulkApproveTimeSheetSchema,
   createTimeSheetCommentSchema,
+  rejectTimeSheetSchema,
+  createTimeSheetSchema,
   submitTimeSheetSchema,
   timeSheetCommentResponseSchema,
   timeSheetSearchRowSchema,
   timeSheetSummaryResponseSchema,
   timeSheetEntryRowSchema,
+  timeSheetResponseSchema,
+  timeSheetWithDetailsResponseSchema,
   updateScheduleEntrySchema,
   updateTimePeriodSchema,
+  updateTimeSheetSchema,
 } from '../../schemas/timeSheet';
 import { createTicketMaterialSchema, ticketMaterialResponseSchema } from '../../schemas/ticket';
+import {
+  createTicketConversationSchema, postTicketConversationMessageSchema,
+  ticketConversationDetailSchema, ticketConversationParams, ticketConversationPublicationSchema,
+  ticketConversationSchema, ticketConversationTicketParams,
+} from '../../schemas/ticketConversation';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 import {
   recurringSchedulePreviewInputSchema,
@@ -38,6 +49,8 @@ import {
   timePeriodSettingsResponseSchema,
   updateTimePeriodSettingsSchema,
 } from '../../schemas/timeSheet';
+
+const EXTERNAL_LINK_REALM_DESCRIPTION = 'Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent.';
 
 export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   const tag = 'Work Management v1';
@@ -136,6 +149,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
         .describe(
           'Comma-separated response fields. Accepts ticket_id, ticket_number, title, status_id, status_name, status_is_closed, priority_name, assigned_to_name, client_name, contact_name, updated_at, entered_at, closed_at, latest_activity_at, tags, master_ticket_id, bundle_master_ticket_number, bundle_child_count, or the mobile_list preset. Unknown names are rejected with 400.',
         ),
+      contact_group_id: zOpenApi.string().guid().optional().describe('Only tickets shared with this contact group.'),
       search: zOpenApi.string().optional(),
       query: zOpenApi.string().optional(),
     }),
@@ -205,6 +219,9 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       summary: zOpenApi.string().optional(),
       url: zOpenApi.string().url().optional().describe('Optional link-out for the ticket; any URL accepted by the ticket create schema. Omit or supply a valid URL; null is rejected.'),
       client_id: zOpenApi.string().guid().optional(),
+      contact_group_id: zOpenApi.string().guid().nullable().optional().describe(
+        'A contact group of the ticket\u2019s client (GET /api/v1/clients/{id}/contact-groups), shared with in addition to the requester. A group of another client is refused with 400. Left out, the ticket takes the client\u2019s default group (is_client_default) when the board shares with it (use_client_default_contact_group); null means no group. Tickets created with entered_at and tickets created by client portal users never take the default.',
+      ),
       board_id: zOpenApi.string().guid().optional(),
       assigned_to: zOpenApi.string().guid().nullable().optional(),
       assigned_team_id: zOpenApi.string().guid().nullable().optional().describe('Assigns the team lead when no primary assignee is set, preserves an explicit or existing assignee, and adds active team members as additional agents. A team without a lead is refused with HTTP 400.'),
@@ -217,7 +234,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
         system: zOpenApi.string().min(1).describe('Built-in system key or custom:<slug>.'),
         external_id: zOpenApi.string().min(1).describe('Identifier of the record in the external system.'),
         external_parent_id: zOpenApi.string().nullable().optional(),
-        realm: zOpenApi.string().nullable().optional().describe('Repo, server, or workspace the record lives in.'),
+        realm: zOpenApi.string().nullable().optional().describe(EXTERNAL_LINK_REALM_DESCRIPTION),
         url: zOpenApi.string().url().nullable().optional().describe('Explicit link-out; must be http(s).'),
         title: zOpenApi.string().max(500).nullable().optional().describe('Human title shown instead of the raw external id, e.g. a knowledge-base article name.'),
         relationship: zOpenApi.enum(['origin', 'mirror', 'reference']).optional(),
@@ -252,6 +269,9 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       client_id: zOpenApi.string().guid().optional(),
       location_id: zOpenApi.string().guid().optional(),
       contact_name_id: zOpenApi.string().guid().nullable().optional(),
+      contact_group_id: zOpenApi.string().guid().nullable().optional().describe(
+        'A contact group of the ticket\u2019s client (GET /api/v1/clients/{id}/contact-groups), shared with in addition to the requester. A group of another client is refused with 400. Null removes it. Changing client_id removes the previous group unless this names one of the new client.',
+      ),
       status_id: zOpenApi.string().guid().optional(),
       category_id: zOpenApi.string().guid().nullable().optional().describe('Parent category, or null to clear the classification.'),
       subcategory_id: zOpenApi.string().guid().nullable().optional().describe('Child of category_id, or null when the selected category has no subcategory.'),
@@ -398,13 +418,21 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
 
   const CreateTimeSheetBody = registry.registerSchema(
     'WorkV1CreateTimeSheetBody',
-    zOpenApi.object({
-      user_id: zOpenApi.string().guid().optional(),
-      period_id: zOpenApi.string().guid().optional(),
-      status: zOpenApi.string().optional(),
-      notes: zOpenApi.string().optional(),
-    }),
+    createTimeSheetSchema,
   );
+  const UpdateTimeSheetBody = registry.registerSchema(
+    'WorkV1UpdateTimeSheetBody',
+    updateTimeSheetSchema,
+  );
+  const TimeSheetResponse = registry.registerSchema(
+    'WorkV1TimeSheetResponse',
+    zOpenApi.object({ data: timeSheetResponseSchema }),
+  );
+  const TimeSheetWithDetailsResponse = registry.registerSchema(
+    'WorkV1TimeSheetWithDetailsResponse',
+    zOpenApi.object({ data: timeSheetWithDetailsResponseSchema }),
+  );
+  const scalarNotesDescription = 'Scalar `notes` is unsupported. The API ignores it when supplied and never stores or returns it. Use the comments endpoint for free-form comments and `approval_notes` on the approval endpoint.';
 
   const ApiError = registry.registerSchema(
     'WorkV1ApiError',
@@ -505,12 +533,12 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
 
     { method: 'get', path: '/api/v1/tickets', summary: 'List tickets', description: 'Lists tickets via ApiTicketController.list() with authorization-aware pagination. `sort` is validated against an allowlist (unknown values return 400) and supports latest_activity_at, which is also selectable through `fields`.', family: 'ticket' },
     { method: 'post', path: '/api/v1/tickets', summary: 'Create ticket', description: 'Creates ticket via ApiTicketController.create(). Supplying assigned_team_id assigns the lead when no user is supplied and adds active members as additional agents; an explicit user is preserved. Teams without a lead are now refused with 400. Optional `project_task` ({task_id, bill_under_project}) links the new ticket to a project task in the same transaction, asking for the time later logged on it to bill as project work unless bill_under_project is false — the billing resolver still requires the project to belong to the ticket\'s own client, so read bills_as_project_time from GET /api/v1/tickets/{id}/project-links for the effective answer. A task that does not exist, or that the caller cannot read or update, refuses the create and writes no ticket. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
-    { method: 'post', path: '/api/v1/tickets/from-asset', summary: 'Create ticket from asset', description: 'Creates ticket from asset context via ApiTicketController.createFromAsset().', family: 'ticket' },
+    { method: 'post', path: '/api/v1/tickets/from-asset', summary: 'Create ticket from asset', description: 'Creates ticket from asset context via ApiTicketController.createFromAsset(). The ticket takes the client\u2019s default contact group when the board shares with it.', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/search', summary: 'Search tickets', description: 'Searches tickets via ApiTicketController.search().', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/stats', summary: 'Get ticket stats', description: 'Returns ticket aggregate stats for authorized tickets.', family: 'ticket' },
     { method: 'delete', path: '/api/v1/tickets/{id}', summary: 'Delete ticket', description: 'Deletes ticket UUID.', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/{id}', summary: 'Get ticket', description: 'Gets ticket UUID with authorization check.', family: 'ticket' },
-    { method: 'put', path: '/api/v1/tickets/{id}', summary: 'Update ticket', description: 'Updates ticket fields. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the lead, and adds active members as additional agents. Teams without a lead are now refused with 400. Null assigned_team_id clears the team while retaining the assignee and resources. Setting assigned_to to null without supplying a team also removes the team and all additional agents. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
+    { method: 'put', path: '/api/v1/tickets/{id}', summary: 'Update ticket', description: 'Updates ticket fields. Changing client_id sets an omitted contact_name_id or location_id (and the billing profile) to null when it belongs to another client. A supplied contact_name_id or location_id that does not belong to the resulting client is refused with 400, as is a client change while client-owned assets of another client are linked to the ticket (unlink them first). A destination outside the caller\'s access is refused with 403. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the lead, and adds active members as additional agents. Teams without a lead are now refused with 400. Null assigned_team_id clears the team while retaining the assignee and resources. Setting assigned_to to null without supplying a team also removes the team and all additional agents. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
     { method: 'put', path: '/api/v1/tickets/{id}/assignment', summary: 'Update ticket assignment', description: 'Updates the primary ticket assignment, with optional per-operation notification suppression.', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/{id}/comments', summary: 'List ticket comments', description: 'Lists comments for ticket UUID.', family: 'ticket' },
     { method: 'post', path: '/api/v1/tickets/{id}/comments', summary: 'Add ticket comment', description: 'Adds a comment to the ticket, with optional per-operation notification suppression.', family: 'ticket' },
@@ -552,19 +580,19 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'post', path: '/api/v1/time-periods/{id}/reopen', summary: 'Reopen time period', description: 'Sets is_closed false (idempotent). A closed period rejects edits and deletion until reopened; time entry is not affected.', family: 'time_sheet' },
 
     { method: 'get', path: '/api/v1/time-sheets', summary: 'List time sheets', description: 'Lists time sheets via ApiTimeSheetController.list().', family: 'time_sheet' },
-    { method: 'post', path: '/api/v1/time-sheets', summary: 'Create time sheet', description: 'Creates a time sheet. A time sheet is unique per tenant, effective owner (`user_id`, defaulting to the caller) and `period_id`, in every approval status. The first request returns 201 with a DRAFT sheet; a request for a user and period that already has a sheet returns 409 CONFLICT ("A time sheet already exists for this user and period") and changes nothing. To recover, GET /api/v1/time-sheets filtered by `user_id` and `period_id`.', family: 'time_sheet' },
-    { method: 'post', path: '/api/v1/time-sheets/bulk', summary: 'Bulk time sheet operation', description: 'Current route delegates to ApiTimeSheetController.list() (read path) instead of bulk approval/update logic.', family: 'time_sheet' },
+    { method: 'post', path: '/api/v1/time-sheets', summary: 'Create time sheet', description: `Creates a time sheet. A time sheet is unique per tenant, effective owner (\`user_id\`, defaulting to the caller) and \`period_id\`, in every approval status. The first request returns 201 with a DRAFT sheet. A request for a user and period that already has a sheet returns 409 CONFLICT ("A time sheet already exists for this user and period"). To recover, GET /api/v1/time-sheets filtered by \`user_id\` and \`period_id\`. ${scalarNotesDescription} The \`notes\` array in the detailed response contains lifecycle history.`, family: 'time_sheet' },
+    { method: 'post', path: '/api/v1/time-sheets/bulk', summary: 'Bulk approve time sheets', description: 'Approves up to 50 submitted time sheets via ApiTimeSheetController.bulkApprove(). Requires `time_sheet:approve`, else 403. Each sheet is approved independently through the locked lifecycle engine and the response is HTTP 200 with a per-sheet `results` array of {success, time_sheet_id, data | error}: a sheet that is refused or not SUBMITTED reports success false with its error and does not affect the others. The caller\'s own sheet is approved only when no other active internal user can approve that user\'s time (the sole approver, recorded in the sheet history as self-approved); otherwise it comes back as success false with \'Permission denied: Cannot act on this time sheet\' and stays untouched. Another user\'s sheet also needs `time_sheet:read_all` or being that user\'s manager, and must pass the approval policy; otherwise it is refused the same way.', family: 'time_sheet' },
     { method: 'get', path: '/api/v1/time-sheets/export', summary: 'Export time sheets', description: 'Exports every time sheet matching the filters (not one page) using ApiTimeSheetController.export(). Array filters approval_statuses, user_ids, period_ids and fields accept repeated keys or comma-separated values.', family: 'time_sheet' },
     { method: 'get', path: '/api/v1/time-sheets/search', summary: 'Search time sheets', description: 'Searches time sheets via ApiTimeSheetController.search(). `query` is required and is matched against the owner name and time_sheet_notes text. Array filters accept repeated keys or comma-separated values.', family: 'time_sheet' },
     { method: 'delete', path: '/api/v1/time-sheets/{id}', summary: 'Delete time sheet', description: 'Deletes time sheet UUID via ApiBase delete path.', family: 'time_sheet' },
     { method: 'get', path: '/api/v1/time-sheets/{id}', summary: 'Get time sheet', description: 'Gets time sheet UUID with details via getWithDetails().', family: 'time_sheet' },
-    { method: 'put', path: '/api/v1/time-sheets/{id}', summary: 'Update time sheet', description: 'Updates time sheet UUID.', family: 'time_sheet' },
+    { method: 'put', path: '/api/v1/time-sheets/{id}', summary: 'Update time sheet', description: `Requests a time sheet approval status transition (SUBMITTED, APPROVED or CHANGES_REQUESTED); it is never a direct column write. The request runs through the same locked lifecycle engine as the submit, approve and request-changes routes, with the same permission, subject and self-approval checks, and an unchanged status is a no-op. Requesting CHANGES_REQUESTED requires \`change_reason\` and accepts \`detailed_feedback\`. An empty update returns the current sheet if the caller can update it. ${scalarNotesDescription}`, family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/add-entry', summary: 'Add time sheet entry', description: 'Current route delegates to ApiTimeSheetController.create() (time sheet create path), not entry-add-specific logic.', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/approve', summary: 'Approve time sheet', description: 'Approves time sheet UUID via approve().', family: 'time_sheet' },
-    { method: 'get', path: '/api/v1/time-sheets/{id}/comments', summary: 'List time sheet comments', description: 'Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user\'s sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403.', family: 'time_sheet' },
-    { method: 'post', path: '/api/v1/time-sheets/{id}/comments', summary: 'Add time sheet comment', description: 'Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user\'s sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user\'s manager, else 403.', family: 'time_sheet' },
+    { method: 'get', path: '/api/v1/time-sheets/{id}/comments', summary: 'List time sheet comments', description: 'Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user\'s sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager). A sheet outside the caller\'s read scope answers 404 (never 403, so its existence is not disclosed); a sheet the caller can read but not act for answers 403.', family: 'time_sheet' },
+    { method: 'post', path: '/api/v1/time-sheets/{id}/comments', summary: 'Add time sheet comment', description: 'Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user\'s sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user\'s manager. A sheet outside the caller\'s read scope answers 404 (never 403, so its existence is not disclosed); a sheet the caller can read but not comment on answers 403.', family: 'time_sheet' },
     { method: 'get', path: '/api/v1/time-sheets/{id}/entries', summary: 'List time sheet entries', description: 'Returns the time_entries of the time sheet in the path (ordered by start_time) via ApiTimeSheetController.getEntries(). 404 when the sheet does not exist in the caller\'s tenant.', family: 'time_sheet' },
-    { method: 'post', path: '/api/v1/time-sheets/{id}/reject', summary: 'Reject time sheet', description: 'Current route delegates to ApiTimeSheetController.update() instead of reject-specific flow.', family: 'time_sheet' },
+    { method: 'post', path: '/api/v1/time-sheets/{id}/reject', summary: 'Reject time sheet', description: 'Sends a SUBMITTED time sheet back to its owner (CHANGES_REQUESTED) via ApiTimeSheetController.reject() and TimeSheetService.rejectTimeSheet(). The body accepts only `notes` (required, non-empty); any other field is a 400. Requires `time_sheet:approve`, else 403. For another user\'s sheet the approver must also hold `time_sheet:read_all` or be that user\'s manager and pass the approval policy; the approver\'s own sheet is refused, all with 403. 404 when the sheet does not exist in the caller\'s tenant; 409 when the sheet is not SUBMITTED. The note is recorded as a sheet comment prefixed "Rejected: ".', family: 'time_sheet' },
     { method: 'delete', path: '/api/v1/time-sheets/{id}/remove-entry', summary: 'Remove time sheet entry', description: 'Current route delegates to ApiTimeSheetController.delete() instead of entry-remove-specific flow.', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/request-changes', summary: 'Request time sheet changes', description: 'Requests changes via requestChanges().', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/reverse-approval', summary: 'Reverse time sheet approval', description: 'Reverses approval via reverseApproval().', family: 'time_sheet' },
@@ -575,9 +603,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   const mismatchOps = new Set([
     'get /api/v1/schedules/{id}',
     'get /api/v1/schedules/{id}/conflicts',
-    'post /api/v1/time-sheets/bulk',
     'post /api/v1/time-sheets/{id}/add-entry',
-    'post /api/v1/time-sheets/{id}/reject',
     'delete /api/v1/time-sheets/{id}/remove-entry',
   ]);
 
@@ -648,8 +674,11 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   );
   const timeSheetBodySchemas: Record<string, ZodTypeAny> = {
     'post /api/v1/time-sheets': CreateTimeSheetBody,
+    'put /api/v1/time-sheets/{id}': UpdateTimeSheetBody,
     'post /api/v1/time-sheets/{id}/comments': registry.registerSchema('WorkV1CreateTimeSheetCommentBody', createTimeSheetCommentSchema),
     'post /api/v1/time-sheets/{id}/submit': registry.registerSchema('WorkV1SubmitTimeSheetBody', submitTimeSheetSchema),
+    'post /api/v1/time-sheets/{id}/reject': registry.registerSchema('WorkV1RejectTimeSheetBody', rejectTimeSheetSchema),
+    'post /api/v1/time-sheets/bulk': registry.registerSchema('WorkV1BulkApproveTimeSheetsBody', bulkApproveTimeSheetSchema),
   };
   // Query strings are all strings on the wire; the controller's timeSheetSearchSchema
   // parses them (a contract test keeps this in step with it).
@@ -810,10 +839,16 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     }
 
     if (TIME_SHEET_DUPLICATE_CONFLICT_OPS.has(`${def.method} ${def.path}`)) {
+      delete responses[200];
+      responses[201] = { description: 'The created draft time sheet with details.', schema: TimeSheetWithDetailsResponse };
       responses[409] = {
         description: 'Conflict: a time sheet already exists for this user and period (any approval status). Body: {"error":{"code":"CONFLICT","message":"A time sheet already exists for this user and period"}}. The existing sheet is unchanged.',
         schema: ApiError,
       };
+    }
+
+    if (def.method === 'put' && def.path === '/api/v1/time-sheets/{id}') {
+      responses[200] = { description: 'The time sheet after the update.', schema: TimeSheetResponse };
     }
 
     if (TIME_PERIOD_CONFLICT_OPS.has(`${def.method} ${def.path}`)) {
@@ -1208,7 +1243,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       system: zOpenApi.string().min(1).describe('Built-in system key or custom:<slug>.'),
       external_id: zOpenApi.string().min(1),
       external_parent_id: zOpenApi.string().nullable().optional(),
-      realm: zOpenApi.string().nullable().optional(),
+      realm: zOpenApi.string().nullable().optional().describe(EXTERNAL_LINK_REALM_DESCRIPTION),
       url: zOpenApi.string().url().nullable().optional().describe('Optional explicit link-out; must be http(s).'),
       title: zOpenApi.string().max(500).nullable().optional().describe('Human title shown instead of the raw external id, e.g. a knowledge-base article name.'),
       relationship: zOpenApi.enum(['origin', 'mirror', 'reference']).optional(),
@@ -1237,6 +1272,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       system: zOpenApi.string().min(1).describe('Registry key of the external system.'),
       external_id: zOpenApi.string().min(1).describe('External record identifier.'),
       external_parent_id: zOpenApi.string().optional().describe('Ticket-level external id, for comment-level records.'),
+      realm: zOpenApi.string().optional().describe('Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names.'),
     }),
   );
 
@@ -1286,6 +1322,99 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     500: { description: 'Unexpected controller/service failure.', schema: ApiError },
   });
   const ticketExt = (action: string) => ({ 'x-tenant-scoped': true, 'x-rbac-resource': 'ticket', 'x-rbac-action': action });
+  const externalLinkConflict = {
+    description: 'duplicate_external_link (that external record is already linked) or origin_exists (the entity already has an origin link).',
+    schema: ApiError,
+  };
+
+  const conversationsPath = '/api/v1/tickets/{id}/conversations';
+  const conversationPath = `${conversationsPath}/{conversationId}`;
+  const conversationResponses = (closedOrMissing: string) => ({
+    400: { description: 'Invalid parameters or request, or the requested kind cannot be created or posted to.', schema: ApiError },
+    401: { description: 'API key missing or invalid.', schema: ApiError },
+    403: { description: 'The caller lacks permission for this operation or audience.', schema: ApiError },
+    404: { description: closedOrMissing, schema: ApiError },
+    429: { description: 'API rate limit exceeded.', schema: ApiError },
+    500: { description: 'Unexpected controller or service failure.', schema: ApiError },
+  });
+  const operationConflict = { description: 'The operation ID was already used for a different request.', schema: ApiError };
+  const closedOrMissing = 'Ticket conversations are closed, or the requested record is unavailable to the caller.';
+
+  registry.registerRoute({
+    method: 'get', path: conversationsPath, operationId: 'listTicketConversations',
+    summary: 'List named ticket conversations',
+    description: 'Returns the named conversations visible to the key owner, oldest first. Requires ticket:read to see any conversations. An admitted tenant can list before its first creation. A participating tenant can list after the rollout flag is disabled. The kill switch closes the endpoint.',
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: ticketConversationTicketParams },
+    responses: {
+      ...conversationResponses('Ticket conversations are closed.'),
+      200: {
+        description: 'Visible conversations.',
+        schema: registry.registerSchema('WorkV1TicketConversationListResponse', zOpenApi.object({ data: zOpenApi.array(ticketConversationSchema) })),
+      },
+    },
+    extensions: ticketExt('read'),
+    edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post', path: conversationsPath, operationId: 'createTicketConversation',
+    summary: 'Create an internal ticket conversation',
+    description: 'Creates a named internal conversation when the ticket-conversations capability admits creation. Requires ticket:read and ticket:update. Retrying the same request with the same creationOperationId returns the original conversation. The kill switch closes the endpoint.',
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: {
+      params: ticketConversationTicketParams,
+      body: { schema: registry.registerSchema('WorkV1CreateTicketConversationBody', createTicketConversationSchema), required: true },
+    },
+    responses: {
+      ...conversationResponses(closedOrMissing),
+      201: {
+        description: 'Created conversation.',
+        schema: registry.registerSchema('WorkV1TicketConversationResponse', zOpenApi.object({ data: ticketConversationSchema })),
+      },
+      409: operationConflict,
+    },
+    extensions: { ...ticketExt('update'), 'x-rbac-additional-required': 'ticket:read' },
+    edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'get', path: conversationPath, operationId: 'getTicketConversation',
+    summary: 'Read a named ticket conversation',
+    description: 'Returns conversation metadata and published internal messages in chronological order. Requires ticket:read and access to the conversation audience. A participating tenant retains access after the rollout flag is disabled. The kill switch closes the endpoint.',
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: ticketConversationParams },
+    responses: {
+      ...conversationResponses(closedOrMissing),
+      200: {
+        description: 'Conversation and its published messages.',
+        schema: registry.registerSchema('WorkV1TicketConversationDetailResponse', zOpenApi.object({ data: ticketConversationDetailSchema })),
+      },
+    },
+    extensions: ticketExt('read'),
+    edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post', path: `${conversationPath}/messages`, operationId: 'postTicketConversationMessage',
+    summary: 'Post a message or reply to an internal ticket conversation',
+    description: 'Publishes an internal message or replies to a published message in the same conversation. Requires ticket:read, ticket:update, and access to the conversation audience. Retrying the same request with the same operationId returns the original publication. A participating tenant can post after the rollout flag is disabled. The kill switch closes the endpoint.',
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: {
+      params: ticketConversationParams,
+      body: { schema: registry.registerSchema('WorkV1PostTicketConversationMessageBody', postTicketConversationMessageSchema), required: true },
+    },
+    responses: {
+      ...conversationResponses(closedOrMissing),
+      201: {
+        description: 'Published comment and thread IDs.',
+        schema: registry.registerSchema('WorkV1TicketConversationPublicationResponse', zOpenApi.object({ data: ticketConversationPublicationSchema })),
+      },
+      409: operationConflict,
+    },
+    extensions: { ...ticketExt('update'), 'x-rbac-additional-required': 'ticket:read' },
+    edition: 'both',
+  });
 
   registry.registerRoute({
     method: 'get', path: '/api/v1/tickets/from-asset',
@@ -1429,7 +1558,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   const TicketTemplateLink = zOpenApi.object({
     system: zOpenApi.string().min(1).describe("Registry key of the external system: a built-in key ('hudu', 'generic', 'github', ...) or custom:<slug>."),
     external_id: zOpenApi.string().min(1).describe('Identifier of the record in the external system, e.g. the Hudu article id.'),
-    realm: zOpenApi.string().nullable().optional().describe('Repository, server or workspace, for systems whose URL template needs one.'),
+    realm: zOpenApi.string().nullable().optional().describe(EXTERNAL_LINK_REALM_DESCRIPTION),
     url: zOpenApi.string().url().nullable().optional().describe('Absolute http(s) link-out. Required for systems with no URL template (hudu, generic). Stored as given and never re-resolved when tickets are created.'),
     title: zOpenApi.string().max(500).nullable().optional().describe('Human title shown on the ticket, e.g. the article name.'),
     metadata: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional().describe('Free-form details, e.g. { hudu: { article_id, company_id } }.'),
@@ -1818,10 +1947,13 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'post', path: '/api/v1/tickets/{id}/external-links',
     summary: 'Add a ticket external link',
-    description: 'Adds a ticket-level external-system reference. Only one origin link is allowed per ticket. A mirror or origin record can be linked to one ticket only, but a reference may cite the same external record on many tickets (once per ticket). Optional title is shown instead of the raw external id. URL must be http(s).',
+    description: 'Adds a ticket-level external-system reference. Only one origin link is allowed per ticket. A record is identified by system, realm (the site) and external_id together. A mirror or origin record can be linked to one ticket only, but a reference may cite the same external record on many tickets (once per ticket). Optional title is shown instead of the raw external id. URL must be http(s).',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam, body: { schema: ExternalLinkCreateBody } },
-    responses: ticketStdResponses({ code: 201, description: 'External link created.' }),
+    responses: {
+      ...ticketStdResponses({ code: 201, description: 'External link created.' }),
+      409: externalLinkConflict,
+    },
     extensions: ticketExt('update'), edition: 'both',
   });
 
@@ -1831,7 +1963,10 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     description: 'Updates mutable fields (relationship, url, actor, external status/timestamps, metadata) on a link belonging to the ticket.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: ExternalLinkParams, body: { schema: ExternalLinkUpdateBody } },
-    responses: ticketStdResponses({ code: 200, description: 'External link updated.' }),
+    responses: {
+      ...ticketStdResponses({ code: 200, description: 'External link updated.' }),
+      409: externalLinkConflict,
+    },
     extensions: ticketExt('update'), edition: 'both',
   });
 
@@ -1888,17 +2023,20 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'get', path: '/api/v1/tickets/by-external-link',
     summary: 'Find a ticket by external link',
-    description: 'Returns the ticket and matching external link for a given system/external_id (and optional external_parent_id); 404 when no ticket carries it.',
+    description: 'Returns the ticket and matching external link for a given system/external_id (and optional external_parent_id and realm); 404 when no ticket carries it. The same id can exist on several sites: pass realm to choose one. Without realm, a record linked to different tickets on different sites returns 409 ambiguous_external_link instead of a guess.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { query: ExternalLinkLookupQuery },
-    responses: ticketStdResponses({ code: 200, description: 'Matching ticket and link.' }),
+    responses: {
+      ...ticketStdResponses({ code: 200, description: 'Matching ticket and link.' }),
+      409: { description: 'ambiguous_external_link: the record exists on more than one site; pass realm.', schema: ApiError },
+    },
     extensions: ticketExt('read'), edition: 'both',
   });
 
   registry.registerRoute({
     method: 'post', path: '/api/v1/tickets/{id}/documents',
     summary: 'Upload a ticket document',
-    description: 'Uploads a file as a document attachment to a ticket. Send multipart/form-data with a `file` field and, optionally, `is_client_visible` (`true` or `false`, default `false`: internal only). Client-visible needs document:update in addition to the ticket update permission, and the returned document shows `is_client_visible`. Returns the created document. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.',
+    description: 'Uploads a file as a document attachment to a ticket. Requires the ticket update permission and a document create permission (`document:create`, or `ticket_attachment:create`); without one the request is refused with 403 before the file is read, and a request acting for a user needs both identities to qualify. Send multipart/form-data with a `file` field and, optionally, `is_client_visible` (`true` or `false`, default `false`: internal only). Client-visible needs document:update in addition to the ticket update permission, and the returned document shows `is_client_visible`. Returns the created document. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam },
     responses: ticketStdResponses({ code: 201, description: 'Document uploaded.' }),

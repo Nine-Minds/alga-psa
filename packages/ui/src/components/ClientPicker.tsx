@@ -4,13 +4,15 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom';
 import { FocusScope } from '@radix-ui/react-focus-scope';
 import { RemoveScroll } from 'react-remove-scroll';
-import { ChevronDown, Plus } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import type { VariantProps } from 'class-variance-authority';
 import type { IClient, ITag } from '@alga-psa/types';
 
 import { Input } from './Input';
 import CustomSelect from './CustomSelect';
+import { FormFieldBoundary, useFormFieldButton } from './FormFieldContext';
 import { Button, buttonVariants } from './Button';
+import { CreateButton } from './CreateButton';
 import ClientAvatar from './ClientAvatar';
 import { EntityTagBadges } from './EntityChip';
 import { TagFilter } from './tags/TagFilter';
@@ -30,6 +32,13 @@ type ButtonSize = VariantProps<typeof buttonVariants>['size'];
 type ClientFilterState = 'all' | 'active' | 'inactive';
 type ClientTypeFilter = 'all' | 'company' | 'individual';
 
+/** The complete, authorized fields the in-memory picker needs to render/select an option. */
+export type ClientPickerOption = Pick<IClient, 'client_id' | 'client_name' | 'client_type'> & {
+  is_inactive: boolean | null;
+  displayTags?: IClient['displayTags'];
+  logoUrl?: string | null;
+};
+
 /** In-memory mode only: skip the tag fetch (and hide the tag filter) for lists larger than this. */
 const IN_MEMORY_TAG_FETCH_LIMIT = 200;
 
@@ -42,7 +51,7 @@ interface ClientPickerProps {
    * in-memory picker, which is only intended for small, pre-filtered lists.
    * Ignored when `searchClients` is set.
    */
-  clients?: Array<Pick<IClient, 'client_id' | 'client_name' | 'client_type' | 'is_inactive'> & Partial<Pick<IClient, 'displayTags'>>>;
+  clients?: ClientPickerOption[];
   /**
    * Async mode: server-side search override (e.g. `searchClientsForPicker`). Optional; the
    * MSP shells supply it through `ClientPickerSearchProvider`. The picker pages,
@@ -186,6 +195,8 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
   const disabledTooltip = disabledTooltipProp ?? t('pickers.hasActiveContract', { defaultValue: 'Has active contract' });
   const placeholder = placeholderProp ?? t('pickers.selectClient', { defaultValue: 'Select client' });
   const { fetchClientTags } = useClientTags();
+  const triggerId = `${id}-trigger`;
+  const field = useFormFieldButton(triggerId);
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [internalFilterState, setInternalFilterState] = useState<ClientFilterState>(filterState ?? 'active');
@@ -597,17 +608,15 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
         {onAddNew && (
           <>
             <div className="border-t border-[rgb(var(--color-border-200))]" />
-            <Button
+            <CreateButton
               id="client-picker-add-new-btn"
               type="button"
               variant="ghost"
               size="sm"
-              className="w-full justify-start gap-2 rounded-none text-primary"
+              className="w-full justify-start rounded-none text-primary"
               onClick={handleAddNew}
-            >
-              <Plus className="h-4 w-4" />
-              {t('pickers.addNewClient', { defaultValue: 'Add new client' })}
-            </Button>
+              label={t('pickers.addNewClient', { defaultValue: 'New client' })}
+            />
           </>
         )}
       </div>
@@ -624,11 +633,12 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
       >
         <div ref={triggerRef}>
           <Button
-            id={`${id}-trigger`}
+            id={triggerId}
+            {...field.aria}
             type="button"
             variant={triggerVariant}
             size={triggerSize}
-            className={`${fitContent ? 'w-auto' : 'w-full'} justify-between py-0.5 ${triggerButtonClassName}`}
+            className={`${fitContent ? 'w-auto' : 'w-full'} justify-between py-0.5 align-middle ${triggerButtonClassName}`}
             onClick={() => { if (!disabled) setIsOpen((prev) => !prev); }}
             onKeyDown={(event) => {
               if (disabled) return;
@@ -662,8 +672,9 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
             <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
           </Button>
         </div>
-        {isOpen && modal && createPortal(dropdown, document.body)}
-        {isOpen && !modal && dropdown}
+        {isOpen && (
+          <FormFieldBoundary>{modal ? createPortal(dropdown, document.body) : dropdown}</FormFieldBoundary>
+        )}
       </div>
     </ReflectionContainer>
   );

@@ -46,6 +46,7 @@ import { BucketUsageError } from './bucketUsageErrors';
 import { canonicalCadenceName, effectiveBillingCadence } from './clientCadenceFrequencyRule';
 import { getBillingPeriodForDate, normalizeAnchorSettingsForCycle } from './billingCycleAnchors';
 import { dbDateObjectToDateOnly } from './dbDateOnly';
+import { loadLineCycleOverrides } from './billingProfileCadence';
 import { resolveRecurringLineSchedule } from './recurringLineSchedule';
 import {
     computeWeightedMinutes,
@@ -254,26 +255,68 @@ export async function loadAfterHoursRuleForBucket(
         return null;
     }
 
+    const schedule = await loadBillingBusinessHoursSchedule(trx, tenant, scheduleId);
+    return schedule ? { multiplier: afterHoursMultiplier, schedule } : null;
+}
+
+/** An assigned SLA schedule owns its timezone. Default hours use the client's timezone when set. */
+export async function loadClientBillingBusinessHoursSchedule(
+    knex: Knex,
+    tenant: string,
+    client?: { sla_policy_id?: string | null; timezone?: string | null },
+): Promise<BusinessHoursScheduleInput | null> {
+    if (client?.sla_policy_id) {
+        const policy = await tenantDb(knex, tenant).table('sla_policies')
+            .where({ sla_policy_id: client.sla_policy_id })
+            .first('business_hours_schedule_id');
+        if (policy?.business_hours_schedule_id) {
+            const assigned = await loadBillingBusinessHoursSchedule(knex, tenant, policy.business_hours_schedule_id);
+            if (assigned) return assigned;
+        }
+    }
+    const fallback = await loadBillingBusinessHoursSchedule(knex, tenant);
+    return fallback && { ...fallback, timezone: client?.timezone || fallback.timezone };
+}
+
+/** Schedule facts shared by live draw classification and scenario history. */
+export function loadPoolBusinessHoursSchedule(
+    knex: Knex,
+    tenant: string,
+    scheduleId: string,
+): Promise<BusinessHoursScheduleInput | null> {
+    return loadBillingBusinessHoursSchedule(knex, tenant, scheduleId);
+}
+
+/** Load a pool's explicit schedule, or the default schedule used for hourly billing. */
+export async function loadBillingBusinessHoursSchedule(
+    knex: Knex,
+    tenant: string,
+    scheduleId?: string,
+): Promise<BusinessHoursScheduleInput | null> {
+    const db = tenantDb(knex, tenant);
     const scheduleRow = await db.table('business_hours_schedules')
-        .where({ tenant, schedule_id: scheduleId })
-        .first<{ timezone: string; is_24x7: boolean } | undefined>();
+        .modify((query) => {
+            if (scheduleId) query.where({ schedule_id: scheduleId });
+            else query.where({ is_default: true }).orderBy("schedule_id");
+        })
+        .first<{ schedule_id: string; timezone: string; is_24x7: boolean } | undefined>();
 
     if (!scheduleRow) {
         return null;
     }
 
     const entries = await db.table('business_hours_entries')
-        .where({ tenant, schedule_id: scheduleId })
+        .where({ schedule_id: scheduleRow.schedule_id })
         .select('day_of_week', 'start_time', 'end_time', 'is_enabled');
 
     const holidays = await db.table('holidays')
         .where({ tenant })
         .where(builder => {
-            builder.whereNull('schedule_id').orWhere('schedule_id', scheduleId);
+            builder.whereNull('schedule_id').orWhere('schedule_id', scheduleRow.schedule_id);
         })
         .select('holiday_date', 'is_recurring');
 
-    const schedule: BusinessHoursScheduleInput = {
+    return {
         timezone: scheduleRow.timezone,
         is_24x7: scheduleRow.is_24x7,
         entries: entries.map((entry) => ({
@@ -296,8 +339,6 @@ export async function loadAfterHoursRuleForBucket(
             }] : [];
         }),
     };
-
-    return { multiplier: afterHoursMultiplier, schedule };
 }
 
 /**
@@ -334,6 +375,12 @@ export async function resolveBucketDraw(
         .andWhere(function() {
             this.where('cc.end_date', '>=', targetDateISO)
                 .orWhereNull('cc.end_date');
+        })
+        .andWhere(function() {
+            // A removed line serves no new draw, but time pinned to it must still
+            // reach its pool so that editing or deleting that time reverses it.
+            this.where('cl.is_active', true);
+            if (preferredContractLineId) this.orWhere('cl.contract_line_id', preferredContractLineId);
         })
         .select(
             'cc.client_contract_id',
@@ -493,15 +540,19 @@ export async function calculatePeriod(
     /**
      * The cadence this line actually bills on, from the SHARED resolution every
      * other reader uses: under client cadence the engine derives the periods from
-     * `clients.billing_cycle` and never reads `contract_lines.billing_frequency`,
+     * `clients.billing_cycle`, or from the cycle of the billing profile the line
+     * is invoiced on, and never reads `contract_lines.billing_frequency`,
      * so a preserved legacy mismatch (quarterly stored on a monthly client) would
      * otherwise give this module quarterly bucket windows and a quarterly
      * rollover lookup while the engine, the screens and the simulator all use the
      * client's month. Under contract cadence the line's own frequency governs, as
      * before.
      */
+    const profileCycles = clientPlan.cadence_owner === 'contract'
+        ? null
+        : await loadLineCycleOverrides(trx, tenant, { clientIds: [clientId], contractLineIds: [contractLineId] });
     const billedFrequency =
-        effectiveBillingCadence(clientPlan, clientPlan.client_billing_cycle)
+        effectiveBillingCadence(clientPlan, profileCycles?.get(contractLineId) ?? clientPlan.client_billing_cycle)
         ?? clientPlan.billing_frequency;
 
     const recurringObligation = {
@@ -567,6 +618,7 @@ export async function calculatePeriod(
             const schedule = await resolveRecurringLineSchedule(trx, tenant, {
                 clientId,
                 clientCycle: (clientPlan.client_billing_cycle ?? 'monthly') as BillingCycleType,
+                contractLineId: clientPlan.contract_line_id,
             });
             frequency = schedule.billingCycle;
             // Use an existing window from the canonical client calendar first.

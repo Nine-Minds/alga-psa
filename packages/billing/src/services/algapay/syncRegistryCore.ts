@@ -1,3 +1,4 @@
+import type { AdjustmentAccountingConnections } from '../accountingSync/algapayAccounting';
 import type { Knex } from 'knex';
 import type {
   AlgaPayClient,
@@ -13,6 +14,7 @@ import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
 import type { ResolvedAlgaPayRoute } from './routing';
 import type { AlgaPayCommandCategory } from './syncPolicy';
 import type { AlgaPaySyncStore, AlgaPaySyncTx } from './syncStore';
+import type { AlgaPayServerConfig } from './connectionConfig';
 
 /**
  * Typed handler registry core for the AlgaPay outbound sync engine (plan pl-9b55ce36, slice S5).
@@ -28,7 +30,11 @@ export interface AlgaPayCommandHandlerContext {
   client: AlgaPayClient;
   route: ResolvedAlgaPayRoute;
   store: AlgaPaySyncStore;
+  referenceConfig?: Pick<AlgaPayServerConfig, 'environment' | 'installationId'>;
   clock: () => Date;
+  externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
+  /** `alga-pay` decision resolved before dispatch; undefined when the caller did not supply one. */
+  collectionEnabled?: boolean;
 }
 
 export interface AlgaPayCommandExecutionResult {
@@ -92,9 +98,21 @@ export interface AlgaPayCommandHandler {
     error: AlgaPayConflictError,
     currentState: PaymentRequest | Record<string, unknown> | null,
   ) => Promise<AlgaPayConflictResolution>;
+  /**
+   * Optional hook for a command the engine ends as `failed` or `cancelled`, whatever
+   * the cause, including before `execute` runs. `tx` is the transaction writing that status.
+   */
+  onAbandoned?: (ctx: {
+    tenant: string;
+    connectionId: string;
+    command: AlgapayCommandOutboxRow;
+    tx: AlgaPaySyncTx;
+    clock: () => Date;
+  }) => Promise<void>;
 }
 
 export interface AlgaPayEventHandlerContext {
+  accountingConnections?: AdjustmentAccountingConnections;
   tenant: string;
   connectionId: string;
   event: AlgaPayEventEnvelope;
@@ -103,6 +121,7 @@ export interface AlgaPayEventHandlerContext {
   clock: () => Date;
   /** Non-transaction root Knex handle for post-commit callbacks when available. */
   rootKnex?: Knex;
+  collectionEnabled?: boolean;
   /** Optional resolver mapping a local delegation row to its remote `external_reference`. */
   externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
   /**
@@ -131,6 +150,7 @@ export interface AlgaPaySnapshotDiscrepancyInput {
 }
 
 export interface AlgaPaySnapshotReconcilerContext {
+  accountingConnections?: AdjustmentAccountingConnections;
   tenant: string;
   connectionId: string;
   snapshot: AlgaPayCompleteSnapshot;
@@ -141,6 +161,7 @@ export interface AlgaPaySnapshotReconcilerContext {
   recordDiscrepancy: (input: AlgaPaySnapshotDiscrepancyInput) => void;
   /** Non-transaction root Knex handle for post-commit callbacks when available. */
   rootKnex?: Knex;
+  collectionEnabled?: boolean;
   /** Optional resolver mapping a local delegation row to its remote `external_reference`. */
   externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
   /**

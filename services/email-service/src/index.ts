@@ -23,6 +23,8 @@ import {
   createHealthCollector,
   readRealQueueDepths,
 } from './observability/healthCollector';
+import { registerConversationInboundAtBoot } from './conversationInboundBoot';
+import { registerInboundReplyAckAtBoot } from './inboundReplyAckBoot';
 import { createReadiness } from './observability/readiness';
 import { createHealthServer } from './observability/healthServer';
 
@@ -50,6 +52,9 @@ let durableConsumerTask: Promise<void> | undefined;
 
 async function start() {
   try {
+    await registerConversationInboundAtBoot();
+    await registerInboundReplyAckAtBoot();
+
     // CM L0c: install the co-managed write-admission resolver. Fails open: an image
     // whose co-managed packages do not resolve must still boot and write.
     try {

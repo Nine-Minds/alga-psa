@@ -7,7 +7,7 @@ import { BaseService, tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 
 /**
- * HTTP-level regression for duplicate time sheets: the real POST route handler, controller,
+ * HTTP-level regressions for time sheet writes: the real route handlers, controller,
  * service, database and error middleware run. Only identity (API key lookup, RBAC grant, rate
  * limit, product gate) and the known-broken creation publisher are stubbed.
  */
@@ -39,6 +39,10 @@ vi.mock('@alga-psa/users/actions', () => ({
   findUserByIdForApi: vi.fn(async (userId: string, tenant: string) => ({ user_id: userId, tenant, user_type: 'internal', roles: [] })),
 }));
 vi.mock('@/lib/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/auth/rbac', async (original) => ({
+  ...(await original<typeof import('@alga-psa/auth/rbac')>()),
+  hasPermission: vi.fn(async () => true),
+}));
 vi.mock('@/lib/api/rateLimit/enforce', () => ({ enforceApiRateLimit: async () => null }));
 vi.mock('@/lib/productAccess', () => ({ getTenantProduct: async () => 'psa' }));
 
@@ -49,6 +53,7 @@ vi.mock('@/lib/db/db', async (original) => ({
 }));
 
 import { POST } from '@/app/api/v1/time-sheets/route';
+import { GET, PUT } from '@/app/api/v1/time-sheets/[id]/route';
 
 const tenantTable = (tenant: string, table: string) => tenantDb(db, tenant).table(table);
 const tenantRows = () =>
@@ -69,7 +74,20 @@ function post(body: unknown, key = 'key-user') {
   }) as any);
 }
 
-describe('POST /api/v1/time-sheets duplicate blocking (route -> controller -> service -> middleware)', () => {
+function put(id: string, body: unknown) {
+  return PUT(new NextRequest(`http://localhost/api/v1/time-sheets/${id}`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'x-api-key': 'key-user' },
+    body: JSON.stringify(body),
+  }), { params: Promise.resolve({ id }) });
+}
+
+async function expectNoNoteSideEffects(id: string) {
+  expect(await tenantTable(tenant, 'time_sheet_comments').where({ time_sheet_id: id })).toEqual([]);
+  expect(await tenantTable(tenant, 'time_sheet_notes').where({ time_sheet_id: id })).toEqual([]);
+}
+
+describe('Time sheet REST writes (route -> controller -> service -> database)', () => {
   beforeAll(async () => {
     db = await createTestDbConnection();
     vi.spyOn(BaseService.prototype as any, 'getKnex').mockImplementation(async () => ({ knex: db, tenant }));
@@ -92,6 +110,7 @@ describe('POST /api/v1/time-sheets duplicate blocking (route -> controller -> se
 
   afterEach(async () => {
     for (const id of tenantsToCleanup) {
+      await tenantTable(id, 'time_entries').del();
       await tenantTable(id, 'time_sheets').del();
       await tenantTable(id, 'time_periods').del();
       await tenantTable(id, 'users').del();
@@ -103,6 +122,61 @@ describe('POST /api/v1/time-sheets duplicate blocking (route -> controller -> se
   afterAll(async () => {
     vi.restoreAllMocks();
     await db?.destroy();
+  });
+
+  it('POST ignores scalar notes and persists the requested period and owner', async () => {
+    const response = await post({ period_id: periodId, user_id: userId, notes: 'Ignore this on create' });
+    expect(response.status).toBe(201);
+    const { data } = await response.json();
+    const fields = { user_id: userId, period_id: periodId, approval_status: 'DRAFT' };
+    // Detailed responses use notes for lifecycle history.
+    expect(data).toMatchObject({ ...fields, notes: [], comments: [] });
+
+    const row = await tenantTable(tenant, 'time_sheets').where({ id: data.id }).first();
+    expect(row).toMatchObject(fields);
+    expect(row.notes ?? null).toBeNull();
+    await expectNoNoteSideEffects(data.id);
+  });
+
+  it('PUT ignores scalar notes and persists the requested transition', async () => {
+    const id = uuidv4();
+    await tenantTable(tenant, 'time_sheets').insert({ tenant, id, user_id: userId, period_id: periodId });
+    await tenantTable(tenant, 'time_entries').insert({
+      tenant, entry_id: uuidv4(), user_id: userId, time_sheet_id: id, work_item_id: uuidv4(),
+      work_item_type: 'ad_hoc', approval_status: 'DRAFT', start_time: '2026-02-03T09:00:00Z',
+      end_time: '2026-02-03T10:00:00Z', work_date: '2026-02-03', work_timezone: 'UTC', billable_duration: 60,
+    });
+
+    const response = await put(id, { approval_status: 'SUBMITTED', notes: 'Ignore this on update' });
+    expect(response.status).toBe(200);
+    const { data } = await response.json();
+    const fields = { id, user_id: userId, period_id: periodId, approval_status: 'SUBMITTED', approved_by: null, approved_at: null };
+    expect(data).toMatchObject(fields);
+    expect(data.submitted_at).toEqual(expect.any(String));
+    expect(data).not.toHaveProperty('notes');
+
+    const row = await tenantTable(tenant, 'time_sheets').where({ id }).first();
+    expect(row).toMatchObject(fields);
+    expect(row.submitted_at.toISOString()).toBe(data.submitted_at);
+    expect(row.notes ?? null).toBeNull();
+    await expectNoNoteSideEffects(id);
+
+    const read = await GET(new NextRequest(`http://localhost/api/v1/time-sheets/${id}`, {
+      headers: { 'x-api-key': 'key-user' },
+    }), { params: Promise.resolve({ id }) });
+    expect(read.status).toBe(200);
+    expect((await read.json()).data).toMatchObject({ ...fields, submitted_at: data.submitted_at, notes: [], comments: [] });
+  });
+
+  it('PUT with only scalar notes behaves like an empty update', async () => {
+    const [before] = await tenantTable(tenant, 'time_sheets')
+      .insert({ tenant, user_id: userId, period_id: periodId }).returning('*');
+
+    const response = await put(before.id, { notes: 'Ignore this on an empty update' });
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).not.toHaveProperty('notes');
+    expect(await tenantTable(tenant, 'time_sheets').where({ id: before.id }).first()).toEqual(before);
+    await expectNoNoteSideEffects(before.id);
   });
 
   it('first POST is 201; a repeat is 409 with the exact body; the sheet is untouched', async () => {

@@ -21,7 +21,7 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { useUnsavedChangesGuard } from '../../lib/useUnsavedChangesGuard';
 import { IUserWithRoles } from '@alga-psa/types';
 import { IStatus } from '@alga-psa/types';
-import { IService } from '@alga-psa/types';
+import type { CatalogChoice } from '@alga-psa/authorization/catalogQuery';
 import { DEFAULT_CLIENT_PORTAL_CONFIG, type IClientPortalConfig } from '@alga-psa/types';
 import type {
   TemplateChecklistItem,
@@ -84,7 +84,7 @@ export function TemplateCreationWizard({
     Array<{ priority_id: string; priority_name: string }>
   >([]);
   const [users, setUsers] = useState<IUserWithRoles[]>([]);
-  const [services, setServices] = useState<IService[]>([]);
+  const [services, setServices] = useState<CatalogChoice[]>([]);
 
   const [wizardData, setWizardData] = useState<TemplateWizardData>({
     template_name: '',
@@ -397,8 +397,8 @@ export function TemplateCreationWizard({
       className="max-w-4xl max-h-[90vh]"
       footer={footer}
     >
-      <div className="flex flex-col h-full">
-        <div className="flex-shrink-0 px-6 pt-6">
+      <div>
+        <div className="mb-block">
           <WizardProgress
             steps={steps}
             currentStep={currentStep}
@@ -407,11 +407,11 @@ export function TemplateCreationWizard({
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-6">
-          <div className="mb-4">{renderStep()}</div>
+        <div>
+          <div className="mb-block">{renderStep()}</div>
 
           {errors[currentStep] && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive" className="mb-block">
               <AlertDescription>{errors[currentStep]}</AlertDescription>
             </Alert>
           )}

@@ -15,9 +15,12 @@ export default defineConfig({
       'src/**/*.test.ts',
       'tests/AvailabilitySettings.component.test.tsx',
       'tests/timeEntryProvider.defaultService.test.tsx',
+      'tests/timeEntryProvider.actionBoundary.test.tsx',
       'tests/calendarSharePicker.component.test.tsx',
       'tests/timeEntryDialog.saveFailure.test.tsx',
       'src/components/time-management/time-entry/time-sheet/TimeEntryDialog.stopwatch.test.tsx',
+      'src/components/time-management/time-entry/time-sheet/TimeEntryDialog.deleteRefusal.test.tsx',
+      'src/components/time-management/approvals/ManagerApprovalDashboard.selfApproval.test.tsx',
       'tests/agentScheduleView.test.tsx',
       'tests/TechnicianDispatchDashboard.scheduleBounds.test.tsx',
       'tests/SchedulePage.accessRetry.test.tsx',
@@ -28,6 +31,7 @@ export default defineConfig({
       'tests/entryPopup.slotDraftPersistence.test.tsx',
       'tests/entryPopup.assigneeOptions.test.tsx',
       'tests/entryPopup.teamsMeetingRefresh.test.tsx',
+      'tests/entryPopup.startEndSync.test.tsx',
       'tests/scheduleCalendar.teamsMeetingRefresh.test.tsx',
       'tests/scheduleCalendar.entryDeepLink.test.tsx',
       'tests/SchedulePage.entryDeepLink.test.tsx',
@@ -38,8 +42,10 @@ export default defineConfig({
       'tests/newWorkItemTimeEntry.test.tsx',
       'tests/stopwatchProvider.test.tsx',
       'tests/timeEntryDialog.saveLifecycle.test.tsx',
+      'tests/timeSheetClient.lockedEntryMessage.test.tsx',
       'tests/timeEntryDialog.operationalMode.test.tsx',
       'tests/timeEntryEditForm.operationalMode.test.tsx',
+      'tests/timeEntryEditForm.duration.test.tsx',
       'tests/commentTimeLogFields.test.tsx',
       'tests/timeSheetHeader.operationalMode.test.tsx',
       'tests/timePeriodList.settingsLink.test.tsx',
@@ -59,6 +65,7 @@ export default defineConfig({
       { find: /^@alga-psa\/reference-data\/(.*)$/, replacement: path.resolve(__dirname, '../reference-data/src/$1') },
       // Lets component tests vi.mock the same specifier the components import.
       { find: /^@alga-psa\/scheduling\/actions$/, replacement: path.resolve(__dirname, 'src/actions/index.ts') },
+      { find: /^@alga-psa\/scheduling\/actions\/(.*)$/, replacement: path.resolve(__dirname, 'src/actions/$1') },
       // EntryPopup/ScheduleCalendar self-import deep component paths the
       // package's exports map does not publish; resolve those from source.
       { find: /^@alga-psa\/scheduling\/components\/(.*)$/, replacement: path.resolve(__dirname, 'src/components/$1') },
@@ -79,6 +86,7 @@ export default defineConfig({
       // package's exports map before the catch-all.
       ...exportedSourceAliases('@alga-psa/db', path.resolve(__dirname, '../db')),
       { find: /^@alga-psa\/db(.*)$/, replacement: path.resolve(__dirname, '../db/src$1') },
+      { find: /^@alga-psa\/teams\/hooks$/, replacement: path.resolve(__dirname, '../teams/src/hooks/index.ts') },
       { find: /^@alga-psa\/types(.*)$/, replacement: path.resolve(__dirname, '../types/src$1') },
       { find: /^@alga-psa\/ui(.*)$/, replacement: path.resolve(__dirname, '../ui/src$1') },
       { find: /^@alga-psa\/validation(.*)$/, replacement: path.resolve(__dirname, '../validation/src$1') },

@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Termini di pagamento personalizzati",
     "help": "Le modifiche si applicano alle fatture future. I termini archiviati restano validi dove già assegnati. Puoi riutilizzare un nome archiviato.",
-    "add": "Aggiungi termine",
+    "add": "Nuovo termine di pagamento",
     "name": "Nome",
     "rule": "Regola di scadenza",
     "days": "Giorni dopo la fattura",
@@ -63,7 +63,6 @@
       "subtotal": "Subtotale posizione",
       "unassigned": "Elementi senza posizione",
       "pickerPlaceholder": "Seleziona una posizione",
-      "addLocationButton": "+ Aggiungi posizione",
       "removeGroup": "Rimuovi posizione",
       "emptyGroup": "Nessun elemento ancora per questa posizione.",
       "needMoreLocations": "Questo cliente ha una sola posizione attiva. Aggiungi una seconda posizione nelle impostazioni del cliente per abilitare la fatturazione multi-sito.",
@@ -230,7 +229,6 @@
       "notSet": "Nessuna posizione selezionata",
       "groupHeading": "Posizione",
       "pickerPlaceholder": "Seleziona una posizione",
-      "addLocationButton": "+ Aggiungi posizione",
       "removeGroup": "Rimuovi posizione",
       "needMoreLocations": "Questo cliente ha una sola posizione attiva. Aggiungi una seconda posizione nelle impostazioni del cliente per abilitare i preventivi multi-sito.",
       "emptyGroup": "Nessun elemento ancora per questa posizione.",
@@ -295,7 +293,11 @@
       "validUntil": "Valido fino al",
       "loadFailed": "Impossibile caricare i dettagli del preventivo. Potresti non avere accesso a questo preventivo.",
       "acceptFailed": "Impossibile accettare il preventivo. Riprova.",
-      "rejectFailed": "Impossibile rifiutare il preventivo. Riprova."
+      "rejectFailed": "Impossibile rifiutare il preventivo. Riprova.",
+      "totalChanged": {
+        "title": "Il totale è cambiato",
+        "body": "Il totale è passato da {{previous}} a {{total}}. Questo preventivo non è stato accettato. Per accettarlo con il nuovo totale, seleziona di nuovo Accetta preventivo."
+      }
     },
     "publicDecision": {
       "accepted": {
@@ -313,7 +315,7 @@
       },
       "changed": {
         "title": "Questo preventivo è cambiato",
-        "body": "Questo preventivo è cambiato da quando lo ha aperto. La preghiamo di contattarci."
+        "body": "Questo preventivo è cambiato da quando lo ha aperto. La preghiamo di ricaricare la pagina per vedere il totale aggiornato."
       },
       "optionalItems": "Voci facoltative",
       "optionalHint": "Scelga le voci facoltative desiderate. La sua scelta viene inviata all'accettazione.",
@@ -521,7 +523,6 @@
       "mixBoth": "ricorrente e una tantum",
       "mixRecurring": "ricorrente",
       "mixOneTime": "una tantum",
-      "addLocation": "+ Aggiungi sede",
       "fromTemplate": "+ Da modello"
     },
     "clientFacing": {
@@ -581,6 +582,42 @@
       "transferred": "Trasferito",
       "transaction": "Attività di credito",
       "balance": "saldo {{amount}}"
+    },
+    "client": {
+      "title": "Credito e rimborsi",
+      "policyAutomatic": "Il credito viene usato automaticamente sulle fatture idonee.",
+      "policyStaff": "Il personale del fornitore applica il credito alle fatture.",
+      "refundCredit": "Credito da rimborso (non scade mai)",
+      "neverExpires": "Non scade mai",
+      "includesNeverExpires": "Include {{amount}} di credito che non scade mai",
+      "held": "{{amount}} in sospeso, non disponibile al momento",
+      "onHold": "In sospeso",
+      "none": "Nessun credito disponibile",
+      "repaymentDue": "Nuovo pagamento dovuto",
+      "amountDue": "Importo ora dovuto: {{amount}}",
+      "remaining": "{{amount}} rimanenti",
+      "remainingHeld": "{{amount}} rimanenti, in sospeso",
+      "fromInvoice": "Dalla fattura",
+      "usedOnInvoice": "Usato sulla fattura",
+      "restoredFromInvoice": "Ripristinato dalla fattura",
+      "creditNote": "Nota di credito",
+      "invoiceHistory": "Rimborsi e credito di questa fattura",
+      "historyFailed": "Impossibile caricare la cronologia del credito.",
+      "method": {
+        "card": "carta originale",
+        "bankAccount": "conto bancario originale",
+        "original": "metodo di pagamento originale"
+      },
+      "event": {
+        "cashReturned": "Rimborsato su: {{method}}",
+        "repayment": "Restituzione: rimborsato su {{method}}",
+        "cashInProgress": "Rimborso in corso: {{method}}",
+        "cashNotCompleted": "Rimborso non completato: {{method}}",
+        "refundCreditIssued": "Credito da rimborso emesso",
+        "creditIssued": "Credito emesso",
+        "creditApplied": "Credito utilizzato",
+        "creditRestored": "Credito ripristinato"
+      }
     }
   },
   "dashboard": {

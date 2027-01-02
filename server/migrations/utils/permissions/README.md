@@ -106,6 +106,39 @@ so those endpoints denied every caller. The name is fixed at the source instead:
 
 Never edit a historical migration to repair production; ship a forward one.
 
+An Enterprise-only permission goes in `ee/server/permission-catalog` instead,
+and its migration has one more step: see the next section.
+
+## Enterprise contributions
+
+Permissions that exist only in Enterprise are declared in
+`ee/server/permission-catalog/*.cjs`. `catalog.cjs` appends them to
+`ACTIVE_PERMISSIONS` from the first of these directories that has each file:
+
+1. `../../../../ee/server/permission-catalog`, relative to this directory
+2. `./contributions`
+
+A missing directory contributes nothing and raises no error, because that is the
+normal Community layout. Everything that assembles migrations for an Enterprise
+database therefore has to carry the entries too:
+
+| Layout | Where the entries are |
+| --- | --- |
+| Source checkout, including merged directories one level under `server/` | 1 |
+| `ee/server/Dockerfile`, `ee/temporal-workflows/Dockerfile` | 2, checked at build time |
+| `ee/setup/Dockerfile.dev`, `docker-compose.ee.yaml` | 1, under `/app` |
+| `docker-compose.prebuilt.ee.yaml` | 1, mounted from the checkout, and 2 from the image |
+| `setup/Dockerfile`, `setup/Dockerfile.ubuntu` | Staged in `/app/ee/setup/permission-catalog`; `setup/entrypoint.sh` copies them to 2 when `EDITION` is Enterprise |
+| `scripts/merge-migrations.sh` | 2 |
+
+`reconcileAllTenants` on a catalog without the entries succeeds, adds nothing,
+and the migration is recorded as done. So a migration that provisions a
+contributed permission must check that the entry is in `ACTIVE_PERMISSIONS`
+before it reconciles, and throw if it is not.
+`ee/server/migrations/20261228120000_backfill_mcp_event_subscribe_permission.cjs`
+is the template. Keep the check inline: the migration can run against `utils`
+from an older image.
+
 ## Changing a description
 
 The description is the tooltip on each checkbox in Settings > Security >

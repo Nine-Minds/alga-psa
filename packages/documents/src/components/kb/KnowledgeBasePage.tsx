@@ -1,21 +1,21 @@
 'use client';
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { useSearchParams, useRouter, usePathname } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Tabs, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import {
   BookOpen,
   Clock,
-  Plus,
   Download,
 } from 'lucide-react';
 import KBArticleList from './KBArticleList';
 import KBArticleFilters from './KBArticleFilters';
 import KBArticleEditor from './KBArticleEditor';
+import KBArticleReader from './KBArticleReader';
 import KBReviewDashboard from './KBReviewDashboard';
 import KBImportDialog from './KBImportDialog';
 import {
@@ -26,13 +26,27 @@ import {
   getArticlesWithTags,
   getKnowledgeBaseCategories,
 } from '../../actions/kbArticleActions';
-import type { ITag } from '@alga-psa/types';
+import { syncCollabSnapshot } from '../../actions/collaborativeEditingActions';
+import type { IKnowledgeBasePermissions, ITag } from '@alga-psa/types';
 import { toast } from 'react-hot-toast';
-import { handleError } from '@alga-psa/ui/lib/errorHandling';
+import Spinner from '@alga-psa/ui/components/Spinner';
+import { TranslatedUnsavedChangesProvider } from '@alga-psa/ui/context';
+import {
+  getErrorMessage,
+  handleError,
+  isActionMessageError,
+  isActionPermissionError,
+} from '@alga-psa/ui/lib/errorHandling';
 
 type TabValue = 'articles' | 'review';
 
 const KB_BASE_PATH = '/msp/knowledge-base';
+
+const articleUrl = (articleId: string, mode: 'read' | 'edit' = 'read') =>
+  `${KB_BASE_PATH}?${new URLSearchParams({ article: articleId, ...(mode === 'edit' ? { mode } : {}) })}`;
+
+// How long the reading view waits for live edits left behind to be stored.
+const PENDING_EDITS_TIMEOUT_MS = 5_000;
 
 interface KnowledgeBasePageProps {
   activeTab?: TabValue;
@@ -45,10 +59,17 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   const tRef = useRef(t);
   tRef.current = t;
   const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const editingArticleId = searchParams?.get('article') ?? null;
+  const openArticleId = searchParams?.get('article') ?? null;
+  const isEditMode = searchParams?.get('mode') === 'edit';
+
+  // Article whose reading view opened the editor, so Done can go back to it.
+  const editOpenedFromReadingRef = useRef<string | null>(null);
+  // Article whose live editor is in use and was not yet closed with Done. Not
+  // set for the fallback editor: its Save is newer than what the room holds.
+  const liveEditRef = useRef<{ articleId: string; documentId: string } | null>(null);
+  const pendingStoreRef = useRef<Promise<unknown> | null>(null);
 
   const [filters, setFilters] = useState<IArticleFilters>({});
   const [listKey, setListKey] = useState(0);
@@ -63,6 +84,8 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   const [articleTags, setArticleTags] = useState<Record<string, ITag[]>>({});
   const [articleClients, setArticleClients] = useState<Record<string, Array<{ client_id: string; client_name: string }>>>({});
   const [articleSources, setArticleSources] = useState<Record<string, { integration: string; url: string | null; stale: boolean }>>({});
+  // Until the server has answered, nothing that writes is offered.
+  const [permissions, setPermissions] = useState<IKnowledgeBasePermissions | null>(null);
   const [availableTags, setAvailableTags] = useState<ITag[]>([]);
   const [categories, setCategories] = useState<IKBArticleCategory[]>([]);
   const [total, setTotal] = useState(0);
@@ -71,43 +94,23 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   const [pageSize, setPageSize] = useState(10);
   const [isLoadingArticles, setIsLoadingArticles] = useState(true);
 
-  const updateUrl = useCallback((params: Record<string, string | null>) => {
-    const newParams = new URLSearchParams(searchParams?.toString() ?? '');
-    for (const [key, value] of Object.entries(params)) {
-      if (value === null) {
-        newParams.delete(key);
-      } else {
-        newParams.set(key, value);
-      }
-    }
-    const qs = newParams.toString();
-    router.push(`${pathname}${qs ? `?${qs}` : ''}`, { scroll: false });
-  }, [router, pathname, searchParams]);
-
   const fetchArticles = useCallback(async () => {
     setIsLoadingArticles(true);
     try {
       const result = await getArticlesWithTags(currentPage, pageSize, filters);
-      if (typeof result === 'object' && 'code' in result) {
-        toast.error(tRef.current('page.feedback.loadError', { defaultValue: 'Failed to load articles' }));
+      if (isActionPermissionError(result) || isActionMessageError(result)) {
+        toast.error(getErrorMessage(result));
+        setPermissions(null);
         return;
       }
-      const data = result as {
-        articles: IKBArticleWithDocument[];
-        total: number;
-        totalPages: number;
-        articleTags: Record<string, ITag[]>;
-        availableTags: ITag[];
-        articleClients: Record<string, Array<{ client_id: string; client_name: string }>>;
-        articleSources: Record<string, { integration: string; url: string | null; stale: boolean }>;
-      };
-      setArticles(data.articles);
-      setTotal(data.total);
-      setTotalPages(data.totalPages);
-      setArticleTags(data.articleTags);
-      setAvailableTags(data.availableTags);
-      setArticleClients(data.articleClients ?? {});
-      setArticleSources(data.articleSources ?? {});
+      setArticles(result.articles);
+      setTotal(result.total);
+      setTotalPages(result.totalPages);
+      setArticleTags(result.articleTags);
+      setAvailableTags(result.availableTags);
+      setArticleClients(result.articleClients ?? {});
+      setArticleSources(result.articleSources ?? {});
+      setPermissions(result.permissions);
     } catch (error) {
       handleError(error, tRef.current('page.feedback.loadError', { defaultValue: 'Failed to load articles' }));
     } finally {
@@ -115,12 +118,12 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
     }
   }, [currentPage, pageSize, filters]);
 
-  const isEditorOpen = Boolean(editingArticleId && userId);
+  const isArticleOpen = Boolean(openArticleId);
 
-  // Closing the editor refetches the list, whichever link or button closed it.
+  // Closing an article refetches the list, whichever link or button closed it.
   useEffect(() => {
-    if (!isEditorOpen) void fetchArticles();
-  }, [fetchArticles, listKey, isEditorOpen]);
+    if (!isArticleOpen) void fetchArticles();
+  }, [fetchArticles, listKey, isArticleOpen]);
 
   useEffect(() => {
     let isMounted = true;
@@ -128,13 +131,13 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
     const loadCategories = async () => {
       try {
         const result = await getKnowledgeBaseCategories();
-        if (typeof result === 'object' && 'code' in result) {
-          toast.error(tRef.current('page.feedback.categoryLoadError', { defaultValue: 'Failed to load categories' }));
+        if (isActionPermissionError(result) || isActionMessageError(result)) {
+          toast.error(getErrorMessage(result));
           return;
         }
 
         if (isMounted) {
-          setCategories(result as IKBArticleCategory[]);
+          setCategories(result);
         }
       } catch (error) {
         handleError(error, tRef.current('page.feedback.categoryLoadError', { defaultValue: 'Failed to load categories' }));
@@ -200,21 +203,73 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
         audience: 'internal',
       });
 
-      if ('code' in result) {
-        toast.error(t('page.feedback.createError', { defaultValue: 'Failed to create article' }));
+      if (isActionPermissionError(result) || isActionMessageError(result)) {
+        toast.error(getErrorMessage(result));
         return;
       }
 
-      const article = result as IKBArticleWithDocument;
-      updateUrl({ article: article.article_id });
+      editOpenedFromReadingRef.current = null;
+      router.push(articleUrl(result.article_id, 'edit'), { scroll: false });
     } catch (error) {
       handleError(error, t('page.feedback.createError', { defaultValue: 'Failed to create article' }));
     }
-  }, [t, updateUrl]);
+  }, [t, router]);
+
+  const handleOpen = useCallback((article: IKBArticleWithDocument) => {
+    router.push(articleUrl(article.article_id));
+  }, [router]);
 
   const handleEdit = useCallback((article: IKBArticleWithDocument) => {
-    router.push(`${KB_BASE_PATH}?article=${article.article_id}`);
+    editOpenedFromReadingRef.current = null;
+    router.push(articleUrl(article.article_id, 'edit'));
   }, [router]);
+
+  const handleEditFromReading = () => {
+    if (!openArticleId) return;
+    if (userLoadError) {
+      toast.error(userLoadError);
+      return;
+    }
+    editOpenedFromReadingRef.current = openArticleId;
+    router.push(articleUrl(openArticleId, 'edit'));
+  };
+
+  const handleLiveDocumentChange = (documentId: string | null) => {
+    liveEditRef.current = openArticleId && documentId ? { articleId: openArticleId, documentId } : null;
+  };
+
+  const handleEditDenied = () => {
+    if (openArticleId) router.replace(articleUrl(openArticleId));
+  };
+
+  const handleDone = () => {
+    if (!openArticleId) return;
+    liveEditRef.current = null; // everything is stored already
+    // The reading view is the previous history entry when Edit was pressed on
+    // it; going back keeps the browser's Back button from returning to editing.
+    if (editOpenedFromReadingRef.current === openArticleId) router.back();
+    else router.replace(articleUrl(openArticleId));
+  };
+
+  // Browser Back or a link closes the editor without Done. The live server
+  // stores the text a moment later, so the reading view first asks for it to be
+  // stored now. A failure is not an error here: the room is already closed and
+  // its text stored, or the text on record is the newest there is.
+  const storeEditsLeftBehind = () => {
+    const liveEdit = liveEditRef.current;
+    if (liveEdit && liveEdit.articleId === openArticleId) {
+      liveEditRef.current = null;
+      pendingStoreRef.current = Promise.race([
+        syncCollabSnapshot(liveEdit.documentId).catch((error) => {
+          console.warn('[KnowledgeBasePage] Could not store live edits before reading:', error);
+        }),
+        new Promise((resolve) => setTimeout(resolve, PENDING_EDITS_TIMEOUT_MS)),
+      ]).finally(() => {
+        pendingStoreRef.current = null;
+      });
+    }
+    return pendingStoreRef.current;
+  };
 
   const handleBack = useCallback(() => {
     router.push(KB_BASE_PATH);
@@ -224,71 +279,90 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
     setFilters({});
   }, []);
 
-  // Render editor if article is selected
-  if (editingArticleId && isEditorOpen) {
+  if (openArticleId && isEditMode && !userLoadError) {
+    if (!userId) {
+      return (
+        <div className="flex items-center justify-center h-64">
+          <Spinner size="sm" />
+        </div>
+      );
+    }
     return (
-      <div className="p-6">
+      <TranslatedUnsavedChangesProvider>
         <KBArticleEditor
-          articleId={editingArticleId}
+          key={openArticleId}
+          articleId={openArticleId}
           userId={userId}
           userName={userName}
           tenantId={tenantId}
           aiAssistantEnabled={aiAssistantEnabled}
           onBack={handleBack}
+          onDone={handleDone}
+          onEditDenied={handleEditDenied}
+          onLiveDocumentChange={handleLiveDocumentChange}
           categories={categories}
         />
-      </div>
+      </TranslatedUnsavedChangesProvider>
+    );
+  }
+
+  if (openArticleId) {
+    return (
+      <KBArticleReader
+        articleId={openArticleId}
+        categories={categories}
+        onBack={handleBack}
+        onEdit={handleEditFromReading}
+        beforeLoad={storeEditsLeftBehind}
+      />
     );
   }
 
   return (
-    <div className="p-6">
+    <ListPage>
       {/* Header */}
-      <PageHeader
-        className="mb-6"
+      <ListPageHeading
         title={t('page.title', { defaultValue: 'Knowledge base' })}
-        subtitle={t('page.subtitle', { defaultValue: 'Create and manage knowledge base articles' })}
-        actions={activeTab === 'articles' && (
-          <>
-            <Button
-              id="kb-import-articles"
-              variant="outline"
-              onClick={() => setImportDialogOpen(true)}
-              disabled={!userId}
-            >
-              <Download className="w-4 h-4 mr-2" />
-              {t('page.actions.import', { defaultValue: 'Import' })}
-            </Button>
-            <Button id="kb-new-article" onClick={handleCreateNew} disabled={!userId}>
-              <Plus className="w-4 h-4 mr-2" />
-              {t('page.actions.newArticle', { defaultValue: 'New article' })}
-            </Button>
-          </>
+        summary={activeTab === 'articles' && t('list.countSummary', { defaultValue: '{{count}} article(s)', count: total })}
+        actions={activeTab === 'articles' && permissions?.canCreate && (
+          <ListPageActions
+            id="kb-page"
+            secondary={[{
+              id: 'kb-import-articles',
+              label: t('page.actions.import', { defaultValue: 'Import' }),
+              icon: Download,
+              onSelect: () => setImportDialogOpen(true),
+              disabled: !userId,
+            }]}
+            primary={
+              <CreateButton id="kb-new-article" onClick={handleCreateNew} disabled={!userId} label={t('page.actions.newArticle', { defaultValue: 'New article' })} />
+            }
+          />
         )}
       />
 
       {userLoadError && (
-        <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive text-sm">
+        <div className="mb-block p-tile rounded-md bg-destructive/10 text-destructive text-sm">
           {userLoadError}
         </div>
       )}
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <TabsList className="mb-4">
+        <TabsList className="mb-head">
           <TabsTrigger value="articles">
-            <BookOpen className="w-4 h-4 mr-2" />
+            <BookOpen className="w-4 h-4 mr-toolbar" />
             {t('page.tabs.articles', { defaultValue: 'Articles' })}
           </TabsTrigger>
           <TabsTrigger value="review">
-            <Clock className="w-4 h-4 mr-2" />
+            <Clock className="w-4 h-4 mr-toolbar" />
             {t('page.tabs.reviewDashboard', { defaultValue: 'Review dashboard' })}
           </TabsTrigger>
         </TabsList>
       </Tabs>
 
       {activeTab === 'articles' && (
-        <div className="flex gap-6">
+        <div className="flex gap-block">
           {/* Filters Sidebar */}
           <div className="w-64 flex-shrink-0">
             <KBArticleFilters
@@ -316,8 +390,10 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
               onPageChange={handlePageChange}
               onPageSizeChange={handlePageSizeChange}
               onRefresh={handleRefresh}
+              permissions={permissions}
+              onOpen={handleOpen}
               onEdit={handleEdit}
-              onCreateNew={handleCreateNew}
+              onCreateNew={permissions?.canCreate ? handleCreateNew : undefined}
             />
           </div>
         </div>
@@ -325,8 +401,8 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
 
       {activeTab === 'review' && (
         <KBReviewDashboard
-          onEditArticle={handleEdit}
-          onReviewArticle={handleEdit}
+          onEditArticle={handleOpen}
+          onReviewArticle={handleOpen}
         />
       )}
 
@@ -335,6 +411,6 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
         onClose={() => setImportDialogOpen(false)}
         onImportComplete={() => setListKey((k) => k + 1)}
       />
-    </div>
+    </ListPage>
   );
 }

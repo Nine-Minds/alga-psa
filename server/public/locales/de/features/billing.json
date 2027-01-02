@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Benannte Zahlungsbedingungen",
     "help": "Änderungen gelten für künftige Rechnungen. Archivierte Bedingungen gelten weiterhin für bestehende Zuordnungen. Archivierte Namen können wiederverwendet werden.",
-    "add": "Bedingung hinzufügen",
+    "add": "Neue Zahlungsbedingung",
     "name": "Name",
     "rule": "Fälligkeitsregel",
     "days": "Tage nach Rechnungsdatum",
@@ -63,7 +63,6 @@
       "subtotal": "Zwischensumme Standort",
       "unassigned": "Elemente ohne Standort",
       "pickerPlaceholder": "Standort auswählen",
-      "addLocationButton": "+ Standort hinzufügen",
       "removeGroup": "Standort entfernen",
       "emptyGroup": "Noch keine Elemente für diesen Standort.",
       "needMoreLocations": "Dieser Kunde hat nur einen aktiven Standort. Fügen Sie in den Kundeneinstellungen einen zweiten Standort hinzu, um die standortübergreifende Rechnungsstellung zu aktivieren.",
@@ -230,7 +229,6 @@
       "notSet": "Kein Standort ausgewählt",
       "groupHeading": "Standort",
       "pickerPlaceholder": "Standort auswählen",
-      "addLocationButton": "+ Standort hinzufügen",
       "removeGroup": "Standort entfernen",
       "needMoreLocations": "Dieser Kunde hat nur einen aktiven Standort. Fügen Sie in den Kundeneinstellungen einen zweiten Standort hinzu, um die standortübergreifende Angebotserstellung zu aktivieren.",
       "emptyGroup": "Noch keine Elemente für diesen Standort.",
@@ -295,7 +293,11 @@
       "validUntil": "Gültig bis",
       "loadFailed": "Angebotsdetails konnten nicht geladen werden. Möglicherweise haben Sie keinen Zugriff auf dieses Angebot.",
       "acceptFailed": "Das Angebot konnte nicht angenommen werden. Bitte versuchen Sie es erneut.",
-      "rejectFailed": "Das Angebot konnte nicht abgelehnt werden. Bitte versuchen Sie es erneut."
+      "rejectFailed": "Das Angebot konnte nicht abgelehnt werden. Bitte versuchen Sie es erneut.",
+      "totalChanged": {
+        "title": "Der Gesamtbetrag hat sich geändert",
+        "body": "Der Gesamtbetrag hat sich von {{previous}} auf {{total}} geändert. Dieses Angebot wurde nicht angenommen. Um es zum neuen Gesamtbetrag anzunehmen, wählen Sie erneut Angebot annehmen."
+      }
     },
     "publicDecision": {
       "accepted": {
@@ -313,7 +315,7 @@
       },
       "changed": {
         "title": "Dieses Angebot hat sich geändert",
-        "body": "Dieses Angebot hat sich geändert, seit Sie es geöffnet haben. Bitte kontaktieren Sie uns."
+        "body": "Dieses Angebot hat sich geändert, seit Sie es geöffnet haben. Bitte laden Sie die Seite neu, um den aktualisierten Gesamtbetrag zu sehen."
       },
       "optionalItems": "Optionale Positionen",
       "optionalHint": "Wählen Sie die gewünschten optionalen Positionen. Ihre Auswahl wird bei der Annahme übermittelt.",
@@ -521,7 +523,6 @@
       "mixBoth": "wiederkehrend und einmalig",
       "mixRecurring": "wiederkehrend",
       "mixOneTime": "einmalig",
-      "addLocation": "+ Standort hinzufügen",
       "fromTemplate": "+ Aus Vorlage"
     },
     "clientFacing": {
@@ -581,6 +582,42 @@
       "transferred": "Übertragen",
       "transaction": "Guthabenaktivität",
       "balance": "Saldo {{amount}}"
+    },
+    "client": {
+      "title": "Guthaben und Erstattungen",
+      "policyAutomatic": "Guthaben wird automatisch auf berechtigte Rechnungen angerechnet.",
+      "policyStaff": "Ihr Anbieter rechnet Ihr Guthaben auf Rechnungen an.",
+      "refundCredit": "Erstattungsguthaben (verfällt nie)",
+      "neverExpires": "Verfällt nie",
+      "includesNeverExpires": "Enthält {{amount}} Guthaben, das nie verfällt",
+      "held": "{{amount}} zurückgehalten, derzeit nicht verfügbar",
+      "onHold": "Zurückgehalten",
+      "none": "Kein verfügbares Guthaben",
+      "repaymentDue": "Erneute Zahlung fällig",
+      "amountDue": "Jetzt fälliger Betrag: {{amount}}",
+      "remaining": "{{amount}} verbleibend",
+      "remainingHeld": "{{amount}} verbleibend, zurückgehalten",
+      "fromInvoice": "Aus Rechnung",
+      "usedOnInvoice": "Verrechnet mit Rechnung",
+      "restoredFromInvoice": "Von Rechnung zurückgebucht",
+      "creditNote": "Gutschrift",
+      "invoiceHistory": "Erstattungen und Guthaben zu dieser Rechnung",
+      "historyFailed": "Der Guthabenverlauf konnte nicht geladen werden.",
+      "method": {
+        "card": "ursprüngliche Karte",
+        "bankAccount": "ursprüngliches Bankkonto",
+        "original": "ursprüngliche Zahlungsmethode"
+      },
+      "event": {
+        "cashReturned": "Erstattet an: {{method}}",
+        "repayment": "Rückzahlung: erstattet an {{method}}",
+        "cashInProgress": "Erstattung läuft: {{method}}",
+        "cashNotCompleted": "Erstattung nicht abgeschlossen: {{method}}",
+        "refundCreditIssued": "Erstattungsguthaben gutgeschrieben",
+        "creditIssued": "Guthaben gutgeschrieben",
+        "creditApplied": "Guthaben verrechnet",
+        "creditRestored": "Guthaben wiederhergestellt"
+      }
     }
   },
   "dashboard": {

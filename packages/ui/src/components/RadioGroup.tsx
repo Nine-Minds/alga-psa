@@ -50,6 +50,32 @@ const radioSizeClasses: Record<'sm' | 'md' | 'lg', string> = {
   lg: 'h-5 w-5',
 };
 
+interface RadioProps extends Omit<React.ComponentPropsWithRef<'input'>, 'type' | 'size'> {
+  /** Size variant */
+  size?: 'sm' | 'md' | 'lg';
+}
+
+/** One radio on its own, for a table row or a card that carries more than a label. A plain list is a `RadioGroup`. */
+export function Radio({ id, size = 'md', disabled, className, ...props }: RadioProps & AutomationProps) {
+  return (
+    <input
+      type="radio"
+      disabled={disabled}
+      className={cn(
+        'shrink-0 border-[rgb(var(--color-border-300))] text-primary-500',
+        radioSizeClasses[size],
+        'focus:ring-2 focus:ring-primary-500 focus:ring-offset-0',
+        'focus-visible:outline-none focus:outline-none',
+        disabled && 'cursor-not-allowed opacity-50',
+        className
+      )}
+      style={{ accentColor: 'rgb(var(--color-primary-500))' }}
+      {...props}
+      {...(id ? withDataAutomationId({ id }) : {})}
+    />
+  );
+}
+
 export const RadioGroup = ({
   options,
   value,
@@ -96,12 +122,12 @@ export const RadioGroup = ({
     <div
       className={cn(
         'space-y-3',
-        orientation === 'horizontal' && 'flex flex-row gap-6 space-y-0',
+        orientation === 'horizontal' && 'flex flex-row gap-field space-y-0',
         className
       )}
       role="radiogroup"
       aria-label={label}
-      {...withDataAutomationId({ id })}
+      {...(id ? withDataAutomationId({ id }) : {})}
     >
       {options.map((option) => {
         const isSelected = value === option.value;
@@ -113,23 +139,16 @@ export const RadioGroup = ({
             key={option.value}
             className="flex items-start space-x-3"
           >
-            <input
-              type="radio"
+            <Radio
+              id={optionId}
               name={name}
               value={option.value}
               checked={isSelected}
               onChange={() => handleChange(option.value)}
               disabled={isDisabled}
-              className={cn(
-                `mt-1 ${radioSizeClasses[size]} border-[rgb(var(--color-border-300))] text-primary-500`,
-                'focus:ring-2 focus:ring-primary-500 focus:ring-offset-0',
-                'focus-visible:outline-none focus:outline-none',
-                isDisabled && 'cursor-not-allowed opacity-50'
-              )}
-              style={{
-                accentColor: 'rgb(var(--color-primary-500))',
-              }}
-              {...withDataAutomationId({ id: optionId })}
+              aria-describedby={option.description ? `${optionId}-description` : undefined}
+              size={size}
+              className="mt-1"
             />
             <div className="space-y-1">
               <label
@@ -143,7 +162,7 @@ export const RadioGroup = ({
                 {option.label}
               </label>
               {option.description && (
-                <p className="text-sm text-muted-foreground">
+                <p id={`${optionId}-description`} className="text-sm text-muted-foreground">
                   {option.description}
                 </p>
               )}

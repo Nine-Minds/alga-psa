@@ -121,6 +121,38 @@ When an appliance loses connectivity to AlgaPay:
 - Once `authority_expires_at <= now`, `evaluateCommandDispatchGate` blocks new collection commands with `authority_expired`. Status reads (`read_reconcile`) and in-flight settlement ingestion stay allowed.
 - Authority renewal (`POST /v1/payment-requests/{id}/renew`) is blocked with `renewal_blocked_offline` or `renewal_blocked_until_synced` until events or a snapshot reconcile cleanly.
 
+### AlgaPay hosted checkout after credit or rollback
+
+**Bridge `d622c61a` blocks release for existing customers.** The captain's human signoff `d88895a6-7f1b-497c-9a0e-028327e1c0c0` is also required before merge.
+
+- **In PSA:** [The delegation mutation guard](../../packages/billing/src/services/algapay/delegationMutationGuard.ts) records the new balance and clears the stored hosted URL. [The hosted link resolver](../../packages/billing/src/services/algapay/hostedLinkResolver.ts) withholds new links and payment reminders for zero due or unresolved collection. [The automatic confirmation handler](../../packages/billing/src/services/algapay/confirmationHandlers.ts) checks and reserves the current balance before approving a scheduled debit. A browser already on the provider's page submits directly to AlgaPay.
+- **Across the API:** [The outbox handlers](../../packages/billing/src/services/algapay/delegationMutationHandlers.ts) send `PATCH /v1/payment-requests/{id}` for partial credit or `POST /v1/payment-requests/{id}/withdraw` for full credit. Both carry `If-Match` and a stable `Idempotency-Key`. `GET /v1/payment-requests/{id}` reads canonical state for reconciliation. The [v1 client](../../shared/lib/algapay/v1/client.ts) has no checkout-session cancellation operation. Request amendment and withdrawal can return `409 active_collection_attempt` while a submitted payment is unresolved.
+- **In AlgaPay:** Service revision `b84534856a13ee01c9e9fac69e0d873356df6c70` routes `POST /r/{token}/submit` through `server/checkout/service.ts` and `server/attempts/gate.ts`. Before contacting the processor, the gate binds the attempt to the current **provider** authority window, request revision, currency and ledger-verified collectible amount. The T010 case in `tests/checkout-and-inbox.test.ts` opens $150 tabs before the remote change. It asserts `stale_revision` after an acknowledged amendment to $100, `request_withdrawn` after acknowledged withdrawal, zero processor intents for both stale submissions, and a successful new $100 approval. Its race permits the $150 authorization when submission wins before the remote amendment. See the [AlgaPay service source and tests](https://github.com/Nine-Minds/alga-pay/tree/b84534856a13ee01c9e9fac69e0d873356df6c70).
+
+
+At that same revision, `server/checkout/http.ts` resolves provider configuration on every submission. T010 verifies that an already-open tab receives HTTP 404 when the provider's checkout flag is disabled. In `server/config.ts`, either `ALGAPAY_FEATURE_ALGA_PAY=1` (or `true`) or an `alga-pay` entry in the comma-separated `ALGAPAY_FEATURE_FLAGS` enables the flag. This provider-wide gate applies to the AlgaPay service processing the submission. A PSA-only rollback leaves that provider configuration in place. The test establishes behavior for the disabled provider configuration. Existing-customer isolation in deployed environments and protection while an outbox update is pending still require evidence. [Submission handler](https://github.com/Nine-Minds/alga-pay/blob/b84534856a13ee01c9e9fac69e0d873356df6c70/server/checkout/http.ts#L47-L55) · [Provider configuration](https://github.com/Nine-Minds/alga-pay/blob/b84534856a13ee01c9e9fac69e0d873356df6c70/server/config.ts#L306-L326) · [T010 rollback case](https://github.com/Nine-Minds/alga-pay/blob/b84534856a13ee01c9e9fac69e0d873356df6c70/tests/checkout-and-inbox.test.ts#L1673-L1690)
+
+Until the provider applies the change, the request can still have valid authority for the old amount. A PSA-only flag rollback stops admission through PSA and leaves provider authority in place. [The PSA delegation integration suite](../../server/src/test/integration/algapayDelegationConsistency.integration.test.ts) records this window with the emulator. It starts a $150 attempt, applies $50 or $150 credit with rollback before or after credit, observes pending amendment or withdrawal and a suppressed PSA link, then completes the original $150 attempt. That completion represents a payment already submitted to the provider. Continue ingesting that outcome against the original request. If PSA has recorded a pending payment or the remote settlement has yet to post to the invoice ledger, wait for the matching outcome or reconcile before accepting new credit or collection.
+
+Before clearing the bridge, obtain a provider-backed way to close previously opened, unsubmitted sessions before a local balance or authority change takes effect, or enforce current authority, revision and collectible amount at authorization with a fence that covers the pending outbox interval and PSA flag rollback. Confirm which deployed provider revisions serve existing customers and exercise tabs opened before deployment. In a provider-backed test environment, submit an old $150 tab after partial credit ($100 due) and full credit ($0 due), while the corresponding outbox operation is pending and again after acknowledgment. Repeat across rollback. Retain redacted provider submission decisions and processor records showing zero stale authorizations, successful authorization of the genuine remainder, and reconciliation of any payment submitted before the change.
+
+With `alga-pay` enabled, a direct debit stays on hold when Stripe reports success and PSA has yet to post the payment. If a Stripe intent lookup has no result, continue reconciling the original attempt. A lookup with no result does not establish that the debit failed.
+
+An uncertain direct Stripe Checkout create request stays held across flag rollback. The local payment link UUID is sent in Checkout metadata. A verified expiry for that exact session can resolve the hold. An unpaid, completed asynchronous Checkout remains held until the matching payment is recorded or Stripe confirms definitive failure. When PSA cannot verify an expiry or asynchronous failure for a held Checkout, it returns HTTP 503 and keeps the event unprocessed. Stripe can redeliver the original event after the provider read recovers. Existing Stripe endpoints can use the payment settings webhook reconciliation to subscribe to `checkout.session.async_payment_failed` and `checkout.session.async_payment_succeeded`.
+
+Stripe Checkout links created under the collection guard retain that ownership when `alga-pay` is disabled, including links with a reservation in Stripe metadata and no local guard marker. For a legacy link without a local marker, Stripe must verify the exact unpaid session, tenant, invoice, amount and currency, with no reservation or PaymentIntent. PSA confirms provider closure before applying credit. Uncertain expiry or a processing payment keeps credit held. A guarded successful session records its exact PaymentIntent. For older confirmed links missing the intent, a Checkout retry or refund delivery checks Stripe's session and the posted payment before repairing the reference. A missing or unrelated payment leaves collection held.
+
+Stripe reports cumulative refunds. PSA records the guarded refund hold before attempting to post it. A temporary posting failure leaves the event retryable and the hold in place, including across rollback. If the matching payment settles first, PSA applies the verified refund before publishing the new balance. Subsequent snapshots for the same payment keep using the cumulative policy and post only the additional verified refund.
+
+### Collect a restored balance after AlgaPay confirms withdrawal
+
+A withdrawn request is terminal. AlgaPay v1 has no supported reopen or replace operation that ties a fresh collection request to the same PSA invoice, fences the previous checkout, and preserves correlation for late payments. PSA keeps the original request for reconciliation. Collect the restored receivable offline against the same invoice.
+
+1. Open the invoice's AlgaPay status and refresh it. In AlgaPay, verify that the original request is **Withdrawn** and that it has no active checkout, pending payment, or unrecorded settlement. Compare its payment history with the PSA invoice. If any payment is unresolved, wait for the outcome and reconcile it before collecting.
+2. Check the remaining balance in PSA after the reversal. Request the exact remaining amount by an offline method, such as a check. Send the invoice or remittance instructions without the retired AlgaPay link.
+3. When the payment arrives, open **Billing → Invoicing → Finalized**, then choose **Record Payment** on the original invoice. Enter the received amount and the remittance reference. Verify that the reference appears once in the payment history and the remaining balance is zero.
+4. In the invoice’s AlgaPay status, mark the discrepancy reconciled and note the verified withdrawal and offline payment reference. The hosted request stays withdrawn.
+
 ### Payer-data-free observability
 
 Inspect sync health through Billing -> Payments (`AlgaPaySyncHealthBanner`) or by calling `getAlgaPaySyncObservability` / `getServerAlgaPaySyncObservability` (`packages/billing/src/services/algapay/syncObservability.ts` and `packages/billing/src/services/algapay/serverFactory.ts`). The report derives strictly from non-secret local tables and emits zero payer PII, credentials, or tokens:
@@ -167,6 +199,64 @@ Quarantined conflicts appear in `algapay_reconciliation_discrepancies` and the B
 3. Take the appropriate financial action manually (issue a permissioned refund via `refundAlgaPayPaymentAction` if the customer double-paid, apply a credit memo, or reconcile in accounting).
 4. Record the resolution note via `resolveAlgaPayReviewDiscrepancyAction` (appends to immutable discrepancy `history` with actor and timestamp).
 5. If an invoice delegation still carries an unresolved outside-settlement mismatch blocking authority renewal, record acknowledgement via `acknowledgeAlgaPayDelegationReconciliationAction` after confirming AR matches reality.
+
+#### Repayment exceptions in Xero
+
+A repayment refund leaves the original invoice owed again. Alga writes nothing to Xero for it: the accounting operation stays `blocked` with `xero_repayment_reversal_unsupported`. Xero payments can only be created or deleted, so an automatic correction would delete payment history and could stop halfway. A person with `algapay:refund`, `credit:create` and `accounting_integrations:remote_mutate`, and access to the adjustment, closes it:
+
+1. Agree the treatment with the bookkeeper first. A locked period, a batch payment or a bank-reconciled line must be handled in Xero. Do not move a lock date to get past it without their approval. Never use a credit note, revenue credit or tax change, and do not refund again through the processor.
+2. Find the operation (`accounting_sync_operations`, `operation = 'algapay_repayment_reversal'`). Its `alga_entity_id` is the repayment reference.
+3. In Xero, remove the original payment from the invoice.
+4. If the client kept paying part of it, record that retained amount (original payment less every repayment of it) against the same invoice, into the same account, with **Reference** `algapay:<alga_entity_id>`. Set the reference before saving. **Without it, polling imports the entry as a new payment and the invoice shows paid in Alga.** To recover, see **If the Reference was left off** below.
+5. Close with `manuallyReconcileAlgaPayAccountingAction`: the reference is the new payment's Xero PaymentID, or `<original PaymentID>:removed` when nothing was retained. Give a reason.
+
+The close is refused unless Xero shows the removed original and, for a part repayment, the named payment, on the original invoice and contact, with the same currency, sale total, tax and account, and an amount due equal to Alga's. Polling also reports that the removed payment could not be reversed locally (`linked_adjustment_payment`). That is expected, since Alga posted the repayment already: dismiss the task.
+
+**Other adjustments on the same payment.** An ordinary refund or a split on the payment depends on it too. From step 3 until the repayment is closed, their operations show `review` (`provider_evidence_unavailable_or_conflicting`), or `blocked` (`xero_refund_account_unavailable`) if the refund is not yet exported. This is expected: close the repayment, and they recover on the next sync without writing anything twice. A refund made later leaves the account the removed payment was received into, which must still be active, able to take payments and in the same currency. A payment removed without a closed repayment behind it keeps them held.
+
+A closed exception returns to `review` when Xero stops matching, or when the invoice balance later changes (for example the client pays again). Once Xero and Alga agree again, close it with the same reference.
+
+These cases stay open:
+
+- The retained payment recorded for a closed repayment is later deleted. The closure is bound to that PaymentID.
+- One payment is partly repaid twice. Only the later repayment can be closed, on a payment carrying its reference. The earlier one stays in `review`, even if it was closed before. Closing the later one is enough to release the other adjustments on the payment.
+- A repayment that cannot be closed at all (none was ever closed for the payment) also leaves the other adjustments on that payment held.
+
+**If the Reference was left off.** Polling has imported the re-recorded payment as new money, so Alga shows too much received. Use this only while the repayment has not been closed. It was shown on the Xero emulator, not on real Xero. To run the accounting sync, press **Sync now** on the **Xero sync activity** card in Settings -> Integrations.
+
+1. In Xero, delete the re-recorded payment, the one without the Reference. The original payment is already removed. Note the PaymentID of the one you delete.
+2. Run the accounting sync. Confirm Alga reversed the imported payment: the invoice's payments show a negative entry for the retained amount with reference `reversal:<PaymentID>`, using the PaymentID from step 1. Xero and Alga do not agree yet, because the retained amount is not in Xero.
+3. Record the retained amount again against the same invoice and into the same account, with **Reference** `algapay:<alga_entity_id>`. Set the reference before saving.
+4. Run the accounting sync again. It should import no new payment.
+5. Confirm the amount due is the same in Xero and Alga.
+6. Close with `manuallyReconcileAlgaPayAccountingAction`, using the **new** payment's PaymentID, not the deleted one's. Give a reason.
+
+#### Refunds made outside Alga
+
+A refund issued in AlgaPay, not from Alga, appears as an `other` item whose detail starts "Refund made outside Alga". The money has already been posted as a payment reversal, so the invoice shows a balance again. No price reduction, credit note or credit was applied. While the item is unresolved, Alga does not ask for that balance (no payment link, checkout, reminder, autopay or publish, amend or renew sent to AlgaPay). Queued publish, amend and renew commands stay deferred with `external_refund_held`. Releasing an agreed repayment is refused as `reconciliation_required`, and a release already queued but not yet sent is parked as `repayment_release_reconciliation_required`; request it again once the item is resolved. The hold cannot stop AlgaPay from acting on a request it already has, so check the request there if that matters.
+
+To classify and release:
+
+1. Confirm why the refund was issued.
+2. If the client still owes the amount, change nothing on the invoice.
+3. If the client does not owe it, correct the invoice or apply credit so the balance is right.
+4. Resolve the item with a note saying which you did. Resolving releases this refund's hold only; an invoice with two such refunds stays held until both are resolved. Replaying the same refund does not bring the hold back.
+
+After release, if AlgaPay still reports the payment request as paid, a status refresh marks the delegation `reconciliation_required` with `remote_already_settled`, and AlgaPay-hosted collection stays unavailable until that is reconciled.
+
+Resolving needs `alga-pay` enabled. Holds survive the flag being turned off.
+
+**Refunds requested in Alga.** A refund is recognised as Alga's by the IDs AlgaPay returns when it acknowledges the command. If the refund arrives before that acknowledgement, one dispatched, unacknowledged command with the same source payment, payment ID, amount and currency claims one matching refund, which is posted without a hold. The claim is settled when the command's outcome is known:
+
+- Acknowledged with that refund: nothing is held.
+- Acknowledged with a different refund: the claimed one gets a review item and is held.
+- Ended as `failed` or `cancelled` without an acknowledgement, for any reason (rejection, 404, missing grant or capability, publish gate, conflict): the claimed refund is held, in the same transaction as the status change. It may be the refund Alga asked for if AlgaPay's response was lost. If the command is later retried and acknowledged with it, that review item resolves itself.
+
+A claimed refund stays unheld while its command has no outcome and remains `pending` or `in_flight`: transient errors still being retried (there is no attempt limit), a connection that is offline, disconnected, revoked, rejecting credentials, writer-fenced or transferring, or outbound dispatch not running. A dashboard refund that looks exactly like such a command's refund is therefore collectible during that time. To find claims, check `metadata->>'legacy_refund_command_id'` in `algapay_transaction_identities` and compare the command's status in `algapay_command_outbox`.
+
+Claims are only made while `alga-pay` is on, but they are settled regardless of the flag. A refund claimed with the flag on can gain a review item and hold after the flag is turned off; it can be resolved once the flag is on again.
+
+A `reversal_mismatch` item saying that reversals, refund credit and outstanding refunds exceeded the original payment means the source is over-committed. Credit already issued or used is not changed, new refunds and adjustments on that source are refused, and requests already accepted can still execute. Review pending adjustment legs and refund commands on that payment.
 
 ## 4. Installation replacement and writer transfer
 

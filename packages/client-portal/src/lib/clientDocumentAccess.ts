@@ -1,6 +1,8 @@
-import { applyPublicCommentAttachmentFilter } from '@alga-psa/shared/lib/ticketCommentAttachments';
+import { applyPublicCommentAttachmentFilter, resolvePortalUserBoardRestriction } from '@alga-psa/shared/lib/ticketCommentAttachments';
 import { joinCallClient, loadMergedClients, type MergedClients } from '@alga-psa/shared/lib/callClients';
 import { deniedTaskDocuments } from '@alga-psa/shared/lib/taskDocumentAuthorization';
+import { resolvePortalDocumentInvoiceScope } from '@alga-psa/shared/lib/invoiceDocumentAuthorization';
+import { blockedInvoiceDocument } from '@alga-psa/shared/billingClients/portalInvoiceScope';
 import type { IDocument, IUser } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
 import type { Knex } from 'knex';
@@ -104,6 +106,14 @@ export async function applyClientTaskDocumentReadFilter(
   if (denied.size) query.whereNotIn('d.document_id', [...denied]);
 }
 
+/** Drop invoice documents of unpermitted billing profiles before pagination, counts or folder discovery. */
+export async function applyClientInvoiceDocumentFilter(
+  query: Knex.QueryBuilder, trx: Knex.Transaction, tenant: string, user: IUser,
+): Promise<void> {
+  const scope = await resolvePortalDocumentInvoiceScope(trx, tenant, user);
+  if (scope) query.whereNotExists(blockedInvoiceDocument('d', tenant, scope));
+}
+
 /** Resolve a document only when the authenticated client can see it in this tenant. */
 export async function resolveClientPortalDocument(
   trx: Knex.Transaction,
@@ -131,8 +141,10 @@ export async function resolveClientPortalDocument(
   const query = scopedDb.table('documents as d').select('d.*')
     .where('d.document_id', documentId).andWhere('d.is_client_visible', true);
   applyClientDocumentVisibilityFilter(query, scopedDb, visibility, 'd', await loadMergedClients(scopedDb));
-  applyPublicCommentAttachmentFilter(query, trx, tenant, user.user_id);
+  applyPublicCommentAttachmentFilter(query, trx, tenant, user.user_id,
+    await resolvePortalUserBoardRestriction(trx, tenant, user.user_id));
   await applyClientTaskDocumentReadFilter(query, trx, tenant, permissionUser, visibility);
+  await applyClientInvoiceDocumentFilter(query, trx, tenant, permissionUser);
   const document = await query.first();
   return document ? { ...document, file_size: document.file_size == null ? undefined : Number(document.file_size) } as IDocument : null;
 }

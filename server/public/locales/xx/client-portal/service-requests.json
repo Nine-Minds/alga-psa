@@ -42,13 +42,15 @@
   "myRequests": {
     "title": "⟦Ḿẏ řḗʠŭḗşŧş⟧",
     "browseServices": "⟦Ɓřȯẇşḗ şḗřṽīƈḗş⟧",
-    "empty": "⟦Ẏȯŭ ħȧṽḗ ƞȯŧ şŭƀḿīŧŧḗḓ ȧƞẏ şḗřṽīƈḗ řḗʠŭḗşŧş ẏḗŧ.⟧",
+    "empty": "⟦Ƞȯ şḗřṽīƈḗ řḗʠŭḗşŧş ŧȯ ḓīşƥŀȧẏ.⟧",
+    "unnamedRequest": "⟦Ŭƞƞȧḿḗḓ řḗʠŭḗşŧ⟧",
     "columns": {
       "request": "⟦Řḗʠŭḗşŧ⟧",
       "submitted": "⟦Şŭƀḿīŧŧḗḓ⟧",
       "status": "⟦Şŧȧŧŭş⟧",
       "details": "⟦Ḓḗŧȧīŀş⟧",
-      "ticket": "⟦Ŧīƈķḗŧ⟧"
+      "ticket": "⟦Ŧīƈķḗŧ⟧",
+      "lastUpdated": "⟦Ŀȧşŧ ŭƥḓȧŧḗḓ⟧"
     },
     "view": "⟦Ṽīḗẇ⟧",
     "unknownDate": "⟦Ŭƞķƞȯẇƞ⟧",
@@ -56,9 +58,12 @@
       "pending": "⟦Ƥḗƞḓīƞɠ⟧",
       "succeeded": "⟦Şŭƈƈḗḗḓḗḓ⟧",
       "failed": "⟦Ƒȧīŀḗḓ⟧",
-      "cancelled": "⟦Ƈȧƞƈḗŀŀḗḓ⟧"
+      "cancelled": "⟦Ƈȧƞƈḗŀŀḗḓ⟧",
+      "awaiting_payment": "⟦Ẇȧīŧīƞɠ ƒȯř ƥȧẏḿḗƞŧ⟧",
+      "unpaid": "⟦Ƞȯŧ ƥȧīḓ⟧"
     },
-    "noTicket": "⟦Ƞȯ ŧīƈķḗŧ⟧"
+    "noTicket": "⟦Ƞȯ ŧīƈķḗŧ⟧",
+    "unknownTicketStatus": "⟦Şŧȧŧŭş ŭƞȧṽȧīŀȧƀŀḗ⟧"
   },
   "submissionDetail": {
     "statusSection": "⟦Şŧȧŧŭş⟧",
@@ -75,10 +80,21 @@
       "service_request_submission_created": "⟦Řḗʠŭḗşŧ şŭƀḿīŧŧḗḓ⟧",
       "service_request_submission_execution_succeeded": "⟦Řḗʠŭḗşŧ ƥřȯƈḗşşīƞɠ ƈȯḿƥŀḗŧḗḓ⟧",
       "service_request_submission_execution_failed": "⟦Řḗʠŭḗşŧ ƥřȯƈḗşşīƞɠ ƒȧīŀḗḓ⟧",
-      "service_request_submission_cancelled": "⟦Řḗʠŭḗşŧ ƈȧƞƈḗŀŀḗḓ⟧"
+      "service_request_submission_cancelled": "⟦Řḗʠŭḗşŧ ƈȧƞƈḗŀŀḗḓ⟧",
+      "service_request_submission_awaiting_payment": "⟦Ẇȧīŧīƞɠ ƒȯř ƥȧẏḿḗƞŧ⟧",
+      "service_request_submission_payment_not_completed": "⟦Ƥȧẏḿḗƞŧ ẇȧş ƞȯŧ ƈȯḿƥŀḗŧḗḓ⟧"
     },
     "unnamedAttachment": "⟦Ȧŧŧȧƈħḿḗƞŧ⟧",
-    "lookupUnavailable": "⟦(ƞȯ ŀȯƞɠḗř ȧṽȧīŀȧƀŀḗ)⟧"
+    "lookupUnavailable": "⟦(ƞȯ ŀȯƞɠḗř ȧṽȧīŀȧƀŀḗ)⟧",
+    "requester": "⟦Řḗʠŭḗşŧḗḓ ƀẏ {{name}}⟧",
+    "lastUpdated": "⟦Ŀȧşŧ ŭƥḓȧŧḗḓ {{date}}⟧",
+    "conversationTitle": "⟦Ƈȯƞṽḗřşȧŧīȯƞ⟧",
+    "conversationEmpty": "⟦Ƞȯ ŭƥḓȧŧḗş ẏḗŧ.⟧",
+    "conversationUnavailable": "⟦Ŧħīş řḗʠŭḗşŧ ƈȯƞṽḗřşȧŧīȯƞ īş ŭƞȧṽȧīŀȧƀŀḗ.⟧",
+    "replyEmpty": "⟦Ḗƞŧḗř ȧ řḗƥŀẏ.⟧",
+    "replyFailed": "⟦Ƈȯŭŀḓ ƞȯŧ ƥȯşŧ ẏȯŭř řḗƥŀẏ.⟧",
+    "refreshFailed": "⟦Ƈȯŭŀḓ ƞȯŧ řḗƒřḗşħ ŧħḗ ƈȯƞṽḗřşȧŧīȯƞ.⟧",
+    "conversationAttachments": "⟦Ƈȯƞṽḗřşȧŧīȯƞ ȧŧŧȧƈħḿḗƞŧş⟧"
   },
   "recent": {
     "title": "⟦Ẏȯŭř řḗƈḗƞŧ řḗʠŭḗşŧş⟧",
@@ -91,7 +107,17 @@
     "title": "⟦Ẏȯŭř řḗʠŭḗşŧş⟧"
   },
   "submittedBanner": {
-    "summary": "⟦{{requestName}}, şŭƀḿīŧŧḗḓ {{date}}⟧"
+    "summary": "⟦{{requestName}}, şŭƀḿīŧŧḗḓ {{date}}⟧",
+    "failedTitle": "⟦Řḗʠŭḗşŧ řḗƈḗīṽḗḓ, ƀŭŧ ƞȯŧ ƥřȯƈḗşşḗḓ⟧",
+    "failedBody": "⟦Ẏȯŭř řḗʠŭḗşŧ ẇȧş řḗƈḗīṽḗḓ ȧƞḓ şȧṽḗḓ, ƀŭŧ īŧ ƈȯŭŀḓ ƞȯŧ ƀḗ ƥřȯƈḗşşḗḓ ȧŭŧȯḿȧŧīƈȧŀŀẏ. Ƥŀḗȧşḗ ḓȯ ƞȯŧ şŭƀḿīŧ īŧ ȧɠȧīƞ. Ƈȯƞŧȧƈŧ ẏȯŭř şḗřṽīƈḗ ƥřȯṽīḓḗř ƒȯř ħḗŀƥ.⟧",
+    "pendingTitle": "⟦Řḗʠŭḗşŧ řḗƈḗīṽḗḓ⟧",
+    "pendingBody": "⟦Ẏȯŭř řḗʠŭḗşŧ ẇȧş řḗƈḗīṽḗḓ ȧƞḓ īş şŧīŀŀ ƀḗīƞɠ ƥřȯƈḗşşḗḓ.⟧",
+    "cancelledTitle": "⟦Řḗʠŭḗşŧ ƈȧƞƈḗŀŀḗḓ⟧",
+    "cancelledBody": "⟦Ŧħīş řḗʠŭḗşŧ ẇȧş ƈȧƞƈḗŀŀḗḓ ȧƞḓ īş ƞȯŧ ƀḗīƞɠ ƥřȯƈḗşşḗḓ. Ƈȯƞŧȧƈŧ ẏȯŭř şḗřṽīƈḗ ƥřȯṽīḓḗř īƒ ẏȯŭ ħȧṽḗ ʠŭḗşŧīȯƞş.⟧",
+    "awaitingPaymentTitle": "⟦Ẇȧīŧīƞɠ ƒȯř ƥȧẏḿḗƞŧ⟧",
+    "awaitingPaymentBody": "⟦Ẏȯŭř ȯřḓḗř ẇȧş řḗƈḗīṽḗḓ. Īŧ īş ƞȯŧ ƈȯḿƥŀḗŧḗ ŭƞŧīŀ ẏȯŭř ƥȧẏḿḗƞŧ īş ƈȯƞƒīřḿḗḓ ȧƞḓ ẏȯŭř ŀīƈḗƞşḗ īş īşşŭḗḓ.⟧",
+    "unpaidTitle": "⟦Ƞȯŧ ƥȧīḓ⟧",
+    "unpaidBody": "⟦Ŧħḗ ƈħḗƈķȯŭŧ ƒȯř ŧħīş ȯřḓḗř ḗƞḓḗḓ ẇīŧħȯŭŧ ƥȧẏḿḗƞŧ. Ẏȯŭ ƈȧƞ ƥŀȧƈḗ ŧħḗ ȯřḓḗř ȧɠȧīƞ.⟧"
   },
   "ticketReference": {
     "label": "⟦Ŧīƈķḗŧ⟧",

@@ -13,8 +13,10 @@ import { searchUsersForMentions } from '@alga-psa/user-composition/actions';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
@@ -39,7 +41,7 @@ import {
 import { DependencyType } from '@alga-psa/types';
 import { IUserWithRoles } from '@alga-psa/types';
 import { ITaskType } from '@alga-psa/types';
-import { IService } from '@alga-psa/types';
+import type { CatalogChoice } from '@alga-psa/authorization/catalogQuery';
 import { getServices } from '@alga-psa/projects/actions/serviceCatalogActions';
 import { useTranslation } from 'react-i18next';
 import checklistDnd from '../ChecklistDragDrop.module.css';
@@ -75,6 +77,9 @@ interface LocalDependency {
   dependencyType: DependencyType;
   isNew: boolean;
 }
+
+/** The form keeps its numbers as text, so blank and 0 stay apart. */
+const numberFromText = (text: string): number | undefined => (text === '' ? undefined : Number(text));
 
 interface TemplateTaskFormProps {
   open: boolean;
@@ -144,7 +149,7 @@ export function TemplateTaskForm({
   const [additionalAgents, setAdditionalAgents] = useState<string[]>([]);
   const [statusMappingId, setStatusMappingId] = useState('');
   const [serviceId, setServiceId] = useState('');
-  const [availableServices, setAvailableServices] = useState<IService[]>([]);
+  const [availableServices, setAvailableServices] = useState<CatalogChoice[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -692,7 +697,7 @@ export function TemplateTaskForm({
   };
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button
         id="cancel-task-form"
         type="button"
@@ -731,10 +736,10 @@ export function TemplateTaskForm({
     >
       <DialogContent>
         <form onSubmit={handleSubmit} id="template-task-form">
-          <div className="space-y-4">
+          <div className="space-y-field">
             {/* Task Name */}
             <div>
-              <Label htmlFor="task-name" className="block text-sm font-medium text-gray-700 mb-1">
+              <Label htmlFor="task-name" className="block text-sm font-medium text-gray-700 mb-label">
                 {t('templates.wizard.tasks.taskName', 'Task name *')}
               </Label>
               <Input
@@ -749,12 +754,12 @@ export function TemplateTaskForm({
                 disabled={isSubmitting}
                 className={error ? 'border-destructive' : ''}
               />
-              {error && <p className="text-sm text-destructive mt-1">{error}</p>}
+              {error && <p className="text-sm text-destructive mt-help">{error}</p>}
             </div>
 
             {/* Description */}
             <div>
-              <Label htmlFor="task-description" className="block text-sm font-medium text-gray-700 mb-1">
+              <Label htmlFor="task-description" className="block text-sm font-medium text-gray-700 mb-label">
                 {t('fields.description', 'Description')}
               </Label>
               <TextEditor
@@ -770,7 +775,7 @@ export function TemplateTaskForm({
 
             {/* Service (for time entry prefill) - right under description */}
             <div>
-              <Label htmlFor="task-service" className="block text-sm font-medium text-gray-700 mb-1">
+              <Label htmlFor="task-service" className="block text-sm font-medium text-gray-700 mb-label">
                 {t('templates.taskForm.serviceLabel', 'Service (for time entries)')}
               </Label>
               <CustomSelect
@@ -786,14 +791,14 @@ export function TemplateTaskForm({
                 ]}
                 disabled={isSubmitting}
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 mt-help">
                 {t('templates.taskForm.serviceHint', 'When set, this service will be automatically selected when creating time entries from tasks created using this template.')}
               </p>
             </div>
 
             {/* Status Column */}
             <div>
-              <Label htmlFor="task-status" className="block text-sm font-medium text-gray-700 mb-1">
+              <Label htmlFor="task-status" className="block text-sm font-medium text-gray-700 mb-label">
                 {t('templates.taskForm.statusColumnLabel', 'Status column')}
               </Label>
               <CustomSelect
@@ -811,35 +816,33 @@ export function TemplateTaskForm({
             </div>
 
             {/* Estimate and the two phase-relative day counts share one row */}
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-3 gap-field">
               {/* Estimated Hours */}
               <div>
-                <Label htmlFor="estimated-hours" className="block text-sm font-medium text-gray-700 mb-1">
+                <Label htmlFor="estimated-hours" className="block text-sm font-medium text-gray-700 mb-label">
                   {t('templates.taskForm.estimatedHoursLabel', 'Estimated hours')}
                 </Label>
-                <Input
+                <NumericInput
                   id="estimated-hours"
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  value={estimatedHours}
-                  onChange={(e) => setEstimatedHours(e.target.value)}
-                  placeholder="0"
+                  step={0.5}
+                  min={0}
+                  value={numberFromText(estimatedHours)}
+                  onChange={(value) => setEstimatedHours(value?.toString() ?? '')}
                   disabled={isSubmitting}
                 />
               </div>
 
               {/* Start offset */}
               <div>
-                <Label htmlFor="start-offset-days" className="block text-sm font-medium text-gray-700 mb-1">
+                <Label htmlFor="start-offset-days" className="block text-sm font-medium text-gray-700 mb-label">
                   {t('templates.taskForm.startOffsetLabel', 'Start offset (days)')}
                 </Label>
-                <Input
+                <NumericInput
                   id="start-offset-days"
-                  type="number"
-                  min="0"
-                  value={startOffsetDays}
-                  onChange={(e) => setStartOffsetDays(e.target.value)}
+                  maxDecimals={0}
+                  min={0}
+                  value={numberFromText(startOffsetDays)}
+                  onChange={(value) => setStartOffsetDays(formatStartOffsetDays(value))}
                   placeholder={t('templates.taskForm.startOffsetPlaceholder', 'No start date')}
                   disabled={isSubmitting}
                 />
@@ -847,16 +850,15 @@ export function TemplateTaskForm({
 
               {/* Duration Days */}
               <div>
-                <Label htmlFor="duration-days" className="block text-sm font-medium text-gray-700 mb-1">
+                <Label htmlFor="duration-days" className="block text-sm font-medium text-gray-700 mb-label">
                   {t('templates.taskForm.durationLabel', 'Duration (days)')}
                 </Label>
-                <Input
+                <NumericInput
                   id="duration-days"
-                  type="number"
-                  min="0"
-                  value={durationDays}
-                  onChange={(e) => setDurationDays(e.target.value)}
-                  placeholder="0"
+                  maxDecimals={0}
+                  min={0}
+                  value={numberFromText(durationDays)}
+                  onChange={(value) => setDurationDays(value?.toString() ?? '')}
                   disabled={isSubmitting}
                 />
               </div>
@@ -865,10 +867,10 @@ export function TemplateTaskForm({
               {t('templates.taskForm.phaseRelativeHint', 'Start offset and duration count days from the phase start: the task starts after the offset and is due after the duration.')}
             </p>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-field">
               {/* Task Type */}
               <div>
-                <Label htmlFor="task-type" className="block text-sm font-medium text-gray-700 mb-1">
+                <Label htmlFor="task-type" className="block text-sm font-medium text-gray-700 mb-label">
                   {t('templates.taskForm.taskTypeLabel', 'Task type')}
                 </Label>
                 <TaskTypeSelector
@@ -881,7 +883,7 @@ export function TemplateTaskForm({
 
               {/* Priority */}
               <div>
-                <Label htmlFor="task-priority" className="block text-sm font-medium text-gray-700 mb-1">
+                <Label htmlFor="task-priority" className="block text-sm font-medium text-gray-700 mb-label">
                   {t('templates.taskForm.priorityLabel', 'Priority')}
                 </Label>
                 <CustomSelect
@@ -900,9 +902,9 @@ export function TemplateTaskForm({
             </div>
 
             {/* Assigned To + Additional Agents */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-field">
             <div>
-              <Label htmlFor="assigned-to" className="block text-sm font-medium text-gray-700 mb-1">
+              <Label htmlFor="assigned-to" className="block text-sm font-medium text-gray-700 mb-label">
                 {t('templates.taskForm.primaryAgentLabel', 'Primary agent')}
               </Label>
               <UserAndTeamPicker
@@ -963,7 +965,7 @@ export function TemplateTaskForm({
 
             {/* Additional Agents */}
             <div>
-              <Label className="block text-sm font-medium text-gray-700 mb-1">
+              <Label className="block text-sm font-medium text-gray-700 mb-label">
                 {t('templates.taskForm.additionalAgentsLabel', 'Additional agents')}
               </Label>
               <MultiUserAndTeamPicker
@@ -997,7 +999,7 @@ export function TemplateTaskForm({
                 getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
                 getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 mt-help">
                 {t('templates.taskForm.additionalAgentsHelp', 'Additional team members to assign to this task')}
               </p>
             </div>
@@ -1005,22 +1007,21 @@ export function TemplateTaskForm({
 
             {/* Checklist Items - Same pattern as projects */}
             {/* Note: Items with "temp_" prefix ids are client-generated temporary ids for new items */}
-            <div className="border-t pt-4">
-              <div className="flex items-center gap-2 mb-2">
+            <div className="border-t pt-field">
+              <div className="flex items-center gap-toolbar mb-head">
                 <ListChecks className="h-5 w-5 text-gray-500" />
                 <h3 className="font-semibold">{t('templates.taskForm.checklist', 'Checklist')}</h3>
-                <Button
+                <CreateButton
                   id="add-checklist-item-header"
-                  type="button"
                   variant="soft"
                   size="sm"
+                  collapse="always"
                   onClick={() => {
                     const newId = addChecklistItem();
                     setEditingChecklistItemId(newId);
                   }}
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
+                  label={t('taskForm.addChecklistItem', 'Add checklist item')}
+                />
               </div>
 
               <div className="flex flex-col space-y-2">
@@ -1079,7 +1080,7 @@ export function TemplateTaskForm({
                         <div className={`${checklistDnd.dropPlaceholder} ${checklistDnd.visible}`} />
                       )}
                       <div
-                        className={`flex items-center gap-2 w-full ${checklistDnd.row} ${
+                        className={`flex items-center gap-toolbar w-full ${checklistDnd.row} ${
                           isDragging ? checklistDnd.dragging : ''
                         } ${isEntering ? checklistDnd.entering : ''}`}
                       >
@@ -1182,15 +1183,15 @@ export function TemplateTaskForm({
 
             {/* Dependencies Section - Only show when editing existing task */}
             {task && (
-              <div className="border-t pt-4">
-                <div className="flex items-center gap-2 mb-3">
+              <div className="border-t pt-field">
+                <div className="flex items-center gap-toolbar mb-head">
                   <Link2 className="h-5 w-5 text-gray-500" />
                   <h3 className="font-semibold">{t('templates.taskForm.dependenciesLabel', 'Dependencies')}</h3>
                 </div>
 
                 {/* Existing dependencies list */}
                 {localDependencies.length > 0 && (
-                  <div className="space-y-2 mb-3">
+                  <div className="space-y-board-card mb-block">
                     {localDependencies.map(dep => {
                       const typeInfo = getDependencyTypeInfo(dep.dependencyType);
                       return (
@@ -1198,7 +1199,7 @@ export function TemplateTaskForm({
                           key={dep.id}
                           className="flex items-center justify-between p-2 bg-gray-50 rounded-lg"
                         >
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-toolbar">
                             {typeInfo.icon}
                             <span className="text-sm text-gray-600">{typeInfo.label}</span>
                             <span className="text-sm font-medium">{dep.relatedTaskName}</span>
@@ -1224,7 +1225,7 @@ export function TemplateTaskForm({
 
                 {/* Add new dependency */}
                 {availableTasksForDependency.length > 0 && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <CustomSelect
                       value={newDependencyType}
                       onValueChange={(v) => setNewDependencyType(v as DependencyType)}
@@ -1248,16 +1249,15 @@ export function TemplateTaskForm({
                       className="flex-1"
                       placeholder={t('templates.taskForm.selectTaskPlaceholder', 'Select task...')}
                     />
-                    <Button
+                    <CreateButton
                       id="add-dependency"
-                      type="button"
                       variant="soft"
                       size="sm"
+                      collapse="always"
                       onClick={addDependency}
                       disabled={!newDependencyTask}
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
+                      label={t('taskDependencies.add', 'Add dependency')}
+                    />
                   </div>
                 )}
 
@@ -1267,7 +1267,7 @@ export function TemplateTaskForm({
                   </p>
                 )}
 
-                <p className="text-xs text-gray-500 mt-2">
+                <p className="text-xs text-gray-500 mt-fact">
                   {t('templates.taskForm.dependenciesHelp', 'Define task dependencies to control execution order when project is created')}
                 </p>
               </div>

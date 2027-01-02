@@ -1,3 +1,4 @@
+import { TICKET_STAT_KEYS } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
 import { z } from 'zod';
 import { TICKET_ASSIGNEE_ME } from '@alga-psa/types';
 import { TICKET_LIST_SORT_KEYS } from '../lib/ticketListSort';
@@ -10,6 +11,7 @@ export const ticketFormSchema = z.object({
   location_id: z.string().guid().nullable().optional(),
   billing_profile_id: z.string().guid().nullable().optional(),
   contact_name_id: z.string().guid().nullable(),
+  contact_group_id: z.string().guid().nullable().optional(),
   status_id: z.string().guid(),
   assigned_to: z.string().guid().nullable(),
   priority_id: z.string().guid().nullable(), // Required - used for both custom and ITIL priorities
@@ -49,6 +51,7 @@ export const ticketSchema = z.object({
   location_id: z.string().guid().nullable().optional(),
   billing_profile_id: z.string().guid().nullable().optional(),
   contact_name_id: z.string().guid().nullable(),
+  contact_group_id: z.string().guid().nullable().optional(),
   status_id: z.string().guid(),
   category_id: z.string().guid().nullable(),
   subcategory_id: z.string().guid().nullable(),
@@ -113,6 +116,7 @@ const baseTicketSchema = z.object({
   location_id: z.string().guid().nullable().optional(),
   billing_profile_id: z.string().guid().nullable().optional(),
   contact_name_id: z.string().guid().nullable(),
+  contact_group_id: z.string().guid().nullable().optional(),
   closed_by: z.string().guid().nullable(),
   assigned_to: z.string().guid().nullable(),
   assigned_team_id: z.string().guid().nullable().optional(),
@@ -164,6 +168,10 @@ export const ticketListItemSchema = baseTicketSchema.extend({
 });
 
 export const ticketListFiltersSchema = z.object({
+  invalidReportLink: z.boolean().optional(),
+  reportScope: z.enum(['client', 'roster']).optional(),
+  reportWhere: ticketWhereSchema.optional(),
+  quickStat: z.object({ key: z.enum(TICKET_STAT_KEYS), asOf: z.iso.datetime({ precision: 3 }).optional() }).strict().optional(),
   boardId: z.string().guid().nullish(),
   boardIds: z.array(z.union([z.string().guid(), z.literal('no-board')])).optional(),
   excludeBoardIds: z.array(z.union([z.string().guid(), z.literal('no-board')])).optional(),
@@ -195,4 +203,6 @@ export const ticketListFiltersSchema = z.object({
   bundleView: z.enum(['bundled', 'individual']).optional(),
   listView: z.string().max(64).optional(),
   where: ticketWhereSchema.optional(),
-});
+}).refine(filters => !filters.invalidReportLink && (
+  filters.reportScope ? Boolean(filters.reportWhere?.clauses.length) : !filters.reportWhere
+), { message: 'Invalid report ticket link', path: ['reportWhere'] });

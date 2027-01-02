@@ -120,7 +120,8 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
           select: async () => name === 'documents'
             ? documentIds.map((document_id) => ({ document_id }))
             : name === 'statuses' ? state.statuses : state.clients,
-          first: async () => null,
+          forUpdate: () => chain,
+          first: async () => name === 'tickets' ? state.tickets[0] ?? null : null,
         };
         return chain;
       },
@@ -134,6 +135,15 @@ vi.mock('@shared/lib/documentAuthorization', async (importOriginal) => ({
   isDocumentFieldRedacted: vi.fn((_document: unknown, field: string) => state.redactedDocumentFields.includes(field)),
 }));
 vi.mock('@/lib/auth/rbac', () => ({ hasPermission: vi.fn(async () => state.assetReadAllowed) }));
+// Quote controllers resolve permissions and record reads through these boundaries.
+vi.mock('@/lib/api/middleware/apiContextPermission', () => ({
+  hasApiContextPermission: vi.fn(async () => state.assetReadAllowed),
+}));
+vi.mock('@alga-psa/authorization/quoteActionAuthorization', () => ({
+  createQuoteActionAuthorizer: () => async (_action: string, quote: { quote_id?: string }) =>
+    authorizeResource({ record: { id: quote.quote_id } }),
+}));
+
 vi.mock('@/lib/services/apiKeyServiceForApi', () => ({
   ApiKeyServiceForApi: {
     validateApiKeyAnyTenant: vi.fn(async () => ({ tenant: TENANT, user_id: 'user-1', api_key_id: 'key-1' })),
@@ -179,7 +189,17 @@ vi.mock('@alga-psa/tickets/actions/externalLinks/externalLinkActions', () => ({
   removeExternalLink: vi.fn(),
   updateExternalLink: vi.fn(),
 }));
-vi.mock('@alga-psa/assets/lib/assetReadAuthorization', () => ({
+vi.mock('@alga-psa/assets/lib/assetReadAuthorization', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/assets/lib/assetReadAuthorization')>(),
+  resolveAuthorizationSubjectForUser: async (
+    knex: Parameters<typeof import('@alga-psa/authorization/subject').resolveAuthorizationSubject>[0],
+    tenant: string,
+    user: Parameters<typeof import('@alga-psa/authorization/subject').resolveAuthorizationSubject>[1]['user'],
+    apiKeyId?: string,
+  ) => {
+    const { resolveAuthorizationSubject } = await import('@alga-psa/authorization/subject');
+    return resolveAuthorizationSubject(knex, { tenant, user, apiKeyId });
+  },
   resolveAssetAuthorizationRecords: vi.fn(async (_knex: unknown, _tenant: string, rows: { asset_id: string }[]) =>
     new Map(rows.map((row) => [row.asset_id, state.assetAuthorizationRecords.get(row.asset_id) ?? { id: row.asset_id }]))),
 }));
@@ -1046,6 +1066,78 @@ describe('quotes: REST reads serialize the projection', () => {
 
     expect(data).toEqual([{ quote_id: v1, title: 'Visible revision', version: 1, subtotal: null }]);
     expect(authorizeResource.mock.calls.map(([input]) => input.record?.id)).toEqual([QUOTE, v1, v2, v3]);
+  });
+
+  // A recurring and a one-time line, each with a fixed and a percentage discount, plus an unselected add-on.
+  const pricedPreview = async (redactedFields: string[]) => {
+    const { buildQuoteConversionPreview } = await import('../../../../../packages/billing/src/services/quoteConversionService');
+    const line = (quote_item_id: string, unit_price: number, extra: Record<string, unknown> = {}) => ({
+      quote_item_id, quote_id: QUOTE, tenant: TENANT, description: `Line ${quote_item_id}`, quantity: 1, unit_price,
+      total_price: unit_price, is_optional: false, is_selected: true, is_recurring: false, is_discount: false, ...extra,
+    });
+    const recurring = { is_recurring: true, billing_frequency: 'monthly' };
+    const discount = (quote_item_id: string, target: string, extra: Record<string, unknown>) =>
+      line(quote_item_id, 0, { is_discount: true, applies_to_item_id: target, ...extra });
+    const quote = {
+      quote_id: QUOTE, tenant: TENANT, created_by: 'u-1', quote_items: [
+        line('recurring', 41300, { service_id: 'svc-1', ...recurring }),
+        line('one-time', 73900),
+        line('add-on', 5170, { is_optional: true, is_selected: false }),
+        discount('recurring-fixed', 'recurring', { discount_type: 'fixed', unit_price: 1130, ...recurring }),
+        discount('recurring-percent', 'recurring', { discount_type: 'percentage', discount_percentage: 10, ...recurring }),
+        discount('one-time-fixed', 'one-time', { discount_type: 'fixed', unit_price: 2710 }),
+        discount('one-time-percent', 'one-time', { discount_type: 'percentage', discount_percentage: 20 }),
+      ],
+    };
+    const preview = await buildQuoteConversionPreview(quote as any);
+    // The builder needs a database to fill this list; it shares the other lists' line shape.
+    preview.sales_order_items = preview.invoice_items.filter((item) => !item.is_discount)
+      .map((item) => ({ ...item, target: 'sales_order' as const }));
+    state.quote = quote;
+    state.conversionPreview = preview as any;
+    state.decisions.set(QUOTE, { allowed: true, redactedFields });
+    const response = await new ApiQuoteController().conversionPreview()(
+      request(`/api/v1/quotes/${QUOTE}/conversion-preview`, { id: QUOTE }),
+    );
+    expect(response.status).toBe(200);
+    return { served: (await response.json()).data, built: JSON.parse(JSON.stringify(preview)) };
+  };
+  const PREVIEW_LINE_LISTS = ['contract_items', 'invoice_items', 'sales_order_items', 'excluded_items'] as const;
+  const PREVIEW_MONEY_KEYS = new Set([
+    'unit_price', 'total_price', 'amount', 'contract_monthly_before_discounts', 'contract_monthly_total',
+  ]);
+  const moneyIn = (value: unknown, key = ''): number[] => {
+    if (value && typeof value === 'object') {
+      return Object.entries(value).flatMap(([childKey, child]) => moneyIn(child, childKey));
+    }
+    return PREVIEW_MONEY_KEYS.has(key) && typeof value === 'number' ? [value] : [];
+  };
+
+  it('serves an unrestricted conversion preview as built', async () => {
+    const { served, built } = await pricedPreview([]);
+    expect(served).toEqual(built);
+    for (const list of PREVIEW_LINE_LISTS) expect(served[list].length).toBeGreaterThan(0);
+    expect(served.contract_discounts).toHaveLength(2);
+  });
+
+  it.each([
+    'margin', 'billing.margin', 'quotes.margin', 'quote_items.margin',
+    'internal_cost', 'billing.internal_cost', 'quotes.internal_cost', 'quote_items.internal_cost',
+    'unit_price',
+  ])('serves no price anywhere in the conversion preview under %s', async (rule) => {
+    const { served, built } = await pricedPreview([rule]);
+    const amounts = new Set(moneyIn(built).filter((amount) => amount !== 0));
+    expect(amounts.size).toBeGreaterThanOrEqual(8);
+
+    expect(moneyIn(served)).toEqual([]);
+    const serialized = JSON.stringify(served);
+    for (const amount of amounts) expect(serialized).not.toMatch(new RegExp(`(?<![\\w-])-?${Math.abs(amount)}(?![\\w-])`));
+    // Only prices go: the lines, their grouping, descriptions and quantities stay.
+    const outline = (preview: any) => PREVIEW_LINE_LISTS.map((list) =>
+      preview[list].map((item: any) => [item.quote_item_id, item.description, item.quantity, item.target]));
+    expect(outline(served)).toEqual(outline(built));
+    expect(served.contract_discounts.map((entry: any) => [entry.description, entry.line_description]))
+      .toEqual(built.contract_discounts.map((entry: any) => [entry.description, entry.line_description]));
   });
 
   it('projects conversion preview lines and totals from the real preview builder', async () => {
@@ -2746,13 +2838,19 @@ describe('ticket mutation response projection boundaries', () => {
 
   it('projects joined material values and suppresses a hidden created material', async () => {
     const c = new ApiTicketController();
-    (c as any).ticketService.addTicketMaterial = vi.fn(async () => ({
-      ticket_material_id: P2,
-      ticket_id: P1,
-      service_id: P3,
-      service_name: 'Private product',
-      rate: 4938,
-    }));
+    // The service runs the controller's record authorization inside its insert transaction.
+    (c as any).ticketService.addTicketMaterial = vi.fn(
+      async (_id: string, _data: unknown, _context: unknown, authorize: (trx: unknown) => Promise<void>) => {
+        await authorize({});
+        return {
+          ticket_material_id: P2,
+          ticket_id: P1,
+          service_id: P3,
+          service_name: 'Private product',
+          rate: 4938,
+        };
+      }
+    );
     const invoke = () =>
       c.addMaterial()(
         ticketMutationRequest('/materials', { service_id: P3, quantity: 1, rate: 4938, currency_code: 'USD' })
@@ -2991,6 +3089,28 @@ describe('external-link lookup projection and predicate privacy', () => {
     expect(data.link).not.toHaveProperty('external_parent_id');
     expect(data.ticket_id).toBe(P1);
     expect((await get('&external_parent_id=parent-1')).status).toBe(404);
+  });
+
+  it('does not confirm a hidden site, by predicate or by ambiguity', async () => {
+    const actions = await import('@alga-psa/tickets/actions/externalLinks/externalLinkActions');
+    const c = new ApiTicketController();
+    const get = (realm = '') => c.findByExternalLink()(request(`/api/v1/tickets/by-external-link?system=generic&external_id=PRIVATE-4938${realm}`));
+    expect((await get('&realm=site-1')).status).toBe(200);
+    state.decisions.set(P1, { allowed: true, redactedFields: ['external_entity_links.realm'] });
+    expect((await get('&realm=site-1')).status).toBe(404);
+
+    state.tickets = [{ ticket_id: P1, title: 'One' }, { ticket_id: P2, title: 'Two' }];
+    vi.mocked(actions.findTicketByExternalLink).mockResolvedValue({ ambiguous: true, candidates: [P1, P2].map((ticket_id) => ({
+      ticket_id, link: { link_id: `link-${ticket_id}`, ticket_id, system: 'generic', external_id: 'PRIVATE-4938', realm: `site-${ticket_id}` },
+    })) } as any);
+    state.decisions.set(P1, { allowed: true, redactedFields: [] });
+    expect((await get()).status).toBe(409);
+    state.decisions.set(P1, { allowed: true, redactedFields: ['external_entity_links.external_id'] });
+    const single = await get();
+    expect(single.status).toBe(200);
+    expect((await single.json()).data.ticket_id).toBe(P2);
+    state.decisions.set(P2, { allowed: true, redactedFields: ['external_entity_links.external_id'] });
+    expect((await get()).status).toBe(404);
   });
 });
 

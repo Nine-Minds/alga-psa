@@ -7,6 +7,7 @@ import { RequestLocalAuthorizationCache, matchRulesForAction, type Authorization
 import { applyReadScope, resolveNarrowedReadScope } from '@alga-psa/authorization/readScope';
 import { createTicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
 import { createProjectRelationshipSqlAdapter } from '@alga-psa/authorization/clientScopeSqlAdapters';
+import type { ReportScopeResource } from '../../../catalog/reportCatalog';
 import { classifyTableOwnership, createClientOwnershipAdapter } from './ownershipPredicate';
 import type { NarrowingAnchor } from './queryPlan';
 import { ClientScopeRefusedError, clientScopeOk, clientScopeRefused, type ClientScopeRefusal, type ClientScopeResult } from './refusal';
@@ -38,6 +39,8 @@ const REPORT_RESOURCES: ReadonlySet<string> = new Set<ReportDataResource>([
 export interface ResolveReportClientScopeInput {
   tenant: string;
   user: SubjectUserInput;
+  /** The resources whose bundle client rules limit this report (see `reportScopeResources`). */
+  resources?: readonly ReportScopeResource[];
   requestCache?: AuthorizationRequestCache;
   dataResources?: ReportDataResources;
 }
@@ -76,6 +79,9 @@ export async function resolveReportClientScope(
       }
       resources.add(resource);
     }
+  }
+  for (const resource of input.resources ?? []) {
+    if (REPORT_RESOURCES.has(resource)) resources.add(resource as ReportDataResource);
   }
   const db = tenantDb(conn, input.tenant);
   // Prime the shared probe once before resolving resource scopes concurrently.

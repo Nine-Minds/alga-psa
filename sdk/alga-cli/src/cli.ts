@@ -24,10 +24,10 @@ Usage:
   alga component create <name> [--dir <path>] [--template component-basic]
   alga build [--project <path>] [--skip-install]
   alga pack [--project <path>] [--out <file>] [--force]
-  alga extension publish <dir> [--api-key <key>] [--tenant <tenantId>] [--base-url <url>] [--no-install]
+  alga extension publish <dir|bundle.tar.zst> [--signature <file>] [--api-key <key>] [--tenant <tenantId>] [--base-url <url>] [--no-install]
   alga extension install <registryId> --version <version> [--api-key <key>] [--tenant <tenantId>] [--base-url <url>]
   alga extension uninstall <registryId> [--api-key <key>] [--tenant <tenantId>] [--base-url <url>]
-  alga sign <bundlePath> --algorithm cosign|x509|pgp
+  alga sign <bundlePath> --key <ed25519-private-key.pem>
 
 Commands:
   create extension    Scaffold a new extension project
@@ -37,7 +37,7 @@ Commands:
   extension publish   Build, pack, and publish extension to Alga instance
   extension install   Install an extension from the registry
   extension uninstall Uninstall an extension
-  sign                Sign a bundle with cosign, x509, or pgp
+  sign                Sign a bundle with an Ed25519 key
 
 Examples:
   alga create extension my-ext
@@ -48,6 +48,8 @@ Examples:
   alga extension install awesome-extension --version 1.2.3 --api-key $ALGA_API_KEY --tenant $ALGA_TENANT_ID
   alga extension uninstall awesome-extension --api-key $ALGA_API_KEY --tenant $ALGA_TENANT_ID
   alga component create my-component --dir ./components
+  alga sign ./dist/bundle.tar.zst --key ./publisher.key.pem
+  alga extension publish ./dist/bundle.tar.zst --signature ./dist/bundle.tar.zst.SIGNATURE --api-key $ALGA_API_KEY --tenant $ALGA_TENANT_ID
 `);
 }
 
@@ -189,6 +191,7 @@ export async function runCLI(argv: string[]) {
     let timeoutMs: number | undefined;
     let install = true;
     let force = false;
+    let signaturePath: string | undefined;
 
     for (let i = 0; i < rem.length; i++) {
       const value = rem[i];
@@ -211,6 +214,15 @@ export async function runCLI(argv: string[]) {
           break;
         case '--timeout':
           timeoutMs = Number(rem[i + 1]);
+          i++;
+          break;
+        case '--signature':
+          signaturePath = rem[i + 1];
+          if (!signaturePath) {
+            console.error('Error: --signature requires a file path');
+            process.exitCode = 1;
+            return;
+          }
           i++;
           break;
         case '--no-install':
@@ -248,6 +260,7 @@ export async function runCLI(argv: string[]) {
         tenantId,
         baseUrl,
         install,
+        signaturePath,
         force,
         timeoutMs,
         logger: console,
@@ -492,16 +505,18 @@ export async function runCLI(argv: string[]) {
   if (cmd === 'sign') {
     const rem = args.slice(1);
     let bundlePath: string | undefined;
-    let algorithm: 'cosign' | 'x509' | 'pgp' | undefined;
+    let keyPath: string | undefined;
+    let algorithm: string | undefined;
     for (let i = 0; i < rem.length; i++) {
       const v = rem[i];
-      if (!v.startsWith('--') && !bundlePath) {
-        bundlePath = v;
-        continue;
-      }
-      if (v === '--algorithm' || v === '--alg') {
-        algorithm = rem[i + 1] as any;
+      if (v === '--key') {
+        keyPath = rem[i + 1];
         i++;
+      } else if (v === '--algorithm' || v === '--alg') {
+        algorithm = rem[i + 1];
+        i++;
+      } else if (!v.startsWith('--') && !bundlePath) {
+        bundlePath = v;
       }
     }
     if (!bundlePath) {
@@ -509,13 +524,23 @@ export async function runCLI(argv: string[]) {
       process.exitCode = 1;
       return;
     }
-    if (!algorithm || !['cosign', 'x509', 'pgp'].includes(algorithm)) {
-      console.error('Error: --algorithm must be one of cosign|x509|pgp');
+    if (algorithm && algorithm !== 'ed25519') {
+      console.error(`Error: --algorithm ${algorithm} is not supported; bundles are signed with ed25519 (--key <pem>)`);
       process.exitCode = 1;
       return;
     }
-    const res = await signBundle({ bundlePath, algorithm });
-    console.log(`Signature written → ${res.signaturePath}`);
+    if (!keyPath) {
+      console.error('Error: --key <ed25519-private-key.pem> is required');
+      process.exitCode = 1;
+      return;
+    }
+    try {
+      const res = await signBundle({ bundlePath, keyPath });
+      console.log(`Signature written → ${res.signaturePath} (key id ${res.keyId})`);
+    } catch (error: any) {
+      console.error('[sign] failed:', error?.message ?? error);
+      process.exitCode = 1;
+    }
     return;
   }
 

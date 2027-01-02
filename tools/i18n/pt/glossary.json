@@ -2590,6 +2590,10 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "dd",
+      "mm",
+      "hh",
+      "Kit: {{kit}}",
       "AlgaPay",
       "true",
       ".",
@@ -2751,6 +2755,8 @@
       "CPU",
       "RAM",
       "Firmware",
+      "{{count}} ticket",
+      "{{count}} tickets",
       "{{count}} ticket(s)",
       "status",
       "{{actor}} • {{eventType}}",

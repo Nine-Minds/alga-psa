@@ -227,8 +227,7 @@
   "tax": {
     "defaultRate": {
       "title": "Standardskattesats",
-      "tooltip": "Välj den skattesats som nya kunder, produkter och tjänster ärver.",
-      "description": "Ange skattesatsen som tilldelas nya kunder och katalogposter. Befintliga poster ändras inte.",
+      "description": "Välj den skattesats som nya kunder, produkter och tjänster ärver. Befintliga poster ändras inte.",
       "loading": "Läser in standardskattesats…",
       "empty": "Skapa en aktiv skattesats innan du väljer en standard.",
       "invalid": "Den konfigurerade standarden är inte längre aktiv eller giltig. Välj en annan skattesats.",
@@ -239,9 +238,6 @@
         "none": "Ingen standard för organisationen"
       },
       "help": "När ingen standard är angiven förblir nya katalogposter skattefria och nya kunder får den äldsta aktiva skattesatsen om det finns någon.",
-      "actions": {
-        "save": "Spara standard"
-      },
       "toast": {
         "saved": "Standardskattesatsen har sparats."
       },
@@ -280,8 +276,7 @@
     },
     "source": {
       "title": "Källa för skatteberäkning",
-      "tooltip": "Välj om skatter ska beräknas av AlgaPSA eller av ditt externa bokföringssystem",
-      "description": "Ange hur skattebelopp beräknas för fakturor.",
+      "description": "Välj om skatter på fakturor ska beräknas av AlgaPSA eller av ditt externa bokföringssystem.",
       "fields": {
         "defaultMethod": {
           "label": "Standardmetod för skatteberäkning"
@@ -308,10 +303,6 @@
         "warning": "Viktigt: Fakturor för kunder med extern skatteberäkning kan inte fastställas förrän skatten har importerats tillbaka från ditt bokföringssystem. Detta kräver en ansluten bokföringsintegration (QuickBooks eller Xero) och att fakturan först exporteras dit. Annars förblir fakturorna utkast. Byt tillbaka till intern skatteberäkning för en enskild faktura för att fastställa den i Alga."
       },
       "loading": "Läser in inställningar…",
-      "actions": {
-        "cancel": "Avbryt",
-        "save": "Spara inställningar"
-      },
       "toast": {
         "saved": "Inställningarna för skatteberäkningskälla har sparats."
       },
@@ -322,6 +313,7 @@
     },
     "regions": {
       "title": "Skatteregioner och skattesatser",
+      "description": "De platser där du tar ut skatt och de skattesatser som gäller på varje plats.",
       "loading": "Läser in regioner…",
       "fields": {
         "code": {
@@ -342,7 +334,7 @@
         "editTitle": "Redigera skatteregion"
       },
       "actions": {
-        "add": "Lägg till skatteregion",
+        "add": "Ny skatteregion",
         "edit": "Redigera",
         "activate": "Aktivera",
         "deactivate": "Inaktivera"
@@ -422,7 +414,7 @@
     },
     "thresholds": {
       "title": "Progressiva skatteintervall",
-      "tooltip": "Definiera progressiva skatteintervall där olika skattesatser gäller för olika delar av beloppet. Varje intervall gäller endast den del av beloppet som ligger inom intervallet.",
+      "help": "Definiera progressiva skatteintervall där olika skattesatser gäller för olika delar av beloppet. Varje intervall gäller endast den del av beloppet som ligger inom intervallet.",
       "loading": "Läser in skatteintervall…",
       "empty": "Inga skatteintervall har definierats. Lägg till intervall för att använda progressiv beskattning.",
       "noLimit": "Ingen gräns",
@@ -437,7 +429,7 @@
       "issueOverlap": "Överlappning mellan intervall vid {{at}}",
       "preview": {
         "title": "Förhandsgranskning av beräkning",
-        "amount": "Belopp:",
+        "amount": "Belopp",
         "taxable": "{{amount}} skattepliktigt = {{tax}}",
         "totalTax": "Total skatt:",
         "effective": "Effektiv skattesats: {{rate}} %"
@@ -449,16 +441,13 @@
       },
       "fields": {
         "minAmount": {
-          "label": "Minimibelopp *",
-          "placeholder": "T.ex. 0"
+          "label": "Minimibelopp *"
         },
         "maxAmount": {
-          "label": "Maximibelopp (lämna tomt för ingen gräns)",
-          "placeholder": "T.ex. 10000 eller tomt"
+          "label": "Maximibelopp (lämna tomt för ingen gräns)"
         },
         "rate": {
-          "label": "Skattesats (%) *",
-          "placeholder": "T.ex. 10"
+          "label": "Skattesats (%) *"
         }
       },
       "actions": {
@@ -492,7 +481,7 @@
     },
     "components": {
       "title": "Skattekomponenter",
-      "tooltip": "Komponenterna tillämpas i angiven ordning. Komponenter med skatt på skatt beräknar skatt på grundbeloppet plus tidigare skatter.",
+      "help": "Komponenterna tillämpas i angiven ordning. Komponenter med skatt på skatt beräknar skatt på grundbeloppet plus tidigare skatter.",
       "loading": "Läser in komponenter…",
       "empty": "Inga skattekomponenter har definierats. Lägg till komponenter för att skapa en sammansatt skatt.",
       "preview": {
@@ -512,12 +501,10 @@
           "placeholder": "T.ex. federal skatt, delstatsskatt"
         },
         "rate": {
-          "label": "Skattesats (%) *",
-          "placeholder": "T.ex. 10"
+          "label": "Skattesats (%) *"
         },
         "sequence": {
-          "label": "Ordning *",
-          "placeholder": "T.ex. 1"
+          "label": "Ordning *"
         },
         "compound": {
           "label": "Skatt på skatt",
@@ -567,7 +554,7 @@
     "holidays": {
       "title": "Skattebefrielseperioder",
       "titleWithName": "Skattebefrielseperioder för {{name}}",
-      "tooltip": "Skattebefrielseperioder är tillfälliga perioder då den här skatten inte tillämpas. Använd dem för kampanjer, säsongsbundna undantag eller statligt beslutade skattebefrielseperioder.",
+      "help": "Skattebefrielseperioder är tillfälliga perioder då den här skatten inte tillämpas. Använd dem för kampanjer, säsongsbundna undantag eller statligt beslutade skattebefrielseperioder.",
       "loading": "Läser in skattebefrielseperioder…",
       "empty": "Inga skattebefrielseperioder har definierats. Lägg till perioder för att tillfälligt undanta den här skatten under angivna perioder.",
       "summary": {
@@ -668,7 +655,6 @@
     "loading": "Läser in betalningsinställningar…"
   },
   "serviceCategories": {
-    "title": "Tjänstekategorier",
     "description": "Valfria grupper för dina produkter. Kategorier används i kolumnen och filtret Kategori på fliken Produkter. De är separata från tjänstetyper, som är obligatoriska och används i rapportering och tidregistrering.",
     "dialog": {
       "addTitle": "Lägg till tjänstekategori",
@@ -686,12 +672,11 @@
       },
       "displayOrder": {
         "label": "Visningsordning",
-        "placeholder": "Ange visningsordning",
         "help": "Styr i vilken ordning tjänstekategorier visas i rullgardinsmenyer på hela plattformen. Lägre nummer visas först."
       }
     },
     "actions": {
-      "add": "Lägg till tjänstekategori",
+      "add": "Ny tjänstekategori",
       "importFromStandard": "Importera från standardkategorier",
       "create": "Skapa",
       "update": "Uppdatera"
@@ -733,8 +718,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Anpassade tjänstetyper",
-    "description": "Hantera din organisations anpassade tjänstetyper.",
     "loading": "Läser in tjänstetyper…",
     "dialog": {
       "addTitle": "Lägg till anpassad tjänstetyp",
@@ -756,13 +739,12 @@
       },
       "displayOrder": {
         "label": "Visningsordning *",
-        "placeholder": "T.ex. 1, 2, 3…",
         "help": "Styr i vilken ordning tjänstetyper visas i rullgardinsmenyer på hela plattformen. Lägre nummer visas först.",
         "usedOrders": "Använda ordningsnummer: {{orders}}"
       }
     },
     "actions": {
-      "add": "Lägg till anpassad typ",
+      "add": "Ny tjänstetyp",
       "importFromStandard": "Importera från standardtjänstetyper",
       "close": "Stäng"
     },
@@ -812,9 +794,7 @@
     },
     "filters": {
       "allServiceTypes": "Alla tjänstetyper",
-      "serviceTypePlaceholder": "Filtrera efter tjänstetyp…",
       "allBillingMethods": "Alla debiteringsmetoder",
-      "billingMethodPlaceholder": "Filtrera efter debiteringsmetod…",
       "searchPlaceholder": "Sök tjänster efter namn, SKU eller beskrivning…"
     },
     "fields": {
@@ -839,8 +819,7 @@
         "primaryRateHelp": "Priset i den första valutan är det primära priset.",
         "multiCurrencyHelp": "Lägg till priser i flera valutor. Priset i den första valutan är det primära priset.",
         "placeholders": {
-          "currency": "Valuta",
-          "rate": "0,00"
+          "currency": "Valuta"
         },
         "rateType": {
           "monthly": "Månadsvis",
@@ -864,12 +843,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Lagerantal",
-        "placeholder": "Lagerantal"
+        "label": "Lagerantal"
       },
       "seatLimit": {
-        "label": "Maximalt antal användarplatser",
-        "placeholder": "Maximalt antal användarplatser"
+        "label": "Maximalt antal användarplatser"
       },
       "licenseTerm": {
         "label": "Licensperiod",
@@ -879,7 +856,7 @@
     "actions": {
       "edit": "Redigera",
       "delete": "Radera",
-      "addCurrency": "+ Lägg till valuta",
+      "addCurrency": "Lägg till valuta",
       "remove": "Ta bort",
       "cancel": "Avbryt"
     },
@@ -946,11 +923,10 @@
     }
   },
   "products": {
-    "title": "Produkter",
     "loading": "Läser in produkter",
     "thisProduct": "den här produkten",
     "actions": {
-      "add": "Lägg till produkt",
+      "add": "Ny produkt",
       "search": "Sök",
       "edit": "Redigera",
       "restore": "Återställ",
@@ -993,7 +969,7 @@
       "inactive": "Inaktiv",
       "allCategories": "Alla kategorier",
       "allTypes": "Alla typer",
-      "loading": "Läser in…"
+      "status": "Status"
     },
     "table": {
       "product": "Produkt",
@@ -1030,8 +1006,8 @@
       "title": "Lägg till ny tjänst"
     },
     "actions": {
-      "trigger": "Lägg till tjänst",
-      "addCurrency": "+ Lägg till valuta",
+      "trigger": "Ny tjänst",
+      "addCurrency": "Lägg till valuta",
       "remove": "Ta bort",
       "cancel": "Avbryt",
       "save": "Spara tjänst"
@@ -1057,8 +1033,7 @@
         "label": "Prissättning *",
         "help": "Lägg till priser i flera valutor. Priset i den första valutan är det primära priset.",
         "placeholders": {
-          "currency": "Valuta",
-          "rate": "0,00"
+          "currency": "Valuta"
         },
         "rateType": {
           "monthly": "Månadsvis",
@@ -1085,12 +1060,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Lagerantal",
-        "placeholder": "Lagerantal"
+        "label": "Lagerantal"
       },
       "seatLimit": {
-        "label": "Maximalt antal användarplatser",
-        "placeholder": "Maximalt antal användarplatser"
+        "label": "Maximalt antal användarplatser"
       },
       "licenseTerm": {
         "label": "Licensperiod",
@@ -1121,7 +1094,7 @@
       "editTitle": "Redigera produkt"
     },
     "actions": {
-      "addCurrency": "+ Lägg till valuta",
+      "addCurrency": "Lägg till valuta",
       "remove": "Ta bort",
       "cancel": "Avbryt",
       "create": "Skapa"
@@ -1154,8 +1127,7 @@
         "label": "Tillverkare"
       },
       "cost": {
-        "label": "Kostnad",
-        "placeholder": "0,00"
+        "label": "Kostnad"
       },
       "billingMethod": {
         "label": "Debiteringsmetod"
@@ -1167,8 +1139,7 @@
           "rate": "Pris"
         },
         "placeholders": {
-          "currency": "Valuta",
-          "rate": "0,00"
+          "currency": "Valuta"
         }
       },
       "taxRate": {
@@ -1498,8 +1469,7 @@
       },
       "initialValue": {
         "label": "Startvärde",
-        "help": "Ange startnumret för nummerföljden. Det kan bara anges en gång.",
-        "placeholder": "Ange värde"
+        "help": "Ange startnumret för nummerföljden. Det kan bara anges en gång."
       },
       "lastUsedNumber": {
         "label": "Senast använda nummer",
@@ -1533,67 +1503,54 @@
   "payment": {
     "import": {
       "title": "Importera befintliga Stripe-kunder",
-      "description": "Flytta över Stripe-kunder och sparade kort från ett annat system. Importen anmäler aldrig en kund till autobetalning; det bekräftar du per rad.",
+      "methodDescription": "Hämta Stripe-kunder och sparade betalningsmetoder från ett annat system. Bekräfta anmälan till autobetalning för varje kund som har godkänt återkommande betalningar.",
       "open": "Starta import",
-      "preview": "Förhandsgranska",
       "execute": "Importera",
       "reset": "Börja om",
       "default": "standard",
       "done": "Importen är klar",
-      "attest": "Kunden har godkänt återkommande debiteringar på det här kortet",
+      "doneWithFailures": "Importen är klar med fel. Lyckades: {{succeeded}}. Misslyckades: {{failed}}.",
+      "noneImported": "Importen misslyckades. Inga kunder importerades. Misslyckades: {{failed}}.",
+      "methodAttest": "Kunden har godkänt återkommande betalningar med den här betalningsmetoden",
       "alreadyEnrolled": "Redan anmäld",
       "scaRisk": "SCA-risk: inget bevis för att kortet sparats för användning utan kundmedverkan",
-      "cardsImported": "{{count}} kort importerade",
+      "methodsImported_one": "{{count}} betalningsmetod importerad",
+      "methodsImported_other": "{{count}} betalningsmetoder importerade",
+      "bankAccount": "Amerikanskt bankkonto",
+      "bankUsdOnly": "Fakturering i USD krävs för standardval och autobetalning.",
       "csv": {
-        "label": "Rader (kund, faktureringsprofil, Stripe-kund-ID)",
-        "upload": "Ladda upp CSV"
-      },
-      "assisted": {
-        "run": "Matcha på e-post, sedan på namn",
-        "summary": "{{matched}} föreslagna, {{ambiguous}} tvetydiga (inte föreslagna){{truncated}}",
-        "truncated": "; listan har kortats",
-        "ambiguousTitle": "Tvetydiga matchningar (inte föreslagna)",
-        "addRow": "Lägg till som rad",
-        "matchedBy": "Matchad på {{by}}",
-        "by": {
-          "email": "e-post",
-          "name": "namn"
-        },
-        "ambiguousReasons": {
-          "multiple-profiles": "Matchar flera faktureringsprofiler",
-          "multiple-customers": "Matchar flera Stripe-kunder"
-        }
+        "label": "Eller fyll i valen från en fil (kund, faktureringsprofil, Stripe-kund-ID)",
+        "upload": "Ladda upp CSV",
+        "fill": "Fyll i från fil"
       },
       "errors": {
-        "preview": "Förhandsgranskningen misslyckades",
         "noRows": "Lägg till minst en rad",
-        "match": "Matchningen misslyckades",
-        "execute": "Importen misslyckades"
+        "execute": "Importen misslyckades",
+        "list": "Stripe-kunderna kunde inte hämtas",
+        "read": "Kunden kunde inte läsas från Stripe"
       },
       "table": {
         "customer": "Stripe-kund",
-        "plan": "Abonnemang",
-        "cards": "Kort",
-        "enroll": "Anmäl till autobetalning",
-        "clientProfile": "Kund / faktureringsprofil",
-        "include": "Inkludera"
+        "methods": "Sparade betalningsmetoder",
+        "enroll": "Autobetalning",
+        "importTo": "Importera till",
+        "status": "Status"
       },
-      "actions": {
-        "adopt": "Ta över",
-        "already-imported": "Redan importerad",
-        "conflict": "Konflikt",
-        "skip": "Hoppa över"
+      "methodActions": {
+        "import": "importeras",
+        "already-imported": "redan importerad",
+        "conflict": "importeras inte",
+        "skip": "importeras inte"
       },
-      "cardActions": {
-        "import": "Importera",
-        "already-imported": "Redan importerat",
-        "conflict": "Konflikt",
-        "skip": "Hoppa över"
-      },
-      "cardReasons": {
-        "unsupported-method": "metoden stöds inte",
-        "expired-card": "kortet har gått ut",
-        "card-claimed-elsewhere": "kortet tillhör en annan kund"
+      "methodReasons": {
+        "unsupported-method": "metod som inte stöds",
+        "expired-card": "utgånget kort",
+        "method-claimed-elsewhere": "tillhör en annan kund eller faktureringsprofil",
+        "bank-not-attached": "bankkontot är inte kopplat till den här Stripe-kunden",
+        "bank-verification-pending": "verifiering väntar. Be kunden slutföra Stripe-verifieringen",
+        "bank-verification-unproven": "verifieringen kunde inte bekräftas. Be kunden verifiera ett bankkonto",
+        "bank-mandate-unusable": "inget användbart medgivande för återkommande debitering. Be kunden godkänna ett bankkonto",
+        "bank-authorization-update-required": "medgivandet behöver uppdateras. Be kunden godkänna ett bankkonto igen"
       },
       "reasons": {
         "invalid-customer-id": "Inte ett giltigt Stripe-kund-ID",
@@ -1606,27 +1563,98 @@
         "duplicate-customer-in-input": "Samma Stripe-kund förekommer på flera rader",
         "duplicate-profile-in-input": "Samma faktureringsprofil förekommer med flera Stripe-kunder",
         "customer-claimed-by-other": "Stripe-kunden är redan kopplad till en annan kund eller faktureringsprofil",
+        "customer-import-in-progress": "Någon annan importerar den här Stripe-kunden just nu. Försök igen om en liten stund.",
         "customer-metadata-owned-by-other": "Stripe-kundens metadata anger en annan tenant, kund eller faktureringsprofil",
-        "profile-mapped-to-other-customer": "Den här faktureringsprofilen använder redan en annan Stripe-kund"
+        "profile-mapped-to-other-customer": "Den här faktureringsprofilen använder redan en annan Stripe-kund",
+        "client-not-found": "Kunden hittades inte",
+        "client-inactive": "Kunden är inaktiv. Återaktivera den eller välj en annan",
+        "duplicate-profile-name-in-input": "Samma nya profilnamn används på en annan rad",
+        "client-name-required": "Ange ett kundnamn",
+        "client-name-taken": "Det finns redan en kund med det här namnet. Koppla till den eller byt namn",
+        "client-name-inactive": "En inaktiv kund har det här namnet. Återaktivera den eller byt namn",
+        "profile-name-required": "Ange ett namn på faktureringsprofilen",
+        "profile-name-taken": "Kunden har redan en faktureringsprofil med det namnet",
+        "invalid-billing-email": "Fakturerings-e-posten är inte en giltig adress",
+        "shared-client-email-invalid": "Den delade kundens fakturerings-e-post är ogiltig",
+        "permission-create-client": "Du har inte behörighet att skapa kunder",
+        "permission-create-profile": "Du har inte behörighet att skapa faktureringsprofiler"
       },
       "warnings": {
-        "no-cards": "Kunden har inga betalningsmetoder",
+        "no-payment-methods": "Kunden har inga betalningsmetoder",
         "customer-currency-mismatch": "Stripe-kundens valuta skiljer sig från faktureringsvalutan",
-        "no-importable-card": "Inget kort kan importeras"
+        "no-importable-method": "Inga betalningsmetoder kan importeras",
+        "no-billing-email": "Ingen fakturerings-e-post hittades. Betalningslänkar misslyckas tills du lägger till en."
       },
       "resultStatus": {
         "imported": "Importerad",
         "unchanged": "Inget att göra",
-        "skipped": "Hoppades över",
-        "conflict": "Konflikt",
-        "failed": "Misslyckades"
+        "skipped": "Inte importerad",
+        "failed": "Misslyckades",
+        "changed": "Inte importerad: ändrad sedan du granskade den"
       },
       "enrollment": {
         "enrolled": "anmäld till autobetalning",
         "not-eligible": "inte berättigad till anmälan",
         "already-enrolled": "redan anmäld",
         "failed": "anmälan misslyckades"
-      }
+      },
+      "listing": "Hämtar Stripe-kunder…",
+      "retry": "Försök igen",
+      "progress": "Läser {{done}} av {{total}} kunder",
+      "truncated": "Endast de första {{count}} Stripe-kunderna visas. Lägg till övriga med en fil för att importera dem.",
+      "fromFile": "Från din fil: {{line}}",
+      "alsoOn": "Även på: {{names}}",
+      "fixOn": "Rätta den på: {{names}}",
+      "createdClient": "Kunden {{name}} skapades",
+      "createdProfile": "Faktureringsprofilen {{name}} skapades",
+      "disabled": {
+        "importing": "Importerar…",
+        "reading": "Betalningsmetoderna läses fortfarande in från Stripe.",
+        "nothing": "Det finns inget att importera.",
+        "needsChoice_one": "Ingen rad är klar. {{count}} rad behöver fortfarande ett val.",
+        "needsChoice_other": "Ingen rad är klar. {{count}} rader behöver fortfarande ett val."
+      },
+      "choice": {
+        "placeholder": "Välj…",
+        "link": "Koppla till en kund",
+        "create": "Skapa en kund",
+        "skip": "Importera inte",
+        "keep": "Behåll kopplingen",
+        "update": "Uppdatera från Stripe",
+        "defaultProfile": "(standard)",
+        "profileTaken": "använder en annan Stripe-kund",
+        "profileChosen": "valt för {{name}}",
+        "suggested": "Förslag:",
+        "chooseProfile": "Välj en faktureringsprofil",
+        "newProfile": "Ny faktureringsprofil…",
+        "profileName": "Faktureringsprofilens namn",
+        "clientName": "Kundnamn",
+        "billingEmail": "Fakturerings-e-post",
+        "sharedEmail": "Den delade kundens fakturerings-e-post: {{email}}",
+        "sharedWith": "En ny kund, delas med {{names}}",
+        "linkExisting": "Koppla till {{name}}"
+      },
+      "status": {
+        "needsChoice": "Kräver ett val",
+        "ready": "Klar",
+        "blocked": "Kan inte importeras",
+        "linked": "Redan kopplad",
+        "notImporting": "Importeras inte",
+        "reading": "Läser från Stripe…",
+        "readFailed": "Kan inte importeras",
+        "all": "Alla"
+      },
+      "candidates": {
+        "multiple-clients": "Matchar flera kunder",
+        "multiple-profiles": "Matchar flera faktureringsprofiler",
+        "multiple-customers": "Flera Stripe-kunder matchar den här faktureringsprofilen",
+        "profile-taken": "Den matchande faktureringsprofilen använder redan en annan Stripe-kund",
+        "client-inactive": "Den matchande kunden är inaktiv",
+        "no-profile": "Den matchande kunden har ingen faktureringsprofil än",
+        "none": "Ingen matchande kund"
+      },
+      "readyCount_one": "{{count}} rad importeras",
+      "readyCount_other": "{{count}} rader importeras"
     },
     "messages": {
       "loadConfigFailed": "Det gick inte att läsa in betalningskonfigurationen",
@@ -1673,9 +1701,6 @@
       "paymentLinkExpiration": {
         "label": "Giltighetstid för betalningslänkar",
         "description": "Hur länge betalningslänken i fakturamejl fungerar (1 timme till 30 dagar). Varje klick öppnar en ny säker betalning så länge fakturan är obetald."
-      },
-      "actions": {
-        "save": "Spara inställningar"
       },
       "autopay": {
         "label": "Tillåt automatisk betalning",
@@ -1777,7 +1802,7 @@
     },
     "actions": {
       "setDefault": "Ange standardtimkostnad",
-      "addRate": "Lägg till timkostnad",
+      "addRate": "Ny timkostnad",
       "addUserRate": "Lägg till timkostnad för användare",
       "edit": "Redigera",
       "delete": "Radera",
@@ -1875,6 +1900,11 @@
       "exact": "Exakt matchning",
       "differs": "Avviker från katalogen",
       "needsDecision": "Kräver ett beslut"
+    },
+    "ignoredRates": {
+      "intro": "{{contract}}: när raden följer katalogen ignorerar faktureringen dessa anpassade priser på tjänster i paketet. Fakturan ändras inte om de rensas.",
+      "alsoClear": "Rensa även dessa priser",
+      "changed": "{{refused}} rad(er) avvisades eftersom de ignorerade tjänstepriserna har ändrats sedan förhandsvisningen. Ingenting ändrades på dem."
     }
   },
   "priceBooks": {

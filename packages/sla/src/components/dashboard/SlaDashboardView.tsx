@@ -110,14 +110,15 @@ export function SlaDashboardView({
     const days = Math.max(1, inclusiveDayCount(window.from, window.to));
     const filters: ISlaReportingFilters = { dateFrom: window.from, dateTo: window.to, timeZone };
 
+    const asOf = new Date().toISOString();
     setLoading(true);
     try {
       const results = await Promise.all([
-        getSlaOverview(filters),
+        getSlaOverview(filters, asOf),
         getSlaTrend(filters, days),
         getBreachRateByPriority(filters),
         getRecentBreaches(filters, 10),
-        getTicketsAtRisk(10),
+        getTicketsAtRisk(10, filters, asOf),
       ]);
       // The reporting actions *return* their refusal (a thrown message would not survive the server-action
       // boundary), so the catalogued sentence is in the resolved value, not in a caught error.
@@ -181,7 +182,7 @@ export function SlaDashboardView({
 
   if (loading && !data) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('reportsPage.loading.slaDashboard', { defaultValue: 'Loading SLA dashboard…' })}
@@ -192,9 +193,9 @@ export function SlaDashboardView({
   }
 
   return (
-    <div className="space-y-6 pt-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
+    <div className="space-y-block">
+      <div className="flex flex-wrap items-center justify-between gap-toolbar">
+        <div className="flex items-center gap-toolbar">
           {hosted ? null : (
             <>
               <Calendar className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
@@ -211,7 +212,6 @@ export function SlaDashboardView({
         <Button
           id="refresh-sla-dashboard"
           variant="outline"
-          size="sm"
           onClick={() => void fetchData()}
           disabled={loading}
           className="gap-1"
@@ -223,19 +223,22 @@ export function SlaDashboardView({
 
       <SlaMetricsCards data={data?.overview ?? null} loading={loading} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-block">
         <SlaTrendChart data={data?.trend ?? []} loading={loading} />
         <SlaComplianceGauge
           overallRate={data?.overview?.compliance?.overallRate ?? 0}
           responseRate={data?.overview?.compliance?.responseRate ?? 0}
           resolutionRate={data?.overview?.compliance?.resolutionRate ?? 0}
+          overallHref={data?.overview?.links?.tracked}
+          responseHref={data?.overview?.links?.responseMeasured}
+          resolutionHref={data?.overview?.links?.resolutionMeasured}
           loading={loading}
         />
       </div>
 
       <SlaBreachChart data={data?.breachByPriority ?? []} loading={loading} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-block">
         <SlaTicketsAtRisk data={data?.atRisk ?? []} loading={loading} />
         <SlaBreachesTable data={data?.recentBreaches ?? []} loading={loading} />
       </div>

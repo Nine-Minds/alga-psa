@@ -82,6 +82,12 @@ describe('invoice auto-pay context enrollment and card filters (DB integration)'
 
       await enrolledCard().update({ status: 'active' });
       expect(await contexts()).toEqual({ [invoiceId]: expect.objectContaining({ last4: '4242' }) });
+
+      await enrolledCard().update({ type: 'bank_account', brand: null, bank_name: 'First Platypus Bank', bank_verification_status: 'verified',
+        stripe_setup_intent_id: 'seti_bank', stripe_mandate_id: 'mandate_bank', mandate_accepted_at: trx.fn.now(), mandate_acceptance_type: 'online' });
+      expect(await contexts()).toEqual({ [invoiceId]: expect.objectContaining({
+        status: 'scheduled', type: 'bank_account', brand: 'First Platypus Bank', last4: '4242',
+      }) });
     } finally {
       await trx.rollback();
       connection.current = null;

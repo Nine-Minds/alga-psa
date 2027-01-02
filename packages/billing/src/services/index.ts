@@ -11,6 +11,7 @@ export {
   type InvoiceBillingRecipientSource,
 } from './invoiceBillingRecipientService';
 export { ensureInvoiceEmailLinks } from './ensureInvoiceEmailLinks';
+export { authorizeInvoicesForZip, InvoiceZipAccessDeniedError } from '../lib/invoiceZipAuthorization';
 export { BillingEngine } from '../lib/billing/billingEngine';
 export { recalculateQuoteFinancials, resolveQuoteItemTaxesIfIncluded } from './quoteCalculationService';
 export { getClientIdFromPortalUser, hasClientBillingReadPermission } from './clientPortalAccess';
@@ -27,6 +28,7 @@ export {
   type QuoteDecisionResult,
   type QuoteDecisionSelections,
   type QuoteDecisionSigner,
+  type QuoteDecisionTotals,
   type PortalQuoteAccessResult,
 } from './quoteDecisionService';
 export {
@@ -265,3 +267,4 @@ export {
 export * from './orderedQuoteImport';
 
 export * from './clientQuoteProjection';
+export { loadQuoteDecisionSnapshot } from './quoteDecisionSnapshots';

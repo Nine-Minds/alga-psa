@@ -12,6 +12,9 @@
  * shown here" instead of silently rendering a report with a hole in it.
  */
 
+import type { PredicateClause } from '@alga-psa/predicates';
+import { ticketReportHref } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
+import { filterReportTickets, ticketBucketDimension, ticketRange } from '../ticketReportPopulation';
 import type { Knex } from 'knex';
 import { commercialTimeEntrySql } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
@@ -22,6 +25,8 @@ import {
 import {
   querySlaAverageTimes,
   querySlaComplianceRate,
+  slaReportPopulation,
+  SLA_TRACKED,
 } from '@alga-psa/shared/lib/sla/slaMetricsQueries';
 import { queryClientPrepaidPeriod } from '../../lib/clientMetrics/clientPrepaidPeriod';
 import { queryClientSurveyPeriodSummary } from '@alga-psa/shared/lib/surveys/clientPeriodSummary';
@@ -29,7 +34,7 @@ import {
   queryClientHoursByService,
   zonedDayStart,
 } from '../../lib/clientMetrics';
-import { rangeConditionSql, type ResolvedReportRange } from '../reportRange';
+import { type ResolvedReportRange } from '../reportRange';
 import type { ReportDateRange, ReportRangeEcho } from '../helpdeskReportActions';
 
 export const CLIENT_SERVICE_SUMMARY_SECTIONS = [
@@ -69,6 +74,7 @@ export interface ClientServiceSummaryTicketRow {
 
 export interface ClientServiceSummaryTickets {
   openedInPeriod: number;
+  links?: { opened: string; closed: string; openAtEnd: string };
   closedInPeriod: number;
   /** Still open when the window ended (entered by then, not closed before it). */
   openAtPeriodEnd: number;
@@ -78,6 +84,14 @@ export interface ClientServiceSummaryTickets {
 }
 
 export interface ClientServiceSummarySla {
+  links?: {
+    response: string;
+    resolution: string;
+    avgResponse: string;
+    avgResolution: string;
+    targetResponse: string;
+    targetResolution: string;
+  };
   responseMet: number;
   responseMissed: number;
   resolutionMet: number;
@@ -213,7 +227,7 @@ function toDayString(value: unknown): string | null {
  * The window as two instants, for the helpers that take dates rather than the
  * resolved window (the SLA actions, the hours query, the survey summary). A
  * rolling preset is counted back from now; a custom window uses the viewer's
- * calendar days in their zone, exactly as {@link rangeConditionSql} does.
+ * calendar days in their zone, using the same calendar-day boundaries as the reports hub.
  */
 export interface ClientServiceSummaryWindowBounds {
   from: Date;
@@ -277,7 +291,7 @@ export async function buildClientServiceSummary(
 
   const [tickets, sla, hours, buckets, projects, csat] = await Promise.all([
     wanted.has('tickets')
-      ? buildTickets(conn, scopedDb, reportWindow, timeZone, clientId, options.detail, visibility)
+      ? buildTickets(conn, tenant, scopedDb, reportWindow, timeZone, clientId, options.detail, visibility)
       : Promise.resolve(null),
     wanted.has('sla') ? buildSla(conn, tenant, clientId, bounds, visibleBoardIds) : Promise.resolve(null),
     wanted.has('hours') ? buildHours(conn, tenant, clientId, bounds) : Promise.resolve(null),
@@ -310,6 +324,7 @@ export async function buildClientServiceSummary(
 
 async function buildTickets(
   conn: Knex | Knex.Transaction,
+  tenant: string,
   scopedDb: ReturnType<typeof tenantDb>,
   reportWindow: ResolvedReportRange,
   timeZone: string,
@@ -317,15 +332,16 @@ async function buildTickets(
   detail: boolean,
   visibility?: TicketVisibilityScope,
 ): Promise<ClientServiceSummaryTickets> {
-  const entered = rangeConditionSql('t.entered_at', reportWindow, timeZone);
-  const closed = rangeConditionSql('t.closed_at', reportWindow, timeZone);
-  const transition = rangeConditionSql('a.occurred_at', reportWindow, timeZone);
-  // Open at the end of the window: raised by then and either still open or
-  // closed only after the window ran out. A rolling preset ends at "now", so
-  // its upper bound is NOW().
-  const windowEnd = reportWindow.range
-    ? { sql: '((?::date + 1)::timestamp AT TIME ZONE ?)', bindings: [reportWindow.range.to, timeZone] }
-    : { sql: 'NOW()', bindings: [] as Array<string | number> };
+  const asOf = new Date();
+  const entered = ticketRange('entered_at', reportWindow, timeZone, asOf);
+  const closedWindow = ticketRange('closed_at', reportWindow, timeZone, asOf);
+  const end = (closedWindow[1]?.value as string | undefined) ?? asOf.toISOString();
+  const closed: PredicateClause[] = [{ path: 'closed_in_period', operator: 'in', value: closedWindow.map(clause => clause.value as string) }];
+  const openAtEnd: PredicateClause[] = [
+    { path: 'entered_at', operator: 'lt', value: end },
+    { path: 'open_before', operator: 'equals', value: end },
+  ];
+  const client = ticketBucketDimension('client_id', clientId);
 
   // One client, and — for a portal viewer — only the tickets their visibility
   // group exposes. The shared predicate is used rather than a board `whereIn`
@@ -338,47 +354,18 @@ async function buildTickets(
         contactColumn: 't.contact_name_id',
         billingProfileColumn: 't.billing_profile_id',
         watchListColumn: 't.attributes',
+        contactGroupColumn: 't.contact_group_id',
       });
     }
     return query;
   };
 
-  // A reopen clears tickets.closed_at. Recover the state at the boundary from
-  // the first later transition's OLD status, then the last earlier NEW status.
-  // Legacy/imported tickets with no activity retain the denormalized fallback.
-  const closedAtEndSql = `COALESCE(
-    (SELECT s.is_closed FROM ticket_audit_logs a
-      JOIN statuses s ON s.tenant = a.tenant AND s.status_id::text = a.changes->'status_id'->>'old'
-      WHERE a.tenant = t.tenant AND a.ticket_id = t.ticket_id AND a.occurred_at >= ${windowEnd.sql}
-      ORDER BY a.occurred_at, a.created_at, a.audit_id LIMIT 1),
-    (SELECT s.is_closed FROM ticket_audit_logs a
-      JOIN statuses s ON s.tenant = a.tenant AND s.status_id::text = a.changes->'status_id'->>'new'
-      WHERE a.tenant = t.tenant AND a.ticket_id = t.ticket_id AND a.occurred_at < ${windowEnd.sql}
-      ORDER BY a.occurred_at DESC, a.created_at DESC, a.audit_id DESC LIMIT 1),
-    t.closed_at < ${windowEnd.sql}, false)`;
-  const closedAtEndBindings = [...windowEnd.bindings, ...windowEnd.bindings, ...windowEnd.bindings];
-  const closureInPeriodSql = `EXISTS (
-    SELECT 1 FROM ticket_audit_logs a
-      JOIN statuses ns ON ns.tenant = a.tenant AND ns.status_id::text = a.changes->'status_id'->>'new'
-      JOIN statuses os ON os.tenant = a.tenant AND os.status_id::text = a.changes->'status_id'->>'old'
-    WHERE a.tenant = t.tenant AND a.ticket_id = t.ticket_id
-      AND ns.is_closed = true AND COALESCE(os.is_closed, false) = false
-      AND ${transition.sql})`;
-
   const [openedRow, closedRow, openAtEndRow, statusRows, rows] = await Promise.all([
-    byClient().whereRaw(entered.sql, entered.bindings).count<{ count: string }[]>('* as count').first(),
-    byClient()
-      .whereRaw(`(${closureInPeriodSql} OR (${closed.sql}))`, [...transition.bindings, ...closed.bindings])
-      .count<{ count: string }[]>('* as count')
-      .first(),
-    byClient()
-      .whereRaw(`t.entered_at < ${windowEnd.sql}`, windowEnd.bindings)
-      .whereRaw(`NOT ${closedAtEndSql}`, closedAtEndBindings)
-      .count<{ count: string }[]>('* as count')
-      .first(),
+    filterReportTickets(byClient(), tenant, entered).count<{ count: string }[]>('* as count').first(),
+    filterReportTickets(byClient(), tenant, closed).count<{ count: string }[]>('* as count').first(),
+    filterReportTickets(byClient(), tenant, openAtEnd).count<{ count: string }[]>('* as count').first(),
     (() => {
-      const query = byClient()
-        .whereRaw(entered.sql, entered.bindings)
+      const query = filterReportTickets(byClient(), tenant, entered)
         .select(conn.raw("COALESCE(s.name, '') as label"))
         .count<{ label: string | null; count: string }[]>('* as count')
         .groupBy('s.name')
@@ -388,8 +375,7 @@ async function buildTickets(
     })(),
     detail
       ? (() => {
-          const query = byClient()
-            .whereRaw(entered.sql, entered.bindings)
+          const query = filterReportTickets(byClient(), tenant, entered)
             .select(
               't.ticket_id',
               't.ticket_number',
@@ -408,6 +394,11 @@ async function buildTickets(
   ]);
 
   return {
+    ...(!visibility ? { links: {
+      opened: ticketReportHref('client', [client, ...entered]),
+      closed: ticketReportHref('client', [client, ...closed]),
+      openAtEnd: ticketReportHref('client', [client, ...openAtEnd]),
+    } } : {}),
     openedInPeriod: toCount((openedRow as any)?.count),
     closedInPeriod: toCount((closedRow as any)?.count),
     openAtPeriodEnd: toCount((openAtEndRow as any)?.count),
@@ -448,7 +439,22 @@ async function buildSla(
     querySlaAverageTimes(conn, tenant, filters),
   ]);
 
+  const population = [SLA_TRACKED, ...slaReportPopulation(filters)];
   return {
+    ...(!visibleBoardIds ? { links: {
+      response: ticketReportHref('client', [...population, { path: 'sla_response_met', operator: 'is_not_empty' }]),
+      resolution: ticketReportHref('client', [...population, { path: 'sla_resolution_met', operator: 'is_not_empty' }]),
+      avgResponse: ticketReportHref('client', [...population,
+        { path: 'sla_started_at', operator: 'is_not_empty' },
+        { path: 'sla_response_at', operator: 'is_not_empty' },
+      ]),
+      avgResolution: ticketReportHref('client', [...population,
+        { path: 'sla_started_at', operator: 'is_not_empty' },
+        { path: 'sla_resolution_at', operator: 'is_not_empty' },
+      ]),
+      targetResponse: ticketReportHref('client', [...population, { path: 'sla_target_sample', operator: 'equals', value: 'response' }]),
+      targetResolution: ticketReportHref('client', [...population, { path: 'sla_target_sample', operator: 'equals', value: 'resolution' }]),
+    } } : {}),
     responseMet: compliance.responseMetCount,
     responseMissed: compliance.responseBreachedCount,
     resolutionMet: compliance.resolutionMetCount,

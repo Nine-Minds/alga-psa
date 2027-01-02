@@ -11,7 +11,7 @@
  * Placement: EE (`ee/server/src`) — paid Pro/Enterprise capability.
  */
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, withTransaction } from '@alga-psa/db';
 import type { IContractLineUnitPricingRevision, IServicePrice } from '@alga-psa/types';
 import { lockTenantBilling } from '@alga-psa/billing/lib/billing/billingMutationLock';
 import {
@@ -123,7 +123,8 @@ async function runInTransaction<T>(
   if ((conn as { isTransaction?: boolean }).isTransaction) {
     return work(conn as Knex.Transaction);
   }
-  return conn.transaction(work);
+  // withTransaction: a recalculated draft's tax is requested from a commit hook.
+  return withTransaction(conn as Knex, work);
 }
 
 // ── Persisted Table Rows & Accessors ─────────────────────────────────────────

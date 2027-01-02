@@ -1,6 +1,6 @@
 'use server';
 
-import { applyPublicCommentAttachmentFilter } from '@alga-psa/shared/lib/ticketCommentAttachments';
+import { applyPublicCommentAttachmentFilter, resolvePortalUserBoardRestriction } from '@alga-psa/shared/lib/ticketCommentAttachments';
 import { getMeaningfulBlockContentMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { IDocument, IFolderNode } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
@@ -9,7 +9,7 @@ import { Knex } from 'knex';
 import { hasPermission, withAuth } from '@alga-psa/auth';
 import { getConnection, withTransaction, tenantDb, type TenantDb } from '@alga-psa/db';
 import { loadMergedClients } from '@alga-psa/shared/lib/callClients';
-import { applyClientDocumentVisibilityFilter, applyClientTaskDocumentReadFilter, getClientDocumentVisibilitySources, resolveClientPortalDocument } from '../../lib/clientDocumentAccess';
+import { applyClientDocumentVisibilityFilter, applyClientInvoiceDocumentFilter, applyClientTaskDocumentReadFilter, getClientDocumentVisibilitySources, resolveClientPortalDocument } from '../../lib/clientDocumentAccess';
 import { getAuthenticatedPortalVisibility } from '../../lib/clientAuth';
 import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
 
@@ -94,7 +94,7 @@ export const getClientDocuments = withAuth(
       throw new Error('Insufficient permissions to view documents');
     }
 
-      return withTransaction(db, async (trx: Knex.Transaction) => {
+      return await withTransaction(db, async (trx: Knex.Transaction) => {
       const visibility = await getAuthenticatedPortalVisibility(trx, user.user_id, tenant);
       const scopedDb = tenantDb(trx, tenant);
 
@@ -111,8 +111,10 @@ export const getClientDocuments = withAuth(
         getClientDocumentVisibilitySources(filters.sourceType)
       );
 
-      applyPublicCommentAttachmentFilter(baseQuery, trx, tenant, user.user_id);
+      applyPublicCommentAttachmentFilter(baseQuery, trx, tenant, user.user_id,
+        await resolvePortalUserBoardRestriction(trx, tenant, user.user_id));
       await applyClientTaskDocumentReadFilter(baseQuery, trx, tenant, userForPermission, visibility);
+      await applyClientInvoiceDocumentFilter(baseQuery, trx, tenant, userForPermission);
 
       // Wrap in subquery for filtering and pagination
       let query = trx
@@ -196,11 +198,12 @@ export const getClientDocumentFolders = withAuth(
       throw new Error('Insufficient permissions to view document folders');
     }
 
-      return withTransaction(db, async (trx: Knex.Transaction) => {
+      return await withTransaction(db, async (trx: Knex.Transaction) => {
       const visibility = await getAuthenticatedPortalVisibility(trx, user.user_id, tenant);
       const clientId = visibility.clientId;
       const scopedDb = tenantDb(trx, tenant);
       const mergedClients = await loadMergedClients(scopedDb);
+      const restrictedBoardIds = await resolvePortalUserBoardRestriction(trx, tenant, user.user_id);
 
       // Get folder paths from client-visible documents belonging to this client
       const folderQuery = scopedDb.table<{ folder_path: string }>('documents as d')
@@ -208,8 +211,9 @@ export const getClientDocumentFolders = withAuth(
         .where('d.is_client_visible', true)
         .whereNotNull('d.folder_path')
         .modify((query) => applyClientDocumentVisibilityFilter(query, scopedDb, visibility, 'd', mergedClients))
-        .modify((query) => applyPublicCommentAttachmentFilter(query, trx, tenant, user.user_id));
+        .modify((query) => applyPublicCommentAttachmentFilter(query, trx, tenant, user.user_id, restrictedBoardIds));
       await applyClientTaskDocumentReadFilter(folderQuery, trx, tenant, userForPermission, visibility);
+      await applyClientInvoiceDocumentFilter(folderQuery, trx, tenant, userForPermission);
       const docFolderPaths: Array<{ folder_path: string }> = await folderQuery;
 
       // Also get explicitly client-visible folders scoped to this client or one of the
@@ -273,7 +277,7 @@ export const downloadClientDocument = withAuth(
       throw new Error('Insufficient permissions to download documents');
     }
 
-      return withTransaction(db, async (trx: Knex.Transaction) => {
+      return await withTransaction(db, async (trx: Knex.Transaction) => {
       const document = await resolveClientPortalDocument(trx, tenant, user as IUser, documentId);
       if (!document) throw new Error('Document not found or access denied');
       return document;

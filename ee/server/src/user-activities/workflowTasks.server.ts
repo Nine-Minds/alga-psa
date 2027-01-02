@@ -6,12 +6,14 @@
 // base CE package never depends on EE/workflow code.
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
+import { applyWorkflowTaskAccess } from '@shared/workflow/persistence/workflowTaskAccess';
 import {
   Activity,
   ActivityFilters,
   ActivityType,
   workflowTaskToActivity,
 } from '@alga-psa/types';
+import { activityClientIds } from '@alga-psa/user-activities/lib/activityClientIds';
 
 // Helper function to convert ISO string to plain date
 function toPlainDate(isoString: string): string {
@@ -52,7 +54,7 @@ export async function fetchWorkflowTaskActivities(
   filters: ActivityFilters
 ): Promise<Activity[]> {
   try {
-    if (filters.clientId) {
+    if (activityClientIds(filters).length > 0) {
       return [];
     }
 
@@ -71,6 +73,9 @@ export async function fetchWorkflowTaskActivities(
         .select("role_id");
 
       const roleIds = userRoles.map(role => role.role_id);
+      const feedUser = await scopedDb.table("users")
+        .where("user_id", userId)
+        .first("user_type");
 
       // Go back to using the knex query builder instead of raw SQL to avoid binding issues
       const workflowTasksQuery = scopedDb.table("workflow_tasks as wt")
@@ -168,6 +173,10 @@ export async function fetchWorkflowTaskActivities(
           });
         }
       });
+
+      // The shared access rule on top of the assignment filter: the feed lists only what
+      // its user may open, so a client user gets nothing.
+      applyWorkflowTaskAccess(workflowTasksQuery, { userId, userType: feedUser?.user_type, roleIds });
 
       // Execute the query
       const workflowTasks = await workflowTasksQuery;

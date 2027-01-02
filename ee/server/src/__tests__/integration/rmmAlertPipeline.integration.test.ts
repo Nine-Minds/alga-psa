@@ -1,5 +1,5 @@
 import { insertTestAssets } from '../../../../../shared/test-utils/assetFixtures';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -604,6 +604,11 @@ describe('processRmmAlertEvent (DB integration)', { shuffle: false }, () => {
 
     const ticket = await tenantTable('tickets').where({ tenant: tenantId, ticket_id: firstTicketId }).first();
     expect(ticket.status_id).toBe(statusClosedId);
+    // The close stamps the ticket, so it leaves exactly one system-sourced timeline entry.
+    const closeRows = await tenantTable('ticket_audit_logs').where({ tenant: tenantId, ticket_id: firstTicketId, event_type: 'TICKET_CLOSED' });
+    expect(closeRows).toHaveLength(1);
+    expect(closeRows[0]).toMatchObject({ actor_type: 'system', source: 'system' });
+    expect(closeRows[0].changes.status_id.new).toBe(statusClosedId);
     // resolution note + auto-close note on top of the existing two
     expect(await commentCount(firstTicketId)).toBe(4);
   });
@@ -814,6 +819,36 @@ describe('processRmmAlertEvent (DB integration)', { shuffle: false }, () => {
     await tenantTable('rmm_alert_rules').where({ tenant: tenantId, rule_id: inactiveRuleId }).del();
   });
 
+  it('processes an alert past stored hostile and unsupported message patterns', async () => {
+    const hostileRuleId = uuidv4();
+    const unsupportedRuleId = uuidv4();
+    const stored = (rule_id: string, priority_order: number, legacyMessagePattern: string) => ({
+      tenant: tenantId, rule_id, integration_id: integrationId, name: legacyMessagePattern,
+      is_active: true, priority_order,
+      conditions: JSON.stringify({ join: 'and', clauses: [], legacyMessagePattern }),
+      actions: JSON.stringify({ createTicket: false }),
+    });
+    await tenantTable('rmm_alert_rules').insert([
+      stored(hostileRuleId, -2, '^(a+)+$'),
+      stored(unsupportedRuleId, -1, '(?=a)'),
+    ]);
+    try {
+      const started = performance.now();
+      const result = await processRmmAlertEvent({ knex: db }, event({
+        externalAlertId: 'hostile-pattern', externalDeviceId: 'dev-hostile',
+        message: `${'a'.repeat(26)}!`,
+      }));
+
+      expect(performance.now() - started).toBeLessThan(2_000);
+      expect(result).toMatchObject({ outcome: 'ticket_created', matchedRuleId: ruleId });
+      expect(result.warnings).toEqual([expect.stringContaining(unsupportedRuleId)]);
+      expect(await tenantTable('rmm_alert_rules').where({ tenant: tenantId }).whereIn('rule_id', [hostileRuleId, unsupportedRuleId]))
+        .toHaveLength(2);
+    } finally {
+      await tenantTable('rmm_alert_rules').where({ tenant: tenantId }).whereIn('rule_id', [hostileRuleId, unsupportedRuleId]).del();
+    }
+  });
+
   it('maps severity to a tenant priority by name when the rule has no override', async () => {
     const fallbackRuleId = uuidv4();
     await tenantTable('rmm_alert_rules').insert({
@@ -1017,6 +1052,11 @@ describe('runRmmAlertReconciliation (DB integration)', { shuffle: false }, () =>
 });
 
 describe('observation lifecycle through the RMM ticket pipeline (DB integration)', { shuffle: false }, () => {
+  afterEach(async () => {
+    // The adapter resolves a real UniFi integration, which is unique per tenant.
+    await tenantTable('rmm_integrations').where({ provider: 'unifi' }).delete();
+  });
+
   it('creates one outage ticket, recovers it, and creates a distinct second outage without asset sync', async () => {
     const lifecycleIntegrationId = uuidv4();
     const lifecycleRuleId = uuidv4();
@@ -1474,7 +1514,7 @@ describe('observation lifecycle through the RMM ticket pipeline (DB integration)
       const scope = `local:pending-${uuidv4()}`;
       const subject = `pending-device-${uuidv4()}`;
       await tenantTable('rmm_integrations').insert({
-        tenant: tenantId, integration_id: integration, provider: `pending-${integration}`,
+        tenant: tenantId, integration_id: integration, provider: 'unifi',
         is_active: true, settings: JSON.stringify({ offlineGraceMinutes: 0 }),
       });
       const mapSite = () => tenantTable('rmm_organization_mappings').insert({

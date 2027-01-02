@@ -446,6 +446,8 @@ export interface AssetMaintenanceOccurrence {
   due_date: string;
   status: AssetMaintenanceOccurrenceStatus;
   ticket_id?: string;
+  /** A ticket is linked but the viewer may not read it; no ticket field is sent with it. */
+  ticket_restricted: boolean;
   history_id?: string;
   skip_reason?: string;
   closed_at?: string;
@@ -674,6 +676,8 @@ export interface AssetQueryParams {
   /** Match any of these slugs (multi-select type filter). Mutually exclusive with `asset_type`. */
   asset_types?: string[];
   status?: string;
+  /** Match any of these status slugs (multi-select status filter). Takes precedence over `status`. */
+  statuses?: string[];
   /** Filter by who owns the device. */
   ownership?: 'client' | 'msp';
   /** true: only assets with an open custody episode. false: only assets without one. */
@@ -692,6 +696,8 @@ export interface AssetQueryParams {
   /** Filter by imported source system record ID (`migration_identity_mappings.source_record_id`). */
   source_id?: string;
   agent_status?: RmmAgentStatus;
+  /** Match any of these agent states (multi-select agent filter). Takes precedence over `agent_status`. */
+  agent_statuses?: string[];
   rmm_managed?: boolean;
   /** Last completed site audit verdict; 'never' means never audited. */
   last_audit_result?: 'present' | 'missing' | 'never';
@@ -1040,9 +1046,9 @@ export interface HolderHeldAsset {
   asset_status: string | null;
   client_id: string;
   client_name: string | null;
-  checked_out_at: string;
+  checked_out_at: string | null;
   expected_checkin_at: string | null;
-  acceptance_state: CheckoutAcceptanceState;
+  acceptance_state: CheckoutAcceptanceState | null;
   is_overdue: boolean;
   checkout_note: string | null;
   /** Set when held transitively through another held asset (e.g. dock -> laptop -> contact). */

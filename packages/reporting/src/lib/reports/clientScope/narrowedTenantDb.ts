@@ -5,6 +5,8 @@ import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import { resolveReportClientScope, type ReportDataResources } from './reportClientScope';
 import { ClientScopeRefusedError } from './refusal';
 
+export type ClientScopedTenantDb = TenantDb & { readonly clientScopeNarrowed: boolean };
+
 /** Scope each table and subquery root of a hand-written report, even for an unrestricted viewer. */
 export async function clientScopedTenantDb(
   conn: Knex | Knex.Transaction,
@@ -15,7 +17,7 @@ export async function clientScopedTenantDb(
     dataResources: ReportDataResources;
     requestCache?: AuthorizationRequestCache;
   }
-): Promise<TenantDb> {
+): Promise<ClientScopedTenantDb> {
   if (!options.dataResources) {
     throw new ClientScopeRefusedError({
       code: 'undeclared_table',
@@ -23,7 +25,6 @@ export async function clientScopedTenantDb(
       reason: 'The report must declare its query roots',
     });
   }
-  const db = tenantDb(conn, tenant);
   let scope;
   try {
     scope = await resolveReportClientScope(conn, { tenant, user, dataResources: options.dataResources, requestCache: options.requestCache });
@@ -33,6 +34,7 @@ export async function clientScopedTenantDb(
     }
     throw error;
   }
+  const db = Object.assign(tenantDb(conn, tenant), { clientScopeNarrowed: scope.narrowed });
 
   const narrowRoot = <B extends Knex.QueryBuilder>(builder: B, tableExpression: string): B => {
     const result = scope.narrowTable(builder, tableExpression);

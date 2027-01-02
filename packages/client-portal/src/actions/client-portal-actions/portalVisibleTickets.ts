@@ -16,6 +16,7 @@ export function portalVisibleTickets(
     contactColumn: `${alias}.contact_name_id`,
     billingProfileColumn: `${alias}.billing_profile_id`,
     watchListColumn: `${alias}.attributes`,
+    contactGroupColumn: `${alias}.contact_group_id`,
     sharedWorkspaceTickets: { ticketIdColumn: `${alias}.ticket_id`, closedColumn: `${alias}.is_closed` },
   });
 }

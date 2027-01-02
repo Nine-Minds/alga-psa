@@ -1,15 +1,18 @@
-import { describe, expect, it, vi } from 'vitest';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
 import { UniFiApiClient, UniFiApiError } from '../../../lib/integrations/unifi/unifiApiClient';
-import { ROUTE_TRUST_MS, UniFiConsoleUnreachableError } from '../../../lib/integrations/unifi/fleetClient';
+import { ROUTE_TRUST_MS, UniFiConsoleUnreachableError, UniFiFleetClient } from '../../../lib/integrations/unifi/fleetClient';
 import { nextLocalHostId } from '../../../lib/integrations/unifi/credentials/credentialStore';
 import { UNREACHABLE_CONSOLE_ACTION } from '../../../lib/integrations/unifi/credentials/types';
-import { buildUniFiScopeKey, mappedSiteFromRow, parseUniFiScopeKey } from '../../../lib/integrations/unifi/sync/syncEngine';
-import { createFabricSimulator, makeCredential, type SimConsole } from './unifiFabricKeySimulator';
+import { buildUniFiScopeKey, mappedSiteFromRow, parseUniFiScopeKey, runUniFiFullSync } from '../../../lib/integrations/unifi/sync/syncEngine';
+import { createFabricSimulator, createMemoryStore, makeCredential, type SimConsole } from './unifiFabricKeySimulator';
 
 const INDEPENDENT: SimConsole = {
   hostId: 'host-ind',
@@ -291,6 +294,47 @@ describe('UniFiFleetClient: per-key failure isolation (T007)', () => {
   });
 });
 
+describe('UniFiFleetClient: missing stored keys', () => {
+  const site = { hostId: INDEPENDENT.hostId, siteId: 'site-ind' };
+
+  it('reports a config error without a request or a route when no key can be attempted', async () => {
+    const sim = twoKeySim();
+    const { fleet, store } = sim.createFleet({ credentials: [makeCredential('A', 'key-a')] });
+    store.secrets.clear();
+
+    await expect(fleet.listDevices(site)).rejects.toMatchObject({
+      name: 'UniFiMissingKeyError',
+      kind: 'config',
+      message: 'The stored UniFi API key is missing and must be replaced (key "A").',
+    });
+    expect(sim.calls).toEqual([]);
+    expect(store.routes.size).toBe(0);
+    await expect(fleet.canServeSite(site)).resolves.toBe(false);
+  });
+
+  it('reports auth when one key is rejected and the other has no stored key', async () => {
+    const sim = twoKeySim();
+    const keyless = makeCredential('B', 'key-b');
+    const { fleet, store } = sim.createFleet({ credentials: [makeCredential('A', 'key-a'), keyless] });
+    store.secrets.delete(keyless.credentialId);
+    sim.revokeKey('key-a');
+
+    await expect(fleet.listDevices(site)).rejects.toMatchObject({ kind: 'auth', status: 401 });
+    expect(store.routes.size).toBe(0);
+    await expect(fleet.canServeSite(site)).resolves.toBe(false);
+  });
+
+  it('keeps the console denial when an attempted key gets 403 and another has no stored key', async () => {
+    const sim = twoKeySim();
+    const keyless = makeCredential('B', 'key-b');
+    const { fleet, store } = sim.createFleet({ credentials: [makeCredential('A', 'key-a'), keyless] });
+    store.secrets.delete(keyless.credentialId);
+
+    await expect(fleet.listDevices({ hostId: FABRIC.hostId, siteId: 'site-fab' }))
+      .rejects.toBeInstanceOf(UniFiConsoleUnreachableError);
+  });
+});
+
 describe('UniFiFleetClient: local controllers (T008)', () => {
   it('assigns distinct colon-free host ids and distinct scope keys', () => {
     expect(nextLocalHostId(['local'])).toBe('local-2');
@@ -369,5 +413,103 @@ describe('UniFiFleetClient: a stale unreachable route is re-probed, not trusted'
     const sites = await fleet.listSitesForHost({ hostId: FABRIC.hostId, name: FABRIC.name });
     expect(sites.map((site) => site.siteId)).toEqual(['site-fab']);
     expect(store.routes.get(FABRIC.hostId)).toMatchObject({ state: 'routed', credentialId: b.credentialId, consoleName: FABRIC.name });
+  });
+});
+
+describe('UniFiFleetClient: a local controller beside Site Manager keys', () => {
+  // The client rejects loopback controller URLs, so the simulator listens on the Docker bridge address.
+  const url = 'http://172.17.0.1:18794';
+  let controller: ChildProcess;
+
+  beforeAll(async () => {
+    const script = fileURLToPath(new URL('../../../../../../tools/smoke-sim/unifi-sim/unifi-controller-sim.mjs', import.meta.url));
+    controller = spawn(process.execPath, [script], {
+      env: { NODE_ENV: 'test', SIM_HOST: '172.17.0.1', SIM_PORT: '18794', SIM_API_KEY: 'local-key' },
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+    await Promise.race([
+      once(controller.stdout!, 'data', { signal: AbortSignal.timeout(5000) }),
+      once(controller, 'exit', { signal: AbortSignal.timeout(5000) }).then(([code]) => {
+        throw new Error(`Controller simulator exited during startup (${code})`);
+      }),
+    ]);
+  });
+
+  afterAll(async () => {
+    if (controller?.kill()) await once(controller, 'exit');
+  });
+
+  /** A real fleet: the cloud key talks to the fabric simulator, the local key to the controller. */
+  function mixedFleet(localKey: string) {
+    // The mapper only ingests gateways, switches and access points.
+    const sim = createFabricSimulator({
+      consoles: [{ ...INDEPENDENT, devices: { 'site-ind': [{ id: 'dev-1', name: 'Switch', features: ['switching'] }] } }],
+      keys: { 'key-a': 'independent' },
+    });
+    const store = createMemoryStore({
+      credentials: [
+        makeCredential('A', 'key-a'),
+        makeCredential('Controller', localKey, { mode: 'local', localHostId: 'local' }),
+      ],
+    });
+    const fleet = new UniFiFleetClient({
+      store,
+      createChild: (credential, secrets) =>
+        new UniFiApiClient({
+          apiKey: secrets.apiKey,
+          mode: credential.mode,
+          localBaseUrl: url,
+          fetchImpl: credential.mode === 'local' ? fetch : sim.fetchImpl,
+          maxRetries: 0,
+        }),
+    });
+    return { sim, store, fleet };
+  }
+
+  const cloudRow = {
+    external_organization_id: `${INDEPENDENT.hostId}:site-ind`,
+    external_organization_name: 'Cloud',
+    client_id: 'client-1',
+  };
+  const localRow = { external_organization_id: 'local:site-br-0002', external_organization_name: 'Local', client_id: 'client-2' };
+
+  function deps(client: UniFiFleetClient, mapped: Array<typeof cloudRow>) {
+    const knex: any = (table: string) => {
+      const builder: any = {
+        where: () => builder,
+        whereNotNull: () => builder,
+        andWhere: () => builder,
+        forUpdate: () => builder,
+        first: async () => (table === 'rmm_integrations' ? { integration_id: 'int-1' } : undefined),
+        select: async () => (table === 'rmm_organization_mappings' ? mapped : []),
+        update: async () => 1,
+      };
+      return builder;
+    };
+    knex.fn = { now: () => new Date() };
+    knex.transaction = (write: (trx: unknown) => unknown) => write(knex);
+    return {
+      knex,
+      client,
+      ingest: vi.fn(async (input: any) => ({ externalDeviceId: input.snapshot.externalDeviceId, action: 'created' as const })),
+      publishEvent: vi.fn(async () => undefined),
+    };
+  }
+
+  const run = (client: UniFiFleetClient, mapped: Array<typeof cloudRow>) =>
+    runUniFiFullSync({ tenant: 't', integrationId: 'int-1' }, deps(client, mapped) as any);
+
+  it('still aborts with auth when the local controller has no mapped site', async () => {
+    const { sim, fleet } = mixedFleet('local-key');
+    sim.revokeKey('key-a');
+    await expect(run(fleet, [cloudRow])).rejects.toMatchObject({ kind: 'auth', status: 401 });
+  });
+
+  it('syncs cloud sites after the local key is rejected', async () => {
+    const { store, fleet } = mixedFleet('wrong-local-key');
+    const result = await run(fleet, [localRow, cloudRow]);
+    expect(result).toMatchObject({ success: false, items_processed: 1, items_failed: 1 });
+    expect(result.errors?.[0]).toContain('Site Local');
+    expect(store.credentials.map((credential) => credential.status)).toEqual(['active', 'reconnect_required']);
   });
 });
