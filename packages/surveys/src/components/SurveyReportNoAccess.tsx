@@ -9,12 +9,10 @@ import { Card, CardContent } from '@alga-psa/ui/components/Card';
  */
 export default function SurveyReportNoAccess({ message }: { message: string }) {
   return (
-    <Card>
-      <CardContent className="p-empty">
-        <p id="survey-report-no-access" className="text-center text-sm text-[rgb(var(--color-text-600))]">
-          {message}
-        </p>
-      </CardContent>
+    <Card className="p-empty">
+      <p id="survey-report-no-access" className="text-center text-sm text-[rgb(var(--color-text-600))]">
+        {message}
+      </p>
     </Card>
   );
 }

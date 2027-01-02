@@ -83,7 +83,7 @@ export function ContactBillingProfileAssociations({
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-xs text-muted-foreground">
+      <p className="mt-head text-xs text-muted-foreground">
         {t('contactBillingProfiles.editHint', {
           defaultValue: 'Edit these on the billing profile, under the client\'s billing settings.',
         })}

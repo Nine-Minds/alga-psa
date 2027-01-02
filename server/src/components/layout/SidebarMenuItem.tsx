@@ -102,7 +102,7 @@ const SidebarMenuItem: React.FC<SidebarMenuItemProps> = ({
                     defaultValue: 'Expand {{section}}',
                   })
             }
-            className="ml-auto flex-shrink-0 p-1 rounded hover:bg-sidebar-text/10"
+            className="ml-auto flex-shrink-0 p-fact rounded hover:bg-sidebar-text/10"
             onClick={() => onToggleSubmenu(item.name)}
           >
             <ChevronDown

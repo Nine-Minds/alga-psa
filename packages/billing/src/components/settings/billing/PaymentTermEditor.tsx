@@ -96,7 +96,7 @@ export function PaymentTermEditor({ catalog, onChange }: {
             id={`move-up-term-${term.id}`}
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon"
             disabled={busy || index === 0}
             aria-label={t('namedTerms.moveUp', { defaultValue: 'Move up' })}
             onClick={() => reorder(index, -1)}
@@ -107,7 +107,7 @@ export function PaymentTermEditor({ catalog, onChange }: {
             id={`move-down-term-${term.id}`}
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon"
             disabled={busy || index === activeCustomTerms.length - 1}
             aria-label={t('namedTerms.moveDown', { defaultValue: 'Move down' })}
             onClick={() => reorder(index, 1)}

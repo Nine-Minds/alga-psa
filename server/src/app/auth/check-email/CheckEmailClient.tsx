@@ -76,14 +76,14 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
                 alt={branding.clientName || t('auth.checkEmail.logoAlt', 'Client logo')}
                 width={60}
                 height={60}
-                className="mx-auto mb-block h-[60px] w-[60px] rounded-full object-contain dark:hidden"
+                className="mx-auto mb-block h-14 w-[60px] rounded-full object-contain dark:hidden"
               />
               <img
                 src={branding.logoDarkUrl}
                 alt={branding.clientName || t('auth.checkEmail.logoAlt', 'Client logo')}
                 width={60}
                 height={60}
-                className="mx-auto mb-block h-[60px] w-[60px] rounded-full object-contain hidden dark:block"
+                className="mx-auto mb-block h-14 w-[60px] rounded-full object-contain hidden dark:block"
               />
             </>
           ) : branding?.logoUrl ? (
@@ -92,7 +92,7 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
               alt={branding.clientName || t('auth.checkEmail.logoAlt', 'Client logo')}
               width={60}
               height={60}
-              className="mx-auto mb-block h-[60px] w-[60px] rounded-full object-contain"
+              className="mx-auto mb-block h-14 w-[60px] rounded-full object-contain"
             />
           ) : null}
 

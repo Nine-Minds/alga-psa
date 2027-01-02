@@ -44,7 +44,7 @@ export function SchedulingProjectTaskDetails({
 
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.description.label')}</span>
-          <RichTextViewer className="text-sm mt-1" content={task.task_description || t('projectTaskDetails.noDescription')} />
+          <RichTextViewer className="text-sm mt-fact" content={task.task_description || t('projectTaskDetails.noDescription')} />
         </div>
 
         <div>
@@ -70,7 +70,7 @@ export function SchedulingProjectTaskDetails({
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.checklist.label')}</span>
           {task.checklist_items.length > 0 ? (
-            <ul className="mt-head list-disc pl-5 text-sm text-[rgb(var(--color-text-700))]">
+            <ul className="mt-head list-disc pl-indent text-sm text-[rgb(var(--color-text-700))]">
               {task.checklist_items.map((item) => (
                 <li key={item.checklist_item_id}>
                   {item.completed ? '[x] ' : '[ ] '}
@@ -79,7 +79,7 @@ export function SchedulingProjectTaskDetails({
               ))}
             </ul>
           ) : (
-            <span className="text-sm block mt-1">{t('projectTaskDetails.noChecklistItems')}</span>
+            <span className="text-sm block mt-fact">{t('projectTaskDetails.noChecklistItems')}</span>
           )}
         </div>
       </div>

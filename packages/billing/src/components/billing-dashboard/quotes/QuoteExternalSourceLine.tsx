@@ -21,7 +21,7 @@ export const QuoteExternalSourceLine: React.FC<{ source: IQuoteExternalSource }>
   return (
     <section
       data-testid="quote-external-source"
-      className="flex flex-wrap items-center gap-x-block gap-y-1 rounded-lg border border-border p-tile text-sm text-foreground"
+      className="flex flex-wrap items-center gap-x-block gap-y-fact rounded-lg border border-border p-tile text-sm text-foreground"
     >
       <span>
         {source.external_number
@@ -38,7 +38,7 @@ export const QuoteExternalSourceLine: React.FC<{ source: IQuoteExternalSource }>
           href={source.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-primary hover:underline"
+          className="inline-flex items-center gap-toolbar text-primary hover:underline"
         >
           {t('quoteExternalSource.open', { defaultValue: 'Open in {{source}}', source: name })}
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

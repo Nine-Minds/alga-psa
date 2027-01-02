@@ -60,7 +60,7 @@ export function WhereClientFilter({
         onClientTypeFilterChange={onClientTypeFilterChange}
         formatSelectedLabel={(label) => selectionLabel(selection, label)}
         footerContent={
-          <WhereModeSwitch id={id} selection={selection} onChange={onChange} className="px-2 py-1.5" />
+          <WhereModeSwitch id={id} selection={selection} onChange={onChange} className="px-inset-x py-list-row" />
         }
       />
     </div>

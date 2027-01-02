@@ -784,8 +784,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
             <Button
               variant="ghost"
               id="contacts-actions-menu"
-              size="sm"
-              className="h-control w-control p-0"
+              size="icon-xs"
             >
               <span className="sr-only">
                 {t('contactsPage.actionsMenuSrOnly', { defaultValue: 'Open menu' })}
@@ -795,24 +794,24 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
           </DropdownMenu.Trigger>
           <DropdownMenu.Content 
             align="end" 
-            className="bg-white rounded-md shadow-lg p-1 border border-gray-200 min-w-[120px] z-50"
+            className="bg-white rounded-md shadow-lg p-fact border border-gray-200 min-w-[120px] z-50"
           >
             <DropdownMenu.Item 
-              className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
+              className="px-inset-x py-fact text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
               onSelect={() => handleQuickView(record)}
             >
               <ExternalLink size={14} className="mr-toolbar" />
               {t('contactsPage.quickView', { defaultValue: 'Quick view' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item 
-              className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
+              className="px-inset-x py-fact text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
               onSelect={() => handleEditContact(record)}
             >
               <Pen size={14} className="mr-toolbar" />
               {t('common.actions.edit', { defaultValue: 'Edit' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item 
-              className="px-2 py-1 text-sm cursor-pointer hover:bg-red-100 dark:hover:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center rounded"
+              className="px-inset-x py-fact text-sm cursor-pointer hover:bg-red-100 dark:hover:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center rounded"
               onSelect={() => handleDeleteContact(record)}
             >
               <Trash2 size={14} className="mr-toolbar" />

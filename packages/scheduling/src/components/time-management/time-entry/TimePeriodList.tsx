@@ -323,9 +323,9 @@ export function TimePeriodList({
         const config = getStatusBadgeConfig(status);
         return (
           <div className="flex items-center gap-toolbar">
-            <Badge variant={config.variant} className="py-1">{config.label}</Badge>
+            <Badge variant={config.variant}>{config.label}</Badge>
             {isCurrentPeriod(record.start_date, record.end_date) && (
-              <Badge variant="primary" className="py-1">
+              <Badge variant="primary">
                 {t('common.states.current', { defaultValue: 'Current' })}
               </Badge>
             )}
@@ -383,7 +383,7 @@ export function TimePeriodList({
             onClick={navigateToTimeSettings}
             variant="soft"
           >
-            <Settings className="mr-toolbar h-4 w-4" />
+            <Settings className="h-4 w-4" />
             {t('common.actions.manageTimePeriods', { defaultValue: 'Manage time periods' })}
           </Button>
         )}

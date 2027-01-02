@@ -221,7 +221,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
       dataIndex: 'first_name',
       kind: 'person',
       render: (firstName: string, record: IUser) => (
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center space-x-toolbar">
           <UserAvatar
             userId={record.user_id}
             userName={`${record.first_name || ''} ${record.last_name || ''}`}
@@ -326,7 +326,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               id={`user-actions-menu-${record.user_id}`}
               onClick={(e: React.MouseEvent) => e.stopPropagation()}
             >
@@ -341,9 +341,9 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
                 e.stopPropagation();
                 handleEditClick(record.user_id);
               }}
-              className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center"
+              className="px-inset-x py-fact text-sm cursor-pointer hover:bg-gray-100 flex items-center"
             >
-              <Pen size={14} className="mr-2" />
+              <Pen size={14} className="mr-toolbar" />
               {t('users.table.edit')}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -352,9 +352,9 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
                 e.stopPropagation();
                 handleDeleteClick(record);
               }}
-              className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center text-destructive"
+              className="px-inset-x py-fact text-sm cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center text-destructive"
             >
-              <Trash2 size={14} className="mr-2" />
+              <Trash2 size={14} className="mr-toolbar" />
               {t('users.table.remove')}
             </DropdownMenuItem>
           </DropdownMenuContent>

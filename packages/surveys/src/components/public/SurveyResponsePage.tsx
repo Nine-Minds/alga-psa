@@ -190,7 +190,7 @@ export function SurveyResponsePage({ token, invitation, initialRating }: SurveyR
               id={`${formInstanceId}-comment`}
               value={comment}
               onChange={(event) => setComment(event.target.value)}
-              className="min-h-[120px]"
+              minLines="many"
               disabled={status === 'submitting'}
             />
           </div>
