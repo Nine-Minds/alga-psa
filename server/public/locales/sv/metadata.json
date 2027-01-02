@@ -51,11 +51,6 @@
         }
       }
     },
-    "register": {
-      "layout": {
-        "title": "Registrera dig"
-      }
-    },
     "signin": {
       "title": "Logga in"
     },
@@ -69,11 +64,6 @@
     "verify": {
       "layout": {
         "description": "Verifiera din e-postadress för att slutföra registreringen",
-        "title": "Verifiera e-postadress"
-      }
-    },
-    "verifyEmail": {
-      "layout": {
         "title": "Verifiera e-postadress"
       }
     },

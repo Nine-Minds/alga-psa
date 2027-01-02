@@ -54,6 +54,8 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'algapay_adjustment_legs', parent: 'algapay_adjustment_legs', column: 'adjustment_id,replaces_leg_id', deleteRule: 'NO ACTION', name: 'algapay_adj_leg_replaces_fk' },
   { child: 'algapay_adjustment_legs', parent: 'algapay_adjustments', column: 'adjustment_id,connection_id,billing_profile_id', deleteRule: 'NO ACTION', name: 'algapay_adj_leg_adjustment_fk' },
   { child: 'algapay_adjustment_legs', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'algapay_adjustment_legs_tenant_fk' },
+  { child: 'algapay_adjustment_notice_deliveries', parent: 'algapay_adjustment_notices', column: 'notice_id', deleteRule: 'NO ACTION', name: 'algapay_adjustment_notice_deliveries_notice_fk' },
+  { child: 'algapay_adjustment_notices', parent: 'algapay_adjustments', column: 'adjustment_id', deleteRule: 'NO ACTION', name: 'algapay_adjustment_notices_adjustment_fk' },
   { child: 'algapay_adjustments', parent: 'algapay_allocation_identities', column: 'connection_id,source_allocation_id,source_invoice_id,source_payment_id,source_transaction_id,currency_code', deleteRule: 'NO ACTION', name: 'algapay_adj_allocation_fk' },
   { child: 'algapay_adjustments', parent: 'client_billing_profiles', column: 'billing_profile_id,client_id', deleteRule: 'NO ACTION', name: 'algapay_adj_profile_fk' },
   { child: 'algapay_adjustments', parent: 'invoice_payments', column: 'source_payment_id,source_invoice_id', deleteRule: 'NO ACTION', name: 'algapay_adj_payment_fk' },

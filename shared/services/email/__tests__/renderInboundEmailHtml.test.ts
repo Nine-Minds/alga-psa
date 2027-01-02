@@ -137,7 +137,7 @@ describe('buildInboundEmailHtmlFromMime', () => {
       buildHtmlMime('<a href="https://example.test/s?q=a>b" title="Search">Search</a> tail')
     );
 
-    expect(html).toContain('href="https://example.test/s?q=a>b"');
+    expect(html).toContain('href="https://example.test/s?q=a&gt;b"');
     expect(html).toContain('title="Search"');
     expect(html).toContain('target="_blank"');
     // Split markup would have left the tail of the tag as body text.

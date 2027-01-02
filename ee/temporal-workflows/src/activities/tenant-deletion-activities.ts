@@ -95,6 +95,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'algapay_accounting_steps',
   'algapay_accounting_evidence',
   'accounting_sync_operations',
+  'algapay_adjustment_notice_deliveries',
+  'algapay_adjustment_notices',
   'algapay_adjustment_effects',
   'algapay_adjustment_attempts',
   'algapay_adjustment_component_allocations',

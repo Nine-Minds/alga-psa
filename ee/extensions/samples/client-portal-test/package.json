@@ -19,5 +19,8 @@
     "@bytecodealliance/jco": "^1.8.0",
     "esbuild": "^0.25.0",
     "typescript": "^5.4.0"
+  },
+  "overrides": {
+    "terser": ">=5.51.3 <6"
   }
 }

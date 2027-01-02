@@ -293,7 +293,7 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
     error.issues.map((issue) => {
       const params = (issue as { params?: { messageKey?: string; messageParams?: Record<string, unknown> } }).params;
       if (params?.messageKey) {
-        return t(params.messageKey.replace(MESSAGE_KEY_PREFIX, ''), issue.message, params.messageParams);
+        return t(params.messageKey.replace(MESSAGE_KEY_PREFIX, ''), issue.message, params.messageParams ?? {});
       }
       const field = issue.path.length > 0 ? `${String(issue.path[0])}: ` : '';
       return `${field}${issue.message}`;

@@ -663,7 +663,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/user-activities/src/components/WorkflowTaskListDrawer.tsx', 2],
   ['packages/user-activities/src/components/WorkflowTasksSection.tsx', 2],
   ['packages/users/src/components/settings/PasswordChangeForm.tsx', 8],
-  ['server/src/app/auth/register/page.tsx', 2],
   ['server/src/app/auth/verify/page.tsx', 2],
   ['server/src/app/client-portal/billing/invoices/[invoiceId]/payment-success/page.tsx', 3],
   ['server/src/app/msp/billing/page.tsx', 1],
