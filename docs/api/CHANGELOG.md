@@ -2,6 +2,12 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2027-01-01 — Exported drafts cannot be deleted
+
+**Affected endpoints:** `DELETE /api/v1/invoices/{id}`
+
+A draft that was exported to any accounting system, or included in a delivered export file, returns `409` and stays. Previously only QuickBooks Online exports were protected. Void such an invoice in the app; there is no REST endpoint for that. While an export is being prepared, the `409` message asks you to wait, and the request can be retried afterwards.
+
 ## 2027-01-01 — Workflow tasks follow their assignment
 
 **Affected endpoints:** `GET /api/v1/workflows/tasks`, `GET /api/v1/workflows/tasks/{id}` and its `/claim`, `/unclaim` and `/complete`
