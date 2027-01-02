@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -34,15 +34,25 @@ export function EndedContractHeldPeriods({ refreshTrigger, onReleased }: EndedCo
   const [busyId, setBusyId] = useState<string | null>(null);
   const [writeOff, setWriteOff] = useState<HeldEndedContractPeriodRow | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     try {
       const view = await getHeldEndedContractPeriods();
+      if (!mountedRef.current) return;
       // No permission to view service periods: no panel.
       if (!view || isActionPermissionError(view)) return setRows([]);
       setRows(view.rows);
       setCanDecide(view.canDecide);
     } catch (loadError) {
+      if (!mountedRef.current) return;
       console.error('Error loading held final periods:', loadError);
       setError(t('automaticInvoices.endedContractHold.errors.load', {
         defaultValue: 'Failed to load the held periods of ended contracts. Please refresh the page.',
@@ -61,6 +71,7 @@ export function EndedContractHeldPeriods({ refreshTrigger, onReleased }: EndedCo
       const result = release
         ? await releaseHeldEndedContractPeriodAction(row.recordId)
         : await leaveHeldEndedContractPeriodUnbilledAction(row.recordId);
+      if (!mountedRef.current) return;
       if (isActionMessageError(result) || isActionPermissionError(result)) {
         setError(getErrorMessage(result));
       } else if (release) {
@@ -68,12 +79,13 @@ export function EndedContractHeldPeriods({ refreshTrigger, onReleased }: EndedCo
       }
       await load();
     } catch (decideError) {
+      if (!mountedRef.current) return;
       console.error('Error deciding on a held final period:', decideError);
       setError(t('automaticInvoices.endedContractHold.errors.save', {
         defaultValue: 'Failed to save the decision. Please try again.',
       }));
     } finally {
-      setBusyId(null);
+      if (mountedRef.current) setBusyId(null);
     }
   };
 
