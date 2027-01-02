@@ -225,18 +225,6 @@ describe('client portal domain session exchange', () => {
     });
   });
 
-  it.each([
-    ['/client-portal/tickets?id=1', '/client-portal/tickets?id=1'],
-    ['//unregistered.test/client-portal', '/client-portal/dashboard'],
-    ['/\\\\unregistered.test', '/client-portal/dashboard'],
-    ['https://unregistered.test/', '/client-portal/dashboard'],
-  ])('answers return path %s with %s', async (returnPath, expected) => {
-    const response = await POST(buildRequest({ ott: 'ott-token-123', returnPath }));
-
-    expect(response.status).toBe(200);
-    expect((await response.json()).redirectTo).toBe(expected);
-  });
-
   it('reuses an existing tracked session from the OTT snapshot', async () => {
     consumeOttMock.mockResolvedValue({
       metadata: {
@@ -313,16 +301,19 @@ describe('client portal domain session exchange', () => {
     expect(setCookieCall).toMatchObject({ secure: false });
   });
 
-  it('falls back to default dashboard when return path is unsafe', async () => {
-    const request = buildRequest({
-      ott: 'ott-token-123',
-      returnPath: 'https://malicious.invalid',
-    });
+  it.each([
+    ['/client-portal/tickets?id=1', '/client-portal/tickets?id=1'],
+    ['//unregistered.test/client-portal', '/client-portal/dashboard'],
+    ['/\\unregistered.test', '/client-portal/dashboard'],
+    ['/\t/unregistered.test', '/client-portal/dashboard'],
+    ['https://unregistered.test/', '/client-portal/dashboard'],
+  ])('answers legacy return path %j with %s', async (returnPath, expected) => {
+    const record = await consumeOttMock();
+    consumeOttMock.mockResolvedValue({ metadata: { ...record.metadata, returnPath: undefined } });
+    const response = await POST(buildRequest({ ott: 'ott-token-123', returnPath }));
 
-    const response = await POST(request);
-    const payload = await response.json();
-
-    expect(payload.redirectTo).toBe('/client-portal/dashboard');
+    expect(response.status).toBe(200);
+    expect((await response.json()).redirectTo).toBe(expected);
   });
 
   it('returns error when OTT is invalid', async () => {

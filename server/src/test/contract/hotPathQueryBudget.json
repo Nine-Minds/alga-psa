@@ -65,7 +65,7 @@
     },
     {
       "name": "invoice.generate",
-      "statements": 227,
+      "statements": 229,
       "locks": 5
     },
     {
@@ -95,7 +95,7 @@
     }
   ],
   "totals": {
-    "statements": 504,
+    "statements": 506,
     "locks": 28
   },
   "denylist": [

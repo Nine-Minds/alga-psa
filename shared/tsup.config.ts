@@ -34,6 +34,8 @@ export default defineConfig({
     'core/portalDomainSurface': 'core/portalDomainSurface.ts',
     'db/index': 'db/index.ts',
     'db/admin': 'db/admin.ts',
+    'db/portalDomainStore': 'db/portalDomainStore.ts',
+    'db/tenantAppBaseUrl': 'db/tenantAppBaseUrl.ts',
     'db/connection': 'db/connection.ts',
     'db/tenant': 'db/tenant.ts',
     'events/publisher': 'events/publisher.ts',

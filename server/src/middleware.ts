@@ -790,13 +790,9 @@ const _middleware = auth(async (request) => {
         return applyCorsHeaders(response, origin, corsAllowed);
       }
 
-      const loginUrl = request.nextUrl.clone();
-      // Sign in on the host the user is on (custom MSP/both host), not the canonical one.
-      const loginOrigin = new URL(requestOrigin);
-      loginUrl.protocol = loginOrigin.protocol;
-      loginUrl.host = loginOrigin.host;
-      loginUrl.pathname = '/auth/signin';
-      const callbackUrl = request.nextUrl.pathname + (request.nextUrl.search || '');
+      const loginUrl = new URL('/auth/signin', requestOrigin);
+      loginUrl.search = request.nextUrl.search;
+      const callbackUrl = pathname + request.nextUrl.search;
       loginUrl.searchParams.set('callbackUrl', callbackUrl);
       const redirectResponse = NextResponse.redirect(loginUrl);
       redirectResponse.headers.set('x-pathname', loginUrl.pathname);
@@ -853,34 +849,22 @@ const _middleware = auth(async (request) => {
         }
       }
 
-      const callbackUrlAbsolute = new URL(request.nextUrl.pathname + (request.nextUrl.search || ''), request.nextUrl);
+      const callbackPath = pathname + request.nextUrl.search;
       const canonicalUrlEnv = getCanonicalUrl();
 
       if (canonicalUrlEnv && requestHostname !== canonicalUrlEnv.hostname) {
         const canonicalLogin = new URL('/auth/client-portal/signin', canonicalUrlEnv.origin);
         const hostHeader = requestHostHeader || requestHostname;
-        const protocol = request.nextUrl.protocol.replace(/:$/, '');
-        const callbackUrl = `${protocol}://${hostHeader}${request.nextUrl.pathname}${request.nextUrl.search}`;
-        canonicalLogin.searchParams.set('callbackUrl', callbackUrl);
+        canonicalLogin.searchParams.set('callbackUrl', new URL(callbackPath, requestOrigin).href);
         canonicalLogin.searchParams.set('portalDomain', hostHeader);
-        console.log('[middleware] vanity redirect', {
-          requestHost: requestHostname,
-          callback: callbackUrl,
-          redirect: canonicalLogin.toString(),
-        });
         const redirectResponse = NextResponse.redirect(canonicalLogin);
         redirectResponse.headers.set('x-pathname', canonicalLogin.pathname);
         return redirectResponse;
       }
 
-      const loginUrl = request.nextUrl.clone();
-      loginUrl.pathname = '/auth/client-portal/signin';
-      const existingCallback = request.nextUrl.searchParams.get('callbackUrl');
-      if (existingCallback) {
-        loginUrl.searchParams.set('callbackUrl', existingCallback);
-      } else {
-        loginUrl.searchParams.set('callbackUrl', callbackUrlAbsolute.pathname + callbackUrlAbsolute.search);
-      }
+      const loginUrl = new URL('/auth/client-portal/signin', requestOrigin);
+      loginUrl.search = request.nextUrl.search;
+      loginUrl.searchParams.set('callbackUrl', request.nextUrl.searchParams.get('callbackUrl') || callbackPath);
       const redirectResponse = NextResponse.redirect(loginUrl);
       redirectResponse.headers.set('x-pathname', loginUrl.pathname);
       return redirectResponse;

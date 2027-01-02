@@ -35,7 +35,7 @@ describe('/msp/call', () => {
     expect(middlewareSource).not.toContain("'/msp/call'");
     // The callback carries the query, so the technician lands back on this call.
     expect(middlewareSource).toContain(
-      "const callbackUrl = request.nextUrl.pathname + (request.nextUrl.search || '');",
+      "const callbackUrl = pathname + request.nextUrl.search;",
     );
   });
 

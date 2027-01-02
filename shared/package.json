@@ -37,6 +37,14 @@
     "./core/portalDomainSurface.js": "./dist/core/portalDomainSurface.js",
     "./db": "./dist/db/index.js",
     "./db/admin.js": "./dist/db/admin.js",
+    "./db/portalDomainStore": {
+      "types": "./db/portalDomainStore.ts",
+      "import": "./dist/db/portalDomainStore.js"
+    },
+    "./db/tenantAppBaseUrl": {
+      "types": "./db/tenantAppBaseUrl.ts",
+      "import": "./dist/db/tenantAppBaseUrl.js"
+    },
     "./services/diagnostics": "./dist/services/diagnostics/index.js",
     "./services/diagnostics/index.js": "./dist/services/diagnostics/index.js",
     "./events/publisher.js": "./dist/events/publisher.js",

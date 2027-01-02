@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getPortalDomainByHostname } from './PortalDomainModel';
+import { issuePortalDomainOtt } from './PortalDomainSessionToken';
 
 const cookieGetMock = vi.fn();
 const cookieSetMock = vi.fn();
@@ -98,9 +100,11 @@ vi.mock('./deviceFingerprint', () => ({
 }));
 vi.mock('./geolocation', () => ({ getLocationFromIp: vi.fn() }));
 vi.mock('@alga-psa/db', () => ({ getConnection: vi.fn(), tenantDb: vi.fn() }));
+vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: vi.fn(async () => ({})) }));
 vi.mock('./PortalDomainModel', () => ({
   getPortalDomain: vi.fn(),
   getPortalDomainByHostname: vi.fn(),
+  getActivePortalDomainByCanonicalHost: vi.fn(async () => null),
 }));
 vi.mock('@alga-psa/db/models/user', () => ({
   default: { updateLastLogin: (...args: unknown[]) => updateLastLoginMock(...args) },
@@ -304,5 +308,60 @@ describe('client-portal handoff target (alga-2026-0002799)', () => {
     expect(isClientPortalHandoffDomain({ status: 'active', surface: 'msp' })).toBe(false);
     expect(isClientPortalHandoffDomain({ status: 'pending_redirect_uri', surface: 'both' })).toBe(false);
     expect(isClientPortalHandoffDomain({ status: 'pending_dns', surface: 'client_portal' })).toBe(false);
+  });
+});
+
+describe('client-portal appointment return after credentials authentication', () => {
+  const canonical = 'http://canonical.example.test:3000';
+  const branded = 'https://portal.example.test:8443';
+  const path = '/client-portal/appointments?filter=open&filter=upcoming';
+  const user = { id: 'user-1', tenant: 'tenant-1', user_type: 'client' };
+  const domain = { id: 'domain-1', domain: 'portal.example.test', tenant: user.tenant, status: 'active', surface: 'both' } as const;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cookieGetMock.mockReturnValue(undefined);
+    vi.mocked(issuePortalDomainOtt).mockResolvedValue({ token: 'test-ott' } as Awaited<ReturnType<typeof issuePortalDomainOtt>>);
+  });
+
+  it.each([
+    ['shared', {}, true],
+    ['client-only', { surface: 'client_portal' }, true],
+    ['MSP-only', { surface: 'msp' }, false],
+    ['inactive', { status: 'disabled' }, false],
+    ['foreign tenant', { tenant: 'tenant-2' }, false],
+  ] as const)('validates the %s domain before handing off to appointments', async (_label, override, allowed) => {
+    vi.mocked(getPortalDomainByHostname).mockImplementation(async (_knex, hostname) =>
+      hostname === domain.domain ? { ...domain, ...override } as Awaited<ReturnType<typeof getPortalDomainByHostname>> : null,
+    );
+    const options = await getAuthOptions();
+    const callbackUrl = branded + path;
+    const signIn = () => options.callbacks!.signIn!({
+      user,
+      account: { provider: 'credentials', type: 'credentials', providerAccountId: user.id },
+      credentials: { callbackUrl },
+    });
+
+    // The credentials callback reads this canonical deployment setting.
+    vi.stubEnv('NEXTAUTH_URL', canonical);
+    try {
+      const target = await signIn();
+      if (!allowed) {
+        expect(target).toBe(true);
+        expect(issuePortalDomainOtt).not.toHaveBeenCalled();
+        expect(await options.callbacks!.redirect!({ url: callbackUrl, baseUrl: canonical })).toBe(canonical + '/');
+        return;
+      }
+      expect(typeof target).toBe('string');
+      const handoff = new URL(await options.callbacks!.redirect!({ url: target as string, baseUrl: canonical }));
+      expect(handoff.origin).toBe(branded);
+      expect(handoff.pathname).toBe('/auth/client-portal/handoff');
+      expect(handoff.searchParams.get('return')).toBe(path);
+      expect(issuePortalDomainOtt).toHaveBeenCalledWith(expect.objectContaining({
+        targetDomain: domain.domain, tenant: user.tenant, returnPath: path,
+      }));
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

@@ -26,6 +26,10 @@ import { getUnsupportedRecurringAuthoringCombinationMessage } from '@shared/bill
 import { getContractLineBillingCycle } from '@shared/billingClients/clientCadenceLineFrequency';
 import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import {
+    normalizeExplicitLocationId,
+    resolveDefaultLocationIdForContract,
+} from '../lib/billing/clientDefaultLocation';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 
 
@@ -502,6 +506,7 @@ export interface CreateCustomContractLineInput {
     cadence_owner?: CadenceOwner;
     /** Verbatim invoice line text; falls back to the line name when null. */
     invoice_line_description?: string | null;
+    location_id?: string | null;
     /** Authored line window (half-open), constrained to the client contract. */
     start_date?: string | null;
     end_date?: string | null;
@@ -625,12 +630,17 @@ export const createCustomContractLine = withAuth(async (
                 })!);
             }
 
+            const locationId =
+                normalizeExplicitLocationId(input.location_id) ??
+                (await resolveDefaultLocationIdForContract(trx, tenantId, contractId));
+
             const contractLineData: Omit<IContractLine, 'contract_line_id' | 'tenant' | 'created_at' | 'updated_at'> = {
                 contract_line_name: input.contract_line_name,
                 contract_line_type: input.contract_line_type,
                 billing_frequency: recurringAuthoringPolicy.billingFrequency ?? input.billing_frequency,
                 billing_timing: recurringAuthoringPolicy.billingTiming,
                 cadence_owner: recurringAuthoringPolicy.cadenceOwner,
+                location_id: locationId,
                 service_category: undefined,
                 is_custom: true,  // Mark as custom since it's not from a preset
                 ...(input.contract_line_type === 'Hourly' ? {
@@ -665,6 +675,7 @@ export const createCustomContractLine = withAuth(async (
                     contract_id: contractId,
                     display_order: existingCount,
                     custom_rate: null,
+                    location_id: locationId,
                     invoice_line_description: input.invoice_line_description?.trim() || null,
                     start_date: normalizeContractLineDate(input.start_date),
                     end_date: normalizeContractLineDate(input.end_date),

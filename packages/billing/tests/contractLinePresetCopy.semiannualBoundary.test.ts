@@ -67,8 +67,17 @@ describe('semiannual preset copy to prospective pricing boundary', () => {
             if (table === 'contracts' || table === 'client_contracts') {
               return {
                 where: vi.fn().mockReturnThis(),
+                orderBy: vi.fn().mockReturnThis(),
                 first: async () => ({ owner_client_id: 'client-1' }),
                 select: async () => [{ client_id: 'client-1' }],
+              };
+            }
+            if (table === 'client_locations') {
+              return {
+                where: vi.fn().mockReturnThis(),
+                orderBy: vi.fn().mockReturnThis(),
+                select: vi.fn().mockReturnThis(),
+                first: async () => undefined,
               };
             }
             return query;

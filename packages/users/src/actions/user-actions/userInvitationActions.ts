@@ -8,6 +8,7 @@ import { getInvitationPermissionDenial } from '../../lib/invitationAuthorization
 import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 import { withAuth, type AuthContext } from '@alga-psa/auth';
 import { isValidEmail } from '@alga-psa/core';
+import { getTenantAppBaseUrl } from '@alga-psa/shared/db/tenantAppBaseUrl';
 import { validatePassword } from '@alga-psa/validation';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { findPendingInvitation } from '@alga-psa/licensing';
@@ -158,11 +159,13 @@ export const sendUserInvitation = withAuth(async (
       }
     }
 
-    // LEVERAGE: pattern tenant-link-context — hand-built tenant-facing base URL for an MSP-recipient link (/auth/team/setup is not surface-routable by path, left canonical).
-    const baseUrl =
-      process.env.NEXT_PUBLIC_BASE_URL ||
-      process.env.NEXTAUTH_URL ||
-      (process.env.HOST ? `https://${process.env.HOST}` : '');
+    const baseUrl = await getTenantAppBaseUrl(tenant, 'msp', {
+      knex,
+      canonicalBaseUrl: () =>
+        process.env.NEXT_PUBLIC_BASE_URL ||
+        process.env.NEXTAUTH_URL ||
+        (process.env.HOST ? `https://${process.env.HOST}` : ''),
+    });
     if (!baseUrl) {
       return { success: false, error: 'Base URL is not configured for team invitations', errorCode: 'BASE_URL_NOT_CONFIGURED' };
     }

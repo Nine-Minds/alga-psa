@@ -2,6 +2,7 @@ import { canReadTicket } from '@alga-psa/authorization/portal/ticketAccess.serve
 import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import type { AppSurface } from '@alga-psa/shared/core/portalDomainSurface';
 import { getActiveWatchListEmails } from '@shared/lib/tickets/watchList';
 import { readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipients';
 import { listTicketContactGroupRecipients } from '@shared/lib/tickets/ticketContactGroupRecipients';
@@ -28,6 +29,8 @@ export interface CommentEmailAudienceDecision {
    * admits them. The one way an internal note's files go out; never true for an external address.
    */
   internalReader: boolean;
+  /** Surface of the current tenant's active mailbox identity, when unambiguous. */
+  recipientSurface?: AppSurface;
 }
 
 const REFUSED: CommentEmailAudienceDecision = { admitted: false, internalReader: false };
@@ -180,9 +183,13 @@ export async function resolveCommentEmailAudience(
   const users = await db.table('users').whereRaw('lower(email) = ?', [address]);
   // A deactivated account is refused, even where the same mailbox is also a contact or a watcher.
   if (users.length && users.every((user) => user.is_inactive)) return REFUSED;
+  const activeTypes = new Set(users.filter((user) => !user.is_inactive).map((user) => user.user_type));
+  const recipientSurface = activeTypes.size === 1
+    ? activeTypes.has('internal') ? 'msp' : activeTypes.has('client') ? 'client_portal' : undefined
+    : undefined;
   const internalReader = await admitsInternalReader(conn, tenant, ticketId, commentId, users);
-  if (internalReader) return { admitted: true, internalReader: true };
+  if (internalReader) return { admitted: true, internalReader: true, recipientSurface };
   // Nothing non-public reaches anyone but an internal reader.
   if (!await isPublicAttachmentComment(conn, tenant, commentId, ticketId)) return REFUSED;
-  return { admitted: await addressInTicketAudience(conn, tenant, ticket, comment, address), internalReader: false };
+  return { admitted: await addressInTicketAudience(conn, tenant, ticket, comment, address), internalReader: false, recipientSurface };
 }

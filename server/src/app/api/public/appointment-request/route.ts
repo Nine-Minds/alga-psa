@@ -15,7 +15,8 @@ import {
   formatDate,
   formatTime
 } from '@alga-psa/scheduling/actions';
-import { buildAppointmentRequestReviewUrl } from '@alga-psa/core';
+import { buildAppointmentRequestReviewUrl, resolveAppBaseUrl } from '@alga-psa/core';
+import { createTenantAppBaseUrlResolver } from '@alga-psa/shared/db/tenantAppBaseUrl';
 import { resolveAppointmentApproverUserIds } from '@alga-psa/msp-composition/scheduling/appointmentApprovers';
 import logger from '@alga-psa/core/logger';
 import { z } from 'zod';
@@ -285,6 +286,7 @@ export async function POST(req: NextRequest) {
     );
     const requesterTzLabel = ` (${formatInTimeZone(requestInstant, requesterTz, 'zzz')})`;
 
+    const resolveLinkBase = createTenantAppBaseUrlResolver(tenantId, knex);
     // Send confirmation email to requester
     try {
       const emailService = SystemEmailService.getInstance();
@@ -302,7 +304,7 @@ export async function POST(req: NextRequest) {
         duration: service.default_duration || 60,
         referenceNumber: referenceNumber,
         responseTime: '24 hours',
-        portalLink: resolveAppUrl(),
+        portalLink: `${await resolveLinkBase('client_portal', resolveAppUrl)}/client-portal/appointments`,
         contactEmail: tenantSettings.contactEmail,
         contactPhone: tenantSettings.contactPhone
       }, {
@@ -369,6 +371,9 @@ export async function POST(req: NextRequest) {
 
         const tenantDefaultTz = await resolveEffectiveTimeZone(knex, tenantId, null);
 
+        const approvalBase = await resolveLinkBase('msp', resolveAppBaseUrl);
+        const approvalLink = buildAppointmentRequestReviewUrl(appointmentRequestId, approvalBase);
+
         for (const staffUser of staffUsers) {
           // Staff see the request in their own timezone, labeled.
           const staffTz = staffUser.timezone ? normalizeIanaTimeZone(staffUser.timezone) : tenantDefaultTz;
@@ -387,7 +392,7 @@ export async function POST(req: NextRequest) {
             referenceNumber: referenceNumber,
             submittedAt: new Date().toISOString(),
             isAuthenticated: false,
-            approvalLink: buildAppointmentRequestReviewUrl(appointmentRequestId),
+            approvalLink,
             contactEmail: tenantSettings.contactEmail,
             contactPhone: tenantSettings.contactPhone
           }, {

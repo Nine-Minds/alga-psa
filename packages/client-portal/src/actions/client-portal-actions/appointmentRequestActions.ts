@@ -37,7 +37,8 @@ import {
   getAvailableDates as getDatesFromService
 } from '../../services/availabilityService';
 import { createNotificationFromTemplateInternal } from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
-import { buildAppointmentRequestReviewPath, buildAppointmentRequestReviewUrl } from '@alga-psa/core';
+import { buildAppointmentRequestReviewPath, buildAppointmentRequestReviewUrl, resolveAppBaseUrl } from '@alga-psa/core';
+import { createTenantAppBaseUrlResolver } from '@alga-psa/shared/db/tenantAppBaseUrl';
 import { resolveAppointmentApproverUserIds } from '@alga-psa/msp-composition/scheduling/appointmentApprovers';
 import { isValidEmail, enqueueImmediateJob } from '@alga-psa/core';
 import { isEnterprise } from '@alga-psa/core/features';
@@ -639,6 +640,8 @@ export const createAppointmentRequest = withAuth(async (
       );
       const requesterTzLabel = ` (${formatInTimeZone(requestInstant, requesterTz, 'zzz')})`;
 
+      const resolveLinkBase = createTenantAppBaseUrlResolver(tenant, db);
+      const portalBase = await resolveLinkBase('client_portal', () => process.env.NEXT_PUBLIC_APP_URL || resolveAppBaseUrl());
       // Send confirmation email to client using template
       await emailService.sendAppointmentRequestReceived({
         requesterName: contact.full_name || 'Customer',
@@ -649,7 +652,7 @@ export const createAppointmentRequest = withAuth(async (
         duration: validatedData.requested_duration,
         referenceNumber: appointmentRequest.appointment_request_id.slice(0, 8).toUpperCase(),
         responseTime: '24 hours',
-        portalLink: `${process.env.NEXT_PUBLIC_APP_URL}/client-portal/appointments`,
+        portalLink: `${portalBase}/client-portal/appointments`,
         contactEmail: tenantSettings.contactEmail,
         contactPhone: tenantSettings.contactPhone
       }, {
@@ -706,6 +709,9 @@ export const createAppointmentRequest = withAuth(async (
       const staffTzFor = (staffUser: { timezone?: string | null }) =>
         staffUser.timezone ? normalizeIanaTimeZone(staffUser.timezone) : tenantDefaultTz;
 
+      const approvalBase = await resolveLinkBase('msp', resolveAppBaseUrl);
+      const approvalLink = buildAppointmentRequestReviewUrl(appointmentRequest.appointment_request_id, approvalBase);
+
       for (const staffUser of staffUsers) {
         if (!isValidEmail(staffUser.email)) continue;
         // Staff see the request in their own timezone, labeled.
@@ -722,7 +728,7 @@ export const createAppointmentRequest = withAuth(async (
           referenceNumber: appointmentRequest.appointment_request_id.slice(0, 8).toUpperCase(),
           submittedAt: new Date().toLocaleString(),
           isAuthenticated: true,
-          approvalLink: buildAppointmentRequestReviewUrl(appointmentRequest.appointment_request_id),
+          approvalLink,
           contactEmail: tenantSettings.contactEmail,
           contactPhone: tenantSettings.contactPhone
         }, {
