@@ -211,6 +211,11 @@ export interface SendEmailParams {
     trackCopies?: boolean;
     copies?: Array<{ key: DeliveryKey; extra?: Record<string, unknown> }>;
   };
+  /**
+   * The caller has its own durable retry. A rate-limited send then fails back to it instead of
+   * also being queued by the email service, which would deliver it twice.
+   */
+  callerOwnsRetries?: boolean;
   /** Serializable identity used to reauthorize a sponsor recipient on every immediate or delayed send. */
   coManagedRecipient?: { tenant: string; ticketId: string; commentId: string; relationshipId: string; sponsorTenant: string; principalId: string };
   /** Routing delivery is retried from its ledger by routing recovery, never as rendered mail. */
@@ -789,7 +794,10 @@ export async function sendEventEmail(
       .replace(/<[^>]*>/g, '')
       .replace(/&quot;/g, '"')
       .replace(/&#39;/g, "'")
-      .replace(/&#x27;/g, "'")
+      .replace(/&#x27;/gi, "'")
+      .replace(/&#x3D;/gi, '=')
+      .replace(/&#61;/g, '=')
+      .replace(/&#x60;/gi, '`')
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>')
       .replace(/&nbsp;/g, ' ')
@@ -880,7 +888,7 @@ export async function sendEventEmail(
       senderId: params.senderId,
       // Authorization-bound deliveries return through their owning recovery path.
       // The low-level rate-limit queue stores already rendered messages.
-      revalidateCommentOnRetry: Boolean(options) || managedCommentDelivery || Boolean(params.coManagedRecipient) || Boolean(params.coManagedRouting),
+      revalidateCommentOnRetry: Boolean(options) || Boolean(params.callerOwnsRetries) || managedCommentDelivery || Boolean(params.coManagedRecipient) || Boolean(params.coManagedRouting),
       to: params.to,
       ...(params.cc?.length ? { cc: params.cc } : {}),
       ...(params.bcc?.length ? { bcc: params.bcc } : {}),

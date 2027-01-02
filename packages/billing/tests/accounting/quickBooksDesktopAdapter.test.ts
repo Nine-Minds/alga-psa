@@ -61,6 +61,7 @@ const harness = vi.hoisted(() => {
     services: {} as Record<string, any>,
     discount: null as any,
     taxRegions: {} as Record<string, any>,
+    providerTax: null as any,
     terms: {} as Record<string, any>,
     clients: {} as Record<string, any>
   };
@@ -76,7 +77,14 @@ const harness = vi.hoisted(() => {
       resolverCalls.push({ method: 'discount', adapterType: p.adapterType });
       return withSource(mappings.discount, 'discount');
     },
-    resolveTaxCodeMapping: async (p: any) => withSource(mappings.taxRegions[p.taxRegionId], 'tax_code'),
+    resolveTaxCodeMapping: async (p: any) => {
+      resolverCalls.push({ method: 'tax_code', adapterType: p.adapterType });
+      return withSource(mappings.taxRegions[p.taxRegionId], 'tax_code');
+    },
+    resolveProviderTaxCodeMapping: async (p: any) => {
+      resolverCalls.push({ method: 'provider_tax_code', adapterType: p.adapterType });
+      return withSource(mappings.providerTax, 'tax_code');
+    },
     resolvePaymentTermMapping: async (p: any) => withSource(mappings.terms[p.paymentTermId], 'payment_term'),
     resolveClientMapping: async (p: any) => withSource(mappings.clients[p.clientId], 'company')
   };
@@ -985,5 +993,59 @@ describe('IIF helpers', () => {
   it('sanitizes separators', () => {
     expect(sanitizeIifField(' a\tb\nc ')).toBe('a b c');
     expect(sanitizeIifField(undefined)).toBe('');
+  });
+});
+
+describe('QuickBooksDesktopAdapter tax provider invoices', () => {
+  it('resolves provider sales tax via resolveProviderTaxCodeMapping and emits stored provider tax', async () => {
+    harness.rows.invoices = [invoice({ tax_source: 'internal', tax_provider: 'fake', total_amount: 10873 })];
+    harness.rows.invoice_charges = [
+      charge({ item_id: 'charge-1', net_amount: 10000, tax_amount: 873, total_price: 10873, tax_region: 'US-NY', is_taxable: true })
+    ];
+    harness.mappings.providerTax = {
+      external_entity_id: 'Provider Sales Tax Payable',
+      metadata: { qbdSalesTaxItem: 'Provider Sales Tax' }
+    };
+    harness.mappings.taxRegions = {
+      'US-NY': { external_entity_id: 'NY Tax Payable', metadata: { qbdSalesTaxItem: 'NY Tax' } }
+    };
+
+    const adapter = await QuickBooksDesktopAdapter.create();
+    const transformed = await adapter.transform(
+      context([{ document_id: 'inv-1', document_line_id: 'charge-1', amount_cents: 10873 }])
+    );
+
+    const content = String(transformed.files?.[0]?.content);
+    expect(content).toContain('Provider Sales Tax Payable');
+    expect(content).toContain('Provider Sales Tax');
+    expect(content).toContain('-8.73');
+    expect(content).not.toContain('NY Tax Payable');
+    expect(harness.resolverCalls.filter((c) => c.method === 'provider_tax_code')).toHaveLength(1);
+    expect(harness.resolverCalls.filter((c) => c.method === 'tax_code')).toHaveLength(0);
+  });
+
+  it('keeps non-provider invoices on per-region tax code mapping', async () => {
+    harness.rows.invoices = [invoice({ tax_source: 'internal', tax_provider: null, total_amount: 10800 })];
+    harness.rows.invoice_charges = [
+      charge({ item_id: 'charge-1', net_amount: 10000, tax_amount: 800, total_price: 10800, tax_region: 'US-NY', is_taxable: true })
+    ];
+    harness.mappings.providerTax = {
+      external_entity_id: 'Provider Sales Tax Payable',
+      metadata: { qbdSalesTaxItem: 'Provider Sales Tax' }
+    };
+    harness.mappings.taxRegions = {
+      'US-NY': { external_entity_id: 'NY Tax Payable', metadata: { qbdSalesTaxItem: 'NY Tax' } }
+    };
+
+    const adapter = await QuickBooksDesktopAdapter.create();
+    const transformed = await adapter.transform(
+      context([{ document_id: 'inv-1', document_line_id: 'charge-1', amount_cents: 10800 }])
+    );
+
+    const content = String(transformed.files?.[0]?.content);
+    expect(content).toContain('NY Tax Payable');
+    expect(content).toContain('-8.00');
+    expect(harness.resolverCalls.filter((c) => c.method === 'tax_code')).toHaveLength(1);
+    expect(harness.resolverCalls.filter((c) => c.method === 'provider_tax_code')).toHaveLength(0);
   });
 });

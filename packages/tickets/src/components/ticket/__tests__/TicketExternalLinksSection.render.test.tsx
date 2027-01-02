@@ -151,6 +151,32 @@ describe('TicketExternalLinksSection behaviour', () => {
     expect(screen.getByRole('option', { name: 'origin' })).toHaveAttribute('aria-disabled', 'true');
   });
 
+  it('says that a link does not sync data, and what each relationship means for a ticket', async () => {
+    const user = userEvent.setup();
+    render(<TicketExternalLinksSection id="ticket-external-links" ticketId="t1" initialLinks={[]} />);
+    await user.click(document.getElementById('ticket-external-links-add-button')!);
+
+    expect(screen.getByText('Adding a link does not sync data between systems.')).toBeInTheDocument();
+    for (const [relationship, description] of [
+      ['reference', 'Supporting information for this ticket.'],
+      ['mirror', 'Another record tracking the same work as this ticket.'],
+      ['origin', 'Where this ticket started. Each ticket can have one origin link, which sets its origin badge.'],
+    ]) {
+      await user.click(document.getElementById('ticket-external-links-relationship')!);
+      await user.click(screen.getByRole('option', { name: relationship }));
+      expect(screen.getByText(description)).toBeInTheDocument();
+    }
+  });
+
+  it('asks for a URL when the system gives the link no address', async () => {
+    actionMocks.listExternalSystems.mockResolvedValue([{ key: 'hudu', label: 'Hudu', icon: 'BookOpen', originCategory: 'other' }] as never);
+    const user = await openEdit(link({ system: 'hudu', external_id: '7', realm: null,
+      display: { label: 'Hudu', icon: 'BookOpen', href: null, realmLabel: null } }));
+    await user.click(document.getElementById('ticket-external-links-dialog-save')!);
+    expect(await screen.findByText('A URL is required for systems without a URL template.')).toBeInTheDocument();
+    expect(actionMocks.updateExternalLink).not.toHaveBeenCalled();
+  });
+
   async function openEdit(initial: ITicketExternalLinkView) {
     const user = userEvent.setup();
     render(

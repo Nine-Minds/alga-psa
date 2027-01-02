@@ -1,6 +1,6 @@
-import { createClient, type RedisClientType } from 'redis';
-import logger from '@alga-psa/core/logger';
+import { getSharedRedisClient } from '@alga-psa/core/redis';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
+import logger from '@alga-psa/core/logger';
 import { getRedisConfig } from '@alga-psa/event-bus';
 import { getThreecxProviderConfig } from '../providerState';
 
@@ -77,31 +77,31 @@ class MemoryTokenStore implements ThreecxTokenStore {
 }
 
 class RedisTokenStore implements ThreecxTokenStore {
-  constructor(private readonly client: RedisClientType) {}
-
   async get(key: string): Promise<string | null> {
-    return this.client.get(key);
+    return (await getSharedRedisClient()).get(key);
   }
 
   async setWithTtl(key: string, value: string, ttlSeconds: number): Promise<void> {
-    await this.client.set(key, value, { EX: Math.max(1, Math.floor(ttlSeconds)) });
+    await (await getSharedRedisClient()).set(key, value, { EX: Math.max(1, Math.floor(ttlSeconds)) });
   }
 
   async del(key: string): Promise<void> {
-    await this.client.del(key);
+    await (await getSharedRedisClient()).del(key);
   }
 
   async acquireLock(key: string, ttlMs: number): Promise<boolean> {
-    const result = await this.client.set(`${key}:lock`, '1', { NX: true, PX: ttlMs });
+    const result = await (await getSharedRedisClient()).set(`${key}:lock`, '1', { NX: true, PX: ttlMs });
     return result === 'OK';
   }
 
   async releaseLock(key: string): Promise<void> {
-    await this.client.del(`${key}:lock`);
+    await (await getSharedRedisClient()).del(`${key}:lock`);
   }
 }
 
-let storePromise: Promise<ThreecxTokenStore> | null = null;
+const redisStore = new RedisTokenStore();
+// One instance, so tokens and locks survive between calls while Redis is down.
+const memoryStore = new MemoryTokenStore();
 let storeOverride: ThreecxTokenStore | null = null;
 
 /** Tests and single-process tools inject a store; everything else shares Redis. */
@@ -111,28 +111,15 @@ export function setThreecxTokenStore(store: ThreecxTokenStore | null): void {
 
 async function defaultStore(): Promise<ThreecxTokenStore> {
   if (storeOverride) return storeOverride;
-  if (!storePromise) {
-    storePromise = (async () => {
-      try {
-        const config = getRedisConfig();
-        const secretProvider = await getSecretProviderInstance();
-        const password =
-          (await secretProvider.getAppSecret('redis_password')) || process.env.REDIS_PASSWORD || undefined;
-        const client = createClient({ url: config.url, password });
-        client.on('error', (error) => {
-          logger.error('[3CX] Redis token store error', error);
-        });
-        await client.connect();
-        return new RedisTokenStore(client as RedisClientType);
-      } catch (error) {
-        logger.warn('[3CX] Redis unavailable; PBX tokens are cached in memory for this process', {
-          error: error instanceof Error ? error.message : String(error),
-        });
-        return new MemoryTokenStore();
-      }
-    })();
+  try {
+    await getSharedRedisClient();
+    return redisStore;
+  } catch (error) {
+    logger.warn('[3CX] Redis unavailable; PBX tokens are cached in memory for this process', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return memoryStore;
   }
-  return storePromise;
 }
 
 export interface ThreecxTokenResponse {

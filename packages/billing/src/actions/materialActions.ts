@@ -4,11 +4,16 @@ import type { Knex } from 'knex';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { ITicketMaterial, IProjectMaterial, type TicketMaterialBillingMode, type AssetOwnership } from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   addMaterial, authorizeMaterialParent, authorizeMaterialParentById,
   deleteMaterial, hasMspMaterialPermission, listMaterials, MaterialRecordAccessDeniedError,
 } from '@alga-psa/inventory/lib';
-import { stockConflictResultFrom } from '@alga-psa/inventory/lib/consume';
+import {
+  InsufficientStockError,
+  insufficientStockMessageFrom,
+  stockConflictResultFrom,
+} from '@alga-psa/inventory/lib/consume';
 import type { StockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
 import {
   actionError,
@@ -19,10 +24,16 @@ import {
 
 export type MaterialActionError = ActionMessageError | ActionPermissionError;
 
-function materialActionErrorFrom(error: unknown): MaterialActionError | null {
+function materialActionErrorFrom(
+  error: unknown,
+  includeStockCounts = false,
+): MaterialActionError | null {
   if (error instanceof Error) {
     if (error.message.startsWith('Permission denied') || error.message === 'user is not logged in') {
       return permissionError(error.message);
+    }
+    if (error instanceof InsufficientStockError) {
+      return actionError(insufficientStockMessageFrom(error, { includeCounts: includeStockCounts }));
     }
     if (
       error.name === 'MaterialValidationError' ||
@@ -116,9 +127,13 @@ export const addTicketMaterial = withAuth(async (user, { tenant }, input: {
       });
       return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
     } catch (error) {
-      // Stock-level refusals return a structured result (overrideable flag + quantities).
-      const conflict = stockConflictResultFrom(error);
-      if (conflict) return conflict;
+      // Stock-level refusals return a structured result (overrideable flag; counts only with inventory:read).
+      if (error instanceof InsufficientStockError) {
+        const includeCounts = await hasPermission(user, 'inventory', 'read');
+        const conflict = stockConflictResultFrom(error, { includeCounts });
+        if (conflict) return conflict;
+        return actionError(insufficientStockMessageFrom(error, { includeCounts }));
+      }
       throw error;
     }
   });
@@ -182,9 +197,13 @@ export const addProjectMaterial = withAuth(async (user, { tenant }, input: {
       });
       return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
     } catch (error) {
-      // Stock-level refusals return a structured result (overrideable flag + quantities).
-      const conflict = stockConflictResultFrom(error);
-      if (conflict) return conflict;
+      // Stock-level refusals return a structured result (overrideable flag; counts only with inventory:read).
+      if (error instanceof InsufficientStockError) {
+        const includeCounts = await hasPermission(user, 'inventory', 'read');
+        const conflict = stockConflictResultFrom(error, { includeCounts });
+        if (conflict) return conflict;
+        return actionError(insufficientStockMessageFrom(error, { includeCounts }));
+      }
       throw error;
     }
   });

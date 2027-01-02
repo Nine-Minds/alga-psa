@@ -487,6 +487,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
       }
 
       const newClient = result.data;
+      result.warnings?.forEach((warning) => toast(warning, { icon: '⚠️' }));
 
       // Create location if any location data is provided (address, city, phone, or email)
       // Check if phone has actual number, not just country code

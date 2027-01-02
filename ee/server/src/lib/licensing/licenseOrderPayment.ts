@@ -6,7 +6,11 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { readLicenseCheckoutOrder } from '@alga-psa/integrations/lib/licenseCheckoutSession';
-import type { ServiceRequestAwaitingPaymentOutcome } from 'server/src/lib/service-requests/providers/contracts';
+import type {
+  ServiceRequestAwaitingPaymentContext,
+  ServiceRequestAwaitingPaymentOutcome,
+  ServiceRequestPaymentLink,
+} from 'server/src/lib/service-requests/providers/contracts';
 import { createOperatorStripeClient } from '../payments/operatorStripeConfig';
 import { retrieveLicenseCheckout } from './licenseCheckout';
 
@@ -16,6 +20,19 @@ const EXPIRY_GRACE_MS = 5 * MINUTE;
 const RETRY_UNREACHABLE_MS = 15 * MINUTE;
 const RETRY_PROCESSING_MS = 60 * MINUTE;
 const RETRY_ISSUING_MS = 10 * MINUTE;
+const PAYMENT_LINK_REQUEST_OPTIONS = {
+  timeout: 10_000,
+  maxNetworkRetries: 0,
+} as const;
+
+function isValidHttpsUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length === 0) return false;
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 export const PAID_NOT_ISSUED_REASON =
   'Payment was received but the license was not issued. Issue the license manually, and do not ask the '
@@ -95,5 +112,53 @@ export async function checkLicenseOrderPayment(input: {
       error: error instanceof Error ? error.message : String(error),
     });
     return checkAgainIn(RETRY_UNREACHABLE_MS);
+  }
+}
+
+/**
+ * Retrieves an active Stripe Checkout link for an awaiting-payment license order.
+ * Never creates a checkout and never logs the URL, secrets, or session details.
+ */
+export async function getLicenseOrderPaymentLink(
+  input: ServiceRequestAwaitingPaymentContext
+): Promise<ServiceRequestPaymentLink | null> {
+  const stamp = input.workflowExecutionId ?? '';
+  if (!stamp.startsWith('stripe_session_')) {
+    return null;
+  }
+  const sessionId = stamp.slice('stripe_session_'.length);
+  if (!sessionId) {
+    return null;
+  }
+
+  try {
+    const stripe = await createOperatorStripeClient();
+    const { session, state } = await retrieveLicenseCheckout(
+      stripe,
+      sessionId,
+      PAYMENT_LINK_REQUEST_OPTIONS
+    );
+    if (state !== 'open') {
+      return null;
+    }
+    if (!isValidHttpsUrl(session.url)) {
+      return null;
+    }
+    if (typeof session.expires_at !== 'number' || !Number.isFinite(session.expires_at)) {
+      return null;
+    }
+    const expiresAtMs = session.expires_at * 1000;
+    if (expiresAtMs <= Date.now()) {
+      return null;
+    }
+    return {
+      url: session.url,
+      expiresAt: new Date(expiresAtMs).toISOString(),
+    };
+  } catch {
+    logger.warn('[applianceLicense] could not retrieve payment link for license order', {
+      submissionId: input.submissionId,
+    });
+    return null;
   }
 }

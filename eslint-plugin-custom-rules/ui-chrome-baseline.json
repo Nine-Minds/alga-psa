@@ -2430,10 +2430,6 @@
     "ui-dialog-heading": 1,
     "ui-raw-button": 2
   },
-  "packages/tickets/src/components/ticket/TicketExternalLinksSection.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-error-text": 2
-  },
   "packages/tickets/src/components/ticket/TicketFixedFeeServicesCard.tsx": {
     "ui-create-button": 1
   },
@@ -2558,15 +2554,8 @@
   "server/src/app/auth/portal/setup/page.tsx": {
     "ui-raw-button": 3
   },
-  "server/src/app/auth/register/page.tsx": {
-    "ui-raw-button": 2,
-    "ui-required-mark": 1
-  },
   "server/src/app/auth/team/setup/page.tsx": {
     "ui-raw-button": 3
-  },
-  "server/src/app/auth/verify-email/page.tsx": {
-    "ui-page-heading": 3
   },
   "server/src/app/error.tsx": {
     "ui-page-heading": 1,

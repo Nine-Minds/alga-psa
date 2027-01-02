@@ -16,6 +16,7 @@ import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomat
 import { searchUsersForMentions } from '@alga-psa/user-composition/actions';
 import { ReactionDisplay } from '@alga-psa/ui/components/ReactionDisplay';
 import type { IAggregatedReaction } from '@alga-psa/types';
+import { ExternalLinkChip, type ExternalLinkChipItem } from '@alga-psa/ui/components/externalLinks';
 import { toast } from 'react-hot-toast';
 import { useTaskCommentUploadSession } from './useTaskCommentUploadSession';
 import {
@@ -33,6 +34,7 @@ interface TaskCommentProps {
   reactions?: IAggregatedReaction[];
   onToggleReaction?: (taskCommentId: string, emoji: string) => void;
   userNames?: Record<string, string>;
+  externalLinks?: readonly ExternalLinkChipItem[];
 }
 
 const AUDIENCE_DEFAULTS: Record<string, string> = {
@@ -50,6 +52,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
   reactions,
   onToggleReaction,
   userNames,
+  externalLinks,
 }) => {
   const { t } = useTranslation('common');
   const { t: taskT } = useTranslation('features/projects');
@@ -235,13 +238,16 @@ const TaskComment: React.FC<TaskCommentProps> = ({
         <div className="flex-grow">
           <div className="flex justify-between items-start">
             <div>
-              <div className="flex items-center gap-toolbar">
+              <div className="flex flex-wrap items-center gap-toolbar">
                 <p
                   {...withDataAutomationId({ id: `${commentId}-author-name` })}
                   className="font-semibold text-gray-800 dark:text-[rgb(var(--color-text-900))]"
                 >
                   {authorName}
                 </p>
+                {externalLinks?.map((link) => (
+                  <ExternalLinkChip key={link.link_id} id={`${commentId}-external-link-${link.link_id}`} link={link} />
+                ))}
               </div>
               {comment.organizationName && <p className="text-sm text-[rgb(var(--color-text-500))]">{comment.organizationName}</p>}
               {comment.audience && <p className="text-xs text-[rgb(var(--color-text-500))]">{taskT(`comments.audiences.${comment.audience}`, AUDIENCE_DEFAULTS[comment.audience])}</p>}

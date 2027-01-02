@@ -1404,7 +1404,7 @@
     },
     "externalSystems": {
       "title": "Externa system",
-      "subtitle": "Lägg till egna externa system så att ärenden kan länka till poster utanför den inbyggda katalogen.",
+      "subtitle": "Lägg till egna externa system så att ärenden kan länka till poster utanför den inbyggda katalogen. Ärenden och projekt delar den här listan.",
       "addButton": "Lägg till system",
       "builtInTitle": "Inbyggda system",
       "builtInSubtitle": "Tillgängliga för alla organisationer. Deras URL:er skapas utifrån systemmallen.",

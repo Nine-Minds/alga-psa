@@ -29,6 +29,8 @@ import { highlightSearchMatch } from '../lib/searchUtils';
 import { calculateZoomScales } from './KanbanZoomControl';
 import { useTranslation } from 'react-i18next';
 import { useTaskTypeLabel } from '../lib/useTaskTypeLabel';
+import type { TaskLinkChip } from '../lib/taskLinkChips';
+import { ExternalLinkChips } from '@alga-psa/ui/components/externalLinks';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -46,6 +48,8 @@ interface TaskCardProps {
   taskTags?: ITag[];
   documentCount?: number;
   commentCount?: number;
+  /** Outside records that are this task, its origin first. */
+  externalLinks?: TaskLinkChip[];
   priority?: IPriority | IStandardPriority;
   isAnimating?: boolean;
   searchQuery?: string;
@@ -89,6 +93,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
   taskTags: providedTaskTags = [],
   documentCount: providedDocumentCount,
   commentCount = 0,
+  externalLinks,
   priority,
   isAnimating = false,
   searchQuery = '',
@@ -638,6 +643,11 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         </div>
       </div>
       
+      {/* On its own line: beside the badges there is no room for the key. */}
+      {externalLinks && externalLinks.length > 0 && (
+        <ExternalLinkChips id={`task-card-${task.task_id}-external-link`} links={externalLinks} max={1} short />
+      )}
+
       {/* Tags at the very bottom */}
       <div className={isCompact ? '' : 'mt-head'} onClick={(e) => e.stopPropagation()}>
         {useCollapsibleTags ? (

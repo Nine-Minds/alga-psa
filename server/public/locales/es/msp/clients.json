@@ -934,7 +934,7 @@
       "increase": "{{amount}} más al mes",
       "transition": "Período parcial (del {{start}} al {{end}}, sin incluir la fecha final) · {{amount}}",
       "acknowledge": "Entiendo que este cambio de ciclo puede afectar a los cargos recurrentes."
-      },
+    },
     "profileCycles": {
       "default": "El perfil de facturación predeterminado se factura en su propio ciclo ({{cycle}}). Este calendario se aplica a los perfiles de facturación sin ciclo propio.",
       "separate": "Los cargos de la factura del perfil de facturación «{{name}}» siguen el ciclo de ese perfil ({{cycle}}).",
@@ -2272,7 +2272,20 @@
       "invalidData": "Se proporcionaron datos de cliente no válidos. Compruebe todos los campos e inténtelo de nuevo.",
       "missingField": "Falta un campo obligatorio del cliente.",
       "missingFieldNamed": "Falta un campo obligatorio del cliente: {{field}}.",
-      "hasSeatArrangement": "Este cliente tiene un acuerdo de puestos de TI cogestionada. Finalice el acuerdo antes de desactivar el cliente."
+      "hasSeatArrangement": "Este cliente tiene un acuerdo de puestos de TI cogestionada. Finalice el acuerdo antes de desactivar el cliente.",
+      "billingValuesNotSaved": "El cliente se creó con la configuración de facturación predeterminada. No tiene permiso para establecer: {{fields}}.",
+      "billingFields": {
+        "billing_type": "tipo de facturación",
+        "payment_terms": "condiciones de pago",
+        "billing_cycle": "ciclo de facturación",
+        "credit_limit": "límite de crédito",
+        "preferred_payment_method": "método de pago preferido",
+        "auto_invoice": "facturación automática",
+        "invoice_delivery_method": "método de envío de facturas",
+        "invoice_template_id": "plantilla de factura",
+        "billing_contact_id": "contacto de facturación",
+        "billing_email": "correo de facturación"
+      }
     },
     "permissions": {
       "readClients": "Permiso denegado: no se pueden leer clientes",

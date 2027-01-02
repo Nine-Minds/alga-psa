@@ -32,6 +32,7 @@ import {
 } from './equipmentField';
 import type {
   ServiceRequestExecutionResult,
+  ServiceRequestPaymentLink,
   ServiceRequestSubmissionDeleteBlockedReasonCode,
 } from './providers/contracts';
 import { publishServiceRequestSubmissionSearchEvent } from './searchEvents';
@@ -108,6 +109,10 @@ export interface SubmitPortalServiceRequestResult {
    * (e.g. a Stripe Checkout URL). Not persisted on the submission.
    */
   redirectUrl?: string;
+  /**
+   * When `redirectUrl` expires, if surfaced by the execution provider. Transient.
+   */
+  redirectUrlExpiresAt?: Date;
   /**
    * True when the client submission key matched an existing submission and
    * that submission's stored state was returned without executing the
@@ -668,6 +673,34 @@ async function findSubmissionLifecycleRow(
     );
 
   return row ?? null;
+}
+
+/**
+ * Retrieves an active payment link for a submission awaiting payment by delegating
+ * to its execution provider's optional `getPaymentLink` hook. Writes nothing to the database.
+ */
+export async function getSubmissionPaymentLink(input: {
+  knex: Knex;
+  tenant: string;
+  submissionId: string;
+}): Promise<ServiceRequestPaymentLink | null> {
+  const { knex, tenant, submissionId } = input;
+  const row = await findSubmissionLifecycleRow(knex, tenant, submissionId);
+  if (!row || row.execution_status !== 'awaiting_payment') {
+    return null;
+  }
+
+  const provider = getServiceRequestExecutionProvider(row.execution_provider);
+  if (!provider?.getPaymentLink) {
+    return null;
+  }
+
+  return provider.getPaymentLink({
+    knex,
+    tenant,
+    submissionId,
+    workflowExecutionId: row.workflow_execution_id,
+  });
 }
 
 /**

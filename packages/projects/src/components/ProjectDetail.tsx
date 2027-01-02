@@ -30,6 +30,7 @@ import PhaseQuickAdd from './PhaseQuickAdd';
 import TaskListView from './TaskListView';
 import { useDependencyGuard } from './useDependencyGuard';
 import { useProjectTaskFilters } from './useProjectTaskFilters';
+import { useTaskLinkChips } from './useTaskLinkChips';
 import { useUrlTaskOpenGuard } from './useUrlTaskOpenGuard';
 import { addDependencyToMap, removeDependencyFromMap } from '../lib/taskDependencyMap';
 import ProjectGanttView from './ProjectGanttView';
@@ -553,6 +554,10 @@ export default function ProjectDetail({
   const [allTaskTags, setAllTaskTags] = useState<ITag[]>([]);
   const [taskDocumentCounts, setTaskDocumentCounts] = useState<Map<string, number>>(new Map());
   const [taskCommentCounts, setTaskCommentCounts] = useState<Record<string, number>>({});
+  const [taskLinkChips, handleExternalLinksChanged] = useTaskLinkChips(
+    project.project_id,
+    !sharedMode && projectScreenOffers(projectSource.screen, 'project_manage'),
+  );
 
   // One criteria object drives the list, board, Gantt and every derived count
   // through the shared predicate in lib/taskFilters.
@@ -3744,6 +3749,7 @@ export default function ProjectDetail({
             return acc;
           }, {} as Record<string, { total: number; completed: number; items?: Array<{ item_name: string; completed: boolean }> }>)}
           documentCounts={{}}
+          taskLinkChips={taskLinkChips}
           onTaskClick={handleTaskSelected}
           statusOnlyUpdate={sharedMode}
           onTaskDelete={writesLocked ? undefined : handleDeleteTaskClick}
@@ -3846,6 +3852,7 @@ export default function ProjectDetail({
             taskTags={taskTags}
             taskDocumentCounts={taskDocumentCounts}
             taskCommentCounts={taskCommentCounts}
+            taskLinkChips={taskLinkChips}
             allTaskTags={allTaskTags}
             priorities={priorities}
             projectTreeData={projectTreeData}
@@ -4076,6 +4083,7 @@ export default function ProjectDetail({
             users={users}
             projectTreeData={projectTreeData}
             onCommentCountChange={handleCommentCountChange}
+            onExternalLinksChanged={handleExternalLinksChanged}
           />
         ) : (
           <TaskQuickAdd
