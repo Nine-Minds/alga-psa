@@ -28,8 +28,10 @@
     "body-parser": ">=1.20.6 <2",
     "ip-address": ">=10.3.1",
     "socket.io-parser": ">=4.2.7",
-    "js-yaml": ">=4.3.2",
+    "js-yaml": ">=4.3.3",
     "jsondiffpatch": "$jsondiffpatch",
-    "qs": ">=6.16.0"
+    "qs": ">=6.16.0",
+    "engine.io": ">=6.6.13 <7",
+    "ws": ">=8.23.4 <9"
   }
 }

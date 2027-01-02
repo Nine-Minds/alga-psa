@@ -132,8 +132,9 @@ export function bindReviewedConversationPublisher(definition: ConversationKindRe
   return (
     trx: Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
     input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number, review: ReviewedPublication,
+    sharedFiles?: SharedMessageFiles,
   ) => writeConversationMessage(trx, actor, owner, conversationId, input, parentCommentId, draftRevision,
-    { purpose: 'post', review: { ...review, registration } });
+    { purpose: 'post', review: { ...review, registration }, sharedFiles });
 }
 
 function assertInboundKind(definition: ConversationKindRegistration): void {

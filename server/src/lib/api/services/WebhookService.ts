@@ -1,3 +1,6 @@
+import { getConnection } from '@/lib/db/db';
+import { publicWebhookEventFilter, webhookTaggedType } from '../../webhooks/tagFilterPersistence';
+import { fetchTagIdsForEntity } from '../../webhooks/entityTags';
 /**
  * Webhook Service
  * Comprehensive service layer for webhook management and delivery
@@ -77,7 +80,7 @@ export class WebhookService {
       method: webhook.method,
       event_types: webhook.eventTypes,
       custom_headers: webhook.customHeaders,
-      event_filter: webhook.eventFilter,
+      event_filter: publicWebhookEventFilter(webhook.eventFilter),
       payload_fields: webhook.payloadFields,
       retry_config: webhook.retryConfig,
       is_active: webhook.isActive,
@@ -203,7 +206,7 @@ export class WebhookService {
       method: created.method,
       event_types: created.eventTypes,
       custom_headers: created.customHeaders,
-      event_filter: created.eventFilter,
+      event_filter: publicWebhookEventFilter(created.eventFilter),
       payload_fields: created.payloadFields,
       retry_config: created.retryConfig,
       is_active: created.isActive,
@@ -633,7 +636,7 @@ export class WebhookService {
     }
 
     // Check if event matches webhook filters
-    if (!(await this.eventMatchesFilters(event, (webhook.eventFilter ?? undefined) as EventFilter | undefined))) {
+    if (!(await this.eventMatchesFilters(event, (webhook.eventFilter ?? undefined) as EventFilter | undefined, tenantId))) {
       return;
     }
 
@@ -1062,11 +1065,17 @@ export class WebhookService {
    * eventBus subscribers. Conditions resolve against `current_data` (the
    * delivered `data` payload) and tags come from `current_data.tags`.
    */
-  private eventMatchesFilters(event: WebhookEvent, filter?: EventFilter): Promise<boolean> {
+  private eventMatchesFilters(event: WebhookEvent, filter: EventFilter | undefined, tenantId?: string): Promise<boolean> {
     return matchesEventFilter(filter, {
       entityType: event.entity_type,
       candidateIds: [event.entity_id],
       payload: event.current_data,
+      taggedType: webhookTaggedType(event.event_type),
+      getTagIds: async () => {
+        const type = webhookTaggedType(event.event_type);
+        if (!type || !tenantId) return [];
+        return fetchTagIdsForEntity(await getConnection(tenantId), tenantId, event.entity_id, type);
+      },
       getTags: () => {
         const tags = (event.current_data as Record<string, unknown> | undefined)?.tags;
         return Array.isArray(tags) ? (tags as string[]) : [];

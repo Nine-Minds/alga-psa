@@ -343,7 +343,7 @@ export function LicenseFormDialog({
               disabled={saving}
             />
           </div>
-          <div className="flex items-end pb-2">
+          <div className="flex items-end pb-head">
             <Checkbox
               id={`${id}-reassignable`}
               label={t('licenses.form.reassignable', { defaultValue: 'Seats can be reassigned (checked in)' })}
@@ -404,7 +404,7 @@ export function LicenseFormDialog({
             <div
               id={`${id}-error`}
               role="alert"
-              className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] px-3 py-2 text-sm text-[rgb(var(--badge-error-text))] md:col-span-2"
+              className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-inset text-sm text-[rgb(var(--badge-error-text))] md:col-span-2"
             >
               {error}
             </div>

@@ -375,12 +375,12 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
            </div>
          </div>
          {error && (
-           <Alert variant="destructive" className="mt-2" id="template-editor-error-alert">
+           <Alert variant="destructive" className="mt-head" id="template-editor-error-alert">
              <AlertDescription>{error}</AlertDescription>
            </Alert>
          )}
        </CardHeader>
-       <CardContent className={`pt-0 ${fillHeight}`.trim()}>
+       <CardContent className={fillHeight}>
            <Tabs
              value={editorTab}
              onValueChange={(value) => setEditorTab(value as 'visual' | 'code')}

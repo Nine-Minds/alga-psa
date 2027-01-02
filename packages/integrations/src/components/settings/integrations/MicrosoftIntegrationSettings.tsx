@@ -142,12 +142,12 @@ function GuidanceBlock({
 }) {
   const { t } = useTranslation('msp/integrations');
   return (
-    <div className="space-y-2">
+    <div className="space-y-head">
       <div className="text-sm font-medium">{title}</div>
-      <div className="space-y-2">
+      <div className="space-y-board-card">
         {items.map((item) => (
           <div key={`${title}-${item.label}`}>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-toolbar">
               <div className="text-sm text-muted-foreground">{item.label}</div>
               {item.copyId && (
                 <Button
@@ -163,7 +163,7 @@ function GuidanceBlock({
             </div>
             <div
               id={item.copyId ? `microsoft-redirect-uri-${item.copyId}-${profileId}` : undefined}
-              className={`mt-1 text-xs ${item.isIdentifier ? 'break-all font-identifier' : ''}`}
+              className={`mt-fact text-xs ${item.isIdentifier ? 'break-all font-identifier' : ''}`}
             >
               {item.value}
             </div>
@@ -746,7 +746,7 @@ export function MicrosoftIntegrationSettings({
       {/* Keep the list during a reload: a shorter placeholder would move the
           service selects below it, even while one is open. */}
       {loading && !hasProfiles ? (
-        <div className="space-y-3">
+        <div className="space-y-block">
           <Skeleton className="h-28 w-full" />
           <Skeleton className="h-28 w-full" />
         </div>
@@ -773,13 +773,13 @@ export function MicrosoftIntegrationSettings({
               <div
                 key={profile.profileId}
                 id={`microsoft-profile-${profile.profileId}`}
-                className="space-y-field py-4 first:pt-0 last:pb-0"
+                className="space-y-field py-tile-y first:pt-0 last:pb-0"
               >
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-toolbar">
                   <div className="text-sm font-semibold">{profile.displayName}</div>
                   {profile.isDefault && (
                     <Badge variant="info">
-                      <Star className="mr-1 h-3 w-3" />
+                      <Star className="h-3 w-3" />
                       {t('integrations.microsoft.settings.profileCard.defaultBadge', { defaultValue: 'Default' })}
                     </Badge>
                   )}
@@ -800,7 +800,7 @@ export function MicrosoftIntegrationSettings({
                     </span>
                   </SettingsFact>
                   <SettingsFact label={t('integrations.microsoft.settings.profileCard.activeBindings', { defaultValue: 'Used by' })}>
-                    <span className="flex flex-wrap gap-2">
+                    <span className="flex flex-wrap gap-toolbar">
                       {visibleConsumers.length > 0 ? (
                         visibleConsumers.map((consumer) => (
                           <Badge key={`${profile.profileId}-${consumer}`} variant="outline">
@@ -813,7 +813,7 @@ export function MicrosoftIntegrationSettings({
                     </span>
                   </SettingsFact>
                   <SettingsFact label={t('integrations.microsoft.settings.profileCard.enabledCapabilities', { defaultValue: 'Services this app can handle' })}>
-                    <span className="flex flex-wrap gap-2">
+                    <span className="flex flex-wrap gap-toolbar">
                       {capabilityDescriptors
                         .filter((capability) => profileSupportsConsumer(profile, capability.consumerType))
                         .map((capability) => (
@@ -843,7 +843,7 @@ export function MicrosoftIntegrationSettings({
                     <AlertTriangle className="h-4 w-4" />
                     <AlertDescription>
                       <div className="font-medium">{t('integrations.microsoft.settings.profileCard.readinessTitle', { defaultValue: 'Setup needed' })}</div>
-                      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+                      <ul className="mt-head list-disc space-y-fact pl-indent text-sm">
                         {readinessMessages.map((message) => (
                           <li key={`${profile.profileId}-${message}`}>{message}</li>
                         ))}
@@ -870,7 +870,7 @@ export function MicrosoftIntegrationSettings({
                   <summary className="cursor-pointer text-sm font-medium">
                     {t('integrations.microsoft.settings.profileCard.guidanceSummary', { defaultValue: 'Values to copy into Microsoft Entra' })}
                   </summary>
-                  <div className="mt-3 space-y-field">
+                  <div className="mt-block space-y-field">
                     {getGuidanceBlocks(status, profile, showTeamsUi, t).map((block) => (
                       <GuidanceBlock
                         key={`${profile.profileId}-${block.title}`}
@@ -890,7 +890,7 @@ export function MicrosoftIntegrationSettings({
                     variant="outline"
                     onClick={() => openEditDialog(profile)}
                   >
-                    <Pencil className="mr-2 h-4 w-4" />
+                    <Pencil className="h-4 w-4" />
                     {t('integrations.microsoft.settings.profileCard.edit', { defaultValue: 'Edit' })}
                   </Button>
                   {!profile.isDefault && !profile.isArchived && (
@@ -901,7 +901,7 @@ export function MicrosoftIntegrationSettings({
                       onClick={() => void handleSetDefault(profile)}
                       disabled={settingDefaultId === profile.profileId}
                     >
-                      <ShieldCheck className="mr-2 h-4 w-4" />
+                      <ShieldCheck className="h-4 w-4" />
                       {settingDefaultId === profile.profileId
                         ? t('integrations.microsoft.settings.profileCard.updating', { defaultValue: 'Updating…' })
                         : t('integrations.microsoft.settings.profileCard.setDefault', { defaultValue: 'Set default' })}
@@ -914,7 +914,7 @@ export function MicrosoftIntegrationSettings({
                       variant="destructive"
                       onClick={() => setArchiveTarget(profile)}
                     >
-                      <Archive className="mr-2 h-4 w-4" />
+                      <Archive className="h-4 w-4" />
                       {t('integrations.microsoft.settings.profileCard.archive', { defaultValue: 'Archive' })}
                     </Button>
                   )}
@@ -938,7 +938,7 @@ export function MicrosoftIntegrationSettings({
           variant="outline"
           onClick={() => window.open('https://entra.microsoft.com/', '_blank')}
         >
-          <ExternalLink className="mr-2 h-4 w-4" />
+          <ExternalLink className="h-4 w-4" />
           {t('integrations.microsoft.settings.actions.entraLink', { defaultValue: 'Microsoft Entra' })}
         </Button>
       </SettingsRow>
@@ -976,10 +976,10 @@ export function MicrosoftIntegrationSettings({
           <div
             key={consumer.consumerType}
             id={`microsoft-consumer-binding-${consumer.consumerType}`}
-            className="space-y-3 py-4 first:pt-0 last:pb-0"
+            className="space-y-field py-tile-y first:pt-0 last:pb-0"
           >
             <div className="space-y-title">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-toolbar">
                 <div className="text-sm font-medium">{consumer.consumerLabel}</div>
                 <Badge
                   variant={
@@ -1096,7 +1096,7 @@ export function MicrosoftIntegrationSettings({
                     variant="outline"
                     onClick={() => void approvePendingEmailSetup()}
                   >
-                    <ExternalLink className="mr-toolbar h-4 w-4" />
+                    <ExternalLink className="h-4 w-4" />
                     {t('integrations.microsoft.settings.platform.approveCalendarAction', { defaultValue: 'Approve calendar access' })}
                   </Button>
                 )}
@@ -1122,7 +1122,7 @@ export function MicrosoftIntegrationSettings({
               <Button
                 id="microsoft-platform-connect-email"
                 type="button"
-                className="mt-3"
+                className="mt-block"
                 onClick={() => router.push(MAILBOX_SETUP_ENTRY_PATH)}
               >
                 {t('integrations.microsoft.settings.platform.connectAction', { defaultValue: 'Connect a mailbox →' })}
@@ -1140,13 +1140,13 @@ export function MicrosoftIntegrationSettings({
               <div className="text-sm text-muted-foreground">
                 {t('integrations.microsoft.emailSetup.complete.consentPending', { defaultValue: 'A Microsoft 365 administrator for your organization must approve access before mailboxes can connect.' })}
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-block flex flex-wrap gap-toolbar">
                 <Button
                   id="microsoft-pending-approve-button"
                   type="button"
                   onClick={() => void approvePendingEmailSetup()}
                 >
-                  <ExternalLink className="mr-2 h-4 w-4" />
+                  <ExternalLink className="h-4 w-4" />
                   {t('integrations.microsoft.emailSetup.actions.approve', { defaultValue: 'Approve in Microsoft' })}
                 </Button>
                 <Button
@@ -1170,7 +1170,7 @@ export function MicrosoftIntegrationSettings({
             onClick={() => void load()}
             disabled={loading}
           >
-            <RefreshCw className="mr-2 h-4 w-4" />
+            <RefreshCw className="h-4 w-4" />
             {t('integrations.microsoft.settings.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
           {emailSetup?.state !== 'ready' && emailSetup?.state !== 'pending_admin_consent' && (
@@ -1180,7 +1180,7 @@ export function MicrosoftIntegrationSettings({
               onClick={() => setEmailSetupOpen(true)}
               disabled={loading}
             >
-              <WandSparkles className="mr-2 h-4 w-4" />
+              <WandSparkles className="h-4 w-4" />
               {t('integrations.microsoft.emailSetup.action', { defaultValue: 'Set up Microsoft' })}
             </Button>
           )}

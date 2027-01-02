@@ -19,7 +19,7 @@ export function LicenseSeatUsage({ id, used, total }: { id: string; used: number
   return (
     <div
       id={id}
-      className="flex min-w-[90px] flex-col gap-1"
+      className="flex min-w-[90px] flex-col gap-fact"
       title={t('licenses.seatsUsedTitle', {
         defaultValue: '{{used}} of {{total}} seats in use',
         used,
@@ -52,7 +52,7 @@ export function LicenseExpiry({ id, expirationDate }: { id: string; expirationDa
   }
   const state = getLicenseExpiryState(expirationDate, getCurrentDateInUserTimeZone());
   return (
-    <span id={id} className="inline-flex flex-wrap items-center gap-1.5 text-sm text-[rgb(var(--color-text-800))]">
+    <span id={id} className="inline-flex flex-wrap items-center gap-toolbar text-sm text-[rgb(var(--color-text-800))]">
       <span>{formatted}</span>
       {state === 'expired' ? (
         <Badge variant="error" size="sm">

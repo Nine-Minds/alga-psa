@@ -383,11 +383,11 @@ export function EntraClientsTab({
             <span className="font-semibold">
               {clientLabel(mapping, unnamedDirectoryLabel)}
             </span>
-            <span className="mt-0.5 block text-xs text-muted-foreground">
+            <span className="mt-title block text-xs text-muted-foreground">
               {directorySubtitle}
             </span>
             {ruleSummary.length > 0 ? (
-              <span className="mt-0.5 block text-xs text-muted-foreground">
+              <span className="mt-title block text-xs text-muted-foreground">
                 {ruleSummary.join(' · ')}
               </span>
             ) : null}
@@ -464,7 +464,7 @@ export function EntraClientsTab({
         const previewing = busy && busyRow?.action === 'preview';
         const syncing = busy && busyRow?.action === 'sync';
         return (
-          <div className="flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap">
+          <div className="flex flex-nowrap items-center justify-end gap-toolbar whitespace-nowrap">
             {/* The table keeps a button on one line and cuts it; the span lets a long label wrap. */}
             {/* Preview is the encouraged move — it writes nothing — so it
                 leads. Sync writes to contacts and is not the loudest thing on
@@ -565,7 +565,7 @@ export function EntraClientsTab({
           />
           </div>
         ) : list.rows.length === 0 ? (
-          <div className="flex flex-col items-start gap-2 py-6" id="entra-clients-empty">
+          <div className="flex flex-col items-start gap-head py-empty" id="entra-clients-empty">
             <p className="text-sm text-muted-foreground">
               {t('integrations.entra.console.clients.empty')}
             </p>
@@ -597,12 +597,12 @@ export function EntraClientsTab({
               if (busy && !preview) {
                 return (
                   <div
-                    className="flex items-start gap-3"
+                    className="flex items-start gap-toolbar"
                     id={`entra-client-preview-loading-${key}`}
                     aria-busy="true"
                   >
                     <Loader2
-                      className="mt-0.5 h-4 w-4 flex-shrink-0 animate-spin text-[rgb(var(--color-primary-500))]"
+                      className="mt-title h-4 w-4 flex-shrink-0 animate-spin text-[rgb(var(--color-primary-500))]"
                       aria-hidden="true"
                     />
                     <div className="min-w-0">

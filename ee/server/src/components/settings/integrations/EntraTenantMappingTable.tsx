@@ -732,7 +732,7 @@ export function EntraTenantMappingTable({
           return (
             <div
               id={`entra-shared-clients-summary-${row.managedTenantId}`}
-              className="flex flex-wrap items-center gap-1"
+              className="flex flex-wrap items-center gap-toolbar"
             >
               {persistedMapped.map((entry, idx) => (
                 <Badge key={entry.mappingId || entry.clientId || idx} variant="secondary" size="sm">
@@ -778,10 +778,10 @@ export function EntraTenantMappingTable({
         const selectedGroup = options.find((group) => group.id === row.selectedEntitlementGroupId);
         const selectedLabel = selectedGroup?.displayName || null;
         return (
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-fact">
             <select
               id={`entra-entitlement-group-${row.managedTenantId}`}
-              className="h-control w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm"
+              className="h-control w-full min-w-0 rounded-md border border-input bg-background px-control-x text-sm"
               disabled={
                 !row.selectedClientId ||
                 row.isSkipped ||
@@ -830,7 +830,7 @@ export function EntraTenantMappingTable({
       render: (_value, row) => (
         <select
           id={`entra-provisioning-mode-${row.managedTenantId}`}
-          className="h-control w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm"
+          className="h-control w-full min-w-0 rounded-md border border-input bg-background px-control-x text-sm"
           disabled={!row.selectedClientId || row.isSkipped}
           value={row.selectedProvisioningMode}
           onChange={(event) =>
@@ -866,7 +866,7 @@ export function EntraTenantMappingTable({
       render: (_value, row) => (
         <input
           id={`entra-default-role-${row.managedTenantId}`}
-          className="h-control w-full rounded-md border border-input bg-background px-2 text-sm"
+          className="h-control w-full rounded-md border border-input bg-background px-control-x text-sm"
           disabled={!row.selectedClientId || row.isSkipped}
           value={row.selectedDefaultRoleName || ''}
           onChange={(event) => updateDefaultRoleName(row.managedTenantId, event.target.value)}
@@ -888,7 +888,7 @@ export function EntraTenantMappingTable({
           (entry) => entry.mappingState === 'mapped' && Boolean(entry.clientId)
         ).length;
         return (
-          <div className="flex flex-col items-start gap-1">
+          <div className="flex flex-col items-start gap-fact">
             {sharedDirectoryWrites ? (
               <Button
                 id={`entra-manage-clients-${row.managedTenantId}`}

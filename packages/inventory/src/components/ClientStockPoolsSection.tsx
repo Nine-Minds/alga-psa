@@ -300,7 +300,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
             {assetCheckoutEnabled && pendingCountByPool.get(`${rec.location_id}:${rec.service_id}`) ? (
               <div
                 id={`client-stock-pool-pending-${rec.location_id}-${rec.service_id}`}
-                className="mt-1"
+                className="mt-fact"
               >
                 <Badge variant="warning" size="sm">
                   {t('stockPools.pending.count', '{{count}} pending', {

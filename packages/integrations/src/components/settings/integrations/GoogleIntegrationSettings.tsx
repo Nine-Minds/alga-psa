@@ -152,14 +152,14 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
               <summary className="cursor-pointer text-sm font-medium">
                 {t('integrations.google.settings.oauthValues.title', { defaultValue: 'Google OAuth app values' })}
               </summary>
-              <div className="mt-3 space-y-2">
+              <div className="mt-block space-y-head">
                 <div className="text-sm font-medium">{t('integrations.google.settings.redirectUrisLabel', { defaultValue: 'Gmail and Calendar redirect URIs' })}</div>
                 <div className="text-sm text-muted-foreground">
                   {t('integrations.google.settings.redirectUrisHelp', { defaultValue: 'Staff sign-in uses the OAuth client saved below. Add the listed Gmail and Calendar callback URLs in Google Cloud.' })}
                 </div>
                 <div className="text-sm font-identifier break-all">{status?.redirectUris?.gmail}</div>
                 <div className="text-sm font-identifier break-all">{status?.redirectUris?.calendar}</div>
-                <div className="mt-2 text-sm font-medium">{t('integrations.google.settings.scopes', { defaultValue: 'Scopes' })}</div>
+                <div className="mt-head text-sm font-medium">{t('integrations.google.settings.scopes', { defaultValue: 'Scopes' })}</div>
                 <div className="text-sm text-muted-foreground">
                   {t('integrations.google.settings.scopesGmail', { defaultValue: 'Gmail: {{scopes}}', scopes: (status?.scopes?.gmail || []).join(', ') })}
                 </div>
@@ -170,7 +170,7 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
             </details>
             <SettingsRow>
               <Button id="google-settings-refresh" type="button" variant="outline" onClick={load} disabled={loading}>
-                <RefreshCw className="h-4 w-4 mr-2" />
+                <RefreshCw className="h-4 w-4" />
                 {t('integrations.google.settings.actions.refresh', { defaultValue: 'Refresh' })}
               </Button>
               <Button
@@ -179,7 +179,7 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
                 variant="outline"
                 onClick={() => window.open('https://console.cloud.google.com/apis/credentials', '_blank')}
               >
-                <ExternalLink className="mr-2 h-4 w-4" />
+                <ExternalLink className="h-4 w-4" />
                 {t('integrations.google.settings.consoleLink', { defaultValue: 'Google Cloud Console' })}
               </Button>
               <Button
@@ -188,7 +188,7 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
                 variant="outline"
                 onClick={() => window.open('https://www.nineminds.com/documentation/google-cloud-connector-settings', '_blank')}
               >
-                <ExternalLink className="mr-2 h-4 w-4" />
+                <ExternalLink className="h-4 w-4" />
                 {t('integrations.google.settings.setupGuide', { defaultValue: 'Setup guide' })}
               </Button>
             </SettingsRow>

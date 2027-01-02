@@ -311,7 +311,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
           id={`profitability-toggle-lines-${idPart(record.clientContractId ?? record.rowType)}`}
           type="button"
           variant="ghost"
-          size="sm"
+          size="icon"
           onClick={(event) => {
             event.stopPropagation();
             const key = record.clientContractId ?? record.rowType;
@@ -521,7 +521,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   if (loading) {
     return (
       <div className="space-y-block" id="profitability-report-loading">
-        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-control w-64" />
         <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-block">
           {Array.from({ length: 6 }).map((_, index) => (
             <Skeleton key={`profitability-summary-skeleton-${index}`} className="h-24 w-full" />
@@ -771,11 +771,11 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-[rgb(var(--color-border-200))] text-left">
-                      <th className="py-list-row pr-3">{t('contractReports.profitability.table.contractLine', { defaultValue: 'Line' })}</th>
-                      <th className="py-list-row pr-3">{t('contractReports.profitability.table.revenue', { defaultValue: 'Revenue' })}</th>
-                      <th className="py-list-row pr-3">{t('contractReports.profitability.table.cost', { defaultValue: 'Cost' })}</th>
-                      <th className="py-list-row pr-3">{t('contractReports.profitability.table.margin', { defaultValue: 'Margin' })}</th>
-                      <th className="py-list-row pr-3">{t('contractReports.profitability.table.hours', { defaultValue: 'Hours' })}</th>
+                      <th className="py-list-row pr-cell-x">{t('contractReports.profitability.table.contractLine', { defaultValue: 'Line' })}</th>
+                      <th className="py-list-row pr-cell-x">{t('contractReports.profitability.table.revenue', { defaultValue: 'Revenue' })}</th>
+                      <th className="py-list-row pr-cell-x">{t('contractReports.profitability.table.cost', { defaultValue: 'Cost' })}</th>
+                      <th className="py-list-row pr-cell-x">{t('contractReports.profitability.table.margin', { defaultValue: 'Margin' })}</th>
+                      <th className="py-list-row pr-cell-x">{t('contractReports.profitability.table.hours', { defaultValue: 'Hours' })}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -787,18 +787,18 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
                       </tr>
                     ) : agreement.lines.map((line: ContractLineProfitabilityRow) => (
                       <tr key={line.contractLineId ?? line.rowType} className="border-b border-[rgb(var(--color-border-100))]">
-                        <td className="py-list-row pr-3">
+                        <td className="py-list-row pr-cell-x">
                           <span>{line.contractLineName}</span>
                           {line.rowType === 'unassigned' && (
-                            <Badge className="ml-2" variant="secondary">
+                            <Badge className="ml-toolbar" variant="secondary">
                               {t('contractReports.profitability.rowTypes.unassigned', { defaultValue: 'Unassigned' })}
                             </Badge>
                           )}
                         </td>
-                        <td className="py-list-row pr-3">{formatCents(line.revenue)}</td>
-                        <td className="py-list-row pr-3">{formatCost(lineCost(line))}</td>
-                        <td className="py-list-row pr-3">{formatCost(line.margin)}</td>
-                        <td className="py-list-row pr-3">{formatHours(line.totalMinutes)}</td>
+                        <td className="py-list-row pr-cell-x">{formatCents(line.revenue)}</td>
+                        <td className="py-list-row pr-cell-x">{formatCost(lineCost(line))}</td>
+                        <td className="py-list-row pr-cell-x">{formatCost(line.margin)}</td>
+                        <td className="py-list-row pr-cell-x">{formatHours(line.totalMinutes)}</td>
                       </tr>
                     ))}
                   </tbody>

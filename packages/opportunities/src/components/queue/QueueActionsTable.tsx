@@ -89,10 +89,10 @@ export function QueueActionsTable({
       render: (_value, item) => {
         const id = `opportunity-queue-table-${item.opportunity_id}`;
         return (
-          <div className="flex items-center justify-end gap-1" onClick={(event) => event.stopPropagation()}>
+          <div className="flex items-center justify-end gap-toolbar" onClick={(event) => event.stopPropagation()}>
             <Button
               id={`${id}-complete`}
-              size="xs"
+              size="icon-xs"
               variant={item.is_screen_primary ? 'default' : 'soft'}
               aria-label={t('opportunities.queue.completeActionFor', 'Complete action for {{title}}', { title: item.title })}
               onClick={() => onComplete(item.opportunity_id, item.stage)}
@@ -101,7 +101,7 @@ export function QueueActionsTable({
             </Button>
             <Button
               id={`${id}-open`}
-              size="xs"
+              size="icon-xs"
               variant="ghost"
               aria-label={t('opportunities.queue.openDealNamed', 'Open {{title}}', { title: item.title })}
               onClick={() => onOpen(item.opportunity_id)}
@@ -110,7 +110,7 @@ export function QueueActionsTable({
             </Button>
             <Button
               id={`${id}-snooze`}
-              size="xs"
+              size="icon-xs"
               variant="ghost"
               aria-label={t('opportunities.queue.snoozeNamed', 'Snooze {{title}}', { title: item.title })}
               onClick={() => onSnooze(item.opportunity_id)}

@@ -424,7 +424,7 @@ const AppearanceSettings = () => {
     <SettingsSections>
       {isDirty && (
         <div
-          className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-primary-300))] bg-[rgb(var(--color-primary-50))] px-4 py-3"
+          className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-primary-300))] bg-[rgb(var(--color-primary-50))] p-tile"
           data-automation-id="appearance-unsaved-bar"
         >
           <p className="text-sm text-[rgb(var(--color-text-700))]">
@@ -469,17 +469,17 @@ const AppearanceSettings = () => {
                 onClick={() => selectPair(pair.id)}
                 data-automation-id={`theme-pair-${pair.id}`}
                 aria-pressed={selected}
-                className={`rounded-lg border-2 p-3 text-left transition-colors ${
+                className={`rounded-lg border-2 p-inset text-left transition-colors ${
                   selected
                     ? 'border-[rgb(var(--color-primary-500))]'
                     : 'border-[rgb(var(--color-border-200))] hover:border-[rgb(var(--color-border-400))]'
                 }`}
               >
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-toolbar">
                   <ThemePairPreview swatch={pair.light} label={t('appearance.pairs.lightPreview', { defaultValue: '{{pair}} light', pair: t(pair.labelKey, { defaultValue: pair.label }) })} />
                   <ThemePairPreview swatch={pair.dark} label={t('appearance.pairs.darkPreview', { defaultValue: '{{pair}} dark', pair: t(pair.labelKey, { defaultValue: pair.label }) })} />
                 </div>
-                <div className="mt-2 text-sm font-medium">{t(pair.labelKey, { defaultValue: pair.label })}</div>
+                <div className="mt-head text-sm font-medium">{t(pair.labelKey, { defaultValue: pair.label })}</div>
                 <p className="text-xs text-[rgb(var(--color-text-500))]">
                   {t(pair.descriptionKey, { defaultValue: pair.description })}
                 </p>
@@ -495,17 +495,17 @@ const AppearanceSettings = () => {
               onClick={() => selectPair('custom')}
               data-automation-id="theme-pair-custom"
               aria-pressed={draft.pairId === 'custom'}
-              className={`rounded-lg border-2 p-3 text-left transition-colors ${
+              className={`rounded-lg border-2 p-inset text-left transition-colors ${
                 draft.pairId === 'custom'
                   ? 'border-[rgb(var(--color-primary-500))]'
                   : 'border-[rgb(var(--color-border-200))] hover:border-[rgb(var(--color-border-400))]'
               }`}
             >
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-toolbar">
                 <ThemePairPreview swatch={customSwatch('light')} label={t('appearance.pairs.lightPreview', { defaultValue: '{{pair}} light', pair: t('appearance.pairs.custom.label', { defaultValue: 'Custom' }) })} />
                 <ThemePairPreview swatch={customSwatch('dark')} label={t('appearance.pairs.darkPreview', { defaultValue: '{{pair}} dark', pair: t('appearance.pairs.custom.label', { defaultValue: 'Custom' }) })} />
               </div>
-              <div className="mt-2 text-sm font-medium">
+              <div className="mt-head text-sm font-medium">
                 {t('appearance.pairs.custom.label', { defaultValue: 'Custom' })}
               </div>
               <p className="text-xs text-[rgb(var(--color-text-500))]">
@@ -532,7 +532,7 @@ const AppearanceSettings = () => {
               })
         }
       >
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Switch
             id="dashboard-welcome-company-name-toggle"
             checked={welcomeUsesCompanyName}

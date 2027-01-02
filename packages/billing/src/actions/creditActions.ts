@@ -1,6 +1,7 @@
 'use server'
 
 import { isAlgaPayFlagEnabled } from '../services/algapay/hostedLinkResolver';
+import { creditNoticesByAdjustment, recordAdjustmentNotices } from '../services/algapay/adjustmentNoticeIntents';
 import { isAlgaPaySettlementEligibleInvoice } from '../services/algapay/publishPolicy';
 import { algapayAdjustmentTables, registerAfterCommit, tenantDb, withTransaction, type AlgapayAdjustmentEffectRow } from '@alga-psa/db';
 import { auditLog } from '@alga-psa/db';
@@ -1389,6 +1390,8 @@ export async function applyCreditToInvoiceInternal(
                 credit_allocation_id: allocationId,
                 transaction_id: creditTransaction.transaction_id,
             })));
+            await recordAdjustmentNotices(trx, tenant, creditNoticesByAdjustment(
+                'credit_used', creditTransaction.transaction_id, invoiceId, refundEffects));
         }
 
         // Update the invoice. Invoice totals are immutable after finalization —

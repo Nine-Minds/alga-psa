@@ -87,11 +87,11 @@ describe('view switcher layout', () => {
   it('is equally wide in both layouts, and gives every stacked option a full line', () => {
     render(<ViewSwitcher currentView="v0" onChange={() => {}} options={optionsOf(2)} />);
     const group = screen.getByRole('group').className.split(/\s+/);
-    expect(group).toEqual(expect.arrayContaining(['min-h-control', 'w-fit', 'min-w-min', 'max-w-full', 'flex-wrap']));
+    expect(group).toEqual(expect.arrayContaining(['min-h-control', '[&>button]:h-auto', 'w-fit', 'min-w-min', 'max-w-full', 'flex-wrap']));
     expect(group.filter((name) => name.includes('data-['))).toEqual([]);
     for (const option of screen.getAllByRole('button')) {
       expect(option.className.split(/\s+/)).toEqual(
-        expect.arrayContaining(['h-auto', 'whitespace-nowrap', 'group-data-[layout=stack]/switcher:basis-full']),
+        expect.arrayContaining(['whitespace-nowrap', 'group-data-[layout=stack]/switcher:basis-full']),
       );
     }
   });

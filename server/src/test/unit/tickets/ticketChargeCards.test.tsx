@@ -56,9 +56,9 @@ vi.mock('@alga-psa/ui/components', () => ({
   }) => <section><h2>{title}</h2>{addButton && <button id={addButton.id} onClick={addButton.onClick}>{addButton.label}</button>}{children}</section>,
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
-  Button: ({ children, variant: _variant, size: _size, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  Button: ({ children, variant: _variant, size, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
     variant?: string; size?: string;
-  }) => <button {...props}>{children}</button>,
+  }) => <button data-size={size} {...props}>{children}</button>,
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, value, onValueChange, options, disabled }: {
@@ -166,8 +166,8 @@ describe('ticket fixed-fee service card', () => {
     const edit = within(row).getByRole('button', { name: 'chargeEdit.edit' });
     const remove = within(row).getByRole('button', { name: 'fixedFeeServices.remove' });
     expect(edit.parentElement).toBe(remove.parentElement);
-    expect(edit).toHaveClass('h-control', 'w-control', 'p-0');
-    expect(remove).toHaveClass('h-control', 'w-control', 'p-0');
+    expect(edit).toHaveAttribute('data-size', 'icon');
+    expect(remove).toHaveAttribute('data-size', 'icon');
     expect(screen.getAllByText('USD 50')).toHaveLength(2);
     expect(screen.getAllByText('EUR 10')).toHaveLength(3);
     const billedRow = screen.getByRole('row', { name: /Billed setup/ });
@@ -301,9 +301,9 @@ describe('ticket material editing controls', () => {
     const edit = within(row).getByRole('button', { name: 'chargeEdit.edit' });
     const remove = within(row).getByRole('button', { name: 'common:actions.remove' });
     expect(edit.parentElement).toBe(remove.parentElement);
-    expect(edit.parentElement).toHaveClass('flex', 'items-center', 'gap-1');
-    expect(edit).toHaveClass('h-control', 'w-control', 'p-0');
-    expect(remove).toHaveClass('h-control', 'w-control', 'p-0');
+    expect(edit.parentElement).toHaveClass('flex', 'items-center', 'gap-toolbar');
+    expect(edit).toHaveAttribute('data-size', 'icon');
+    expect(remove).toHaveAttribute('data-size', 'icon');
     expect(edit.id).not.toBe(remove.id);
   });
 

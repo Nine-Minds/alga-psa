@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import { createTenantScopedIndexerQuery, tenantJoinIndexerTable } from '../tenantScopedIndexerQuery';
 import type { EntityIndexer, SearchDoc } from '@alga-psa/types';
 import { recordPath } from '@alga-psa/types';
+import { loadExternalIdentifiers } from './identityLinks';
 
 interface ProjectSearchRow {
   project_id: string;
@@ -25,7 +26,7 @@ function toSourceUpdatedAt(row: ProjectSearchRow): Date {
   return value ? new Date(value) : new Date();
 }
 
-function toSearchDoc(tenant: string, row: ProjectSearchRow): SearchDoc {
+function toSearchDoc(tenant: string, row: ProjectSearchRow, externalIdentifier?: string): SearchDoc {
   // The number a tech or client quotes ("PROJECT0004"). Indexed as the identifier so
   // the exact-identifier branch of the search query pins it, and shown in the subtitle
   // so the hit is recognisable. A project without a number still indexes.
@@ -36,11 +37,13 @@ function toSearchDoc(tenant: string, row: ProjectSearchRow): SearchDoc {
     objectType: 'project',
     objectId: row.project_id,
     title: row.project_name,
-    subtitle: compactJoin([row.client_name, identifier]),
+    subtitle: compactJoin([row.client_name, identifier, externalIdentifier]),
     body: row.description ?? undefined,
     // LEVERAGE: pattern record-links — URL comes from the shared recordPath resolver (@alga-psa/types), not an inline template.
     url: recordPath('project', row.project_id),
-    metadata: identifier ? { identifier } : undefined,
+    metadata: identifier || externalIdentifier
+      ? { ...(identifier ? { identifier } : {}), ...(externalIdentifier ? { externalIdentifier } : {}) }
+      : undefined,
     acl: {
       requiredPermission: 'project:read',
       clientScopeId: row.client_id ?? undefined,
@@ -68,14 +71,16 @@ function baseProjectQuery(knex: Knex, tenant: string) {
 
 export const projectIndexer: EntityIndexer = {
   objectType: 'project',
-  sourceEvents: ['PROJECT_CREATED', 'PROJECT_UPDATED', 'PROJECT_STATUS_CHANGED', 'PROJECT_CLOSED', 'PROJECT_DELETED'],
+  sourceEvents: ['PROJECT_CREATED', 'PROJECT_UPDATED', 'PROJECT_STATUS_CHANGED', 'PROJECT_CLOSED', 'PROJECT_DELETED',
+    'PROJECT_EXTERNAL_LINK_ADDED', 'PROJECT_EXTERNAL_LINK_UPDATED', 'PROJECT_EXTERNAL_LINK_REMOVED'],
 
   async loadOne(knex: Knex, tenant: string, id: string): Promise<SearchDoc | null> {
     const row = await baseProjectQuery(knex, tenant)
       .andWhere('p.project_id', id)
       .first();
 
-    return row ? toSearchDoc(tenant, row) : null;
+    if (!row) return null;
+    return toSearchDoc(tenant, row, (await loadExternalIdentifiers(knex, tenant, 'project', [id])).get(id));
   },
 
   async loadBatch(
@@ -93,6 +98,7 @@ export const projectIndexer: EntityIndexer = {
     }
 
     const rows = await query;
-    return rows.map((row) => toSearchDoc(tenant, row));
+    const identifiers = await loadExternalIdentifiers(knex, tenant, 'project', rows.map((row) => row.project_id));
+    return rows.map((row) => toSearchDoc(tenant, row, identifiers.get(row.project_id)));
   },
 };

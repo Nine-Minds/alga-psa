@@ -40,10 +40,12 @@ import {
   updateBasicFormFieldInDefinitionDraft,
   listServiceRequestSubmissionsForDefinition,
   getServiceRequestSubmissionDetailForDefinition,
+  getSubmissionPaymentLink,
   serviceRequestSubmissionBelongsToDefinition,
   cancelServiceRequestSubmission,
   deleteServiceRequestSubmission,
   ServiceRequestSubmissionDeleteBlockedError,
+  type ServiceRequestPaymentLink,
   type ServiceRequestSubmissionDeleteBlockedReasonCode,
   validateServiceRequestDefinitionForPublish,
   type LinkableServiceOption,
@@ -656,6 +658,18 @@ export const getServiceRequestDefinitionSubmissionDetailAction = withAuth(async 
   const { knex } = await createTenantKnex();
   await requireServiceRequestPermission(user, 'read', knex);
   return getServiceRequestSubmissionDetailForDefinition(knex, tenant, definitionId, submissionId);
+});
+
+export const getServiceRequestSubmissionPaymentLinkAction = withAuth(async (
+  user,
+  { tenant },
+  definitionId: string,
+  submissionId: string
+): Promise<ServiceRequestPaymentLink | null> => {
+  const { knex } = await createTenantKnex();
+  await requireServiceRequestPermission(user, 'read', knex);
+  await requireSubmissionOfDefinition(knex, tenant, definitionId, submissionId);
+  return getSubmissionPaymentLink({ knex, tenant, submissionId });
 });
 
 /**

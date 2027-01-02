@@ -260,13 +260,13 @@ export function MicrosoftEmailSetupDialog({
           onClick={() => void copyValue(adminConsentUrl, t('integrations.microsoft.emailSetup.consent.approvalLink', { defaultValue: 'Approval link' }))}
           disabled={working}
         >
-          <Copy className="mr-2 h-4 w-4" />
+          <Copy className="h-4 w-4" />
           {t('integrations.microsoft.emailSetup.actions.copyApprovalLink', { defaultValue: 'Copy approval link for your admin' })}
         </Button>
       )}
       {adminConsentUrl && !adminConsentGranted && (
         <Button id="microsoft-email-admin-consent-button" type="button" onClick={startAdminConsent} disabled={working}>
-          <ExternalLink className="mr-2 h-4 w-4" />
+          <ExternalLink className="h-4 w-4" />
           {t('integrations.microsoft.emailSetup.actions.approve', { defaultValue: 'Approve in Microsoft' })}
         </Button>
       )}
@@ -341,7 +341,7 @@ export function MicrosoftEmailSetupDialog({
                   onClick={() => choosePath('platform')}
                 >
                   <div className="flex min-w-0 items-start gap-toolbar">
-                    <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-primary-500" />
+                    <KeyRound className="mt-title h-5 w-5 shrink-0 text-primary-500" />
                     <div className="min-w-0 space-y-fact">
                       <div className="flex flex-wrap items-center gap-toolbar font-medium">
                         {t('integrations.microsoft.emailSetup.platform.title', { defaultValue: 'Use the app provided by AlgaPSA' })}
@@ -363,7 +363,7 @@ export function MicrosoftEmailSetupDialog({
                 onClick={() => choosePath('automated')}
               >
                 <div className="flex min-w-0 items-start gap-toolbar">
-                  <WandSparkles className="mt-0.5 h-5 w-5 shrink-0 text-primary-500" />
+                  <WandSparkles className="mt-title h-5 w-5 shrink-0 text-primary-500" />
                   <div className="min-w-0 space-y-fact">
                     <div className="flex flex-wrap items-center gap-toolbar font-medium">
                       {t('integrations.microsoft.emailSetup.automated.title', { defaultValue: 'Create an app in your Microsoft organization' })}
@@ -383,7 +383,7 @@ export function MicrosoftEmailSetupDialog({
                 onClick={() => choosePath('manual')}
               >
                 <div className="flex min-w-0 items-start gap-toolbar">
-                  <Settings2 className="mt-0.5 h-5 w-5 shrink-0 text-primary-500" />
+                  <Settings2 className="mt-title h-5 w-5 shrink-0 text-primary-500" />
                   <div className="min-w-0 space-y-fact">
                     <div className="flex flex-wrap items-center gap-toolbar font-medium">
                       {t('integrations.microsoft.emailSetup.manual.title', { defaultValue: 'Enter an existing app manually' })}
@@ -444,7 +444,7 @@ export function MicrosoftEmailSetupDialog({
                       onClick={() => void copyValue(options?.callbackUri || '', t('integrations.microsoft.emailSetup.fields.redirectUri', { defaultValue: 'Mailbox redirect URI' }))}
                       disabled={!options?.callbackUri}
                     >
-                      <Copy className="mr-toolbar h-3.5 w-3.5" />
+                      <Copy className="h-3.5 w-3.5" />
                       {t('integrations.microsoft.emailSetup.actions.copy', { defaultValue: 'Copy' })}
                     </Button>
                   </div>
@@ -468,7 +468,7 @@ export function MicrosoftEmailSetupDialog({
                       onClick={() => void copyValue(options?.setupCallbackUri || '', t('integrations.microsoft.emailSetup.fields.setupRedirectUri', { defaultValue: 'Admin consent / setup redirect URI' }))}
                       disabled={!options?.setupCallbackUri}
                     >
-                      <Copy className="mr-toolbar h-3.5 w-3.5" />
+                      <Copy className="h-3.5 w-3.5" />
                       {t('integrations.microsoft.emailSetup.actions.copy', { defaultValue: 'Copy' })}
                     </Button>
                   </div>

@@ -55,19 +55,15 @@ export const TagGrid: React.FC<TagGridProps> = ({
             label={tagText}
             title={tagText}
             onClick={() => onTagSelect(tagText)}
-            className={`p-1 rounded-md text-xs text-center transition-colors overflow-hidden min-w-0 truncate ${
-              isSelected ? 'ring-2 ring-primary-500 px-1' : ''
-            }`}
+            size="xs"
+            className={`min-w-0 overflow-hidden ${isSelected ? 'ring-2 ring-primary-500' : ''}`}
             style={{
               backgroundColor,
               color: textColor,
-              display: 'block',
-              whiteSpace: 'nowrap',
-              textOverflow: 'ellipsis',
             }}
             variant="ghost"
           >
-            {tagText}
+            <span className="truncate">{tagText}</span>
           </Button>
         );
       })}

@@ -1,3 +1,4 @@
+import { workflowTagContainer, workflowTagTypes } from '@alga-psa/workflows/runtime/client';
 import type {
   InputMapping,
   MappingValue,
@@ -309,6 +310,16 @@ export const buildActionInputEditorState = (
   const actionInputFields = selectedAction?.inputSchema
     ? extractActionInputFields(selectedAction.inputSchema, selectedAction.inputSchema)
     : [];
+  const mapping = asRecord(config?.inputMapping);
+  const tagTypes = selectedAction && workflowTagTypes(selectedAction.id, mapping?.entity_type);
+  if (tagTypes?.length) {
+    const container = workflowTagContainer(selectedAction.id);
+    const fields = container
+      ? actionInputFields.find((field) => field.name === container)?.children
+      : actionInputFields;
+    const tagsField = fields?.find((field) => field.name === 'tags');
+    if (tagsField) tagsField.workflowTagTypes = tagTypes;
+  }
   const inputMapping = (asRecord(config?.inputMapping) as InputMapping | undefined) ?? {};
   const {
     requiredFields: requiredActionInputFields,

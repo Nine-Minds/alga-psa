@@ -86,12 +86,12 @@ const HuduLayoutCreateTypeButton: React.FC<HuduLayoutCreateTypeButtonProps> = ({
     >
       {isCreating ? (
         <>
-          <RefreshCw className="mr-1 h-3 w-3 animate-spin" />
+          <RefreshCw className="h-3 w-3 animate-spin" />
           {t('integrations.hudu.layoutMap.createType.creating', { defaultValue: 'Creating...' })}
         </>
       ) : (
         <>
-          <Plus className="mr-1 h-3 w-3" />
+          <Plus className="h-3 w-3" />
           {t('integrations.hudu.layoutMap.createType.button', { defaultValue: 'Create type from layout' })}
         </>
       )}

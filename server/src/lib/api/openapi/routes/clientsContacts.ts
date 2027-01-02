@@ -387,6 +387,15 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
   );
 
   const ClientEnvelope = registerSuccessEnvelope(registry, 'ClientEnvelope', clientResponseSchema);
+  const ClientCreateEnvelope = registerSuccessEnvelope(
+    registry,
+    'ClientCreateEnvelope',
+    clientResponseSchema.extend({
+      warnings: zOpenApi.array(zOpenApi.string()).optional().openapi({
+        description: 'Fields that were supplied but not saved. Absent when everything was saved.',
+      }),
+    }),
+  );
   const PaginatedClientEnvelope = registerPaginatedEnvelope(registry, 'PaginatedClientEnvelope', clientResponseSchema);
   const ClientStatsEnvelope = registerSuccessEnvelope(registry, 'ClientStatsEnvelope', clientStatsResponseSchema);
   const ContactEnvelope = registerSuccessEnvelope(registry, 'ClientContactEnvelope', ContactResource);
@@ -438,12 +447,12 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/clients',
     summary: 'Create client',
-    description: 'Inherited ApiBaseController create route for clients. Requires API-key auth and client:create permission.',
+    description: 'Inherited ApiBaseController create route for clients. Requires API-key auth and client:create permission. Billing values other than the new-client defaults (billing_cycle monthly, auto_invoice false) also need billing:update; without it the client is created with default billing settings and data.warnings names the fields that were not saved.',
     tags: [clientTag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: ClientBody } },
     responses: {
-      201: { description: 'Client created.', schema: ClientEnvelope },
+      201: { description: 'Client created. data.warnings is present only when supplied values were not saved.', schema: ClientCreateEnvelope },
       400: { description: 'Invalid request payload.', schema: ApiError },
       401: { description: 'API key missing/invalid or key user not found.', schema: ApiError },
       403: { description: 'Permission denied for client create.', schema: ApiError },

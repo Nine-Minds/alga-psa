@@ -8,6 +8,14 @@ export {
 } from './sendReview';
 
 export { deliverEmailConversationSend, reconcileEmailConversationSends, type EmailConversationDeliveryResult } from './delivery';
+export {
+  readEmailConversationCreation, readEmailConversationComposer,
+  type EmailConversationCreationOptions, type EmailConversationMailbox, type EmailConversationComposerContext,
+} from './reads';
+export {
+  readEmailConversationSendStates, retryEmailConversationSend, closeEmailConversationSend,
+  type EmailConversationSendState, type EmailConversationSendStatus,
+} from './sends';
 
 export { HELD_REPLY_SOURCE_RETENTION_DAYS, purgeExpiredHeldReplySources } from './heldSources';
 export { readHeldReplySource, type HeldReply, type HeldReplySourceResult } from './heldSourceAccess';

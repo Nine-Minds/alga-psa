@@ -148,7 +148,7 @@ export function DraftEditorDialog({
             </div>
           </>
         )}
-        <p className="flex items-center gap-1.5 text-[11.5px] text-[rgb(var(--color-text-400))]">
+        <p className="flex items-center gap-toolbar text-[11.5px] text-[rgb(var(--color-text-400))]">
           <Send className="h-3 w-3" aria-hidden />
           {recipient
             ? t('opportunities.draft.recipient', 'Sends to {{recipient}} through your tenant email provider.', { recipient })

@@ -223,6 +223,21 @@
         "description": "Indique que el cliente aceptó esta cotización fuera del portal del cliente (por ejemplo, por teléfono o correo electrónico). La cotización pasa a Aceptada y se puede convertir como cualquier cotización aceptada. Se registran su nombre y la hora.",
         "note": "Nota (opcional)",
         "notePlaceholder": "Por ejemplo: aceptada por correo electrónico el día 3"
+      },
+      "unsaved": {
+        "title": "¿Guardar los cambios primero?",
+        "submitDescription": "Esta cotización tiene cambios sin guardar. Guárdelos antes de enviarla para aprobación.",
+        "sendDescription": "Esta cotización tiene cambios sin guardar. Guárdelos antes de enviarla al cliente.",
+        "newTotal": "Nuevo total: {{amount}}",
+        "savedTotal": "Total guardado: {{amount}}",
+        "calculationFailed": "No se pudo calcular el nuevo total. Lo verá después de guardar, antes de enviar o presentar nada.",
+        "afterSaving": "Cambios guardados. El total ahora es {{amount}}.",
+        "goBack": "Volver",
+        "saveAndSubmit": "Guardar y enviar",
+        "saveAndContinue": "Guardar y continuar",
+        "submitForApproval": "Enviar para aprobación",
+        "continueToSend": "Continuar para enviar",
+        "close": "Cerrar"
       }
     },
     "errorActions": {

@@ -70,7 +70,7 @@ export function PlatformNotificationBanner({ initialNotices }: {
               <Button
                 id={`platform-notif-dismiss-${notification.notification_id}`}
                 variant="icon"
-                size="icon"
+                size="icon-bare"
                 onClick={() => handleDismiss(notification.notification_id)}
                 aria-label={t('banners.platformNotification.dismiss', {
                   defaultValue: 'Dismiss notification',

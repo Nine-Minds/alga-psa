@@ -498,7 +498,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                 <Button
                   id="contract-actions-menu"
                   variant="ghost"
-                  className="h-control w-control p-0"
+                  size="icon-xs"
                   onClick={(event) => event.stopPropagation()}
                 >
                   <span className="sr-only">
@@ -922,8 +922,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
               <Button
                 id={`upcoming-renewals-row-actions-${row.client_contract_id}`}
                 variant="ghost"
-                size="sm"
-                className="h-control w-control p-0"
+                size="icon-xs"
                 data-testid="upcoming-renewals-row-actions-trigger"
                 disabled={isPending}
               >
@@ -1178,7 +1177,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                   id="quick-add-contract-button"
                   variant="outline"
                 >
-                  <Plus className="mr-toolbar h-4 w-4" />
+                  <Plus className="h-4 w-4" />
                   {t('contractsList.actions.quickAdd', { defaultValue: 'Quick add' })}
                 </Button>
               }

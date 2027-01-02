@@ -37,6 +37,7 @@ export interface ITaggable {
  * Represents a tag that is pending creation (selected in quick add form but not yet persisted).
  */
 export interface PendingTag {
+  definition_id?: string;
   tag_text: string;
   tag_id?: string;
   background_color?: string | null;
@@ -55,6 +56,7 @@ export interface TagDefinition {
   board_id?: string | null;
   background_color?: string | null;
   text_color?: string | null;
+  created_by?: string | null;
   created_at: string;
 }
 

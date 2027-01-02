@@ -68,8 +68,8 @@ vi.mock('lucide-react', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ isOpen, children, title, className }: any) =>
-    (isOpen ? <div data-testid="availability-dialog" data-dialog-class={className}><h1>{title}</h1>{children}</div> : null),
+  Dialog: ({ isOpen, children, title, tall }: any) =>
+    (isOpen ? <div data-testid="availability-dialog" data-tall={tall}><h1>{title}</h1>{children}</div> : null),
 }));
 
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
@@ -610,6 +610,6 @@ describe('AvailabilitySettings rendered regressions', () => {
 
     render(<AvailabilitySettings isOpen onClose={() => {}} />);
 
-    expect(screen.getByTestId('availability-dialog').getAttribute('data-dialog-class')).toContain('h-[85vh]');
+    expect(screen.getByTestId('availability-dialog').getAttribute('data-tall')).toBe('true');
   });
 });

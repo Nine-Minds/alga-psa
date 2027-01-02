@@ -78,8 +78,7 @@ const TimeEntryReadOnly = memo(function TimeEntryReadOnly({
               onEdit(index);
             }}
             variant="ghost"
-            size="sm"
-            className="h-control w-control p-0"
+            size="icon"
               title={t('timeEntryReadOnly.viewEntryDetails', { defaultValue: 'View entry details' })}
             >
               <Eye className="h-4 w-4" />
@@ -94,8 +93,7 @@ const TimeEntryReadOnly = memo(function TimeEntryReadOnly({
                 onEdit(index);
               }}
               variant="ghost"
-              size="sm"
-              className="h-control w-control p-0"
+              size="icon"
             >
               <Pencil className="h-4 w-4" />
             </Button>
@@ -106,8 +104,8 @@ const TimeEntryReadOnly = memo(function TimeEntryReadOnly({
                 onDelete(index);
               }}
               variant="ghost"
-              size="sm"
-              className="h-control w-control p-0 text-red-500 hover:text-red-600"
+              size="icon"
+              className="text-red-500 hover:text-red-600"
             >
               <Trash2 className="h-4 w-4" />
             </Button>

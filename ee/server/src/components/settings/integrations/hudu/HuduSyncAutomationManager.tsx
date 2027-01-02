@@ -272,7 +272,7 @@ export default function HuduSyncAutomationManager() {
 
       <SettingsRow>
         <Button id="hudu-import-all-button" onClick={handleImportAll} disabled={busy || runInFlight}>
-          <DownloadCloud className="mr-2 h-4 w-4" />
+          <DownloadCloud className="h-4 w-4" />
           {isImporting
             ? t('integrations.hudu.settings.sync.importing', { defaultValue: 'Importing…' })
             : t('integrations.hudu.settings.sync.importAll', { defaultValue: 'Import all mapped clients' })}
@@ -283,7 +283,7 @@ export default function HuduSyncAutomationManager() {
           onClick={handleSyncAll}
           disabled={busy || runInFlight}
         >
-          <RefreshCw className="mr-2 h-4 w-4" />
+          <RefreshCw className="h-4 w-4" />
           {isSyncing
             ? t('integrations.hudu.settings.sync.syncing2', { defaultValue: 'Syncing…' })
             : t('integrations.hudu.settings.sync.syncAll', { defaultValue: 'Sync all' })}

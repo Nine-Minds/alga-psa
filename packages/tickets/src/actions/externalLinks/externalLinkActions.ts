@@ -5,12 +5,11 @@ import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import type {
-  ExternalEntityLinkEntityType,
-  ExternalLinkRelationship,
-  ExternalSystemActor,
-  IExternalEntityLink,
+  ExternalSystemOption as SharedExternalSystemOption,
   ITenantExternalSystem,
+  ITicketExternalEntityLink,
   IUserWithRoles,
+  TicketLinkEntityType,
 } from '@alga-psa/types';
 import {
   TICKET_ACTIVITY_ACTOR,
@@ -19,25 +18,29 @@ import {
   TICKET_ACTIVITY_SOURCE,
   writeTicketActivity,
 } from '@alga-psa/shared/lib/ticketActivity';
+import { resolveExternalSystem } from '../../lib/externalSystems';
 import {
-  externalLinkSite,
-  listExternalSystems as buildSystemDefinitions,
-  renderExternalLinkUrl,
-  resolveExternalSystem,
-  safeExternalUrl,
-} from '../../lib/externalSystems';
-import { CUSTOM_EXTERNAL_SYSTEM_KEY_PATTERN } from '@alga-psa/types';
+  CUSTOM_EXTERNAL_SYSTEM_KEY_PATTERN,
+  TICKET_LINK_ENTITY_TYPES,
+  isMspPrincipalUserType,
+  toExternalSystemOptions,
+} from '@alga-psa/types';
 import { authorizeTicketRecordAccess } from '../../lib/ticketRecordAuthorization';
 import {
   ExternalLinkValidationError,
-  assertLinkDestination,
-  assertNoLinkConflict,
+  applyExternalLinkUpdate,
+  deleteExternalLinkRow,
+  findLinksByExternalRecord,
   insertExternalLink,
+  isExternalLinkChanged,
   loadTenantExternalSystems,
+  lockExternalLink,
   prepareExternalLink,
   publishExternalLinkEvent,
-  validatePortalVisibility,
+  selectReadableLinks,
+  toExternalLinkView,
   type AddExternalLinkInput,
+  type ExternalLinkView,
   type UpdateExternalLinkPatch,
 } from './externalLinkPersistence';
 import {
@@ -55,54 +58,13 @@ import {
  * back a persisted link.
  */
 
-export interface ExternalLinkDisplay {
-  /** Readable system name (never a raw key). */
-  label: string;
-  icon: string;
-  /** Resolved link-out, or null when there is nothing safe to open. */
-  href: string | null;
-  /** Human label for the realm field, when the system declares one. */
-  realmLabel: string | null;
-}
-
-export interface ITicketExternalLinkView {
+export interface ITicketExternalLinkView extends ExternalLinkView {
   portal_visible?: boolean;
-  link_id: string;
   ticket_id: string;
-  entity_type: ExternalEntityLinkEntityType;
-  entity_id: string;
-  system: string;
-  external_id: string;
-  external_parent_id: string | null;
-  realm: string | null;
-  url: string | null;
-  title?: string | null;
-  relationship: ExternalLinkRelationship;
-  actor: ExternalSystemActor | null;
-  external_status: string | null;
-  external_updated_at: string | null;
-  last_synced_at: string | null;
-  metadata: Record<string, unknown> | null;
-  created_at: string | null;
-  updated_at: string | null;
-  display: ExternalLinkDisplay;
+  entity_type: TicketLinkEntityType;
 }
 
-export interface ExternalSystemOption {
-  key: string;
-  label: string;
-  labelKey?: string;
-  icon: string;
-  urlTemplate?: string;
-  alternateUrlTemplates?: readonly string[];
-  realmPathSegments?: number;
-  allowTextIdentity?: boolean;
-  realmLabel?: string;
-  realmLabelKey?: string;
-  originCategory: string;
-  isCustom: boolean;
-  url_template: string | null;
-}
+export type ExternalSystemOption = SharedExternalSystemOption;
 
 function tenantTable(conn: Knex | Knex.Transaction, tenant: string, table: string) {
   return tenantDb(conn, tenant).table(table);
@@ -111,12 +73,19 @@ function tenantTable(conn: Knex | Knex.Transaction, tenant: string, table: strin
 /**
  * External links and custom systems are MSP-only (plan §5): client-portal
  * contacts also hold coarse `ticket:read`/`ticket:update`, so possession of the
- * permission is not enough. Reject any non-internal session before touching the
- * tenant-scoped tables.
+ * permission is not enough. Reject anyone but MSP staff and the tenant's own
+ * service principals before touching the tenant-scoped tables.
  */
 function assertInternalUser(user: { user_type?: string }): void {
-  if (user?.user_type !== 'internal') {
+  if (!isMspPrincipalUserType(user?.user_type)) {
     throw new Error('Permission denied: external link actions are internal-only');
+  }
+}
+
+/** Tickets and projects share the tenant's systems, so whoever may change either of them manages the list. */
+async function assertCanManageSystems(user: IUserWithRoles): Promise<void> {
+  if (!(await hasPermission(user, 'ticket', 'update')) && !(await hasPermission(user, 'project', 'update'))) {
+    throw new Error('Permission denied: Cannot manage external systems');
   }
 }
 
@@ -161,36 +130,14 @@ async function authorizeTicketAccess(
 }
 
 function toView(
-  row: IExternalEntityLink,
+  row: ITicketExternalEntityLink,
   tenantSystems: readonly ITenantExternalSystem[],
 ): ITicketExternalLinkView {
-  const definition = resolveExternalSystem(tenantSystems, row.system);
   return {
+    ...toExternalLinkView(row, tenantSystems),
     portal_visible: row.portal_visible === true,
-    link_id: row.link_id ?? '',
     ticket_id: row.ticket_id,
     entity_type: row.entity_type,
-    entity_id: row.entity_id,
-    system: row.system,
-    external_id: row.external_id,
-    external_parent_id: row.external_parent_id ?? null,
-    realm: row.realm ?? null,
-    url: row.url ?? null,
-    title: row.title ?? null,
-    relationship: row.relationship,
-    actor: row.actor ?? null,
-    external_status: row.external_status ?? null,
-    external_updated_at: row.external_updated_at ?? null,
-    last_synced_at: row.last_synced_at ?? null,
-    metadata: row.metadata ?? null,
-    created_at: row.created_at ?? null,
-    updated_at: row.updated_at ?? null,
-    display: {
-      label: definition?.label ?? row.system,
-      icon: definition?.icon ?? 'Link',
-      href: renderExternalLinkUrl(definition, row),
-      realmLabel: definition?.realmLabel ?? null,
-    },
   };
 }
 
@@ -215,7 +162,7 @@ export const getTicketExternalLinks = withAuth(
           loadTenantExternalSystems(trx, tenant),
         ]);
       });
-      return (rows as IExternalEntityLink[]).map((row) => toView(row, systems));
+      return (rows as ITicketExternalEntityLink[]).map((row) => toView(row, systems));
     } catch (error) {
       const expected = externalLinkActionErrorFrom(error);
       if (expected) {
@@ -237,7 +184,7 @@ export const addExternalLink = withAuth(
       const result = await withTransaction(knex, async (trx) => {
         await authorizeTicketAccess(user, trx, tenant, input.ticket_id, 'update');
         const prepared = await prepareExternalLink(trx, tenant, input);
-        const row = await insertExternalLink(trx, tenant, prepared, user.user_id);
+        const row = await insertExternalLink(trx, tenant, prepared, user.user_id) as ITicketExternalEntityLink;
         const systems = await loadTenantExternalSystems(trx, tenant);
         await writeTicketActivity(trx, {
           tenant,
@@ -286,76 +233,11 @@ export const updateExternalLink = withAuth(
       }
       const { knex } = await createTenantKnex();
       const result = await withTransaction(knex, async (trx) => {
-        const existing = await tenantTable(trx, tenant, 'external_entity_links')
-          .where({ link_id: linkId })
-          .forUpdate()
-          .first();
-        if (!existing) {
-          throw new ExternalLinkValidationError('link_not_found', 'External link not found');
-        }
+        const existing = await lockExternalLink<ITicketExternalEntityLink>(trx, tenant, linkId, TICKET_LINK_ENTITY_TYPES);
         await authorizeTicketAccess(user, trx, tenant, existing.ticket_id, 'update');
 
-        const updates: Record<string, unknown> = { updated_at: trx.fn.now() };
-        if (patch.portal_visible !== undefined) {
-          updates.portal_visible = validatePortalVisibility(patch.portal_visible, existing.entity_type);
-        }
-
-        if (patch.url !== undefined) {
-          if (patch.url === null || patch.url === '') {
-            updates.url = null;
-          } else {
-            const safe = safeExternalUrl(patch.url);
-            if (!safe) {
-              throw new ExternalLinkValidationError('invalid_url', 'URL must be a valid http(s) URL');
-            }
-            updates.url = safe;
-          }
-        }
+        const row = await applyExternalLinkUpdate(trx, tenant, existing, patch) as ITicketExternalEntityLink;
         const systems = await loadTenantExternalSystems(trx, tenant);
-        const definition = resolveExternalSystem(systems, existing.system);
-        const target = {
-          external_id: existing.external_id,
-          realm: existing.realm ?? null,
-          url: updates.url !== undefined ? (updates.url as string | null) : (existing.url ?? null),
-        };
-
-        const relationship = patch.relationship ?? existing.relationship;
-        if (relationship !== existing.relationship
-          || externalLinkSite(definition, target) !== externalLinkSite(definition, existing)) {
-          // Identity (origin/mirror) and citation (reference) links follow different uniqueness
-          // rules, so changing the relationship re-runs the pre-check for the new one. So does a new
-          // URL on a link stored without a site, because the URL then says which record it is.
-          await assertNoLinkConflict(
-            trx,
-            tenant,
-            {
-              entity_type: existing.entity_type,
-              entity_id: existing.entity_id,
-              system: existing.system,
-              external_parent_id: existing.external_parent_id ?? null,
-              ...target,
-              relationship,
-            },
-            linkId,
-          );
-          updates.relationship = relationship;
-        }
-
-        if (patch.title !== undefined) updates.title = patch.title?.trim() || null;
-        if (patch.actor !== undefined) updates.actor = patch.actor;
-        if (patch.external_status !== undefined) updates.external_status = patch.external_status;
-        if (patch.external_updated_at !== undefined) updates.external_updated_at = patch.external_updated_at;
-        if (patch.last_synced_at !== undefined) updates.last_synced_at = patch.last_synced_at;
-        if (patch.metadata !== undefined) updates.metadata = patch.metadata;
-
-        // Apply the registry destination contract on edits as well as creates.
-        // Retained source identities may have no URL.
-        assertLinkDestination(definition, target);
-
-        const [row] = await tenantTable(trx, tenant, 'external_entity_links')
-          .where({ link_id: linkId })
-          .update(updates)
-          .returning('*');
         if (patch.portal_visible !== undefined && patch.portal_visible !== (existing.portal_visible === true)) {
           await writeTicketActivity(trx, {
             tenant,
@@ -380,9 +262,9 @@ export const updateExternalLink = withAuth(
             },
           });
         }
-        return { row: row as IExternalEntityLink, systems };
+        return { row, systems, changed: isExternalLinkChanged(existing, row) };
       });
-      await publishExternalLinkEvent('TICKET_EXTERNAL_LINK_UPDATED', tenant, result.row, user.user_id);
+      if (result.changed) await publishExternalLinkEvent('TICKET_EXTERNAL_LINK_UPDATED', tenant, result.row, user.user_id);
       return toView(result.row, result.systems);
     } catch (error) {
       const expected = externalLinkActionErrorFrom(error);
@@ -403,15 +285,9 @@ export const removeExternalLink = withAuth(
       }
       const { knex } = await createTenantKnex();
       const removed = await withTransaction(knex, async (trx) => {
-        const existing = await tenantTable(trx, tenant, 'external_entity_links')
-          .where({ link_id: linkId })
-          .forUpdate()
-          .first();
-        if (!existing) {
-          throw new ExternalLinkValidationError('link_not_found', 'External link not found');
-        }
+        const existing = await lockExternalLink<ITicketExternalEntityLink>(trx, tenant, linkId, TICKET_LINK_ENTITY_TYPES);
         await authorizeTicketAccess(user, trx, tenant, existing.ticket_id, 'update');
-        await tenantTable(trx, tenant, 'external_entity_links').where({ link_id: linkId }).del();
+        await deleteExternalLinkRow(trx, tenant, linkId);
         const systems = await loadTenantExternalSystems(trx, tenant);
         await writeTicketActivity(trx, {
           tenant,
@@ -436,7 +312,7 @@ export const removeExternalLink = withAuth(
             entity_type: existing.entity_type,
           },
         });
-        return existing as IExternalEntityLink;
+        return existing;
       });
       await publishExternalLinkEvent('TICKET_EXTERNAL_LINK_REMOVED', tenant, removed, user.user_id);
       return { link_id: linkId };
@@ -478,49 +354,23 @@ export const findTicketByExternalLink = withAuth(
       if (!(await hasPermission(user, 'ticket', 'read'))) {
         throw new Error('Permission denied: Cannot read ticket links');
       }
-      const externalId = input.external_id?.trim();
-      if (!input.system || !externalId) {
-        throw new ExternalLinkValidationError('external_id_required', 'External ID is required');
-      }
       const { knex } = await createTenantKnex();
       if (!await canSearchTicketOrigins(knex, tenant, user)) return null;
       return await withTransaction(knex, async (trx) => {
-        const query = tenantTable(trx, tenant, 'external_entity_links')
-          .where({ system: input.system, external_id: externalId });
-        if (input.external_parent_id != null) {
-          query.where({ external_parent_id: input.external_parent_id });
-        }
-        query.orderBy([{ column: 'entity_type', order: 'asc' }, { column: 'created_at', order: 'asc' }]);
-        const rows = (await query) as IExternalEntityLink[];
-        const systems = await loadTenantExternalSystems(trx, tenant);
-        const definition = resolveExternalSystem(systems, input.system);
-        const oldestPerSite = new Map<string, IExternalEntityLink>();
-        for (const row of rows) {
-          const site = externalLinkSite(definition, row) ?? '';
-          if (input.realm != null && site !== input.realm.trim()) continue;
-          if (!oldestPerSite.has(site)) oldestPerSite.set(site, row);
-        }
-        if (oldestPerSite.size === 0) {
-          return null;
-        }
+        const { links, systems } = await findLinksByExternalRecord<ITicketExternalEntityLink>(
+          trx, tenant, input, TICKET_LINK_ENTITY_TYPES,
+        );
+        if (links.length === 0) return null;
 
-        // Authorize each owning ticket before leaking link data. A ticket the caller cannot read must
-        // not surface as an ambiguity either.
-        const readable = new Map<string, IExternalEntityLink>();
-        let refusal: unknown;
-        for (const row of oldestPerSite.values()) {
-          if (readable.has(row.ticket_id)) continue;
-          try {
-            await authorizeTicketAccess(user, trx, tenant, row.ticket_id, 'read');
-            readable.set(row.ticket_id, row);
-          } catch (error) {
-            if (!externalLinkActionErrorFrom(error)) throw error;
-            refusal ??= error;
-          }
-        }
-        if (readable.size === 0) throw refusal;
+        // Authorize each owning ticket before leaking link data.
+        const readable = await selectReadableLinks(
+          links,
+          (row) => row.ticket_id,
+          (row) => authorizeTicketAccess(user, trx, tenant, row.ticket_id, 'read'),
+          (error) => externalLinkActionErrorFrom(error) !== null,
+        );
 
-        const candidates = [...readable.values()].map((row) => ({
+        const candidates = readable.map((row) => ({
           ticket_id: row.ticket_id,
           link: toView(row, systems),
         }));
@@ -540,28 +390,10 @@ export const listExternalSystems = withAuth(
   async (user, { tenant }): Promise<ExternalSystemOption[] | ExternalLinkActionError> => {
     try {
       assertInternalUser(user);
-      if (!(await hasPermission(user, 'ticket', 'update'))) {
-        throw new Error('Permission denied: Cannot read external systems');
-      }
+      await assertCanManageSystems(user);
       const { knex } = await createTenantKnex();
       const rows = await loadTenantExternalSystems(knex, tenant);
-      const definitions = buildSystemDefinitions(rows);
-      const customKeys = new Set(rows.map((row) => row.key));
-      return definitions.map((definition) => ({
-        key: definition.key,
-        label: definition.label,
-        labelKey: definition.labelKey,
-        icon: definition.icon,
-        urlTemplate: definition.urlTemplate,
-        alternateUrlTemplates: definition.alternateUrlTemplates,
-        realmPathSegments: definition.realmPathSegments,
-        allowTextIdentity: definition.allowTextIdentity,
-        realmLabel: definition.realmLabel,
-        realmLabelKey: definition.realmLabelKey,
-        originCategory: definition.originCategory,
-        isCustom: customKeys.has(definition.key),
-        url_template: rows.find((row) => row.key === definition.key)?.url_template ?? null,
-      }));
+      return toExternalSystemOptions(rows);
     } catch (error) {
       const expected = externalLinkActionErrorFrom(error);
       if (expected) {
@@ -580,9 +412,7 @@ export const upsertTenantExternalSystem = withAuth(
   ): Promise<{ key: string; label: string; url_template: string | null } | ExternalLinkActionError> => {
     try {
       assertInternalUser(user);
-      if (!(await hasPermission(user, 'ticket', 'update'))) {
-        throw new Error('Permission denied: Cannot manage external systems');
-      }
+      await assertCanManageSystems(user);
       const key = input.key?.trim() ?? '';
       if (!CUSTOM_EXTERNAL_SYSTEM_KEY_PATTERN.test(key)) {
         throw new ExternalLinkValidationError('invalid_system_key', 'Custom system keys must match custom:<slug>');
@@ -619,9 +449,7 @@ export const deleteTenantExternalSystem = withAuth(
   async (user, { tenant }, key: string): Promise<{ key: string } | ExternalLinkActionError> => {
     try {
       assertInternalUser(user);
-      if (!(await hasPermission(user, 'ticket', 'update'))) {
-        throw new Error('Permission denied: Cannot manage external systems');
-      }
+      await assertCanManageSystems(user);
       const { knex } = await createTenantKnex();
       const inUse = await tenantTable(knex, tenant, 'external_entity_links')
         .where({ system: key })

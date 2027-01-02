@@ -58,25 +58,6 @@ export const Tenant = {
     }
   },
 
-  insert: async (knexOrTrx: Knex | Knex.Transaction, tenant: ITenant): Promise<ITenant> => {
-    try {
-      logger.info('Inserting tenant:', tenant);
-
-      if (!tenant.tenant) {
-        throw new Error('Tenant id is required to insert tenant');
-      }
-
-      const [insertedTenant] = await tenantDb(knexOrTrx, tenant.tenant)
-        .table<ITenant>('tenants')
-        .insert(tenant)
-        .returning('*');
-      return insertedTenant;
-    } catch (error) {
-      logger.error('Error inserting tenant:', error);
-      throw error;
-    }
-  },
-
   update: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, tenantData: Partial<ITenant>): Promise<void> => {
     try {
       await tenantDb(knexOrTrx, tenant)

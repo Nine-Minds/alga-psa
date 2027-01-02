@@ -56,7 +56,7 @@ function ActiveBanner({ migrationJobId }: Pick<TenantImportMode, 'migrationJobId
   const router = useRouter();
   return (
     <Alert id="tenant-import-banner" variant="warning" className="rounded-none border-x-0 border-t-0 shadow-none">
-      <AlertDescription className="flex items-center justify-between gap-4">
+      <AlertDescription className="flex items-center justify-between gap-block">
         <span>{t('importExport.tenantImport.banner.message', { defaultValue: 'Data from another workspace is being imported here. Until an administrator confirms it, please do not create or change records. Emails, scheduled jobs, API keys and webhooks are off.' })}</span>
         {migrationJobId && (
           <Button id="tenant-import-banner-open-button" variant="link" size="xs" className="flex-shrink-0"

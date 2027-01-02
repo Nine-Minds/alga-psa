@@ -56,6 +56,7 @@ import {
 import {
   AUTOMATIC_DISCOUNT_MAPPING_ID,
   DISCOUNT_MAPPING_ENTITY_TYPE,
+  PROVIDER_TAX_MAPPING_ID,
   isSharedMappingTarget,
 } from '@alga-psa/types';
 
@@ -279,6 +280,9 @@ async function assertLocalEntityOwnership(
       return;
     }
     case 'tax_code': {
+      if (entityId === PROVIDER_TAX_MAPPING_ID) {
+        return;
+      }
       const row = await db.table('tax_regions').where({ region_code: entityId }).first('region_code');
       if (!row) {
         throw new ExpectedExternalMappingError(

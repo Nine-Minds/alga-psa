@@ -1,0 +1,43 @@
+[
+  {
+    "id": "F001",
+    "description": "Extract top-level Message, ErrorNumber, Type, and flat or nested Element invoice identifiers and ValidationErrors on Xero HTTP 400 responses in XeroClientService.normalizeError",
+    "implemented": true,
+    "prdRefs": [
+      "Functional requirements > 1. Xero 400 normalization and structured logging"
+    ]
+  },
+  {
+    "id": "F002",
+    "description": "Include a concise, sanitized provider validation summary in the normalized XERO_VALIDATION_ERROR and log allowlisted diagnostic fields including xero-correlation-id",
+    "implemented": true,
+    "prdRefs": [
+      "Functional requirements > 1. Xero 400 normalization and structured logging"
+    ]
+  },
+  {
+    "id": "F003",
+    "description": "Persist a sanitized batch-level accounting_export_errors row in AccountingExportService.persistAdapterFailure even when AppError.details.errors is empty (e.g., XERO_VALIDATION_ERROR with Elements: [], XERO_API_ERROR, XERO_UNAUTHORIZED)",
+    "implemented": true,
+    "prdRefs": [
+      "Functional requirements > 2. Guaranteed failure persistence"
+    ]
+  },
+  {
+    "id": "F004",
+    "description": "Propagate the concise sanitized provider rejection reason into accounting_export_batches.notes, accounting_sync_operations.last_error, and accounting_sync_export_error inbox tasks",
+    "implemented": true,
+    "prdRefs": [
+      "Functional requirements > 2. Guaranteed failure persistence",
+      "Functional requirements > 3. Propagation to sync operations and inbox tasks"
+    ]
+  },
+  {
+    "id": "F005",
+    "description": "Enforce PII and payload sanitization (sanitizeProviderMessage and sanitizeExportErrorMetadata) plus length capping across all persisted and logged Xero validation error surfaces",
+    "implemented": true,
+    "prdRefs": [
+      "Risks and rollout notes"
+    ]
+  }
+]

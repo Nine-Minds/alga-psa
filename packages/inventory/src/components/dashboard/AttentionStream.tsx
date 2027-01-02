@@ -3,6 +3,7 @@
 import React from 'react';
 import { AlertTriangle, ArrowRight, FileText, ListChecks, Package, ReceiptText, RotateCcw, Truck } from 'lucide-react';
 import { BentoTile } from '@alga-psa/ui/components/bento/BentoTile';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { cn } from '@alga-psa/ui/lib/utils';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type {
@@ -372,11 +373,11 @@ function AttentionRow({ item }: { item: AttentionItem }) {
         <Dot tone={item.band === 'red' ? 'red' : item.band === 'amber' ? 'amber' : 'info'} />
       </div>
       <div className="min-w-0">
-        <div className="mb-1.5 flex min-w-0 items-center gap-toolbar">
-          <span className={cn('inline-flex flex-shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold lowercase', chipTone[item.category])}>
+        <div className="mb-head flex min-w-0 items-center gap-toolbar">
+          <Badge size="sm" className={cn('flex-shrink-0 lowercase border-transparent', chipTone[item.category])}>
             <RowIcon item={item} />
             {kindLabel(item, t)}
-          </span>
+          </Badge>
         </div>
         <div className="min-w-0 text-sm font-medium text-[rgb(var(--color-text-800))]">
           {item.name ? (
@@ -404,13 +405,13 @@ function AttentionRow({ item }: { item: AttentionItem }) {
         <div className={cn('tabular-nums text-sm font-medium text-[rgb(var(--color-text-900))]', rowMetric.hot && 'text-red-600 dark:text-red-400')}>
           {rowMetric.main}
         </div>
-        {rowMetric.sub ? <div className="mt-0.5 text-[11px] text-[rgb(var(--color-text-500))]">{rowMetric.sub}</div> : null}
+        {rowMetric.sub ? <div className="mt-title text-[11px] text-[rgb(var(--color-text-500))]">{rowMetric.sub}</div> : null}
       </div>
       <a
         id={`inventory-dashboard-attention-action-${item.id}`}
         href={item.action.href}
         className={cn(
-          'col-span-2 inline-flex h-8 items-center justify-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-colors md:col-span-1',
+          'col-span-2 inline-flex h-control items-center justify-center gap-toolbar rounded-md border px-inset-x text-xs font-semibold transition-colors md:col-span-1',
           item.action.primary
             ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))]'
             : 'border-[rgb(var(--color-border-300))] text-[rgb(var(--color-primary-600))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))]',
@@ -441,13 +442,13 @@ export function AttentionStream({ items, urgentCount }: AttentionStreamProps) {
               {t('dashboard.attention.title', 'Needs attention')}
             </h2>
             {urgentCount > 0 ? (
-              <span className="flex-shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">
+              <Badge className="flex-shrink-0 bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300 border-transparent">
                 {t('dashboard.attention.urgent', '{{count}} urgent', { count: urgentCount })}
-              </span>
+              </Badge>
             ) : null}
           </div>
         </div>
-        <div className="flex flex-wrap gap-1.5 pb-2">
+        <div className="flex flex-wrap gap-toolbar pb-head">
           {FILTERS.map((next) => (
             <button
               key={next}
@@ -455,7 +456,7 @@ export function AttentionStream({ items, urgentCount }: AttentionStreamProps) {
               type="button"
               onClick={() => setFilter(next)}
               className={cn(
-                'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                'rounded-full border px-inset-x py-fact text-xs font-medium transition-colors',
                 filter === next
                   ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-500))] text-white'
                   : 'border-[rgb(var(--color-border-300))] text-[rgb(var(--color-text-600))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))]',
@@ -476,7 +477,7 @@ export function AttentionStream({ items, urgentCount }: AttentionStreamProps) {
             if (rows.length === 0) return null;
             return (
               <section key={band} id={`inventory-dashboard-attention-band-${band}`}>
-                <div className="flex items-center gap-toolbar border-t border-[rgb(var(--color-border-100))] px-tile-x py-2">
+                <div className="flex items-center gap-toolbar border-t border-[rgb(var(--color-border-100))] px-tile-x py-list-row">
                   <Dot tone={band === 'red' ? 'red' : band === 'amber' ? 'amber' : 'info'} />
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))]">
                     {bandLabel(band, t)}

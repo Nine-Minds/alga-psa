@@ -29,6 +29,8 @@ import { persistInvoiceCharges, persistManualInvoiceCharges, recalculatePercenta
 import QuoteActivity from '../models/quoteActivity';
 import { remarkProviderInvoiceTax } from '../lib/tax-provider/remarkInvoiceTax';
 import { queueTaxProviderCommit } from '../lib/tax-provider/queueCommit';
+import { queueTaxProviderRefund } from '../lib/tax-provider/queueRefund';
+import { handleDeletedTaxProviderInvoice } from '../lib/tax-provider/queueVoid';
 import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { QUOTE_ACTIVITY_TYPES } from '../lib/quoteActivityTypes';
 import { reconcileAutomaticInvoiceAdjustments } from '../services/invoiceAutomaticAdjustments';
@@ -1256,6 +1258,8 @@ export async function finalizeInvoiceWithKnex(
      * Ignored on CE builds and unbound invoices.
      */
     marketplaceVersionExpectation?: MarketplaceFinalizationVersionExpectationBridge;
+    /** Optional original invoice id linked when finalizing a negative credit note. */
+    originalInvoiceId?: string | null;
   } = {},
 ): Promise<{ warnings: FinalizeWarning[] }> {
   const warnings: FinalizeWarning[] = [];
@@ -1622,11 +1626,17 @@ export async function finalizeInvoiceWithKnex(
       }
     }
 
-    // The provider hears of the finalize from the queue, never from here. A
-    // negative invoice is committed like any other until credit notes are
-    // refunded instead (PRD §3.6).
+    // The provider hears of the finalize from the queue, never from here.
+    // Credit notes (negative-total invoices) reach the provider as refunds;
+    // standard and prepayment invoices are committed.
     if (isTaxProviderInvoice(invoice)) {
-      await queueTaxProviderCommit(trx, tenant, invoiceId);
+      if (handlingKind === 'negative_total') {
+        await queueTaxProviderRefund(trx, tenant, invoiceId, {
+          originalInvoiceId: options.originalInvoiceId,
+        });
+      } else {
+        await queueTaxProviderCommit(trx, tenant, invoiceId);
+      }
     }
 
     // Audit row in the same transaction: a failed audit rolls the finalize back.
@@ -3273,6 +3283,13 @@ export async function deleteInvoiceWithKnex(
     // deleting the invoice row so restrictive composite FKs do not block
     // editable draft deletion (inert on CE builds and unbound invoices).
     await deleteDraftInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, invoiceId);
+
+    // 10d. For a provider invoice, queue a self-contained void (finalized) or
+    // cancel queued work (draft) before deleting the invoice row, which
+    // cascades tax_provider_documents.
+    if (isTaxProviderInvoice(invoice)) {
+      await handleDeletedTaxProviderInvoice(trx, tenant, invoice);
+    }
 
     // 11. Delete invoice record
     await tenantScopedTable(trx, tenant, 'invoices')

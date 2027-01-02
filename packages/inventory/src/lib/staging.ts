@@ -20,7 +20,13 @@ import {
   type AllocationCounter,
   type UnitClaimRefusal,
 } from './allocation';
-import { evaluateConsumption, InsufficientStockError, stockConflictResultFrom, type StockConflictDetail } from './consume';
+import {
+  evaluateConsumption,
+  InsufficientStockError,
+  insufficientStockMessageFrom,
+  stockConflictResultFrom,
+  type StockConflictDetail,
+} from './consume';
 import { addMaterial, MaterialValidationError, removeMaterialInTransaction } from './materials';
 import type { StockConflictResult } from './stockConflict';
 import { resolveTenantCurrency } from './tenantCurrency';
@@ -758,6 +764,7 @@ export async function installLines(
   opts: {
     projectId?: string;
     allowReservedOverride?: boolean;
+    includeStockCounts?: boolean;
     authorizeProject?: (trx: Knex.Transaction, projectId: string) => Promise<void>;
     custody?: StagingCustodyContext;
   } = {},
@@ -827,10 +834,13 @@ export async function installLines(
         ...(isTransaction || assetWarnings.length ? { warnings: assetWarnings } : {}),
       });
     } catch (error) {
-      const conflict = stockConflictResultFrom(error);
+      const includeCounts = opts.includeStockCounts === true;
+      const conflict = stockConflictResultFrom(error, { includeCounts });
       if (conflict) {
         results.push({ staging_line_id: id, ok: false, message: conflict.stockConflict.message, stockConflict: conflict.stockConflict });
-      } else if (error instanceof StagingError || error instanceof MaterialValidationError || error instanceof InsufficientStockError) {
+      } else if (error instanceof InsufficientStockError) {
+        results.push({ staging_line_id: id, ok: false, message: insufficientStockMessageFrom(error, { includeCounts }) });
+      } else if (error instanceof StagingError || error instanceof MaterialValidationError) {
         results.push({ staging_line_id: id, ok: false, message: error.message });
       } else {
         throw error;

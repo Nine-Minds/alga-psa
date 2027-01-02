@@ -2,7 +2,6 @@
 
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { authorizeProjectRecordAccess } from '@alga-psa/authorization/projectReadAuthorization';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type {
   IProjectBillingCapUsage,
@@ -38,6 +37,7 @@ import {
 } from '../services/projectBillingService';
 import { persistProjectBillingConfigUpdate } from '../services/projectBillingConfigUpdateService';
 import { withProjectBillingActionErrors } from './projectBillingActionErrors';
+import { requireReadableProject } from './projectBillingAuthorization';
 import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
 import {
   ticketProjectAttributionJoin,
@@ -117,39 +117,6 @@ export async function assertProjectBillingMutationPermission(
 function revalidateProjectBilling(projectId: string): void {
   revalidatePath(`/msp/projects/${projectId}`);
   revalidatePath('/msp/billing');
-}
-
-async function requireProject(
-  connection: DbConnection,
-  tenant: string,
-  projectId: string,
-): Promise<{ project_id: string; client_id: string }> {
-  const project = await tenantDb(connection, tenant).table('projects')
-    .where({ project_id: projectId })
-    .select('project_id', 'client_id')
-    .first<{ project_id: string; client_id: string }>();
-  if (!project) {
-    throw new Error('Project not found');
-  }
-  return project;
-}
-
-/** A project the user cannot open is refused exactly like a missing one. */
-async function requireReadableProject(
-  connection: DbConnection,
-  tenant: string,
-  user: IUserWithRoles,
-  projectId: string,
-): Promise<{ client_id: string }> {
-  try {
-    const project = await authorizeProjectRecordAccess(connection, tenant, user, projectId, 'read');
-    return { client_id: project.client_id };
-  } catch (error) {
-    if (error instanceof Error && error.message === 'Permission denied: Cannot access project') {
-      throw new Error('Project not found');
-    }
-    throw error;
-  }
 }
 
 async function readClientDefaultCurrency(
@@ -581,7 +548,7 @@ export const createProjectBillingConfig = withAuth(withProjectBillingActionError
   validateConfigModelFields(parsed);
 
   const created = await withTransaction(knex, async (trx: Knex.Transaction) => {
-    const project = await requireProject(trx, tenant, parsed.project_id);
+    const project = await requireReadableProject(trx, tenant, user, parsed.project_id, 'Project not found');
     const currencies = await resolveAllowedProjectCurrencies(trx, tenant, project.client_id);
     if (parsed.currency) {
       assertProjectCurrencyAllowed(parsed.currency, currencies);
@@ -637,6 +604,7 @@ export const updateProjectBillingConfig = withAuth(withProjectBillingActionError
   const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
     const existing = await ProjectBillingConfig.getById(configId, trx);
     if (!existing) throw new Error('Project billing config not found');
+    const project = await requireReadableProject(trx, tenant, user, existing.project_id, 'Project billing config not found');
 
     const entries = await ProjectBillingScheduleEntry.listByConfig(configId, trx);
     if (parsed.billing_model && parsed.billing_model !== existing.billing_model) {
@@ -645,7 +613,6 @@ export const updateProjectBillingConfig = withAuth(withProjectBillingActionError
       }
     }
 
-    const project = await requireProject(trx, tenant, existing.project_id);
     if (Object.prototype.hasOwnProperty.call(parsed, 'currency')) {
       assertProjectCurrencyAllowed(
         parsed.currency,
@@ -712,6 +679,7 @@ export const recalculateProjectTotalFromSchedule = withAuth(withProjectBillingAc
       .forUpdate()
       .first();
     if (!lockedConfig) throw new Error('Project billing config not found');
+    await requireReadableProject(trx, tenant, user, lockedConfig.project_id, 'Project billing config not found');
     if (lockedConfig.billing_model !== 'fixed_price' || lockedConfig.total_price == null) {
       throw new Error('Only fixed-price project schedules can recalculate the project total');
     }
@@ -810,6 +778,7 @@ export const deleteProjectBillingConfig = withAuth(withProjectBillingActionError
   const deletedConfig = await withTransaction(knex, async (trx: Knex.Transaction) => {
     const config = await ProjectBillingConfig.getById(configId, trx);
     if (!config) throw new Error('Project billing config not found');
+    await requireReadableProject(trx, tenant, user, config.project_id, 'Project billing config not found');
     const entries = await ProjectBillingScheduleEntry.listByConfig(configId, trx);
     if (entries.some((entry) => entry.status === 'invoiced')) {
       throw new Error('Project billing config cannot be deleted after an entry has been invoiced');
@@ -854,6 +823,7 @@ export const upsertPhaseRateOverride = withAuth(withProjectBillingActionErrors(a
       .select('phase_id', 'project_id')
       .first<{ phase_id: string; project_id: string }>();
     if (!phase) throw new Error('Project phase not found');
+    await requireReadableProject(trx, tenant, user, phase.project_id, 'Project phase not found');
     if (!await ProjectBillingConfig.getByProject(phase.project_id, trx)) {
       throw new Error('Project billing is not enabled');
     }
@@ -909,7 +879,8 @@ export const deletePhaseRateOverride = withAuth(withProjectBillingActionErrors(a
       .where({ phase_id: override.phase_id })
       .select('project_id')
       .first<{ project_id: string }>();
-    if (!phase) throw new Error('Project phase not found');
+    if (!phase) throw new Error('Project phase rate override not found');
+    await requireReadableProject(trx, tenant, user, phase.project_id, 'Project phase rate override not found');
     if (!await ProjectPhaseRateOverride.delete(overrideId, trx)) {
       throw new Error('Project phase rate override not found');
     }

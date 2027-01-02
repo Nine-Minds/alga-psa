@@ -72,11 +72,3 @@ export interface IUserAuthenticated {
   isValid: boolean;
   user: IUser | null;
 }
-
-export interface TPasswordCriteria {
-  minLength: boolean;
-  hasUppercase: boolean;
-  hasLowercase: boolean;
-  hasNumber: boolean;
-  hasSpecial: boolean;
-}

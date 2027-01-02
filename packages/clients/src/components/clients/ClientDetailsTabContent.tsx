@@ -137,7 +137,7 @@ const TextDetailItem: React.FC<{
           }
         }}
         onBlur={handleBlur}
-        className={`w-full px-3 py-2 text-sm border rounded-md focus:outline-none focus:ring-2 transition-all duration-200 ${
+        className={`w-full text-sm border rounded-md focus:outline-none focus:ring-2 transition-all duration-200 ${
           error
             ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
             : 'border-[rgb(var(--color-border-200))] focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent'
@@ -145,7 +145,7 @@ const TextDetailItem: React.FC<{
       />
       <FieldWarnings warnings={warnings.length > 0 ? warnings : externalWarnings ?? []} />
       {error && (
-        <span className="text-xs text-red-600 mt-1">{error}</span>
+        <span className="text-xs text-red-600 mt-fact">{error}</span>
       )}
     </div>
   );
@@ -168,7 +168,7 @@ const FieldContainer: React.FC<{
   }, true, automationId);
 
   return (
-    <div className="space-y-2" {...automationIdProps}>
+    <div className="space-y-head" {...automationIdProps}>
       {children}
     </div>
   );
@@ -467,7 +467,7 @@ export function ClientDetailsTabContent({
               {inboundEmailDomains.length > 0 ? (
                 <div className="space-y-board-card">
                   {inboundEmailDomains.map((d) => (
-                    <div key={d.id} className="flex items-center justify-between rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2">
+                    <div key={d.id} className="flex items-center justify-between rounded-md border border-[rgb(var(--color-border-200))] p-inset">
                       <div className="flex flex-col">
                         <span className="text-sm text-[rgb(var(--color-text-800))]">{d.domain}</span>
                         <label className="flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-600))]">
@@ -536,7 +536,7 @@ export function ClientDetailsTabContent({
               {clientNameAliases.length > 0 ? (
                 <div className="space-y-board-card">
                   {clientNameAliases.map((a) => (
-                    <div key={a.id} className="flex items-center justify-between rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2">
+                    <div key={a.id} className="flex items-center justify-between rounded-md border border-[rgb(var(--color-border-200))] p-inset">
                       <span className="text-sm text-[rgb(var(--color-text-800))]">{a.alias}</span>
                       <Button
                         id={`client-name-alias-remove-${a.id}`}
@@ -682,7 +682,7 @@ export function ClientDetailsTabContent({
             validateField={validateAnnualRevenueField}
           />
 
-          <div className="space-y-2">
+          <div className="space-y-head">
             <ClientLanguagePreference
               clientId={editedClient.client_id}
               clientName={editedClient.client_name}
@@ -772,7 +772,7 @@ export function ClientDetailsTabContent({
 
       <DrawerFooter className="items-center">
         {hasAttemptedSubmit && Object.keys(fieldErrors).some(key => fieldErrors[key]) && (
-          <span role="alert" className="text-sm text-red-600 mr-2">
+          <span role="alert" className="text-sm text-red-600 mr-toolbar">
             {t('clientDetails.requiredFields', { defaultValue: 'Please fill in all required fields' })}
           </span>
         )}

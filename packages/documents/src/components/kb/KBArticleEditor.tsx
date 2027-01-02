@@ -584,14 +584,14 @@ export default function KBArticleEditor({
         onClick={() => void saveArticle()}
         disabled={isSaving}
       >
-        <Save className="w-4 h-4 mr-toolbar" />
+        <Save className="w-4 h-4" />
         {isSaving
           ? t('common:actions.saving', { defaultValue: 'Saving…' })
           : t('common:actions.save', { defaultValue: 'Save' })}
       </Button>
       {onDone && (
         <Button id={`kb-editor-done${idSuffix}`} onClick={() => void handleDone()} disabled={isSaving}>
-          <Check className="w-4 h-4 mr-toolbar" />
+          <Check className="w-4 h-4" />
           {t('common:actions.done', { defaultValue: 'Done' })}
         </Button>
       )}
@@ -611,7 +611,7 @@ export default function KBArticleEditor({
             </Badge>
             {isStale && (
               <Badge className="bg-orange-100 text-orange-700">
-                <AlertCircle className="w-3 h-3 mr-1" />
+                <AlertCircle className="w-3 h-3" />
                 {t('editor.badges.reviewOverdue', { defaultValue: 'Review overdue' })}
               </Badge>
             )}
@@ -667,10 +667,10 @@ export default function KBArticleEditor({
         <div className="w-full lg:w-80 space-y-block">
           {/* Article Stats */}
           <Card>
-            <CardHeader className="pb-2">
+            <CardHeader>
               <CardTitle className="text-sm font-medium">{t('editor.stats.title', { defaultValue: 'Statistics' })}</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent className="space-y-head">
               <div className="flex items-center justify-between text-sm">
                 <span className="flex items-center gap-toolbar text-muted-foreground">
                   <Eye className="w-4 h-4" />
@@ -706,7 +706,7 @@ export default function KBArticleEditor({
 
           {/* Metadata Form */}
           <Card>
-            <CardHeader className="pb-2">
+            <CardHeader>
               <CardTitle className="text-sm font-medium">{t('editor.metadata.title', { defaultValue: 'Metadata' })}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-field">
@@ -791,7 +791,7 @@ export default function KBArticleEditor({
                     }}
                   />
                   {clientScope === 'restricted' && (
-                    <div className="mt-2">
+                    <div className="mt-head">
                       <AsyncClientPicker
                         id="kb-editor-client-restriction"
                         selectedClientIds={restrictedClientIds}
@@ -864,7 +864,7 @@ export default function KBArticleEditor({
 
           {/* Tags */}
           <Card>
-            <CardHeader className="pb-2">
+            <CardHeader>
               <CardTitle className="text-sm font-medium flex items-center gap-toolbar">
                 <Tags className="w-4 h-4" />
                 {t('editor.tags.title', { defaultValue: 'Tags' })}

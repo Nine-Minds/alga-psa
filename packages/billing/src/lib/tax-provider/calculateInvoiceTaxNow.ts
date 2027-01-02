@@ -20,6 +20,10 @@ import { captureDraftInvoiceMarketplaceEvidenceSnapshotBridge } from '../../serv
 import { reconcileInvoiceAdjustmentTransaction, recomputeInvoiceHeaderTotals } from '../../services/invoiceService';
 import { buildTaxableDocument } from './buildTaxableDocument';
 import {
+  assertTaxProviderAnswerMatches,
+  buildTaxProviderLineResultRows,
+} from './calculationValidation';
+import {
   isTaxProviderError,
   TaxProviderError,
   type TaxProviderFailureKind,
@@ -83,7 +87,7 @@ export async function calculateInvoiceTaxNow(
       if (isTaxProviderError(error)) throw error;
       throw new TaxProviderError(messageOf(error), { reason: 'unavailable', ambiguous: true, cause: error });
     });
-    assertAnswerMatches(input, calculation);
+    assertTaxProviderAnswerMatches(input, calculation);
 
     const status = await writeBack(knex, tenant, {
       invoiceId,
@@ -154,48 +158,6 @@ async function recordFailure(
     message: error.message,
     ...(error.retryAfterMs === undefined ? {} : { retryAfterMs: error.retryAfterMs }),
   };
-}
-
-/** A missing or extra line must never turn into zero tax. */
-function assertAnswerMatches(input: TaxProviderDocumentInput, answer: TaxProviderCalculation): void {
-  const reject = (problem: string): never => {
-    throw new TaxProviderError(`The tax provider's answer does not match the invoice: ${problem}.`, {
-      reason: 'rejected',
-    });
-  };
-  const integer = (value: unknown, name: string) => {
-    if (!Number.isSafeInteger(value)) reject(`${name} is not an integer amount`);
-  };
-
-  if (answer?.documentCode !== input.documentCode) reject('it is for another document');
-  if (answer.currencyCode !== input.currencyCode) reject('it is in another currency');
-  integer(answer.totalAmount, 'the total');
-  integer(answer.taxableAmount, 'the taxable total');
-  integer(answer.taxAmount, 'the tax total');
-  if (!Array.isArray(answer.lines) || answer.lines.length !== input.lines.length) {
-    reject('it has a different number of lines');
-  }
-
-  const unanswered = new Map(input.lines.map((line) => [line.lineId, line]));
-  let taxSum = 0;
-  for (const result of answer.lines) {
-    const line = unanswered.get(result.lineId) ?? reject(`line ${result.lineId} is unknown or repeated`);
-    unanswered.delete(result.lineId);
-    integer(result.taxableAmount, 'a taxable amount');
-    integer(result.taxAmount, 'a tax amount');
-    if (result.taxAmount !== 0 && (line.isExempt || input.exemption.isExempt)) {
-      reject(`exempt line ${line.lineId} has tax`);
-    }
-    if (!Array.isArray(result.jurisdictions)) reject('a line has no jurisdiction list');
-    for (const jurisdiction of result.jurisdictions) {
-      integer(jurisdiction.taxAmount, 'a jurisdiction tax amount');
-      if (jurisdiction.taxableAmount !== null) integer(jurisdiction.taxableAmount, 'a jurisdiction taxable amount');
-      const rate = jurisdiction.ratePercent;
-      if (rate !== null && !(Number.isFinite(rate) && rate >= 0 && rate < 1000)) reject('a rate is out of range');
-    }
-    taxSum += result.taxAmount;
-  }
-  if (taxSum !== answer.taxAmount) reject('line tax does not add up to the total');
 }
 
 /** The percentage kept on a line, to the two decimals the columns hold. */
@@ -286,33 +248,7 @@ async function writeBack(
     }
 
     await db.table('tax_provider_line_results').where({ invoice_id: invoiceId }).del();
-    const rows = input.lines.flatMap((line) => {
-      const result = results.get(line.lineId)!;
-      // Tax with no breakdown still gets a row, so the results add up to the line.
-      const jurisdictions = result.jurisdictions.length || result.taxAmount === 0
-        ? result.jurisdictions
-        : [{
-          jurisdictionType: null,
-          jurisdictionCode: null,
-          jurisdictionName: null,
-          taxName: null,
-          ratePercent: null,
-          taxableAmount: result.taxableAmount,
-          taxAmount: result.taxAmount,
-        }];
-      return jurisdictions.map((jurisdiction) => ({
-        tenant,
-        invoice_id: invoiceId,
-        item_id: line.itemId,
-        jurisdiction_type: jurisdiction.jurisdictionType,
-        jurisdiction_code: jurisdiction.jurisdictionCode,
-        jurisdiction_name: jurisdiction.jurisdictionName,
-        tax_name: jurisdiction.taxName,
-        rate_percent: jurisdiction.ratePercent,
-        taxable_amount: jurisdiction.taxableAmount,
-        tax_amount: jurisdiction.taxAmount,
-      }));
-    });
+    const rows = buildTaxProviderLineResultRows(tenant, invoiceId, input.lines, calculation);
     if (rows.length) await db.table('tax_provider_line_results').insert(rows);
 
     const totals = await recomputeInvoiceHeaderTotals(trx, invoiceId, tenant);

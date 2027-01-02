@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useMemo, useState } from 'react';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -258,7 +259,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
               }
               onClick={handleExportCsv}
             >
-              <Download className="h-4 w-4 mr-toolbar" />
+              <Download className="h-4 w-4" />
               {t('billing.export.csv', { defaultValue: 'Export CSV' })}
             </Button>
             <PrintButton
@@ -291,13 +292,13 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
             <h3 className="text-lg font-medium">{t('billing.usageMetrics.bucketHistoryTitle', { defaultValue: 'Bucket hours usage history' })}</h3>
           </div>
           {isBucketHistoryLoading ? (
-            <div className="grid gap-block md:grid-cols-2">
+            <CardColumns wide>
               {[...Array(2)].map((_, i) => (
                 <Skeleton key={i} className="h-64 w-full" />
               ))}
-            </div>
+            </CardColumns>
           ) : (
-            <div className="grid gap-block md:grid-cols-2">
+            <CardColumns wide>
               {bucketUsageHistory.map((service) => (
                 <BucketUsageHistoryChart
                   key={service.service_id}
@@ -305,7 +306,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
                   historyData={service.history}
                 />
               ))}
-            </div>
+            </CardColumns>
           )}
         </div>
       )}
@@ -330,7 +331,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
             <div className="flex items-center justify-center py-empty">
               <div className="text-center">
                 <BarChart className="mx-auto h-12 w-12 text-gray-400" />
-                <h3 className="mt-2 text-lg font-medium text-gray-900">{t('billing.usageMetrics.empty.title', { defaultValue: 'No usage metrics available' })}</h3>
+                <h3 className="mt-head text-lg font-medium text-gray-900">{t('billing.usageMetrics.empty.title', { defaultValue: 'No usage metrics available' })}</h3>
                 <p className="mt-title text-sm text-gray-500">
                   {t('billing.usageMetrics.empty.description', { defaultValue: 'There are no usage metrics recorded for the selected date range.' })}
                 </p>
