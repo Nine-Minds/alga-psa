@@ -121,6 +121,10 @@
       "types": "./src/lib/tax-provider/registerCommitHandler.ts",
       "import": "./dist/lib/tax-provider/registerCommitHandler.mjs"
     },
+    "./lib/tax-provider/registerRefundHandler": {
+      "types": "./src/lib/tax-provider/registerRefundHandler.ts",
+      "import": "./dist/lib/tax-provider/registerRefundHandler.mjs"
+    },
     "./lib/tax-provider/registerVoidHandler": {
       "types": "./src/lib/tax-provider/registerVoidHandler.ts",
       "import": "./dist/lib/tax-provider/registerVoidHandler.mjs"

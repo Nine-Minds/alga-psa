@@ -11,6 +11,8 @@ import {
 import { lockTenantBilling } from '../../lib/billing/billingMutationLock';
 import { prepareAdjustmentAccounting, queueAdjustmentAccounting } from '../accountingSync/algapayAccounting';
 import { numberCreditNote, postNegativeInvoiceCredit } from '../../lib/negativeInvoiceCredit';
+import { queueTaxProviderRefund } from '../../lib/tax-provider/queueRefund';
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { recordAdjustmentNotices } from './adjustmentNoticeIntents';
 
 interface RefundCreditRequest {
@@ -198,6 +200,7 @@ export async function issueRefundCredit(
       throw new Error('Refund credit billing profile conflicts with the original invoice. Review the adjustment before issuing credit.');
     }
 
+    const sourceUsesTaxProvider = isTaxProviderInvoice(source);
     // The adjustment's composite foreign key guarantees profile ownership by this client.
     const allocations = await ledger.componentAllocations().findMany({ adjustment_id: adjustmentId, leg_id: legId });
     if (allocations.reduce((total, part) => total + Number(part.gross_minor), 0) !== amount) {
@@ -206,7 +209,12 @@ export async function issueRefundCredit(
     const components = await ledger.components().findMany({ adjustment_id: adjustmentId });
     const sourceItems = new Map(components.map(component => [component.component_id, component.source_item_id]));
     const charges = await db.table('invoice_charges').where({ invoice_id: source.invoice_id })
-      .whereIn('item_id', [...sourceItems.values()]).select('item_id', 'description', 'service_id');
+      .whereIn('item_id', [...sourceItems.values()])
+      .select(
+        ...(sourceUsesTaxProvider
+          ? ['item_id', 'description', 'service_id', 'location_id', 'is_taxable', 'tax_treatment', 'tax_region']
+          : ['item_id', 'description', 'service_id']),
+      );
     const chargesById = new Map(charges.map(charge => [charge.item_id, charge]));
     const lines = allocations.map(part => {
       const sourceItem = sourceItems.get(part.component_id);
@@ -215,6 +223,14 @@ export async function issueRefundCredit(
       return {
         description: original.description,
         service_id: original.service_id,
+        ...(sourceUsesTaxProvider
+          ? {
+            location_id: original.location_id ?? null,
+            is_taxable: original.is_taxable,
+            tax_treatment: original.tax_treatment ?? null,
+            tax_region: original.tax_region ?? null,
+          }
+          : {}),
         quantity: 1,
         unit_price: -Number(part.discounted_base_minor),
         net_amount: -Number(part.discounted_base_minor),
@@ -234,6 +250,7 @@ export async function issueRefundCredit(
       billing_profile_id: profileId,
       currency_code: adjustment.currency_code,
       refund_origin_leg_id: legId,
+      ...(sourceUsesTaxProvider ? { tax_provider: source.tax_provider, tax_source: 'internal' } : {}),
       total_amount: -amount,
       subtotal: lines.reduce((total, line) => total + line.net_amount, 0),
       tax: lines.reduce((total, line) => total + line.tax_amount, 0),
@@ -267,6 +284,12 @@ export async function issueRefundCredit(
       credit_tracking_id: creditId,
       amount_minor: amount,
     });
+
+    if (sourceUsesTaxProvider) {
+      await queueTaxProviderRefund(trx, tenant, note.invoice_id, {
+        originalInvoiceId: source.invoice_id,
+      });
+    }
 
     await queueAdjustmentAccounting(trx, { adjustment, effect, kind: 'algapay_spendable_credit' }, accounting.connections);
 
