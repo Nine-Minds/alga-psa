@@ -18,4 +18,5 @@ export class ConversationFileError extends Error {
     this.name = 'ConversationFileError';
   }
 }
-export const isConversationFileError = (error: unknown): error is ConversationFileError => error instanceof ConversationFileError;
+export const isConversationFileError = (error: unknown): error is ConversationFileError =>
+  error instanceof Error && error.name === 'ConversationFileError' && 'code' in error;

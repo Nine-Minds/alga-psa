@@ -29,7 +29,11 @@ import {
   type ApplianceLicenseTier,
   type ApplianceLicenseTransport,
 } from '../actions/applianceLicenseActions';
-import { checkLicenseOrderPayment, nextCheckForOpenCheckout } from '../licensing/licenseOrderPayment';
+import {
+  checkLicenseOrderPayment,
+  getLicenseOrderPaymentLink,
+  nextCheckForOpenCheckout,
+} from '../licensing/licenseOrderPayment';
 
 interface WorkflowExecutionConfig {
   workflowId?: string;
@@ -431,6 +435,7 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
         status: 'awaiting_payment',
         workflowExecutionId: `stripe_session_${checkoutSessionId}`,
         redirectUrl: checkoutUrl,
+        redirectUrlExpiresAt: typeof expiresAt === 'number' ? new Date(expiresAt * 1000) : undefined,
         nextCheckAt: nextCheckForOpenCheckout(expiresAt, {
           createdAt: createdAt ?? Math.floor(Date.now() / 1000),
         }),
@@ -461,6 +466,7 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
     };
   },
   checkAwaitingPayment: checkLicenseOrderPayment,
+  getPaymentLink: getLicenseOrderPaymentLink,
   /**
    * A license order is the only in-app record of money and of the license it bought: the
    * `checkout.session.completed` webhook correlates on this submission, and once issuance

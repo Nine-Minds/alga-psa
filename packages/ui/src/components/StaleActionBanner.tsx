@@ -33,7 +33,7 @@ export function StaleActionBanner() {
           className="shrink-0"
           onClick={() => window.location.reload()}
         >
-          <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           {t('actions.refresh', { defaultValue: 'Refresh' })}
         </Button>
       </AlertDescription>

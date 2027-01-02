@@ -293,7 +293,11 @@
       "validUntil": "Ważne do",
       "loadFailed": "Nie udało się załadować szczegółów oferty. Możesz nie mieć dostępu do tej oferty.",
       "acceptFailed": "Nie udało się zaakceptować oferty. Spróbuj ponownie.",
-      "rejectFailed": "Nie udało się odrzucić oferty. Spróbuj ponownie."
+      "rejectFailed": "Nie udało się odrzucić oferty. Spróbuj ponownie.",
+      "totalChanged": {
+        "title": "Suma uległa zmianie",
+        "body": "Suma zmieniła się z {{previous}} na {{total}}. Ta oferta nie została zaakceptowana. Aby zaakceptować ją z nową sumą, ponownie wybierz Zaakceptuj ofertę."
+      }
     },
     "publicDecision": {
       "accepted": {

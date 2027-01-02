@@ -12,6 +12,7 @@ import {
   addMaterial,
   deleteMaterial,
   InsufficientStockError,
+  insufficientStockMessageFrom,
   listMaterials,
   MaterialValidationError,
   releaseStagingForTask,
@@ -26,7 +27,7 @@ import {
   IProjectTicketLink,
   ProjectStatus
 } from 'server/src/interfaces/project.interfaces';
-import { isClientUserType, type IUser, type IProjectMaterial, type ProjectServiceSource } from '@alga-psa/types';
+import { isClientUserType, isMspPrincipalUserType, type IUser, type IProjectMaterial, type ProjectServiceSource } from '@alga-psa/types';
 import {
   effectiveServiceIdSql,
   effectiveServiceNameSql,
@@ -48,7 +49,9 @@ import {
   ProjectExportQuery
 } from '../schemas/project';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
-import { createPredicateGuard } from '../controllers/authorizationKernel';
+import { createPredicateGuard, type PredicateGuard } from '../controllers/authorizationKernel';
+import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
+import { persistExternalLinksForOwner, queueExternalLinkEvent, type ExternalLinkActor } from '@alga-psa/shared/services/externalLinks/externalLinkLifecycle';
 import { ProjectModel } from '@alga-psa/projects/models';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { projectKanbanHiddenStatusesKey } from '@alga-psa/projects/lib/kanbanPreferences';
@@ -73,6 +76,8 @@ import {
   buildProjectUpdatedPayload,
   buildProjectAssignedPayload,
 } from '@alga-psa/workflow-streams';
+
+type ExternalLinkFilters = Pick<ProjectFilterData, 'external_system' | 'external_id' | 'external_realm'>;
 
 type InternalUpdateProjectTaskData = UpdateProjectTaskData & {
   description_rich_text?: string | null;
@@ -198,6 +203,39 @@ export class ProjectService extends BaseService<IProject> {
     };
   }
 
+  /** Same rule as the link endpoints: MSP principals only, and not when their policy hides links. */
+  private async canUseExternalLinks(knex: Knex, context: ServiceContext, guard: PredicateGuard): Promise<boolean> {
+    return isMspPrincipalUserType(context.user?.user_type)
+      && guard.readable({ column: 'external_entity_links.external_id', field: 'external_links.external_id' })
+      && !(await isResolverGovernedUser(knex, { tenant: context.tenant, user: context.user }));
+  }
+
+  /** Keeps the records with a link that matches every given filter; one EXISTS, so they all apply to the same link. */
+  private async applyExternalLinkFilter(
+    query: Knex.QueryBuilder<any, any>,
+    owner: { table: 'projects'; key: 'project_id'; entityType: 'project' } | { table: 'project_tasks'; key: 'task_id'; entityType: 'project_task' },
+    filters: ExternalLinkFilters | undefined,
+    knex: Knex,
+    context: ServiceContext,
+    guard?: PredicateGuard,
+  ): Promise<void> {
+    const match = Object.entries({
+      system: filters?.external_system, external_id: filters?.external_id, realm: filters?.external_realm,
+    }).filter(([, value]) => value);
+    if (match.length === 0) return;
+    if (!(await this.canUseExternalLinks(knex, context, guard ?? await createPredicateGuard(knex, context, 'project')))) {
+      query.whereRaw('1 = 0');
+      return;
+    }
+    const link = tenantDb(knex, context.tenant).subquery('external_entity_links as eel')
+      .select('*')
+      .whereRaw(`eel.tenant = ${owner.table}.tenant`)
+      .whereRaw(`eel.${owner.key} = ${owner.table}.${owner.key}`)
+      .andWhere('eel.entity_type', owner.entityType);
+    for (const [column, value] of match) link.andWhere(`eel.${column}`, value);
+    query.whereExists(link);
+  }
+
   async list(options: ListOptions, context: ServiceContext, filters?: ProjectFilterData): Promise<ListResult<IProject>> {
       const knex = await this.getDbForContext(context);
       const query = scopedTable<IProject>(knex, context.tenant, this.tableName);
@@ -247,6 +285,10 @@ export class ProjectService extends BaseService<IProject> {
           });
         }
       }
+
+      await this.applyExternalLinkFilter(
+        query, { table: 'projects', key: 'project_id', entityType: 'project' }, filters, knex, context, guard,
+      );
 
       if (filters?.search) {
         guard.search(query, [col('project_name'), col('project_number'), col('description')], String(filters.search));
@@ -685,17 +727,17 @@ export class ProjectService extends BaseService<IProject> {
    */
   async addProjectMaterial(
     projectId: string,
-    data: CreateProjectMaterialData,
+    input: CreateProjectMaterialData | ((trx: Knex.Transaction) => Promise<CreateProjectMaterialData>),
     context: ServiceContext,
   ): Promise<IProjectMaterial & { warnings?: string[] }> {
     const knex = await this.getDbForContext(context);
 
     let created: { project_material_id?: string };
-    // Filled by addMaterial's after-commit asset hook, which has flushed before addMaterial resolves on a bare knex.
+    // Surface warnings after the owning transaction has committed and flushed delivery hooks.
     const assetWarnings: string[] = [];
     try {
-      created = (await addMaterial(
-        knex,
+      const add = (db: Knex, data: CreateProjectMaterialData) => addMaterial(
+        db,
         context.tenant,
         {
           parent_type: 'project',
@@ -711,7 +753,10 @@ export class ProjectService extends BaseService<IProject> {
         },
         context.userId ?? null,
         { assetWarnings },
-      )) as { project_material_id?: string };
+      );
+      created = (typeof input === 'function'
+        ? await withTransaction(knex, async (trx) => add(trx, await input(trx)))
+        : await add(knex, input)) as { project_material_id?: string };
     } catch (error) {
       const name = (error as Error)?.name;
       if (error instanceof MaterialValidationError || name === 'MaterialValidationError') {
@@ -723,7 +768,11 @@ export class ProjectService extends BaseService<IProject> {
       }
       // Stock that is short, reserved for or held by a sales order is a clean refusal on quantity.
       if (error instanceof InsufficientStockError || name === 'InsufficientStockError') {
-        throw new ValidationError('Validation failed', [{ path: ['quantity'], message: (error as Error).message }]);
+        const includeCounts = await hasApiContextPermission(context, 'inventory', 'read', knex);
+        const message = error instanceof InsufficientStockError
+          ? insufficientStockMessageFrom(error, { includeCounts })
+          : (error as Error).message;
+        throw new ValidationError('Validation failed', [{ path: ['quantity'], message }]);
       }
       throw error;
     }
@@ -779,7 +828,7 @@ export class ProjectService extends BaseService<IProject> {
 
 
   // Project tasks
-  async getTasks(projectId: string, context: ServiceContext): Promise<IProjectTask[]> {
+  async getTasks(projectId: string, context: ServiceContext, filters?: ExternalLinkFilters): Promise<IProjectTask[]> {
       const knex = await this.getDbForContext(context);
       
       // First check if the project exists
@@ -801,6 +850,9 @@ export class ProjectService extends BaseService<IProject> {
       
       const query = db.table('project_tasks');
       db.tenantJoin(query, 'project_phases', 'project_tasks.phase_id', 'project_phases.phase_id');
+      await this.applyExternalLinkFilter(
+        query, { table: 'project_tasks', key: 'task_id', entityType: 'project_task' }, filters, knex, context,
+      );
       return await query
         .where({
           'project_phases.project_id': projectId
@@ -849,15 +901,31 @@ export class ProjectService extends BaseService<IProject> {
         }
   
         // The WBS code is always generated.
-        const { wbs_code: _wbsCode, ...taskData } = data;
+        const { wbs_code: _wbsCode, external_links: externalLinks, ...taskData } = data;
         const task = await createProjectTask(trx, context.tenant, { userId: context.userId }, {
           phaseId,
           data: withViaPrincipal(context, taskData, 'created_via_principal_id') as unknown as NewProjectTask,
         }) as IProjectTask;
         await this.associateTaskDescriptionImages(trx, context, task);
+        if (externalLinks?.length) await this.addTaskExternalLinks(trx, context, task.task_id, externalLinks);
         return task;
       }));
     }
+
+
+  /** Links a task is created with. A refused link takes the task with it; events go out after commit. */
+  private async addTaskExternalLinks(
+    trx: Knex.Transaction, context: ServiceContext, taskId: string, links: NonNullable<CreateProjectTaskData['external_links']>,
+  ): Promise<void> {
+    if (!(await this.canUseExternalLinks(trx, context, await createPredicateGuard(trx, context, 'project')))) {
+      throw new ForbiddenError('Permission denied: Cannot access project links');
+    }
+    const actor: ExternalLinkActor = { type: 'user', userId: context.userId };
+    const rows = await persistExternalLinksForOwner(
+      trx, context.tenant, links.map((fields) => ({ target: { entity_type: 'project_task', task_id: taskId }, fields })), actor,
+    );
+    for (const row of rows) queueExternalLinkEvent(trx, 'ADDED', context.tenant, row, actor);
+  }
 
 
   async updateTask(taskId: string, data: InternalUpdateProjectTaskData, context: ServiceContext): Promise<IProjectTask> {
@@ -1424,9 +1492,9 @@ export class ProjectService extends BaseService<IProject> {
     return projects;
   }
 
-  async getProjectTasks(projectId: string, context: ServiceContext): Promise<any[]> {
+  async getProjectTasks(projectId: string, context: ServiceContext, filters?: ExternalLinkFilters): Promise<any[]> {
     // Use existing getTasks method
-    return this.getTasks(projectId, context);
+    return this.getTasks(projectId, context, filters);
   }
 
   async getProjectTaskStatusMappings(
@@ -1564,10 +1632,14 @@ export class ProjectService extends BaseService<IProject> {
   /**
    * List tasks for a phase
    */
-  async listPhaseTasks(phaseId: string, context: ServiceContext): Promise<IProjectTask[]> {
+  async listPhaseTasks(phaseId: string, context: ServiceContext, filters?: ExternalLinkFilters): Promise<IProjectTask[]> {
     const knex = await this.getDbForContext(context);
     
-    const tasks = await scopedTable<IProjectTask>(knex, context.tenant, 'project_tasks')
+    const query = scopedTable<IProjectTask>(knex, context.tenant, 'project_tasks');
+    await this.applyExternalLinkFilter(
+      query, { table: 'project_tasks', key: 'task_id', entityType: 'project_task' }, filters, knex, context,
+    );
+    const tasks = await query
       .where({
         phase_id: phaseId
       })

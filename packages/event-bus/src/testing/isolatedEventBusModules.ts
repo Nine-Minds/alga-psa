@@ -26,6 +26,8 @@ type EventBusRegistry = { [EVENT_BUS_REGISTRY_KEY]?: RegisteredEventBus };
  */
 export function discardRegisteredEventBus(): void {
   const registry = globalThis as typeof globalThis & EventBusRegistry;
+  // The Redis clients live in their own process-wide slot; drop the fakes too.
+  delete (globalThis as unknown as Record<symbol, unknown>)[Symbol.for('alga.core.redis')];
   const stale = registry[EVENT_BUS_REGISTRY_KEY];
   if (!stale) return;
   delete registry[EVENT_BUS_REGISTRY_KEY];

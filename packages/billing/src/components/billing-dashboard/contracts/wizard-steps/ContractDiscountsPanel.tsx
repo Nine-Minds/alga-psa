@@ -121,7 +121,7 @@ export function ContractDiscountsPanel({
       {discounts.map((discount) => (
         <div
           key={discount.draft_key}
-          className="flex items-center justify-between gap-toolbar border-b pb-2 text-sm"
+          className="flex items-center justify-between gap-toolbar border-b pb-line text-sm"
         >
           <span>
             {discount.discount_name} · {formatValue(discount)} ·{' '}

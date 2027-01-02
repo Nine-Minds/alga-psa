@@ -135,6 +135,7 @@ export async function setConversationStatus(
     const { conversation, canWrite } = await requireViewable(trx, actor, owner, conversationId);
     if (!canWrite) throw new ConversationError('CONVERSATION_FORBIDDEN');
     if (!conversation.kindRegistered) throw new ConversationError('CONVERSATION_KIND_UNAVAILABLE');
+    if (!conversation.canPost) throw new ConversationError('CONVERSATION_FORBIDDEN');
     if (status !== 'open' && status !== 'done') throw new ConversationError('INVALID_CONVERSATION');
     await changeConversationStatus(trx, conversation.tenant, conversation.conversationId, status, new Date());
     return (await requireViewable(trx, actor, owner, conversationId)).conversation;

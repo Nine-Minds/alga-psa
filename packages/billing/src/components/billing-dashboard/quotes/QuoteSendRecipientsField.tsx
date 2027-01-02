@@ -7,6 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getAllUsersBasic } from '@alga-psa/user-composition/actions/userQueryActions';
@@ -290,7 +291,7 @@ export function QuoteSendRecipientsField({
       }}
       onMouseDown={(event) => event.stopPropagation()}
     >
-      <div className="flex items-center border-b border-[rgb(var(--color-border-200))] px-3 py-2">
+      <div className="flex items-center border-b border-[rgb(var(--color-border-200))] px-inset-x py-list-row">
         <Search className="mr-toolbar h-4 w-4 shrink-0 opacity-50" />
         <Input
           ref={searchInputRef}
@@ -300,7 +301,7 @@ export function QuoteSendRecipientsField({
           placeholder={t('quoteRecipients.searchPlaceholder', {
             defaultValue: 'Search by name or email...',
           })}
-          className="border-0 bg-transparent px-0 focus-visible:ring-0"
+          className="border-0 bg-transparent focus-visible:ring-0"
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               event.stopPropagation();
@@ -309,7 +310,7 @@ export function QuoteSendRecipientsField({
           }}
         />
       </div>
-      <div className="max-h-60 overflow-y-auto p-1">
+      <div className="max-h-60 overflow-y-auto p-fact">
         {filteredRows.length === 0 ? (
           <div className="py-empty text-center text-sm text-muted-foreground">
             {rows.length === 0
@@ -318,14 +319,16 @@ export function QuoteSendRecipientsField({
           </div>
         ) : (
           filteredRows.map((row) => (
-            <button
+            <Button
+              id={`quote-recipient-option-${row.kind}-${row.key}`}
               key={`${row.kind}:${row.key}`}
-              type="button"
               onClick={() => {
                 addRecipient(row);
                 setSearch('');
               }}
-              className="flex w-full items-center gap-toolbar rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-[rgb(var(--color-border-100))] dark:hover:bg-[rgb(var(--color-border-200))] focus:bg-[rgb(var(--color-border-100))] dark:focus:bg-[rgb(var(--color-border-200))] focus:outline-none"
+              variant="ghost"
+              size="row"
+              className="dark:focus:bg-[rgb(var(--color-border-200))] font-normal"
             >
               {row.kind === 'internal' ? (
                 <UserAvatar
@@ -346,12 +349,12 @@ export function QuoteSendRecipientsField({
                 <div className="truncate font-medium text-foreground">{row.name}</div>
                 <div className="truncate text-xs text-muted-foreground">{row.email}</div>
               </div>
-              <span className="shrink-0 rounded-full bg-[rgb(var(--color-border-100))] dark:bg-[rgb(var(--color-border-200))] px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+              <Badge variant="default-muted" size="sm" className="shrink-0 uppercase tracking-wide">
                 {row.kind === 'internal'
                   ? t('quoteRecipients.kind.internal', { defaultValue: 'Internal' })
                   : t('quoteRecipients.kind.contact', { defaultValue: 'Contact' })}
-              </span>
-            </button>
+              </Badge>
+            </Button>
           ))
         )}
       </div>
@@ -359,7 +362,7 @@ export function QuoteSendRecipientsField({
   ) : null;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-head">
       <Button
         id={id}
         ref={triggerRef}
@@ -372,7 +375,7 @@ export function QuoteSendRecipientsField({
         className="w-full justify-between"
       >
         <span className="truncate text-muted-foreground">{triggerLabel}</span>
-        <ChevronsUpDown className="ml-toolbar h-4 w-4 shrink-0 opacity-50" />
+        <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
       </Button>
 
       {dropdownContent && portalContainer && createPortal(dropdownContent, portalContainer)}
@@ -382,11 +385,11 @@ export function QuoteSendRecipientsField({
       )}
 
       {value.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-toolbar">
           {value.map((r) => (
             <span
               key={r.key}
-              className="inline-flex items-center gap-1.5 rounded-full bg-muted py-0.5 pl-0.5 pr-2 text-xs text-foreground"
+              className="inline-flex items-center gap-toolbar rounded-full bg-muted py-title pl-fact pr-toolbar text-xs text-foreground"
               title={r.email}
             >
               {r.kind === 'internal' ? (
@@ -413,7 +416,7 @@ export function QuoteSendRecipientsField({
                 })}
                 onClick={() => removeRecipient(r.key)}
                 disabled={disabled}
-                className="ml-0.5 text-muted-foreground hover:text-foreground disabled:pointer-events-none"
+                className="ml-toolbar text-muted-foreground hover:text-foreground disabled:pointer-events-none"
               >
                 <X className="h-3 w-3" />
               </button>

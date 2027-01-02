@@ -1,5 +1,6 @@
 import { lazy } from 'react';
 import { conversationComposerModes as editionComposerModes } from '@enterprise/components/tickets/conversationComposerModes';
+import { emailConversationExtension } from './emailConversationExtension';
 import type { ConversationComposer, ConversationComposerModes } from './composerTypes';
 
 // Loaded on demand: the editor stays out of ticket screens that never open a named conversation.
@@ -9,6 +10,7 @@ const InternalConversationComposer = lazy(() => import('./InternalConversationCo
 /** Composers by the id a conversation kind registers. An id missing here leaves the conversation read-only. */
 const composers: Record<string, ConversationComposer> = {
   internal: InternalConversationComposer,
+  ...(emailConversationExtension && { email: emailConversationExtension.Composer }),
 };
 
 export function conversationComposer(composerId: string | null | undefined): ConversationComposer | null {

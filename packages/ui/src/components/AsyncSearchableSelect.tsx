@@ -650,9 +650,8 @@ export function AsyncSearchableSelect({
           aria-expanded={open}
           className={cn(
             fitContent ? 'w-auto' : 'w-full',
-            // Leaves room for a 24px picture at the smallest standard height. On the text baseline
-            // that picture would make the box around the button taller than the button.
-            'justify-between py-0.5 align-middle',
+            // On the text baseline a 24px picture would make the box around the button taller than the button.
+            'justify-between align-middle',
             disabled && 'opacity-50 cursor-not-allowed',
             className,
             triggerClassName
@@ -679,7 +678,7 @@ export function AsyncSearchableSelect({
             </span>
             {value ? selectedTrailing : null}
           </span>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
         </Button>
 
         {open && !disabled && dropdownMode === 'inline' && <div className="absolute z-50 w-full mt-1"><FormFieldBoundary>{dropdown}</FormFieldBoundary></div>}

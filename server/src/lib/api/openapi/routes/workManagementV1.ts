@@ -49,8 +49,8 @@ import {
   timePeriodSettingsResponseSchema,
   updateTimePeriodSettingsSchema,
 } from '../../schemas/timeSheet';
-
-const EXTERNAL_LINK_REALM_DESCRIPTION = 'Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent.';
+import { EXTERNAL_LINK_REALM_DESCRIPTION } from '../../schemas/externalLink';
+import { projectTaskListQuerySchema } from '../../schemas/project';
 
 export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   const tag = 'Work Management v1';
@@ -115,6 +115,11 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       search: zOpenApi.string().optional(),
       query: zOpenApi.string().optional(),
     }),
+  );
+
+  const ProjectListQuery = registry.registerSchema(
+    'WorkV1ProjectListQuery',
+    ListQuery.extend(projectTaskListQuerySchema.shape),
   );
 
   // GET /api/v1/tickets validates `sort` against an allowlist (TicketService
@@ -736,6 +741,9 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       req.query = ListQuery;
     }
 
+    if (def.method === 'get' && def.path === '/api/v1/projects') {
+      req.query = ProjectListQuery;
+    }
     if (def.method === 'get' && def.path === '/api/v1/tickets') {
       req.query = TicketListQuery;
     }

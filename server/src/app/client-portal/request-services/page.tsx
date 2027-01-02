@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { listRequestServiceCatalogGroupsAction } from './actions';
@@ -172,7 +173,7 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
             {groups.map((group) => (
               <section key={group.category} className="space-y-head">
                 <h3 className="text-base font-semibold">{group.category}</h3>
-                <div className="grid gap-block md:grid-cols-2 xl:grid-cols-3">
+                <CardColumns>
                   {group.items.map((item) => (
                     <Link
                       key={item.definitionId}
@@ -190,7 +191,7 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
                       />
                     </Link>
                   ))}
-                </div>
+                </CardColumns>
               </section>
             ))}
           </div>

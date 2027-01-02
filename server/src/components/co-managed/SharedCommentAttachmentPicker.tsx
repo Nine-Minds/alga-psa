@@ -27,7 +27,7 @@ export default function SharedCommentAttachmentPicker({ staging, limits, attacha
       : null;
   }
   return (
-    <div className="space-y-2">
+    <div className="space-y-head">
       <Input id="co-shared-comment-files" type="file" multiple preserveCursor={false} disabled={disabled}
         label={t('coManaged.conversation.files.choose')} aria-describedby="co-shared-comment-files-help"
         onChange={event => { staging.add(Array.from(event.target.files ?? [])); event.target.value = ''; }} />

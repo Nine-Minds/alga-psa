@@ -632,11 +632,6 @@
         "title": "Vérifier l'e-mail"
       }
     },
-    "verifyEmail": {
-      "layout": {
-        "title": "Vérifier l'e-mail"
-      }
-    },
     "checkEmail": {
       "layout": {
         "title": "Vérifiez votre e-mail"
@@ -659,11 +654,6 @@
         "layout": {
           "title": "Configuration du portail"
         }
-      }
-    },
-    "register": {
-      "layout": {
-        "title": "S'inscrire"
       }
     },
     "signin": {

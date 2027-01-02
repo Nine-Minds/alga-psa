@@ -259,7 +259,7 @@ export default function BulkChangeStatusDialog({
                           children: preview.affectedChildren.length,
                         })}
                       </summary>
-                      <ul className="mt-fact ml-4 list-disc">
+                      <ul className="mt-fact ml-indent list-disc">
                         {preview.affectedChildren.map((child) => (
                           <li key={child.ticket_id}>
                             {child.ticket_number ?? child.ticket_id}

@@ -106,7 +106,7 @@ export function ServiceRequestAudienceEditor({ definitionId, initialAudience, re
           const group = base.path === 'contact.group.id' ? options?.groups.find((g) => ids.includes(g.group_id)) : undefined;
           const clientId = base.path === 'client.id' ? ids[0] : group?.client_id;
           const client = clients.find((item) => item.client_id === clientId);
-          return <div key={`${base.path}-${index}`} className="space-y-2 rounded border p-tile">
+          return <div key={`${base.path}-${index}`} className="space-y-head rounded border p-tile">
             {clientId && <EntityChip kind="client" id={clientId} name={client?.client_name ?? tx('missingClient', 'Unavailable client')} tags={client?.displayTags} imageUrl={client?.logoUrl} />}
             {base.path === 'contact.id' && ids.map((id, contactIndex) => {
               const contact = contacts.find((item) => item.contact_name_id === id);

@@ -49,7 +49,7 @@ export default function ProjectBilledBar({
         </span>
         <Tooltip
           content={
-            <div className="p-1">
+            <div className="p-fact">
               <p className="text-sm">{t('billing.billed.invoiced', 'Invoiced: {{amount}}', { amount: money(invoicedCents, currency ?? undefined) })}</p>
               <p className="text-sm">{t('billing.billed.approved', 'Approved: {{amount}}', { amount: money(approvedCents, currency ?? undefined) })}</p>
               <p className="text-sm">{t('billing.billed.ready', 'Ready: {{amount}}', { amount: money(readyCents, currency ?? undefined) })}</p>

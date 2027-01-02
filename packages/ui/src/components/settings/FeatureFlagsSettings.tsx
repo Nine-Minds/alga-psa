@@ -311,7 +311,7 @@ export function FeatureFlagsSettings() {
 
                   <div className="space-y-4">
                     {category.features.map(feature => (
-                      <Card key={feature.key} className="p-4">
+                      <Card key={feature.key} className="p-card">
                         <div className="flex items-start justify-between">
                           <div className="space-y-1 flex-1">
                             <div className="flex items-center space-x-2">

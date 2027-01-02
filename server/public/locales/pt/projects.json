@@ -24,6 +24,9 @@
     },
     "project": {
       "notFound": "Projeto não encontrado",
+      "restrictedFields": "Nenhuma alteração no projeto foi salva. Suas permissões restringem estes campos ({{fields}}). Reabra o editor para atualizar seu acesso.",
+      "contactReassignmentRestricted": "Nenhuma alteração no projeto foi salva. Peça a alguém que possa editar o contato do projeto para reatribuir o projeto.",
+      "contactClientMismatch": "Remova o contato do projeto ou selecione um contato ativo do cliente selecionado ao qual você tenha acesso.",
       "validationFailed": "A validação do projeto falhou. Revise os detalhes do projeto e tente novamente.",
       "invalidValue": "Um dos valores de projeto selecionados é inválido. Atualize a página e tente novamente.",
       "referenceMissing": "Um dos registros de projeto selecionados não existe mais. Atualize a página e tente novamente.",
@@ -82,7 +85,8 @@
     "material": {
       "referenceMissing": "O projeto, cliente, produto ou unidade de estoque selecionado não é mais válido. Atualize a página e tente novamente.",
       "missingField": "Falta um campo obrigatório do material.",
-      "missingFieldNamed": "Falta um campo obrigatório do material: {{field}}."
+      "missingFieldNamed": "Falta um campo obrigatório do material: {{field}}.",
+      "serialUnitNeedsInventory": "Este produto é controlado por número de série. Para adicioná-lo, você precisa de permissão de leitura do estoque para escolher uma unidade."
     },
     "statusUpdate": {
       "noRecipient": "Nenhum endereço de email está configurado para o contato do cliente deste projeto.",

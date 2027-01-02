@@ -66,6 +66,10 @@ export default defineConfig({
       'src/actions/documentTemplateActions.tenantBranding.test.ts',
       'src/actions/finalizeInvoice.authorization.test.ts',
       'src/actions/materialActions.readAuthorization.test.ts',
+      'src/actions/billingSmallTenantScoped.contract.test.ts',
+      'src/actions/qboItemImportActions.test.ts',
+      'src/services/accountingSync/qboItemImportService.test.ts',
+      'src/components/billing-dashboard/quotes/QuoteLineItemsEditor.cost.test.tsx',
       'src/actions/voidInvoiceActions.test.ts',
       'src/actions/documentTemplateActions.existingDocument.test.ts',
       'src/components/billing-dashboard/documents/DocumentTemplateEditor.existingDocument.test.tsx',
@@ -131,6 +135,8 @@ export default defineConfig({
       // Behavioral coverage for realm-exact QBO mapping resolution — listed
       // explicitly for the same reason as the suites above.
       'src/services/accountingSync/realmScopedOperations.test.ts',
+      'src/services/accountingSync/repairExceptionAssignments.test.ts',
+      'src/services/accountingSync/syncNotificationService.test.ts',
       // Provider/organisation scoping of sync status and health, and the
       // resolved target's realm + Intuit environment that the invoice deep
       // link reads — listed for the same reason as the suites above.

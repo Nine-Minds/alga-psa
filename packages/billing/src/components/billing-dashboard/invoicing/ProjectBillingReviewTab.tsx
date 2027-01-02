@@ -346,7 +346,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
         >
           <span className="font-medium">{record.project_name}</span>
           {record.project_number && (
-            <span className="ml-1 text-xs text-muted-foreground">#{record.project_number}</span>
+            <span className="ml-toolbar text-xs text-muted-foreground">#{record.project_number}</span>
           )}
         </Link>
       ),
@@ -403,7 +403,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
               <Button
                 id={`project-billing-row-actions-${record.entry.schedule_entry_id}`}
                 variant="ghost"
-                className="h-control w-control p-0"
+                size="icon-xs"
                 disabled={isBusy}
                 aria-label={t('common.actions.openMenu', { defaultValue: 'Open menu' })}
               >

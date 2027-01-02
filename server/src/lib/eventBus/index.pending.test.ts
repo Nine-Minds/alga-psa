@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
+import { trackReadiness } from '../../../../packages/event-bus/src/testing/fakeRedis';
+
+// Opening a connection reads the password from disk, which fake timers never let finish.
+vi.mock('@alga-psa/core/secrets', () => ({ getSecret: vi.fn(async () => undefined) }));
 
 type FakeRedisClient = EventEmitter & {
   executeIsolated: <T>(callback: (reader: FakeRedisClient) => Promise<T>) => Promise<T>;
@@ -33,6 +37,8 @@ describe('EventBus pending message recovery', () => {
   });
 
   afterEach(() => {
+    // The shared Redis client is process-wide and survives vi.resetModules().
+    delete (globalThis as unknown as Record<symbol, unknown>)[Symbol.for('alga.core.redis')];
     vi.useRealTimers();
     vi.resetModules();
     vi.clearAllMocks();
@@ -57,7 +63,7 @@ describe('EventBus pending message recovery', () => {
     vi.doMock('redis', () => {
       return {
         createClient: () => {
-          const client = new EventEmitter() as FakeRedisClient;
+          const client = trackReadiness(new EventEmitter()) as FakeRedisClient;
           client.executeIsolated = async callback => callback(client);
 
           client.connect = vi.fn(async () => {

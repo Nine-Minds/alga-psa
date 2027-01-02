@@ -59,7 +59,7 @@ export function WizardNavigation({
           variant="ghost"
           onClick={onBack}
           disabled={isFirstStep}
-          className="flex items-center gap-toolbar"
+          className="flex items-center"
         >
           <ChevronLeft className="w-4 h-4" />
           {backLabel ?? t('actions.back')}
@@ -105,7 +105,7 @@ export function WizardNavigation({
             type="button"
             onClick={onNext}
             disabled={isNextDisabled}
-            className="flex items-center gap-toolbar"
+            className="flex items-center"
           >
             {isLoading ? (savingLabel ?? t('actions.saving')) : (nextLabel ?? t('actions.next'))}
             {!isLoading && <ChevronRight className="w-4 h-4" />}

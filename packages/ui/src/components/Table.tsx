@@ -64,7 +64,7 @@ export function TableHead({
   return (
     <th
       ref={ref}
-      className={`h-12 px-4 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0 ${className}`}
+      className={`px-cell-x py-list-row text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0 ${className}`}
       {...props}
     />
   );
@@ -78,7 +78,7 @@ export function TableCell({
   return (
     <td
       ref={ref}
-      className={`p-4 align-middle [&:has([role=checkbox])]:pr-0 ${className}`}
+      className={`px-cell-x py-list-row align-middle [&:has([role=checkbox])]:pr-0 ${className}`}
       {...props}
     />
   );

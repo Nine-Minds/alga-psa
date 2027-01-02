@@ -55,7 +55,7 @@ function NotificationSettingsLoader() {
 
   if (!settings || !tenant) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('notifications.settingsForm.loading', 'Loading notification settings...')}

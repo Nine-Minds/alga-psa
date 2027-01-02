@@ -60,6 +60,7 @@ import { contactGroupNotifiedLabel } from '../../../lib/contactGroupNotifiedLabe
 import type { TicketReactionsBootstrap } from '../../../lib/ticketScreenBootstrap';
 import { filterHiddenNoiseComments } from '../../../lib/commentNoise';
 import { BentoTile, BentoTileEmpty, BentoTileEmptyScope } from '@alga-psa/ui/components/bento/BentoTile';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import TicketNotificationSuppressionControl, {
   type TicketNotificationSuppressionValue,
 } from '../TicketNotificationSuppressionControl';
@@ -215,7 +216,7 @@ function billabilityChipClasses(isBillable: boolean): string {
     : 'border-[rgb(var(--badge-default-border))] bg-[rgb(var(--badge-default-bg))] text-[rgb(var(--badge-default-text))]';
 }
 
-type Translator = (key: string, fallback: string, opts?: Record<string, unknown>) => string;
+type Translator = (key: string, ...args: [fallback: string] | [fallback: string, opts: Record<string, unknown>]) => string;
 
 // English defaults for the curated ticket fields the activity log can change,
 // keyed by the field name after stripping a trailing `_id`. Unknown fields fall
@@ -1297,7 +1298,7 @@ export function BentoTimelineTile({
   const composer = (
     <div id={`${id}-composer`} ref={composerRef} className="p-tile">
       {isClientComposer ? (
-        <p className="text-xs font-medium text-[rgb(var(--color-text-500))] mb-1.5">
+        <p className="text-xs font-medium text-[rgb(var(--color-text-500))] mb-head">
           {contactFirstName
             ? t('bento.timeline.replyTo', 'Reply to {{name}}', { name: contactFirstName })
             : t('bento.timeline.writeReply', 'Write a reply')}
@@ -1359,7 +1360,7 @@ export function BentoTimelineTile({
         <div
           role="group"
           aria-label={t('bento.timeline.replyVisibility', 'Reply visibility')}
-          className="inline-flex items-center gap-0.5 rounded-lg bg-[rgb(var(--color-border-100))] p-0.5 text-xs font-medium"
+          className="inline-flex items-center gap-title rounded-lg bg-[rgb(var(--color-border-100))] p-title text-xs font-medium"
         >
           {(
             [
@@ -1372,7 +1373,7 @@ export function BentoTimelineTile({
               id={`${id}-composer-lane-${option.value}`}
               type="button"
               aria-pressed={composerVisibility === option.value}
-              className={`px-2.5 py-1 rounded-md transition-colors ${
+              className={`px-inset-x py-fact rounded-md transition-colors ${
                 composerVisibility === option.value
                   ? 'bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] shadow-sm'
                   : 'text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))]'
@@ -1515,7 +1516,7 @@ export function BentoTimelineTile({
         <button
           id={`${id}-order-toggle`}
           type="button"
-          className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))]"
+          className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))]"
           onClick={toggleOrder}
           aria-label={t('bento.timeline.toggleSortOrder', 'Toggle sort order')}
         >
@@ -1526,7 +1527,7 @@ export function BentoTimelineTile({
         </button>
       }
     >
-      <div ref={headerAnchorRef} id={`${id}-filters`} className="flex flex-wrap items-center gap-1.5 mb-tile-head">
+      <div ref={headerAnchorRef} id={`${id}-filters`} className="flex flex-wrap items-center gap-toolbar mb-tile-head">
         {laneFilters.map((laneFilter) => {
           const count =
             laneFilter.value === 'everything' ? nodes.length : counts[laneFilter.value as Lane];
@@ -1538,7 +1539,7 @@ export function BentoTimelineTile({
               id={`${id}-filter-${laneFilter.value}`}
               type="button"
               aria-pressed={filter === laneFilter.value}
-              className={`px-2.5 py-0.5 rounded-full border text-xs font-medium transition-colors ${
+              className={`px-inset-x py-title rounded-full border text-xs font-medium transition-colors ${
                 filter === laneFilter.value
                   ? 'bg-[rgb(var(--color-primary-500))] text-white border-transparent'
                   : 'bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-500))] border-[rgb(var(--color-border-200))] hover:text-[rgb(var(--color-text-700))]'
@@ -1560,7 +1561,7 @@ export function BentoTimelineTile({
           id={`${id}-add-comment-btn`}
           type="button"
           onClick={() => openComposer('top')}
-          className="mb-tile-head flex h-[calc(var(--ui-control-height)+4px)] w-full cursor-text items-center gap-toolbar rounded-lg border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 text-left text-sm text-[rgb(var(--color-text-500))] transition-colors hover:border-[rgb(var(--color-primary-400))] focus:outline-none focus:border-[rgb(var(--color-primary-500))] focus:ring-2 focus:ring-[rgb(var(--color-primary-200))]"
+          className="mb-tile-head flex h-[calc(var(--ui-control-height)+4px)] w-full cursor-text items-center gap-toolbar rounded-lg border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-inset-x text-left text-sm text-[rgb(var(--color-text-500))] transition-colors hover:border-[rgb(var(--color-primary-400))] focus:outline-none focus:border-[rgb(var(--color-primary-500))] focus:ring-2 focus:ring-[rgb(var(--color-primary-200))]"
         >
           <MessageSquarePlus className="h-4 w-4 flex-shrink-0" />
           {contactFirstName
@@ -1618,15 +1619,16 @@ export function BentoTimelineTile({
             return (
               <li key={node.key}>
                 {showBreak ? (
-                  <div className="relative flex items-center gap-toolbar pl-9 pt-block pb-1 first:pt-0">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))] bg-[rgb(var(--color-border-100))] rounded-full px-2.5 py-0.5">
+                  <div className="relative flex items-center gap-toolbar pt-block pb-fact first:pt-0">
+                    <div className="w-6 shrink-0" />
+                    <Badge variant="default-muted" size="sm" className="uppercase tracking-wider">
                       {day}
-                    </span>
+                    </Badge>
                     <div className="flex-1 h-px bg-[rgb(var(--color-border-100))]" />
                   </div>
                 ) : null}
                 <div className="flex gap-toolbar">
-                  <div className="flex-shrink-0 w-6 flex justify-center pt-1">
+                  <div className="flex-shrink-0 w-6 flex justify-center pt-fact">
                     {/* Replies carry their author's avatar; the spine pin marks only
                         avatar-less entries (time, system, alerts). */}
                     {node.lane === 'reply' ? null : (
@@ -1673,7 +1675,7 @@ export function BentoTimelineTile({
       {!readOnly && replyTargetComment && replyingToCommentId && (
         <div id={`${id}-reply-dock`} className="sticky bottom-2 z-20 pt-tile-head">
           <div className="max-h-[70vh] overflow-y-auto rounded-lg bg-[rgb(var(--color-card))] shadow-lg">
-            <p className="px-3 pt-2 text-xs font-medium text-[rgb(var(--color-text-500))]">
+            <p className="px-inset-x pt-head text-xs font-medium text-[rgb(var(--color-text-500))]">
               {t('bento.timeline.replyingToComment', 'Replying to {{name}}', {
                 name: replyTargetName ?? t('bento.timeline.someone', 'Someone'),
               })}
@@ -1760,17 +1762,17 @@ function TimelineNodeView({ id, node, t }: { id: string; node: TimelineNode; t: 
     // Worked duration is elapsed time; billability is the separate billing value.
     const isBillable = timeEntry.billable_duration > 0;
     return (
-      <div id={`${id}-${node.sortId}`} className="flex gap-toolbar items-baseline pt-1">
+      <div id={`${id}-${node.sortId}`} className="flex gap-toolbar items-baseline pt-fact">
         <p className="text-sm text-[rgb(var(--color-text-600))] min-w-0">
           <span className="font-semibold text-[rgb(var(--color-text-800))]">
             {timeEntry.user_display_name || t('bento.timeline.someone', 'Someone')}
           </span>{' '}
           {t('bento.timeline.logged', 'logged')}{' '}
-          <span className="chip-primary inline-block rounded px-1.5 text-xs font-semibold">
+          <span className="chip-primary inline-block rounded px-fact text-xs font-semibold">
             {formatMinutes(workedMinutes(timeEntry))}
           </span>{' '}
           <span
-            className={`inline-block rounded-full border px-1.5 align-middle text-[10px] font-semibold ${billabilityChipClasses(isBillable)}`}
+            className={`inline-block rounded-full border px-fact align-middle text-[10px] font-semibold ${billabilityChipClasses(isBillable)}`}
           >
             {isBillable
               ? t('timeEntries.billable', 'Billable')
@@ -1788,7 +1790,7 @@ function TimelineNodeView({ id, node, t }: { id: string; node: TimelineNode; t: 
   if (node.lane === 'alert' && node.entry?.alert) {
     const alert = node.entry.alert;
     return (
-      <div id={`${id}-${node.sortId}`} className="flex gap-toolbar items-baseline pt-1">
+      <div id={`${id}-${node.sortId}`} className="flex gap-toolbar items-baseline pt-fact">
         <p className="text-sm text-[rgb(var(--color-text-600))] min-w-0">
           <span className="font-semibold text-[rgb(var(--color-text-800))]">
             {alert.device_name || t('bento.timeline.monitoringActor', 'Monitoring')}
@@ -1837,7 +1839,7 @@ function TimelineNodeView({ id, node, t }: { id: string; node: TimelineNode; t: 
 
   // System lane (activity rows).
   return (
-    <div id={`${id}-${node.sortId}`} className="flex gap-toolbar items-baseline pt-1.5">
+    <div id={`${id}-${node.sortId}`} className="flex gap-toolbar items-baseline pt-fact">
       <p className="text-xs text-[rgb(var(--color-text-500))] min-w-0 truncate">
         {node.entry ? describeSystemEntry(node.entry, t, formatDate) : t('bento.timeline.ticketUpdated', 'Ticket updated')}
       </p>

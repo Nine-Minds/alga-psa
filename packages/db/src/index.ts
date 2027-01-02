@@ -80,6 +80,7 @@ export type {
   AlgapayReconciliationDiscrepancyRow,
   AlgapayScheduleTiming,
   AlgapayTransactionIdentityRow,
+  DirectAutopayEnrollmentBinding,
 } from './lib/algapayPersistence';
 export type { TenantDb, TenantJoinOptions } from './lib/tenantDb';
 export { advanceSeatTicketWork, liveSeatArrangement, prepareTicketAssigneeChange, recordSeatTicketCreated, recordTicketAssigneeChange, registerSeatResponsibilityObserver, releaseSeatTicketOnMove, seatTicketWork } from './lib/seatTicketWork';
@@ -171,6 +172,7 @@ export {
   isUserRoleFloorError,
   isUserRoleFloorRejected,
   lockUserRoleFloor,
+  resolveMspAdminRoleId,
 } from './lib/userRoleFloor';
 export type { UserRoleFloorChange, UserRoleFloorResult, UserRoleFloorViolation } from './lib/userRoleFloor';
 

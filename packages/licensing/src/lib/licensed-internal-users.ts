@@ -52,7 +52,7 @@ export async function countLicensedPendingInvitations(
     .where('user_invitations.expires_at', '>', db.fn.now())
     .whereNotExists(liveSeatAssignments(scope).select(db.raw('1'))
       .whereRaw('seat_assignment.invitation_id = user_invitations.invitation_id'));
-  if (options?.excludeEmail !== undefined) query = query.whereNot('user_invitations.email', options.excludeEmail);
+  if (options?.excludeEmail !== undefined) query = query.whereNot('user_invitations.email_normalized', options.excludeEmail.trim().toLowerCase());
   return toCount(await query.count('* as count').first() as { count?: string | number } | undefined);
 }
 
@@ -74,7 +74,7 @@ export async function findPendingInvitation(
   const seat = liveSeatAssignments(scope).select(db.raw('1'))
     .whereRaw('seat_assignment.invitation_id = user_invitations.invitation_id');
   const row = await scope.table('user_invitations')
-    .where('user_invitations.email', email.trim().toLowerCase())
+    .where('user_invitations.email_normalized', email.trim().toLowerCase())
     .whereNull('user_invitations.used_at')
     .where('user_invitations.expires_at', '>', db.fn.now())
     .select('user_invitations.invitation_id', db.raw('exists (?) as seat_invitation', [seat]))

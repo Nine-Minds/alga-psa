@@ -166,9 +166,10 @@ export function register(reg: ControlRegistry, core: XeroEmulatorCore): void {
   reg.action({
     name: 'record-payment',
     description: 'Out-of-band payment into a bank account against an invoice, as a Xero user would record it',
-    params: z.object({ invoiceId: z.string(), amountCents: z.number().int(), accountId: z.string().default('acct-bank'), xeroTenantId: organisation }),
-    run: ({ invoiceId, amountCents, accountId, xeroTenantId }) => createPayment(store(xeroTenantId), core.accountingHost(), {
+    params: z.object({ invoiceId: z.string(), amountCents: z.number().int(), accountId: z.string().default('acct-bank'), reference: z.string().optional(), xeroTenantId: organisation }),
+    run: ({ invoiceId, amountCents, accountId, reference, xeroTenantId }) => createPayment(store(xeroTenantId), core.accountingHost(), {
       Invoice: { InvoiceID: invoiceId }, Account: { AccountID: accountId }, Amount: amountCents / 100,
+      ...(reference !== undefined ? { Reference: reference } : {}),
       Date: core.env.clock.now().toISOString().slice(0, 10),
     }),
   });
@@ -209,8 +210,41 @@ export function register(reg: ControlRegistry, core: XeroEmulatorCore): void {
   reg.action({
     name: 'arm-lost-response',
     description: 'Apply the next matching accounting write, then drop the connection without responding',
-    params: z.object({ method: z.enum(['PUT', 'DELETE']), pathPrefix: z.string().min(1) }),
+    params: z.object({ method: z.enum(['POST', 'PUT', 'DELETE']), pathPrefix: z.string().min(1) }),
     run: ({ method, pathPrefix }) => core.armLostResponse(method, pathPrefix),
+  });
+
+  reg.action({
+    name: 'set-rate-limits',
+    description: 'Change the API rate limits (defaults are Xero\'s documented ones); responseDelayMs holds responses so calls can overlap',
+    params: z.object({
+      concurrent: z.number().int().min(0).optional(),
+      minute: z.number().int().min(0).optional(),
+      day: z.number().int().min(0).optional(),
+      appMinute: z.number().int().min(0).optional(),
+      responseDelayMs: z.number().int().min(0).optional(),
+    }),
+    run: (params) => core.setRateLimits(params),
+  });
+
+  reg.action({
+    name: 'reset-rate-limits',
+    description: 'Restore the documented limits and forget the calls counted so far',
+    run: () => core.restoreRateLimits(),
+  });
+
+  reg.action({
+    name: 'set-not-modified-response',
+    description: 'What an If-Modified-Since request with nothing changed answers: 304 (default) or an empty 200',
+    params: z.object({ status: z.union([z.literal(304), z.literal(200)]) }),
+    run: ({ status }) => core.setNotModifiedStatus(status),
+  });
+
+  reg.action({
+    name: 'set-account-tax-type',
+    description: 'Set the default TaxType of an account code, applied to lines that omit TaxType (NONE until set)',
+    params: z.object({ code: z.string().min(1), taxType: z.string().min(1) }),
+    run: ({ code, taxType }) => core.setAccountTaxType(code, taxType),
   });
 
   reg.stateView({

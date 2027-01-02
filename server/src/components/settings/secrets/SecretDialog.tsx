@@ -185,28 +185,26 @@ export default function SecretDialog({
           help={isEditing ? t('secrets.dialog.fields.value.editHelp') : undefined}
           error={isEditing || value ? null : t('secrets.messages.error.valueRequired')}
         >
-          <div className="relative">
-            <Input
-              id="secret-value"
-              type={showValue ? 'text' : 'password'}
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              placeholder={isEditing ? t('secrets.dialog.fields.value.editPlaceholder') : t('secrets.dialog.fields.value.placeholder')}
-              disabled={saving}
-              className="pr-10"
-            />
-            <Button
-              id="secret-value-visibility"
-              type="button"
-              variant="icon"
-              size="icon"
-              aria-label={showValue ? t('secrets.dialog.fields.value.hide') : t('secrets.dialog.fields.value.show')}
-              onClick={() => setShowValue(!showValue)}
-              className="absolute right-3 top-1/2 -translate-y-1/2"
-            >
-              {showValue ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </Button>
-          </div>
+          <Input
+            id="secret-value"
+            type={showValue ? 'text' : 'password'}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder={isEditing ? t('secrets.dialog.fields.value.editPlaceholder') : t('secrets.dialog.fields.value.placeholder')}
+            disabled={saving}
+            trailingAdornment={
+              <Button
+                id="secret-value-visibility"
+                type="button"
+                variant="icon"
+                size="icon-bare"
+                aria-label={showValue ? t('secrets.dialog.fields.value.hide') : t('secrets.dialog.fields.value.show')}
+                onClick={() => setShowValue(!showValue)}
+              >
+                {showValue ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </Button>
+            }
+          />
         </FormField>
 
         <FormField label={t('secrets.dialog.fields.description.label')}>

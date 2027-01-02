@@ -3,8 +3,10 @@
  * providers, sweep, payments webhook, delivery activity and issuance start are
  * real; Stripe, the Temporal client, secrets and the event bus are stand-ins.
  */
-import { resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import path, { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import Stripe from 'stripe';
@@ -21,6 +23,7 @@ import {
 import {
   cancelServiceRequestSubmission,
   deleteServiceRequestSubmission,
+  getSubmissionPaymentLink,
   submitPortalServiceRequest,
 } from '../../lib/service-requests/submissionService';
 import {
@@ -47,6 +50,11 @@ import {
 } from '../../../../ee/server/scripts/reconcileLicenseOrdersLogic';
 import { POST as stripeWebhook } from '../../../../packages/integrations/src/webhooks/stripe/payments';
 
+const nodeRequire = createRequire(import.meta.url);
+const permissionsDir = path.resolve(__dirname, '../../../migrations/utils/permissions');
+const { DEFAULT_ROLES } = nodeRequire(path.join(permissionsDir, 'roleGrants.cjs'));
+const { syncPermissionCatalog } = nodeRequire(path.join(permissionsDir, 'syncPermissionCatalog.cjs'));
+
 const PLATFORM_SECRET = 'whsec_platform';
 
 /** Named at run time: a static import would make the server project depend on the worker. */
@@ -71,7 +79,10 @@ const h = vi.hoisted(() => ({
   onCheckout: null as null | ((submissionId: string) => Promise<void>),
   submitted: [] as Array<{ submissionId: string; executionStatus: string }>,
   search: [] as Array<{ submissionId: string; executionStatus: string }>,
+  rawEvents: [] as unknown[],
+  retrieveOptions: [] as unknown[],
   sessionUser: null as any,
+  authUser: null as any,
   tenant: '',
 }));
 
@@ -111,7 +122,8 @@ vi.mock('stripe', async (importOriginal) => {
             await h.onCheckout?.(params.metadata.service_request_submission_id);
             return session;
           },
-          retrieve: async (id: string, params?: { expand?: string[] }) => {
+          retrieve: async (id: string, params?: { expand?: string[] }, options?: unknown) => {
+            h.retrieveOptions.push(options);
             if (h.stripeDown) throw new Error('Stripe is unreachable');
             const session = h.sessions.get(id);
             if (!session) throw new Error(`No such checkout session: ${id}`);
@@ -184,8 +196,19 @@ vi.mock('@temporalio/activity', () => ({
 vi.mock('../../../../ee/temporal-workflows/src/services/email-service', () => ({ emailService: {} }));
 vi.mock('@alga-psa/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/auth')>();
-  return { ...actual, getSession: vi.fn(async () => h.sessionUser) };
+  return {
+    ...actual,
+    getSession: vi.fn(async () => h.sessionUser),
+    withAuth: (action: any) => (...args: any[]) => action(h.authUser, { tenant: h.tenant }, ...args),
+  };
 });
+vi.mock('../../lib/db/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../lib/db/db')>();
+  return { ...actual, getConnection: vi.fn(async () => h.knex) };
+});
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
+  getServerTranslation: vi.fn(async () => ({ t: (key: string) => key })),
+}));
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
   return { ...actual, createTenantKnex: vi.fn(async () => ({ knex: h.knex, tenant: h.tenant })) };
@@ -195,11 +218,13 @@ vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => {
   return {
     ...actual,
     publishEvent: vi.fn(async (event: any) => {
+      h.rawEvents.push(event);
       if (event.eventType === 'SERVICE_REQUEST_SUBMISSION_UPDATED') {
         h.search.push({ submissionId: event.payload.submissionId, executionStatus: event.payload.executionStatus });
       }
     }),
     publishWorkflowEvent: vi.fn(async (event: any) => {
+      h.rawEvents.push(event);
       if (event.eventType === 'SERVICE_REQUEST_SUBMITTED') {
         h.submitted.push({
           submissionId: event.payload.submissionId,
@@ -209,6 +234,10 @@ vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => {
     }),
   };
 });
+
+import { submitOnBehalfServiceRequestAction } from '../../app/msp/service-requests/onBehalfActions';
+import { CLIENT_SUBMISSION_KEY_FIELD_NAME } from '../../components/service-requests/clientSubmissionKey';
+import { ApiServiceRequestController } from '../../lib/api/controllers/ApiServiceRequestController';
 
 const EIGHT_DAYS_MS = 8 * 24 * 60 * 60_000;
 let db: Knex;
@@ -420,13 +449,24 @@ beforeEach(async () => {
   h.starts.length = 0;
   h.submitted.length = 0;
   h.search.length = 0;
+  h.rawEvents.length = 0;
+  h.retrieveOptions.length = 0;
   h.startFails = false;
   h.stripeDown = false;
   h.onCheckout = null;
+  h.authUser = null;
 });
+
+const extraCleanupTenants = new Set<string>();
 
 afterEach(async () => {
   vi.unstubAllEnvs();
+  for (const tenant of extraCleanupTenants) {
+    for (const table of ['user_roles', 'role_permissions', 'roles', 'permissions', 'contacts']) {
+      await tenantTable(tenant, table).del();
+    }
+    extraCleanupTenants.delete(tenant);
+  }
   await cleanupServiceRequestTenants();
 });
 
@@ -1089,5 +1129,292 @@ describe('client portal Last updated tracks license order status transitions', (
     expect(listRow).not.toHaveProperty('updated_at');
     expect(detail).not.toBeNull();
     expect(detail).not.toHaveProperty('updated_at');
+  });
+});
+
+describe('payment links for staff on-behalf and v1 API license orders', () => {
+  async function newStaffLicenseScenario() {
+    const scenario = await newScenario();
+    const { fixture, definitionId } = scenario;
+    extraCleanupTenants.add(fixture.tenant);
+
+    const licenseFormSchema = {
+      fields: [
+        { key: 'tier', type: 'select', label: 'Tier', required: true, options: [{ label: 'Pro', value: 'pro' }] },
+        { key: 'seats', type: 'short-text', label: 'Number of seats', required: true },
+        {
+          key: 'transport',
+          type: 'select',
+          label: 'License delivery',
+          required: true,
+          options: [
+            { label: 'Connected monthly', value: 'connected-monthly' },
+            { label: 'Air-gapped annual', value: 'airgap-annual' },
+          ],
+        },
+      ],
+    };
+    await tenantTable(fixture.tenant, 'service_request_definitions')
+      .where({ definition_id: definitionId })
+      .update({ form_schema: licenseFormSchema });
+    await tenantTable(fixture.tenant, 'service_request_definition_versions')
+      .where({ definition_id: definitionId })
+      .update({ form_schema_snapshot: licenseFormSchema });
+
+    const technicianId = uuidv4();
+    const contactId = uuidv4();
+    await tenantTable(fixture.tenant, 'users').insert({
+      tenant: fixture.tenant,
+      user_id: technicianId,
+      username: `tech-${technicianId.slice(0, 8)}`,
+      hashed_password: 'not-used',
+      email: `tech-${technicianId.slice(0, 8)}@example.com`,
+      user_type: 'internal',
+    });
+    await tenantTable(fixture.tenant, 'contacts').insert({
+      tenant: fixture.tenant,
+      contact_name_id: contactId,
+      full_name: 'Buyer Contact',
+      email: `buyer-${contactId.slice(0, 8)}@example.com`,
+      client_id: fixture.clientId,
+    });
+    await tenantTable(fixture.tenant, 'roles').insert(
+      DEFAULT_ROLES.psa
+        .filter((role: any) => !role.legacy)
+        .map((role: any) => ({
+          tenant: fixture.tenant,
+          role_name: role.roleName,
+          description: `${role.roleName} (${role.msp ? 'msp' : 'client'})`,
+          msp: role.msp,
+          client: role.client,
+        }))
+    );
+    await syncPermissionCatalog(db, fixture.tenant, 'psa');
+    const techRole = await tenantTable(fixture.tenant, 'roles')
+      .where({ role_name: 'Technician', msp: true, client: false })
+      .first('role_id');
+    await tenantTable(fixture.tenant, 'user_roles').insert({
+      tenant: fixture.tenant,
+      user_id: technicianId,
+      role_id: techRole.role_id,
+    });
+
+    h.authUser = { user_id: technicianId, tenant: fixture.tenant, user_type: 'internal', roles: [] };
+
+    return { ...scenario, technicianId, contactId };
+  }
+
+  async function submitViaApi(
+    s: Awaited<ReturnType<typeof newStaffLicenseScenario>>,
+    clientSubmissionKey?: string
+  ) {
+    const controller = new ApiServiceRequestController();
+    const request = new NextRequest(
+      `http://localhost/api/v1/service-requests/${s.definitionId}/submissions`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          clientId: s.fixture.clientId,
+          contactId: s.contactId,
+          payload: { tier: 'pro', seats: '5', transport: 'connected-monthly' },
+          ...(clientSubmissionKey ? { clientSubmissionKey } : {}),
+        }),
+      }
+    );
+    Object.assign(request, {
+      context: { tenant: s.fixture.tenant, userId: s.technicianId, user: h.authUser },
+    });
+    vi.spyOn(controller as any, 'authenticate').mockResolvedValue(request);
+    const response = await controller.submit()(request);
+    return { status: response.status, body: await response.json() };
+  }
+
+  function submitViaStaff(
+    s: Awaited<ReturnType<typeof newStaffLicenseScenario>>,
+    clientSubmissionKey?: string
+  ) {
+    const form = new FormData();
+    form.set('tier', 'pro');
+    form.set('seats', '5');
+    form.set('transport', 'connected-monthly');
+    if (clientSubmissionKey) form.set(CLIENT_SUBMISSION_KEY_FIELD_NAME, clientSubmissionKey);
+    return submitOnBehalfServiceRequestAction(s.fixture.clientId, s.contactId, s.definitionId, form);
+  }
+
+  it('1: staff on-behalf order returns awaiting_payment with paymentLink (url and expiresAt)', async () => {
+    const s = await newStaffLicenseScenario();
+    const outcome = await submitViaStaff(s);
+
+    expect(outcome.status).toBe('success');
+    if (outcome.status !== 'success') throw new Error('expected success');
+    expect(outcome.executionStatus).toBe('awaiting_payment');
+    expect(outcome.replayed).toBe(false);
+    expect(outcome.ticketId).toBeNull();
+    expect(outcome.paymentLink).not.toBeNull();
+
+    const stored = await tenantTable(s.fixture.tenant, 'service_request_submissions')
+      .where({ submission_id: outcome.submissionId })
+      .first();
+    const sessionId = String(stored.workflow_execution_id).replace('stripe_session_', '');
+    const stripeSession = h.sessions.get(sessionId);
+    expect(outcome.paymentLink).toEqual({
+      url: stripeSession.url,
+      expiresAt: new Date(stripeSession.expires_at * 1000).toISOString(),
+    });
+    // Fresh order must not make a second Stripe retrieve call.
+    expect(h.retrieveOptions).toHaveLength(0);
+  });
+
+  it('2 & 3: API order returns 201 with paymentLink; replay returns 200 with same link and creates no second session', async () => {
+    const s = await newStaffLicenseScenario();
+    const key = uuidv4();
+
+    const first = await submitViaApi(s, key);
+    expect(first.status).toBe(201);
+    expect(first.body.data.executionStatus).toBe('awaiting_payment');
+    expect(first.body.data.ticketId).toBeNull();
+    expect(first.body.data.paymentLink).toMatchObject({
+      url: expect.stringMatching(/^https:\/\/checkout\.stripe\.com\/c\/pay\/cs_test_/),
+      expiresAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+    });
+    expect(h.sessions.size).toBe(1);
+
+    const replay = await submitViaApi(s, key);
+    expect(replay.status).toBe(200);
+    expect(replay.body.data.submissionId).toBe(first.body.data.submissionId);
+    expect(replay.body.data.executionStatus).toBe('awaiting_payment');
+    expect(replay.body.data.paymentLink).toEqual(first.body.data.paymentLink);
+    expect(h.sessions.size).toBe(1);
+    expect(h.retrieveOptions.at(-1)).toEqual({ timeout: 10_000, maxNetworkRetries: 0 });
+  });
+
+  it('4: replay returns paymentLink: null when checkout is expired, paid, processing, past expiry, non-https, or submission is unpaid/cancelled/succeeded', async () => {
+    const s = await newStaffLicenseScenario();
+    const key = uuidv4();
+    const first = await submitViaApi(s, key);
+    const submissionId = first.body.data.submissionId as string;
+    const stored = await tenantTable(s.fixture.tenant, 'service_request_submissions')
+      .where({ submission_id: submissionId })
+      .first();
+    const sessionId = String(stored.workflow_execution_id).replace('stripe_session_', '');
+    const baseSession = structuredClone(h.sessions.get(sessionId));
+
+    // Expired checkout
+    h.sessions.set(sessionId, { ...structuredClone(baseSession), status: 'expired' });
+    expect((await submitViaApi(s, key)).body.data.paymentLink).toBeNull();
+
+    // Paid checkout (before webhook flips status)
+    h.sessions.set(sessionId, { ...structuredClone(baseSession), ...PAID });
+    expect((await submitViaApi(s, key)).body.data.paymentLink).toBeNull();
+
+    // Processing checkout (async payment not yet confirmed)
+    h.sessions.set(sessionId, { ...structuredClone(baseSession), ...UNCONFIRMED });
+    expect((await submitViaApi(s, key)).body.data.paymentLink).toBeNull();
+
+    // Open checkout whose expires_at is in the past
+    h.sessions.set(sessionId, {
+      ...structuredClone(baseSession),
+      expires_at: Math.floor(Date.now() / 1000) - 10,
+    });
+    expect((await submitViaApi(s, key)).body.data.paymentLink).toBeNull();
+
+    // Open checkout with non-https URL
+    h.sessions.set(sessionId, {
+      ...structuredClone(baseSession),
+      url: 'http://checkout.stripe.com/c/pay/insecure',
+    });
+    expect((await submitViaApi(s, key)).body.data.paymentLink).toBeNull();
+
+    // Restore open checkout, then test non-awaiting_payment DB statuses
+    h.sessions.set(sessionId, structuredClone(baseSession));
+    for (const status of ['unpaid', 'cancelled', 'succeeded'] as const) {
+      await tenantTable(s.fixture.tenant, 'service_request_submissions')
+        .where({ submission_id: submissionId })
+        .update({ execution_status: status });
+      const replayed = await submitViaApi(s, key);
+      expect(replayed.status).toBe(200);
+      expect(replayed.body.data.executionStatus).toBe(status);
+      expect(replayed.body.data.paymentLink).toBeNull();
+    }
+  });
+
+  it('5: replay when Stripe is unreachable returns 200 with paymentLink: null and leaves the DB row unchanged', async () => {
+    const s = await newStaffLicenseScenario();
+    const key = uuidv4();
+    const first = await submitViaApi(s, key);
+    const submissionId = first.body.data.submissionId as string;
+
+    const beforeRow = await tenantTable(s.fixture.tenant, 'service_request_submissions')
+      .where({ submission_id: submissionId })
+      .first();
+
+    h.stripeDown = true;
+    const replay = await submitViaApi(s, key);
+    expect(replay.status).toBe(200);
+    expect(replay.body.data).toEqual({
+      submissionId,
+      executionStatus: 'awaiting_payment',
+      ticketId: null,
+      paymentLink: null,
+    });
+
+    const afterRow = await tenantTable(s.fixture.tenant, 'service_request_submissions')
+      .where({ submission_id: submissionId })
+      .first();
+    expect(afterRow).toEqual(beforeRow);
+  });
+
+  it('6: after payment webhook and license delivery, order is succeeded and payment link is null', async () => {
+    const s = await newStaffLicenseScenario();
+    const key = uuidv4();
+    const first = await submitViaApi(s, key);
+    const submissionId = first.body.data.submissionId as string;
+    const stored = await tenantTable(s.fixture.tenant, 'service_request_submissions')
+      .where({ submission_id: submissionId })
+      .first();
+    const sessionId = String(stored.workflow_execution_id).replace('stripe_session_', '');
+    const order: Order = {
+      fixture: s.fixture,
+      definitionId: s.definitionId,
+      id: submissionId,
+      redirectUrl: first.body.data.paymentLink.url,
+      sessionId,
+    };
+
+    session(order, PAID);
+    await webhook(order, 'checkout.session.completed');
+    await deliver(order);
+
+    expect((await row(order)).execution_status).toBe('succeeded');
+    expect(await getSubmissionPaymentLink({ knex: db, tenant: s.fixture.tenant, submissionId })).toBeNull();
+    const replay = await submitViaApi(s, key);
+    expect(replay.status).toBe(200);
+    expect(replay.body.data.executionStatus).toBe('succeeded');
+    expect(replay.body.data.paymentLink).toBeNull();
+  });
+
+  it('7: checkout URL never appears in the submission row, audit/history rows, or published events', async () => {
+    const s = await newStaffLicenseScenario();
+    const key = uuidv4();
+    const first = await submitViaApi(s, key);
+    const checkoutUrl = first.body.data.paymentLink.url as string;
+    expect(checkoutUrl).toContain('https://checkout.stripe.com/c/pay/');
+
+    await submitViaApi(s, key);
+    await getSubmissionPaymentLink({
+      knex: db,
+      tenant: s.fixture.tenant,
+      submissionId: first.body.data.submissionId,
+    });
+
+    const submissionRow = await tenantTable(s.fixture.tenant, 'service_request_submissions')
+      .where({ submission_id: first.body.data.submissionId })
+      .first();
+    const auditRows = await tenantTable(s.fixture.tenant, 'audit_logs').select('*');
+
+    expect(JSON.stringify(submissionRow)).not.toContain(checkoutUrl);
+    expect(JSON.stringify(auditRows)).not.toContain(checkoutUrl);
+    expect(JSON.stringify(h.rawEvents)).not.toContain(checkoutUrl);
   });
 });

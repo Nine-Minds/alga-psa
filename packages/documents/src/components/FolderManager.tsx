@@ -41,7 +41,7 @@ export default function FolderManager({
         {t('common.cancel', 'Cancel')}
       </Button>
       <Button id="folder-create-button" onClick={handleCreate} disabled={!folderName.trim()}>
-        <FolderPlus className="w-4 h-4 mr-toolbar" />
+        <FolderPlus className="w-4 h-4" />
         {t('common.create', 'Create')}
       </Button>
     </div>

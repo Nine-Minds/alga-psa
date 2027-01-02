@@ -511,22 +511,10 @@
     "configurationTitle": "Sign-in failed",
     "configurationMessage": "Sign-in failed. Please try again or contact your service provider.",
     "registration": {
-      "messages": {
-        "verified": "User verified and registered successfully"
-      },
-      "errors": {
-        "verifyFailed": "Failed to verify and register user",
-        "invalidToken": "Invalid token",
-        "tokenExpired": "Token expired",
-        "tokenNotActive": "Token is not yet active",
-        "unknown": "Unknown error"
-      },
       "user": "User",
       "clientPortalUser": "Client portal user",
       "mspUser": "MSP user",
-      "resetExpiration": "1 hour",
-      "verificationExpiration": "24 hours",
-      "superadminRole": "Superadmin role"
+      "resetExpiration": "1 hour"
     },
     "clientLogoAlt": "Client logo",
     "logoAlt": "Logo",

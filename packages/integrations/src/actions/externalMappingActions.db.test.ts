@@ -1,7 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-import { AUTOMATIC_DISCOUNT_MAPPING_ID, DISCOUNT_MAPPING_ENTITY_TYPE } from '@alga-psa/types';
+import {
+  AUTOMATIC_DISCOUNT_MAPPING_ID,
+  DISCOUNT_MAPPING_ENTITY_TYPE,
+  PROVIDER_TAX_MAPPING_ENTITY_TYPE,
+  PROVIDER_TAX_MAPPING_ID,
+} from '@alga-psa/types';
 import {
   createTestDbConnection,
   wireLocalTestDbEnv,
@@ -1601,6 +1606,45 @@ describe('invoice discount mapping configuration', () => {
       expect(result.actionError).toBeTruthy();
     }
     expect(await db('tenant_external_entity_mappings').where({ tenant: tenantA, alga_entity_type: 'discount' })).toHaveLength(0);
+  });
+});
+
+describe('provider tax mapping ownership acceptance', () => {
+  it('persists the single provider tax mapping without a tax_regions row and shares QBO TAX target with a region', async () => {
+    await setAutomatedSalesTaxRealms(tenantA, [realmA]);
+    const user = { user_id: 'u' };
+    const context = { tenant: tenantA };
+
+    const regionMapping = await (createExternalEntityMapping as any)(user, context, {
+      integration_type: 'quickbooks_online',
+      alga_entity_type: PROVIDER_TAX_MAPPING_ENTITY_TYPE,
+      alga_entity_id: taxRegionA,
+      external_entity_id: 'TAX',
+      external_realm_id: realmA,
+    });
+    expect(regionMapping.id).toBeTruthy();
+
+    const providerMapping = await (createExternalEntityMapping as any)(user, context, {
+      integration_type: 'quickbooks_online',
+      alga_entity_type: PROVIDER_TAX_MAPPING_ENTITY_TYPE,
+      alga_entity_id: PROVIDER_TAX_MAPPING_ID,
+      external_entity_id: 'TAX',
+      external_realm_id: realmA,
+    });
+    expect(providerMapping.id).toBeTruthy();
+
+    const xeroProviderMapping = await (createExternalEntityMapping as any)(user, context, {
+      integration_type: 'xero',
+      alga_entity_type: PROVIDER_TAX_MAPPING_ENTITY_TYPE,
+      alga_entity_id: PROVIDER_TAX_MAPPING_ID,
+      external_entity_id: 'OUTPUT2',
+      external_realm_id: xeroRealm,
+    });
+    expect(xeroProviderMapping.id).toBeTruthy();
+
+    await (deleteExternalEntityMapping as any)(user, context, providerMapping.id);
+    await (deleteExternalEntityMapping as any)(user, context, regionMapping.id);
+    await (deleteExternalEntityMapping as any)(user, context, xeroProviderMapping.id);
   });
 });
 
