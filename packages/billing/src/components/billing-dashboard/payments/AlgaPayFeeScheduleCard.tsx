@@ -38,7 +38,7 @@ export function AlgaPayFeeScheduleCard({
 
   return (
     <Card id="algapay-fee-schedule-card">
-      <CardHeader className="pb-2">
+      <CardHeader>
         <div className="flex items-center justify-between gap-toolbar">
           <CardTitle className="flex items-center gap-toolbar text-sm font-semibold text-[rgb(var(--color-text-800))] min-w-0">
             <Receipt className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
@@ -46,7 +46,7 @@ export function AlgaPayFeeScheduleCard({
               {t('payments.fees.title', { defaultValue: 'Fee schedule' })}
             </span>
           </CardTitle>
-          <div className="flex items-center gap-1.5 flex-shrink-0">
+          <div className="flex items-center gap-toolbar flex-shrink-0">
             {isStale && (
               <Badge id="algapay-fees-stale-badge" variant="warning" size="sm">
                 {t('payments.badges.stale', { defaultValue: 'Stale' })}
@@ -61,7 +61,7 @@ export function AlgaPayFeeScheduleCard({
         </div>
       </CardHeader>
 
-      <CardContent className="pt-1">
+      <CardContent>
         {feeSchedule === null ? (
           <p
             id="algapay-fees-unavailable"
@@ -135,7 +135,7 @@ export function AlgaPayFeeScheduleCard({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-toolbar gap-y-1 border-t border-[rgb(var(--color-border-100))] pt-2 text-xs text-[rgb(var(--color-text-400))]">
+            <div className="flex flex-wrap items-center gap-x-toolbar gap-y-fact border-t border-[rgb(var(--color-border-100))] pt-line text-xs text-[rgb(var(--color-text-400))]">
               <span id="algapay-fee-schedule-version">
                 {t('payments.fees.version', {
                   version: feeSchedule.version,

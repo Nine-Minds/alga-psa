@@ -61,7 +61,7 @@ export function ClientPortalSupportContact({ sidebarOpen }: { sidebarOpen: boole
   if (sidebarOpen) {
     return (
       <div id="client-portal-support-contact" className={`${sideMenu.footerText} ${sideMenu.footer}`}>
-        <p className="text-xs uppercase tracking-wide text-sidebar-text/60 mb-2">{title}</p>
+        <p className="text-xs uppercase tracking-wide text-sidebar-text/60 mb-head">{title}</p>
         {lines(
           'client-portal-support',
           'block break-words hover:underline',
@@ -86,7 +86,7 @@ export function ClientPortalSupportContact({ sidebarOpen }: { sidebarOpen: boole
           </button>
         </PopoverTrigger>
         <PopoverContent side="right" align="end" className="w-64">
-          <p className="text-xs uppercase tracking-wide text-[rgb(var(--color-text-500))] mb-2">
+          <p className="text-xs uppercase tracking-wide text-[rgb(var(--color-text-500))] mb-head">
             {title}
           </p>
           {lines(

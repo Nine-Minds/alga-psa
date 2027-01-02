@@ -22,8 +22,8 @@ export default async function TimeSheetApprovalsPage() {
     const { t } = await getServerTranslation(undefined, 'common');
     return (
       <div className="flex items-center justify-center">
-        <Card className="max-w-xl w-full p-card">
-          <CardHeader className="flex flex-row items-center gap-toolbar p-0 mb-head">
+        <Card className="max-w-xl w-full">
+          <CardHeader className="flex flex-row items-center gap-toolbar space-y-0">
             <Users className="h-6 w-6 text-[rgb(var(--color-primary-500))]" />
             <CardTitle className="text-xl">{t('pages.errors.teamLeadAccessRequired')}</CardTitle>
           </CardHeader>

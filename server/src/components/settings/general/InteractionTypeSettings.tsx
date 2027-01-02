@@ -190,7 +190,7 @@ const InteractionTypesSettings: React.FC = () => {
       dataIndex: 'type_name',
       kind: 'name',
       render: (value: string, record: IInteractionType) => (
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-toolbar">
           <InteractionIcon icon={record.icon} typeName={record.type_name} />
           <span className="text-gray-700">{value}</span>
         </div>
@@ -215,7 +215,7 @@ const InteractionTypesSettings: React.FC = () => {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               id={`interaction-type-actions-menu-${record.type_id}`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -251,7 +251,7 @@ const InteractionTypesSettings: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('interactions.types.loading')}
@@ -372,7 +372,7 @@ const InteractionTypesSettings: React.FC = () => {
                 </p>
                 <div className="border rounded-md">
                   {/* Table Header */}
-                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
+                  <div className="flex items-center space-x-toolbar p-inset bg-muted/50 font-medium text-sm border-b">
                     <div className="w-8"></div> {/* Checkbox column */}
                     <div className="w-12"></div> {/* Icon column */}
                     <div className="flex-1">{t('interactions.types.table.name')}</div>
@@ -383,7 +383,7 @@ const InteractionTypesSettings: React.FC = () => {
                     {availableReferenceTypes.map((type) => (
                       <label 
                         key={type.type_id} 
-                        className="flex items-center space-x-toolbar p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
+                        className="flex items-center space-x-toolbar p-inset hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
                       >
                         <div className="w-8">
                           <Checkbox
@@ -501,7 +501,7 @@ const InteractionTypesSettings: React.FC = () => {
                               ...conflictResolutions,
                               [itemId]: { ...resolution, newName: e.target.value }
                             })}
-                            className="ml-2 flex-1"
+                            className="ml-toolbar flex-1"
                             onClick={(e) => e.stopPropagation()}
                           />
                         )}

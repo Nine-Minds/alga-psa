@@ -98,7 +98,7 @@ const CreditExpirationInfo: React.FC<CreditExpirationInfoProps> = ({ creditAppli
       </CardHeader>
       <CardContent>
         {loading ? (
-          <div className="animate-pulse space-y-2">
+          <div className="animate-pulse space-y-head">
             <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-3/4"></div>
             <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-1/2"></div>
           </div>
@@ -148,7 +148,7 @@ const CreditExpirationInfo: React.FC<CreditExpirationInfoProps> = ({ creditAppli
                 </div>
               </div>
             ))}
-            <div className="mt-2 text-sm text-muted-foreground">
+            <div className="mt-head text-sm text-muted-foreground">
               {t('expiration.creditOrderNote', {
                 defaultValue: 'Credits are applied in order of expiration date (oldest first)',
               })}

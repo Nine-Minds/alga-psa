@@ -720,7 +720,6 @@ export function SalesOrdersManager({
                 variant="outline"
                 size="sm"
                 disabled={rec.status === 'cancelled'}
-                className="gap-1"
               >
                 {t('salesOrders.actions.orderPdfs', 'Order PDFs')}
                 <ChevronDown className="h-3.5 w-3.5" />
@@ -757,7 +756,7 @@ export function SalesOrdersManager({
               <Button
                 id={`more-so-${rec.so_id}`}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 aria-label={t('salesOrders.actions.moreActions', 'More actions')}
                 disabled={busy !== null}
               >
@@ -820,7 +819,7 @@ export function SalesOrdersManager({
               {/* Read-only: currency is a property of who you bill, derived on client select. */}
               <div
                 id="sales-order-currency"
-                className="h-control flex items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 text-sm text-[rgb(var(--color-text-700))]"
+                className="h-control flex items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-inset-x text-sm text-[rgb(var(--color-text-700))]"
               >
                 {form.currency_code || t('salesOrders.currencyFromClient', 'Set from client')}
               </div>
@@ -850,7 +849,7 @@ export function SalesOrdersManager({
           </div>
 
           {/* Items */}
-          <div className="space-y-2">
+          <div className="space-y-field">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('salesOrders.fields.items', 'Items')}</label>
               <CreateButton id="sales-order-add-line" variant="outline" size="sm" onClick={addLine} label={t('salesOrders.actions.addLine', 'Add line')} />
@@ -863,10 +862,10 @@ export function SalesOrdersManager({
               <div className="w-56 text-right">
                 {t('salesOrders.fields.unitPriceIn', 'Unit price ({{currency}})', { currency })}
               </div>
-              <div className="w-8" />
+              <div className="w-control shrink-0" />
             </div>
             {/* Keep the footer reachable when a large order pushes past the fold. */}
-            <div className="max-h-[22rem] overflow-y-auto space-y-toolbar pr-1">
+            <div className="max-h-[22rem] overflow-y-auto space-y-toolbar pr-fact">
               {form.lines.map((line, idx) => {
                 const missingService = !line.service_id && Number(line.quantity_ordered) > 0;
                 const badQty = Boolean(line.service_id) && !(Number(line.quantity_ordered) > 0);
@@ -928,7 +927,7 @@ export function SalesOrdersManager({
                         })}
                       />
                       {line.is_kit && (
-                        <div className="mt-1 flex items-start justify-between gap-toolbar text-xs">
+                        <div className="mt-help flex items-start justify-between gap-toolbar text-xs">
                           <span className={line.price_overridden ? 'text-[rgb(var(--color-accent-600))]' : 'text-[rgb(var(--color-text-500))]'}>
                             {line.kit_currency && line.kit_currency.toUpperCase() !== currency.toUpperCase() && !line.price_overridden
                               ? t('salesOrders.kitPrice.currencyMismatch', 'Kit price is configured in {{kitCurrency}}. Enter a {{orderCurrency}} price for this sales order.', {
@@ -952,25 +951,25 @@ export function SalesOrdersManager({
                             <Button
                               id={`sales-order-line-price-reset-${idx}`}
                               variant="ghost"
-                              size="sm"
-                              className="h-auto shrink-0 px-1 py-0 text-xs"
+                              size="xs"
+                              className="shrink-0"
                               onClick={() => setLine(idx, {
                                 unit_price: line.resolved_unit_price ?? '',
                                 price_overridden: false,
                               })}
                             >
-                              <RotateCcw className="mr-1 h-3 w-3" />
+                              <RotateCcw className="h-3 w-3" />
                               {t('salesOrders.kitPrice.reset', 'Reset to kit price')}
                             </Button>
                           )}
                         </div>
                       )}
                     </div>
-                    <div className="w-8 flex justify-center pt-2">
+                    <div className="w-control shrink-0">
                       <Button
                         id={`sales-order-line-remove-${idx}`}
                         variant="ghost"
-                        size="sm"
+                        size="icon"
                         aria-label={t('common.remove', 'Remove')}
                         onClick={() => removeLine(idx)}
                         disabled={form.lines.length <= 1}

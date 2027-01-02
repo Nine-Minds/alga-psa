@@ -334,7 +334,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
             </label>
             {/* Read-only: locations are managed by the service provider, and the portal write path
                 rejects them outright rather than dropping them quietly. */}
-            <div id={`user-${userId}-locations`} className="text-sm text-gray-700 space-y-0.5">
+            <div id={`user-${userId}-locations`} className="text-sm text-gray-700 space-y-title">
               {user?.work_arrangement === 'remote' && (user?.locations?.length ?? 0) === 0 ? (
                 <div>{tProfile('clientSettings.users.remote', { defaultValue: 'Remote' })}</div>
               ) : (
@@ -409,7 +409,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
               </label>
               
               {/* Current Roles */}
-              <div className="space-y-2 mb-block">
+              <div className="space-y-head mb-block">
                 {userRoles.length > 0 ? (
                   userRoles.map((role) => {
                     // The server refuses to leave a user with no role; don't offer it.
@@ -426,15 +426,15 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
                           handleRemoveRole(role.role_id);
                         }}
                         variant="ghost"
-                        size="sm"
+                        size="icon-xs"
                         aria-disabled={isOnlyRole || undefined}
-                        className={`h-6 w-6 p-0${isOnlyRole ? ' cursor-not-allowed opacity-50' : ''}`}
+                        className={isOnlyRole ? 'cursor-not-allowed opacity-50' : ''}
                       >
                         <X className="h-4 w-4" />
                       </Button>
                     );
                     return (
-                      <div key={role.role_id} className="flex items-center justify-between bg-gray-50 p-2 rounded">
+                      <div key={role.role_id} className="flex items-center justify-between bg-gray-50 p-inset rounded">
                         <span className="text-sm">{role.role_name}</span>
                         {isOnlyRole
                           ? <Tooltip content={tProfile('errors.roles.lastRole')}>{removeButton}</Tooltip>
@@ -484,10 +484,12 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
         {canResetPassword && !isOwnProfile && (
           <Card className="mt-block">
             <div className="p-tile">
-              <button
-                type="button"
+              <Button
+                id="client-user-admin-password-toggle"
                 onClick={() => setIsAdminPasswordExpanded(!isAdminPasswordExpanded)}
-                className="w-full flex items-center justify-between text-left hover:bg-gray-50 p-2 rounded-md transition-colors"
+                variant="ghost"
+                size="row"
+                className="justify-between font-normal"
               >
                 <span className="text-base font-medium">{tProfile('clientSettings.users.resetPassword', 'Reset user password')}</span>
                 {isAdminPasswordExpanded ? (
@@ -495,36 +497,35 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
                 ) : (
                   <ChevronDown className="h-5 w-5 text-gray-500" />
                 )}
-              </button>
+              </Button>
             </div>
             {isAdminPasswordExpanded && (
-              <CardContent className="pt-0">
+              <CardContent>
                 <form onSubmit={handleAdminResetPassword} className="space-y-field">
                   <div>
                     <label className="text-sm font-medium mb-label block">
                       {tProfile('profile.changePassword.new')}
                     </label>
-                    <div className="relative">
-                      <Input
-                        id="admin-new-password"
-                        type={showAdminNewPassword ? "text" : "password"}
-                        value={adminNewPassword}
-                        onChange={(e) => setAdminNewPassword(e.target.value)}
-                        className="w-full pr-10"
-                        required
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowAdminNewPassword(!showAdminNewPassword)}
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                      >
-                        {showAdminNewPassword ? (
-                          <Eye className="h-5 w-5 text-gray-400" />
-                        ) : (
-                          <EyeOff className="h-5 w-5 text-gray-400" />
-                        )}
-                      </button>
-                    </div>
+                    <Input
+                      id="admin-new-password"
+                      type={showAdminNewPassword ? "text" : "password"}
+                      value={adminNewPassword}
+                      onChange={(e) => setAdminNewPassword(e.target.value)}
+                      className="w-full"
+                      trailingAdornment={
+                        <button
+                          type="button"
+                          onClick={() => setShowAdminNewPassword(!showAdminNewPassword)}
+                        >
+                          {showAdminNewPassword ? (
+                            <Eye className="h-5 w-5 text-gray-400" />
+                          ) : (
+                            <EyeOff className="h-5 w-5 text-gray-400" />
+                          )}
+                        </button>
+                      }
+                      required
+                    />
                   </div>
                   <Button id='reset-password-btn' type="submit" variant="default">
                     {tProfile('clientSettings.users.resetPassword', 'Reset user password')}
@@ -536,13 +537,13 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
         )}
 
         {passwordError && (
-          <div className="text-red-500 text-sm mt-2">
+          <div className="text-red-500 text-sm mt-head">
             {passwordError}
           </div>
         )}
 
         {passwordSuccess && (
-          <div className="text-green-500 text-sm mt-2">
+          <div className="text-green-500 text-sm mt-head">
             {passwordSuccess}
           </div>
         )}

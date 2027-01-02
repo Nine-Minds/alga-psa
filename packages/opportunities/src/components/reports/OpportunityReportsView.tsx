@@ -139,8 +139,8 @@ export function OpportunityReportsView({
                 <Button
                   id={`opportunity-report-stage-${currencyCode}-${stageRow.stage}`}
                   variant="link"
-                  size="xs"
-                  className="h-auto justify-start px-0 py-0 text-sm font-medium"
+                  size="inline"
+                  className="justify-start text-sm font-medium"
                   onClick={() => onOpenStage(stageRow.stage)}
                 >
                   {t(label.key, label.fallback)}
@@ -284,9 +284,9 @@ export function OpportunityReportsView({
               onClick={() => setExpanded(isExpanded ? null : row.currency_code)}
             >
               {isExpanded ? (
-                <ChevronDown className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
-                <ChevronRight className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               )}
               {t('opportunities.reports.byStage', 'By stage')}
             </Button>
@@ -308,12 +308,12 @@ export function OpportunityReportsView({
         <Button
           id="opportunity-report-open-forecast"
           variant="link"
-          size="sm"
-          className="px-0 print:hidden"
+          size="inline"
+          className="print:hidden"
           onClick={onOpenForecast}
         >
           {t('opportunities.reports.openForecast', 'Open the calibrated forecast')}
-          <ArrowRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>
       ) : null}
 
@@ -450,9 +450,9 @@ function Tile({
           // Icon-only: a text button here squeezes the tile's own title to an ellipsis.
           <Button
             id={`${id}-open`}
-            size="xs"
+            size="icon-xs"
             variant="ghost"
-            className="px-1 print:hidden"
+            className="print:hidden"
             aria-label={t('opportunities.reports.view', 'View')}
             title={t('opportunities.reports.view', 'View')}
             onClick={onOpen}
@@ -463,7 +463,7 @@ function Tile({
       }
     >
       <BentoStat id={`${id}-stat`} value={<span className="tabular-nums">{primary}</span>} label={secondary} />
-      <p className="mt-1 text-[11px] text-[rgb(var(--color-text-400))]">{note}</p>
+      <p className="mt-fact text-[11px] text-[rgb(var(--color-text-400))]">{note}</p>
     </BentoTile>
   );
 }

@@ -1,9 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 type DebugEvent = {
@@ -367,104 +371,86 @@ export default function ExtensionDebugPage({
       </div>
 
       <div className="flex flex-wrap items-end gap-field">
-        <div className="flex flex-col">
-          <label className="text-xs font-medium text-slate-600">
-            {t('debug.extensionId', { defaultValue: 'Extension ID' })}
-          </label>
-          <input
-            className="px-2 py-1 text-xs rounded border border-slate-200 bg-slate-50 text-slate-700"
-            value={extensionId}
-            disabled
-          />
-        </div>
-
-        <div className="flex flex-col">
-          <label className="text-xs font-medium text-slate-600">
-            {t('debug.installIdLabel', { defaultValue: 'Install ID (optional, client-side filter)' })}
-          </label>
-          <input
-            className="px-2 py-1 text-xs rounded border border-slate-200"
-            value={installId}
-            onChange={(e) => setInstallId(e.target.value)}
-            placeholder={t('debug.scopeToOneInstall')}
-          />
-        </div>
-
-        <div className="flex flex-col">
-          <label className="text-xs font-medium text-slate-600">
-            {t('debug.tenantIdLabel', { defaultValue: 'Tenant ID (optional, admin override)' })}
-          </label>
-          <input
-            className="px-2 py-1 text-xs rounded border border-slate-200"
-            value={tenantId}
-            onChange={(e) => setTenantId(e.target.value)}
-            placeholder={t('debug.overrideTenantContext')}
-          />
-        </div>
-
-        <div className="flex flex-col min-w-[200px]">
-          <label className="text-xs font-medium text-slate-600">
-            {t('debug.requestIdLabel', { defaultValue: 'Request ID (optional, client-side filter)' })}
-          </label>
-          <input
-            className="px-2 py-1 text-xs rounded border border-slate-200"
-            value={requestId}
-            onChange={(e) => setRequestId(e.target.value)}
-            placeholder={t('debug.matchRequestId')}
-          />
-        </div>
+        <Input
+          id="extension-debug-extension-id"
+          label={t('debug.extensionId', { defaultValue: 'Extension ID' })}
+          containerClassName="w-60"
+          value={extensionId}
+          disabled
+        />
+        <Input
+          id="extension-debug-install-id"
+          label={t('debug.installIdLabel', { defaultValue: 'Install ID (optional, client-side filter)' })}
+          containerClassName="w-60"
+          value={installId}
+          onChange={(e) => setInstallId(e.target.value)}
+          placeholder={t('debug.scopeToOneInstall')}
+        />
+        <Input
+          id="extension-debug-tenant-id"
+          label={t('debug.tenantIdLabel', { defaultValue: 'Tenant ID (optional, admin override)' })}
+          containerClassName="w-60"
+          value={tenantId}
+          onChange={(e) => setTenantId(e.target.value)}
+          placeholder={t('debug.overrideTenantContext')}
+        />
+        <Input
+          id="extension-debug-request-id"
+          label={t('debug.requestIdLabel', { defaultValue: 'Request ID (optional, client-side filter)' })}
+          containerClassName="w-60"
+          value={requestId}
+          onChange={(e) => setRequestId(e.target.value)}
+          placeholder={t('debug.matchRequestId')}
+        />
 
         <div className="flex items-center gap-toolbar">
-          <select
-            value={streamMode}
-            onChange={(e) => setStreamMode(e.target.value as StreamMode)}
-            disabled={connecting || connected}
-            className="px-2 py-1.5 text-xs rounded border border-slate-200 bg-white"
+          <div
             title={!sseAvailable
               ? t('debug.sseUnavailable', { defaultValue: 'SSE unavailable - using polling' })
               : t('debug.selectMode', { defaultValue: 'Select connection mode' })}
           >
-            <option value="sse" disabled={!sseAvailable}>
-              {sseAvailable ? 'SSE' : t('debug.sseUnavailableOption', { defaultValue: 'SSE (unavailable)' })}
-            </option>
-            <option value="polling">{t('debug.polling', { defaultValue: 'Polling' })}</option>
-          </select>
-          <button
-            type="button"
+            <CustomSelect
+              id="extension-debug-mode"
+              value={streamMode}
+              onValueChange={(value) => setStreamMode(value as StreamMode)}
+              disabled={connecting || connected}
+              options={[
+                {
+                  value: 'sse',
+                  label: sseAvailable ? 'SSE' : t('debug.sseUnavailableOption', { defaultValue: 'SSE (unavailable)' }),
+                  disabled: !sseAvailable,
+                },
+                { value: 'polling', label: t('debug.polling', { defaultValue: 'Polling' }) },
+              ]}
+            />
+          </div>
+          <Button
+            id="extension-debug-start"
             onClick={() => startStream()}
             disabled={connecting || connected}
-            className={`px-3 py-1.5 rounded text-xs font-medium text-white
-              ${
-                connecting
-                  ? 'bg-slate-400 cursor-default'
-                  : connected
-                  ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
-                  : 'bg-violet-600 hover:bg-violet-700 cursor-pointer'
-              }
-              shadow-sm transition-colors`}
           >
             {connecting
               ? t('debug.connecting', { defaultValue: 'Connecting…' })
               : t('debug.startStream', { defaultValue: 'Start stream' })}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            id="extension-debug-stop"
             onClick={stopStream}
             disabled={!connected && !connecting}
-            className="px-3 py-1.5 rounded text-xs font-medium text-slate-600 bg-slate-500/10 hover:bg-slate-500/20 border border-slate-500/30 transition-colors"
+            variant="outline"
           >
             {t('debug.stop', { defaultValue: 'Stop' })}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            id="extension-debug-clear"
             onClick={() => {
               setEvents([]);
               setError(null);
             }}
-            className="px-3 py-1.5 rounded text-xs font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 transition-colors"
+            variant="outline"
           >
             {t('debug.clear', { defaultValue: 'Clear' })}
-          </button>
+          </Button>
         </div>
 
         <div className="flex items-center gap-field ml-auto text-xs text-slate-600">
@@ -492,13 +478,13 @@ export default function ExtensionDebugPage({
             onChange={(e) => setAutoScroll(e.target.checked)}
             label={t('debug.autoScroll', { defaultValue: 'auto-scroll' })}
           />
-          <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] ${
+          <Badge size="sm"
+            className={`border-transparent ${
               connected
-                ? 'bg-success/10 text-success border-success/30'
+                ? 'bg-success/10 text-success'
                 : connecting
-                ? 'bg-warning/10 text-warning-foreground border-warning/30'
-                : 'bg-muted text-muted-foreground border-border'
+                ? 'bg-warning/10 text-warning-foreground'
+                : 'bg-muted text-muted-foreground'
             }`}
           >
             <span
@@ -517,7 +503,7 @@ export default function ExtensionDebugPage({
               : connecting
               ? t('debug.status.connecting', { defaultValue: 'connecting' })
               : t('debug.status.idle', { defaultValue: 'idle' })}
-          </span>
+          </Badge>
         </div>
       </div>
 
@@ -529,7 +515,7 @@ export default function ExtensionDebugPage({
 
       <div
         ref={scrollRef}
-        className="mt-1 flex-1 min-h-[260px] max-h-[520px] overflow-y-auto rounded border border-slate-100 bg-white shadow-sm text-xs"
+        className="mt-fact flex-1 min-h-64 max-h-[520px] overflow-y-auto rounded border border-slate-100 bg-white shadow-sm text-xs"
       >
         {filteredEvents.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center gap-fact text-slate-400">
@@ -560,13 +546,13 @@ export default function ExtensionDebugPage({
               return (
                 <li
                   key={e.__id}
-                  className={`px-2 py-1.5 flex flex-col gap-0.5 border-l-2 ${className}`}
+                  className={`px-inset-x py-list-row flex flex-col gap-title border-l-2 ${className}`}
                 >
                   <div className="flex items-center gap-toolbar text-[10px] text-slate-500">
                     {ts && <span className="tabular-nums">{ts}</span>}
-                    <span className="px-1 py-0.5 rounded bg-slate-900/5 text-slate-700 text-[9px] uppercase tracking-wide">
+                    <Badge size="sm" className="bg-slate-900/5 text-slate-700 uppercase tracking-wide border-transparent">
                       {label}
-                    </span>
+                    </Badge>
                     {reqId && (
                       <span className="truncate text-[9px] text-slate-500">
                         {t('debug.event.request', { defaultValue: 'req:' })}{' '}
@@ -592,7 +578,7 @@ export default function ExtensionDebugPage({
                       </span>
                     )}
                     {e.truncated && (
-                      <span className="ml-1 text-[8px] text-amber-700">
+                      <span className="ml-toolbar text-[8px] text-amber-700">
                         {t('debug.event.truncated', { defaultValue: '[truncated]' })}
                       </span>
                     )}
@@ -607,11 +593,11 @@ export default function ExtensionDebugPage({
         )}
       </div>
 
-      <div className="mt-2 text-[10px] text-slate-500 space-y-1">
+      <div className="mt-head text-[10px] text-slate-500 space-y-fact">
         <div className="font-semibold text-slate-600">
           {t('debug.help.title', { defaultValue: 'How to use this console' })}
         </div>
-        <ul className="list-disc list-inside space-y-0.5">
+        <ul className="list-disc list-inside space-y-title">
           <li>
             {t('debug.help.runner', { defaultValue: 'Start the extension runner with the debug stream enabled and service token configured so `/api/ext-debug/stream` can subscribe. If you see a connection error above, verify `RUNNER_BASE_URL` (or the configured runner endpoint) is reachable from this server.' })}
           </li>

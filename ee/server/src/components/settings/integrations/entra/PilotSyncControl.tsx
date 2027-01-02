@@ -214,7 +214,7 @@ export function PilotSyncControl({
   if (mappings.length === 0) {
     if (approvedMappingCount > 0) {
       return (
-        <div className="space-y-3" id="entra-pilot-pending-create">
+        <div className="space-y-block" id="entra-pilot-pending-create">
           <p className="text-sm text-muted-foreground">
             {t('integrations.entra.pilot.pendingCreate', { count: approvedMappingCount })}
           </p>
@@ -253,7 +253,7 @@ export function PilotSyncControl({
 
   return (
     <div className="space-y-field" id="entra-pilot-control">
-      <div className="space-y-2">
+      <div className="space-y-head">
         <SettingsRow>
           <CustomSelect
             id="entra-pilot-client"
@@ -285,7 +285,7 @@ export function PilotSyncControl({
 
         {selected && (selected.primaryDomain || selected.displayName || selectedIsSharedDirectory) ? (
           <div
-            className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+            className="flex flex-wrap items-center gap-toolbar text-xs text-muted-foreground"
             id="entra-pilot-selected-context"
           >
             {selected.primaryDomain || selected.displayName ? (
@@ -305,7 +305,7 @@ export function PilotSyncControl({
       </div>
 
       {preflightError && (
-        <div className="flex flex-wrap items-center gap-2" role="alert" id="entra-pilot-preflight-error">
+        <div className="flex flex-wrap items-center gap-toolbar" role="alert" id="entra-pilot-preflight-error">
           <p className="text-sm text-destructive">{preflightError}</p>
           {onRunDiagnostics && (
             <Button

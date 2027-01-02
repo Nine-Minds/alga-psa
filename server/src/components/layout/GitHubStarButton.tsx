@@ -41,7 +41,7 @@ const GitHubStarButton = () => {
     };
   }, [ariaLabel, label]);
 
-  return <div ref={containerRef} className="flex items-center mt-0.5" />;
+  return <div ref={containerRef} className="flex items-center mt-title" />;
 };
 
 export default GitHubStarButton;

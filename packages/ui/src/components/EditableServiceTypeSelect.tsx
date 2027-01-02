@@ -219,8 +219,7 @@ export function EditableServiceTypeSelect({
                       <Button
                         id={`save-edit-service-type-${type.id}`}
                         variant="ghost"
-                        size="sm"
-                        className="h-control w-control p-0"
+                        size="icon"
                         onClick={handleSaveEdit}
                         disabled={isSaving || !editingName.trim()}
                       >
@@ -229,8 +228,7 @@ export function EditableServiceTypeSelect({
                       <Button
                         id={`cancel-edit-service-type-${type.id}`}
                         variant="ghost"
-                        size="sm"
-                        className="h-control w-control p-0"
+                        size="icon"
                         onClick={handleCancelEdit}
                         disabled={isSaving}
                       >
@@ -250,8 +248,7 @@ export function EditableServiceTypeSelect({
                         <Button
                           id={`start-edit-service-type-${type.id}`}
                           variant="ghost"
-                          size="sm"
-                          className="h-6 w-6 p-0"
+                          size="icon-xs"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleStartEdit(type.id, type.name);
@@ -263,8 +260,7 @@ export function EditableServiceTypeSelect({
                         <Button
                           id={`delete-service-type-${type.id}`}
                           variant="ghost"
-                          size="sm"
-                          className="h-6 w-6 p-0"
+                          size="icon-xs"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleRequestDelete(type.id);
@@ -303,8 +299,7 @@ export function EditableServiceTypeSelect({
                   <Button
                     id="save-new-service-type-button"
                     variant="ghost"
-                    size="sm"
-                    className="h-control w-control p-0"
+                    size="icon"
                     onClick={handleSaveAdd}
                     disabled={isSaving || !newTypeName.trim()}
                   >
@@ -313,8 +308,7 @@ export function EditableServiceTypeSelect({
                   <Button
                     id="cancel-new-service-type-button"
                     variant="ghost"
-                    size="sm"
-                    className="h-control w-control p-0"
+                    size="icon"
                     onClick={handleCancelAdd}
                     disabled={isSaving}
                   >
@@ -329,8 +323,8 @@ export function EditableServiceTypeSelect({
                 <CreateButton
                   id="service-type-select-add-new-btn"
                   variant="ghost"
-                  size="sm"
-                  className="w-full justify-start rounded-none px-8 text-primary-600"
+                  size="row"
+                  className="rounded-none text-primary-600"
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();

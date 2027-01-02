@@ -33,7 +33,7 @@ export function EntraSyncUserIssueList({
   }
 
   const renderList = (entries: EntraSyncRunUserIssue[], kind: 'failures' | 'notices') => (
-    <ul id={`${idPrefix}-${kind}`} className="list-disc space-y-0.5 pl-4">
+    <ul id={`${idPrefix}-${kind}`} className="list-disc space-y-title pl-indent">
       {entries.map((issue, index) => (
         <li key={`${issue.entraObjectId}-${issue.stage}-${index}`}>
           {t('integrations.entra.syncHistory.details.failureEntry', {
@@ -52,7 +52,7 @@ export function EntraSyncUserIssueList({
   return (
     <div className="whitespace-normal text-xs">
       {failed > 0 ? (
-        <div className="mt-0.5 text-destructive">
+        <div className="mt-title text-destructive">
           <p className="font-medium">
             {t('integrations.entra.syncHistory.details.contactsFailed', { count: failed })}
           </p>
@@ -67,7 +67,7 @@ export function EntraSyncUserIssueList({
         </div>
       ) : null}
       {notices.length > 0 ? (
-        <div className="mt-1 text-muted-foreground">
+        <div className="mt-fact text-muted-foreground">
           <p className="font-medium">{t('integrations.entra.syncHistory.details.noticeHeading')}</p>
           {renderList(notices, 'notices')}
         </div>

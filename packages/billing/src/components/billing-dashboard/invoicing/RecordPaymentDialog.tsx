@@ -211,7 +211,7 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
             onClick={() => { void handleSubmit(); }}
             disabled={!canSubmit}
           >
-            {saving && <Loader2 className="h-4 w-4 mr-toolbar animate-spin" />}
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
             {t('recordPayment.actions.record', { defaultValue: 'Record payment' })}
           </Button>
         </div>
