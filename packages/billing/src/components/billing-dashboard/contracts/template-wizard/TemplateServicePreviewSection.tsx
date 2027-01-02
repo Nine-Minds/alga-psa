@@ -7,6 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { X, Package, Activity, BarChart3, Sparkles } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface ServiceItem {
@@ -124,15 +125,15 @@ export function TemplateServicePreviewSection({
                       {service.name}
                     </span>
                     {service.recurringUnits && (
-                      <span className="chip-primary px-2 py-0.5 border border-[rgb(var(--color-primary-200))] rounded text-xs">
+                      <Badge className="chip-primary border-[rgb(var(--color-primary-200))]">
                         {t('templatePreview.labels.recurringUnits', { defaultValue: 'Recurring seats/units' })}
-                      </span>
+                      </Badge>
                     )}
                     {service.fromPreset && (
-                      <div className="chip-primary flex items-center gap-1 px-2 py-0.5 border border-[rgb(var(--color-primary-200))] rounded text-xs">
+                      <Badge className="chip-primary border-[rgb(var(--color-primary-200))]">
                         <Sparkles className="h-3 w-3" />
                         <span>{service.fromPreset.presetName}</span>
-                      </div>
+                      </Badge>
                     )}
                   </div>
                 </div>
@@ -159,7 +160,7 @@ export function TemplateServicePreviewSection({
                   id={`preview-remove-${service.id}`}
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={() => handleRemoveClick(service)}
                   className="chip-danger hover: hover:"
                 >

@@ -36,7 +36,7 @@ export function QueueSnapshot({
           {t('opportunities.snapshot.title', 'Opportunity snapshot')}
         </h2>
       </div>
-      <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
+      <p className="mt-fact text-sm text-[rgb(var(--color-text-500))]">
         {t(
           'opportunities.snapshot.subtitle',
           'Open pipeline and follow-up work that needs attention.',
@@ -44,7 +44,7 @@ export function QueueSnapshot({
       </p>
 
       {loadFailed ? (
-        <p className="mt-block rounded-md bg-[rgb(var(--badge-warning-bg))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
+        <p className="mt-block rounded-md bg-[rgb(var(--badge-warning-bg))] p-inset text-sm text-[rgb(var(--color-text-700))]">
           {t(
             'opportunities.snapshot.unavailable',
             'Opportunity totals are temporarily unavailable. Open Opportunities to continue working.',
@@ -76,11 +76,11 @@ export function QueueSnapshot({
                 {t('opportunities.snapshot.empty', 'No open opportunities yet.')}
               </p>
             ) : (
-              <div className="mt-head grid grid-cols-1 gap-2 md:grid-cols-2">
+              <div className="mt-head grid grid-cols-1 gap-board-card md:grid-cols-2">
                 {snapshot.pipeline_by_stage.map((row) => (
                   <div
                     key={`${row.stage}:${row.currency_code}`}
-                    className="flex items-center justify-between rounded-md bg-[rgb(var(--color-border-50))] px-3 py-2"
+                    className="flex items-center justify-between rounded-md bg-[rgb(var(--color-border-50))] p-inset"
                   >
                     <div>
                       <p className="text-sm font-medium text-[rgb(var(--color-text-800))]">
@@ -90,7 +90,7 @@ export function QueueSnapshot({
                         )}
                         {/* A stage can appear once per currency; say which one. */}
                         {currencies.size > 1 ? (
-                          <span className="ml-1.5 text-[11px] font-normal text-[rgb(var(--color-text-400))]">
+                          <span className="ml-toolbar text-[11px] font-normal text-[rgb(var(--color-text-400))]">
                             {row.currency_code}
                           </span>
                         ) : null}
@@ -145,7 +145,7 @@ function Metric({
   icon: typeof BriefcaseBusiness;
 }) {
   return (
-    <div className="flex items-center gap-toolbar rounded-md bg-[rgb(var(--color-primary-50))] px-3 py-tile-y">
+    <div className="flex items-center gap-toolbar rounded-md bg-[rgb(var(--color-primary-50))] px-inset-x py-tile-y">
       <Icon className="h-5 w-5 text-[rgb(var(--color-primary-500))]" aria-hidden="true" />
       <div>
         <p className="text-xl font-semibold leading-none text-[rgb(var(--color-text-900))]">{value}</p>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, Suspense, lazy, useState } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import * as Collapsible from '@radix-ui/react-collapsible';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -62,7 +63,7 @@ const RightSidebar: React.FC<RightSidebarProps> = ({
         fallback={
           <div className="fixed top-0 right-0 z-[45] h-full bg-gray-50 w-96 shadow-xl">
             <div className="flex items-center justify-center h-full">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 dark:border-gray-100"></div>
+              <Spinner size="sm" />
             </div>
           </div>
         }

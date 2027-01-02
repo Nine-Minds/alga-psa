@@ -236,14 +236,14 @@ export default function AdminSessionManagement() {
               }`}
             >
               <div className="flex flex-wrap items-start justify-between gap-toolbar">
-                <div className="flex items-start space-x-3 flex-1">
-                  <div className="mt-1">
+                <div className="flex items-start space-x-toolbar flex-1">
+                  <div className="mt-fact">
                     {getDeviceIcon(session.device_type)}
                   </div>
                   <div className="flex-1 min-w-0">
                     {/* User information */}
-                    <div className="mb-2 pb-2 border-b">
-                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                    <div className="mb-head pb-line border-b">
+                      <div className="flex items-center gap-toolbar flex-wrap mb-fact">
                         <User className="h-4 w-4 text-muted-foreground" />
                         <span className="font-semibold">{session.user_name}</span>
                         {getUserTypeBadge(session.user_type)}
@@ -253,30 +253,30 @@ export default function AdminSessionManagement() {
                           </Badge>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <div className="flex items-center gap-toolbar text-sm text-muted-foreground">
                         <Mail className="h-3.5 w-3.5" />
                         <span>{session.user_email}</span>
                       </div>
                     </div>
 
                     {/* Device information */}
-                    <div className="flex items-center gap-2 flex-wrap mb-2">
+                    <div className="flex items-center gap-toolbar flex-wrap mb-head">
                       <h4 className="font-medium">
                         {session.device_name || t('security.sessions.session.unknownDevice')}
                       </h4>
                       {getLoginMethodBadge(session.login_method)}
                     </div>
 
-                    <div className="mt-2 space-y-1 text-sm text-muted-foreground">
+                    <div className="mt-head space-y-fact text-sm text-muted-foreground">
                       {session.ip_address && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-toolbar">
                           <Globe className="h-3.5 w-3.5" />
                           <span>{session.ip_address}</span>
                         </div>
                       )}
 
                       {session.location_data && (session.location_data.city || session.location_data.country) && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-toolbar">
                           <MapPin className="h-3.5 w-3.5" />
                           <span>
                             {[session.location_data.city, session.location_data.country]
@@ -286,7 +286,7 @@ export default function AdminSessionManagement() {
                         </div>
                       )}
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-toolbar">
                         <Clock className="h-3.5 w-3.5" />
                         <span>
                           {t('security.sessions.session.lastActive', {
@@ -297,8 +297,8 @@ export default function AdminSessionManagement() {
                     </div>
 
                     {session.login_method && ['google', 'microsoft'].includes(session.login_method) && !session.is_current && (
-                      <div className="mt-2 flex items-start gap-2 text-xs text-amber-600">
-                        <AlertTriangle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+                      <div className="mt-head flex items-start gap-toolbar text-xs text-amber-600">
+                        <AlertTriangle className="h-3.5 w-3.5 mt-title flex-shrink-0" />
                         <span>
                           {t('security.sessions.oauthWarning', { provider: session.login_method === 'google' ? 'Google' : 'Microsoft' })}
                         </span>
@@ -314,7 +314,7 @@ export default function AdminSessionManagement() {
                   onClick={() => revokeSession(session.session_id, session.is_current)}
                   disabled={revoking === session.session_id}
                 >
-                  <LogOut className="h-4 w-4 mr-2" />
+                  <LogOut className="h-4 w-4" />
                   {revoking === session.session_id
                     ? t('security.sessions.session.revoking')
                     : session.is_current

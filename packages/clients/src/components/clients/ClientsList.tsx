@@ -116,15 +116,15 @@ const ClientLink: React.FC<ClientLinkProps> = ({ client, href, onClick }) => {
         {client.client_name}
       </a>
       {isDefault && (
-        <div className="inline-flex items-center px-2 py-0.5 rounded-full bg-[rgb(var(--color-primary-500)/0.14)]" title={t('clientsList.defaultClient', { defaultValue: 'Default client' })}>
-          <Shield className="h-3 w-3 text-[rgb(var(--color-primary-600))] dark:text-[rgb(var(--color-primary-300))] mr-1" />
+        <div className="inline-flex items-center px-inset-x py-title rounded-full bg-[rgb(var(--color-primary-500)/0.14)]" title={t('clientsList.defaultClient', { defaultValue: 'Default client' })}>
+          <Shield className="h-3 w-3 text-[rgb(var(--color-primary-600))] dark:text-[rgb(var(--color-primary-300))] mr-toolbar" />
           <span className="text-xs text-[rgb(var(--color-primary-700))] dark:text-[rgb(var(--color-primary-300))] font-medium">{t('clientsList.default', { defaultValue: 'Default' })}</span>
         </div>
       )}
       {client.is_tax_exempt && (
         <Tooltip content={t('clientsList.taxExemptTooltip', { defaultValue: 'This client is tax exempt - no taxes will be applied to their invoices' })}>
-          <div className="inline-flex items-center px-2 py-0.5 rounded-full bg-[rgb(var(--color-accent-500)/0.16)]">
-            <ShieldOff className="h-3 w-3 text-[rgb(var(--color-accent-600))] dark:text-[rgb(var(--color-accent-300))] mr-1" />
+          <div className="inline-flex items-center px-inset-x py-title rounded-full bg-[rgb(var(--color-accent-500)/0.16)]">
+            <ShieldOff className="h-3 w-3 text-[rgb(var(--color-accent-600))] dark:text-[rgb(var(--color-accent-300))] mr-toolbar" />
             <span className="text-xs text-[rgb(var(--color-accent-700))] dark:text-[rgb(var(--color-accent-300))] font-medium">{t('clientsList.taxExempt', { defaultValue: 'Tax exempt' })}</span>
           </div>
         </Tooltip>
@@ -348,8 +348,7 @@ const ClientsList = ({
                             <Button
                                 variant="ghost"
                                 id="clients-actions-menu"
-                                size="sm"
-                                className="h-control w-control p-0"
+                                size="icon-xs"
                             >
                                 <span className="sr-only">{t('clientsList.openMenu', { defaultValue: 'Open menu' })}</span>
                                 <MoreVertical className="h-4 w-4" />
@@ -357,11 +356,11 @@ const ClientsList = ({
                         </DropdownMenu.Trigger>
                         <DropdownMenu.Content 
                             align="end" 
-                            className="bg-[rgb(var(--color-card))] rounded-md shadow-lg p-1 border border-[rgb(var(--color-border-200))] min-w-[120px] z-50"
+                            className="bg-[rgb(var(--color-card))] rounded-md shadow-lg p-fact border border-[rgb(var(--color-border-200))] min-w-[120px] z-50"
                         >
                             {onQuickView && (
                                 <DropdownMenu.Item 
-                                    className="px-2 py-1 text-sm cursor-pointer hover:bg-[rgb(var(--color-border-100))] flex items-center rounded"
+                                    className="px-inset-x py-fact text-sm cursor-pointer hover:bg-[rgb(var(--color-border-100))] flex items-center rounded"
                                     onSelect={() => onQuickView(record)}
                                 >
                                     <ExternalLink size={14} className="mr-toolbar" />
@@ -369,7 +368,7 @@ const ClientsList = ({
                                 </DropdownMenu.Item>
                             )}
                             <DropdownMenu.Item 
-                                className="px-2 py-1 text-sm cursor-pointer hover:bg-[rgb(var(--color-border-100))] flex items-center rounded"
+                                className="px-inset-x py-fact text-sm cursor-pointer hover:bg-[rgb(var(--color-border-100))] flex items-center rounded"
                                 onSelect={() => handleEditClient(record.client_id)}
                             >
                                 <Pencil size={14} className="mr-toolbar" />
@@ -377,7 +376,7 @@ const ClientsList = ({
                             </DropdownMenu.Item>
                             {!(record as any).is_default && (
                                 <DropdownMenu.Item 
-                                    className="px-2 py-1 text-sm cursor-pointer hover:bg-red-100 dark:hover:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center rounded"
+                                    className="px-inset-x py-fact text-sm cursor-pointer hover:bg-red-100 dark:hover:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center rounded"
                                     onSelect={() => handleDeleteClient(record)}
                                 >
                                     <Trash2 size={14} className="mr-toolbar" />

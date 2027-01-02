@@ -93,7 +93,7 @@ export default function ExtensionManagement() {
                     </span>
                     <Button id="extensions-debug-console-link" variant="outline" asChild>
                       <Link href="/msp/extensions/d773f8f7-c46d-4c9d-a79b-b55903dd5074/debug">
-                        <span className="mr-2 h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
                         {t('settings.links.debugConsole', { defaultValue: 'Open Service proxy demo debug console' })}
                       </Link>
                     </Button>

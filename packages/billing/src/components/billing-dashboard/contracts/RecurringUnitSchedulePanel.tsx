@@ -662,7 +662,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
         <label htmlFor={`recurring-mid-period-${configId}`} className="flex items-start gap-toolbar text-sm">
           <Checkbox
             id={`recurring-mid-period-${configId}`}
-            className="mt-0.5"
+            className="mt-title"
             checked={midPeriod}
             disabled={disabled || saving || loading || isProtected || !!loadError}
             onChange={(event) => {
@@ -680,7 +680,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
                 defaultValue: 'Apply a one-time mid-period true-up',
               })}
             </span>
-            <span className="mt-0.5 block text-xs text-[rgb(var(--color-text-600))]">
+            <span className="mt-title block text-xs text-[rgb(var(--color-text-600))]">
               {t('contractLines.recurringSchedule.midPeriodToggleHelp', {
                 defaultValue:
                   'Quantity-only. The new standing quantity starts at the boundary above, and one prorated charge or credit covers the days from the change date to that boundary. Leave off to change only at the boundary.',
@@ -818,10 +818,10 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
             catalogPriceMissing || (pricePolicy === 'override' && (rateInput === '' || !Number.isFinite(proposedRateCents) || (proposedRateCents ?? -1) < 0))}
           onClick={() => void previewImpact()}>
           {t('contractLines.recurringSchedule.previewImpact', { defaultValue: 'Preview invoice impact' })}
-          {previewing && <Loader2 className="ml-1 h-4 w-4 animate-spin" />}
+          {previewing && <Loader2 className="h-4 w-4 animate-spin" />}
         </Button>
-        {impact?.success === false && <Alert variant="destructive" className="mt-2"><AlertDescription>{impact.error}</AlertDescription></Alert>}
-        {impact?.success && <div className="mt-2 text-sm">
+        {impact?.success === false && <Alert variant="destructive" className="mt-head"><AlertDescription>{impact.error}</AlertDescription></Alert>}
+        {impact?.success && <div className="mt-head text-sm">
           <p>{midPeriod
             ? t('contractLines.recurringSchedule.invoiceWindowMidPeriod', {
                 defaultValue:
@@ -885,7 +885,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
             catalogPriceMissing
           }
         >
-          {saving && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+          {saving && <Loader2 className="h-4 w-4 animate-spin" />}
           {stale
             ? t('contractLines.recurringSchedule.replace', { defaultValue: 'Replace scheduled change' })
             : t('contractLines.recurringSchedule.schedule', { defaultValue: 'Schedule change' })}
@@ -900,25 +900,25 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
-                <th className="py-1 pr-3">{t('contractLines.recurringSchedule.effectiveDate', { defaultValue: 'Effective from' })}</th>
-                <th className="py-1 pr-3">{t('contractLines.recurringSchedule.quantity', { defaultValue: 'Quantity' })}</th>
-                <th className="py-1 pr-3">{t('contractLines.recurringSchedule.unitPrice', { defaultValue: 'Unit price' })}</th>
-                <th className="py-1 pr-3">{t('contractLines.recurringSchedule.version', { defaultValue: 'Version' })}</th>
-                <th className="py-1 pr-3">{t('contractLines.recurringSchedule.status', { defaultValue: 'Status' })}</th>
-                <th className="py-1">{t('contractLines.recurringSchedule.actor', { defaultValue: 'Actor' })}</th>
+                <th className="py-list-row pr-cell-x">{t('contractLines.recurringSchedule.effectiveDate', { defaultValue: 'Effective from' })}</th>
+                <th className="py-list-row pr-cell-x">{t('contractLines.recurringSchedule.quantity', { defaultValue: 'Quantity' })}</th>
+                <th className="py-list-row pr-cell-x">{t('contractLines.recurringSchedule.unitPrice', { defaultValue: 'Unit price' })}</th>
+                <th className="py-list-row pr-cell-x">{t('contractLines.recurringSchedule.version', { defaultValue: 'Version' })}</th>
+                <th className="py-list-row pr-cell-x">{t('contractLines.recurringSchedule.status', { defaultValue: 'Status' })}</th>
+                <th className="py-list-row">{t('contractLines.recurringSchedule.actor', { defaultValue: 'Actor' })}</th>
               </tr>
             </thead>
             <tbody>
               {effective && (
                 <tr className="border-t border-[rgb(var(--color-border-100))] text-muted-foreground">
-                  <td className="py-1 pr-3">
+                  <td className="py-list-row pr-cell-x">
                     {t('contractLines.recurringSchedule.baselineLabel', { defaultValue: 'Baseline' })}
                   </td>
-                  <td className="py-1 pr-3">{effective.baselineQuantity}</td>
-                  <td className="py-1 pr-3">{formatRate(effective.baselineUnitRateCents)}</td>
-                  <td className="py-1 pr-3">—</td>
-                  <td className="py-1 pr-3">—</td>
-                  <td className="py-1">—</td>
+                  <td className="py-list-row pr-cell-x">{effective.baselineQuantity}</td>
+                  <td className="py-list-row pr-cell-x">{formatRate(effective.baselineUnitRateCents)}</td>
+                  <td className="py-list-row pr-cell-x">—</td>
+                  <td className="py-list-row pr-cell-x">—</td>
+                  <td className="py-list-row">—</td>
                 </tr>
               )}
               {revisions.map((revision) => {
@@ -926,7 +926,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
                 const isInForce = effective?.revisionId === revision.revision_id;
                 return (
                   <tr key={revision.revision_id} className="border-t border-[rgb(var(--color-border-100))]">
-                    <td className="py-1 pr-3">
+                    <td className="py-list-row pr-cell-x">
                       {formatDay(revision.effective_period_start)}
                       {revision.mid_period_effective_date && (
                         <span className="block text-xs text-[rgb(var(--color-text-600))]">
@@ -937,21 +937,21 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
                         </span>
                       )}
                     </td>
-                    <td className="py-1 pr-3">{revision.quantity}</td>
-                    <td className="py-1 pr-3">
+                    <td className="py-list-row pr-cell-x">{revision.quantity}</td>
+                    <td className="py-list-row pr-cell-x">
                       {revision.price_policy === 'catalog'
                         ? t('contractLines.recurringSchedule.catalogLabel', { defaultValue: 'Catalog' })
                         : formatRate(revision.unit_rate_cents)}
                     </td>
-                    <td className="py-1 pr-3">{revision.version}</td>
-                    <td className="py-1 pr-3">
+                    <td className="py-list-row pr-cell-x">{revision.version}</td>
+                    <td className="py-list-row pr-cell-x">
                       {isInForce
                         ? t('contractLines.recurringSchedule.statusInForce', { defaultValue: 'In force' })
                         : isFuture
                           ? t('contractLines.recurringSchedule.statusScheduled', { defaultValue: 'Scheduled' })
                           : t('contractLines.recurringSchedule.statusSuperseded', { defaultValue: 'Superseded' })}
                     </td>
-                    <td className="py-1">
+                    <td className="py-list-row">
                       {revision.updated_by
                         ? renderActor(revision.updated_by, revision.updated_by_name)
                         : renderActor(revision.created_by, revision.created_by_name)}
@@ -975,23 +975,23 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
           <table className="mt-head w-full text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
-                <th className="py-1 pr-3">{t('contractLines.recurringSchedule.effectiveDate', { defaultValue: 'Effective from' })}</th>
-                <th className="py-1 pr-3">{t('contractLines.recurringSchedule.quantity', { defaultValue: 'Quantity' })}</th>
-                <th className="py-1 pr-3">{t('contractLines.recurringSchedule.unitPrice', { defaultValue: 'Unit price' })}</th>
-                <th className="py-1">{t('contractLines.recurringSchedule.supersededBy', { defaultValue: 'Superseded by' })}</th>
+                <th className="py-list-row pr-cell-x">{t('contractLines.recurringSchedule.effectiveDate', { defaultValue: 'Effective from' })}</th>
+                <th className="py-list-row pr-cell-x">{t('contractLines.recurringSchedule.quantity', { defaultValue: 'Quantity' })}</th>
+                <th className="py-list-row pr-cell-x">{t('contractLines.recurringSchedule.unitPrice', { defaultValue: 'Unit price' })}</th>
+                <th className="py-list-row">{t('contractLines.recurringSchedule.supersededBy', { defaultValue: 'Superseded by' })}</th>
               </tr>
             </thead>
             <tbody>
               {history.map((row) => (
                 <tr key={row.history_id} className="border-t border-[rgb(var(--color-border-100))]">
-                  <td className="py-1 pr-3">{formatDay(row.effective_period_start)}</td>
-                  <td className="py-1 pr-3">{row.quantity}</td>
-                  <td className="py-1 pr-3">
+                  <td className="py-list-row pr-cell-x">{formatDay(row.effective_period_start)}</td>
+                  <td className="py-list-row pr-cell-x">{row.quantity}</td>
+                  <td className="py-list-row pr-cell-x">
                     {row.price_policy === 'catalog'
                       ? t('contractLines.recurringSchedule.catalogLabel', { defaultValue: 'Catalog' })
                       : formatRate(row.unit_rate_cents)}
                   </td>
-                  <td className="py-1">{renderActor(row.superseded_by, row.superseded_by_name)}</td>
+                  <td className="py-list-row">{renderActor(row.superseded_by, row.superseded_by_name)}</td>
                 </tr>
               ))}
             </tbody>

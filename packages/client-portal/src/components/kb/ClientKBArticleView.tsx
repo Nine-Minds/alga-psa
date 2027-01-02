@@ -155,14 +155,14 @@ export default function ClientKBArticleView({
         case 'bulletList':
         case 'bullet_list':
           return (
-            <ul key={key} className="list-disc list-inside mb-block space-y-1">
+            <ul key={key} className="list-disc list-inside mb-block space-y-fact">
               {node.content?.map((child: any, i: number) => renderNode(child, i)) || null}
             </ul>
           );
         case 'orderedList':
         case 'ordered_list':
           return (
-            <ol key={key} className="list-decimal list-inside mb-block space-y-1">
+            <ol key={key} className="list-decimal list-inside mb-block space-y-fact">
               {node.content?.map((child: any, i: number) => renderNode(child, i)) || null}
             </ol>
           );
@@ -180,13 +180,13 @@ export default function ClientKBArticleView({
           );
         case 'bulletListItem':
           return (
-            <li key={key} className="list-disc list-inside mb-1">
+            <li key={key} className="list-disc list-inside mb-fact">
               {node.content?.map((child: any, i: number) => renderText(child, i)) || null}
             </li>
           );
         case 'numberedListItem':
           return (
-            <li key={key} className="list-decimal list-inside mb-1">
+            <li key={key} className="list-decimal list-inside mb-fact">
               {node.content?.map((child: any, i: number) => renderText(child, i)) || null}
             </li>
           );
@@ -194,7 +194,7 @@ export default function ClientKBArticleView({
           return (
             <blockquote
               key={key}
-              className="border-l-4 border-primary/30 pl-4 italic my-block text-muted-foreground"
+              className="border-l-4 border-primary/30 pl-inset-x italic my-block text-muted-foreground"
             >
               {node.content?.map((child: any, i: number) => {
                 // BlockNote format: inline text nodes directly in content
@@ -231,7 +231,7 @@ export default function ClientKBArticleView({
                 className="max-w-full h-auto rounded border border-border"
               />
               {caption && (
-                <figcaption className="mt-1 text-sm text-muted-foreground">{caption}</figcaption>
+                <figcaption className="mt-fact text-sm text-muted-foreground">{caption}</figcaption>
               )}
             </figure>
           );
@@ -266,8 +266,8 @@ export default function ClientKBArticleView({
           const renderCell = (cell: any, ci: number, isHeader: boolean) => {
             const Tag = isHeader ? 'th' : 'td';
             const className = isHeader
-              ? 'border border-border px-3 py-2 bg-muted text-left font-semibold'
-              : 'border border-border px-3 py-2 align-top';
+              ? 'border border-border px-cell-x py-list-row bg-muted text-left font-semibold'
+              : 'border border-border px-cell-x py-list-row align-top';
             // ProseMirror cell: object with content array of paragraphs
             if (cell && typeof cell === 'object' && !Array.isArray(cell) && Array.isArray(cell.content)) {
               return (
@@ -486,12 +486,12 @@ export default function ClientKBArticleView({
         badges={<Badge variant="secondary">{formatArticleType(article.article_type)}</Badge>}
         subtitle={(
           <span className="flex flex-wrap items-center gap-toolbar">
-            <span className="flex items-center gap-1">
+            <span className="flex items-center gap-toolbar">
               <Eye className="w-4 h-4" />
               {article.view_count} {t('kb.views', 'views')}
             </span>
             {article.published_at && (
-              <span className="flex items-center gap-1">
+              <span className="flex items-center gap-toolbar">
                 <Calendar className="w-4 h-4" />
                 {formatDate(article.published_at)}
               </span>
@@ -503,14 +503,14 @@ export default function ClientKBArticleView({
       <div className="max-w-4xl space-y-block">
       {/* Article Content */}
       <Card>
-        <CardContent className="!pt-card-y">
+        <CardContent>
           {renderBlockContent((article as any).block_data)}
         </CardContent>
       </Card>
 
       {/* Feedback Section */}
       <Card>
-        <CardContent className="!pt-card-y">
+        <CardContent>
           <div className="text-center">
             <h3 className="text-lg font-medium mb-head">
               {t('kb.wasHelpful', 'Was this article helpful?')}
@@ -529,9 +529,9 @@ export default function ClientKBArticleView({
                   disabled={isSubmittingFeedback}
                   className="min-w-24"
                 >
-                  <ThumbsUp className="w-4 h-4 mr-toolbar" />
+                  <ThumbsUp className="w-4 h-4" />
                   {t('kb.yes', 'Yes')}
-                  <span className="ml-2 text-muted-foreground">
+                  <span className="text-muted-foreground">
                     ({article.helpful_count})
                   </span>
                 </Button>
@@ -542,9 +542,9 @@ export default function ClientKBArticleView({
                   disabled={isSubmittingFeedback}
                   className="min-w-24"
                 >
-                  <ThumbsDown className="w-4 h-4 mr-toolbar" />
+                  <ThumbsDown className="w-4 h-4" />
                   {t('kb.no', 'No')}
-                  <span className="ml-2 text-muted-foreground">
+                  <span className="text-muted-foreground">
                     ({article.not_helpful_count})
                   </span>
                 </Button>

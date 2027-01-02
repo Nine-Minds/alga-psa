@@ -360,7 +360,7 @@ const ServiceTypeSettings: React.FC = () => {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               id={`servicetype-actions-${id}`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -606,7 +606,7 @@ const ServiceTypeSettings: React.FC = () => {
                 </p>
                 <div className="border rounded-md">
                   {/* Table Header */}
-                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
+                  <div className="flex items-center space-x-toolbar p-inset bg-muted/50 font-medium text-sm border-b">
                     <div className="w-8"></div> {/* Checkbox column */}
                     <div className="flex-1">{t('common.columns.name', { defaultValue: 'Name' })}</div>
                     <div className="w-16 text-center">{t('common.columns.order', { defaultValue: 'Order' })}</div>
@@ -616,7 +616,7 @@ const ServiceTypeSettings: React.FC = () => {
                     {availableReferenceTypes.map((type) => (
                       <label 
                         key={type.id} 
-                        className="flex items-center space-x-toolbar p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
+                        className="flex items-center space-x-toolbar p-inset hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
                       >
                         <div className="w-8">
                           <Checkbox
@@ -736,7 +736,7 @@ const ServiceTypeSettings: React.FC = () => {
                                 ...conflictResolutions,
                                 [itemId]: { ...resolution, newName: e.target.value }
                               })}
-                              className="ml-2 flex-1"
+                              className="ml-toolbar flex-1"
                               onClick={(e) => e.stopPropagation()}
                             />
                           )}
@@ -757,7 +757,7 @@ const ServiceTypeSettings: React.FC = () => {
                           <span>{t('serviceTypes.conflicts.reorder', { defaultValue: 'Import with different order:' })}</span>
                           {resolution.action === 'reorder' && (
                             <NumericInput
-                              className="ml-2 w-24"
+                              className="ml-toolbar w-24"
                               onClick={(e) => e.stopPropagation()}
                               maxDecimals={0}
                               value={resolution.newOrder || undefined}

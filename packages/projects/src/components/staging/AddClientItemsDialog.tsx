@@ -184,7 +184,7 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
           {t('common:actions.cancel', 'Cancel')}
         </Button>
         <Button id="staging-client-items-submit" onClick={handleAdd} disabled={isSaving}>
-          {isSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+          {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
           {st('submit', 'Add')}
         </Button>
       </DialogFooter>

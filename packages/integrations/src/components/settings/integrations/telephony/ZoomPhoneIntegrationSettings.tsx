@@ -83,7 +83,7 @@ export function ZoomPhoneIntegrationSettings({ canManage, onChange }: { canManag
         );
       })}
       <SettingsField label={label('eventUrl')} htmlFor="zoom-phone-url">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Input id="zoom-phone-url" containerClassName="flex-1" readOnly value={eventUrl} />
           <Button id="zoom-phone-copy" variant="outline" onClick={() => void run(async () => {
             await navigator.clipboard.writeText(eventUrl);
@@ -92,7 +92,7 @@ export function ZoomPhoneIntegrationSettings({ canManage, onChange }: { canManag
         </div>
       </SettingsField>
       <SettingsField label={label('scopes')}>
-        <ul className="grid grid-cols-1 gap-1 font-identifier text-xs text-muted-foreground sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-fact font-identifier text-xs text-muted-foreground sm:grid-cols-2">
           {scopes.map(scope => <li key={scope}>phone:read:{scope}:admin</li>)}
         </ul>
       </SettingsField>

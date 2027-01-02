@@ -315,7 +315,7 @@ export default function OpportunitiesSettingsBody() {
                       {summary ? (
                         <div
                           id={`opportunities-settings-generator-${generator.key}-summary`}
-                          className="mt-1 text-xs font-medium text-[rgb(var(--color-primary-600))]"
+                          className="mt-fact text-xs font-medium text-[rgb(var(--color-primary-600))]"
                         >
                           {t(
                             'opportunities.settings.generatorSummary',
@@ -373,7 +373,7 @@ export default function OpportunitiesSettingsBody() {
               id="opportunities-settings-voice-samples"
               label={t('opportunities.settings.voiceSamples', 'Sample emails (one per block, separated by a blank line)')}
               rows={7}
-              wrapperClassName="mb-0 px-0"
+              wrapperClassName="mb-0"
               value={voice.sample_emails.join('\n\n')}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
                 setVoice({
@@ -393,7 +393,7 @@ export default function OpportunitiesSettingsBody() {
                 'e.g. Plain and short. No exclamation points. One recommendation, not a menu.'
               )}
               rows={3}
-              wrapperClassName="mb-0 px-0"
+              wrapperClassName="mb-0"
               value={voice.steering_instructions}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
                 setVoice({ ...voice, steering_instructions: e.target.value })

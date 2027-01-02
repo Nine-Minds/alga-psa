@@ -173,7 +173,7 @@ export function EntraHistoryTab({
       render: (_value, run) => {
         const outcome = entraRunResultOutcome(run);
         return (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-toolbar">
             {/* The badge used to print `run.status` — the raw enum, untranslated
                 in all ten locales. */}
             <Badge size="sm" variant={ENTRA_RUN_RESULT_BADGE_VARIANTS[outcome]}>

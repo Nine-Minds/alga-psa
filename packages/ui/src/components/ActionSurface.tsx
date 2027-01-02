@@ -50,7 +50,7 @@ export const ActionTrigger = React.forwardRef<HTMLButtonElement, ActionTriggerPr
         size="sm"
         onClick={onClick}
         disabled={disabled}
-        className={cn('[&_svg]:h-3.5 [&_svg]:w-3.5', kind === 'tile' ? 'text-xs font-medium text-[rgb(var(--color-primary-600))]' : 'gap-1.5')}
+        className={cn('[&_svg]:h-3.5 [&_svg]:w-3.5', kind === 'tile' ? 'text-xs font-medium text-[rgb(var(--color-primary-600))]' : '')}
       />
     );
   }
@@ -81,7 +81,7 @@ export const ActionTrigger = React.forwardRef<HTMLButtonElement, ActionTriggerPr
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className="flex items-center gap-1.5 [&_svg]:h-3.5 [&_svg]:w-3.5"
+      className="flex items-center [&_svg]:h-3.5 [&_svg]:w-3.5"
     >
       {icon}
       {label}
