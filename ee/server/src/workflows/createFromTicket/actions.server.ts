@@ -116,6 +116,9 @@ export const createWorkflowFromTicketAction = withAuth(
       }
       throw error;
     }
+    if (isActionMessageError(created)) {
+      return created as ReturnType<typeof actionError>;
+    }
 
     await knex.transaction(async (trx) => {
       await auditLog(trx, {

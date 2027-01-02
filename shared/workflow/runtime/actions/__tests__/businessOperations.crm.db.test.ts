@@ -1643,9 +1643,12 @@ describe('crm workflow runtime DB-backed action handlers', () => {
     expect(publishedTypes).toContain('TAG_DEFINITION_CREATED');
     expect(publishedTypes).toContain('TAG_APPLIED');
 
+    const definition = tagged.added_tags.find((tag: { tag_text: string }) => tag.tag_text === 'Needs QBR');
+    await tenantTable(db, runtimeState.tenantId, 'tag_definitions').where({ tag_id: definition.tag_id })
+      .update({ tag_text: 'Schedule QBR' });
     const idempotent = await invokeAction('crm.tag_activity', {
       activity_id: activityId,
-      tags: ['Needs QBR'],
+      tags: [{ tag_ids: { client: definition.tag_id } }],
       if_exists: 'no_op',
     });
     expect(idempotent.added_count).toBe(0);
@@ -1654,7 +1657,7 @@ describe('crm workflow runtime DB-backed action handlers', () => {
     await expect(
       invokeAction('crm.tag_activity', {
         activity_id: activityId,
-        tags: ['Needs QBR'],
+        tags: [{ tag_ids: { client: definition.tag_id } }],
         if_exists: 'error',
       })
     ).rejects.toMatchObject({ code: 'CONFLICT' });

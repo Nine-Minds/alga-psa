@@ -45,7 +45,7 @@ describe('utility and API tenant facade roots', () => {
   it('routes outbound webhook model roots through tenantDb', () => {
     const source = read('server/src/lib/webhooks/webhookModel.ts');
 
-    expect(source).toContain("import { tenantDb } from '@alga-psa/db';");
+    expect(source).toContain("import { tenantDb, withTransaction } from '@alga-psa/db';");
     expect(source).toContain('tenantDb(knex, tenant).table(WEBHOOKS_TABLE)');
     expect(source).toContain('tenantDb(knex, input.tenant).table(WEBHOOKS_TABLE)');
     expect(source).toContain('tenantDb(knex, input.tenant).table(WEBHOOK_DELIVERIES_TABLE)');

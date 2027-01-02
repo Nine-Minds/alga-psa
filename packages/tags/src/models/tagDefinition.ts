@@ -2,6 +2,7 @@ import type { TaggedEntityType } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
+import { deleteOrphanedTagDefinitions } from '@alga-psa/shared/models/tagReferences';
 
 export interface ITagDefinition {
   tenant: string;
@@ -11,14 +12,12 @@ export interface ITagDefinition {
   board_id?: string | null;
   background_color?: string | null;
   text_color?: string | null;
+  created_by?: string | null;
   created_at?: Date;
 }
 
 const tagDefinitionsQuery = (knexOrTrx: Knex | Knex.Transaction, tenant: string) =>
   tenantDb(knexOrTrx, tenant).table('tag_definitions');
-
-const tagMappingsQuery = (knexOrTrx: Knex | Knex.Transaction, tenant: string) =>
-  tenantDb(knexOrTrx, tenant).table('tag_mappings');
 
 const tagReferencesQuery = (knexOrTrx: Knex | Knex.Transaction, tenant: string) =>
   tenantDb(knexOrTrx, tenant).table('tag_references');
@@ -107,25 +106,7 @@ const TagDefinition = {
       .del();
   },
 
-  deleteOrphaned: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, tagIds: string[]): Promise<number> => {
-    if (tagIds.length === 0) return 0;
-
-    return await tagDefinitionsQuery(knexOrTrx, tenant)
-      .whereIn('tag_id', tagIds)
-      .whereNotExists(
-        tagMappingsQuery(knexOrTrx, tenant)
-          .select(knexOrTrx.raw('1'))
-          .whereRaw('tag_mappings.tag_id = tag_definitions.tag_id')
-      )
-      // A definition something refers to (tag_references, written by any referrer) is configuration,
-      // not litter: it stays while unmapped.
-      .whereNotExists(
-        tagReferencesQuery(knexOrTrx, tenant)
-          .select(knexOrTrx.raw('1'))
-          .whereRaw('tag_references.tag_id = tag_definitions.tag_id')
-      )
-      .del();
-  },
+  deleteOrphaned: deleteOrphanedTagDefinitions,
 
   getOrCreate: async (
     knexOrTrx: Knex | Knex.Transaction,

@@ -3078,6 +3078,7 @@
       "priorityTypeMismatchCustom": "Prioriteten ‘{{priority}}’ är en anpassad prioritet, men tavlan ‘{{board}}’ använder ITIL-prioriteter. Det går inte att spara förrän du ändrar prioriteten eller tavlan."
     },
     "errors": {
+      "tagLimit": "Välj högst {{max}} olika taggar för den här mallen.",
       "notFound": "Ärendemallen hittades inte",
       "duplicateName": "Det finns redan en mall med namnet {{name}}",
       "invalidReferences": "{{problems}}",

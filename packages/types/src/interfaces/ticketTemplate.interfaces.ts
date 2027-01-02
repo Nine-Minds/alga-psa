@@ -1,3 +1,5 @@
+import type { IDisplayTag } from './tag.interfaces';
+
 /**
  * Ticket templates: a reusable starting point for a ticket (fields, description, tags, checklist,
  * custom fields). A template is tenant-wide (`client_id: null`) or bound to one client; status,
@@ -54,8 +56,9 @@ export interface TicketTemplateDraft {
   priority_id: string | null;
   itil_impact: number | null;
   itil_urgency: number | null;
-  /** Tag text, resolved to ticket tag definitions when applied. */
+  /** Current tag labels, or names to resolve when creating a draft from text. */
   tags: string[];
+  tag_definitions?: IDisplayTag[];
   custom_fields: Record<string, unknown>;
   checklist: TicketTemplateChecklistItemDraft[];
   links: TicketTemplateLinkDraft[];

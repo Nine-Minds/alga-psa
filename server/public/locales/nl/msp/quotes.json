@@ -223,6 +223,21 @@
         "description": "Leg vast dat de klant deze offerte buiten het klantenportaal heeft geaccepteerd (bijvoorbeeld telefonisch of per e-mail). De offerte gaat naar Geaccepteerd en kan worden omgezet zoals elke geaccepteerde offerte. Uw naam en de tijd worden vastgelegd.",
         "note": "Notitie (optioneel)",
         "notePlaceholder": "Bijvoorbeeld: op de 3e per e-mail geaccepteerd"
+      },
+      "unsaved": {
+        "title": "Wijzigingen eerst opslaan?",
+        "submitDescription": "Deze offerte bevat niet-opgeslagen wijzigingen. Sla ze op voordat u deze ter goedkeuring indient.",
+        "sendDescription": "Deze offerte bevat niet-opgeslagen wijzigingen. Sla ze op voordat u deze naar de klant verzendt.",
+        "newTotal": "Nieuw totaal: {{amount}}",
+        "savedTotal": "Opgeslagen totaal: {{amount}}",
+        "calculationFailed": "Het nieuwe totaal kon niet worden berekend. U ziet het na het opslaan, voordat er iets wordt ingediend of verzonden.",
+        "afterSaving": "Wijzigingen opgeslagen. Het totaal is nu {{amount}}.",
+        "goBack": "Terug",
+        "saveAndSubmit": "Opslaan en indienen",
+        "saveAndContinue": "Opslaan en doorgaan",
+        "submitForApproval": "Ter goedkeuring indienen",
+        "continueToSend": "Doorgaan naar verzenden",
+        "close": "Sluiten"
       }
     },
     "errorActions": {
