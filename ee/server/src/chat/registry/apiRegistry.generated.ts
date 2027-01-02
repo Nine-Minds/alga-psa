@@ -72331,6 +72331,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "maximum": 5,
           "description": "ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it together with itil_impact; one without the other is refused."
         },
+        "tag_definition_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Existing ticket tag definition IDs. Together with tags, select at most 50 distinct tags."
+        },
         "tags": {
           "type": "array",
           "items": {
@@ -72338,8 +72346,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "minLength": 1,
             "maxLength": 100
           },
-          "maxItems": 50,
-          "description": "Tag text applied to the created ticket (tag definitions are created as needed)."
+          "description": "Ticket tag names. Missing definitions are created as needed. Names that resolve to a selected definition count once toward the combined limit of 50."
         },
         "custom_fields": {
           "type": "object",
@@ -72664,6 +72671,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "maximum": 5,
           "description": "ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it together with itil_impact; one without the other is refused."
         },
+        "tag_definition_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Existing ticket tag definition IDs. Together with tags, select at most 50 distinct tags."
+        },
         "tags": {
           "type": "array",
           "items": {
@@ -72671,8 +72686,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "minLength": 1,
             "maxLength": 100
           },
-          "maxItems": 50,
-          "description": "Tag text applied to the created ticket (tag definitions are created as needed)."
+          "description": "Ticket tag names. Missing definitions are created as needed. Names that resolve to a selected definition count once toward the combined limit of 50."
         },
         "custom_fields": {
           "type": "object",

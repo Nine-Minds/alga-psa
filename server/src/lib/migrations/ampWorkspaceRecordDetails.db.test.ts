@@ -227,7 +227,7 @@ const LEFT_BEHIND: ReadonlyArray<readonly [reason: string, columns: Readonly<Rec
     ticket_comments: `comment_publication_payload schedule_job_id scheduled_previous_response_state scheduled_publish_at scheduled_publish_dispatched_at scheduled_publish_event_id scheduled_publish_tz scheduled_response_dispatched_at
       scheduled_response_event_id`,
     workflow_definitions: `auto_pause_details auto_pause_eval_from auto_paused_at is_paused is_system is_visible key payload_schema_mode payload_schema_provenance pinned_payload_schema_ref validated_at validation_context_json validation_errors
-      validation_payload_schema_hash validation_status validation_warnings`, workflow_versions: 'published_by validated_at validation_errors validation_status validation_warnings', workflow_forms: 'is_temporary', workflow_task_types: 'form_type',
+      validation_payload_schema_hash validation_status validation_warnings`, workflow_versions: 'legacy_tag_bindings published_by validated_at validation_errors validation_status validation_warnings', workflow_forms: 'is_temporary', workflow_task_types: 'form_type',
     workflow_tasks: 'assigned_roles assigned_users claimed_at claimed_by completed_by context_data event_id execution_id hidden_at hidden_by is_hidden system_task_definition_task_type task_definition_type' }],
   ['who wrote it in another tenant; the name shown travels', { historical_people: 'actor_tenant actor_user_id', work_activity: 'actor_contact_id actor_reference_id actor_type actor_user_id source',
     ticket_comments: 'actor_display_name actor_organization_name actor_reference_id deleted_at', work_messages: 'actor_display_name actor_organization_name actor_reference_id collaboration_revision deleted_at edited_at request_hash' }],

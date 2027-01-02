@@ -1024,6 +1024,7 @@ export function QuickAddTicket({
       subcategory_id: source.subcategory_id,
       tags: source.tags.map((tag) => ({
         tag_id: tag.tag_id ?? undefined,
+        definition_id: tag.tag_id ?? undefined,
         tag_text: tag.tag_text,
         background_color: tag.background_color ?? undefined,
         text_color: tag.text_color ?? undefined,

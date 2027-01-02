@@ -197,6 +197,7 @@ export interface CreateTicketWithSideEffectsInput {
   additionalAgentIds?: string[];
   /** Tag texts to apply to the new ticket (created as definitions when new). */
   tags?: string[];
+  tagDefinitionIds?: string[];
   /** Assets linked to the ticket as `affected`. */
   assetIds?: string[];
   /** Checklist template applied in addition to any auto-applying templates. */
@@ -324,10 +325,17 @@ export async function createTicketWithSideEffects(
     if (result.resource && result.event.eventType === 'TICKET_ADDITIONAL_AGENT_ASSIGNED') agentEvents.push(result.event);
   }
 
+  const tagIds = new Set<string>();
+  for (const definition of await TagModel.findDefinitionsByIds(trx, tenant, 'ticket', input.tagDefinitionIds ?? [], true)) {
+    tagIds.add(definition.tag_id);
+  }
   for (const tagText of new Set((input.tags ?? []).map((tag) => tag.trim()).filter(Boolean))) {
-    const definition = await TagModel.getOrCreateTagDefinition(tagText, 'ticket', tenant, trx);
+    const definition = await TagModel.getOrCreateTagDefinition(tagText, 'ticket', tenant, trx, { created_by: actorUserId });
+    tagIds.add(definition.tag_id);
+  }
+  for (const tagId of tagIds) {
     await TagModel.createTagMapping(
-      definition.tag_id,
+      tagId,
       ticketId,
       'ticket',
       tenant,

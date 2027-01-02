@@ -160,6 +160,12 @@ export function validateTagText(tagText: string): ValidationResult {
 // CORE TAG MODEL
 // =============================================================================
 
+export class UnknownTagDefinitionError extends Error {
+  constructor(taggedType: TagDefinition['tagged_type']) {
+    super(`Invalid ${taggedType} tag definition ID`);
+  }
+}
+
 export class TagModel {
   /**
    * Validates tag creation input
@@ -190,13 +196,51 @@ export class TagModel {
   /**
    * Get or create tag definition
    */
+  /** Definitions a caller is selecting now: an id that is not a definition of this type is an error. */
+  static async getDefinitionsByIds(
+    trx: Knex.Transaction,
+    tenant: string,
+    taggedType: TagDefinition['tagged_type'],
+    ids: readonly string[],
+    lock = false,
+  ): Promise<TagDefinition[]> {
+    const definitions = await TagModel.findDefinitionsByIds(trx, tenant, taggedType, ids, lock);
+    if (definitions.length !== new Set(ids.map((id) => id.toLowerCase())).size) {
+      throw new UnknownTagDefinitionError(taggedType);
+    }
+    return definitions;
+  }
+
+  /**
+   * Definitions that saved configuration refers to. "Delete all" removes a definition even while
+   * configuration refers to it, so ids whose definition is gone are skipped.
+   */
+  static async findDefinitionsByIds(
+    trx: Knex.Transaction,
+    tenant: string,
+    taggedType: TagDefinition['tagged_type'],
+    ids: readonly string[],
+    lock = false,
+  ): Promise<TagDefinition[]> {
+    const unique = [...new Set(ids.map((id) => z.string().guid().parse(id).toLowerCase()))];
+    if (!unique.length) return [];
+    const query = tenantDb(trx, tenant).table<TagDefinition>('tag_definitions')
+      .where({ tagged_type: taggedType })
+      .whereIn('tag_id', unique)
+      .orderBy('tag_id');
+    const rows = await (lock ? query.forUpdate() : query);
+    const byId = new Map(rows.map((row) => [row.tag_id, row]));
+    return unique.flatMap((id) => byId.get(id) ?? []);
+  }
+
   static async getOrCreateTagDefinition(
     tagText: string,
-    taggedType: TaggedEntityType,
+    taggedType: TagDefinition['tagged_type'],
     tenant: string,
     trx: Knex.Transaction,
     options?: {
       board_id?: string;
+      created_by?: string | null;
       background_color?: string | null;
       text_color?: string | null;
     }
@@ -236,6 +280,7 @@ export class TagModel {
       board_id: options?.board_id || null,
       background_color: backgroundColor,
       text_color: textColor,
+      ...(options?.created_by ? { created_by: options.created_by } : {}),
       created_at: now
     };
 
