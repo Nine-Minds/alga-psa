@@ -110,7 +110,7 @@ export function WorkflowTaskDetailPanel({
   renderForm,
 }: WorkflowTaskDetailPanelProps) {
   const { t } = useTranslation('msp/user-activities');
-  const { formatDate, formatCurrency } = useFormatters();
+  const { formatDate, formatCurrency, formatNumber } = useFormatters();
   const [busyAction, setBusyAction] = useState<'claim' | 'unclaim' | 'complete' | 'dismiss' | null>(null);
 
   const isAccounting = isAccountingExceptionTaskDetails(taskDetails);
@@ -159,8 +159,13 @@ export function WorkflowTaskDetailPanel({
   const amountCents = typeof ctx.amount_cents === 'number' && Number.isFinite(ctx.amount_cents) ? ctx.amount_cents : null;
   const currencyCode = nonEmptyString(ctx.currency_code);
   const formattedAmount =
-    amountCents !== null && currencyCode
-      ? formatCurrency(fromMinorUnits(amountCents, 'en-US', currencyCode), currencyCode)
+    amountCents !== null
+      ? currencyCode
+        ? formatCurrency(fromMinorUnits(amountCents, 'en-US', currencyCode), currencyCode)
+        : formatNumber(fromMinorUnits(amountCents, 'en-US', 'USD'), {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })
       : null;
 
   const rawLinks = (ctx.record_links && typeof ctx.record_links === 'object' ? ctx.record_links : {}) as Record<string, unknown>;
@@ -412,7 +417,7 @@ export function WorkflowTaskDetailPanel({
                     {t('accountingExceptions.fields.amount', { defaultValue: 'Amount' })}
                   </dt>
                   <dd className="font-medium text-[rgb(var(--color-text-900))]">
-                    {formattedAmount} {currencyCode}
+                    {currencyCode ? `${formattedAmount} ${currencyCode}` : formattedAmount}
                   </dd>
                 </div>
               )}

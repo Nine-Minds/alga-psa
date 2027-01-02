@@ -74,21 +74,30 @@ export function UserActivitiesDashboard({ initialListViews }: UserActivitiesDash
   const isAccountingExceptionScope = filters.taskScope === ACCOUNTING_EXCEPTIONS_TASK_SCOPE;
 
   const stripAccountingExceptionParams = useCallback(() => {
-    if (!searchParams) return;
-    const hasAny = ACCOUNTING_EXCEPTION_LINK_PARAMS.some((param) => searchParams.has(param));
+    const locationSearch =
+      typeof window !== 'undefined' && window.location ? window.location.search : '';
+    const locationParams = locationSearch ? new URLSearchParams(locationSearch) : null;
+    const next =
+      locationParams && ACCOUNTING_EXCEPTION_LINK_PARAMS.some((param) => locationParams.has(param))
+        ? locationParams
+        : new URLSearchParams(searchParams?.toString() ?? locationSearch);
+    const hasAny = ACCOUNTING_EXCEPTION_LINK_PARAMS.some((param) => next.has(param));
     if (!hasAny) return;
-    const next = new URLSearchParams(searchParams.toString());
     for (const param of ACCOUNTING_EXCEPTION_LINK_PARAMS) {
       next.delete(param);
     }
     const query = next.toString();
-    router.replace(query ? `${pathname}?${query}` : (pathname ?? ''), { scroll: false });
+    const nextUrl = query ? `${pathname}?${query}` : (pathname ?? '');
+    if (typeof window !== 'undefined' && window.history?.replaceState && nextUrl) {
+      window.history.replaceState(window.history.state, '', nextUrl);
+    }
+    router.replace(nextUrl, { scroll: false });
   }, [pathname, router, searchParams]);
 
   const handleClearAccountingExceptionScope = useCallback(() => {
+    stripAccountingExceptionParams();
     clearOverride();
     setEphemeralView(null);
-    stripAccountingExceptionParams();
   }, [clearOverride, stripAccountingExceptionParams]);
 
   // Generic handler for "View All" clicks
@@ -148,8 +157,8 @@ export function UserActivitiesDashboard({ initialListViews }: UserActivitiesDash
     // An explicit switch also wins over any ephemeral/focus override this visit.
     setEphemeralView(newView);
     // An explicit switch ends any View All or accounting-exception narrowing, in both directions.
-    clearOverride();
     stripAccountingExceptionParams();
+    clearOverride();
   };
 
   // Effective view mode: an ephemeral override wins, else the accounting-exceptions or
