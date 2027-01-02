@@ -2814,6 +2814,7 @@
       "location": "No equipment currently held at this location."
     },
     "errors": {
+      "load": "Could not load equipment.",
       "permissionDenied": "You do not have permission to view held equipment."
     },
     "sheet": {

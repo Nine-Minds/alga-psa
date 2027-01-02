@@ -760,7 +760,12 @@ export async function installLines(
   tenant: string,
   lineIds: readonly string[],
   performedBy: string | null,
-  opts: { projectId?: string; allowReservedOverride?: boolean; custody?: StagingCustodyContext } = {},
+  opts: {
+    projectId?: string;
+    allowReservedOverride?: boolean;
+    authorizeProject?: (trx: Knex.Transaction, projectId: string) => Promise<void>;
+    custody?: StagingCustodyContext;
+  } = {},
 ): Promise<InstallLineResult[]> {
   const results: InstallLineResult[] = [];
   for (const id of lineIds) {
@@ -773,7 +778,9 @@ export async function installLines(
         // Custody publications queue per line, and only join the caller's queue once this line committed.
         const lineCustody: StagingCustodyContext | undefined = opts.custody ? { ...opts.custody, publications: [] } : undefined;
         await db.transaction(async (trx) => {
+          await opts.authorizeProject?.(trx, line.project_id);
           const locked = await lockLine(trx, tenant, id);
+          if (locked.project_id !== line.project_id) throw new StagingError('Staging line not found', 'not_found');
           if (!ACTIVE_CLIENT_STATUSES.includes(locked.status)) {
             throw new StagingError(`A ${locked.status} line cannot be installed`, 'invalid_state');
           }
@@ -811,10 +818,13 @@ export async function installLines(
       // attached by reference and is complete only after that transaction commits.
       const assetWarnings: string[] = [];
       const internal = { fromStagingLineId: id, assetWarnings };
+      const install = async (trx: Knex.Transaction) => {
+        await opts.authorizeProject?.(trx, line.project_id);
+        return addMaterial(trx, tenant, materialInput, performedBy, internal);
+      };
       const material = isTransaction
-        ? await (db as unknown as Knex.Transaction).transaction((sp) =>
-            addMaterial(sp as unknown as Knex, tenant, materialInput, performedBy, internal))
-        : await withTransaction(db, (trx) => addMaterial(trx, tenant, materialInput, performedBy, internal));
+        ? await (db as unknown as Knex.Transaction).transaction(install)
+        : await withTransaction(db, install);
       results.push({
         staging_line_id: id,
         ok: true,
@@ -845,16 +855,30 @@ export async function undoInstall(
   tenant: string,
   lineId: string,
   performedBy: string | null,
-  opts: { projectId?: string; custody?: StagingCustodyContext } = {},
+  opts: {
+    projectId?: string;
+    authorizeProject?: (trx: Knex.Transaction, projectId: string) => Promise<void>;
+    custody?: StagingCustodyContext;
+  } = {},
 ): Promise<IProjectStagingLine> {
   return runInTransaction(db, async (trx) => {
+    if (opts.projectId) await opts.authorizeProject?.(trx, opts.projectId);
+    const owner = await trx('project_staging_lines').where({ tenant, staging_line_id: lineId }).first('project_id');
+    if (!owner || (opts.projectId && owner.project_id !== opts.projectId)) {
+      throw new StagingError('Staging line not found', 'not_found');
+    }
+    if (!opts.projectId) await opts.authorizeProject?.(trx, owner.project_id);
     const line = await lockLine(trx, tenant, lineId);
-    if (opts.projectId && line.project_id !== opts.projectId) throw new StagingError('Staging line not found', 'not_found');
+    if (line.project_id !== owner.project_id) throw new StagingError('Staging line not found', 'not_found');
     if (line.status !== 'installed') throw new StagingError('Only an installed line can be undone', 'invalid_state');
 
     if (line.kind === 'stock') {
       if (!line.project_material_id) throw new StagingError('The installed material no longer exists', 'invalid_state');
       const materialId = line.project_material_id;
+      const material = await trx('project_materials')
+        .where({ tenant, project_material_id: materialId, project_id: line.project_id })
+        .first('project_material_id');
+      if (!material) throw new StagingError('The installed material no longer exists', 'invalid_state');
       const removed = await removeMaterialInTransaction(trx, tenant, 'project', materialId, performedBy);
       if (!removed) throw new StagingError('The installed material no longer exists', 'invalid_state');
       // The line stops pointing at the material (and stops being installed) before the material

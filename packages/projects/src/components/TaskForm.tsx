@@ -13,7 +13,7 @@ import { getAllPriorities } from '@alga-psa/reference-data/actions';
 import { loadServiceOptions } from '@alga-psa/projects/lib/serviceOptions';
 import { projectScreenOffers } from '../lib/projectSurface';
 import { generateUUID, timeEntryServiceChoices } from '@alga-psa/core';
-import { IService } from '@alga-psa/types';
+import type { CatalogChoice } from '@alga-psa/authorization/catalogQuery';
 import {
   updateTaskWithChecklist,
   addTaskToPhase,
@@ -375,7 +375,7 @@ export default function TaskForm({
   } | null>(null);
   const [priorities, setPriorities] = useState<IPriority[]>([]);
   const [selectedPriorityId, setSelectedPriorityId] = useState<string | null>(task?.priority_id ?? null);
-  const [availableServices, setAvailableServices] = useState<IService[]>([]);
+  const [availableServices, setAvailableServices] = useState<CatalogChoice[]>([]);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(task?.service_id ?? null);
   // Phase/project default this task falls back to when it sets no service of its own.
   // Only for the hint: the entry itself re-resolves on click, so a slow load can

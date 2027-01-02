@@ -25,9 +25,15 @@ import {
   type ProjectReadDecision,
 } from '@alga-psa/authorization/projectReadAuthorization';
 import ProjectModel from '../models/project';
-import { assertProjectFieldsWritable, projectAuthorizedRecord } from './projectReadProjection';
+import { assertProjectFieldsWritable } from './projectReadProjection';
+import { projectReadProjection } from './projectListProjection';
+
+// Keep the project package's existing name while delegating client decisions
+// to main's shared client authorization API.
+export { createClientAccessDecider as createClientReadDecider } from '@alga-psa/authorization/clientReadAuthorization';
 
 export {
+  authorizeProjectRecordAccess,
   createProjectActionDecider,
   toProjectAuthorizationRecord,
   type ProjectAuthorizationAction,
@@ -124,8 +130,9 @@ export async function assertProjectActionAllowed(
   projectId: string,
   action: ProjectAuthorizationAction,
   apiKeyId?: string | null,
+  lockForUpdate = action !== 'read' && conn.isTransaction === true,
 ): Promise<ProjectReadDecision & { project: IProject }> {
-  const project = await ProjectModel.getById(conn, tenant, projectId, action !== 'read' && conn.isTransaction === true);
+  const project = await ProjectModel.getById(conn, tenant, projectId, lockForUpdate);
   if (!project) throw new Error('Project not found');
   return { project, ...await assertProjectRecordActionAllowed(conn, tenant, user, project, action, apiKeyId) };
 }
@@ -154,7 +161,7 @@ export async function readProjectRecord(
   if (!record) throw new Error('Project not found');
   const authorize = await createProjectReadAuthorizer(conn, tenant, user);
   const decision = await authorize(record);
-  const project = projectAuthorizedRecord(record, decision);
+  const project = decision.allowed ? projectReadProjection(record, decision.redactedFields) : null;
   if (!project) throw new Error('Permission denied: Cannot read project');
   return { project, decision };
 }
@@ -179,8 +186,9 @@ export async function assertProjectMutationAllowed(
   user: IUserWithRoles,
   projectId: string,
   action: 'update' | 'delete',
+  lockForUpdate = conn.isTransaction === true,
 ): Promise<IProject> {
-  return (await assertProjectActionAllowed(conn, tenant, user, projectId, action)).project;
+  return (await assertProjectActionAllowed(conn, tenant, user, projectId, action, undefined, lockForUpdate)).project;
 }
 
 /** Creation applies the kernel's candidate rules. Updates also require effective read and update on the merged row. */

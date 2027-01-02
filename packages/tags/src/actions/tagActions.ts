@@ -7,6 +7,7 @@ import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from
 import { withAuth, withOptionalAuth, type AuthContext } from '@alga-psa/auth';
 import { hasPermissionAsync, throwPermissionErrorAsync } from '../lib/authHelpers';
 import { generateEntityColorAsync } from '../lib/uiHelpers';
+import { assertClientTagsWritable, readableClientTagIds } from '../lib/clientTagAuthorization';
 import { resolveTagReadScope } from '../lib/tagReadScope';
 import { loadTagsByType } from '../lib/tagListQueries';
 import {
@@ -293,6 +294,7 @@ export const findTagsByEntityId = withAuth(async (user: IUserWithRoles, { tenant
       if (!await hasPermissionAsync(user, 'tag', 'read', trx)) {
         return permissionError('Permission denied: Cannot read tags');
       }
+      if (entityType === 'client' && !(await readableClientTagIds(trx, tenant, user, [entityId])).length) return [];
       // null for a subject nothing narrows; otherwise only mappings on records the caller may read.
       const readScope = await resolveTagReadScope(trx, tenant, user);
       const mappings = await TagMapping.getByEntity(
@@ -346,6 +348,9 @@ export const findTagById = withAuth(async (user: IUserWithRoles, { tenant }: Aut
         console.warn(`Tag with id ${tagId} not found`);
         return undefined;
       }
+
+      if (tag.tagged_type === 'client'
+        && !(await readableClientTagIds(trx, tenant, user, [tag.tagged_id])).length) return undefined;
 
       return {
         tag_id: tag.tag_id,
@@ -560,6 +565,7 @@ export const updateTag = withAuth(async (currentUser: IUserWithRoles, { tenant }
       if (!await hasPermissionAsync(currentUser, 'tag', 'update', trx)) {
         await throwPermissionErrorAsync('update tags');
       }
+      if (existingTag.tagged_type === 'client') await assertClientTagsWritable(trx, tenant, currentUser, existingTag.tagged_id);
       await assertTagDefinitionManagementAllowed(trx, { tenant, user: currentUser }, 'update');
 
       const previousTagText = String(existingTag.tag_text ?? '').trim();
@@ -622,6 +628,11 @@ export const getTagMappingUsageCount = withAuth(async (user: IUserWithRoles, { t
 
       if (!mapping || !await isTagMappingVisible(trx, tenant, user, mapping)) {
         throw new Error(`Tag mapping with id ${mappingId} not found`);
+      }
+
+      if (mapping.tagged_type === 'client'
+        && !(await readableClientTagIds(trx, tenant, user, [mapping.tagged_id])).length) {
+        return permissionError('Permission denied: Cannot read client tags');
       }
 
       // A project or task definition is counted over the records the caller may see. Deleting a definition does not rest on
@@ -780,8 +791,10 @@ export const findTagsByEntityIds = withAuth(async (user: IUserWithRoles, { tenan
       }
       // null for a subject nothing narrows; otherwise only mappings on records the caller may read.
       const readScope = await resolveTagReadScope(trx, tenant, user);
+      const ids = entityType === 'client' ? await readableClientTagIds(trx, tenant, user, entityIds) : entityIds;
+      if (!ids.length) return [];
       const mappings = await TagMapping.getByEntities(
-        trx, tenant, entityIds, entityType,
+        trx, tenant, ids, entityType,
         (q) => readScope?.applyToMappings(q, 'tm')
       );
       const tagsWithDefinitions = await visibleProjectTagRows(trx, projectTaskTagPrincipal(trx, tenant, user), mappings);
@@ -833,8 +846,15 @@ export const getAllTags = withOptionalAuth(async (user: IUserWithRoles | null, c
           'tm.tenant'
         ) as Array<ITag & { tagged_id: string }>;
 
-      // Project and task mappings also follow the project's record decision and the tag relation's visibility.
-      return await visibleProjectTagRows(trx, projectTaskTagPrincipal(trx, tenant, user), tags as Array<ITag & { tagged_id: string; tagged_type: TaggedEntityType }>);
+      // Project, task, and client mappings follow their owning record's read visibility.
+      const visibleProjectTags = await visibleProjectTagRows(
+        trx,
+        projectTaskTagPrincipal(trx, tenant, user),
+        tags as Array<ITag & { tagged_id: string; tagged_type: TaggedEntityType }>,
+      );
+      const visibleClients = new Set(await readableClientTagIds(trx, tenant, user,
+        visibleProjectTags.filter((tag) => tag.tagged_type === 'client').map((tag) => tag.tagged_id)));
+      return visibleProjectTags.filter((tag) => tag.tagged_type !== 'client' || visibleClients.has(tag.tagged_id));
     });
   } catch (error) {
     console.error('Error getting all tags:', error);
@@ -1231,6 +1251,7 @@ export const updateTagColor = withAuth(async (currentUser: IUserWithRoles, { ten
       if (!await hasPermissionAsync(currentUser, 'tag', 'update', trx)) {
         await throwPermissionErrorAsync('update tag colors');
       }
+      if (tag.tagged_type === 'client') await assertClientTagsWritable(trx, tenant, currentUser, tag.tagged_id);
       await assertTagDefinitionManagementAllowed(trx, { tenant, user: currentUser }, 'update');
 
       // Find the definition and update it
@@ -1314,6 +1335,7 @@ export const updateTagText = withAuth(async (currentUser: IUserWithRoles, { tena
       if (!await hasPermissionAsync(currentUser, 'tag', 'update', trx)) {
         await throwPermissionErrorAsync('update tag text');
       }
+      if (tag.tagged_type === 'client') await assertClientTagsWritable(trx, tenant, currentUser, tag.tagged_id);
       await assertTagDefinitionManagementAllowed(trx, { tenant, user: currentUser }, 'update');
 
       // Don't update if text is the same

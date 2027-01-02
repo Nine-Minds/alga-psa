@@ -20,7 +20,7 @@ vi.mock("@alga-psa/db", () => {
     first: async () => ({ client_id: "client-1", client_name: "Client" }),
     select: async () => catalog,
   };
-  return { tenantDb: () => ({ table: () => query, tenantJoin: () => undefined }) };
+  return { tenantDb: () => ({ table: () => query, tenantJoin: () => undefined, tenantJoinFirstMatching: (builder: unknown) => builder }) };
 });
 
 vi.mock("@alga-psa/shared/billingClients/billingSchedule", () => ({

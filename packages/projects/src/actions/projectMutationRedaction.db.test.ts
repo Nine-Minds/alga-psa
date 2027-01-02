@@ -70,7 +70,7 @@ vi.mock('../lib/projectDeletionFootprint', async (original) => {
 });
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 // The project detail read lists users through another package's connection; no case here reads that list.
-vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({ getAllUsers: async () => [], findUserById: async () => null }));
+vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({ getAllUsers: async () => [], getAllUsersBasic: async () => [], findUserById: async () => null }));
 vi.mock('@alga-psa/tags/lib/tagCleanup', () => ({ deleteEntityTags: vi.fn(), deleteEntitiesTags: vi.fn() }));
 vi.mock('@alga-psa/tags/actions/tagActions', () => ({ bulkApplyTagsToEntities: vi.fn(), findTagsByEntityIds: vi.fn(async () => []) }));
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () => false }));
@@ -161,7 +161,7 @@ afterAll(async () => { await knex?.destroy(); });
 
 beforeEach(async () => {
   testState.trx = await knex.transaction();
-  testState.permissions = new Set(['project:read', 'project:create', 'project:update', 'project:delete']);
+  testState.permissions = new Set(['project:read', 'project:create', 'project:update', 'project:delete', 'client:read']);
   globalThis.__algaAuthorizationKernelSingleton = createAuthorizationKernel({
     builtinProvider: new BuiltinAuthorizationKernelProvider(),
     bundleProvider: createBundleNarrowingProvider(testState.trx),
@@ -4477,6 +4477,7 @@ describe('project authorization acceptance against persisted records', () => {
 
     it.each(restrictions)('%s: projects read by ID carry only visible tags', async restriction => {
       const f = await projectTagFixture(`by id ${restriction}`, restriction);
+      vi.mocked(findTagsByEntityIds).mockImplementationOnce((...args) => tags.findTagsByEntityIds(...args));
       const result = await loadProjectListItemsByIds([f.projectId, f.foreignProjectId]) as {
         metadata: { projectTags: Record<string, Array<{ tag_text: string }>> };
       };

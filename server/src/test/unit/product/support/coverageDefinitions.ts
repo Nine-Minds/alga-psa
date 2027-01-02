@@ -132,6 +132,7 @@ export const AUTHORIZATION_ENTRY_POINTS: ReadonlySet<string> = new Set([
   'resolveConversationAccess',
   // projects
   'createProjectReadAuthorizer', 'createProjectReadDecider', 'createProjectActionDecider', 'assertProjectReadAllowed', 'assertProjectReadAllowedById',
+  'authorizeProjectRecordAccess',
   // project and project task tags (the project and its tag relation)
   'decideProjectTagReads', 'visibleProjectTagRows', 'lockProjectTagWrites', 'lockProjectTagDefinition',
   'readableProjectTaggedIds',
@@ -190,6 +191,10 @@ export const NAMED_PERMISSION_GATES: ReadonlySet<string> = new Set([
   'loadAuthorizedWorkflowTask', 'applyWorkflowTaskAccess',
   // Checks service:update before permitting catalog cost fields in the response.
   'catalogCostPolicyForUser',
+  // Checks MSP service:read and inventory:read before material catalog and stock-unit reads.
+  'canReadMaterialCatalog',
+  // Checks MSP service:read before the project material catalog and price reads.
+  'canReadProjectMaterialCatalog',
   // Decides whether the session is an authenticated client-portal user (isClientUserType), refusing internal/MSP users; portal own-client actions have no RBAC permission every portal role holds.
   'canAccessClientPortal',
 ]);

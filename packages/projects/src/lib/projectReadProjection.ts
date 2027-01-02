@@ -29,6 +29,19 @@ type ProjectRecord = Partial<IProject> & Record<string, unknown>;
 export const PROJECT_SEARCH_INDEX_TYPES = ['project', 'project_phase', 'project_task', 'project_task_comment'] as const;
 export type ProjectSearchIndexType = typeof PROJECT_SEARCH_INDEX_TYPES[number];
 
+/** Canonical sources for indexed project text, used to rebuild fields before matching. */
+const PROJECT_INDEX_FIELD_SOURCES = {
+  project: { title: ['projects.project_name'], subtitle: ['projects.client_name', 'projects.project_number'], body: ['projects.description'] },
+  project_phase: { title: ['project_phases.phase_name'], subtitle: ['projects.project_name'], body: ['project_phases.description'] },
+  project_task: { title: ['project_tasks.task_name'], subtitle: ['projects.project_name'], body: ['project_tasks.description'] },
+  project_task_comment: { title: ['project_tasks.task_name'], subtitle: ['projects.project_name'], body: ['project_task_comments.body'] },
+} as const;
+export const PROJECT_SEARCH_INDEX_FIELD_SOURCES: Record<ProjectSearchIndexType, Record<string, readonly string[]>> = {
+  project: PROJECT_INDEX_FIELD_SOURCES.project,
+  project_phase: PROJECT_INDEX_FIELD_SOURCES.project_phase,
+  project_task: PROJECT_INDEX_FIELD_SOURCES.project_task,
+  project_task_comment: PROJECT_INDEX_FIELD_SOURCES.project_task_comment,
+};
 const PROJECT_FIELD_SOURCES: Record<string, string[]> = {
   client_name: ['client_id', 'client_name'],
   assigned_to_first_name: ['assigned_to', 'assigned_to_first_name', 'assigned_to_last_name', 'assigned_user'],
@@ -102,7 +115,7 @@ export function assertProjectChildFieldsWritable(
   }
   const childResource = canonicalProjectChildResource(resource);
   const hidden = fields.filter((field) => {
-    if (resource === 'project_phases' || resource === 'project_tasks' || resource === 'task_checklist_items' || resource === 'project_ticket_links') {
+    if (resource === 'project_phases' || resource === 'project_tasks' || resource === 'task_checklist_items' || (resource === 'project_ticket_links' && !cascade)) {
       return isProjectChildFieldRedacted(redactedFields, resource, field);
     }
     const candidates = [field, `${resource}.${field}`, `${childResource}.${field}`];

@@ -1,5 +1,6 @@
+import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
-import type { IUser } from '@alga-psa/types';
+import type { IProject, IUser, IUserWithRoles } from '@alga-psa/types';
 import {
   BuiltinAuthorizationKernelProvider,
   RequestLocalAuthorizationCache,
@@ -28,7 +29,7 @@ export function toProjectAuthorizationRecord(project: ProjectAuthorizationFields
 
 export interface ProjectReadDecision {
   allowed: boolean;
-  /** Fields the reader may not see for this project (co-managed redactions); empty when nothing is hidden. */
+  /** Field restrictions for this project and action. */
   redactedFields: string[];
   /**
    * A built-in rule resolver governs the reader (a co-managed seat technician). Read from the subject this decision
@@ -174,4 +175,23 @@ export function projectUpdateAuthorizationCandidate(
   const assigned_to = patch.assigned_to === undefined ? project.assigned_to : patch.assigned_to;
   if (client_id === project.client_id && assigned_to === project.assigned_to) return;
   return { project_id: project.project_id, client_id, assigned_to };
+}
+
+/** Load and authorize a tenant-scoped project for a subresource operation. */
+export async function authorizeProjectRecordAccess(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  projectId: string,
+  action: 'read' | 'update',
+): Promise<IProject> {
+  const query = tenantDb(trx, tenant).table<IProject>('projects').where({ project_id: projectId });
+  if (action === 'update') query.forUpdate();
+  const project = await query.first();
+  if (!project) throw new Error('Permission denied: Cannot access project');
+  const authorize = await createProjectReadAuthorizer(trx, tenant, user, action);
+  if (!(await authorize(project))) {
+    throw new Error('Permission denied: Cannot access project');
+  }
+  return project;
 }

@@ -2,7 +2,7 @@
  * What a project decision hides of the rows that hang off a task: resources, dependencies, ticket links and tags.
  * It lives here so the project surfaces and the tag surfaces, which cannot depend on each other, ask one rule.
  */
-import { createRecordProjectionPolicy, isRecordFieldHidden } from './recordProjection';
+import { createRecordProjectionPolicy, isReadFieldHidden, isRecordFieldHidden, isResourceHidden } from './recordProjection';
 import { PROJECT_RECORD_SOURCE, PROJECT_TASK_RECORD_SOURCE } from './recordProjectionDescriptors';
 
 export function isProjectFieldRedacted(redactedFields: readonly string[], field: string): boolean {
@@ -33,10 +33,11 @@ export function isProjectChildFieldRedacted(
 ): boolean {
   const childResource = canonicalProjectChildResource(resource);
   const candidates = [field, `${resource}.${field}`, `${childResource}.${field}`];
-  return redactedFields.some((redacted) =>
-    redacted === '*' || redacted === `${resource}.*` || redacted === `${childResource}.*` ||
-    candidates.some((candidate) => isProjectFieldRedacted([redacted], candidate)),
-  );
+  return isResourceHidden(redactedFields, [resource, childResource])
+    || isReadFieldHidden(redactedFields, [...candidates, ...candidates.map(candidate => `values.${candidate}`)])
+    || redactedFields.some((redacted) =>
+      candidates.some((candidate) => isProjectFieldRedacted([redacted], candidate)),
+    );
 }
 
 export const PROJECT_TASK_RELATIONS = ['task_resources', 'project_task_dependencies', 'project_ticket_links', 'tag_mappings'] as const;

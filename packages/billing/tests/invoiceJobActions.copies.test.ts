@@ -99,6 +99,7 @@ vi.mock('../src/services/algapay', async (importOriginal) => ({
   resolveInvoiceDeliveryPlan: vi.fn(async () => mocks.plan),
   executeDelegatedInvoiceDelivery: mocks.delegatedDelivery,
   isAlgaPayFlagEnabled: vi.fn(async () => false),
+  resolveInitialInvoiceEmailBalance: vi.fn(async () => ({ held: false })),
 }));
 
 import { getInvoiceEmailRecipientAction, scheduleInvoiceEmailAction, sendInvoiceEmailAction } from '../src/actions/invoiceJobActions';

@@ -18,7 +18,11 @@ function sectionBetween(startMarker: string, endMarker: string): string {
 
 describe('project actions tenant-scoped query contract', () => {
   it('uses structural tenant scoping for project action roots', () => {
-    expect(source).toContain("tenantScopedTable(params.knexOrTrx, 'contacts', params.tenant)");
+    const contactOptions = sectionBetween('async function loadQuickViewContacts(', 'function isLocationResourceFieldHidden(');
+    expect(contactOptions).toContain('const facade = tenantDb(trx, tenant);');
+    expect(contactOptions).toContain("facade.table('contacts')");
+    expect(contactOptions).toContain("facade.tenantJoin(query, 'clients', 'contacts.client_id', 'clients.client_id')");
+    expect(source).toContain("tenantScopedTable(trx, 'contacts', tenant)");
     // Shared authorization scope is exercised by projectReadAuthorization.subjectScope.test.ts.
     expect(source).toContain("tenantScopedTable(trx, 'project_phases', tenant)");
     expect(source).toContain("tenantScopedTable(trx, 'project_status_mappings', tenant)");

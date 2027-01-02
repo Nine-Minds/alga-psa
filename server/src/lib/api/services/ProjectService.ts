@@ -966,35 +966,39 @@ export class ProjectService extends BaseService<IProject> {
    */
   async addProjectMaterial(
     projectId: string,
-    data: CreateProjectMaterialData,
+    input: CreateProjectMaterialData | ((trx: Knex.Transaction) => Promise<CreateProjectMaterialData>),
     context: ServiceContext,
   ): Promise<IProjectMaterial & { warnings?: string[] }> {
     const knex = await this.getDbForContext(context);
 
     let created: { project_material_id?: string };
-    // Filled by addMaterial's after-commit asset hook, which has flushed once the transaction resolves.
+    // Surface warnings after the owning transaction has committed and flushed delivery hooks.
     const assetWarnings: string[] = [];
     try {
       created = await withTransaction(knex, async (trx) => {
-        // The record decision holds the project lock until the material and its stock are written.
-        await this.assertProjectIdAction(trx, context, projectId, 'update');
+        const data = typeof input === 'function' ? await input(trx) : input;
+        // Direct service callers still run the record decision under the project lock; controller
+        // callbacks already authorize inside this transaction before validating the body.
+        if (typeof input !== 'function') {
+          await this.assertProjectIdAction(trx, context, projectId, 'update');
+        }
         return (await addMaterial(
-        trx,
-        context.tenant,
-        {
-          parent_type: 'project',
-          parent_id: projectId,
-          service_id: data.service_id,
-          quantity: data.quantity,
-          rate: data.rate,
-          currency_code: data.currency_code,
-          description: data.description ?? null,
-          unit_id: data.unit_id ?? null,
-          billing_destination: data.billing_destination,
-          billing_schedule_entry_id: data.billing_schedule_entry_id ?? null,
-        },
-        context.userId ?? null,
-        { assetWarnings },
+          trx,
+          context.tenant,
+          {
+            parent_type: 'project',
+            parent_id: projectId,
+            service_id: data.service_id,
+            quantity: data.quantity,
+            rate: data.rate,
+            currency_code: data.currency_code,
+            description: data.description ?? null,
+            unit_id: data.unit_id ?? null,
+            billing_destination: data.billing_destination,
+            billing_schedule_entry_id: data.billing_schedule_entry_id ?? null,
+          },
+          context.userId ?? null,
+          { assetWarnings },
         )) as { project_material_id?: string };
       });
     } catch (error) {

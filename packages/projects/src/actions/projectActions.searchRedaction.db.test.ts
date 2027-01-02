@@ -56,7 +56,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publis
 
 import { CoManagedSharedWorkError } from '@alga-psa/co-managed/sharedWorkIdentity';
 import { getTaskComments } from './projectTaskCommentActions';
-import { searchProjectListIds } from './projectActions';
+import { authorizeProjectIds, authorizeProjectIdsWithRedactions, searchProjectListIds } from './projectActions';
 import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '../../../inventory/src/test-utils/inventoryTestDatabase';
 
 const databaseConnection = getInventoryTestDatabaseConnection();
@@ -133,6 +133,62 @@ async function addTaskComment(taskId: string, title: string, subtitle: string, b
 }
 
 describe('project list search respects effective redacted fields', () => {
+  it.each([
+    ['IDs only', authorizeProjectIds, false],
+    ['IDs with redactions', authorizeProjectIdsWithRedactions, true],
+  ] as const)('returns only visible project identities for %s', async (_label, authorize, includeRedactions) => {
+    const hiddenIdentity = await makeProject('Identity withheld', 'PRJ-9201');
+    const hiddenResource = await makeProject('Resource withheld', 'PRJ-9202');
+    const hiddenDescription = await makeProject('Description withheld', 'PRJ-9203');
+    const unrestricted = await makeProject('Unrestricted', 'PRJ-9204');
+    const denied = await makeProject('Denied', 'PRJ-9205');
+    testState.decisions.set(hiddenIdentity, { allowed: true, redactedFields: ['project_id'] });
+    testState.decisions.set(hiddenResource, { allowed: true, redactedFields: ['fields.projects.*'] });
+    testState.decisions.set(hiddenDescription, { allowed: true, redactedFields: ['fields.description'] });
+    testState.decisions.set(denied, { allowed: false, redactedFields: [] });
+
+    expect(await authorize([hiddenIdentity, hiddenDescription, denied, hiddenResource, unrestricted, hiddenDescription]))
+      .toEqual(includeRedactions
+        ? [
+            { projectId: hiddenDescription, redactedFields: ['fields.description'] },
+            { projectId: unrestricted, redactedFields: [] },
+          ]
+        : [hiddenDescription, unrestricted]);
+  });
+
+  it.each(['project_id', 'fields.projects.*', 'fields.project_number'])('omits projects without a readable identity from search (%s)', async (field) => {
+    const title = 'Semaphore calibration';
+    const hidden = await makeProject(title, 'PRJ-9206');
+    const unrestricted = await makeProject(title, 'PRJ-9207');
+    await addIndexEntry({ type: 'project', id: hidden, parentId: null, title });
+    await addIndexEntry({ type: 'project', id: unrestricted, parentId: null, title });
+    testState.decisions.set(hidden, { allowed: true, redactedFields: [field] });
+
+    expect(await searchProjectListIds(title)).toEqual([unrestricted]);
+  });
+
+  it.each([
+    ['fields.description', 'Sandstone memorandum'],
+    ['fields.client_name', 'Inventory customer'],
+  ])('matches only visible search fields (%s)', async (field, query) => {
+    const title = 'Calibration schedule';
+    const description = 'Sandstone memorandum';
+    const projectId = await makeProject(title, 'PRJ-9208');
+    await testState.trx('projects').where({ tenant, project_id: projectId }).update({ description });
+    await addIndexEntry({
+      type: 'project', id: projectId, parentId: null, title, body: description,
+      subtitle: 'Inventory customer | PRJ-9208', metadata: { identifier: 'PRJ-9208' },
+    });
+
+    expect(await searchProjectListIds(query)).toEqual([projectId]);
+
+    testState.decisions.set(projectId, { allowed: true, redactedFields: [field] });
+
+    expect(await searchProjectListIds(query)).toEqual([]);
+    expect(await searchProjectListIds(title)).toEqual([projectId]);
+    expect(await searchProjectListIds('PRJ-9208')).toEqual([projectId]);
+  });
+
   it('does not return a project for its hidden name or fragment copied into project, phase, task, or comment entries', async () => {
     const name = 'Project Nacre-9162 Lantern';
     const projectId = await makeProject(name, 'PRJ-9162');
