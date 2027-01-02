@@ -116,7 +116,8 @@ beforeEach(() => {
   resolveTenantQboEnvironmentMock.mockResolvedValue('production');
   xeroConnectionsMock.mockResolvedValue({ 'conn-1': { tenantName: 'Acme Org' } });
   tenantDbMock.mockImplementation((_knex: unknown, _tenant: unknown) => ({
-    table: (table: string) => makeBuilder(table, [])
+    table: (table: string) => makeBuilder(table, []),
+    tenantJoin: (query: unknown) => query
   }));
   countOperationsByStatusMock.mockResolvedValue({});
   countLedgerByStatusMock.mockResolvedValue({});
@@ -143,7 +144,8 @@ describe('accounting sync actions organisation scoping', () => {
                 }
               ]
             : []
-        )
+        ),
+      tenantJoin: (query: unknown) => query
     }));
 
     const statuses = await (getInvoiceSyncStatuses as any)(USER, { tenant: TENANT }, ['inv-1']);
@@ -183,7 +185,8 @@ describe('accounting sync actions organisation scoping', () => {
                 }
               ]
             : []
-        )
+        ),
+      tenantJoin: (query: unknown) => query
     }));
 
     const statuses = await (getInvoiceSyncStatuses as any)(USER, { tenant: TENANT }, ['inv-1']);
@@ -216,7 +219,8 @@ describe('accounting sync actions organisation scoping', () => {
                 }
               ]
             : []
-        )
+        ),
+      tenantJoin: (query: unknown) => query
     }));
 
     const statuses = await (getInvoiceSyncStatuses as any)(USER, { tenant: TENANT }, ['inv-1']);

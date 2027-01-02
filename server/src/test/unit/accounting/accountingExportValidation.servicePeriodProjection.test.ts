@@ -162,6 +162,9 @@ describe('AccountingExportValidation service-period projection', () => {
           },
         ]);
       }
+      if (table === 'clients' || table === 'tax_regions') {
+        return buildThenableQuery([]);
+      }
 
       throw new Error(`Unexpected table ${table}`);
     });
@@ -284,6 +287,9 @@ describe('AccountingExportValidation service-period projection', () => {
           { service_id: 'service-1', service_name: 'One' },
           { service_id: 'service-2', service_name: 'Two' },
         ]);
+      }
+      if (table === 'clients' || table === 'tax_regions') {
+        return buildThenableQuery([]);
       }
       throw new Error(`Unexpected table ${table}`);
     });
