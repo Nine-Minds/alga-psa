@@ -339,7 +339,9 @@
         "pending": "Väntande",
         "succeeded": "Lyckades",
         "failed": "Misslyckades",
-        "cancelled": "Avbruten"
+        "cancelled": "Avbruten",
+        "awaiting_payment": "Väntar på betalning",
+        "unpaid": "Inte betald"
       },
       "requesterUser": "Användare som skickade förfrågan",
       "client": "Kund",
@@ -371,7 +373,9 @@
         "service_request_submission_cancelled": "Inskickad förfrågan avbruten",
         "service_request_submission_mapping_applied": "Svarsmappning tillämpad",
         "service_request_submission_mapping_field_applied": "Mappat fält uppdaterat",
-        "service_request_submission_mapping_field_failed": "Uppdatering av mappat fält misslyckades"
+        "service_request_submission_mapping_field_failed": "Uppdatering av mappat fält misslyckades",
+        "service_request_submission_awaiting_payment": "Väntar på betalning",
+        "service_request_submission_payment_not_completed": "Betalningen slutfördes inte"
       },
       "mapping": {
         "title": "Svarsmappning",
@@ -1024,6 +1028,11 @@
     "failedTitle": "Begäran sparad men behandlingen misslyckades",
     "failedBody": "Begäran sparades men behandlingen misslyckades. Se begärans inskickningsdetaljer för orsaken.",
     "pendingTitle": "Begäran sparad",
-    "pendingBody": "Begäran har sparats och behandlas fortfarande."
+    "pendingBody": "Begäran har sparats och behandlas fortfarande.",
+    "awaitingPaymentTitle": "Förfrågan sparad, väntar på betalning",
+    "awaitingPaymentBody": "Beställningen är inte klar förrän kunden har betalat och licensen har utfärdats.",
+    "unpaidTitle": "Förfrågan sparad, inte betald",
+    "unpaidBody": "Kassan avslutades utan betalning. Förfrågan kan skickas in igen.",
+    "cancelledTitle": "Den här förfrågan har avbrutits"
   }
 }

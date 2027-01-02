@@ -44,7 +44,7 @@ function BreakdownRow({
   );
 }
 
-function UnbilledTile({ data }: { data: InventoryDashboardData['unbilled'] }) {
+function UnbilledTile({ data, ghostHref }: { data: InventoryDashboardData['unbilled']; ghostHref?: string }) {
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
   const top = data.top_so;
@@ -97,14 +97,16 @@ function UnbilledTile({ data }: { data: InventoryDashboardData['unbilled'] }) {
           href="/msp/inventory/sales-orders"
           value={money(data.dropship.amount)}
         />
-        <BreakdownRow
-          id="inventory-dashboard-unbilled-ghost"
-          tone="info"
-          label={t('dashboard.money.unbilled.ghost', 'Ghost usage')}
-          meta={t('dashboard.money.unbilled.ticketCount', '{{count}} tickets', { count: data.ghost.count })}
-          href="/msp/inventory/ghost-usage"
-          value={data.ghost.amount == null ? t('dashboard.money.estUnavailable', 'count only') : money(data.ghost.amount)}
-        />
+        {ghostHref && (
+          <BreakdownRow
+            id="inventory-dashboard-unbilled-ghost"
+            tone="info"
+            label={t('dashboard.money.unbilled.ghost', 'Ghost usage')}
+            meta={t('dashboard.money.unbilled.ticketCount', '{{count}} tickets', { count: data.ghost.count })}
+            href={ghostHref}
+            value={data.ghost.amount == null ? t('dashboard.money.estUnavailable', 'count only') : money(data.ghost.amount)}
+          />
+        )}
       </div>
 
       <div className="mt-auto pt-block">
@@ -228,7 +230,7 @@ function RmaTile({ data }: { data: InventoryDashboardData['rma_receivables'] }) 
 export function MoneyBand({ data }: MoneyBandProps) {
   return (
     <div id="inventory-dashboard-money-band" className="grid grid-cols-1 gap-block lg:grid-cols-3">
-      <UnbilledTile data={data.unbilled} />
+      <UnbilledTile data={data.unbilled} ghostHref={data.ghost_week.href} />
       <MarginTile data={data.margin_mtd} />
       <RmaTile data={data.rma_receivables} />
     </div>

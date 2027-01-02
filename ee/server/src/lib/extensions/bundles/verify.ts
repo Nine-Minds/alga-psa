@@ -1,4 +1,5 @@
-import { createHash } from "crypto";
+import { createHash, createPublicKey, verify as cryptoVerify, type KeyObject } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 /**
  * Options for hashing helpers.
@@ -24,114 +25,6 @@ export interface HashResult {
    * Total number of bytes processed to compute the hash.
    */
   bytesProcessed: number;
-}
-
-/**
- * Supported signature algorithms for bundle verification.
- */
-export type SignatureAlgorithm = "cosign" | "x509" | "pgp";
-
-/**
- * Input for signature verification.
- * Note: This milestone implements a policy-aware stub. No cryptographic verification yet.
- */
-export interface VerifySignatureInput {
-  /**
-   * Raw bundle content (optional when stream is used upstream and only signature policy check is required).
-   */
-  bundleBytes?: Buffer;
-  /**
-   * Detached signature bytes (if the algorithm uses a detached signature).
-   */
-  signatureBytes?: Buffer;
-  /**
-   * Inline signature text (e.g., ASCII-armored PGP or Cosign bundle JSON).
-   */
-  signatureText?: string;
-  /**
-   * Trust bundle material (e.g., root certs / keys) used to verify signatures.
-   * If provided, signature is required by policy in this milestone.
-   */
-  trustBundle?: string;
-  /**
-   * Which signature algorithm should be used.
-   */
-  algorithm?: SignatureAlgorithm;
-}
-
-/**
- * Result of signature verification, suitable for downstream policy handling.
- */
-export interface SignatureVerificationResult {
-  /**
-   * Whether a signature is required by current policy.
-   */
-  required: boolean;
-  /**
-   * Whether the provided signature was verified.
-   * If required is false, verified may be false but still allowed by policy.
-   */
-  verified: boolean;
-  /**
-   * Which signature algorithm was used (if any).
-   */
-  algorithm?: SignatureAlgorithm;
-  /**
-   * Human-readable reason describing result or stub behavior.
-   */
-  reason?: string;
-  /**
-   * Subject identity extracted from signature (if available).
-   */
-  subject?: string;
-  /**
-   * Issuer identity extracted from signature (if available).
-   */
-  issuer?: string;
-  /**
-   * Timestamp associated with signature (RFC3339 string if available).
-   */
-  timestamp?: string;
-}
-
-/**
- * Composite input to verify an extension bundle.
- */
-export interface VerifyBundleInput {
-  /**
-   * Readable stream for the bundle when streaming.
-   */
-  readable?: NodeJS.ReadableStream;
-  /**
-   * In-memory bundle buffer for small payloads.
-   */
-  buffer?: Buffer;
-  /**
-   * Maximum allowed bytes to process while hashing.
-   */
-  maxBytes?: number;
-  /**
-   * Optional signature information.
-   */
-  signature?: {
-    bytes?: Buffer;
-    text?: string;
-    algorithm?: SignatureAlgorithm;
-  };
-  /**
-   * Environment inputs. This utility does not directly read from process.env.
-   */
-  env: {
-    SIGNING_TRUST_BUNDLE?: string;
-  };
-}
-
-/**
- * Composite result for bundle verification.
- */
-export interface VerifyBundleResult {
-  hash: HashResult;
-  signature: SignatureVerificationResult;
 }
 
 /**
@@ -210,139 +103,229 @@ export async function hashSha256Stream(
 }
 
 /**
- * Compute SHA-256 for an in-memory Buffer with optional max byte enforcement.
+ * Extension bundle signatures: one format, Ed25519 over the SHA-256 of the
+ * exact .tar.zst bytes. See ee/docs/extension-system/security_signing.md.
  *
- * - Uses Node's crypto module to compute hash.
- * - If opts.maxBytes is provided and buffer length exceeds this limit,
- *   the operation fails with: "Bundle size exceeds maximum allowed".
- *
- * @param buffer Buffer with the bundle bytes
- * @param opts HashOptions including optional maxBytes
- * @returns Promise resolving to HashResult
+ * sdk/alga-client-sdk/src/lib/sign.ts produces these signatures.
  */
-export async function hashSha256Buffer(
-  buffer: Buffer,
-  opts?: HashOptions
-): Promise<HashResult> {
-  const maxBytes = opts?.maxBytes;
-  if (typeof maxBytes === "number" && maxBytes >= 0 && buffer.length > maxBytes) {
-    throw new Error("Bundle size exceeds maximum allowed");
+const SIGNATURE_MESSAGE_PREFIX = "alga-extension-bundle:v1";
+export const MAX_SIGNATURE_BYTES = 4096;
+const HASH_HEX_RE = /^[0-9a-f]{64}$/;
+const PUBLIC_KEY_BEGIN = "-----BEGIN PUBLIC KEY-----";
+const PUBLIC_KEY_END = "-----END PUBLIC KEY-----";
+
+export type BundlePolicyErrorCode =
+  | "SIGNATURE_REQUIRED"
+  | "SIGNATURE_INVALID"
+  | "SIGNER_NOT_TRUSTED"
+  | "PUBLISHER_NOT_AUTHORIZED"
+  | "SIGNATURE_POLICY_MISCONFIGURED"
+  | "MANIFEST_MISMATCH"
+  | "WILDCARD_VERSION_NOT_ALLOWED"
+  | "STAGING_OBJECT_CHANGED"
+  | "BUNDLE_NOT_VERIFIABLE"
+  | "CANONICAL_MISSING"
+  | "HASH_MISMATCH";
+
+/** A refusal by the bundle signature policy, with its HTTP status and machine code. */
+export class BundlePolicyError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: BundlePolicyErrorCode,
+    message: string
+  ) {
+    super(message);
+    this.name = "BundlePolicyError";
   }
-
-  const hash = createHash("sha256");
-  hash.update(buffer);
-  const digest = hash.digest("hex").toLowerCase();
-
-  return {
-    algorithm: "sha256",
-    hashHex: digest,
-    bytesProcessed: buffer.length,
-  };
 }
 
 /**
- * Determine trust bundle material from provided environment.
- *
- * This utility does not read process.env directly to avoid side effects.
- *
- * @param env Object containing SIGNING_TRUST_BUNDLE
- * @returns Trust bundle string if configured, otherwise undefined
+ * Result of signature verification, carried into the registry write.
  */
-export function loadTrustBundle(env: { SIGNING_TRUST_BUNDLE?: string }): string | undefined {
-  const tb = env.SIGNING_TRUST_BUNDLE;
-  if (!tb) return undefined;
-  const trimmed = tb.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
+export interface SignatureVerificationResult {
+  /** Whether a signature is required by current policy. */
+  required: boolean;
+  /** Whether the provided signature was verified. */
+  verified: boolean;
+  algorithm?: "ed25519";
+  reason?: string;
+  /** Key id of the verifying key. */
+  subject?: string;
+  issuer?: string;
+  timestamp?: string;
+  /** Signature text to persist. The verdict is never trusted later; this is re-verified. */
+  text?: string;
+}
+
+interface TrustedKey {
+  keyId: string;
+  /** Publisher the key may sign for; "*" marks an operator key. */
+  publisher: string;
+  publicKey: KeyObject;
+}
+
+export interface TrustPolicy {
+  keys: TrustedKey[];
+}
+
+export interface VerifiedSigner {
+  keyId: string;
+  publishers: string[];
+}
+
+function misconfigured(reason: string): BundlePolicyError {
+  return new BundlePolicyError(
+    500,
+    "SIGNATURE_POLICY_MISCONFIGURED",
+    `SIGNING_TRUST_BUNDLE is set but cannot be used: ${reason}`
+  );
+}
+
+function publicKeyFromBase64(body: string): TrustedKey["publicKey"] {
+  const der = Buffer.from(body, "base64");
+  let publicKey: KeyObject;
+  try {
+    publicKey = createPublicKey({ key: der, format: "der", type: "spki" });
+  } catch {
+    throw misconfigured("a PUBLIC KEY block does not parse");
+  }
+  if (publicKey.asymmetricKeyType !== "ed25519") throw misconfigured("only Ed25519 public keys are supported");
+  if (!(publicKey.export({ format: "der", type: "spki" }) as Buffer).equals(der)) {
+    throw misconfigured("a PUBLIC KEY block has unexpected content");
+  }
+  return publicKey;
 }
 
 /**
- * Policy-aware signature verification stub.
- *
- * Behavior for this milestone:
- * - If input.trustBundle is provided:
- *   - Mark required = true.
- *   - If no signature bytes/text provided: return verified=false with reason "missing signature".
- *   - If signature is present: return verified=true with reason "stub acceptance" and echo algorithm.
- * - If no trustBundle is provided:
- *   - Return required=false, verified=false with reason "trust bundle not configured".
- *
- * TODO: Integrate real verification for:
- *   - cosign: Verify against Fulcio/CTFE roots or provided trust bundle
- *   - x509: Verify chain and leaf against trust bundle
- *   - pgp: Verify signature with keys in trust bundle
- *
- * @param input VerifySignatureInput
- * @returns SignatureVerificationResult
+ * Parse a trust bundle: PUBLIC KEY blocks, each preceded by one `Publisher:`
+ * line. Blank lines and `#` comments are allowed. Anything else, including a
+ * CERTIFICATE block, rejects the whole bundle.
  */
-export async function verifySignature(
-  input: VerifySignatureInput
-): Promise<SignatureVerificationResult> {
-  const hasTrust = !!input.trustBundle;
-  const hasSignature = !!(input.signatureBytes?.length || (input.signatureText && input.signatureText.length > 0));
+export function parseTrustBundle(contents: string): TrustPolicy {
+  const keys: TrustedKey[] = [];
+  let publisher: string | null = null;
+  let body: string[] | null = null;
 
-  if (hasTrust) {
-    if (!hasSignature) {
-      return {
-        required: true,
-        verified: false,
-        algorithm: input.algorithm,
-        reason: "missing signature",
-      };
+  for (const rawLine of contents.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (body) {
+      if (line === PUBLIC_KEY_END) {
+        const publicKey = publicKeyFromBase64(body.join(""));
+        const keyId = createHash("sha256")
+          .update(publicKey.export({ format: "der", type: "spki" }) as Buffer)
+          .digest("hex");
+        keys.push({ keyId, publisher: publisher as string, publicKey });
+        publisher = null;
+        body = null;
+      } else if (line.startsWith("-----")) {
+        throw misconfigured("a PUBLIC KEY block is not terminated");
+      } else {
+        body.push(line);
+      }
+      continue;
     }
-    return {
-      required: true,
-      verified: true,
-      algorithm: input.algorithm,
-      reason: "stub acceptance",
-      subject: "unknown",
-      issuer: "unknown",
-      timestamp: new Date().toISOString(),
-    };
+    if (line === "" || line.startsWith("#")) continue;
+
+    const named = /^Publisher:\s*(\S.*)$/.exec(line);
+    if (named) {
+      if (publisher !== null) throw misconfigured("two Publisher lines precede one key");
+      publisher = named[1].trim();
+    } else if (line === PUBLIC_KEY_BEGIN) {
+      if (publisher === null) throw misconfigured("a key has no Publisher line");
+      body = [];
+    } else {
+      throw misconfigured("unsupported block or line");
+    }
   }
 
-  return {
-    required: false,
-    verified: false,
-    algorithm: input.algorithm,
-    reason: "trust bundle not configured",
-  };
+  if (body) throw misconfigured("a PUBLIC KEY block is not terminated");
+  if (publisher !== null) throw misconfigured("a Publisher line has no key");
+  if (keys.length === 0) throw misconfigured("it contains no public keys");
+  return { keys };
+}
+
+export function isSignaturePolicyConfigured(env: Record<string, string | undefined>): boolean {
+  return Boolean(env.SIGNING_TRUST_BUNDLE?.trim());
 }
 
 /**
- * Verify an extension bundle:
- * - Hash using SHA-256 (stream or buffer) with optional max byte enforcement.
- * - Determine signature policy via loadTrustBundle(env).
- * - Perform policy-aware signature verification stub.
+ * Load the signature policy. Unset or blank means no policy (null). The value is
+ * inline PEM when it contains `-----BEGIN`, otherwise a file path. Read on every
+ * call so that the next check after a key is removed refuses its bundles.
  *
- * @param input VerifyBundleInput
- * @returns VerifyBundleResult with hash and signature verification outcome
+ * @throws BundlePolicyError SIGNATURE_POLICY_MISCONFIGURED when set but unusable.
  */
-export async function verifyBundle(input: VerifyBundleInput): Promise<VerifyBundleResult> {
-  if (!input.readable && !input.buffer) {
-    throw new Error("Either 'readable' or 'buffer' must be provided");
+export function loadTrustPolicy(env: Record<string, string | undefined>): TrustPolicy | null {
+  if (!isSignaturePolicyConfigured(env)) return null;
+  const value = (env.SIGNING_TRUST_BUNDLE as string).trim();
+  if (value.includes("-----BEGIN")) return parseTrustBundle(value);
+  let contents: string;
+  try {
+    contents = readFileSync(value, "utf8");
+  } catch {
+    throw misconfigured("the file cannot be read");
   }
-  if (input.readable && input.buffer) {
-    // Not strictly required, but prevent accidental double sources.
-    throw new Error("Provide only one of 'readable' or 'buffer'");
+  return parseTrustBundle(contents);
+}
+
+function invalidSignature(reason: string): BundlePolicyError {
+  return new BundlePolicyError(400, "SIGNATURE_INVALID", `Invalid bundle signature: ${reason}`);
+}
+
+function parseSignature(text: string): { keyId: string; sig: Buffer } {
+  if (Buffer.byteLength(text, "utf8") > MAX_SIGNATURE_BYTES) throw invalidSignature("too large");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw invalidSignature("expected an Ed25519 signature file");
   }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw invalidSignature("expected an Ed25519 signature file");
+  }
+  const { v, alg, keyId, sig, ...rest } = parsed as Record<string, unknown>;
+  if (Object.keys(rest).length > 0) throw invalidSignature("unexpected fields");
+  if (v !== 1 || alg !== "ed25519") throw invalidSignature("unsupported version or algorithm");
+  if (typeof keyId !== "string" || !HASH_HEX_RE.test(keyId)) throw invalidSignature("bad keyId");
+  if (typeof sig !== "string") throw invalidSignature("bad signature bytes");
+  const bytes = Buffer.from(sig, "base64");
+  if (bytes.length !== 64 || bytes.toString("base64") !== sig) throw invalidSignature("bad signature bytes");
+  return { keyId, sig: bytes };
+}
 
-  const trustBundle = loadTrustBundle(input.env);
+/**
+ * Verify a signature over a bundle's SHA-256. Publisher authorization is a
+ * separate step (assertPublisherAuthorized) because the publisher is only known
+ * once the manifest has been read.
+ */
+export function verifyBundleSignature(
+  policy: TrustPolicy,
+  contentHash: string,
+  signatureText: unknown
+): VerifiedSigner {
+  if (!HASH_HEX_RE.test(contentHash)) throw invalidSignature("no content hash to verify against");
+  if (typeof signatureText !== "string" || signatureText.trim() === "") {
+    throw new BundlePolicyError(400, "SIGNATURE_REQUIRED", "A bundle signature is required");
+  }
+  const { keyId, sig } = parseSignature(signatureText);
+  const matches = policy.keys.filter((key) => key.keyId === keyId);
+  if (matches.length === 0) {
+    throw new BundlePolicyError(403, "SIGNER_NOT_TRUSTED", "The signing key is not trusted");
+  }
+  const message = Buffer.from(`${SIGNATURE_MESSAGE_PREFIX}\nsha256:${contentHash}\n`, "utf8");
+  if (!cryptoVerify(null, message, matches[0].publicKey, sig)) {
+    throw invalidSignature("it does not match these bundle bytes");
+  }
+  return { keyId, publishers: matches.map((key) => key.publisher) };
+}
 
-  // Hash selection
-  const hash = input.readable
-    ? await hashSha256Stream(input.readable, { maxBytes: input.maxBytes })
-    : await hashSha256Buffer(input.buffer as Buffer, { maxBytes: input.maxBytes });
-
-  // Prepare signature input for the stub
-  const sigInput: VerifySignatureInput = {
-    bundleBytes: input.buffer, // When streaming, this might be undefined; stub does not require it.
-    signatureBytes: input.signature?.bytes,
-    signatureText: input.signature?.text,
-    algorithm: input.signature?.algorithm,
-    trustBundle,
-  };
-
-  const signature = await verifySignature(sigInput);
-
-  return { hash, signature };
+export function assertPublisherAuthorized(signer: VerifiedSigner, publisher: unknown): void {
+  const name = typeof publisher === "string" ? publisher.trim() : "";
+  if (!name || !signer.publishers.some((allowed) => allowed === "*" || allowed === name)) {
+    throw new BundlePolicyError(
+      403,
+      "PUBLISHER_NOT_AUTHORIZED",
+      name ? `The signing key may not publish as "${name}"` : "A signed bundle must name its publisher"
+    );
+  }
 }

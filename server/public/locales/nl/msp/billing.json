@@ -813,7 +813,9 @@
       "lineNotFound": "Contractregel niet gevonden of het is een sjabloon.",
       "linePreviewFailed": "Het tarief van de regel kon niet worden gecontroleerd. Probeer het opnieuw.",
       "applyFailed": "De tariefbeoordeling kon niet worden toegepast. Er zijn geen wijzigingen aangebracht.",
-      "resetFailed": "Het tarief van de regel kon niet worden hersteld. Er zijn geen wijzigingen aangebracht."
+      "resetFailed": "Het tarief van de regel kon niet worden hersteld. Er zijn geen wijzigingen aangebracht.",
+      "ignoredRatesChanged": "De genegeerde serviceprijzen zijn gewijzigd sinds ze werden getoond. Controleer ze opnieuw.",
+      "clearIgnoredRatesFailed": "De genegeerde serviceprijzen konden niet worden gewist. Er zijn geen wijzigingen aangebracht."
     },
     "rollout": {
       "usageFailed": "Het servicegebruik kon niet worden geladen. Probeer het opnieuw.",
@@ -1240,7 +1242,20 @@
       "lastKnownOutcome": "Laatst bekende resultaat: {{outcome}}.",
       "savedReceiptsFailed": "Sommige opgeslagen ontvangstbewijzen konden niet worden geladen.",
       "retrySavedReceipts": "Opgeslagen ontvangstbewijzen opnieuw ophalen",
-      "repaymentConfirmation": "Bevestigen in {{currency}}: betaal {{cash}} terug via de oorspronkelijke betaalmethode en vraag betaling van het nieuwe openstaande bedrag van {{due}}."
+      "repaymentConfirmation": "Bevestigen in {{currency}}: betaal {{cash}} terug via de oorspronkelijke betaalmethode en vraag betaling van het nieuwe openstaande bedrag van {{due}}.",
+      "repaymentWait": {
+        "queued": "Een terugbetaling van {{amount}} wacht. Alga heeft deze in de wachtrij gezet en verstuurt hem binnenkort.",
+        "closing_request": "Een terugbetaling van {{amount}} wacht. Alga sluit het oude betaalverzoek en verstuurt de terugbetaling zodra AlgaPay bevestigt dat het gesloten is.",
+        "active_payment": "Een terugbetaling van {{amount}} wacht. Er loopt nog een betaling op het oude verzoek. Alga sluit het verzoek en verstuurt de terugbetaling zodra die betaling klaar is.",
+        "request_mismatch": "Een terugbetaling van {{amount}} wacht. Het betaalverzoek in AlgaPay komt niet overeen met deze factuur, dus de terugbetaling is niet verstuurd. Controleer het verzoek in AlgaPay.",
+        "close_not_permitted": "Een terugbetaling van {{amount}} wacht. Alga mag het oude betaalverzoek niet sluiten. Autoriseer de AlgaPay-verbinding opnieuw met rechten voor betaalverzoeken.",
+        "connection_unavailable": "Een terugbetaling van {{amount}} wacht. AlgaPay is via deze verbinding niet bereikbaar. Controleer de AlgaPay-verbinding als dit aanhoudt.",
+        "refund_failed": "Een terugbetaling van {{amount}} is mislukt. Probeer de terugbetaling opnieuw of geef de inning van het ongewijzigde saldo vrij.",
+        "needs_review": "Een terugbetaling van {{amount}} is aangehouden en gaat niet vanzelf verder. Controleer de betaling voordat u verdere actie onderneemt.",
+        "actionRequired": "Actie van een medewerker is vereist.",
+        "noAction": "Er is geen actie nodig."
+      },
+      "missingRequestGrant": "Autoriseer de AlgaPay-verbinding opnieuw met rechten voor betaalverzoeken voordat u een terugbetaling van een aflossing aanvraagt."
     },
     "alerts": {
       "openReviewQueue": "Beoordelingswachtrij openen",

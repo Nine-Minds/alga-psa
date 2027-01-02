@@ -655,6 +655,7 @@ export const loadProjectListItemsByIds = withAuth(async (
             for (const tag of tagRows) {
                 const [visible] = projectOwnTagRows([{
                     tag_id: tag.mapping_id,
+                    definition_tag_id: tag.tag_id,
                     tenant,
                     board_id: tag.board_id || undefined,
                     tag_text: tag.tag_text,

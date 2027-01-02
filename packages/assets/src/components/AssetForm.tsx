@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useContext } from 'react';
+import React, { useState, useEffect, useMemo, useContext, useCallback } from 'react';
 import { useSWRConfig } from 'swr';
 import Link from 'next/link';
 import type {
@@ -35,7 +35,7 @@ import { getAssetCheckouts } from '../actions/assetCheckoutActions';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { AssetHolderField } from './checkouts/AssetHolderField';
 import { applyAssetHolder, type AssetHolderSelection, type AssetOpenHolder } from './checkouts/applyAssetHolder';
-import { previewAssetNumber } from '../actions/assetNumberingActions';
+import { assetTagPreviewMessage, useAssetTagPreview } from './shared/useAssetTagPreview';
 import {
   assetActionErrorFrom,
   assetActionErrorMessage,
@@ -47,6 +47,7 @@ import { minorUnitsToInputValue, parseMoneyToMinorUnits } from '../lib/money';
 import { calendarDateToLocalDate } from '../lib/calendarDate';
 import { matchAssetCacheKeys } from '../lib/assetCacheKeys';
 import { retainReadableAssetUpdateFields } from '../lib/assetFormPayload';
+import { assetFormSnapshot, type AssetFormEditableState } from '../lib/assetFormSnapshot';
 import { toCalendarDateString } from '@alga-psa/core';
 import { pickSchemaAttributes, validateAttributesAgainstSchema } from '../lib/assetTypeAttributes';
 import { buildAssetTypeOptions, useAssetTypeRegistry } from './shared/useAssetTypeOptions';
@@ -68,7 +69,8 @@ import { useRegisterUIComponent } from '@alga-psa/ui/ui-reflection/useRegisterUI
 import { useClientDrawer } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import BackNav from '@alga-psa/ui/components/BackNav';
-import { UnsavedChangesContext } from '@alga-psa/ui/context/UnsavedChangesContext';
+import { UnsavedChangesContext, useRegisterUnsavedChanges } from '@alga-psa/ui/context/UnsavedChangesContext';
+import { useRegisterDismissGuard } from '@alga-psa/ui/components/DismissGuard';
 import { assetListHref, withReturnFilters } from '../lib/returnFilters';
 
 interface AssetFormProps {
@@ -107,6 +109,44 @@ type AssetFormData = Omit<CreateAssetRequest, 'workstation' | 'network_device' |
   printer?: Omit<PrinterAsset, 'tenant' | 'asset_id'>;
 };
 
+/** What the asset itself holds; the holder has its own baseline because it loads and saves separately. */
+type AssetBaseline = Omit<AssetFormEditableState, 'formData' | 'holder'> & { formData: AssetFormData };
+
+const NO_HOLDER: AssetHolderSelection = { kind: 'contact', id: '' };
+
+const EMPTY_FORM_DATA: AssetFormData = {
+  asset_type: 'unknown',
+  client_id: '',
+  name: '',
+  asset_tag: '',
+  serial_number: '',
+  status: '',
+  ownership: 'client',
+  location_id: null,
+  contact_name_id: null,
+  location: '',
+  purchase_date: '',
+  warranty_end_date: '',
+  manufacturer: '',
+  model: '',
+  vendor_id: null,
+  order_number: '',
+  billing_profile_id: null
+};
+
+/** What a new asset starts with on top of the empty form. */
+const NEW_ASSET_DEFAULTS = { asset_type: 'unknown', status: 'active', ownership: 'client' } as const;
+
+/** With automatic tagging on, a typed tag is hidden and not sent, so it is not an edit. */
+function withoutUnusedTag(data: AssetFormData, automaticTag: boolean): AssetFormData {
+  return automaticTag ? { ...data, asset_tag: '' } : data;
+}
+
+/** What "Save and add another" empties; everything else carries over to the next asset. */
+function clearForNextAsset(data: AssetFormData): AssetFormData {
+  return { ...data, name: '', asset_tag: '', serial_number: '', manufacturer: '', model: '' };
+}
+
 function emptyBuiltinTypeFields(type: string): Partial<AssetFormData> {
   switch (type) {
     case 'workstation': return { workstation: { os_type: '', os_version: '', cpu_model: '', cpu_cores: null, ram_gb: null, storage_type: '', storage_capacity_gb: null, gpu_model: '', installed_software: [] } as any };
@@ -141,7 +181,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   // useFeatureFlag returns { enabled, loading, ... }; the object itself is always truthy.
   const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
   const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
-  const [holder, setHolder] = useState<AssetHolderSelection>({ kind: 'contact', id: '' });
+  const [holder, setHolder] = useState<AssetHolderSelection>(NO_HOLDER);
   const [openHolder, setOpenHolder] = useState<AssetOpenHolder | null>(null);
   const [openHolderLoaded, setOpenHolderLoaded] = useState(false);
   const holderBaselineClientRef = React.useRef<string>('');
@@ -158,7 +198,6 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   // Purchase cost is stored in minor units but typed as a decimal amount.
   const [purchaseCostInput, setPurchaseCostInput] = useState<number | undefined>();
   const [automaticTag, setAutomaticTag] = useState(createMode);
-  const [tagPreview, setTagPreview] = useState<string | null>(null);
   const [addAnother, setAddAnother] = useState(false);
   const [previewRevision, setPreviewRevision] = useState(0);
   const [tenantOwnClient, setTenantOwnClient] = useState<{ client_id: string; client_name: string } | null>(null);
@@ -185,26 +224,29 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   useEffect(() => {
     if (saveError) saveErrorRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [saveError]);
-  const [formData, setFormData] = useState<AssetFormData>({
-    asset_type: 'unknown',
-    client_id: '',
-    name: '',
-    asset_tag: '',
-    serial_number: '',
-    status: '',
-    ownership: 'client',
-    location_id: null,
-    contact_name_id: null,
-    location: '',
-    purchase_date: '',
-    warranty_end_date: '',
-    manufacturer: '',
-    model: '',
-    vendor_id: null,
-    order_number: '',
-    billing_profile_id: null
-  });
+  const [formData, setFormData] = useState<AssetFormData>(EMPTY_FORM_DATA);
 
+  // The saved state that unsaved edits are measured against. In create mode it starts as the untouched form.
+  const [assetBaseline, setAssetBaseline] = useState<AssetBaseline | null>(null);
+  const [holderBaseline, setHolderBaseline] = useState<AssetHolderSelection>(NO_HOLDER);
+  const hasUnsavedChanges = !loading && !loadError && assetBaseline !== null
+    && assetFormSnapshot(
+      { formData: withoutUnusedTag(formData, automaticTag), customAttributes, purchaseCostInput, holder },
+      asset?.requestable,
+    )
+      !== assetFormSnapshot({ ...assetBaseline, holder: holderBaseline }, asset?.requestable);
+  const hasUnsavedChangesRef = React.useRef(hasUnsavedChanges);
+  hasUnsavedChangesRef.current = hasUnsavedChanges;
+  useRegisterUnsavedChanges('asset-edit-form', hasUnsavedChanges);
+  useRegisterDismissGuard(hasUnsavedChanges);
+
+  // For changes the form makes by itself: a clean form stays clean, a dirty one keeps its baseline.
+  const correctFormData = useCallback((correct: (data: AssetFormData) => AssetFormData) => {
+    if (!hasUnsavedChangesRef.current) {
+      setAssetBaseline((baseline) => baseline && { ...baseline, formData: correct(baseline.formData) });
+    }
+    setFormData(correct);
+  }, []);
 
   const router = useRouter();
   const { mutate: mutateCache } = useSWRConfig();
@@ -232,8 +274,13 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
   useEffect(() => {
     if (createMode) {
-      setAsset({ asset_id: '', asset_type: 'unknown', status: 'active', ownership: 'client' } as Asset);
-      setFormData((current) => ({ ...current, asset_type: 'unknown', status: 'active', ownership: 'client' }));
+      setAsset({ asset_id: '', ...NEW_ASSET_DEFAULTS } as Asset);
+      setFormData((current) => ({ ...current, ...NEW_ASSET_DEFAULTS }));
+      setAssetBaseline({
+        formData: { ...EMPTY_FORM_DATA, ...NEW_ASSET_DEFAULTS },
+        customAttributes: {},
+        purchaseCostInput: undefined,
+      });
       setLoading(false);
       return;
     }
@@ -255,7 +302,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           : '';
   
         holderBaselineClientRef.current = data.client_id ?? '';
-        setFormData({
+        const loadedFormData: AssetFormData = {
           asset_type: data.asset_type,
           client_id: data.client_id,
           name: data.name || '',
@@ -330,15 +377,22 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
             monthly_duty_cycle: data.printer.monthly_duty_cycle ?? null,
             supply_levels: data.printer.supply_levels || {}
           } : undefined
-        });
-        setCustomLocation(data.location || '');
-        setPurchaseCostInput(textToNumber(minorUnitsToInputValue(data.purchase_cost)));
-        setSelectedLocationId(data.location_id ?? (data.location ? 'custom' : ''));
-        setCustomAttributes(
+        };
+        const loadedPurchaseCost = textToNumber(minorUnitsToInputValue(data.purchase_cost));
+        const loadedAttributes: Record<string, unknown> =
           data.attributes && typeof data.attributes === 'object' && !Array.isArray(data.attributes)
             ? { ...data.attributes }
-            : {}
-        );
+            : {};
+        setFormData(loadedFormData);
+        setCustomLocation(data.location || '');
+        setPurchaseCostInput(loadedPurchaseCost);
+        setSelectedLocationId(data.location_id ?? (data.location ? 'custom' : ''));
+        setCustomAttributes(loadedAttributes);
+        setAssetBaseline({
+          formData: loadedFormData,
+          customAttributes: loadedAttributes,
+          purchaseCostInput: loadedPurchaseCost,
+        });
       } catch (error) {
         console.error('Error loading asset:', error);
         setLoadError(t('assetForm.errors.loadFailed', { defaultValue: 'Failed to load asset details' }));
@@ -375,7 +429,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
             })
           );
           if (currentClientIdRef.current) {
-            setFormData((prev) => ({
+            correctFormData((prev) => ({
               ...prev,
               client_id: '',
               location_id: null,
@@ -400,7 +454,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         setTenantOwnClient(ownClient);
         setTenantOwnClientError(null);
         if (clientChanged) {
-          setFormData((prev) => ({
+          correctFormData((prev) => ({
             ...prev,
             client_id: ownClient.client_id,
             location_id: null,
@@ -426,7 +480,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
               })
         );
         if (currentClientIdRef.current) {
-          setFormData((prev) => ({
+          correctFormData((prev) => ({
             ...prev,
             client_id: '',
             location_id: null,
@@ -443,16 +497,9 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
     return () => {
       isMounted = false;
     };
-  }, [isMspOwned, t]);
+  }, [isMspOwned, t, correctFormData]);
 
-  useEffect(() => {
-    if (!createMode || !automaticTag || !formData.client_id) { setTagPreview(null); return; }
-    let active = true;
-    void previewAssetNumber(formData.client_id).then((preview) => {
-      if (active) setTagPreview(preview.tag);
-    }).catch(() => { if (active) setTagPreview(null); });
-    return () => { active = false; };
-  }, [createMode, automaticTag, formData.client_id, previewRevision]);
+  const tagPreview = useAssetTagPreview(formData.client_id, createMode && automaticTag, previewRevision);
 
   useEffect(() => {
     let isMounted = true;
@@ -529,7 +576,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           setSelectedLocationId('custom');
           // No active locations for this client — drop the link so we don't
           // submit a stale UUID the server would reject on save.
-          setFormData(prev => prev.location_id ? { ...prev, location_id: null } : prev);
+          correctFormData(prev => prev.location_id ? { ...prev, location_id: null } : prev);
         } else {
           let stillExists = true;
           setSelectedLocationId((current) => {
@@ -542,7 +589,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           if (!stillExists) {
             // Saved location was deactivated/removed; clear the dangling id
             // and preserve the prior free-text in the custom field.
-            setFormData(prev => prev.location_id ? { ...prev, location_id: null } : prev);
+            correctFormData(prev => prev.location_id ? { ...prev, location_id: null } : prev);
           }
         }
       } catch (err) {
@@ -566,7 +613,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
     return () => {
       isMounted = false;
     };
-  }, [formData.client_id, t]);
+  }, [formData.client_id, t, correctFormData]);
 
   // Contacts for the selected client. The assigned contact is passed along so
   // an inactive assignee still renders instead of looking unassigned.
@@ -718,6 +765,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
             clientId: open.holder_client_id,
           });
           setHolder({ kind: open.holder_kind, id: open.holder_id });
+          setHolderBaseline({ kind: open.holder_kind, id: open.holder_id });
         } else {
           setOpenHolder(null);
         }
@@ -736,7 +784,10 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   useEffect(() => {
     if (formData.client_id === holderBaselineClientRef.current) return;
     holderBaselineClientRef.current = formData.client_id;
-    setHolder((current) => (current.kind === 'user' ? current : { kind: current.kind, id: '' }));
+    const clearForNewClient = (current: AssetHolderSelection) =>
+      (current.kind === 'user' ? current : { kind: current.kind, id: '' });
+    if (!hasUnsavedChangesRef.current) setHolderBaseline(clearForNewClient);
+    setHolder(clearForNewClient);
   }, [formData.client_id]);
 
   const handleClientChange = (clientId: string) => {
@@ -1489,6 +1540,9 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
       if (createMode) {
         const created = result as Asset;
+        // The asset exists from here on, so a refused holder does not make the form ask before leaving.
+        setAssetBaseline({ formData: withoutUnusedTag(formData, automaticTag), customAttributes, purchaseCostInput });
+        setHolderBaseline(holder);
         if (assetCheckoutFlag && holder.id) {
           // The asset exists now, so a refused checkout must not block leaving the form (or re-create the asset).
           const holderResult = await applyAssetHolder(created.asset_id, null, holder);
@@ -1502,7 +1556,13 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         }
         toast.success(t('assetForm.create.success', { defaultValue: 'Asset {{tag}} created', tag: created.asset_tag }));
         if (addAnother) {
-          setFormData((current) => ({ ...current, name: '', asset_tag: '', serial_number: '', manufacturer: '', model: '' }));
+          setFormData(clearForNextAsset);
+          // From the submitted values, so a field changed while the save was running still counts as an edit.
+          setAssetBaseline({
+            formData: clearForNextAsset(formData),
+            customAttributes: {},
+            purchaseCostInput: undefined,
+          });
           setCustomAttributes({});
           setPurchaseCostInput(undefined);
           setAutomaticTag(true);
@@ -1515,6 +1575,9 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         }
         return;
       }
+
+      // The asset fields are saved from here on, whatever happens to the holder or the cache refresh.
+      setAssetBaseline({ formData, customAttributes, purchaseCostInput });
 
       if (assetCheckoutFlag && openHolderLoaded) {
         const holderResult = await applyAssetHolder(assetId!, openHolder, holder, formData.status);
@@ -1529,6 +1592,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           await mutateCache(matchAssetCacheKeys([assetId!]));
           return;
         }
+        setHolderBaseline(holder);
       }
 
       // The detail page renders from the client-side asset cache, so
@@ -1555,13 +1619,14 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   };
 
   const unsavedChanges = useContext(UnsavedChangesContext);
+  // Asks before discarding unsaved edits where the page provides the guard.
+  const leave = (action: () => void) => {
+    if (unsavedChanges) unsavedChanges.confirmNavigation(action);
+    else action();
+  };
   // One click on Back returns to the Assets list as the user left it, not to the asset detail page.
   // Callers that pass onBack skip BackNav's unsaved-changes check, so the guard is repeated here.
-  const goBackToAssets = () => {
-    const go = () => router.push(assetListHref(returnFilters));
-    if (unsavedChanges) unsavedChanges.confirmNavigation(go);
-    else go();
-  };
+  const goBackToAssets = () => leave(() => router.push(assetListHref(returnFilters)));
 
   if (loading) {
     return (
@@ -1832,7 +1897,9 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                   </label>
                   {createMode && <div className="mb-field"><Checkbox id="asset-auto-number" label={t('assetForm.create.autoTag', { defaultValue: 'Assign next automatic tag' })} checked={automaticTag} onChange={(event) => setAutomaticTag(event.target.checked)} /></div>}
                   {createMode && automaticTag
-                    ? <p id="asset-number-preview" className="mb-head text-sm text-[rgb(var(--color-text-600))]">{t('assetForm.create.preview', { defaultValue: 'Next tag preview: {{tag}} (preview does not reserve a number)', tag: tagPreview ?? t('assetForm.create.selectClient', { defaultValue: 'Select a client to preview' }) })}</p>
+                    ? <p id="asset-number-preview" className="mb-head text-sm text-[rgb(var(--color-text-600))]">{tagPreview.status === 'ready' || tagPreview.status === 'no-client'
+                        ? t('assetForm.create.preview', { defaultValue: 'Next tag preview: {{tag}} (preview does not reserve a number)', tag: tagPreview.status === 'ready' ? tagPreview.tag : t('assetForm.create.selectClient', { defaultValue: 'Select a client to preview' }) })
+                        : assetTagPreviewMessage(tagPreview.status, t)}</p>
                     : <Input
                       id="asset_tag"
                       name="asset_tag"
@@ -2116,8 +2183,8 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
               variant="outline"
               onClick={() => {
                 if (onCancel) onCancel();
-                else if (returnFilters && !createMode && assetId) router.push(withReturnFilters(`/msp/assets/${assetId}`, returnFilters));
-                else router.back();
+                else if (returnFilters && !createMode && assetId) leave(() => router.push(withReturnFilters(`/msp/assets/${assetId}`, returnFilters)));
+                else leave(() => router.back());
               }}
               disabled={saving}
             >

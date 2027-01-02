@@ -4625,6 +4625,42 @@ describe('project authorization acceptance against persisted records', () => {
       await expect(listed(f, f.reader)).resolves.toMatchObject({ closed: null });
       expectBasicDetailsOnly((await rows(f, f.reader)).closed);
     });
+
+    describe('the task tag filter', () => {
+      /** One tag definition used on both listed tasks. */
+      async function taggedFixture(label: string) {
+        const f = await listFixture(`tag filter ${label}`);
+        const tagId = randomUUID();
+        await trx()('tag_definitions').insert({ tenant, tag_id: tagId, tag_text: `tag-${f.word}`, tagged_type: 'project_task' });
+        await trx()('tag_mappings').insert([f.taskId, f.foreignTaskId].map((taskId) => ({
+          tenant, mapping_id: randomUUID(), tag_id: tagId, tagged_id: taskId, tagged_type: 'project_task', created_by: f.userId,
+        })));
+        const matched = async (reader: Fixture['reader']) =>
+          Object.keys(await rows(f, reader, { projectTaskTagIds: [tagId] })).sort();
+        return { ...f, matched };
+      }
+
+      it('matches the tasks whose tag the reader can see', async () => {
+        const f = await taggedFixture('readable');
+        await expect(f.matched(f.reader)).resolves.toEqual(['closed', 'open']);
+      });
+
+      it('does not match a tag on a task in a project the reader cannot open', async () => {
+        const f = await taggedFixture('unreadable project');
+        const manager = { user_id: await createInternalUser(), user_type: 'internal', roles: [] };
+        await restrict(manager.user_id, f);
+        // The owner filters first, so a cached answer of theirs would show through.
+        await expect(f.matched(f.reader)).resolves.toEqual(['closed', 'open']);
+        await expect(f.matched(manager)).resolves.toEqual(['open']);
+      });
+
+      it('does not match a tag that a field rule hides in a project the reader can open', async () => {
+        const f = await taggedFixture('hidden tags');
+        await assignProjectRule(f.userId, ['tag_mappings'], [f.clientId, f.foreignClientId], 'read');
+        await expect(f.matched(f.reader)).resolves.toEqual([]);
+        expectEveryField((await rows(f, f.reader)).open, 'open', f.word);
+      });
+    });
   });
 });
 

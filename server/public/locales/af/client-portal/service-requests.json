@@ -49,7 +49,8 @@
       "submitted": "Ingedien",
       "status": "Status",
       "details": "Besonderhede",
-      "ticket": "Ondersteuningskaartjie"
+      "ticket": "Ondersteuningskaartjie",
+      "lastUpdated": "Laas bygewerk"
     },
     "view": "Bekyk",
     "unknownDate": "Onbekend",
@@ -57,9 +58,12 @@
       "pending": "Hangende",
       "succeeded": "Suksesvol",
       "failed": "Misluk",
-      "cancelled": "Gekanselleer"
+      "cancelled": "Gekanselleer",
+      "awaiting_payment": "Wag vir betaling",
+      "unpaid": "Nie betaal nie"
     },
-    "noTicket": "Geen ondersteuningskaartjie"
+    "noTicket": "Geen ondersteuningskaartjie",
+    "unknownTicketStatus": "Status nie beskikbaar nie"
   },
   "submissionDetail": {
     "statusSection": "Status",
@@ -76,10 +80,21 @@
       "service_request_submission_created": "Versoek ingedien",
       "service_request_submission_execution_succeeded": "Versoek suksesvol verwerk",
       "service_request_submission_execution_failed": "Verwerking van die versoek het misluk",
-      "service_request_submission_cancelled": "Versoek gekanselleer"
+      "service_request_submission_cancelled": "Versoek gekanselleer",
+      "service_request_submission_awaiting_payment": "Wag vir betaling",
+      "service_request_submission_payment_not_completed": "Betaling is nie voltooi nie"
     },
     "unnamedAttachment": "Aanhegsel",
-    "lookupUnavailable": "(nie meer beskikbaar nie)"
+    "lookupUnavailable": "(nie meer beskikbaar nie)",
+    "requester": "Aangevra deur {{name}}",
+    "lastUpdated": "Laas bygewerk {{date}}",
+    "conversationTitle": "Gesprek",
+    "conversationEmpty": "Nog geen opdaterings nie.",
+    "conversationUnavailable": "Hierdie versoek se gesprek is nie beskikbaar nie.",
+    "replyEmpty": "Voer ’n antwoord in.",
+    "replyFailed": "Kon nie u antwoord plaas nie.",
+    "refreshFailed": "Kon nie die gesprek verfris nie.",
+    "conversationAttachments": "Gespreksaanhegsels"
   },
   "recent": {
     "title": "U onlangse versoeke",
@@ -98,7 +113,11 @@
     "pendingTitle": "Versoek ontvang",
     "pendingBody": "U versoek is ontvang en word steeds verwerk.",
     "cancelledTitle": "Versoek gekanselleer",
-    "cancelledBody": "Hierdie versoek is gekanselleer en word nie verwerk nie. Kontak u diensverskaffer as u vrae het."
+    "cancelledBody": "Hierdie versoek is gekanselleer en word nie verwerk nie. Kontak u diensverskaffer as u vrae het.",
+    "awaitingPaymentTitle": "Wag vir betaling",
+    "awaitingPaymentBody": "U bestelling is ontvang. Dit is eers voltooi wanneer u betaling bevestig en u lisensie uitgereik is.",
+    "unpaidTitle": "Nie betaal nie",
+    "unpaidBody": "Die betaalproses vir hierdie bestelling het sonder betaling geëindig. U kan die bestelling weer plaas."
   },
   "ticketReference": {
     "label": "Ondersteuningskaartjie",

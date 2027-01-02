@@ -510,6 +510,10 @@
     "exceptions": {
       "form": {
         "title": "Aggiungi eccezione",
+        "rangeTitle": "Aggiungi eccezioni",
+        "dateRange": {
+          "label": "Intervallo di date"
+        },
         "date": {
           "label": "Seleziona data"
         },
@@ -518,6 +522,7 @@
           "placeholder": "Seleziona utente"
         },
         "isAvailable": {
+          "rangeLabel": "Disponibile in queste date",
           "label": "Disponibile in questo giorno"
         },
         "reason": {
@@ -526,9 +531,12 @@
         }
       },
       "common": {
+        "unknownUser": "Utente sconosciuto",
         "companyWide": "A livello aziendale"
       },
       "actions": {
+        "addingRange": "Aggiunta delle eccezioni…",
+        "addRange": "Aggiungi eccezioni",
         "add": "Aggiungi eccezione"
       },
       "list": {
@@ -540,6 +548,10 @@
         }
       },
       "feedback": {
+        "addRangeError": "Impossibile aggiungere le eccezioni",
+        "invalidRange": "Seleziona un intervallo da 1 a {{maxDays}} giorni.",
+        "rangeResult": "Date aggiunte: {{added}}. Date saltate: {{skipped}}.",
+        "refreshError": "Impossibile aggiornare le eccezioni esistenti",
         "selectDateError": "Seleziona una data",
         "addSuccess": "Eccezione aggiunta",
         "addError": "Impossibile aggiungere l'eccezione",

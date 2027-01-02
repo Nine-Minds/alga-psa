@@ -510,6 +510,10 @@
     "exceptions": {
       "form": {
         "title": "Ajouter une exception",
+        "rangeTitle": "Ajouter des exceptions",
+        "dateRange": {
+          "label": "Plage de dates"
+        },
         "date": {
           "label": "Sélectionnez une date"
         },
@@ -518,6 +522,7 @@
           "placeholder": "Sélectionner un utilisateur"
         },
         "isAvailable": {
+          "rangeLabel": "Disponible à ces dates",
           "label": "Disponible ce jour"
         },
         "reason": {
@@ -526,9 +531,12 @@
         }
       },
       "common": {
+        "unknownUser": "Utilisateur inconnu",
         "companyWide": "À l'échelle de l'entreprise"
       },
       "actions": {
+        "addingRange": "Ajout des exceptions…",
+        "addRange": "Ajouter des exceptions",
         "add": "Ajouter une exception"
       },
       "list": {
@@ -540,6 +548,10 @@
         }
       },
       "feedback": {
+        "addRangeError": "Impossible d’ajouter les exceptions",
+        "invalidRange": "Sélectionnez une plage de 1 à {{maxDays}} jours.",
+        "rangeResult": "Dates ajoutées : {{added}}. Dates ignorées : {{skipped}}.",
+        "refreshError": "Impossible d’actualiser les exceptions existantes",
         "selectDateError": "Veuillez sélectionner une date",
         "addSuccess": "Exception ajoutée",
         "addError": "Échec de l'ajout d'une exception",

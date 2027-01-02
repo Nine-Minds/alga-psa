@@ -510,6 +510,10 @@
     "exceptions": {
       "form": {
         "title": "Dodaj wyjątek",
+        "rangeTitle": "Dodaj wyjątki",
+        "dateRange": {
+          "label": "Zakres dat"
+        },
         "date": {
           "label": "Wybierz datę"
         },
@@ -518,6 +522,7 @@
           "placeholder": "Wybierz użytkownika"
         },
         "isAvailable": {
+          "rangeLabel": "Dostępność w tych dniach",
           "label": "Dostępne w tym dniu"
         },
         "reason": {
@@ -526,9 +531,12 @@
         }
       },
       "common": {
+        "unknownUser": "Nieznany użytkownik",
         "companyWide": "W całej firmie"
       },
       "actions": {
+        "addingRange": "Dodawanie wyjątków…",
+        "addRange": "Dodaj wyjątki",
         "add": "Dodaj wyjątek"
       },
       "list": {
@@ -540,6 +548,10 @@
         }
       },
       "feedback": {
+        "addRangeError": "Nie udało się dodać wyjątków",
+        "invalidRange": "Wybierz zakres od 1 do {{maxDays}} dni.",
+        "rangeResult": "Dodane daty: {{added}}. Pominięte daty: {{skipped}}.",
+        "refreshError": "Nie udało się odświeżyć istniejących wyjątków",
         "selectDateError": "Proszę wybrać datę",
         "addSuccess": "Dodano wyjątek",
         "addError": "Nie udało się dodać wyjątku",

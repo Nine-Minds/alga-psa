@@ -510,6 +510,10 @@
     "exceptions": {
       "form": {
         "title": "Uitzondering toevoegen",
+        "rangeTitle": "Uitzonderingen toevoegen",
+        "dateRange": {
+          "label": "Datumbereik"
+        },
         "date": {
           "label": "Selecteer datum"
         },
@@ -518,6 +522,7 @@
           "placeholder": "Selecteer gebruiker"
         },
         "isAvailable": {
+          "rangeLabel": "Beschikbaar op deze datums",
           "label": "Beschikbaar op deze dag"
         },
         "reason": {
@@ -526,9 +531,12 @@
         }
       },
       "common": {
+        "unknownUser": "Onbekende gebruiker",
         "companyWide": "Bedrijfsbreed"
       },
       "actions": {
+        "addingRange": "Uitzonderingen toevoegen…",
+        "addRange": "Uitzonderingen toevoegen",
         "add": "Uitzondering toevoegen"
       },
       "list": {
@@ -540,6 +548,10 @@
         }
       },
       "feedback": {
+        "addRangeError": "Kan uitzonderingen niet toevoegen",
+        "invalidRange": "Selecteer een datumbereik van 1 tot {{maxDays}} dagen.",
+        "rangeResult": "Datums toegevoegd: {{added}}. Datums overgeslagen: {{skipped}}.",
+        "refreshError": "Kan bestaande uitzonderingen niet vernieuwen",
         "selectDateError": "Selecteer een datum",
         "addSuccess": "Uitzondering toegevoegd",
         "addError": "Kan uitzondering niet toevoegen",

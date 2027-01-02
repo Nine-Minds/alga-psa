@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Ignored",
           "mapped": "Mapped",
+          "connectionLost": "The connection was lost or timed out before this row was confirmed. Wait a minute, then save again. Rows already saved will show as mapped.",
           "noResult": "No result was returned for this row.",
           "pending": "Pending",
           "saved": "Saved",
@@ -3287,7 +3288,12 @@
           "sourceTypes": "Source types",
           "titleTemplate": "Ticket title template",
           "titleTemplatePlaceholder": "e.g. [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Unassigned"
+          "unassigned": "Unassigned",
+          "patternSkipped": {
+            "invalid": "Rule skipped: invalid message pattern",
+            "unsupported": "Rule skipped: unsupported message pattern",
+            "too_complex": "Rule skipped: message pattern too complex"
+          }
         },
         "schedule": {
           "crossesMidnight": "End time is before start time — window crosses midnight.",
@@ -3410,7 +3416,8 @@
           "organizations": "{{count}} organizations",
           "devices": "{{count}} devices",
           "activeAlerts": "{{count}} active alerts",
-          "lastSynced": "Last synced: {{time}}"
+          "lastSynced": "Last synced: {{time}}",
+          "webhookSetupRequired": "Webhook setup is incomplete, so real-time updates from NinjaOne are not being received. Reconnect to repair it. Your saved API credentials and organization mappings are kept."
         },
         "setup": {
           "title": "Setup instructions",
@@ -3454,7 +3461,8 @@
           "syncDevices": "Sync devices",
           "disconnecting": "Disconnecting...",
           "disconnect": "Disconnect",
-          "connect": "Connect to NinjaOne"
+          "connect": "Connect to NinjaOne",
+          "reconnect": "Reconnect"
         },
         "disconnectModal": {
           "title": "Disconnect NinjaOne",
@@ -3478,7 +3486,10 @@
           "disconnect": "Failed to disconnect NinjaOne.",
           "disconnectUnexpected": "An unexpected error occurred while disconnecting.",
           "orgSyncFailed": "Organization sync failed.",
-          "deviceSyncFailed": "Device sync failed."
+          "deviceSyncFailed": "Device sync failed.",
+          "reconnectUnknownRegion": "The saved NinjaOne instance URL does not match a known region, so reconnecting cannot start. Disconnect, then connect again.",
+          "webhookNotSystemAdministrator": "NinjaOne is connected, but webhook setup failed because only a NinjaOne system administrator can configure webhooks. A NinjaOne system administrator must reconnect.",
+          "webhookRegistration": "NinjaOne is connected, but webhook setup failed. Reconnect to try again."
         },
         "compliance": {
           "actions": {
@@ -6297,7 +6308,9 @@
         "startBeforeEnd": "The start time must be before the end time.",
         "timesMustDiffer": "The start and end times must differ. Use multiple days for a window that spans a full day.",
         "unknownTimezone": "Unknown time zone: {{timezone}}.",
-        "messagePatternInvalid": "The message pattern is not a valid regular expression."
+        "messagePatternInvalid": "The message pattern is not a valid regular expression.",
+        "messagePatternUnsupported": "The message pattern uses syntax that is not supported, such as lookarounds or backreferences. Remove it and use \"contains\" conditions instead.",
+        "messagePatternTooComplex": "The message pattern is too long or too complex. Remove it and use \"contains\" conditions instead."
       }
     },
     "mappings": {

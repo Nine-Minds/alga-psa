@@ -1563,6 +1563,7 @@
         "duplicate-customer-in-input": "Dieselfde Stripe-kliënt verskyn in meer as een ry.",
         "duplicate-profile-in-input": "Dieselfde faktureringsprofiel verskyn by meer as een Stripe-kliënt.",
         "customer-claimed-by-other": "Die Stripe-kliënt is reeds na ’n ander kliënt of faktureringsprofiel gekarteer.",
+        "customer-import-in-progress": "Iemand anders voer tans hierdie Stripe-kliënt in. Probeer oor ’n oomblik weer.",
         "customer-metadata-owned-by-other": "Die Stripe-kliënt se metadata verwys na ’n ander huurder, kliënt of faktureringsprofiel.",
         "profile-mapped-to-other-customer": "Hierdie faktureringsprofiel gebruik reeds ’n ander Stripe-kliënt.",
         "client-not-found": "Kliënt nie gevind nie",
@@ -1899,6 +1900,11 @@
       "exact": "Presiese passing",
       "differs": "Verskil van die katalogustarief",
       "needsDecision": "Besluit nodig"
+    },
+    "ignoredRates": {
+      "intro": "{{contract}}: sodra hierdie reël die katalogus volg, ignoreer fakturering hierdie pasgemaakte pryse op dienste in die bondel. Om hulle uit te vee, verander nie die faktuur nie.",
+      "alsoClear": "Vee ook hierdie pryse uit",
+      "changed": "{{refused}} ry(e) is geweier omdat hul geïgnoreerde dienspryse sedert die voorskou verander het. Niks is daarop verander nie."
     }
   },
   "priceBooks": {

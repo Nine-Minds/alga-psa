@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** No double collection: a non-direct owner never gets a direct auto-pay scheduler (F010/F012). */
@@ -26,6 +27,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('stripe', () => ({
   default: class {
+    accounts = { retrieve: async () => ({ id: 'acct_tenant' }) };
     paymentIntents = { create: mocks.createPaymentIntent };
   },
 }));
@@ -311,7 +313,11 @@ describe('AutopayService collection-owner guard', () => {
             };
           },
           invoices: { invoice_id: 'inv-direct', status: 'sent', finalized_at: new Date(), client_id: 'c-1', invoice_number: 'INV-1', total_amount: 12500, credit_applied: 0, currency_code: 'USD' },
-          payment_provider_configs: { settings: { autopayEnabled: true } },
+          // The real provider in the stripe-* scenarios reads the tenant's own bound connection.
+          payment_provider_configs: { settings: { autopayEnabled: true }, config_id: 'cfg-1', is_enabled: true,
+            credentials_vault_path: 'tenant/t1/stripe_payment_secret_key',
+            configuration: { publishable_key: 'pk_test', stripe_account_id: 'acct_tenant',
+              stripe_credential_fingerprint: createHash('sha256').update('sk_test_tenant').digest('hex') } },
           billing_profile_autopay: { billing_profile_id: 'bp-1', is_enabled: true, payment_method_id: 'pm-1' },
           payment_methods: { payment_method_id: 'pm-1', external_payment_method_id: 'pm_ext_1', external_customer_id: 'cus_ext_1' },
           invoice_payments: { total: 0 },
@@ -327,11 +333,13 @@ describe('AutopayService collection-owner guard', () => {
     if (scenario.startsWith('stripe-')) {
       vi.mocked(createStripePaymentProvider)
         .mockImplementationOnce((tenantId) => new StripePaymentProvider(tenantId));
-      mocks.getSecretProviderInstance.mockResolvedValue({ getAppSecret: async () => 'synthetic-test-value' });
+      vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', 'acct_platform');
+      const tenantSecrets = { getTenantSecret: async () => 'sk_test_tenant' };
+      mocks.getSecretProviderInstance.mockResolvedValue(tenantSecrets);
       if (scenario === 'stripe-conflict-during-initialization') {
         mocks.getSecretProviderInstance.mockImplementationOnce(async () => {
           mocks.collectionConflict = true;
-          return { getAppSecret: async () => 'synthetic-test-value' };
+          return tenantSecrets;
         });
         mocks.createPaymentIntent.mockResolvedValueOnce({ id: 'pi_unexpected', status: 'succeeded' });
         await expect(service.executeAttempt('att-direct')).resolves.toEqual({

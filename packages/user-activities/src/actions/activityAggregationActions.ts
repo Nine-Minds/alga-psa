@@ -1,6 +1,7 @@
 import { extractTaskDescriptionText } from '@alga-psa/projects/lib/taskRichText';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
+import { readableProjectTaggedIds } from '@alga-psa/authorization/projectTaskTagAccess';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -862,6 +863,14 @@ export async function fetchProjectActivities(
 
       // Decided ahead of the list query, so search and priority filters match only what the caller is shown.
       const { openable, describable } = await listedProjectAccess(trx, tenant, caller, userId);
+      // The tag filter matches only where the caller may see the tags, so it cannot be used to find hidden ones.
+      const tagReadableIds = filters.projectTaskTagIds?.length
+        ? await readableProjectTaggedIds(trx, {
+            tenant,
+            user: caller,
+            hasPermission: (resource, action) => hasPermission(caller, resource, action, trx),
+          }, filters.projectTaskTagIds)
+        : [];
 
       const projectTasksQuery = scopedDb.table("project_tasks")
         .select(
@@ -1060,10 +1069,10 @@ export async function fetchProjectActivities(
           queryBuilder.whereExists(
             tenantDb(trx, tenant).table("tag_mappings")
               .select(db.raw(1))
-              .whereRaw("tag_mappings.tagged_id = project_tasks.task_id::text")
+              .whereRaw("tag_mappings.tagged_id = project_tasks.task_id")
               .andWhere("tag_mappings.tagged_type", "project_task")
               .whereIn("tag_mappings.tag_id", filters.projectTaskTagIds!)
-          );
+          ).whereRaw("project_tasks.task_id = ANY(?::uuid[])", [tagReadableIds]);
         }
 
         // Apply search filter if provided
@@ -1284,7 +1293,7 @@ export async function fetchTicketActivities(
           queryBuilder.whereExists(
             tenantDb(trx, tenant).table("tag_mappings")
               .select(db.raw(1))
-              .whereRaw("tag_mappings.tagged_id = tickets.ticket_id::text")
+              .whereRaw("tag_mappings.tagged_id = tickets.ticket_id")
               .andWhere("tag_mappings.tagged_type", "ticket")
               .whereIn("tag_mappings.tag_id", filters.ticketTagIds!)
           );

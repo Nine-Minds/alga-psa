@@ -930,6 +930,27 @@ After the My Activities basic-details change: mutation suite 761; user activitie
 
 CI on `57a99e7c39`: 109 passed, 1 skipped, 4 failed. The only failing test is `ticketActions.updateAuthorization.test.ts` U1, which came from `main`; #5336 fixes it there. The other three failures are the second job running that test and two aggregate jobs. This commit starts a new run.
 
+## Repair round: second main merge
+
+Started at `0b3ee4b7ec`. `main` was merged at `84d3c23806`.
+
+### What changed
+
+- **Textual conflict.** `server/src/test/unit/api/assetSummaryReadRoutes.test.ts` keeps this branch's `productAccess` mock and takes main's two shared `rbac` mocks.
+- **My Activities tag filter.** Main's `65d7915205` fixes the uuid comparison, so the filter matches again. The project task filter now matches only tasks whose tags the reader may see (`readableProjectTaggedIds`). The ticket filter is as on main.
+- **`fetchProjectActivities` caller.** Main's new case in `projectTaskEvents.myActivities.integration.test.ts` called it without the reader this branch requires. The test now passes one; the parameter stays required.
+
+### Verification
+
+No live application check was made, and the full community production build was not run.
+
+- PostgreSQL, 13 files: 1,136 passed (project mutation, search redaction, deletion foreign keys, staging, material catalog and access, description uploads, workflow project mutations, co-managed seat tags and shared projects). The two user activities database files passed 3.
+- With the guard absent, both tag filter denial cases fail; the readable case passes either way.
+- Server integration, 30 files: 328 passed and the one case above failed; after the test fix its file passed 7.
+- Server unit: 150 files, 1,922 passed. Packages: authorization 696, projects 1,340, tags 77, reference data 48, scheduling 996, user activities 376 passed and 1 skipped.
+- `UserActivitiesDashboard.focus.test.tsx` does not load: the package's Vitest alias does not resolve `@alga-psa/core/csvValues`. The config and importer are as on main. The two database files in that package need a database and were run through the workspace harness.
+- Server and package typechecks, package builds, ESLint on the touched files (no errors), `test:nx` 19, `test:i18n` and the cycle check passed.
+
 ## Current open items
 
 Remaining follow-ups are tracked on the delivery card for this plan.

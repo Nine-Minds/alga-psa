@@ -1916,7 +1916,7 @@ export const copyTemplateStatusesToPhase = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
     await checkPermission(user, 'project', 'update', trx);
 
     const existingPhaseMappings = await getScopedTemplateStatusMappings(

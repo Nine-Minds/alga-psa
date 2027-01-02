@@ -62,6 +62,9 @@ const tenantsWithMarketplaceRenewalRules: TenantSelector = async (db) => {
     : [];
 };
 
+// Held conversation replies are EE-only; the @enterprise alias resolves to a stub that selects no tenants.
+const heldReplySourceCleanup = () => import('@enterprise/lib/conversations/heldReplySourceCleanup');
+
 /** Tenants with at least one enabled board notification rule that has an unassigned escalation threshold. */
 export const tenantsWithBoardUnassignedEscalationRules: TenantSelector = (db) => db
   .unscoped<{ tenant: string; is_enabled: boolean; unassigned_escalation_minutes: number | null }>(
@@ -122,6 +125,16 @@ export function registerServerMaintenanceJobs(): void {
     scope: 'tenant',
     includeSuspended: true,
     run: async tenant => (await conversationFileCleanup()).conversationFileCleanupHandler(tenant),
+  });
+  // Retention of a held mail body: suspension, a downgrade or the kill switch must not extend it.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.heldReplySourceCleanup, {
+    scope: 'tenant',
+    includeSuspended: true,
+    run: async tenant => {
+      const { knex } = await createTenantKnex(tenant);
+      await (await heldReplySourceCleanup()).purgeHeldReplySources(knex, tenant);
+    },
+    tenants: async (db) => (await heldReplySourceCleanup()).tenantsWithHeldReplySources(db),
   });
   // Sweeps every tenant in one statement; returns immediately outside Enterprise.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupAiSessionKeys, {

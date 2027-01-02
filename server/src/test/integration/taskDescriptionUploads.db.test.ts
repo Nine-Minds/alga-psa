@@ -24,7 +24,15 @@ vi.mock('@alga-psa/authorization/portal/ticketAccess.server', () => ({
 }));
 vi.mock('@alga-psa/authorization/kernel', async original => ({
   ...await original<any>(),
-  createAuthorizationKernel: () => ({ authorizeResource: async () => ({ allowed: auth.projectAllowed }) }),
+  createAuthorizationKernel: () => ({
+    authorizeResource: async () => ({ allowed: auth.projectAllowed }),
+    authorizeMutation: async () => ({ allowed: auth.projectAllowed }),
+  }),
+}));
+// This schema exercises document writes and rollback without provisioning the bundle catalog.
+vi.mock('@alga-psa/authorization/subject/tenantScope', async original => ({
+  ...await original<typeof import('@alga-psa/authorization/subject/tenantScope')>(),
+  probeTenantAuthorizationScope: async () => ({ publishedAssignments: false, portfolios: false, resolverSubjects: false }),
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
 vi.mock('@alga-psa/auth', async () => ({
@@ -235,6 +243,10 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     });
     await db.schema.createTable('project_template_status_mappings', t => { t.uuid('tenant'); t.uuid('template_id'); t.uuid('template_status_mapping_id'); });
     await db.schema.createTable('project_task_dependencies', t => { t.uuid('tenant'); t.uuid('predecessor_task_id'); });
+    await db.schema.createTable('project_ticket_links', t => { t.uuid('tenant'); t.uuid('task_id'); t.uuid('ticket_id'); });
+    await db.schema.createTable('ticket_entity_links', t => {
+      t.uuid('tenant'); t.uuid('entity_id'); t.uuid('ticket_id'); t.text('entity_type');
+    });
     await db.schema.createTable('project_template_dependencies', t => { t.uuid('tenant'); t.uuid('template_id'); });
     await db.schema.createTable('project_template_checklist_items', t => { t.uuid('tenant'); t.uuid('template_task_id'); });
     await createRequire(import.meta.url)('../../../migrations/20261211130000_project_template_task_images.cjs').up(db);

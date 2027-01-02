@@ -27,6 +27,7 @@ services:
       # Uploads and generated files go to the files_data volume, not the container layer
       STORAGE_LOCAL_BASE_PATH: /data/files
       EDITION: enterprise
+      STRIPE_PLATFORM_ACCOUNT_ID: ${STRIPE_PLATFORM_ACCOUNT_ID:-}
       DB_NAME: server
       PGBOSS_DATABASE: server
       DB_NAME_SERVER: server
@@ -54,7 +55,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_IS_FORMAT_JSON: ${LOG_IS_FORMAT_JSON:-false}
       LOG_IS_FULL_DETAILS: ${LOG_IS_FULL_DETAILS:-false}
-      EMAIL_ENABLE: ${EMAIL_ENABLE:-false}
+      EMAIL_ENABLE: ${EMAIL_ENABLE:-}
       EMAIL_FROM: ${EMAIL_FROM:-noreply@example.com}
       EMAIL_PORT: ${EMAIL_PORT:-587}
       EMAIL_USERNAME: ${EMAIL_USERNAME:-noreply@example.com}
@@ -132,7 +133,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_IS_FORMAT_JSON: ${LOG_IS_FORMAT_JSON:-false}
       LOG_IS_FULL_DETAILS: ${LOG_IS_FULL_DETAILS:-false}
-      EMAIL_ENABLE: ${EMAIL_ENABLE:-false}
+      EMAIL_ENABLE: ${EMAIL_ENABLE:-}
       EMAIL_FROM: ${EMAIL_FROM:-noreply@example.com}
       EMAIL_PORT: ${EMAIL_PORT:-587}
       EMAIL_USERNAME: ${EMAIL_USERNAME:-noreply@example.com}
