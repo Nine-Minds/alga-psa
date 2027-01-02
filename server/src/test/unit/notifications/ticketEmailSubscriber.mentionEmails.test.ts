@@ -116,6 +116,12 @@ vi.mock('../../../lib/notifications/mentionEmailDelivery', async (importOriginal
     },
   };
 });
+// The fake DB cannot model authorization; the denial is covered over real rows in
+// ticketNotificationRecipientAuthz.integration.test.ts.
+vi.mock('../../../lib/notifications/boardNotificationAudience', () => ({
+  filterUserIdsWhoCanReadTicket: async (_db: unknown, _tenant: string, _ticket: string, userIds: string[]) => userIds,
+  filterRecipientsWhoCanReadTicket: async (_db: unknown, _tenant: string, _ticket: string, recipients: unknown[]) => recipients,
+}));
 vi.mock('../../../lib/utils/notificationLinkResolver', () => ({
   resolveNotificationLinks: async () => ({ internalUrl: 'https://example.com/msp/tickets/mentioned' }),
 }));

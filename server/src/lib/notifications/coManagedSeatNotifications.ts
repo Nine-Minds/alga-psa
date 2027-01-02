@@ -18,7 +18,7 @@ import { createNotificationFromTemplateInternal } from '@alga-psa/notifications/
 import { CO_MANAGED_LEDGER } from '@shared/lib/deliveryLedger';
 import { getConnection } from '../db/db';
 import { resolveNotificationLinks } from '../utils/notificationLinkResolver';
-import { filterRecipientsWhoCanReadTicket } from './boardNotificationAudience';
+import { filterRecipientsWhoCanReadTicket, filterUserIdsWhoCanReadTicket } from './boardNotificationAudience';
 
 const HANDOFF_DELIVERY_KIND = 'seat_handoff_in_app';
 const SHARED_NOTE_DELIVERY_KIND = 'seat_shared_note_in_app';
@@ -97,11 +97,13 @@ export async function deliverCoManagedSeatSharedNoteNotifications(
     alreadyNotified?: ReadonlySet<string>;
   },
 ): Promise<string[]> {
-  const recipients = await resolveCoManagedSeatSharedNoteRecipients(db, {
+  const participants = await resolveCoManagedSeatSharedNoteRecipients(db, {
     tenant: input.tenantId, ticketId: input.ticketId, commentId: input.commentId, authorUserId: input.authorUserId });
+  // Having taken part in a ticket is not read access to it. Filtered before any ledger claim.
+  const recipients = await filterUserIdsWhoCanReadTicket(db, input.tenantId, input.ticketId,
+    participants.filter((userId) => !input.alreadyNotified?.has(userId)), { outOfScopeSeats: 'refuse' });
   const notified: string[] = [];
   for (const userId of recipients) {
-    if (input.alreadyNotified?.has(userId)) continue;
     const created = await createNotificationFromTemplateInternal(db, {
       tenant: input.tenantId,
       user_id: userId,

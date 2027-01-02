@@ -1,9 +1,13 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-import { runWithTenant, tenantDb } from '@alga-psa/db';
+import { getUserWithRoles, runWithTenant, tenantDb } from '@alga-psa/db';
+import {
+  createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule,
+} from '@alga-psa/authorization/bundles/service';
+import { authorizeTicketRecordAccess } from '@alga-psa/tickets/lib/ticketRecordAuthorization';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import {
   addTicketWatcher, addTicketWatcherRecipients, setTicketWatcherActive,
@@ -48,26 +52,37 @@ vi.mock('../../lib/notifications/sendEventEmail', async (importOriginal) => ({
   }),
 }));
 
-// Visibility filter dependencies (`filterRecipientsWhoCanReadTicket`): load the user from the test
-// DB and grant RBAC and record-level read, as on main, where the filter does not narrow seat technicians.
+// Recipient filter dependencies (`filterUserIdsWhoCanReadTicket`). By default: load the user from
+// the test DB and grant RBAC and record-level read, so these cases isolate the audience boundary.
+// `authorization.real` hands all three to their implementations (the "real authorizer" cases).
+const authorization = vi.hoisted(() => ({ real: false }));
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
   return {
     ...actual,
     getUserWithRoles: async (userId: string, tenant: string) => {
+      if (authorization.real) return actual.getUserWithRoles(userId, tenant);
       const user = await actual.tenantDb(testDb, tenant).table('users').where({ user_id: userId }).first();
       return user ? { ...user, roles: [] } : null;
     },
   };
 });
-vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@alga-psa/auth/rbac')>()),
-  hasPermission: vi.fn(async () => true),
-}));
-vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@alga-psa/tickets/lib/ticketRecordAuthorization')>()),
-  authorizeTicketRecordAccess: vi.fn(async () => ({})),
-}));
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/auth/rbac')>();
+  return {
+    ...actual,
+    hasPermission: vi.fn(async (...args: Parameters<typeof actual.hasPermission>) =>
+      authorization.real ? actual.hasPermission(...args) : true),
+  };
+});
+vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/tickets/lib/ticketRecordAuthorization')>();
+  return {
+    ...actual,
+    authorizeTicketRecordAccess: vi.fn(async (input: Parameters<typeof actual.authorizeTicketRecordAccess>[0]) =>
+      authorization.real ? actual.authorizeTicketRecordAccess(input) : ({} as any)),
+  };
+});
 
 const SEAT_EMAIL = 'seat.tech@client-a.example.com';
 const MSP_EMAIL = 'msp.agent@msp.example.com';
@@ -676,6 +691,109 @@ describe('audience-safe notifications for a seat technician (integration)', () =
       testDb, request(seat, { ticketAudience: { ticketId: otherClient, audience: 'requester' } })))).not.toBeNull();
     // MSP staff need no declaration.
     expect(await runWithTenant(tenant, () => createNotificationFromTemplateInternal(testDb, request(msp)))).not.toBeNull();
+  });
+
+  describe('who may be told about the ticket (real authorizer)', () => {
+    let restricted: string;
+
+    beforeAll(async () => {
+      const roleId = uuidv4();
+      const permissionId = uuidv4();
+      restricted = await createUser(testDb, tenant, { email: `restricted.${uuidv4().slice(0, 6)}@msp.example.com` });
+      await scoped.table('roles').insert({ tenant, role_id: roleId, role_name: 'Technician', msp: true, client: false });
+      await scoped.table('permissions').insert({ tenant, permission_id: permissionId, resource: 'ticket', action: 'read', msp: true, client: false });
+      await scoped.table('role_permissions').insert({ tenant, role_id: roleId, permission_id: permissionId });
+      await scoped.table('user_roles').insert([seat, msp, author, restricted].map((userId) => ({ tenant, role_id: roleId, user_id: userId })));
+
+      const bundle = await createAuthorizationBundle(testDb, { tenant, name: `own-or-assigned-${uuidv4().slice(0, 6)}`, actorUserId: author });
+      await upsertBundleRule(testDb, {
+        tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
+        resourceType: 'ticket', action: 'read', templateKey: 'own_or_assigned', config: {}, actorUserId: author,
+      });
+      await publishBundleRevision(testDb as any, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: author });
+      await createBundleAssignment(testDb, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: restricted, actorUserId: author });
+    });
+
+    beforeEach(() => { authorization.real = true; });
+    afterEach(() => { authorization.real = false; });
+
+    async function canRead(userId: string, ticketId: string): Promise<boolean> {
+      return runWithTenant(tenant, async () => {
+        const user = await getUserWithRoles(userId, tenant);
+        try {
+          await authorizeTicketRecordAccess({ trx: testDb, tenant, user: user!, ticketId, action: 'read' });
+          return true;
+        } catch (error) {
+          expect((error as Error).message).toContain('Permission denied');
+          return false;
+        }
+      });
+    }
+
+    const inAppOnly = (event: any) => runWithTenant(tenant, () => inAppCommentAdded(event, { propagateErrors: true }));
+    const templatesFor = async (userId: string) => (await inAppFor(userId)).map((row: any) => row.template_name);
+
+    it('in scope: requester and shared IT mentions arrive, a private-note mention does not', async () => {
+      const ticketId = await createTicket({ assigned_to: msp });
+      expect(await canRead(seat, ticketId)).toBe(true);
+
+      for (const event of [
+        await comment(ticketId, 'MENTION-REQUESTER', { is_internal: false }, [seat]),
+        await sharedNote(ticketId, 'MENTION-SHARED', [seat]),
+      ]) {
+        await scoped.table('internal_notifications').delete();
+        await inAppOnly(event);
+        expect(await templatesFor(seat)).toEqual(['user-mentioned-in-comment']);
+      }
+
+      await scoped.table('internal_notifications').delete();
+      await inAppOnly(await privateNote(ticketId, 'MENTION-PRIVATE', [seat, msp]));
+      expect(await inAppFor(seat)).toEqual([]);
+      expect(await templatesFor(msp)).toEqual(['user-mentioned-in-comment']);
+    });
+
+    it('out of scope: a mention creates nothing, an assignment still creates one requester-level notification (F083)', async () => {
+      const ticketId = await createTicket({ client_id: clientB, assigned_to: seat });
+      expect(await canRead(seat, ticketId)).toBe(false);
+
+      await inAppOnly(await comment(ticketId, 'MENTION-OUT-OF-SCOPE', { is_internal: false }, [seat, msp]));
+      // The mention is refused; the assignee path still admits them as an external party.
+      expect(await templatesFor(seat)).toEqual(['ticket-comment-added']);
+      expect(await templatesFor(msp)).toEqual(['user-mentioned-in-comment']);
+
+      await scoped.table('internal_notifications').delete();
+      await runWithTenant(tenant, () => inAppAssigned({
+        id: uuidv4(), eventType: 'TICKET_ASSIGNED', timestamp: new Date().toISOString(),
+        payload: { tenantId: tenant, ticketId, userId: seat, assignedByUserId: author, actorUserId: author, actorType: 'USER', changes: {} },
+      }, { propagateErrors: true }));
+      expect(await templatesFor(seat)).toEqual(['ticket-assigned']);
+
+      // A mention of an out-of-scope technician who is not on the ticket creates no row at all.
+      await scoped.table('internal_notifications').delete();
+      const unassigned = await createTicket({ client_id: clientB, assigned_to: msp });
+      await inAppOnly(await comment(unassigned, 'MENTION-NOT-ON-TICKET', { is_internal: false }, [seat]));
+      expect(await inAppFor(seat)).toEqual([]);
+    });
+
+    it('a shared IT note does not reach a restricted MSP user who has only a ticket_resources row', async () => {
+      // Shared-note delivery is behind the release gate, which `beforeEach` leaves unforced.
+      vi.stubEnv('FORCE_CAPABILITIES', 'co-managed-seat:on');
+      const ticketId = await createTicket({ assigned_to: msp });
+      await addAgent(ticketId, msp, restricted);
+      expect(await canRead(restricted, ticketId)).toBe(false);
+      expect(await canRead(msp, ticketId)).toBe(true);
+
+      // Written by the client's technician, so the MSP participants are the ones to tell.
+      const reply = await resolveInboundReplyAudience(testDb, tenant, { ticketId, userId: seat, notificationAudience: 'shared_it' });
+      if (!reply.seat) throw new Error('expected a seat technician');
+      const event = await comment(ticketId, 'SHARED-FROM-CLIENT-IT',
+        { is_internal: true, collaboration_audience: 'shared_it', author_id: seat, audience_author: reply.author });
+      Object.assign(event.payload, { userId: seat, actorUserId: seat });
+      await inAppOnly(event);
+
+      expect(await inAppFor(restricted)).toEqual([]);
+      expect(await templatesFor(msp)).toEqual(['ticket-comment-added']);
+    });
   });
 
   /**
