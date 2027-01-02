@@ -67,6 +67,31 @@ export async function isAlgaPayFlagEnabled(context: {
 }
 
 /**
+ * Evaluates `alga-pay` while keeping lookup failures distinct from an evaluated off
+ * or an intentionally unconfigured PostHog client.
+ */
+export async function resolveAlgaPayFlag(context: {
+  tenantId: string;
+  userId?: string | null;
+}): Promise<boolean | 'unknown'> {
+  try {
+    const result = await featureFlags.evaluate(ALGAPAY_FEATURE_FLAG, {
+      tenantId: context.tenantId,
+      ...(context.userId ? { userId: context.userId } : {}),
+    });
+    if (result.status === 'evaluated') {
+      return result.enabled;
+    }
+    if (result.status === 'unavailable' && result.reason === 'not_configured') {
+      return result.enabled;
+    }
+    return 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+/**
  * Canonical predicate determining whether an AlgaPay-delegated invoice has an in-flight
  * collection (e.g. pending ACH settlement) that must suppress reminders, overdue/dunning
  * escalation, and competing checkout.

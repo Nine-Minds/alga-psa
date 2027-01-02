@@ -2,4 +2,5 @@
 set -e
 
 cd /app/services/email-service
-node dist/services/email-service/src/index.js
+# exec, so that Node is PID 1 in the container and receives the stop signal itself
+exec node dist/services/email-service/src/index.js

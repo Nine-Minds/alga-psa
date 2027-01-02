@@ -1,7 +1,5 @@
 import type { Knex } from 'knex';
-// cron-parser@4 is CJS with no statically-detectable named exports; default-import
-// for CJS-interop safety when consumed as a built ESM bundle (the Temporal worker).
-import cronParser from 'cron-parser';
+import { parseCronExpression } from './parseCronExpression';
 import type { WorkflowScheduleDayTypeFilter } from '@alga-psa/workflows/persistence';
 import { workflowTenantTable } from './workflowTenantDb';
 import {
@@ -9,7 +7,6 @@ import {
   normalizeHolidayDate,
   type DayClassification
 } from '@alga-psa/shared/lib/businessHours/businessDayCalendar';
-const { parseExpression } = cronParser;
 
 type BusinessHoursScheduleRow = {
   tenant: string;
@@ -226,7 +223,7 @@ export const computeNextEligibleRecurringFireAt = (params: {
 
   let expression;
   try {
-    expression = parseExpression(params.cron, {
+    expression = parseCronExpression(params.cron, {
       currentDate: startAt,
       tz: params.timezone || 'UTC'
     });

@@ -54,8 +54,11 @@ function createRedisMock() {
 
 const redisMock = createRedisMock();
 
+vi.mock('@alga-psa/core/redis', () => ({
+  getSharedRedisClient: vi.fn(async () => redisMock),
+}));
+
 vi.mock('../../../config/redisConfig', () => ({
-  getRedisClient: vi.fn(async () => redisMock),
   getRedisConfig: vi.fn(() => ({ prefix: 'alga-psa:' })),
 }));
 

@@ -10,18 +10,10 @@ const ownDomainMock = vi.fn();
 vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   getServerTranslation: async () => ({ t: (k: string) => k }),
 }));
-vi.mock('@alga-psa/db/models/user', () => ({ default: {} }));
-vi.mock('@alga-psa/db/models/tenant', () => ({ default: {} }));
-vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => ({}) }));
-vi.mock('@alga-psa/core/encryption', () => ({ hashPassword: async (p: string) => `hash:${p}` }));
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), system: vi.fn() },
 }));
 vi.mock('@alga-psa/validation', () => ({ isValidEmail: (e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) }));
-vi.mock('../lib/tokenizer', () => ({
-  getInfoFromToken: vi.fn(),
-  createToken: vi.fn(),
-}));
 vi.mock('../lib/emailRegistry', () => ({
   getAuthEmailRegistry: () => ({ sendPasswordResetEmail: (...a: unknown[]) => sendMock(...a) }),
 }));

@@ -216,7 +216,7 @@ function billabilityChipClasses(isBillable: boolean): string {
     : 'border-[rgb(var(--badge-default-border))] bg-[rgb(var(--badge-default-bg))] text-[rgb(var(--badge-default-text))]';
 }
 
-type Translator = (key: string, fallback: string, opts?: Record<string, unknown>) => string;
+type Translator = (key: string, ...args: [fallback: string] | [fallback: string, opts: Record<string, unknown>]) => string;
 
 // English defaults for the curated ticket fields the activity log can change,
 // keyed by the field name after stripping a trailing `_id`. Unknown fields fall

@@ -635,11 +635,6 @@
     "signin": {
       "title": "Entrar"
     },
-    "verifyEmail": {
-      "layout": {
-        "title": "Verificar email"
-      }
-    },
     "checkEmail": {
       "layout": {
         "title": "Verifique seu email"
@@ -662,11 +657,6 @@
         "layout": {
           "title": "Configuração do portal"
         }
-      }
-    },
-    "register": {
-      "layout": {
-        "title": "Cadastrar"
       }
     },
     "team": {
