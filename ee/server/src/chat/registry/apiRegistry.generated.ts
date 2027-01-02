@@ -14994,7 +14994,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients",
     "displayName": "Create client",
     "summary": "Create client",
-    "description": "Inherited ApiBaseController create route for clients. Requires API-key auth and client:create permission.",
+    "description": "Inherited ApiBaseController create route for clients. Requires API-key auth and client:create permission. Billing values other than the new-client defaults (billing_cycle monthly, auto_invoice false) also need billing:update; without it the client is created with default billing settings and data.warnings names the fields that were not saved.",
     "tags": [
       "Clients"
     ],
@@ -15413,6 +15413,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "items": {
                 "type": "string"
               }
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Fields that were supplied but not saved. Absent when everything was saved."
             }
           },
           "required": [
@@ -46453,7 +46460,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/service-requests/{definitionId}/submissions",
     "displayName": "Submit a service request on behalf of a client contact",
     "summary": "Submit a service request on behalf of a client contact",
-    "description": "Files a published service request for a client contact. The contact is the requester (their active portal user, when one exists) and the API-key user is recorded as the submitter; the ticket is entered by the API-key user with origin internal/source msp. Send clientSubmissionKey to make retries idempotent: a repeated key returns the original submission with 200. Requires ticket:create, client:read and contact:read (not service:*, which controls catalog authoring).",
+    "description": "Files a published service request for a client contact. The contact is the requester (their active portal user, when one exists) and the API-key user is recorded as the submitter; the ticket is entered by the API-key user with origin internal/source msp. Send clientSubmissionKey to make retries idempotent: a repeated key returns the original submission with 200. When executionStatus is awaiting_payment, data.paymentLink holds a bearer checkout link (url and expiresAt) to pass only to the buyer; the link expires, and repeating the call with the same clientSubmissionKey returns the current link while the checkout remains open. Requires ticket:create, client:read and contact:read (not service:*, which controls catalog authoring).",
     "tags": [
       "Service Requests"
     ],
@@ -46534,12 +46541,27 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ],
               "format": "uuid"
+            },
+            "paymentLink": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ServiceRequestPaymentLink"
+                },
+                {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "Hosted payment link when executionStatus is awaiting_payment, or null when there is nothing to pay or no active link can be read. Treat as a bearer link to pass only to the buyer; it expires, and repeating the call with the same clientSubmissionKey returns the current link while open."
+                }
+              ]
             }
           },
           "required": [
             "submissionId",
             "executionStatus",
-            "ticketId"
+            "ticketId",
+            "paymentLink"
           ]
         }
       },
@@ -72309,6 +72331,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "maximum": 5,
           "description": "ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it together with itil_impact; one without the other is refused."
         },
+        "tag_definition_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Existing ticket tag definition IDs. Together with tags, select at most 50 distinct tags."
+        },
         "tags": {
           "type": "array",
           "items": {
@@ -72316,8 +72346,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "minLength": 1,
             "maxLength": 100
           },
-          "maxItems": 50,
-          "description": "Tag text applied to the created ticket (tag definitions are created as needed)."
+          "description": "Ticket tag names. Missing definitions are created as needed. Names that resolve to a selected definition count once toward the combined limit of 50."
         },
         "custom_fields": {
           "type": "object",
@@ -72642,6 +72671,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "maximum": 5,
           "description": "ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it together with itil_impact; one without the other is refused."
         },
+        "tag_definition_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Existing ticket tag definition IDs. Together with tags, select at most 50 distinct tags."
+        },
         "tags": {
           "type": "array",
           "items": {
@@ -72649,8 +72686,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "minLength": 1,
             "maxLength": 100
           },
-          "maxItems": 50,
-          "description": "Tag text applied to the created ticket (tag definitions are created as needed)."
+          "description": "Ticket tag names. Missing definitions are created as needed. Names that resolve to a selected definition count once toward the combined limit of 50."
         },
         "custom_fields": {
           "type": "object",

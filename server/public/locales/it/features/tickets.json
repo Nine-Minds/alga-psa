@@ -3216,6 +3216,7 @@
       "priorityTypeMismatchCustom": "La priorità ‘{{priority}}’ è una priorità personalizzata, ma la bacheca ‘{{board}}’ usa priorità ITIL. Il salvataggio verrà rifiutato finché non cambi la priorità o la bacheca."
     },
     "errors": {
+      "tagLimit": "Seleziona al massimo {{max}} tag distinti per questo modello.",
       "notFound": "Modello di ticket non trovato",
       "duplicateName": "Esiste già un modello chiamato {{name}}",
       "invalidReferences": "{{problems}}",

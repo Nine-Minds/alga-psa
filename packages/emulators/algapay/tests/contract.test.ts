@@ -203,8 +203,15 @@ describe('AlgaPay v1 consumer contract tests (AlgaPayClient <-> @alga-psa/emulat
     const custA = await clientA.upsertCustomer(ALGAPAY_V1_FIXTURES.customers.upsertMinimalRequest);
     expect(custA.external_reference).toBe('demo-profile');
 
+    const authority24h = new Date(host.clock.now().getTime() + ALGAPAY_DEFAULT_AUTHORITY_MS).toISOString();
     const prA = await clientA.createPaymentRequest(
-      ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
+      {
+        ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
+        collection: {
+          ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest.collection,
+          authority_until: authority24h,
+        },
+      },
       { idempotencyKey: 'idem_demo_create_1' },
     );
     expect(prA.external_reference).toBe('demo-invoice');
@@ -215,7 +222,14 @@ describe('AlgaPay v1 consumer contract tests (AlgaPayClient <-> @alga-psa/emulat
     // Altered Idempotency-Key reuse fails with 409 carrying current_state.
     await expectRejects(
       clientA.createPaymentRequest(
-        { ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest, amount: 300000 },
+        {
+          ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
+          amount: 300000,
+          collection: {
+            ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest.collection,
+            authority_until: authority24h,
+          },
+        },
         { idempotencyKey: 'idem_demo_create_1' },
       ),
       AlgaPayConflictError,
@@ -230,7 +244,13 @@ describe('AlgaPay v1 consumer contract tests (AlgaPayClient <-> @alga-psa/emulat
 
     // Connection B lacks pdf_transfer capability (403 capability_disabled).
     await expectRejects(
-      clientB.createPaymentRequest(ALGAPAY_V1_FIXTURES.paymentRequests.createConsentedRichRequest),
+      clientB.createPaymentRequest({
+        ...ALGAPAY_V1_FIXTURES.paymentRequests.createConsentedRichRequest,
+        collection: {
+          ...ALGAPAY_V1_FIXTURES.paymentRequests.createConsentedRichRequest.collection,
+          authority_until: authority24h,
+        },
+      }),
       AlgaPayAuthError,
       (err) => {
         expect(err.status).toBe(403);
@@ -288,7 +308,13 @@ describe('AlgaPay v1 consumer contract tests (AlgaPayClient <-> @alga-psa/emulat
     });
 
     const pr = await client.createPaymentRequest(
-      ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
+      {
+        ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
+        collection: {
+          ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest.collection,
+          authority_until: new Date(host.clock.now().getTime() + ALGAPAY_DEFAULT_AUTHORITY_MS).toISOString(),
+        },
+      },
       { idempotencyKey: 'idem_retry_stable_01' },
     );
     expect(pr.external_reference).toBe('demo-invoice');
@@ -506,9 +532,13 @@ describe('AlgaPay v1 consumer contract tests (AlgaPayClient <-> @alga-psa/emulat
     const connId = seeded.connection.connection_id;
     const client = makeClient({ accessToken: seeded.credentials.access_token, writerGeneration: 1 });
 
-    const pr = await client.createPaymentRequest(
-      ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
-    );
+    const pr = await client.createPaymentRequest({
+      ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
+      collection: {
+        ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest.collection,
+        authority_until: new Date(host.clock.now().getTime() + ALGAPAY_DEFAULT_AUTHORITY_MS).toISOString(),
+      },
+    });
     const checkout = await controlPost<{ attempt: { attempt_id: string } }>(
       'algapay/actions/start-guest-checkout',
       { connectionId: connId, requestId: pr.request_id },
@@ -572,7 +602,13 @@ describe('AlgaPay v1 consumer contract tests (AlgaPayClient <-> @alga-psa/emulat
     });
 
     const pr = await retryingClient.createPaymentRequest(
-      ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
+      {
+        ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
+        collection: {
+          ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest.collection,
+          authority_until: new Date(host.clock.now().getTime() + ALGAPAY_DEFAULT_AUTHORITY_MS).toISOString(),
+        },
+      },
       { idempotencyKey: 'idem_lost_pr_001' },
     );
     const allRequests = await controlGet<Array<{ request_id: string }>>('algapay/state/payment-requests');
@@ -642,15 +678,25 @@ describe('AlgaPay v1 consumer contract tests (AlgaPayClient <-> @alga-psa/emulat
     const connId = seeded.connection.connection_id;
     const client = makeClient({ accessToken: seeded.credentials.access_token, writerGeneration: 1 });
 
+    const authority24h = new Date(host.clock.now().getTime() + ALGAPAY_DEFAULT_AUTHORITY_MS).toISOString();
+
     // Generate 3 ordered events (PR create, PR amend, PR2 create).
-    const pr1 = await client.createPaymentRequest(
-      ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
-    );
+    const pr1 = await client.createPaymentRequest({
+      ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
+      collection: {
+        ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest.collection,
+        authority_until: authority24h,
+      },
+    });
     await client.patchPaymentRequest(pr1.request_id, { amount: 300000, reason: 'Discount' }, { ifMatch: 1 });
     await client.createPaymentRequest({
       ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
       external_reference: 'inv-second-for-snapshot',
       display_reference: 'INV-SECOND',
+      collection: {
+        ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest.collection,
+        authority_until: authority24h,
+      },
     });
 
     // 5a: Duplicate event_id -> skipped cleanly without tripping snapshot repair.
@@ -712,9 +758,13 @@ describe('AlgaPay v1 consumer contract tests (AlgaPayClient <-> @alga-psa/emulat
       writerGeneration: 1,
     });
 
-    await oldWriterClient.createPaymentRequest(
-      ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
-    );
+    await oldWriterClient.createPaymentRequest({
+      ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
+      collection: {
+        ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest.collection,
+        authority_until: new Date(host.clock.now().getTime() + ALGAPAY_DEFAULT_AUTHORITY_MS).toISOString(),
+      },
+    });
 
     // Transfer / reauthorization rotates writer_generation 1 -> 2.
     const reauth = await oldWriterClient.reauthorizeConnection(ALGAPAY_V1_FIXTURES.connections.reauthorizeRequest);
@@ -761,9 +811,15 @@ describe('AlgaPay v1 consumer contract tests (AlgaPayClient <-> @alga-psa/emulat
     const connId = seeded.connection.connection_id;
     const client = makeClient({ accessToken: seeded.credentials.access_token, writerGeneration: 1 });
 
-    const prForRefund = await client.createPaymentRequest(
-      ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
-    );
+    const authority24h = new Date(host.clock.now().getTime() + ALGAPAY_DEFAULT_AUTHORITY_MS).toISOString();
+
+    const prForRefund = await client.createPaymentRequest({
+      ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
+      collection: {
+        ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest.collection,
+        authority_until: authority24h,
+      },
+    });
     const checkout1 = await controlPost<{ attempt: { attempt_id: string }; payment: { payment_id: string; transaction_id: string } }>(
       'algapay/actions/start-guest-checkout',
       { connectionId: connId, requestId: prForRefund.request_id, method: 'card' },
@@ -802,6 +858,10 @@ describe('AlgaPay v1 consumer contract tests (AlgaPayClient <-> @alga-psa/emulat
       ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
       external_reference: 'inv-ach-return',
       display_reference: 'INV-ACH-RETURN',
+      collection: {
+        ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest.collection,
+        authority_until: authority24h,
+      },
     });
     const checkout2 = await controlPost<{ attempt: { attempt_id: string }; payment: { payment_id: string; transaction_id: string } }>(
       'algapay/actions/start-guest-checkout',
@@ -867,6 +927,10 @@ describe('AlgaPay v1 consumer contract tests (AlgaPayClient <-> @alga-psa/emulat
       client.createPaymentRequest({
         ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
         external_reference: 'inv-after-revoke',
+        collection: {
+          ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest.collection,
+          authority_until: new Date(host.clock.now().getTime() + ALGAPAY_DEFAULT_AUTHORITY_MS).toISOString(),
+        },
       }),
       AlgaPayAuthError,
       (err) => {
@@ -1050,6 +1114,10 @@ describe('AlgaPay v1 consumer contract tests (AlgaPayClient <-> @alga-psa/emulat
           external_reference: 'inv_s13_after_revoke',
           customer_reference: 'prof_s13_001',
           authorization_reference: authorization.authorization_reference,
+          collection: {
+            ...ALGAPAY_V1_FIXTURES.paymentRequests.createAutopayRequest.collection,
+            authority_until: new Date(host.clock.now().getTime() + ALGAPAY_DEFAULT_AUTHORITY_MS).toISOString(),
+          },
         }),
         AlgaPayConflictError,
         (err) => expect(err.code).toBe('conflict'),
@@ -1105,6 +1173,10 @@ describe('idempotent remote revoke', () => {
       client.createPaymentRequest({
         ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
         external_reference: 'inv-after-revoke-2',
+        collection: {
+          ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest.collection,
+          authority_until: new Date(host.clock.now().getTime() + ALGAPAY_DEFAULT_AUTHORITY_MS).toISOString(),
+        },
       }),
       AlgaPayAuthError,
       (err) => expect(err.code).toBe('connection_revoked'),

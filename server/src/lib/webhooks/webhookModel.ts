@@ -5,11 +5,13 @@ import type { Knex } from 'knex';
 
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import logger from '@alga-psa/core/logger';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, withTransaction } from '@alga-psa/db';
 
 import { getConnection } from '@/lib/db/db';
 
 import { assertWebhookOperationAllowed, isTenantOwnedWebhook, type WebhookOwnerKind } from './ownerGuard';
+
+import { persistWebhookTagFilter } from './tagFilterPersistence';
 
 const WEBHOOKS_TABLE = 'webhooks';
 const WEBHOOK_DELIVERIES_TABLE = 'webhook_deliveries';
@@ -560,38 +562,49 @@ async function insert(input: InsertWebhookInput, trx?: Knex.Transaction): Promis
   const knex = trx ?? await getConnection(input.tenant);
 
   try {
-    const [row] = await tenantDb(knex, input.tenant).table(WEBHOOKS_TABLE)
-      .insert({
-        tenant: input.tenant,
-        webhook_id: webhookId,
-        name: input.name,
-        url: input.url,
-        method: input.method ?? 'POST',
-        event_types: input.eventTypes,
-        custom_headers: input.customHeaders ?? null,
-        event_filter: input.eventFilter ?? null,
-        payload_fields: input.payloadFields ?? null,
-        signing_secret_vault_path: signingSecretVaultPath,
-        security_type: input.securityType ?? 'hmac_signature',
-        verify_ssl: input.verifySsl ?? true,
-        retry_config: input.retryConfig ?? null,
-        rate_limit_per_min: input.rateLimitPerMin ?? 100,
-        is_active: input.isActive ?? true,
-        created_by_user_id: input.createdByUserId,
-        owner_kind: input.ownerKind ?? 'tenant',
-        owner_user_id: input.ownerUserId ?? null,
-        owner_connection_id: input.ownerConnectionId ?? null,
-        expires_at: input.expiresAt ?? null,
-        delivery_profile: input.deliveryProfile ?? 'alga',
-        payload_mode: input.payloadMode ?? 'full',
-        subscription_key: input.subscriptionKey ?? null,
-        subscription_meta: input.subscriptionMeta ?? null,
-        created_at: knex.fn.now(),
-        updated_at: knex.fn.now(),
-      })
-      .returning('*');
+    const write = async (connection: Knex, eventFilter: Record<string, unknown> | null) => {
+      const [row] = await tenantDb(connection, input.tenant).table(WEBHOOKS_TABLE)
+        .insert({
+          tenant: input.tenant,
+          webhook_id: webhookId,
+          name: input.name,
+          url: input.url,
+          method: input.method ?? 'POST',
+          event_types: input.eventTypes,
+          custom_headers: input.customHeaders ?? null,
+          event_filter: eventFilter,
+          payload_fields: input.payloadFields ?? null,
+          signing_secret_vault_path: signingSecretVaultPath,
+          security_type: input.securityType ?? 'hmac_signature',
+          verify_ssl: input.verifySsl ?? true,
+          retry_config: input.retryConfig ?? null,
+          rate_limit_per_min: input.rateLimitPerMin ?? 100,
+          is_active: input.isActive ?? true,
+          created_by_user_id: input.createdByUserId,
+          owner_kind: input.ownerKind ?? 'tenant',
+          owner_user_id: input.ownerUserId ?? null,
+          owner_connection_id: input.ownerConnectionId ?? null,
+          expires_at: input.expiresAt ?? null,
+          delivery_profile: input.deliveryProfile ?? 'alga',
+          payload_mode: input.payloadMode ?? 'full',
+          subscription_key: input.subscriptionKey ?? null,
+          subscription_meta: input.subscriptionMeta ?? null,
+          created_at: knex.fn.now(),
+          updated_at: knex.fn.now(),
+        })
+        .returning('*');
 
-    return mapWebhookRow(row);
+      return mapWebhookRow(row);
+    };
+    if (!Array.isArray(input.eventFilter?.tags) || !input.eventFilter.tags.length) {
+      return await write(knex, input.eventFilter ?? null);
+    }
+    return await withTransaction(knex, async (transaction) => {
+      const filter = await persistWebhookTagFilter(
+        transaction, input.tenant, webhookId, input.eventTypes, input.eventFilter ?? null, null,
+      );
+      return write(transaction, filter);
+    });
   } catch (error) {
     await deleteSigningSecret(input.tenant, signingSecretVaultPath).catch((secretError) => {
       logger.warn('[webhookModel] Failed to roll back signing secret after insert failure', {
@@ -657,12 +670,22 @@ async function update(
   }
 
   try {
-    const [row] = await tenantDb(knex, tenant).table(WEBHOOKS_TABLE)
-      .where({
-        webhook_id: webhookId,
-      })
-      .update(updatePayload)
-      .returning('*');
+    const write = (connection: Knex) => tenantDb(connection, tenant).table(WEBHOOKS_TABLE)
+      .where({ webhook_id: webhookId }).update(updatePayload).returning('*');
+    const changesFilter = input.eventFilter !== undefined || input.eventTypes !== undefined;
+    const [row] = changesFilter ? await withTransaction(knex, async (trx) => {
+      const current = await tenantDb(trx, tenant).table(WEBHOOKS_TABLE)
+        .where({ webhook_id: webhookId }).forUpdate().first('event_filter', 'event_types');
+      if (!current) return [];
+      if (current.event_filter?.tags?.length || input.eventFilter?.tags) {
+        updatePayload.event_filter = await persistWebhookTagFilter(
+          trx, tenant, webhookId, input.eventTypes ?? current.event_types,
+          input.eventFilter === undefined ? current.event_filter : input.eventFilter,
+          current.event_filter,
+        );
+      }
+      return write(trx);
+    }) : await write(knex);
 
     if (
       shouldWriteSecret &&
@@ -766,11 +789,15 @@ async function deleteWebhook(
   }
 
   const knex = trx ?? await getConnection(tenant);
-  await tenantDb(knex, tenant).table(WEBHOOKS_TABLE)
-    .where({
-      webhook_id: webhookId,
-    })
-    .del();
+  const deleted = await withTransaction(knex, async (transaction) => {
+    const [row] = await tenantDb(transaction, tenant).table(WEBHOOKS_TABLE)
+      .where({ webhook_id: webhookId }).del().returning('event_filter');
+    if (row?.event_filter?.tags?.length) {
+      await persistWebhookTagFilter(transaction, tenant, webhookId, [], null, row.event_filter);
+    }
+    return Boolean(row);
+  });
+  if (!deleted) return null;
 
   await deleteSigningSecret(tenant, existing.signingSecretVaultPath).catch((secretError) => {
     logger.warn('[webhookModel] Failed to delete signing secret after webhook deletion', {

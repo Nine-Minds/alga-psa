@@ -171,6 +171,7 @@ const WITHHELD: ReadonlyArray<{ group: WithheldAuditGroup; tables?: readonly str
   { group: 'payment_accounts', tables: ['payment_methods', 'stripe_customers'] },
   { group: 'source_downloads', operations: /^amp_migration_source_downloaded$/ },
   { group: 'workflow_log', tables: ['workflow_runs', 'workflow_definitions', 'workflow_runtime_events', 'event_catalog'] },
+  { group: 'workflow_log', tables: ['workflow_tasks'], operations: /^accounting_exception_assignment_repair$/ },
   { group: 'service_requests', tables: ['service_request_submissions'] },
   { group: 'board_notifications', tables: ['board_notification_rules', 'board_notification_rule_recipients'] },
   { group: 'portal_invitations', tables: ['portal_invitations'] },

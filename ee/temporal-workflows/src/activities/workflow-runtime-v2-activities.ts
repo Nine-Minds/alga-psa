@@ -11,6 +11,8 @@ import {
   WorkflowRuntimeV2,
   workflowDefinitionSchema,
   resolveInputMapping,
+  bindLegacyWorkflowTags,
+  workflowTagArray,
   resolveExpressionsWithSecrets,
   getActionRegistryV2,
   getNodeTypeRegistry,
@@ -724,9 +726,22 @@ export async function executeWorkflowRuntimeV2ActionStep(input: {
   const expressionContext = buildWorkflowRuntimeV2ExpressionContext(input.scopes);
   const secretResolver = buildWorkflowRuntimeV2SecretResolver(knex, input.tenantId);
 
+  let mapping = (config.inputMapping ?? {}) as InputMapping;
+  // The stored definition and its pinned hash stay immutable. Bind only literal
+  // entries before resolving any expressions, even on already-running versions.
+  if (workflowTagArray(config.actionId, mapping)?.some((tag) => typeof tag === 'string')) {
+    const { workflowId, workflowVersion } = input.scopes.system;
+    const version = await WorkflowDefinitionVersionModelV2.getByWorkflowAndVersion(
+      knex, workflowId, workflowVersion, input.tenantId,
+    );
+    if (version?.legacy_tag_bindings) {
+      mapping = bindLegacyWorkflowTags(config.actionId, mapping, version.legacy_tag_bindings.by_literal);
+    }
+  }
+
   const inputRedactionPaths: string[] = [];
   const resolvedInput = await resolveInputMapping(
-    (config.inputMapping ?? {}) as InputMapping,
+    mapping,
     {
       expressionContext,
       secretResolver,

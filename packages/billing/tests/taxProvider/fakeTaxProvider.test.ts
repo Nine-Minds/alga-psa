@@ -120,4 +120,31 @@ describe('fake tax provider', () => {
     await expect(provider.commit(ref)).resolves.toBeUndefined();
     expect(fake.documents('t1').get('INV-1')?.status).toBe('committed');
   });
+
+  it('uses taxDate (not documentDate) when rateForDate is supplied on refund', async () => {
+    const fake = createFakeTaxProvider({
+      rateForDate: (date) => (date >= '2026-10-01' ? 10 : 6),
+    });
+    const provider = await fake.definition.forTenant('t1');
+    const sale = await provider.calculate({ ...input, documentDate: '2026-06-15' });
+    expect(sale.taxAmount).toBe(60);
+
+    const linked = await provider.refund({
+      ...refundInput,
+      documentDate: '2026-10-20',
+      taxDate: '2026-06-15',
+      taxDateSource: 'original_invoice',
+    });
+    expect(linked.taxAmount).toBe(-60);
+
+    const unlinked = await provider.refund({
+      ...refundInput,
+      documentCode: 'CN-2',
+      documentDate: '2026-10-20',
+      taxDate: '2026-10-20',
+      taxDateSource: 'credit_note',
+      originalDocumentCode: null,
+    });
+    expect(unlinked.taxAmount).toBe(-101);
+  });
 });

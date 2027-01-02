@@ -1850,6 +1850,8 @@
     "schedulePayloadInvalid": "La carga útil de la programación no superó la validación del esquema.",
     "processEventFailed": "Error al procesar el evento del flujo de trabajo.",
     "workflowEngineUnavailable": "No se pudo conectar con el motor de flujos de trabajo. Inténtelo de nuevo en unos minutos. Si el problema continúa, pida a un administrador que revise el servicio de flujos de trabajo.",
+    "tagInvalidName": "El nombre de una etiqueta no es válido. Use como máximo 50 caracteres: letras sin acentos, números, espacios y signos de puntuación comunes.",
+    "tagDefinitionDeleted": "Una etiqueta seleccionada ya no existe. Quite cada etiqueta marcada como «Etiqueta no disponible», añada una etiqueta actual y vuelva a intentarlo.",
     "invalidFields": "Algunos valores no son válidos: {{details}}",
     "sessionExpired": "Su sesión ha terminado. Inicie sesión de nuevo y vuelva a intentarlo.",
     "fieldValue": "Un valor",
@@ -2839,6 +2841,9 @@
     "moreWarnings": "+{{count}} advertencias más"
   },
   "inputMappingEditor": {
+    "tagLoadFailed": "No se pudieron cargar las etiquetas.",
+    "unavailableTag": "Etiqueta no disponible",
+    "tagTargetMismatch": "Quita y vuelve a añadir las etiquetas afectadas para seleccionar definiciones para los tipos de destino actuales.",
     "empty": "Esta acción no tiene campos de entrada.",
     "browseSources": "Explorar orígenes",
     "objectFields": "Campos de objeto",

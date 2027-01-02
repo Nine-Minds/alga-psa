@@ -42,7 +42,14 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
 }));
 
 import { getOnBehalfDefinitionFormAction, submitOnBehalfServiceRequestAction } from '../../app/msp/service-requests/onBehalfActions';
+import { getServiceRequestSubmissionPaymentLinkAction } from '../../app/msp/service-requests/actions';
+import { CLIENT_SUBMISSION_KEY_FIELD_NAME } from '../../components/service-requests/clientSubmissionKey';
 import { ApiServiceRequestController } from '../../lib/api/controllers/ApiServiceRequestController';
+import {
+  registerServiceRequestProviders,
+  resetServiceRequestProviderRegistry,
+} from '../../lib/service-requests/providers/registry';
+import { SERVICE_REQUEST_EXECUTION_MODES } from '../../lib/service-requests/domain';
 
 const nodeRequire = createRequire(import.meta.url);
 const permissionsDir = path.resolve(__dirname, '../../../migrations/utils/permissions');
@@ -466,13 +473,19 @@ describe('MSP submit service request on behalf of a client contact', () => {
       seam.user = { user_id: userId, tenant: f.tenant, user_type: 'internal', roles: [] };
     };
 
-    const submitForm = (definitionId: string, f: Fixture) => {
+    const submitForm = (definitionId: string, f: Fixture, clientSubmissionKey?: string) => {
       const form = new FormData();
       form.set('request_title', 'Laptop for new hire');
+      if (clientSubmissionKey) form.set(CLIENT_SUBMISSION_KEY_FIELD_NAME, clientSubmissionKey);
       return submitOnBehalfServiceRequestAction(f.clientId, f.contactWithUser, definitionId, form);
     };
 
-    const apiSubmit = async (f: Fixture, userId: string, definitionId: string) => {
+    const apiSubmit = async (
+      f: Fixture,
+      userId: string,
+      definitionId: string,
+      clientSubmissionKey?: string
+    ) => {
       const controller = new ApiServiceRequestController();
       const request = new NextRequest(`http://localhost/api/v1/service-requests/${definitionId}/submissions`, {
         method: 'POST',
@@ -481,6 +494,7 @@ describe('MSP submit service request on behalf of a client contact', () => {
           clientId: f.clientId,
           contactId: f.contactWithUser,
           payload: { request_title: 'Laptop for new hire' },
+          ...(clientSubmissionKey ? { clientSubmissionKey } : {}),
         }),
       });
       Object.assign(request, { context: { tenant: f.tenant, userId, user: seam.user } });
@@ -686,6 +700,213 @@ describe('MSP submit service request on behalf of a client contact', () => {
 
       expect(await countRows(f.tenant, 'service_request_submissions')).toBe(0);
       expect(await countRows(f.tenant, 'tickets')).toBe(0);
+    });
+
+    describe('payment link authorization and non-license defaults', () => {
+      const MOCK_PAYMENT_URL = 'https://checkout.stripe.com/c/pay/cs_auth_test_1';
+      const MOCK_EXPIRES_AT = '2027-01-03T12:00:00.000Z';
+      let getPaymentLinkSpy: ReturnType<typeof vi.fn>;
+
+      function registerMockPaymentProvider() {
+        getPaymentLinkSpy = vi.fn(async () => ({
+          url: MOCK_PAYMENT_URL,
+          expiresAt: MOCK_EXPIRES_AT,
+        }));
+        resetServiceRequestProviderRegistry();
+        registerServiceRequestProviders({
+          executionProviders: [
+            {
+              key: 'mock-payment-provider',
+              displayName: 'Mock Payment Provider',
+              executionMode: SERVICE_REQUEST_EXECUTION_MODES.WORKFLOW_ONLY,
+              validateConfig: () => ({ isValid: true }),
+              execute: async () => ({
+                status: 'awaiting_payment',
+                workflowExecutionId: 'stripe_session_cs_auth_test_1',
+                redirectUrl: MOCK_PAYMENT_URL,
+                redirectUrlExpiresAt: new Date(MOCK_EXPIRES_AT),
+              }),
+              getPaymentLink: getPaymentLinkSpy,
+            },
+            {
+              key: 'mock-workflow-provider',
+              displayName: 'Mock Workflow Provider',
+              executionMode: SERVICE_REQUEST_EXECUTION_MODES.WORKFLOW_ONLY,
+              validateConfig: () => ({ isValid: true }),
+              execute: async () => ({
+                status: 'succeeded',
+                workflowExecutionId: uuidv4(),
+                redirectUrl: 'https://example.com/non-payment-redirect',
+              }),
+            },
+          ],
+          formBehaviorProviders: [],
+          visibilityProviders: [],
+          templateProviders: [],
+        });
+      }
+
+      afterEach(() => {
+        resetServiceRequestProviderRegistry();
+      });
+
+      it('8: a caller refused on submit is also refused on replay and receives no payment link', async () => {
+        registerMockPaymentProvider();
+        const f = await createFixture();
+        await seedDefaultRoles(f);
+        await assignDefaultRole(f, f.technicianId, 'Technician');
+        const definitionId = await createDefinition(f);
+        await t(f.tenant, 'service_request_definitions')
+          .where({ definition_id: definitionId })
+          .update({ execution_provider: 'mock-payment-provider', execution_config: {} });
+        await t(f.tenant, 'service_request_definition_versions')
+          .where({ definition_id: definitionId })
+          .update({ execution_provider: 'mock-payment-provider', execution_config: {} });
+
+        // First submit succeeds with Technician role
+        const key = uuidv4();
+        asUser(f, f.technicianId);
+        const first = await apiSubmit(f, f.technicianId, definitionId, key);
+        expect(first.status).toBe(201);
+        const firstBody = await first.json();
+        expect(firstBody.data.paymentLink).toEqual({
+          url: MOCK_PAYMENT_URL,
+          expiresAt: MOCK_EXPIRES_AT,
+        });
+
+        // Revoke ticket:create from the caller, then attempt to replay the same key
+        await t(f.tenant, 'user_roles').where({ user_id: f.technicianId }).del();
+        await assignCustomRole(f, f.technicianId, [['client', 'read'], ['contact', 'read']]);
+        getPaymentLinkSpy.mockClear();
+
+        const staffReplay = await submitForm(definitionId, f, key);
+        expect(staffReplay).toMatchObject({ status: 'error', code: 'forbidden' });
+
+        const apiReplay = await apiSubmit(f, f.technicianId, definitionId, key);
+        expect(apiReplay.status).toBe(403);
+        const apiReplayText = await apiReplay.text();
+        expect(apiReplayText).not.toContain(MOCK_PAYMENT_URL);
+        expect(getPaymentLinkSpy).not.toHaveBeenCalled();
+      });
+
+      it('9: getServiceRequestSubmissionPaymentLinkAction enforces service:read, definition ownership, and tenant isolation', async () => {
+        registerMockPaymentProvider();
+        const f = await createFixture();
+        await seedDefaultRoles(f);
+        const definitionId = await createDefinition(f);
+        const otherDefinitionId = await createDefinition(f);
+        await t(f.tenant, 'service_request_definitions')
+          .where({ definition_id: definitionId })
+          .update({ execution_provider: 'mock-payment-provider', execution_config: {} });
+        await t(f.tenant, 'service_request_definition_versions')
+          .where({ definition_id: definitionId })
+          .update({ execution_provider: 'mock-payment-provider', execution_config: {} });
+
+        // Create an awaiting_payment submission
+        await assignDefaultRole(f, f.technicianId, 'Technician');
+        asUser(f, f.technicianId);
+        const submitted = await submitForm(definitionId, f);
+        expect(submitted.status).toBe('success');
+        if (submitted.status !== 'success') throw new Error('expected success');
+        const submissionId = submitted.submissionId;
+
+        // Without service:read -> refused, provider never called
+        const noServiceReadUserId = uuidv4();
+        await createUser(f.tenant, noServiceReadUserId, 'no-service-read', { user_type: 'internal' });
+        await assignCustomRole(f, noServiceReadUserId, [
+          ['ticket', 'create'],
+          ['client', 'read'],
+          ['contact', 'read'],
+        ]);
+        asUser(f, noServiceReadUserId);
+        getPaymentLinkSpy.mockClear();
+        await expect(
+          getServiceRequestSubmissionPaymentLinkAction(definitionId, submissionId)
+        ).rejects.toMatchObject({ status: 403 });
+        expect(getPaymentLinkSpy).not.toHaveBeenCalled();
+
+        // With service:read on matching definition -> returns payment link
+        const readerUserId = uuidv4();
+        await createUser(f.tenant, readerUserId, 'service-reader', { user_type: 'internal' });
+        await assignCustomRole(f, readerUserId, [['service', 'read']]);
+        asUser(f, readerUserId);
+        await expect(
+          getServiceRequestSubmissionPaymentLinkAction(definitionId, submissionId)
+        ).resolves.toEqual({ url: MOCK_PAYMENT_URL, expiresAt: MOCK_EXPIRES_AT });
+        expect(getPaymentLinkSpy).toHaveBeenCalledTimes(1);
+
+        // Wrong definitionId in the same tenant -> 404, provider never called
+        getPaymentLinkSpy.mockClear();
+        await expect(
+          getServiceRequestSubmissionPaymentLinkAction(otherDefinitionId, submissionId)
+        ).rejects.toMatchObject({ status: 404 });
+        expect(getPaymentLinkSpy).not.toHaveBeenCalled();
+
+        // Another tenant's user with service:read -> 404, provider never called
+        const otherTenantFixture = await createFixture();
+        await seedDefaultRoles(otherTenantFixture);
+        const otherTenantReaderId = uuidv4();
+        await createUser(otherTenantFixture.tenant, otherTenantReaderId, 'other-reader', {
+          user_type: 'internal',
+        });
+        await assignCustomRole(otherTenantFixture, otherTenantReaderId, [['service', 'read']]);
+        asUser(otherTenantFixture, otherTenantReaderId);
+        getPaymentLinkSpy.mockClear();
+        await expect(
+          getServiceRequestSubmissionPaymentLinkAction(definitionId, submissionId)
+        ).rejects.toMatchObject({ status: 404 });
+        expect(getPaymentLinkSpy).not.toHaveBeenCalled();
+      });
+
+      it('10: ticket and workflow requests return paymentLink: null and keep existing behavior', async () => {
+        registerMockPaymentProvider();
+        const f = await createFixture();
+        await seedDefaultRoles(f);
+        await assignDefaultRole(f, f.technicianId, 'Technician');
+        asUser(f, f.technicianId);
+
+        // Ticket-only request
+        const ticketDefId = await createDefinition(f);
+        const ticketKey = uuidv4();
+        const ticketStaff = await submitForm(ticketDefId, f, ticketKey);
+        expect(ticketStaff).toMatchObject({
+          status: 'success',
+          executionStatus: 'succeeded',
+          replayed: false,
+          paymentLink: null,
+        });
+        expect((ticketStaff as any).ticketId).toBeTruthy();
+
+        const ticketApiReplay = await apiSubmit(f, f.technicianId, ticketDefId, ticketKey);
+        expect(ticketApiReplay.status).toBe(200);
+        const ticketApiBody = await ticketApiReplay.json();
+        expect(ticketApiBody.data).toEqual({
+          submissionId: (ticketStaff as any).submissionId,
+          executionStatus: 'succeeded',
+          ticketId: (ticketStaff as any).ticketId,
+          paymentLink: null,
+        });
+
+        // Workflow request (even when provider returns a redirectUrl on succeeded, never labeled paymentLink)
+        const workflowDefId = await createDefinition(f);
+        await t(f.tenant, 'service_request_definitions')
+          .where({ definition_id: workflowDefId })
+          .update({ execution_provider: 'mock-workflow-provider', execution_config: {} });
+        await t(f.tenant, 'service_request_definition_versions')
+          .where({ definition_id: workflowDefId })
+          .update({ execution_provider: 'mock-workflow-provider', execution_config: {} });
+
+        const workflowKey = uuidv4();
+        const workflowApi = await apiSubmit(f, f.technicianId, workflowDefId, workflowKey);
+        expect(workflowApi.status).toBe(201);
+        const workflowBody = await workflowApi.json();
+        expect(workflowBody.data).toEqual({
+          submissionId: expect.any(String),
+          executionStatus: 'succeeded',
+          ticketId: null,
+          paymentLink: null,
+        });
+      });
     });
   });
 });

@@ -8,9 +8,22 @@ import { v4 as uuidv4 } from 'uuid';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { createUser } from '../../../test-utils/testDataFactory';
 
-export async function createRole(db: Knex, tenant: string, name = `role-${uuidv4()}`, portal = false): Promise<string> {
+export async function createRole(
+  db: Knex,
+  tenant: string,
+  name = `role-${uuidv4()}`,
+  portal = false,
+  systemRoleKey?: string | null,
+): Promise<string> {
   const roleId = uuidv4();
-  await db('roles').insert({ tenant, role_id: roleId, role_name: name, msp: !portal, client: portal });
+  await db('roles').insert({
+    tenant,
+    role_id: roleId,
+    role_name: name,
+    msp: !portal,
+    client: portal,
+    ...(systemRoleKey !== undefined ? { system_role_key: systemRoleKey } : {}),
+  });
   return roleId;
 }
 

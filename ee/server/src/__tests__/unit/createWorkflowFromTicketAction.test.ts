@@ -125,6 +125,14 @@ describe('createWorkflowFromTicketAction', () => {
     expect(m.createDefinition).not.toHaveBeenCalled();
   });
 
+  it('passes on a refused draft and audits nothing', async () => {
+    const refusal = { actionError: 'A tag name isn’t valid.', messageKey: 'msp/workflows:serverErrors.tagInvalidName' };
+    m.createDefinition.mockResolvedValue(refusal);
+    await expect(createWorkflowFromTicketAction(input)).resolves.toEqual(refusal);
+    expect(m.auditLog).not.toHaveBeenCalled();
+    expect(m.transaction).not.toHaveBeenCalled();
+  });
+
   it('creates a manual draft (no trigger, empty payload schema) and audits it', async () => {
     const result = await createWorkflowFromTicketAction(input);
     expect(result).toEqual({ workflowId: 'wf-1' });

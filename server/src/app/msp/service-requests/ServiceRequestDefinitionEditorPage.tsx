@@ -12,6 +12,7 @@ import {
   deleteServiceRequestDefinitionSubmissionAction,
   getServiceRequestDefinitionSubmissionDetailAction,
   getServiceRequestDefinitionEditorDataAction,
+  getServiceRequestSubmissionPaymentLinkAction,
   getServiceRequestTicketRoutingBoardDataAction,
   getServiceRequestTicketRoutingReferenceDataAction,
   listServiceRequestDefinitionSubmissionsAction,
@@ -64,6 +65,7 @@ import {
   type ServiceRequestAudienceInitialValue,
 } from './ServiceRequestAudienceEditor';
 import { SubmissionMappingPanel } from './SubmissionMappingPanel';
+import { PaymentLinkActions } from './PaymentLinkActions';
 import { SERVICE_REQUEST_ICON_OPTIONS } from '../../../lib/service-requests/iconCatalog';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
@@ -87,7 +89,10 @@ import {
   normalizeBasicFormSchema,
   type BasicFormField,
 } from '../../../lib/service-requests/formSchema';
-import type { ServiceRequestSubmissionDeleteBlockedReasonCode } from '../../../lib/service-requests/providers/contracts';
+import type {
+  ServiceRequestPaymentLink,
+  ServiceRequestSubmissionDeleteBlockedReasonCode,
+} from '../../../lib/service-requests/providers/contracts';
 import {
   findUnknownServiceRequestTemplateTokens,
   getServiceRequestTemplateFields,
@@ -194,6 +199,88 @@ function FieldRow({ label, value }: { label: string; value: React.ReactNode }) {
     <div className="grid grid-cols-[180px_1fr] gap-block text-sm">
       <div className="font-medium text-[rgb(var(--color-text-700))]">{label}</div>
       <div className="text-[rgb(var(--color-text-900))] break-words">{value}</div>
+    </div>
+  );
+}
+
+function SubmissionPaymentLinkCell({
+  definitionId,
+  submissionId,
+}: {
+  definitionId: string;
+  submissionId: string;
+}) {
+  const { t } = useTranslation('msp/service-requests');
+  const [loading, setLoading] = useState(false);
+  const [paymentLink, setPaymentLink] = useState<ServiceRequestPaymentLink | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const activeSubmissionRef = React.useRef(submissionId);
+
+  useEffect(() => {
+    activeSubmissionRef.current = submissionId;
+    setLoading(false);
+    setPaymentLink(null);
+    setUnavailable(false);
+  }, [submissionId]);
+
+  const handleLoad = async () => {
+    const requestedSubmissionId = submissionId;
+    setLoading(true);
+    setUnavailable(false);
+    try {
+      const link = await getServiceRequestSubmissionPaymentLinkAction(definitionId, requestedSubmissionId);
+      if (activeSubmissionRef.current !== requestedSubmissionId) return;
+      if (link) {
+        setPaymentLink(link);
+        setUnavailable(false);
+      } else {
+        setPaymentLink(null);
+        setUnavailable(true);
+      }
+    } catch {
+      if (activeSubmissionRef.current !== requestedSubmissionId) return;
+      setPaymentLink(null);
+      setUnavailable(true);
+    } finally {
+      if (activeSubmissionRef.current === requestedSubmissionId) {
+        setLoading(false);
+      }
+    }
+  };
+
+  if (paymentLink) {
+    return (
+      <PaymentLinkActions
+        paymentLink={paymentLink}
+        idPrefix="service-request-submission-payment-link"
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-head">
+      <Button
+        id="service-request-submission-get-payment-link-button"
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={loading}
+        onClick={handleLoad}
+      >
+        {loading
+          ? t('editor.submissions.loadingPaymentLink', { defaultValue: 'Loading payment link…' })
+          : unavailable
+            ? t('editor.submissions.retryPaymentLink', { defaultValue: 'Try again' })
+            : t('editor.submissions.getPaymentLink', { defaultValue: 'Get payment link' })}
+      </Button>
+      {unavailable && (
+        <p role="alert" className="text-xs text-[rgb(var(--color-text-600))]">
+          {t('editor.submissions.paymentLinkUnavailable', {
+            defaultValue:
+              'The payment link is unavailable. The checkout may have expired or been paid, or Stripe could not be reached.',
+          })}
+        </p>
+      )}
     </div>
   );
 }
@@ -1784,6 +1871,17 @@ export default function ServiceRequestDefinitionEditorPage() {
                 label={t('editor.submissions.status')}
                 value={submissionStatusLabel(selectedSubmissionDetail.execution_status, t)}
               />
+              {selectedSubmissionDetail.execution_status === 'awaiting_payment' && (
+                <FieldRow
+                  label={t('editor.submissions.paymentLink')}
+                  value={
+                    <SubmissionPaymentLinkCell
+                      definitionId={definitionId}
+                      submissionId={selectedSubmissionDetail.submission_id}
+                    />
+                  }
+                />
+              )}
               <FieldRow
                 label={t('editor.submissions.formVersion')}
                 value={t('editor.submissions.formVersionValue', {

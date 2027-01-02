@@ -1,7 +1,7 @@
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import logger from '@alga-psa/core/logger';
-import { tenantDb } from '@alga-psa/db';
+import { resolveMspAdminRoleId, tenantDb } from '@alga-psa/db';
 import {
   OPEN_EXCEPTION_STATUSES,
   accountingProviderLabel,
@@ -17,6 +17,8 @@ import type {
   SyncExceptionService,
   SyncExceptionType,
 } from './syncExceptions.types';
+
+export { OPEN_EXCEPTION_STATUSES };
 
 /**
  * Files sync exceptions as system workflow tasks in the existing task inbox
@@ -34,7 +36,8 @@ const CLOSED_EXCEPTION_STATUSES = ['completed', 'cancelled', 'canceled'];
  * UUID, so the task is closed to everyone, whereas an unassigned one is open to every
  * internal user. A later occurrence with a resolvable role replaces it.
  */
-const SEALED_ROLES = JSON.stringify(['00000000-0000-0000-0000-000000000000']);
+export const SEALED_ROLE_ID = '00000000-0000-0000-0000-000000000000';
+const SEALED_ROLES = JSON.stringify([SEALED_ROLE_ID]);
 
 /** `cause` says why there is no `roleId`. Not a union: some compiles lack strictNullChecks. */
 interface AdminRoleLookup {
@@ -190,19 +193,17 @@ export class WorkflowTaskSyncExceptionService implements SyncExceptionService {
 
   /**
    * Only assignees may open an assigned task, so exception tasks carry the tenant's
-   * MSP admin role. The client portal has its own role named "Admin".
+   * built-in MSP Admin role (`system_role_key = 'msp_admin'`). Name matching is never used
+   * because the client portal also has an "Admin" role and MSP roles may be renamed.
    * Only a found role is cached; anything else is looked up again next time.
    */
   private getAdminRole(): Promise<AdminRoleLookup> {
     if (!this.adminRolePromise) {
-      this.adminRolePromise = this.scopedDb().table('roles')
-        .where({ msp: true })
-        .whereRaw('LOWER(role_name) = ?', ['admin'])
-        .first<{ role_id: string } | undefined>('role_id')
+      this.adminRolePromise = resolveMspAdminRoleId(this.knex, this.tenantId)
         .then(
-          (row): AdminRoleLookup => row
-            ? { roleId: row.role_id }
-            : { roleId: null, cause: 'no MSP role named Admin' },
+          (roleId): AdminRoleLookup => roleId
+            ? { roleId }
+            : { roleId: null, cause: 'no MSP Admin role with system_role_key=msp_admin' },
           (error): AdminRoleLookup => ({
             roleId: null,
             lookupFailed: true,
@@ -490,7 +491,6 @@ export class WorkflowTaskSyncExceptionService implements SyncExceptionService {
       },
       options.subject,
     );
-
     const row = await query
       .count<{ count: string }[]>('* as count')
       .first();

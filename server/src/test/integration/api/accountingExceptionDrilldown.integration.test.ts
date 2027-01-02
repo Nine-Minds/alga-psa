@@ -169,14 +169,19 @@ describe('accounting exception drilldown & lifecycle sync (real Postgres)', () =
       },
     };
 
-    // Rename any seeded Admin roles so our controlled roles are deterministic.
+    // Rename any seeded Admin roles and clear system_role_key so our controlled roles are deterministic.
     await ctx.db('roles')
       .where({ tenant: tenantId })
-      .whereRaw("LOWER(role_name) = 'admin'")
-      .update({ role_name: ctx.db.raw("role_name || ' (seeded)'") });
+      .where(function () {
+        this.whereRaw("LOWER(role_name) = 'admin'").orWhere({ system_role_key: 'msp_admin' });
+      })
+      .update({
+        role_name: ctx.db.raw("role_name || ' (seeded)'"),
+        system_role_key: null,
+      });
 
     portalAdminRole = await createRole(ctx.db, tenantId, 'Admin', true);
-    mspAdminRole = await createRole(ctx.db, tenantId, 'Admin', false);
+    mspAdminRole = await createRole(ctx.db, tenantId, 'Admin', false, 'msp_admin');
     catalogOnlyRole = await createRole(ctx.db, tenantId, 'Accounting Viewer', false);
 
     await grantPermission(ctx.db, tenantId, mspAdminRole, 'accounting_integrations', 'catalog_read');

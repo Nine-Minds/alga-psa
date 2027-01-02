@@ -18,6 +18,10 @@
       "types": "./src/kernel/*.ts",
       "import": "./dist/kernel/*.js"
     },
+    "./clientBillingColumns": {
+      "import": "./dist/clientBillingColumns.js",
+      "types": "./src/clientBillingColumns.ts"
+    },
     "./catalogCostAccess": {
       "import": "./dist/catalogCostAccess.js",
       "types": "./src/catalogCostAccess.ts"

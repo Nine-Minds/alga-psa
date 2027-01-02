@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { runWithApiKeyUser } from '@alga-psa/auth';
+import { getActionErrorMessageKey, isActionMessageError } from '@alga-psa/ui/lib/errorHandling';
 import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
 import { authenticateApiKeyRequest } from 'server/src/lib/api/middleware/apiAuthMiddleware';
 import { apiWriteOrigin } from 'server/src/lib/api/middleware/apiWriteOrigin';
@@ -24,6 +25,17 @@ export async function runWorkflowV2RouteWithAuth<T>(req: NextRequest, fn: () => 
   const apiRequest = await authenticateApiKeyRequest(req);
   const user = apiRequest.context!.user as unknown as IUserWithRoles;
   return runWithWriteOrigin(apiWriteOrigin(apiRequest.context!), () => runWithApiKeyUser(user, fn));
+}
+
+/** Actions return an expected refusal as data, which must not reach an API caller as a success. */
+export function workflowV2ActionResponse(result: unknown, init?: ResponseInit) {
+  if (isActionMessageError(result)) {
+    return NextResponse.json(
+      { error: result.actionError, messageKey: getActionErrorMessageKey(result) },
+      { status: 400 }
+    );
+  }
+  return NextResponse.json(result, init);
 }
 
 export function handleWorkflowV2ApiError(error: unknown) {

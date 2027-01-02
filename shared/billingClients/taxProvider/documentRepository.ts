@@ -11,8 +11,9 @@ import type { Knex } from 'knex';
 
 const TABLE = 'tax_provider_documents';
 
-/** Fixed by the table's check constraint. */
+/** Fixed by the table's check constraints. */
 export type TaxProviderDocumentStatus = 'pending' | 'calculated' | 'failed' | 'committed' | 'voided';
+export type TaxProviderTaxDateSource = 'original_invoice' | 'credit_note';
 
 export interface TaxProviderDocument {
   tenant: string;
@@ -25,6 +26,9 @@ export interface TaxProviderDocument {
   totalAmount: number | null;
   taxableAmount: number | null;
   taxAmount: number | null;
+  taxDate: string | null;
+  taxDateSource: TaxProviderTaxDateSource | null;
+  originalDocumentCode: string | null;
   calculatedAt: Date | null;
   committedAt: Date | null;
   createdAt: Date;
@@ -51,6 +55,9 @@ function toDocument(row: any): TaxProviderDocument {
     totalAmount: minorUnits(row.total_amount),
     taxableAmount: minorUnits(row.taxable_amount),
     taxAmount: minorUnits(row.tax_amount),
+    taxDate: row.tax_date ?? null,
+    taxDateSource: row.tax_date_source ?? null,
+    originalDocumentCode: row.original_document_code ?? null,
     calculatedAt: row.calculated_at,
     committedAt: row.committed_at,
     createdAt: row.created_at,
@@ -85,6 +92,9 @@ export async function markTaxProviderDocumentPending(
     total_amount: null,
     taxable_amount: null,
     tax_amount: null,
+    tax_date: null,
+    tax_date_source: null,
+    original_document_code: null,
     calculated_at: null,
     // Bound, not now(): Citus rejects non-IMMUTABLE functions in DO UPDATE SET on distributed tables.
     updated_at: new Date(),
@@ -94,6 +104,48 @@ export async function markTaxProviderDocumentPending(
     .insert({ tenant, invoice_id: input.invoiceId, ...reset })
     .onConflict(['tenant', 'invoice_id'])
     .merge({ ...reset, input_version: knex.raw('??.input_version + 1', [TABLE]) })
+    .returning('*');
+  return toDocument(row);
+}
+
+/**
+ * Records a credit note's refund document identity and tax-date provenance when
+ * queueing `refund`. Preserves an existing row's `input_version` and `status`
+ * (e.g. a calculated negative draft), or creates one at version 1 (`pending`)
+ * for credit notes finalized without a prior draft calculation.
+ */
+export async function prepareTaxProviderRefundDocument(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  input: {
+    invoiceId: string;
+    provider: string;
+    documentCode: string;
+    taxDate: string;
+    taxDateSource: TaxProviderTaxDateSource;
+    originalDocumentCode: string | null;
+  },
+): Promise<TaxProviderDocument> {
+  const refundFields = {
+    provider: input.provider,
+    document_code: input.documentCode,
+    tax_date: input.taxDate,
+    tax_date_source: input.taxDateSource,
+    original_document_code: input.originalDocumentCode,
+    // Bound, not now(): Citus rejects non-IMMUTABLE functions in DO UPDATE SET on distributed tables.
+    updated_at: new Date(),
+  };
+  const [row] = await tenantDb(knex, tenant)
+    .table(TABLE)
+    .insert({
+      tenant,
+      invoice_id: input.invoiceId,
+      status: 'pending',
+      input_version: 1,
+      ...refundFields,
+    })
+    .onConflict(['tenant', 'invoice_id'])
+    .merge(refundFields)
     .returning('*');
   return toDocument(row);
 }
@@ -158,4 +210,47 @@ export async function transitionTaxProviderDocument(
   if (change.to === 'pending' || change.to === 'calculated') values.committed_at = null;
 
   return (await query.update(values)) > 0;
+}
+
+/**
+ * Records a committed refund outcome from the provider. Transitions only from
+ * `pending`, `calculated`, or `failed` to `committed` (and only when
+ * `inputVersion` matches, if supplied), so repeats and stale versions do not
+ * overwrite a committed or newer document.
+ */
+export async function recordTaxProviderRefund(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  invoiceId: string,
+  refund: {
+    documentCode: string;
+    inputVersion?: number;
+    totalAmount: number;
+    taxableAmount: number;
+    taxAmount: number;
+    taxDate: string;
+    taxDateSource: TaxProviderTaxDateSource;
+    originalDocumentCode: string | null;
+  },
+): Promise<boolean> {
+  const query = tenantDb(knex, tenant)
+    .table(TABLE)
+    .where({ invoice_id: invoiceId })
+    .whereIn('status', ['pending', 'calculated', 'failed']);
+  if (refund.inputVersion !== undefined) query.where({ input_version: refund.inputVersion });
+
+  const updated = await query.update({
+    document_code: refund.documentCode,
+    status: 'committed',
+    total_amount: refund.totalAmount,
+    taxable_amount: refund.taxableAmount,
+    tax_amount: refund.taxAmount,
+    tax_date: refund.taxDate,
+    tax_date_source: refund.taxDateSource,
+    original_document_code: refund.originalDocumentCode,
+    last_error: null,
+    committed_at: knex.fn.now(),
+    updated_at: knex.fn.now(),
+  });
+  return updated > 0;
 }

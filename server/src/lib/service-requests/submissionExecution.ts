@@ -318,6 +318,11 @@ export async function executeAndSettleSubmission(
     executionStatus: result.status,
     createdTicketId: result.createdTicketId,
     workflowExecutionId: result.workflowExecutionId,
-    ...(result.status !== 'failed' ? { redirectUrl: result.redirectUrl } : {}),
+    ...(result.status !== 'failed'
+      ? {
+          redirectUrl: result.redirectUrl,
+          redirectUrlExpiresAt: result.redirectUrlExpiresAt,
+        }
+      : {}),
   };
 }

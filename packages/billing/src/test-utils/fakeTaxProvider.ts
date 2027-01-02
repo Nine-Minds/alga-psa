@@ -23,7 +23,16 @@ export interface FakeTaxProviderDocument {
   calculation: TaxProviderCalculation;
 }
 
-export function createFakeTaxProvider({ id = 'fake', ratePercent = 10 } = {}) {
+export function createFakeTaxProvider({
+  id = 'fake',
+  ratePercent = 10,
+  rateForDate,
+}: {
+  id?: string;
+  ratePercent?: number;
+  /** Optional date-based rate resolver (`documentDate` for sales, `taxDate` for refunds). */
+  rateForDate?: (date: string) => number;
+} = {}) {
   const store = new Map<string, Map<string, FakeTaxProviderDocument>>();
   let fault: FakeTaxProviderFault | null = null;
   let remaining = 0;
@@ -55,12 +64,13 @@ export function createFakeTaxProvider({ id = 'fake', ratePercent = 10 } = {}) {
     return structuredClone(result);
   }
 
-  const calculateTax = (input: TaxProviderDocumentInput, sign: 1 | -1): TaxProviderCalculation => {
+  const calculateTax = (input: TaxProviderDocumentInput, sign: 1 | -1, taxDate = input.documentDate): TaxProviderCalculation => {
+    const appliedRate = rateForDate ? rateForDate(taxDate) : ratePercent;
     const lines = input.lines.map((line) => {
       const taxable = line.isExempt || input.exemption.isExempt ? 0 : line.amount;
       // Round before applying the sign, so a refund mirrors its invoice exactly.
       const taxableAmount = sign * taxable;
-      const taxAmount = sign * Math.round((taxable * ratePercent) / 100);
+      const taxAmount = sign * Math.round((taxable * appliedRate) / 100);
       return {
         lineId: line.lineId,
         taxableAmount,
@@ -70,7 +80,7 @@ export function createFakeTaxProvider({ id = 'fake', ratePercent = 10 } = {}) {
           jurisdictionCode: 'FAKE',
           jurisdictionName: 'Fake State',
           taxName: 'Fake tax',
-          ratePercent,
+          ratePercent: appliedRate,
           taxableAmount,
           taxAmount,
         }],
@@ -127,7 +137,7 @@ export function createFakeTaxProvider({ id = 'fake', ratePercent = 10 } = {}) {
           if (recorded.kind !== 'refund') refuse(`Document ${input.documentCode} is not a refund.`, 'rejected');
           return recorded.calculation;
         }
-        const calculation = calculateTax(input, -1);
+        const calculation = calculateTax(input, -1, input.taxDate);
         documents.set(input.documentCode, { kind: 'refund', status: 'committed', calculation });
         return calculation;
       }),
