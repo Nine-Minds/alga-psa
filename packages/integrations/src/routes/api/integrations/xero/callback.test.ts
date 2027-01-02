@@ -267,6 +267,21 @@ describe('Xero OAuth callback route', () => {
     expect(mocks.axiosPost).toHaveBeenCalledTimes(1);
   });
 
+  // https://developer.xero.com/documentation/guides/oauth2/auth-flow: "Refresh tokens expire after 60 days."
+  it('stores a 60 day refresh-token expiry when the token response gives none', async () => {
+    mocks.axiosPost.mockResolvedValue({
+      data: { access_token: 'access-token-1', refresh_token: 'refresh-token-1', expires_in: 1800, scope: 'offline_access' },
+    });
+    const { state, cookie } = await startFlow();
+    const before = Date.now();
+
+    await callbackGET(callbackRequest(state, { cookie }));
+
+    const stored = mocks.upsertStoredXeroConnections.mock.calls[0][1]['conn-1'];
+    const days = (Date.parse(stored.refreshTokenExpiresAt) - before) / (24 * 60 * 60 * 1000);
+    expect(Math.round(days)).toBe(60);
+  });
+
   it('exchanges the token using the server-stored verifier (never the browser state)', async () => {
     const { state, cookie } = await startFlow();
     const attempt = _peekXeroConnectAttemptForTests(state)!;

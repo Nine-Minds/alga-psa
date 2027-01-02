@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { parseExpression } from 'cron-parser';
+import { CronExpressionParser } from 'cron-parser';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const tenantHandlerMock = vi.fn();
@@ -91,7 +91,7 @@ function firesBetween(
   maxCount = Number.POSITIVE_INFINITY,
 ): number {
   const endMs = new Date(end).getTime();
-  const it = parseExpression(cron, {
+  const it = CronExpressionParser.parse(cron, {
     tz,
     currentDate: new Date(new Date(start).getTime() - 1),
     endDate: new Date(endMs),

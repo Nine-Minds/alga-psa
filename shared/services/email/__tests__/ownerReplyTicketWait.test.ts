@@ -25,7 +25,10 @@ vi.mock('redis', () => ({
     const push = (key: string, value: string) => { (key.endsWith(':dlq') ? state.dlq : state.ready).push(value); };
     return {
       on: () => undefined,
+      isOpen: true,
+      isReady: true,
       connect: async () => undefined,
+      disconnect: async () => undefined,
       rPush: async (key: string, value: string) => { push(key, value); return 1; },
       zRangeByScore: async () => [],
       eval: async (script: string, { arguments: [now] }: { arguments: string[] }) => {
