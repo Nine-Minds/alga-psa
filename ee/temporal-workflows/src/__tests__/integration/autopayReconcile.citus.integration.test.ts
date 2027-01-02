@@ -198,6 +198,19 @@ describe('hourly auto-pay reconcile on Citus', () => {
     expect(create.mock.calls.map(([tenant]) => tenant).sort()).toEqual([enabled, pendingAch, effectsOnly].sort());
   });
 
+  it('still resumes a protected card debit for a tenant with auto-pay off, and nothing else', async () => {
+    const tenant = await seedTenant({ autopayEnabled: false });
+    const client = await seedClient(tenant);
+    const protectedInvoice = await seedInvoice(client);
+    await seedAttempt(client, protectedInvoice, { status: 'processing', submission_pending: true });
+    await seedInvoice(client);
+
+    await expect(listAutopayReconcileWork()).resolves.toEqual([
+      { tenantId: tenant, invoiceId: protectedInvoice, hasOpenAttempt: true, resumeProtectedAttempt: true },
+    ]);
+    expect(mocks.logger.error).not.toHaveBeenCalled();
+  });
+
   it('returns exactly the missed and open invoices for a tenant', async () => {
     const tenant = await seedTenant();
     const enrolled = await seedClient(tenant);

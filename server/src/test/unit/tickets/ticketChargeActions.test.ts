@@ -23,16 +23,20 @@ vi.mock('@alga-psa/auth', () => ({
   hasPermission: mocks.permission,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: mocks.permission }));
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: mocks.permission }));
 vi.mock('@alga-psa/authorization/ticketRecordAuthorization', () => ({
   authorizeTicketRecordAccess: mocks.recordAccess,
   TicketRecordAccessDeniedError: mocks.TicketRecordAccessDeniedError,
+  TicketRecordNotFoundError: class extends Error {},
 }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: mocks.connect,
   tenantDb: mocks.facade,
   withTransaction: (_db: unknown, callback: (trx: object) => unknown) => callback({}),
 }));
-vi.mock('@alga-psa/inventory/lib', () => ({
+vi.mock('@alga-psa/inventory/lib', async () => ({
+  // The real gates, so these cases still fail when the record or permission check is dropped.
+  ...(await import('@alga-psa/inventory/lib/materialAuthorization')),
   MaterialValidationError: class extends Error {},
   validateTicketMaterialBilling: async (_trx: unknown, _tenant: string, _client: unknown, fields: object) => fields,
   queryActiveClientContracts: vi.fn(),
@@ -176,7 +180,7 @@ describe('ticket fixed-fee actions', () => {
   ] as const)('requires ticket update permission to %s', async (_name, mutate) => {
     mocks.permission.mockResolvedValue(false);
     expect(await mutate()).toHaveProperty('permissionError');
-    expect(mocks.permission).toHaveBeenCalledWith(expect.anything(), 'ticket', 'update');
+    expect(mocks.permission.mock.calls[0]?.slice(1, 3)).toEqual(['ticket', 'update']);
     expect(mocks.connect).not.toHaveBeenCalled();
     expect(mocks.consume).not.toHaveBeenCalled();
     expect(mocks.movement).not.toHaveBeenCalled();

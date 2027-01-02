@@ -15,8 +15,10 @@ const state = vi.hoisted(() => {
     writes: [],
   };
   const column = (name: string) => name.split('.').pop()!;
+  const tableName = (name: string) => name.split(' as ')[0];
 
-  function query(table: string) {
+  function query(tableRef: string) {
+    const table = tableName(tableRef);
     const filters: Array<(row: any) => boolean> = [];
     const joins: Array<{ table: string; left: string; right: string }> = [];
     const rows = () => {
@@ -48,11 +50,12 @@ const state = vi.hoisted(() => {
         return builder;
       },
       join(other: string, left: string, right: string) {
-        joins.push({ table: other, left, right });
+        joins.push({ table: tableName(other), left, right });
         return builder;
       },
       select: () => builder,
       first: async () => rows()[0],
+      pluck: async (key: string) => rows().map((row) => row[column(key)]),
       insert(value: any) {
         world.writes.push(`insert:${table}`);
         const inserted = (Array.isArray(value) ? value : [value])
@@ -142,6 +145,15 @@ vi.mock('@alga-psa/db/models/user', () => ({
     getUserRoles: async (_trx: unknown, userId: string) => state.world.tables.user_roles
       .filter((row) => row.user_id === userId)
       .map((row) => state.world.tables.roles.find((role) => role.role_id === row.role_id)),
+    getUserRolesWithPermissions: async (_trx: unknown, userId: string) => {
+      const { user_roles, roles, role_permissions, permissions } = state.world.tables;
+      const roleIds = user_roles.filter((row) => row.user_id === userId).map((row) => row.role_id);
+      return roles.filter((role) => roleIds.includes(role.role_id)).map((role) => ({
+        ...role,
+        permissions: permissions.filter((permission) => role_permissions.some((grant) =>
+          grant.role_id === role.role_id && grant.permission_id === permission.permission_id)),
+      }));
+    },
     isInReportsToChain: vi.fn(async () => false),
   },
 }));
@@ -218,7 +230,9 @@ function seed(): Record<string, Row[]> {
       { role_id: 'client-admin', permission_id: 'user-read' },
       { role_id: 'client-user', permission_id: 'user-read' },
       { role_id: 'client-elevated', permission_id: 'not-held' },
+      { role_id: 'msp-role', permission_id: 'msp-user-update' },
     ],
+    permissions: [{ permission_id: 'msp-user-update', resource: 'user', action: 'update', msp: true }],
   };
 }
 

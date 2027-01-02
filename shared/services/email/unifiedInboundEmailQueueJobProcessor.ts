@@ -832,7 +832,7 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
 
 export async function fetchEmailPayloadsForJob(
   job: UnifiedInboundEmailQueueJob,
-  sourceReaders?: Map<EmailMessageDetails, () => Promise<string>>,
+  sourceReaders?: Map<EmailMessageDetails, () => Promise<Buffer>>,
 ): Promise<EmailMessageDetails[]> {
   if (job.provider === 'microsoft') {
     return [await fetchMicrosoftMessageForPointer(job)];
@@ -858,8 +858,8 @@ export async function fetchEmailPayloadsForJob(
     for (const messageId of messageIds) {
       const details = await adapter.getMessageDetails(messageId);
       detailsList.push(details);
-      sourceReaders?.set(details, async () => createHash('sha256')
-        .update(await adapter.downloadMessageSource(messageId)).digest('hex'));
+      let source: Promise<Buffer> | undefined;
+      sourceReaders?.set(details, () => source ??= adapter.downloadMessageSource(messageId));
     }
     return detailsList;
   }
@@ -1074,7 +1074,7 @@ export async function processUnifiedInboundEmailQueueJob(
   }
 
   let payloads: EmailMessageDetails[];
-  const sourceReaders = new Map<EmailMessageDetails, () => Promise<string>>();
+  const sourceReaders = new Map<EmailMessageDetails, () => Promise<Buffer>>();
   try {
     payloads = await fetchEmailPayloadsForJob(job, sourceReaders);
   } catch (error) {
@@ -1246,7 +1246,7 @@ export async function processUnifiedInboundEmailQueueJob(
         inboundAuthTrust,
       }, {
         collectDiagnostics: true,
-        loadSourceSha256: sourceReaders.get(emailData),
+        loadSourceMime: sourceReaders.get(emailData),
         mayRetryConversationFiles: fileWaitMs !== null,
       });
       const filesPending = result.outcome === 'conversation_accepted' && result.filesPending === true;

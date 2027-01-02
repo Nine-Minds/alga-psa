@@ -12480,10 +12480,18 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "approvalRequired": false,
     "parameters": [],
     "responseBodySchema": {
-      "type": "array",
-      "items": {
-        "$ref": "#/components/schemas/RmmIntegrationStatus"
-      }
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/RmmIntegrationStatus"
+          }
+        }
+      },
+      "required": [
+        "data"
+      ]
     }
   },
   {
@@ -12502,90 +12510,22 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "provider",
         "in": "path",
         "required": true,
-        "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing.",
+        "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider.",
         "schema": {
           "type": "string",
-          "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+          "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
         }
       }
     ],
     "responseBodySchema": {
       "type": "object",
       "properties": {
-        "provider": {
-          "type": "string",
-          "description": "RMM provider slug."
-        },
-        "integrationId": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "isActive": {
-          "type": "boolean",
-          "description": "Whether the integration is connected and enabled."
-        },
-        "syncStatus": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Last sync outcome: 'completed', 'error', 'syncing', or 'pending'."
-        },
-        "syncError": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Failure detail from the last run, when it failed."
-        },
-        "connectedAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time"
-        },
-        "lastSyncAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time",
-          "description": "Any sync, scheduled or manual. A manual full sync advances this too."
-        },
-        "lastIncrementalSyncAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time",
-          "description": "Only the recurring device sync writes this. Use it, not lastSyncAt, to answer whether the schedule is actually running: an integration can show a recent lastSyncAt from one manual sync while nothing recurring has ever run."
-        },
-        "deviceCount": {
-          "type": "integer",
-          "description": "Assets currently attributed to this provider."
-        },
-        "deviceSyncEnabled": {
-          "type": "boolean",
-          "description": "Whether a recurring device sync is scheduled."
-        },
-        "deviceSyncIntervalMinutes": {
-          "type": "integer",
-          "description": "Cadence in minutes, 15 to 1440. Meaningful only when deviceSyncEnabled is true."
+        "data": {
+          "$ref": "#/components/schemas/RmmIntegrationStatus"
         }
       },
       "required": [
-        "provider",
-        "integrationId",
-        "isActive",
-        "syncStatus",
-        "syncError",
-        "connectedAt",
-        "lastSyncAt",
-        "lastIncrementalSyncAt",
-        "deviceCount",
-        "deviceSyncEnabled",
-        "deviceSyncIntervalMinutes"
+        "data"
       ]
     }
   },
@@ -12605,10 +12545,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "provider",
         "in": "path",
         "required": true,
-        "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing.",
+        "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider.",
         "schema": {
           "type": "string",
-          "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+          "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
         }
       }
     ],
@@ -12623,7 +12563,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "integer",
           "minimum": 15,
           "maximum": 1440,
-          "description": "Cadence in minutes. Defaults to 60. Values outside 15 to 1440 are rejected rather than clamped, so the stored cadence is always the one requested. Every run spends provider API quota, and on some providers an incremental run still reads the whole device list."
+          "description": "Cadence in minutes. If omitted, the saved cadence is set to 60 minutes."
         }
       },
       "required": [
@@ -12633,80 +12573,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "responseBodySchema": {
       "type": "object",
       "properties": {
-        "provider": {
-          "type": "string",
-          "description": "RMM provider slug."
-        },
-        "integrationId": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "isActive": {
-          "type": "boolean",
-          "description": "Whether the integration is connected and enabled."
-        },
-        "syncStatus": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Last sync outcome: 'completed', 'error', 'syncing', or 'pending'."
-        },
-        "syncError": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Failure detail from the last run, when it failed."
-        },
-        "connectedAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time"
-        },
-        "lastSyncAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time",
-          "description": "Any sync, scheduled or manual. A manual full sync advances this too."
-        },
-        "lastIncrementalSyncAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time",
-          "description": "Only the recurring device sync writes this. Use it, not lastSyncAt, to answer whether the schedule is actually running: an integration can show a recent lastSyncAt from one manual sync while nothing recurring has ever run."
-        },
-        "deviceCount": {
-          "type": "integer",
-          "description": "Assets currently attributed to this provider."
-        },
-        "deviceSyncEnabled": {
-          "type": "boolean",
-          "description": "Whether a recurring device sync is scheduled."
-        },
-        "deviceSyncIntervalMinutes": {
-          "type": "integer",
-          "description": "Cadence in minutes, 15 to 1440. Meaningful only when deviceSyncEnabled is true."
+        "data": {
+          "$ref": "#/components/schemas/RmmIntegrationStatus"
         }
       },
       "required": [
-        "provider",
-        "integrationId",
-        "isActive",
-        "syncStatus",
-        "syncError",
-        "connectedAt",
-        "lastSyncAt",
-        "lastIncrementalSyncAt",
-        "deviceCount",
-        "deviceSyncEnabled",
-        "deviceSyncIntervalMinutes"
+        "data"
       ]
     }
   },
@@ -12716,7 +12588,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/integrations/rmm/{provider}/sync",
     "displayName": "Run a device sync now",
     "summary": "Run a device sync now",
-    "description": "Runs a device sync immediately, through the same code path as the scheduled job. Synchronous: the response is sent when the sync finishes, which on a large estate can take minutes. A provider failure returns an error and leaves the sync cursor untouched, so the unread window is retried rather than skipped.",
+    "description": "Runs a device sync immediately, through the same code path as the scheduled job. Synchronous: the response is sent when the sync finishes, which on a large estate can take minutes. A provider failure returns an error and leaves the shared sync cursor untouched. UniFi always scans every mapped site, including when syncType is omitted or set to incremental.",
     "tags": [
       "RMM Integrations"
     ],
@@ -12726,10 +12598,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "provider",
         "in": "path",
         "required": true,
-        "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing.",
+        "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider.",
         "schema": {
           "type": "string",
-          "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+          "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
         }
       }
     ],
@@ -12742,41 +12614,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "full",
             "incremental"
           ],
-          "description": "Defaults to incremental, which resumes from the same cursor the schedule uses. 'full' re-reads every device regardless of when it was last seen."
+          "default": "incremental",
+          "description": "Defaults to incremental. For providers with a cursor, full reads the entire inventory. UniFi scans every mapped site for either value."
         }
       }
     },
     "responseBodySchema": {
       "type": "object",
       "properties": {
-        "provider": {
-          "type": "string"
-        },
-        "syncType": {
-          "type": "string",
-          "enum": [
-            "full",
-            "incremental"
-          ]
-        },
-        "devicesProcessed": {
-          "type": "integer"
-        },
-        "startedAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "finishedAt": {
-          "type": "string",
-          "format": "date-time"
+        "data": {
+          "$ref": "#/components/schemas/RmmSyncTriggerResponse"
         }
       },
       "required": [
-        "provider",
-        "syncType",
-        "devicesProcessed",
-        "startedAt",
-        "finishedAt"
+        "data"
       ]
     }
   },
@@ -47833,7 +47684,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/workflows/tasks",
     "displayName": "List workflow tasks",
     "summary": "List workflow tasks",
-    "description": "Returns the authenticated caller's workflow task inbox (tasks assigned to them directly or via a role), paginated. Items are summary rows without `formSchema`; fetch a single task to obtain its form schema. EE-only — on the Community build this returns an empty page.",
+    "description": "Returns the authenticated caller's workflow task inbox (tasks assigned to them directly or via a role, plus unassigned tasks they may claim), paginated. Client users get an empty page. Items are summary rows without `formSchema`; fetch a single task to obtain its form schema. EE-only — on the Community build this returns an empty page.",
     "tags": [
       "Workflow Tasks v1"
     ],

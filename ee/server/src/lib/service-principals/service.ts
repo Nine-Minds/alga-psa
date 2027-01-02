@@ -1,4 +1,6 @@
+import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 import crypto from 'node:crypto';
+import { lockClientPortalMutations } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { servicePrincipalDb as tenantDb } from './tables';
 import { TIER_FEATURES } from '@alga-psa/types';
@@ -142,6 +144,9 @@ export async function createServicePrincipalInTrx(
   const userId = input.userId ?? crypto.randomUUID();
   const slug = userId.slice(0, 8);
 
+  const roleIds = await validateMspRoleIds(db, input.roleIds);
+  await assertMspRoleGrantsWithinActorPermissions(input.createdBy ?? '', tenant, trx, roleIds);
+
   await db.table('users').insert({
     user_id: userId,
     tenant,
@@ -153,7 +158,6 @@ export async function createServicePrincipalInTrx(
     is_inactive: false,
   });
 
-  const roleIds = await validateMspRoleIds(db, input.roleIds);
   for (const roleId of roleIds) {
     await db.table('user_roles').insert({ tenant, user_id: userId, role_id: roleId });
   }
@@ -292,6 +296,7 @@ export async function updateServicePrincipal(
   tenant: string,
   userId: string,
   input: UpdateServicePrincipalInput,
+  actorUserId: string,
 ): Promise<ServicePrincipalRecord> {
   const existing = await loadPrincipal(knex, tenant, userId);
   if (existing.archived_at) throw notFound();
@@ -317,7 +322,10 @@ export async function updateServicePrincipal(
   return knex.transaction(async (trx) => {
     const db = tenantDb(trx, tenant);
     if (input.roleIds !== undefined) {
+      await lockTenantPrincipals(trx, tenant);
+      await lockClientPortalMutations(trx, tenant);
       const roleIds = await validateMspRoleIds(db, input.roleIds);
+      await assertMspRoleGrantsWithinActorPermissions(actorUserId, tenant, trx, roleIds, userId);
       await db.table('user_roles').where({ user_id: userId }).del();
       for (const roleId of roleIds) {
         await db.table('user_roles').insert({ tenant, user_id: userId, role_id: roleId });

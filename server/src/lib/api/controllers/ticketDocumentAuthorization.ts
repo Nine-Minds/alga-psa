@@ -47,7 +47,8 @@ export async function assertTicketReadGate(
   ticketId: string,
   knex: Knex,
 ): Promise<Projection> {
-  const ticket = await ticketService.getById(ticketId, apiRequest.context);
+  // Read on the caller's connection, as main's assertTicketReadAllowed now does (a transaction-scoped knex must be the one used).
+  const ticket = await ticketService.getById(ticketId, { ...apiRequest.context, db: knex });
   if (!ticket) {
     throw ticketNotFoundError();
   }
