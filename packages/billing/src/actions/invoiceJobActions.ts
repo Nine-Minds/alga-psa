@@ -120,20 +120,22 @@ export const scheduleInvoiceZipAction = withAuth(async (
   { tenant },
   invoiceIds: string[]
 ): Promise<ScheduleInvoiceJobResult> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
-    return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
-  }
-  // The portal has its own single-invoice download.
-  if (!isMspPrincipalUserType(user.user_type)) {
-    return permissionError('Permission denied: operation not available in client portal', 'msp/billing:errors.permissions.clientPortalUnavailable');
-  }
-
-  if (!invoiceIds || invoiceIds.length === 0) {
-    return actionError('Select at least one invoice to generate PDFs.', 'msp/invoicing:errors.jobs.selectInvoicesPdf');
-  }
-  const uniqueInvoiceIds = [...new Set(invoiceIds)];
-
   try {
+    // The billing read check reads the published billing-area rules, so a failure to load them is
+    // retryable like the narrowing below rather than an unhandled error.
+    if (!await hasPermission(user, 'billing', 'read')) {
+      return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
+    }
+    // The portal has its own single-invoice download.
+    if (!isMspPrincipalUserType(user.user_type)) {
+      return permissionError('Permission denied: operation not available in client portal', 'msp/billing:errors.permissions.clientPortalUnavailable');
+    }
+
+    if (!invoiceIds || invoiceIds.length === 0) {
+      return actionError('Select at least one invoice to generate PDFs.', 'msp/invoicing:errors.jobs.selectInvoicesPdf');
+    }
+    const uniqueInvoiceIds = [...new Set(invoiceIds)];
+
     const { knex } = await createTenantKnex();
     if (!await authorizeInvoicesForZip(knex, tenant, user, uniqueInvoiceIds)) {
       return permissionError('Permission denied: invoice access denied', 'msp/invoicing:errors.permissions.invoiceAccess');
