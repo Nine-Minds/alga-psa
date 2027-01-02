@@ -251,6 +251,21 @@ describe('profitability CSV', () => {
     expect(csv).toContain('Profitability by client');
   });
 
+  it('writes Hidden in the cost columns when the server withheld them', () => {
+    const withheld = {
+      ...metrics, laborCost: null, materialCost: null, margin: null, marginPct: null, costHidden: true,
+    };
+    const csv = toCsv(buildProfitabilityCsv({
+      summary: { ...withheld, costRatesConfigured: null, currencyCode: 'USD' },
+      clients: [{ ...withheld, clientId: 'c1', clientName: 'Acme' }],
+      agreements: [],
+      tickets: [],
+    } as unknown as Parameters<typeof buildProfitabilityCsv>[0], range, t));
+
+    expect(csv).toContain('Total,5000,Hidden,Hidden,Hidden,Hidden,6.5');
+    expect(csv).toContain('Acme,5000,Hidden,Hidden,Hidden,Hidden,6.5');
+  });
+
   it('leaves the margin percentage blank when there is no revenue to divide by', () => {
     const noRevenue = {
       ...data,

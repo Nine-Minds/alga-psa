@@ -17,11 +17,16 @@ import {
 
 const h = vi.hoisted(() => ({
   loggerError: vi.fn(),
+  getSecret: vi.fn(),
   user: { user_id: 'user-1', tenant: 'tenant-co-managed', user_type: 'internal', roles: [] } as any,
   fake: null as any,
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({ default: { error: h.loggerError, warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
+vi.mock('@alga-psa/core/secrets', async (orig) => ({
+  ...((await orig()) as object),
+  getSecret: h.getSecret,
+}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (handler: (...a: unknown[]) => Promise<unknown>) => (...a: unknown[]) => handler(h.user, { tenant: h.user.tenant }, ...a),
@@ -49,6 +54,7 @@ vi.mock('@ee/lib/credentials/credentialAuthorization', async (orig) => ({
 vi.mock('@alga-psa/db', async (orig) => ({
   ...((await orig()) as object),
   createTenantKnex: vi.fn(async () => ({ knex: h.fake.knex })),
+  getAdminConnection: vi.fn(async () => h.fake.knex),
 }));
 
 const CREDENTIAL_ROW = {
@@ -87,6 +93,45 @@ describe('updateCredential on a read-only co-managed workspace (A4, real nativeC
     await updateCredential('credential-1', { name: 'renamed' });
     expect(fake.writes().some((s) => /^\s*update "credentials"/i.test(s))).toBe(true);
     await fake.destroy();
+  });
+
+  it('recovers a password edit that must decrypt an existing OTP after the key becomes available', async () => {
+    h.user = { ...h.user, tenant: PSA_TENANT };
+    vi.stubEnv('VAULT_ADDR', '');
+    vi.stubEnv('ALGA_VAULT_ADDR', '');
+    const encryption = await import('@ee/lib/credentials/encryption');
+    try {
+      h.getSecret.mockResolvedValue('test-only-key');
+      const sample = await encryption.encryptCredentialValues({ password: null, otpSecret: 'JBSWY3DPEHPK3PXP' });
+      const row = { ...CREDENTIAL_ROW, tenant: PSA_TENANT, otp_secret_ciphertext: sample.otpSecretCiphertext };
+      await fake.destroy();
+      fake = createFakeKnex((sql) => {
+        if (/from "credentials"/.test(sql)) return [row];
+        if (/^\s*update "credentials"/i.test(sql)) return [row];
+      });
+      h.fake = fake;
+
+      encryption.resetCredentialAesKeyCache();
+      h.getSecret.mockResolvedValue('');
+      await expect(encryption.assertCredentialEncryptionConfigured()).rejects.toThrow(/key is not configured/);
+
+      const { updateCredential } = await import('@ee/lib/actions/credentials/credentialActions');
+      const save = () => updateCredential('credential-1', { password: 'updated-password' });
+      await expect(save()).resolves.toMatchObject({ ok: false });
+      expect(fake.writes().filter((sql) => /^\s*update "credentials"/i.test(sql))).toHaveLength(0);
+
+      h.getSecret.mockResolvedValue('test-only-key');
+      await expect(save()).resolves.toMatchObject({ ok: true });
+      expect(fake.writes().filter((sql) => /^\s*update "credentials"/i.test(sql))).toHaveLength(1);
+    } finally {
+      vi.unstubAllEnvs();
+      // Test isolation for the process-wide validation state shared by both module instances.
+      if (globalThis.__algaCredentialEncryptionState) {
+        globalThis.__algaCredentialEncryptionState.writesBlocked = false;
+      }
+      encryption.resetCredentialAesKeyCache();
+      await fake.destroy();
+    }
   });
 
   it('successfully updates a co-managed credential when the kill switch is off', async () => {

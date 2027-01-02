@@ -3,6 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { shouldSkipApiKeyAuth } from 'server/src/middleware';
 
 describe('shouldSkipApiKeyAuth', () => {
+  it('exempts only the session-authenticated Quick View contact route', () => {
+    expect(shouldSkipApiKeyAuth('/api/clients/quick-view/contacts')).toBe(true);
+    expect(shouldSkipApiKeyAuth('/api/clients/quick-view/contacts/extra')).toBe(false);
+    expect(shouldSkipApiKeyAuth('/api/clients/quick-view/contactsevil')).toBe(false);
+  });
+
   it('delegates only a single call audio download to session authentication', () => {
     const path = '/api/telephony/call-recordings/';
     expect(shouldSkipApiKeyAuth(path + 'artifact-id')).toBe(true);

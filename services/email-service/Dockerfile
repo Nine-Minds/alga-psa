@@ -96,6 +96,11 @@ ARG INCLUDE_EE=false
 RUN --mount=type=bind,target=/source \
     if [ "$INCLUDE_EE" = true ]; then \
       mkdir -p /app/ee/packages && cp -R /source/ee/packages/email-conversations /app/ee/packages/; \
+      for file in services/email/inboundReplyAcknowledgementRegistration.ts \
+        services/email/inboundReplyAcknowledgementCore.ts services/chatProviderResolver.ts \
+        lib/aiGateway/client.ts lib/aiGateway/errors.ts lib/aiGateway/rollout.ts lib/aiGateway/types.ts; do \
+        mkdir -p "/app/ee/server/src/$(dirname "$file")" && cp "/source/ee/server/src/$file" "/app/ee/server/src/$file"; \
+      done; \
     fi
 
 WORKDIR /app/services/email-service

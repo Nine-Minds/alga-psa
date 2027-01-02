@@ -3953,6 +3953,15 @@
       "aiAuthor": "AI",
       "unknownAuthor": "Nieznany użytkownik",
       "filesMissing": "Nie zapisano: {{names}}. Poproś nadawcę o ponowne wysłanie.",
+      "filesRefused": {
+        "title": "Nieprzyjęte pliki:",
+        "tooLarge": "{{name}}: plik jest za duży.",
+        "tooMany": "{{name}}: odpowiedź zawierała zbyt wiele plików.",
+        "type": "{{name}}: ten typ pliku jest niedozwolony.",
+        "security": "{{name}}: nie można było zachować ze względów bezpieczeństwa.",
+        "invalid": "{{name}}: nazwa lub typ pliku są nieprawidłowe."
+      },
+      "unnamedFile": "Plik bez nazwy",
       "reply": "Odpowiedz",
       "replyingTo": "Odpowiedź do: {{name}}",
       "replyParentUnavailable": "Odpowiedź na wiadomość, która nie jest już dostępna.",

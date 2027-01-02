@@ -3925,6 +3925,15 @@
       "aiAuthor": "KI",
       "unknownAuthor": "Onbekende gebruiker",
       "filesMissing": "Nie gestoor nie: {{names}}. Vra die sender om dit weer te stuur.",
+      "filesRefused": {
+        "title": "Lêers nie aanvaar nie:",
+        "tooLarge": "{{name}}: die lêer is te groot.",
+        "tooMany": "{{name}}: die antwoord het te veel lêers gehad.",
+        "type": "{{name}}: hierdie lêertipe word nie toegelaat nie.",
+        "security": "{{name}}: kon om sekuriteitsredes nie gehou word nie.",
+        "invalid": "{{name}}: die lêernaam of lêertipe is nie geldig nie."
+      },
+      "unnamedFile": "Naamlose lêer",
       "reply": "Antwoord",
       "replyingTo": "Antwoord aan {{name}}",
       "replyParentUnavailable": "Antwoord op 'n boodskap wat nie meer beskikbaar is nie.",

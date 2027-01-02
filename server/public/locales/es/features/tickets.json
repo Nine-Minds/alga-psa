@@ -3927,6 +3927,15 @@
       "aiAuthor": "IA",
       "unknownAuthor": "Usuario desconocido",
       "filesMissing": "No se guardó: {{names}}. Pida al remitente que lo vuelva a enviar.",
+      "filesRefused": {
+        "title": "Archivos no aceptados:",
+        "tooLarge": "{{name}}: el archivo es demasiado grande.",
+        "tooMany": "{{name}}: la respuesta tenía demasiados archivos.",
+        "type": "{{name}}: este tipo de archivo no está permitido.",
+        "security": "{{name}}: no se pudo conservar por motivos de seguridad.",
+        "invalid": "{{name}}: el nombre o el tipo de archivo no es válido."
+      },
+      "unnamedFile": "Archivo sin nombre",
       "reply": "Responder",
       "replyingTo": "Respondiendo a {{name}}",
       "replyParentUnavailable": "Respondiendo a un mensaje que ya no está disponible.",

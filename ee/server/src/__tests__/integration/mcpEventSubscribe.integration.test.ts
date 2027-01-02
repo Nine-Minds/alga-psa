@@ -88,7 +88,7 @@ async function oauthClient(userId?: string): Promise<Client> {
 
 async function agentClient(): Promise<Client> {
   const { tenant, adminRoleId } = harness();
-  const agent = await createAgent({ tenant, name: `agent ${crypto.randomUUID()}`, roleIds: [adminRoleId] });
+  const agent = await createAgent({ tenant, name: `agent ${crypto.randomUUID()}`, roleIds: [adminRoleId], createdBy: await createHuman() });
   state.agent = { tenant, agent, backingUserId: agent.service_user_id };
   return {
     headers: { authorization: 'Bearer idp.agent.token' },

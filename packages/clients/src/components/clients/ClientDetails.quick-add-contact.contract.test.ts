@@ -19,7 +19,7 @@ describe('client details default-contact creation wiring contract', () => {
     // The add-new contact dialog wiring now lives in the tab content child, but
     // stays bound to the current client and feeds the default-contact selection.
     const tabContent = read('./ClientDetailsTabContent.tsx');
-    expect(tabContent).toContain('onAddNew={() => setIsQuickAddContactOpen(true)}');
+    expect(tabContent).toContain('? undefined : () => setIsQuickAddContactOpen(true)}');
     expect(tabContent).toContain('isOpen={isQuickAddContactOpen}');
     expect(tabContent).toContain('selectedClientId={editedClient.client_id}');
     expect(tabContent).toContain('onDefaultContactChange(newContact.contact_name_id);');

@@ -25,6 +25,10 @@ const world = vi.hoisted(() => ({
   gate: null as null | ((input: Row) => any),
 }));
 
+vi.mock('@alga-psa/authorization/roleGrantAuthorization', () => ({
+  assertMspRoleGrantsWithinActorPermissions: async () => undefined,
+}));
+
 vi.mock('@alga-psa/licensing', () => {
   class CoManagedAdmissionError extends Error {
     constructor(public readonly code: string) {
