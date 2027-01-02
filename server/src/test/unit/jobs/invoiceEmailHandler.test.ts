@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   // JobService instance collaborators
   createJobDetail: vi.fn(),
+  getJobDetails: vi.fn(),
   updateJobDetailRecord: vi.fn(),
   updateJobStatus: vi.fn(),
   jobServiceCreate: vi.fn(),
@@ -31,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   getInvoiceEmailLinkContext: vi.fn(),
   algaPayFlag: vi.fn(async () => false),
   getCollection: vi.fn(),
+  repaymentHold: vi.fn(async () => false),
   // Direct DB rows served by the fake tenantDb (the handler reads invoices
   // and clients straight from the database — no withAuth actions in jobs).
   dbRows: {
@@ -48,13 +50,10 @@ vi.mock('server/src/services/job.service', () => ({
   JobService: { create: mocks.jobServiceCreate },
 }));
 
-vi.mock('@alga-psa/billing/services/algapay', async (importOriginal) => ({
-  ...await importOriginal<Record<string, unknown>>(),
-  isAlgaPayFlagEnabled: mocks.algaPayFlag,
-}));
 vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
   getAlgaPayInvoiceEmailCollection: mocks.getCollection,
+  hasAlgaPayRepaymentHold: mocks.repaymentHold,
 }));
 
 vi.mock('@alga-psa/billing/services', () => ({
@@ -62,6 +61,12 @@ vi.mock('@alga-psa/billing/services', () => ({
   publishGeneratedDocumentsToClient: mocks.publishGeneratedDocumentsToClient,
   PDFGenerationService: class {},
   resolveInvoiceBillingRecipient: mocks.resolveInvoiceBillingRecipient,
+}));
+
+vi.mock('@alga-psa/billing/services/algapay', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/billing/services/algapay')>(),
+  isAlgaPayFlagEnabled: mocks.algaPayFlag,
+  resolveInitialInvoiceEmailBalance: vi.fn(async () => ({ held: false })),
 }));
 
 vi.mock('@alga-psa/shared/billingClients/invoiceCopyRecipients', async (importOriginal) => ({
@@ -108,7 +113,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
               ? mocks.dbRows.invoiceQueue.shift()
               : mocks.dbRows.invoice;
           }
-          return mocks.dbRows.client;
+          return name === 'clients as c' ? mocks.dbRows.client : undefined;
         };
         return chain;
       },
@@ -139,6 +144,7 @@ vi.mock('@alga-psa/core/logger', () => ({
 
 import { InvoiceEmailHandler, type InvoiceEmailJobData } from 'server/src/lib/jobs/handlers/invoiceEmailHandler';
 import { JobStatus } from 'server/src/types/job';
+import { featureFlags } from '@alga-psa/core/server';
 
 const TENANT = 'tenant-1';
 
@@ -181,7 +187,9 @@ function buildClient(overrides: Record<string, unknown> = {}) {
 describe('InvoiceEmailHandler', () => {
   beforeEach(() => {
     mocks.algaPayFlag.mockResolvedValue(false);
+    mocks.repaymentHold.mockResolvedValue(false);
     vi.clearAllMocks();
+    featureFlags.setOverride('alga-pay', false);
     vi.spyOn(console, 'log').mockImplementation(() => {});
 
     mocks.getUserWithRoles.mockResolvedValue({
@@ -193,9 +201,11 @@ describe('InvoiceEmailHandler', () => {
 
     mocks.jobServiceCreate.mockResolvedValue({
       createJobDetail: mocks.createJobDetail,
+      getJobDetails: mocks.getJobDetails,
       updateJobDetailRecord: mocks.updateJobDetailRecord,
       updateJobStatus: mocks.updateJobStatus,
     });
+    mocks.getJobDetails.mockResolvedValue([]);
     mocks.createJobDetail
       .mockResolvedValueOnce('pdf-detail-1')
       .mockResolvedValueOnce('email-detail-1');
@@ -236,6 +246,10 @@ describe('InvoiceEmailHandler', () => {
       phone: null,
       logo_url: null,
     });
+  });
+
+  afterEach(() => {
+    featureFlags.clearOverride('alga-pay');
   });
 
   describe('input validation', () => {
@@ -339,6 +353,13 @@ describe('InvoiceEmailHandler', () => {
   });
 
   describe('happy path', () => {
+    it('withholds a queued repayment reminder after the AlgaPay flag is disabled', async () => {
+      mocks.repaymentHold.mockResolvedValue(true);
+      await InvoiceEmailHandler.handle('pg-1', buildJobData({ communicationKind: 'reminder' }));
+      expect(mocks.generateAndStore).not.toHaveBeenCalled();
+      expect(mocks.sendInvoiceEmail).not.toHaveBeenCalled();
+    });
+
     it('withholds a queued reminder when a direct debit is pending', async () => {
       mocks.algaPayFlag.mockResolvedValue(true);
       mocks.getCollection.mockResolvedValue({
@@ -564,6 +585,18 @@ describe('InvoiceEmailHandler', () => {
   });
 
   describe('error paths', () => {
+    it('refuses to email an invoice still waiting for its Xero number (alga-2026-0002746)', async () => {
+      mocks.dbRows.invoice = buildInvoice({ invoice_number_source: 'pending_external' });
+
+      await expect(
+        InvoiceEmailHandler.handle('pg-1', buildJobData()),
+      ).rejects.toThrow('Invoice INV-100 is waiting for its invoice number from Xero');
+
+      expect(mocks.generateAndStore).not.toHaveBeenCalled();
+      expect(mocks.sendInvoiceEmail).not.toHaveBeenCalled();
+      expect(mocks.publishGeneratedDocumentsToClient).not.toHaveBeenCalled();
+    });
+
     it('should mark the job failed and re-throw when no recipient email can be resolved', async () => {
       mocks.resolveInvoiceBillingRecipient.mockResolvedValue({
         clientId: 'client-1',
@@ -622,11 +655,36 @@ describe('InvoiceEmailHandler', () => {
       expect(mocks.updateJobStatus).toHaveBeenCalledWith('job-service-1', JobStatus.Failed, expect.anything());
     });
 
-    // BUG (reported): pdfDetailId/emailDetailId are declared once outside the per-invoice loop in
-    // server/src/lib/jobs/handlers/invoiceEmailHandler.ts. When a later invoice fails before its own
-    // createJobDetail calls run (e.g. the invoice row lookup returns null), the catch block updates
-    // the PREVIOUS invoice's detail records to 'failed' even though that invoice was already
-    // processed and marked 'completed'. Skipped until the product bug is fixed.
+    it('replays completed deliveries on an ordinary flag-off batch retry', async () => {
+      const data = buildJobData({
+        invoiceIds: ['invoice-1', 'invoice-2'],
+        steps: [
+          ...buildJobData().steps,
+          { stepName: 'PDF Generation 2', type: 'pdf_generation', metadata: { tenantId: TENANT } },
+          { stepName: 'Email Sending 2', type: 'email_sending', metadata: { tenantId: TENANT } },
+        ],
+      });
+      const second = buildInvoice({ invoice_id: 'invoice-2', invoice_number: 'INV-200' });
+      mocks.dbRows.invoiceQueue = [buildInvoice(), second];
+      mocks.sendInvoiceEmail
+        .mockResolvedValueOnce({ success: true })
+        .mockResolvedValueOnce({ success: false, error: 'temporary transport failure' });
+      await expect(InvoiceEmailHandler.handle('pg-1', data)).rejects.toThrow('temporary transport failure');
+
+      mocks.getJobDetails.mockResolvedValue([{
+        stepName: data.steps[1].stepName,
+        status: 'completed',
+        metadata: { invoiceId: 'invoice-1' },
+      }]);
+      mocks.dbRows.invoiceQueue = [buildInvoice(), second];
+      await InvoiceEmailHandler.handle('pg-1', data);
+
+      expect(mocks.sendInvoiceEmail.mock.calls.map(([email]) => email.entityId)).toEqual([
+        'invoice-1', 'invoice-2', 'invoice-1', 'invoice-2',
+      ]);
+      expect(mocks.getJobDetails).not.toHaveBeenCalled();
+    });
+
     it('should not overwrite a completed invoice\'s step details when a later invoice fails early', async () => {
       mocks.dbRows.invoiceQueue = [
         buildInvoice(), // invoice-1 succeeds

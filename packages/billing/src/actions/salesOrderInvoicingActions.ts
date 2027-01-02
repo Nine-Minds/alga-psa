@@ -30,7 +30,9 @@ import { getInitialInvoiceTaxSource } from './taxSourceActions';
 import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { TaxService } from '../services/taxService';
+import { calculateTaxAfterCommit } from '../lib/tax-provider/calculateAfterCommit';
 import * as invoiceService from '../services/invoiceService';
+import { isTaxConfigurationError } from '../errors/manualInvoiceErrors';
 
 export interface InvoiceableSalesOrderForBilling {
   so_id: string;
@@ -173,6 +175,7 @@ function expectedSalesOrderInvoiceErrorMessage(error: unknown): string | null {
   if (!(error instanceof Error)) return null;
 
   if (
+    isTaxConfigurationError(error) ||
     error.message === 'Unauthorized' ||
     error.message === 'No tenant found' ||
     error.message === 'Quantity must be greater than 0' ||
@@ -262,7 +265,7 @@ export const generateInvoiceForSalesOrder = withAuth(
     }
 
     try {
-      return await withTransaction(db, async (trx: Knex.Transaction) => {
+      const result = await withTransaction(db, async (trx: Knex.Transaction) => {
         const so = await trx('sales_orders').where({ tenant, so_id: soId }).forUpdate().first();
         if (!so) {
           return {
@@ -453,6 +456,10 @@ export const generateInvoiceForSalesOrder = withAuth(
           invoiceId,
         };
       });
+      if (result.success && 'invoiceId' in result && result.invoiceId) {
+        await calculateTaxAfterCommit(db, tenant, result.invoiceId);
+      }
+      return result;
     } catch (error) {
       const expected = expectedSalesOrderInvoiceErrorMessage(error);
       if (expected) {

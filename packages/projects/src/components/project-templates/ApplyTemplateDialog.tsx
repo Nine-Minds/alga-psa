@@ -17,7 +17,7 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { QuickAddStatus } from '@alga-psa/ui/components/QuickAddStatus';
 import { getTemplates, applyTemplate } from '../../actions/projectTemplateActions';
-import { getProjectStatuses } from '../../actions/projectActions';
+import { searchProjectClientsForPicker, getProjectStatuses } from '../../actions/projectActions';
 import { createStatus as createStatusAction } from '@alga-psa/reference-data/actions';
 import {
   getErrorMessage,
@@ -26,6 +26,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { TEMPLATE_STATUS_MAPPINGS_UNRESOLVED_MESSAGE } from '../../lib/templateStatusMappingUtils';
 import { useTranslation } from 'react-i18next';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface ApplyTemplateDialogProps {
   open: boolean;
@@ -193,6 +194,8 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
         return;
       }
 
+      invalidateReferenceList('projectsWithPhases');
+
       toast({
         title: t('common:actions.create', 'Create'),
         description: t('templates.apply.createdSuccess', 'Project created from template successfully')
@@ -313,6 +316,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
             </label>
             <ClientPicker
               id="apply-template-client"
+              searchClients={searchProjectClientsForPicker}
               selectedClientId={formData.client_id || null}
               onSelect={(clientId) => setFormData({ ...formData, client_id: clientId || '' })}
               filterState={clientFilterState}

@@ -226,6 +226,7 @@ async function resolveAlgaPayPaymentLink(
       'total_amount',
       'credit_applied',
       'payment_method',
+      'invoice_number_source',
     );
 
   if (!invoice) {
@@ -305,7 +306,9 @@ async function resolveAlgaPayPaymentLink(
     return { handled: true, result: null };
   }
   if (owner !== 'algapay') {
-    if (algaPayEnabled && owner !== 'direct') return { handled: true, result: null };
+    // Unknown or held collection never falls through to direct checkout; the flag
+    // additionally requires an affirmative direct owner.
+    if (owner !== 'direct' && (algaPayEnabled || owner !== 'offline')) return { handled: true, result: null };
     return { handled: false, algaPayEnabled, verifiedBalanceDue };
   }
   if (!algaPayEnabled) {

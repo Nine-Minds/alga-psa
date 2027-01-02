@@ -13,6 +13,7 @@ import { toISODate } from '@alga-psa/core';
 import { writeInvoiceAudit } from '@alga-psa/db';
 import { applyCreditToInvoiceInternal, resolveCreditExpirationDate, resolveCreditDrawdownPolicy } from './creditActions';
 import { numberCreditNote, postNegativeInvoiceCredit } from '../lib/negativeInvoiceCredit';
+import { findLinkedRefundNoteRefusal, findLinkedReopenRefusal } from '../lib/algapayLinkedRecords';
 import { getInvoiceAvailableCredit } from '../lib/creditBalance';
 import { computeBalanceDue, deriveInvoiceStatus } from '../lib/balanceDue';
 import { reverseCreditApplicationsForInvoice } from '../lib/creditReversal';
@@ -27,6 +28,7 @@ import ProjectBillingScheduleEntry from '../models/projectBillingScheduleEntry';
 import { persistInvoiceCharges, persistManualInvoiceCharges, recalculatePercentageDiscountInvoiceCharges, resolveTaxRegionCodeForRate, validateManualChargeAttribution } from '../services/invoiceService'; // Import persistManualInvoiceCharges
 import QuoteActivity from '../models/quoteActivity';
 import { remarkProviderInvoiceTax } from '../lib/tax-provider/remarkInvoiceTax';
+import { queueTaxProviderCommit } from '../lib/tax-provider/queueCommit';
 import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { QUOTE_ACTIVITY_TYPES } from '../lib/quoteActivityTypes';
 import { reconcileAutomaticInvoiceAdjustments } from '../services/invoiceAutomaticAdjustments';
@@ -49,6 +51,7 @@ import {
 
 export type { InvoiceAdjustmentCapability } from '../services/invoiceAdjustmentEditability';
 import { startInvoiceAutopay } from '../services/autopayBridge';
+import { resolveInitialInvoiceNumberSource, type InvoiceNumberSource } from '../services/accountingSync/invoiceNumberSource';
 import {
   activateHourBlocksForFinalizedInvoice as activateHourBlocksForFinalizedInvoiceCore,
   classifyInvoiceCreditHandling,
@@ -80,6 +83,7 @@ import { featureFlags } from '@alga-psa/core/server';
 import type { PreferredPaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { ALGAPAY_FEATURE_FLAG, isAlgaPayConfigured } from '../services/algapay/connectionConfig';
+import { resolveAlgaPayInvoiceCredit } from '../services/algapay/invoiceCreditResolution';
 import { recordAlgaPayFinalizationIntentInTx } from '../services/algapay/invoicePublishService';
 import {
   guardAlgaPayDelegatedInvoiceMutationInTx,
@@ -90,6 +94,8 @@ import {
   ManualInvoiceError,
   type ManualInvoiceErrorCode,
   type ManualInvoiceFailure,
+  isTaxConfigurationError,
+  taxConfigurationMessageKey,
 } from '../errors/manualInvoiceErrors';
 import {
   MarketplaceFinalizationVersionConflictError,
@@ -783,6 +789,10 @@ function toInvoiceActionError(error: unknown): InvoiceActionError | null {
   if (error instanceof MarketplaceFinalizationVersionConflictError) {
     return actionError(error.message);
   }
+  if (isTaxConfigurationError(error)) {
+    const key = taxConfigurationMessageKey(error);
+    return actionError(error.message, key, key ? error.params : undefined);
+  }
 
   return null;
 }
@@ -1025,7 +1035,7 @@ export const updateDraftInvoiceProperties = withAuth(async (
     try {
       await assertInvoiceNotExported(trx, tenant, invoiceId, 'edit');
     } catch (error) {
-      expectedError = actionError(getErrorMessage(error));
+      expectedError = toInvoiceActionError(error) ?? actionError(getErrorMessage(error));
       return;
     }
 
@@ -1270,6 +1280,7 @@ export async function finalizeInvoiceWithKnex(
   let derivedStatus = 'sent';
   let deferPrepaidActivation = options.deferPrepaidActivation === true;
   let prepaidBlockActivatesAtFinalize = false;
+  let invoiceNumberSource: InvoiceNumberSource = 'alga';
 
   // Validate tax source before finalization
   const taxValidation = userId === null || options.internalValidation === true
@@ -1308,7 +1319,8 @@ export async function finalizeInvoiceWithKnex(
   // credit issuance, AlgaPay delegation/outbox intent (when enabled & eligible)
   // and the audit row. Anything that can fail without invalidating the finalize
   // runs after the commit (see runPostCommitStep).
-  await withTransaction(knex, async (trx: Knex.Transaction) => {
+  const heldPublication = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    let intent: { commandId: string; connectionId: string } | undefined;
     // Enforce consistent lock order across finalization, quantity application,
     // pricing publication, recalculation, and deletion: acquire tenant billing
     // lock before taking row locks on `invoices`.
@@ -1327,6 +1339,11 @@ export async function finalizeInvoiceWithKnex(
 
     if (!invoice) {
       throw expectedInvoiceActionError('Invoice not found');
+    }
+
+    // A void can commit after preflight while finalization waits on this row.
+    if (invoice.status === 'cancelled') {
+      throw expectedInvoiceActionError('Cancelled invoices cannot be finalized');
     }
 
     if (await findInvoiceExportInProgress(trx, tenant, invoiceId)) {
@@ -1349,6 +1366,26 @@ export async function finalizeInvoiceWithKnex(
 
     if (invoice.finalized_at) {
       throw expectedInvoiceActionError('Invoice is already finalized');
+    }
+
+    // The draft may have changed since the preflight, so a provider invoice is
+    // checked again under lock. Lock order matches the tax write-back: tenant
+    // billing lock, invoice row, then document row.
+    if (invoice.tax_provider) {
+      await tenantScopedTable(trx, tenant, 'tax_provider_documents')
+        .where({ invoice_id: invoiceId })
+        .forUpdate()
+        .first('invoice_id');
+      const current = await validateInvoiceFinalizationInternal(trx as unknown as Knex, tenant, invoiceId);
+      if (!current.canFinalize) {
+        throw expectedInvoiceActionError(current.error || 'Invoice cannot be finalized');
+      }
+    }
+
+    // A refund note that reached draft must not post credit again.
+    const linkedRefusal = await findLinkedRefundNoteRefusal(trx, tenant, invoiceId);
+    if (linkedRefusal) {
+      throw expectedInvoiceActionError(linkedRefusal.message, linkedRefusal.messageKey);
     }
 
     // Finalization-time marketplace version recheck (bound items only).
@@ -1383,6 +1420,15 @@ export async function finalizeInvoiceWithKnex(
     // actual transition time independently of the invoice's business date.
     refundCreditFinalizedAt = new Date().toISOString();
     const finalizedAtValue = options.finalizedAt || toISODate(Temporal.Now.plainDateISO());
+
+    // Numbering mode is recorded per invoice here, so later changes to the
+    // "Let Xero assign invoice numbers" setting never affect this invoice.
+    invoiceNumberSource = await resolveInitialInvoiceNumberSource(
+      trx,
+      tenant,
+      { ...invoice, ...identityUpdates },
+      handlingKind
+    );
 
     // Payments survive unfinalize, so the post-finalize status is derived from
     // the net recorded payments rather than assumed 'sent'. 'sent' is passed as
@@ -1419,6 +1465,9 @@ export async function finalizeInvoiceWithKnex(
         status: derivedStatus,
         finalized_at: finalizedAtValue,
         updated_at: toISODate(Temporal.Now.plainDateISO()),
+        // Written when it differs from the stored value: a stale pending mark on a draft
+        // that never reached Xero is reset to what the current setting decides.
+        ...(invoiceNumberSource !== (invoice.invoice_number_source ?? 'alga') ? { invoice_number_source: invoiceNumberSource } : {}),
         ...identityUpdates
       });
 
@@ -1552,7 +1601,7 @@ export async function finalizeInvoiceWithKnex(
     // eligible positive finalized invoices (zero remote calls inside trx; rolls
     // back with the invoice if anything later in this transaction fails).
     if (algaPayFinalizationEnabled && derivedStatus !== 'paid') {
-      await recordAlgaPayFinalizationIntentInTx({
+      const publication = await recordAlgaPayFinalizationIntentInTx({
         trx,
         tenant,
         invoice: {
@@ -1561,7 +1610,23 @@ export async function finalizeInvoiceWithKnex(
           finalized_at: finalizedAtValue,
         },
         totalPaid: netPaymentsTotal,
+        creditResolution: handlingKind === 'standard' && !options.skipAutoApply
+          ? { actorUserId: userId, finalizedAt: refundCreditFinalizedAt }
+          : undefined,
       });
+      if (publication.delegated && publication.command.status === 'held_for_credit') {
+        intent = {
+          commandId: publication.command.command_id,
+          connectionId: publication.command.connection_id,
+        };
+      }
+    }
+
+    // The provider hears of the finalize from the queue, never from here. A
+    // negative invoice is committed like any other until credit notes are
+    // refunded instead (PRD §3.6).
+    if (isTaxProviderInvoice(invoice)) {
+      await queueTaxProviderCommit(trx, tenant, invoiceId);
     }
 
     // Audit row in the same transaction: a failed audit rolls the finalize back.
@@ -1573,6 +1638,7 @@ export async function finalizeInvoiceWithKnex(
       after: { status: derivedStatus, finalized_at: finalizedAtValue },
       extraDetails: options.auditDetails,
     });
+    return intent;
   });
 
   const invoiceCreditHandlingKind = classifyInvoiceCreditHandling(invoice);
@@ -1587,7 +1653,15 @@ export async function finalizeInvoiceWithKnex(
   // application (UI / REST) stays available. Runs as a system policy so a user
   // with only invoice:update is not refused credit:update after the commit.
   // Re-running applies only the headroom still unapplied.
-  if (
+  if (heldPublication) {
+    const intent = { ...heldPublication, invoiceId };
+    // If the caller still owns a transaction, the worker sees the hold once it commits.
+    if (!knex.isTransaction) {
+      await runPostCommitStep(warnings, 'credit_auto_apply', invoiceId, tenant, () =>
+        resolveAlgaPayInvoiceCredit(knex, tenant, intent),
+      );
+    }
+  } else if (
     invoice
     && invoiceCreditHandlingKind === 'standard'
     && invoice.client_id
@@ -1748,9 +1822,14 @@ export async function finalizeInvoiceWithKnex(
 
   // startInvoiceAutopay swallows its own errors; the wrapper only guards a
   // misbehaving bridge. Temporal availability must never fail finalize.
-  await runPostCommitStep(warnings, 'autopay', invoiceId, tenant, async () => {
-    await startInvoiceAutopay(knex, tenant, invoiceId);
-  });
+  // A pending-number invoice starts autopay once Xero's number is written back
+  // (xeroAdapter settle step): receipts and payment records must not quote the
+  // provisional number.
+  if (invoiceNumberSource !== 'pending_external') {
+    await runPostCommitStep(warnings, 'autopay', invoiceId, tenant, async () => {
+      await startInvoiceAutopay(knex, tenant, invoiceId);
+    });
+  }
 
   return { warnings };
 }
@@ -1791,7 +1870,7 @@ export const unfinalizeInvoice = withAuth(async (
   try {
     await assertInvoiceNotExported(knex, tenant, invoiceId, 'unfinalize');
   } catch (error) {
-    return actionError(getErrorMessage(error));
+    return toInvoiceActionError(error) ?? actionError(getErrorMessage(error));
   }
 
   let expectedError: InvoiceActionError | null = null;
@@ -1827,6 +1906,13 @@ export const unfinalizeInvoice = withAuth(async (
 
     if (!isFinalized) {
       expectedError = actionError('Invoice is not finalized', 'msp/invoicing:errors.invoice.notFinalized');
+      return;
+    }
+
+    // Before the delegation guard, which can queue a withdrawal and commit.
+    const linkedRefusal = await findLinkedReopenRefusal(trx, tenant, invoiceId);
+    if (linkedRefusal) {
+      expectedError = actionError(linkedRefusal.message, linkedRefusal.messageKey);
       return;
     }
 
@@ -1870,6 +1956,12 @@ export const unfinalizeInvoice = withAuth(async (
 
     if (normalizedStatus && normalizedStatus !== 'draft') {
       updatedFields.status = 'draft';
+    }
+
+    // A draft isn't client-facing and re-finalizing decides the numbering mode
+    // afresh. An `external` invoice stays `external`: Xero's number is permanent.
+    if (invoice.invoice_number_source === 'pending_external') {
+      updatedFields.invoice_number_source = 'alga';
     }
 
     await tenantScopedTable(trx, tenant, 'invoices')
@@ -2855,19 +2947,6 @@ export async function deleteInvoiceWithKnex(
   userId: string,
   options: DeleteInvoiceOptions = {},
 ): Promise<{ deleted: boolean }> {
-  // Guard: block deletion if invoice is already exported to an accounting system
-  const existingMapping = await tenantScopedTable(knex, tenant, 'tenant_external_entity_mappings')
-    .where({
-      tenant: tenant,
-      integration_type: 'quickbooks_online',
-      alga_entity_type: 'invoice',
-      alga_entity_id: invoiceId
-    })
-    .first('id');
-  if (existingMapping) {
-    throw expectedInvoiceActionError('This invoice is synced to an accounting system — void it instead of deleting.', 'msp/invoicing:errors.invoice.syncedVoidInstead');
-  }
-
   let voidedCreditNotes: Array<{
     creditNoteId: string;
     voidedAt: string;
@@ -2902,6 +2981,13 @@ export async function deleteInvoiceWithKnex(
         console.warn(`Invoice ${invoiceId} not found for deletion.`);
         return; // Exit if invoice doesn't exist
     }
+    await assertInvoiceNotExported(trx, tenant, invoiceId, 'delete');
+
+    const linkedRefusal = await findLinkedReopenRefusal(trx, tenant, invoiceId);
+    if (linkedRefusal) {
+      throw expectedInvoiceActionError(linkedRefusal.message, linkedRefusal.messageKey);
+    }
+
     const algapayDeleteGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
       trx,
       tenant,

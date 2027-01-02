@@ -43,8 +43,6 @@ export function withAuth(handler: (req: AuthenticatedRequest, res: NextApiRespon
         // const user = await validateToken(token);
         // req.user = user;
       }
-
-      return handler(req, res);
     } catch (error: any) {
       console.error('Authentication error:', error);
       return res.status(401).json({
@@ -52,5 +50,6 @@ export function withAuth(handler: (req: AuthenticatedRequest, res: NextApiRespon
         message: error.message
       });
     }
+    return handler(req, res);
   };
 }

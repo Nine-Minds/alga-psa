@@ -5,6 +5,13 @@ import type { WebhookProcessingResult } from '@alga-psa/types';
 const A = '0ad8e710-13bc-4e01-a6ca-3f8992978ae8';
 const B = '5b3f0f5e-7a7e-4c3e-9d0b-1f0a1c2d3e4f';
 const SECRETS: Record<string, string> = { [A]: 'whsec_a', [B]: 'whsec_b' };
+/** Each tenant publishes its own uniquely named secret; the old fixed name holds a stale value. */
+const PUBLISHED: Record<string, string> = {
+  [A]: 'stripe_payment_webhook_secret_aaaa-1111', [B]: 'stripe_payment_webhook_secret_bbbb-2222',
+};
+const STALE = 'whsec_stale';
+const connection = (tenantId: string) => ({ tenantId, secretName: PUBLISHED[tenantId] });
+const provider = vi.hoisted(() => ({ accountId: 'acct_a', verifies: true, signatureOk: true }));
 const PLATFORM = 'whsec_platform';
 
 const enabled = new Set<string>([A, B]);
@@ -20,19 +27,26 @@ vi.mock('@alga-psa/core/logger', () => ({
 }));
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: vi.fn(async () => ({
-    getAppSecret: async (n: string) => (n === 'stripe_webhook_secret' ? PLATFORM : undefined),
-    getTenantSecret: async (t: string) => SECRETS[t],
+    getAppSecret: async (n: string) => (n === 'stripe_payment_webhook_secret' ? PLATFORM : undefined),
+    getTenantSecret: async (t: string, name: string) => (name === PUBLISHED[t] ? SECRETS[t] : STALE),
   })),
 }));
 vi.mock('../paymentsTenants', () => ({
-  listEnabledStripeTenants: async () => [...enabled],
-  isStripeTenantEnabled: async (t: string) => enabled.has(t),
+  listEnabledStripeConnections: async () => [...enabled].map(connection),
+  findEnabledStripeConnection: async (t: string) => (enabled.has(t) ? connection(t) : null),
 }));
 vi.mock('@alga-psa/db', () => ({ tenantDb: vi.fn() }));
 vi.mock('@enterprise/lib/payments', () => ({
   PaymentService: { create: async (t: string) => { createdFor.push(t); return { processWebhookEvent }; } },
   migrateStripeWebhookEndpointOnDemand: (t: string) => migrate(t),
-  createStripePaymentProvider: () => ({ parseWebhookEvent: (p: string) => JSON.parse(p) }),
+  createStripePaymentProvider: () => ({
+    getVerifiedAccountId: async () => {
+      if (!provider.verifies) throw new Error('stripe-import/account-mismatch');
+      return provider.accountId;
+    },
+    verifyWebhookSignature: () => provider.signatureOk,
+    parseWebhookEvent: (p: string) => JSON.parse(p),
+  }),
 }));
 
 import { POST as legacyPOST } from '../payments';
@@ -54,6 +68,7 @@ describe('Stripe payments webhook routes', () => {
     processWebhookEvent.mockClear();
     migrate.mockReset(); migrate.mockImplementation(async () => {});
     createdFor.length = 0;
+    Object.assign(provider, { accountId: 'acct_a', verifies: true, signatureOk: true });
     enabled.clear(); enabled.add(A); enabled.add(B);
   });
   afterEach(() => { if (prev === undefined) delete process.env.NEXT_PUBLIC_EDITION; else process.env.NEXT_PUBLIC_EDITION = prev; });
@@ -80,6 +95,35 @@ describe('Stripe payments webhook routes', () => {
     const res = await legacyPOST(req(body(), SECRETS[A]));
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ received: true, processed: true, paymentRecorded: false });
+  });
+
+  describe.each(['legacy', 'tenant'])('%s route processing outcomes', (route) => {
+    const deliver = (type: string) => {
+      const raw = body({}, type);
+      return route === 'legacy'
+        ? legacyPOST(req(raw, SECRETS[A]))
+        : tenantPOST(req(raw, SECRETS[A]), tenantCtx(A));
+    };
+
+    it.each(['checkout.session.expired', 'payment_intent.succeeded'])('acknowledges an ordinary %s failure', async (type) => {
+      processWebhookEvent.mockResolvedValueOnce({ success: false, error: 'Synthetic processing failure' });
+      const response = await deliver(type);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ received: true, processed: false, error: 'Processing failed (logged)' });
+    });
+
+    it('requests redelivery while processing reports an unresolved protected expiration', async () => {
+      processWebhookEvent.mockResolvedValueOnce({ success: false, retryDelivery: true });
+      const uncertain = await deliver('checkout.session.expired');
+      expect(uncertain.status).toBe(503);
+      expect(await uncertain.json()).toMatchObject({ received: true, processed: false });
+      const resolved = await deliver('checkout.session.expired');
+      expect(resolved.status).toBe(200);
+      const duplicate = await deliver('checkout.session.expired');
+      expect(duplicate.status).toBe(200);
+      expect(await duplicate.json()).toMatchObject({ received: true, processed: true, paymentRecorded: false });
+      expect(await resolved.json()).toMatchObject({ received: true, processed: true });
+    });
   });
 
   it('a genuinely rejected event still answers processed:false with 200', async () => {
@@ -110,7 +154,7 @@ describe('Stripe payments webhook routes', () => {
     const request = req(body({ tenant_id: A }, 'checkout.session.async_payment_failed'), SECRETS[A]);
     const response = route === 'legacy' ? await legacyPOST(request) : await tenantPOST(request, tenantCtx(A));
     expect(response.status).toBe(503);
-    expect(await response.json()).toMatchObject({ received: true, processed: false });
+    expect(await response.json()).toEqual({ received: true, processed: false });
   });
 
   it.each([
@@ -123,7 +167,7 @@ describe('Stripe payments webhook routes', () => {
     const request = req(body({ tenant_id: A }, type), SECRETS[A]);
     const response = route === 'legacy' ? await legacyPOST(request) : await tenantPOST(request, tenantCtx(A));
     expect(response.status).toBe(503);
-    expect(await response.json()).toMatchObject({ received: true, processed: false });
+    expect(await response.json()).toEqual({ received: true, processed: false });
   });
 
   it('payload tagged B signed with A secret: 200 ignored, nothing dispatched (both routes)', async () => {
@@ -162,11 +206,46 @@ describe('Stripe payments webhook routes', () => {
     expect(createdFor).toEqual([]);
   });
 
-  it('legacy route: platform-signed tenant-tagged event is dispatched to the tagged tenant', async () => {
+  it('legacy route: platform-signed tenant-tagged event is acked and never dispatched', async () => {
     const res = await legacyPOST(req(body({ tenant_id: B }), PLATFORM));
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ processed: true });
-    expect(createdFor).toEqual([B]);
+    expect(await res.json()).toMatchObject({ status: 'ignored', processed: false, reason: 'platform_event' });
+    expect(createdFor).toEqual([]);
+  });
+
+  describe('published secrets and the active connection', () => {
+    const routes = [
+      ['legacy', (r: any) => legacyPOST(r)],
+      ['tenant', (r: any) => tenantPOST(r, tenantCtx(A))],
+    ] as const;
+
+    it.each(routes)('%s route: dispatches with the uniquely named published secret, not the fixed name', async (_route, post) => {
+      expect((await post(req(body(), STALE))).status).toBe(401);
+      const res = await post(req(body(), SECRETS[A]));
+      expect(await res.json()).toMatchObject({ processed: true });
+      expect(createdFor).toEqual([A]);
+    });
+
+    it.each(routes)('%s route: 503 and no dispatch when the connection does not verify', async (_route, post) => {
+      provider.verifies = false;
+      expect((await post(req(body(), SECRETS[A]))).status).toBe(503);
+      expect(createdFor).toEqual([]);
+    });
+
+    it.each(routes)('%s route: 401 when the secret was replaced before dispatch', async (_route, post) => {
+      provider.signatureOk = false;
+      expect((await post(req(body(), SECRETS[A]))).status).toBe(401);
+      expect(createdFor).toEqual([]);
+    });
+
+    it.each(routes)('%s route: ignores an event for another account and accepts the bound one', async (_route, post) => {
+      const event = (account: string) => JSON.stringify({ ...JSON.parse(body()), account });
+      const other = await post(req(event('acct_other'), SECRETS[A]));
+      expect(other.status).toBe(200);
+      expect(await other.json()).toMatchObject({ status: 'ignored', reason: 'account_mismatch' });
+      expect(createdFor).toEqual([]);
+      expect(await (await post(req(event('acct_a'), SECRETS[A]))).json()).toMatchObject({ processed: true });
+    });
   });
 
   it('legacy route: platform-signed license order is still routed to the license handler', async () => {

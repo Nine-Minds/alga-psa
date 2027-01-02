@@ -1,8 +1,8 @@
 import type { CommentAuthorType } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { isConversationUuid, isTicketConversationsOpen, resolveConversationAccess,
-  type ConversationActor, type ConversationOwnerRef } from '@alga-psa/conversations/server';
+import { isConversationUuid, isTicketConversationsOpen, missingInboundFileNames, refusedInboundFiles, resolveConversationAccess,
+  type ConversationActor, type ConversationOwnerRef, type InboundFileRefusal } from '@alga-psa/conversations/server';
 import { commentAudienceVisibleSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { isReplyTokenMarker } from '../commentNoise';
 import { messageFiles, type TicketConversationFile } from './conversationView';
@@ -23,6 +23,10 @@ export interface TicketConversationActivityEntry {
    * no other upload, and `markdownContent` is null whenever `note` holds the body.
    */
   files?: TicketConversationFile[];
+  /** Names of files that arrived with a conversation message and could not be saved. */
+  missingFiles?: string[];
+  /** Files that arrived with a conversation message and were refused on purpose. */
+  refusedFiles?: Array<{ name: string; reason: InboundFileRefusal }>;
 }
 
 /**
@@ -84,16 +88,18 @@ export async function readTicketConversationActivity(
       .select(db.raw('NULL AS "conversationId", NULL AS "conversationName"'));
   }
 
-  const rows: Array<Omit<TicketConversationActivityEntry, 'createdAt'> & { createdAt: Date }> = await messages
+  const rows: Array<Omit<TicketConversationActivityEntry, 'createdAt'> & { createdAt: Date; metadata: unknown }> = await messages
     .select('message.comment_id as commentId', 'message.note', 'message.markdown_content as markdownContent',
-      'message.created_at as createdAt', 'message.author_type as authorType')
+      'message.created_at as createdAt', 'message.author_type as authorType', 'message.metadata')
     .orderBy('message.created_at')
     .orderBy('message.comment_id');
   // The native stream suppresses inbound reply-token markers. They are mail
   // routing metadata and have no message to open in the source stream.
   const readable = rows.filter((row) => row.conversationId !== null || !isReplyTokenMarker(row.note ?? row.markdownContent));
-  const entries = readable.map((row) => ({
+  const entries = readable.map(({ metadata, ...row }) => ({
     ...row, createdAt: new Date(row.createdAt).toISOString(), files: [] as TicketConversationFile[],
+    missingFiles: row.conversationId === null ? [] : missingInboundFileNames(metadata),
+    refusedFiles: row.conversationId === null ? [] : refusedInboundFiles(metadata),
   }));
   // A main link only asks whether its message is readable; that answer needs no file work.
   if (isMainLink) return entries;

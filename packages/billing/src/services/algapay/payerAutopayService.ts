@@ -31,6 +31,7 @@ import {
 } from './connectionConfig';
 import { deriveAlgaPayInitiatorRef } from './delegationMutationGuard';
 import { computeVerifiedAlgaPayBalance, hasLiveAlgaPayReservation, verifyAlgaPayCollection } from './hostedLinkResolver';
+import { hasAlgaPayExternalRefundHold } from './externalRefundHold';
 import { hasUnresolvedDirectCollection } from '../directCollectionState';
 import { AlgaPayPublishGate } from './publishGate';
 import { deriveAlgaPayCustomerRef, isAlgaPayCollectibleInvoice, isValidAlgaPayHostedUrl } from './publishPolicy';
@@ -287,7 +288,7 @@ async function computeEarliestNextAttemptForProfile(
       continue;
     }
     const delegation = delegationByInvoice.get(inv.invoice_id);
-    if (!delegation) continue;
+    if (!delegation || (delegation.coordination_state?.repayment_hold_adjustment_id || delegation.coordination_state?.repayment_manual_request_revision)) continue;
     const paymentsRow = (await db
       .table('invoice_payments')
       .where({ invoice_id: inv.invoice_id })
@@ -985,7 +986,8 @@ export async function getAlgaPayPortalInvoiceContexts(input: {
     const isCollectible = eligibleInvoice &&
       !(await verifyAlgaPayCollection(knex, tenant, delegation, balanceDueMinor));
 
-    if (authz && authz.consent_status === 'active' && isCollectible && inv.finalized_at) {
+    if (authz && authz.consent_status === 'active' && isCollectible && inv.finalized_at &&
+        !delegation.coordination_state?.repayment_manual_request_revision) {
       const approval =
         approvalByDelegationRev.get(`${delegation.delegation_id}:${delegation.revision}`) ?? null;
       const capEval = currencyCode
@@ -1032,7 +1034,8 @@ export async function getAlgaPayPortalInvoiceContexts(input: {
       !delegation.coordination_state?.pending_payment &&
       !delegation.coordination_state?.reconciliation_required &&
       !(await hasUnresolvedDirectCollection(knex, tenant, inv.invoice_id)) &&
-      !(await hasLiveAlgaPayReservation(knex, tenant, delegation));
+      !(await hasLiveAlgaPayReservation(knex, tenant, delegation)) &&
+      !(await hasAlgaPayExternalRefundHold(knex, tenant, inv.invoice_id));
 
     result[inv.invoice_id] = {
       delegated: true,
@@ -1159,6 +1162,7 @@ export async function approveAlgaPayAboveCapInvoice(input: {
 
     if (
       !delegation ||
+      (delegation.coordination_state?.repayment_hold_adjustment_id || delegation.coordination_state?.repayment_manual_request_revision) ||
       !OPEN_DELEGATION_STATES.has(String(delegation.state ?? '').trim().toLowerCase())
     ) {
       throw new AlgaPayPayerServiceError(

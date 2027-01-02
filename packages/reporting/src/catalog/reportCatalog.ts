@@ -92,6 +92,9 @@ export type ReportRosterScope =
   /** The viewer alone. */
   | 'self';
 
+/** A resource whose bundle client rules can limit which clients a report viewer may see. */
+export type ReportScopeResource = 'client' | 'billing';
+
 export interface ReportCatalogEntry {
   id: ReportId;
   titleKey: string;
@@ -165,7 +168,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'bar-chart',
     products: ['psa', 'algadesk'],
     minimumTier: 'solo',
-    requiredPermissions: [READ_REPORTS],
+    requiredPermissions: [READ_REPORTS, READ_TICKETS],
     rangeMode: 'days',
     // Tickets are client-owned; already narrowed through clientScopedTenantDb.
     clientScope: 'narrowed',
@@ -181,7 +184,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'timer',
     products: ['psa', 'algadesk'],
     minimumTier: 'solo',
-    requiredPermissions: [READ_REPORTS],
+    requiredPermissions: [READ_REPORTS, READ_TICKETS],
     rangeMode: 'days',
     clientScope: 'narrowed',
     employeeScope: 'none',
@@ -230,7 +233,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'users',
     products: ['psa'],
     minimumTier: 'pro',
-    requiredPermissions: [READ_REPORTS],
+    requiredPermissions: [READ_REPORTS, READ_TICKETS],
     rangeMode: 'days',
     clientScope: 'narrowed',
     employeeScope: 'roster-or-self',
@@ -403,7 +406,8 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     // (fetchRevenueFacts and its siblings are `knex.raw`), which is the catalogue's `raw_sql` case — there
     // is no table structure to hang a client predicate on. Rather than ship a total that silently covers
     // every client to someone restricted to a few, the report is unrestricted-only until those fact
-    // queries are rebuilt as structured ones.
+    // queries are rebuilt as structured ones. "Restricted" covers a `client` or a `billing` bundle rule
+    // (see reportScopeResources).
     clientScope: { mode: 'unrestricted-only', reason: 'raw_sql' },
     employeeScope: 'none',
   },
@@ -540,7 +544,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa'],
     // No plan floor, and deliberately so: see INVENTORY_HAS_NO_PLAN_FLOOR below.
     minimumTier: 'essentials',
-    requiredPermissions: [READ_INVENTORY],
+    requiredPermissions: [READ_INVENTORY, READ_TICKETS],
     href: '/msp/inventory/ghost-usage',
     rangeMode: 'days',
     // Every row is a closed ticket, so unlike the other two inventory reports this one does narrow.
@@ -622,6 +626,18 @@ const BY_ID = new Map<string, ReportCatalogEntry>(REPORT_CATALOG.map((entry) => 
 
 export function findReport(reportId: string): ReportCatalogEntry | undefined {
   return BY_ID.get(reportId);
+}
+
+/**
+ * Which resources' client rules limit this report. Anything gated on `billing:read` shows billing records, so
+ * a `billing` rule limits it as much as a `client` rule does. Derived from the permissions, so a new billing
+ * report cannot forget it.
+ */
+export function reportScopeResources(entry: ReportCatalogEntry): readonly ReportScopeResource[] {
+  const showsBilling = entry.requiredPermissions.some(
+    (permission) => permission.resource === 'billing' && permission.action === 'read',
+  );
+  return showsBilling ? ['client', 'billing'] : ['client'];
 }
 
 /** The `unrestricted-only` half of {@link ReportClientScopeRule}, named so the guard below can narrow to it. */

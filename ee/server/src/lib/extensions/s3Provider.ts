@@ -27,13 +27,3 @@ export async function getObjectStream(key: string): Promise<NodeJS.ReadableStrea
   if (!out.Body || typeof (out.Body as any).pipe !== 'function') throw new Error('s3 body not stream');
   return out.Body as NodeJS.ReadableStream;
 }
-
-export async function verifyBundleSignature(_contentHash: string): Promise<boolean> {
-  // TODO: implement signature verification using SIGNING_TRUST_BUNDLE
-  return true;
-}
-
-export async function verifyBundleHash(_contentHash: string): Promise<boolean> {
-  // TODO: stream and compute sha256, compare with contentHash
-  return true;
-}

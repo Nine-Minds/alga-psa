@@ -76,7 +76,6 @@ describe('the hosted reports cover the last day of the window they name', () => 
    * excluded the last day of the window the header named — on the default preset, today.
    */
   const END_BOUND = [
-    ['packages/sla/src/actions/slaReportingActions.ts', 'filters.dateTo', 1],
     ['packages/surveys/src/services/SurveyAnalyticsService.ts', 'filters.endDate', 2],
   ] as const;
 
@@ -93,7 +92,7 @@ describe('client-scope narrowing per the catalog declaration', () => {
   const NARROWED_BY = {
     'packages/reporting/src/actions/helpdeskReportActions.ts': 'clientScopedTenantDb',
     'packages/reporting/src/actions/projectReportActions.ts': 'clientScopedTenantDb',
-    'packages/sla/src/actions/slaReportingActions.ts': 'clientScopedTenantDb',
+    'packages/sla/src/actions/slaReportingActions.ts': 'resolveTicketPopulationScope',
     'packages/surveys/src/actions/survey-actions/surveyDashboardActions.ts': 'clientScopedTenantDb',
     'packages/surveys/src/actions/survey-actions/surveyAnalyticsActions.ts': 'clientScopedTenantDb',
     'packages/billing/src/actions/contractReportActions.ts': 'clientScopedTenantDb',
@@ -104,7 +103,8 @@ describe('client-scope narrowing per the catalog declaration', () => {
     // ...and the inventory dashboard's ghost tile counts the same funnel, so it asks with the same
     // predicate: a tenant-wide count beside the narrowed list it clicks through to would disclose
     // tickets the viewer may not read.
-    'packages/inventory/src/actions/inventoryDashboardActions.ts': 'ghostTicketNarrowing',
+    'packages/inventory/src/lib/dashboardQueries.ts': 'ghostTicketNarrowing',
+    'packages/inventory/src/lib/ghostUsageScope.ts': 'resolveTicketPopulationScope',
     // Spend takes one client id, so narrowing it is the per-client scope check.
     'packages/billing/src/actions/billingProfileReportActions.ts': 'clientOutOfScopeError',
     // Warranty aging reads `assets`, which is client-keyed, so it narrows through the scoped handle
@@ -118,8 +118,12 @@ describe('client-scope narrowing per the catalog declaration', () => {
 
   it('keeps every narrowed helpdesk report reading through the scoped handle', () => {
     const source = read('packages/reporting/src/actions/helpdeskReportActions.ts');
-    // One scoped handle per report action: six helpdesk/ops reports live in this module.
-    expect(source.match(/clientScopedTenantDb\(knex, tenant, user, \{/g) ?? []).toHaveLength(6);
+    expect(source.match(/clientScopedTenantDb\(knex, tenant, user, \{/g) ?? []).toHaveLength(2);
+    expect(source).toContain('openTimeEntryReportPopulation(knex, tenant, user)');
+    const timeEntries = read('shared/lib/ticketQuery/ticketTimeEntries.ts');
+    expect(timeEntries).toContain('resolveClientReadScope(knex, {');
+    expect(timeEntries).toContain('clientRead.apply(builder)');
+    expect(source.match(/resolveTicketPopulationScope\(knex, tenant, user,/g) ?? []).toHaveLength(4);
   });
 
   it('refuses the unnarrowable reports for a restricted viewer rather than narrowing them', () => {
@@ -144,7 +148,7 @@ describe('roster-or-self on the people reports', () => {
     // Seeing someone else's time needs `time_sheet:approve`; `read_all` only widens it from the
     // managed team to the tenant. Reading `read_all` alone would invert the intent, because the
     // default grants give it to Technician and withhold it from Manager.
-    const gate = read('packages/reporting/src/catalog/assertReportAccess.ts');
+    const gate = read('shared/lib/ticketQuery/ticketReportRoster.ts');
     expect(gate).toContain("hasPermission(user, 'time_sheet', 'approve', knex)");
     expect(gate).toContain("hasPermission(user, 'time_sheet', 'read_all', knex)");
   });
@@ -154,13 +158,18 @@ describe('roster-or-self on the people reports', () => {
       (entry) => entry.id,
     );
     expect(declared).toEqual(['time-utilization', 'team-performance', 'employee-utilization']);
-    expect(source.match(/resolveRosterScope\(user, knex\)/g) ?? []).toHaveLength(3);
+    expect(source.match(/resolveRosterScope\(user, knex\)/g) ?? []).toHaveLength(1);
+    expect(source).toContain('openTimeEntryReportPopulation(knex, tenant, user)');
+    expect(read('shared/lib/ticketQuery/ticketTimeEntries.ts')).toContain('resolveRosterScope(user, knex)');
+    expect(source).toContain("resolveTicketPopulationScope(knex, tenant, user, 'roster')");
+    expect(read('shared/lib/ticketQuery/ticketPopulationScope.ts')).toContain("scope === 'roster' ? await resolveRosterScope(user, knex)");
   });
 
   it('echoes whose work the figures cover, so a narrowed pane can say so', () => {
     // Not just "self": a team approver's figures are their team's, which reads as the tenant's
     // unless the payload carries the distinction out to the UI.
-    expect(source.match(/rosterScope: roster\.scope/g) ?? []).toHaveLength(2);
+    expect(source).toContain('rosterScope: roster.scope');
+    expect(source).toContain("rosterScope: scope.roster?.scope ?? 'all'");
     expect(source).toContain('roster.scope);');
   });
 });

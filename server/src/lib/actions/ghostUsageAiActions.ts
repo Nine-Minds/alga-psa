@@ -22,6 +22,7 @@ import {
   upsertGhostUsageReview,
 } from '@alga-psa/inventory/lib';
 import { ghostTicketNarrowing } from '@alga-psa/inventory/lib/ghostUsageScope';
+import { TicketPopulationPermissionError } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
 import type {
   GhostRunResult,
   GhostUsageAiStatus,
@@ -107,7 +108,13 @@ export const runGhostUsageClassification = withAuth(async (
 
   // Candidate selection and text assembly are short transactions; the model
   // calls happen OUTSIDE any transaction — never hold a DB txn across HTTP.
-  const narrow = await ghostTicketNarrowing(knex, tenant, user);
+  let narrow: Awaited<ReturnType<typeof ghostTicketNarrowing>>;
+  try {
+    narrow = await ghostTicketNarrowing(knex, tenant, user);
+  } catch (error) {
+    if (error instanceof TicketPopulationPermissionError) return permissionError(error.message);
+    throw error;
+  }
   const inputs = await withTransaction(knex, async (trx: Knex.Transaction) => {
     const ticketIds = await selectClassifiableCandidates(trx, tenant, filters, limit, narrow);
     return ticketIds.length ? buildGhostTicketInputs(trx, tenant, ticketIds, narrow) : [];

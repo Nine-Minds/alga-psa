@@ -26,9 +26,11 @@ import type {
   ResolvedContractLineFacts,
   UnpricedContractBillingObligation,
 } from "../domain";
+import { ContractConfigurationError, unsupportedServiceConfigurationMessage } from "./contractConfigurationError";
 import { lineFacts } from "../domain/calculateContractCharge";
 import type {
   ChargeFamily,
+  ResolutionDiagnostics,
   CadencePrepaidBlockSupply,
   ConfiguredService,
   ContractChargeSource,
@@ -100,7 +102,7 @@ export interface DatabaseChargeHost {
   loadChargeProfileAssignments(
     clientId: string,
     line: IClientContractLine,
-  ): Promise<ResolvedBillingProfileAssignments>;
+  ): Promise<ResolvedBillingProfileAssignments | null>;
   loadChargeComputeTaxContext(input: {
     client: ChargeComputeClient;
     locationId: string | null | undefined;
@@ -138,6 +140,8 @@ export interface DatabaseChargeSourceInput {
    * no currency, so they are not checked against a line's currency.
    */
   documentScope?: boolean;
+  /** Full invoice calculations supply configurations even for lines without pools. */
+  configuredServices?: ConfiguredService[];
   loaders: DatabaseChargeLoaders;
 }
 
@@ -166,6 +170,29 @@ type ServiceMetadata = {
   billing_method: string | null;
 };
 
+export async function loadConfiguredServicesByLine(
+  knex: Knex,
+  tenant: string,
+  lineIds: string[],
+): Promise<Map<string, ConfiguredService[]>> {
+  const byLine = new Map<string, ConfiguredService[]>();
+  if (lineIds.length === 0) return byLine;
+  const rows = await tenantDb(knex, tenant)
+    .table("contract_line_service_configuration")
+    .whereIn("contract_line_id", lineIds)
+    .select("contract_line_id", "service_id", "configuration_type")
+    .orderBy("config_id");
+  for (const row of rows) {
+    const services = byLine.get(row.contract_line_id) ?? [];
+    services.push({
+      serviceId: row.service_id,
+      configurationType: row.configuration_type ?? null,
+    });
+    byLine.set(row.contract_line_id, services);
+  }
+  return byLine;
+}
+
 export class DatabaseChargeSource implements ContractChargeSource {
   readonly line: ResolvedContractLineFacts;
   readonly billingPeriod: IBillingPeriod;
@@ -174,7 +201,6 @@ export class DatabaseChargeSource implements ContractChargeSource {
   /** "Missing usage" statuses gathered while loading; read by the engine afterwards. */
   readonly usageStatuses: Array<unknown> = [];
   private clientRowPromise?: Promise<ClientRow>;
-  private loadedServices: ConfiguredService[] | null = null;
 
   constructor(
     private readonly host: DatabaseChargeHost,
@@ -336,25 +362,37 @@ export class DatabaseChargeSource implements ContractChargeSource {
     });
   }
 
-  async configuredServiceIds(): Promise<string[]> {
-    const db = tenantDb(this.host.knex, this.host.tenant);
-    const rows = await db
-      .table<any>("contract_line_service_configuration")
-      .where({
-        tenant: this.host.tenant,
-        contract_line_id: this.input.clientContractLine.contract_line_id,
-      })
-      .select("service_id", "configuration_type");
-    this.loadedServices = rows.map((row) => ({
-      serviceId: row.service_id as string,
-      configurationType: (row.configuration_type as string | null) ?? null,
-    }));
-    return Array.from(new Set(rows.map((row) => row.service_id as string)));
+  private serviceConfigurations?: Promise<ConfiguredService[]>;
+
+  private loadConfiguredServices(): Promise<ConfiguredService[]> {
+    const lineId = this.input.clientContractLine.contract_line_id;
+    this.serviceConfigurations ??= loadConfiguredServicesByLine(this.host.knex, this.host.tenant, [lineId])
+      .then((byLine) => byLine.get(lineId) ?? []);
+    return this.serviceConfigurations;
   }
 
-  /** Only what configuredServiceIds() already read; never a new query. */
+  async configuredServiceIds(): Promise<string[]> {
+    const services = this.input.configuredServices ?? await this.loadConfiguredServices();
+    return Array.from(new Set(services.map((service) => service.serviceId)));
+  }
+
   async configuredServices(): Promise<ConfiguredService[] | null> {
-    return this.loadedServices;
+    if (this.input.documentScope) return null;
+    return this.input.configuredServices ?? this.serviceConfigurations ?? null;
+  }
+
+  async reportUnhandled(diagnostics: ResolutionDiagnostics): Promise<void> {
+    const service = diagnostics.unhandledServices[0];
+    if (!service) return;
+    const catalog = await tenantDb(this.host.knex, this.host.tenant)
+      .table("service_catalog")
+      .where({ service_id: service.serviceId })
+      .first("service_name");
+    throw new ContractConfigurationError(unsupportedServiceConfigurationMessage(
+      this.line.contractLineName ?? this.line.contractLineId ?? this.line.clientContractLineId,
+      catalog?.service_name ?? service.serviceId,
+      service.configurationType,
+    ));
   }
 
   async poolPeriodState(

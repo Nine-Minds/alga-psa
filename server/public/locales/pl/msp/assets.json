@@ -1650,7 +1650,8 @@
       "noChecklistPrefix": "Ten plan nie ma listy kontrolnej —",
       "addStepsLink": "dodaj kroki w zasobie",
       "noChecklistSuffix": "jako wskazówki dla techników.",
-      "timeline": "Oś czasu"
+      "timeline": "Oś czasu",
+      "ticketRestricted": "Powiązano zgłoszenie, ale nie masz do niego dostępu."
     },
     "timeline": {
       "created": "Utworzono wystąpienie",
@@ -2024,6 +2025,10 @@
       "shippedVendor": "Wysłano do dostawcy",
       "returnedTo": "Zwrócono klientowi ({{counterparty}})",
       "returned": "Zwrócono klientowi",
+      "sealed": "Zapieczętowano: {{box}}",
+      "unsealed": "Ponownie otwarto karton: {{box}}",
+      "installedAtClient": "Zainstalowano u klienta",
+      "aBox": "karton przygotowawczy",
       "updated": "Zaktualizowano szczegóły przechowania",
       "fields": {
         "purpose": "cel",
@@ -2125,7 +2130,10 @@
       "workspaceMember": "Ten zasób należy do współdzielonego stanowiska, więc nie można przypisać go jednej osobie.",
       "billingProfileUnavailable": "Wybrany profil rozliczeniowy jest niedostępny dla tego klienta.",
       "mspDefaultCompanyMissing": "Nie można zapisać zasobu należącego do MSP, ponieważ ta organizacja nie ma skonfigurowanej domyślnej firmy.",
-      "mspClientMismatch": "Zasoby należące do MSP muszą należeć do rekordu klienta Twojej firmy."
+      "mspClientMismatch": "Zasoby należące do MSP muszą należeć do rekordu klienta Twojej firmy.",
+      "ticketUpdateDenied": "Nie masz uprawnień do aktualizowania tego zgłoszenia.",
+      "projectUpdateDenied": "Nie masz uprawnień do aktualizowania tego projektu.",
+      "removeLinkDenied": "Nie masz uprawnień do usunięcia tego powiązania zasobu."
     },
     "assetGroup": {
       "not_found": "Nie znaleziono grupy zasobów.",
@@ -2819,6 +2827,7 @@
       "location": "W tej lokalizacji nie znajduje się obecnie żaden sprzęt."
     },
     "errors": {
+      "load": "Nie udało się wczytać sprzętu.",
       "permissionDenied": "Nie masz uprawnień do przeglądania posiadanego sprzętu."
     },
     "sheet": {
@@ -3145,5 +3154,10 @@
     "loadError": "Nie można załadować rejestru wydań.",
     "exportFailed": "Nie można wyeksportować rejestru wydań.",
     "exportTruncated": "Wyeksportowano tylko pierwsze {{cap}} z {{total}} wydań. Zawęź filtry, aby wyeksportować resztę."
+  },
+  "assetTagPreview": {
+    "loading": "Wczytywanie następnej etykiety…",
+    "notAllowed": "Nie masz uprawnień do tworzenia zasobów dla tego klienta.",
+    "failed": "Nie udało się wczytać następnej etykiety."
   }
 }

@@ -201,11 +201,11 @@ export class NinjaOneClient {
             if (token && originalRequest.headers) {
               originalRequest.headers.Authorization = `Bearer ${token}`;
             }
-            return this.axiosInstance(originalRequest);
           } catch (refreshError) {
             logger.error('[NinjaOneClient] Token refresh failed:', extractErrorInfo(refreshError));
             throw refreshError;
           }
+          return this.axiosInstance(originalRequest);
         }
 
         // Log API errors

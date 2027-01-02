@@ -17,6 +17,7 @@ import {
   AccountingExportDocument,
   AccountingExternalChange,
   AccountingProviderOperations,
+  AdjustmentAccountingProvider,
   ExternalInvoiceFetchResult,
   ExternalInvoiceData,
   ExternalInvoiceChargeTax,
@@ -26,6 +27,7 @@ import {
   PendingTaxImportRecord
 } from '@alga-psa/types';
 import { createQboProviderOperations } from './qboProviderOperations';
+import { attributeQboAdjustmentChanges, createQboAdjustmentAccounting } from './qboAdjustmentAccounting';
 import { allocateDiscountsBeforeTax, type DiscountPool } from '../../lib/discountAllocationBeforeTax';
 import { discountPoolFromInvoiceRow, discountTaxDonorItemId } from '../../lib/billing/invoiceDiscountPools';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -289,6 +291,10 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
     return createQboProviderOperations(tenantId, targetRealm);
   }
 
+  async adjustmentAccounting(tenantId: string, targetRealm: string): Promise<AdjustmentAccountingProvider> {
+    return createQboAdjustmentAccounting(tenantId, targetRealm);
+  }
+
   async fetchChanges(tenantId: string, since: string, targetRealm?: string | null): Promise<AccountingChangeSet> {
     // Conservative pre-poll watermark mirrors the Xero adapter: next cycle
     // re-fetches anything written after this instant, so a long fetch cannot
@@ -296,7 +302,10 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
     const watermark = new Date().toISOString();
     const qboClient = await QboClientService.create(tenantId, targetRealm ?? null);
     const changeSet = await qboClient.fetchChanges(since);
-    const changes = changeSet.changes.map((change) => normalizeQboChange(change));
+    const changes = await attributeQboAdjustmentChanges(
+      changeSet.changes.map((change) => normalizeQboChange(change)),
+      { tenantId, targetRealm, read: (entityType, id) => qboClient.read<Record<string, any>>(entityType, id) }
+    );
 
     // No nextCursor: QBO's CDC cap is per-entity and the shared timestamp
     // cannot describe which entity feed is unfinished. A truncated poll keeps
@@ -1962,7 +1971,7 @@ function mappingFromResolution(
   };
 }
 
-function normalizeQboChange(change: AccountingExternalChange): AccountingExternalChange {
+export function normalizeQboChange(change: AccountingExternalChange): AccountingExternalChange {
   const payload = change.payload as Record<string, any> | undefined;
 
   if (change.entityType === 'Payment') {

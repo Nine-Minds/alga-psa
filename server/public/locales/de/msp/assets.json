@@ -1648,7 +1648,8 @@
       "noChecklistPrefix": "Dieser Plan hat keine Checkliste —",
       "addStepsLink": "fügen Sie beim Asset Schritte hinzu,",
       "noChecklistSuffix": "um Technikern eine Anleitung zu geben.",
-      "timeline": "Zeitverlauf"
+      "timeline": "Zeitverlauf",
+      "ticketRestricted": "Ein Ticket ist verknüpft, aber Sie haben keinen Zugriff darauf."
     },
     "timeline": {
       "created": "Wartungstermin erstellt",
@@ -2022,6 +2023,10 @@
       "shippedVendor": "An Lieferanten versendet",
       "returnedTo": "An Kunden zurückgegeben ({{counterparty}})",
       "returned": "An Kunden zurückgegeben",
+      "sealed": "Verschlossen: {{box}}",
+      "unsealed": "Box wieder geöffnet: {{box}}",
+      "installedAtClient": "Beim Kunden installiert",
+      "aBox": "Bereitstellungsbox",
       "updated": "Verwahrungsdetails aktualisiert",
       "fields": {
         "purpose": "Zweck",
@@ -2123,7 +2128,10 @@
       "workspaceMember": "Dieses Asset gehört zu einem gemeinsamen Arbeitsplatz und kann nicht einer einzelnen Person zugewiesen werden.",
       "billingProfileUnavailable": "Das ausgewählte Abrechnungsprofil ist für diesen Kunden nicht verfügbar.",
       "mspDefaultCompanyMissing": "Ein MSP-eigenes Asset kann nicht gespeichert werden, da für diesen Mandanten kein Standardunternehmen konfiguriert ist.",
-      "mspClientMismatch": "MSP-eigene Assets müssen dem eigenen Kundenkonto Ihres Unternehmens zugeordnet sein."
+      "mspClientMismatch": "MSP-eigene Assets müssen dem eigenen Kundenkonto Ihres Unternehmens zugeordnet sein.",
+      "ticketUpdateDenied": "Sie sind nicht berechtigt, dieses Ticket zu bearbeiten.",
+      "projectUpdateDenied": "Sie sind nicht berechtigt, dieses Projekt zu bearbeiten.",
+      "removeLinkDenied": "Sie sind nicht berechtigt, diese Asset-Verknüpfung zu entfernen."
     },
     "assetGroup": {
       "not_found": "Asset-Gruppe nicht gefunden.",
@@ -2811,6 +2819,7 @@
       "location": "An diesem Standort befindet sich derzeit keine Ausstattung."
     },
     "errors": {
+      "load": "Die Ausstattung konnte nicht geladen werden.",
       "permissionDenied": "Sie haben keine Berechtigung, die gehaltene Ausstattung anzuzeigen."
     },
     "sheet": {
@@ -3137,5 +3146,10 @@
     "loadError": "Das Ausgabenbuch konnte nicht geladen werden.",
     "exportFailed": "Das Ausgabenbuch konnte nicht exportiert werden.",
     "exportTruncated": "Nur die ersten {{cap}} von {{total}} Ausgaben wurden exportiert. Schränken Sie die Filter ein, um den Rest zu exportieren."
+  },
+  "assetTagPreview": {
+    "loading": "Nächstes Tag wird geladen…",
+    "notAllowed": "Sie sind nicht berechtigt, Assets für diesen Kunden anzulegen.",
+    "failed": "Das nächste Tag konnte nicht geladen werden."
   }
 }

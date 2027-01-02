@@ -16,11 +16,13 @@ import SearchableSelect, { SelectOption } from '@alga-psa/ui/components/Searchab
 import MultiUserAndTeamPicker from '@alga-psa/ui/components/MultiUserAndTeamPicker';
 import { readApproverIdsFromConfig } from '../../lib/appointmentApprovers';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
-import { Calendar } from '@alga-psa/ui/components/Calendar';
+import { DateRangePicker, formatLocalYMD } from '@alga-psa/ui/components/DateRangePicker';
+import { parseISO } from 'date-fns';
+import { getExceptionDateRange, MAX_AVAILABILITY_EXCEPTION_DAYS } from '../../lib/availabilityExceptionDates';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { ColumnDefinition, normalizeDateOnly } from '@alga-psa/types';
+import { ColumnDefinition } from '@alga-psa/types';
 import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { Trash2, Save } from 'lucide-react';
@@ -32,14 +34,14 @@ import {
   saveUserAvailabilityWeek,
   deleteAvailabilitySetting,
   getAvailabilityExceptions,
-  addAvailabilityException,
+  addAvailabilityExceptionRange,
   deleteAvailabilityException,
   IAvailabilitySetting,
   IAvailabilityException
 } from '@alga-psa/scheduling/actions';
 import { IUser } from '@shared/interfaces/user.interfaces';
 import { getServices } from '@alga-psa/scheduling/actions';
-import { IService } from '@alga-psa/types';
+import type { CatalogChoice } from '@alga-psa/authorization/catalogQuery';
 import { ITeam } from '@alga-psa/types';
 import {
   buildDefaultUserHours,
@@ -111,13 +113,16 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
   const [configuredUsers, setConfiguredUsers] = useState<Set<string>>(new Set());
 
   // Service rules state
-  const [services, setServices] = useState<IService[]>([]);
+  const [services, setServices] = useState<CatalogChoice[]>([]);
   const [selectedServiceId, setSelectedServiceId] = useState<string>('');
   const [serviceSettings, setServiceSettings] = useState<Record<string, IAvailabilitySetting>>({});
 
   // Exceptions state
   const [exceptions, setExceptions] = useState<IAvailabilityException[]>([]);
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
+  const [exceptionDates, setExceptionDates] = useState({ from: '', to: '' });
+  const [isSavingException, setIsSavingException] = useState(false);
+  const savingException = useRef(false);
+  const validExceptionRange = getExceptionDateRange(exceptionDates.from, exceptionDates.to);
   const [exceptionUserId, setExceptionUserId] = useState<string>('__company_wide__');
   const [exceptionReason, setExceptionReason] = useState('');
   const [exceptionIsAvailable, setExceptionIsAvailable] = useState(false);
@@ -132,7 +137,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
 
   // Delete confirmation state
   const [userToDelete, setUserToDelete] = useState<Omit<IUser, 'tenant'> | null>(null);
-  const [serviceToDelete, setServiceToDelete] = useState<IService | null>(null);
+  const [serviceToDelete, setServiceToDelete] = useState<CatalogChoice | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   // Refs for scrolling edit forms into view
@@ -473,37 +478,55 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
   };
 
   const handleAddException = async () => {
-    if (!selectedDate) {
-      toast.error(t('availabilitySettings.exceptions.feedback.selectDateError', { defaultValue: 'Please select a date' }));
-      return;
-    }
+    if (savingException.current || !validExceptionRange) return;
+
+    savingException.current = true;
+    setIsSavingException(true);
+    const addError = t('availabilitySettings.exceptions.feedback.addRangeError', {
+      defaultValue: 'Failed to add exceptions',
+    });
 
     try {
-      const dateStr = normalizeDateOnly(selectedDate);
-      const result = await addAvailabilityException({
-        date: dateStr,
+      const result = await addAvailabilityExceptionRange({
+        start_date: exceptionDates.from,
+        end_date: exceptionDates.to,
         user_id: exceptionUserId && exceptionUserId !== '__company_wide__' ? exceptionUserId : undefined,
         is_available: exceptionIsAvailable,
-        reason: exceptionReason || undefined
+        reason: exceptionReason || undefined,
       });
 
-      if (result.success) {
-        toast.success(t('availabilitySettings.exceptions.feedback.addSuccess', { defaultValue: 'Exception added' }));
-        // Reload exceptions
-        const exceptionsResult = await getAvailabilityExceptions();
-        if (exceptionsResult.success && exceptionsResult.data) {
-          setExceptions(exceptionsResult.data);
+      if (!result.success || !result.data) {
+        toast.error(result.error || addError);
+        return;
+      }
+
+      toast.success(t('availabilitySettings.exceptions.feedback.rangeResult', {
+        defaultValue: 'Dates added: {{added}}. Dates skipped: {{skipped}}.',
+        ...result.data,
+      }));
+      setExceptionDates({ from: '', to: '' });
+      setExceptionUserId('__company_wide__');
+      setExceptionReason('');
+      setExceptionIsAvailable(false);
+
+      const refreshError = t('availabilitySettings.exceptions.feedback.refreshError', {
+        defaultValue: 'Could not refresh existing exceptions',
+      });
+      try {
+        const refreshed = await getAvailabilityExceptions();
+        if (refreshed.success && refreshed.data) {
+          setExceptions(refreshed.data);
+        } else {
+          toast.error(refreshError);
         }
-        // Reset form
-        setSelectedDate(undefined);
-        setExceptionUserId('__company_wide__');
-        setExceptionReason('');
-        setExceptionIsAvailable(false);
-      } else {
-        toast.error(result.error || t('availabilitySettings.exceptions.feedback.addError', { defaultValue: 'Failed to add exception' }));
+      } catch (error) {
+        handleError(error, refreshError);
       }
     } catch (error) {
-      handleError(error, t('availabilitySettings.exceptions.feedback.addError', { defaultValue: 'Failed to add exception' }));
+      handleError(error, addError);
+    } finally {
+      savingException.current = false;
+      setIsSavingException(false);
     }
   };
 
@@ -512,7 +535,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       const result = await deleteAvailabilityException(exceptionId);
       if (result.success) {
         toast.success(t('availabilitySettings.exceptions.feedback.deleteSuccess', { defaultValue: 'Exception deleted' }));
-        setExceptions(exceptions.filter(e => e.exception_id !== exceptionId));
+        setExceptions(current => current.filter(e => e.exception_id !== exceptionId));
       } else {
         toast.error(result.error || t('availabilitySettings.exceptions.feedback.deleteError', { defaultValue: 'Failed to delete exception' }));
       }
@@ -700,7 +723,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
   ], [canDeleteSystemSettings, isManager, t]);
 
   // Column definitions for configured services table
-  const configuredServicesColumns: ColumnDefinition<IService>[] = useMemo(() => [
+  const configuredServicesColumns: ColumnDefinition<CatalogChoice>[] = useMemo(() => [
     {
       title: t('availabilitySettings.serviceRules.configuredServices.columns.serviceName', { defaultValue: 'Service name' }),
       dataIndex: 'service_name' as any,
@@ -711,7 +734,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       dataIndex: 'service_id' as any,
       kind: 'number',
       keep: 1,
-      render: (_, service: IService) => serviceSettings[service.service_id]?.config_json?.default_duration || '-'
+      render: (_, service: CatalogChoice) => serviceSettings[service.service_id]?.config_json?.default_duration || '-'
     },
     {
       title: t('availabilitySettings.serviceRules.configuredServices.columns.withoutContract', { defaultValue: 'Without contract' }),
@@ -720,7 +743,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       kind: 'status',
       keep: 2,
       sortable: false,
-      render: (_, service: IService) => serviceSettings[service.service_id]?.allow_without_contract ? t('availabilitySettings.common.yes', { defaultValue: 'Yes' }) : t('availabilitySettings.common.no', { defaultValue: 'No' })
+      render: (_, service: CatalogChoice) => serviceSettings[service.service_id]?.allow_without_contract ? t('availabilitySettings.common.yes', { defaultValue: 'Yes' }) : t('availabilitySettings.common.no', { defaultValue: 'No' })
     },
     {
       title: t('availabilitySettings.serviceRules.configuredServices.columns.maxPerDay', { defaultValue: 'Max per day' }),
@@ -729,7 +752,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       kind: 'number',
       keep: 3,
       sortable: false,
-      render: (_, service: IService) => serviceSettings[service.service_id]?.max_appointments_per_day || t('availabilitySettings.serviceRules.common.noLimit', { defaultValue: 'No limit' })
+      render: (_, service: CatalogChoice) => serviceSettings[service.service_id]?.max_appointments_per_day || t('availabilitySettings.serviceRules.common.noLimit', { defaultValue: 'No limit' })
     },
     {
       title: t('availabilitySettings.common.columns.action', { defaultValue: 'Action' }),
@@ -737,7 +760,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       dataIndex: 'service_id' as any,
       kind: 'actions',
       sortable: false,
-      render: (_, service: IService) => canManageSystemSettings ? (
+      render: (_, service: CatalogChoice) => canManageSystemSettings ? (
         <div className="flex items-center gap-1">
           <Button
             id={`edit-service-${service.service_id}`}
@@ -1369,19 +1392,34 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-field">
+            <div className="grid grid-cols-1 gap-field lg:grid-cols-2">
               <div>
-                <h3 className="text-lg font-semibold mb-head">{t('availabilitySettings.exceptions.form.title', { defaultValue: 'Add exception' })}</h3>
+                <h3 className="text-lg font-semibold mb-head">{t('availabilitySettings.exceptions.form.rangeTitle', { defaultValue: 'Add exceptions' })}</h3>
                 <div className="space-y-field">
-                  <div>
-                    <Label>{t('availabilitySettings.exceptions.form.date.label', { defaultValue: 'Select date' })}</Label>
-                    <Calendar
-                      mode="single"
-                      selected={selectedDate}
-                      onSelect={setSelectedDate}
-                      className="rounded-md border"
-                    />
-                  </div>
+                  <DateRangePicker
+                    id="exception-date-range"
+                    label={t('availabilitySettings.exceptions.form.dateRange.label', { defaultValue: 'Date range' })}
+                    value={{
+                      from: exceptionDates.from ? parseISO(exceptionDates.from) : undefined,
+                      to: exceptionDates.to ? parseISO(exceptionDates.to) : undefined,
+                    }}
+                    onChange={({ from, to }) => setExceptionDates({
+                      from: from ? formatLocalYMD(from).padStart(10, '0') : '',
+                      to: to ? formatLocalYMD(to).padStart(10, '0') : '',
+                    })}
+                    constrainOrder
+                    disabled={isSavingException}
+                  />
+                  {exceptionDates.from && exceptionDates.to && !validExceptionRange && (
+                    <Alert variant="destructive">
+                      <AlertDescription>
+                        {t('availabilitySettings.exceptions.feedback.invalidRange', {
+                          defaultValue: 'Select a date range of 1 to {{maxDays}} days.',
+                          maxDays: MAX_AVAILABILITY_EXCEPTION_DAYS,
+                        })}
+                      </AlertDescription>
+                    </Alert>
+                  )}
 
                   <div>
                     <Label>{t('availabilitySettings.exceptions.form.user.label', { defaultValue: 'User (optional - leave empty for company-wide)' })}</Label>
@@ -1392,7 +1430,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                       onChange={setExceptionUserId}
                       placeholder={t('availabilitySettings.exceptions.form.user.placeholder', { defaultValue: 'Select user' })}
                       dropdownMode="overlay"
-                      disabled={isManager && !selectedTeamId && managedTeams.length > 1}
+                      disabled={isSavingException || (isManager && !selectedTeamId && managedTeams.length > 1)}
                     />
                   </div>
 
@@ -1400,9 +1438,10 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                     <Switch
                       id="exception-is-available"
                       checked={exceptionIsAvailable}
+                      disabled={isSavingException}
                       onCheckedChange={setExceptionIsAvailable}
                     />
-                    <Label htmlFor="exception-is-available">{t('availabilitySettings.exceptions.form.isAvailable.label', { defaultValue: 'Available on this day' })}</Label>
+                    <Label htmlFor="exception-is-available">{t('availabilitySettings.exceptions.form.isAvailable.rangeLabel', { defaultValue: 'Available on these dates' })}</Label>
                   </div>
 
                   <div>
@@ -1410,6 +1449,8 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                     <Input
                       id="exception-reason"
                       value={exceptionReason}
+                      maxLength={500}
+                      disabled={isSavingException}
                       onChange={(e) => setExceptionReason(e.target.value)}
                       placeholder={t('availabilitySettings.exceptions.form.reason.placeholder', { defaultValue: 'Holiday, time off, etc.' })}
                     />
@@ -1418,7 +1459,11 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   {canManageSystemSettings && <CreateButton
                     id="add-exception"
                     onClick={handleAddException}
-                    label={t('availabilitySettings.exceptions.actions.add', { defaultValue: 'Add exception' })}
+                    disabled={!validExceptionRange}
+                    busy={isSavingException}
+                    label={isSavingException
+                      ? t('availabilitySettings.exceptions.actions.addingRange', { defaultValue: 'Adding exceptions…' })
+                      : t('availabilitySettings.exceptions.actions.addRange', { defaultValue: 'Add exceptions' })}
                   />}
                 </div>
               </div>
@@ -1436,7 +1481,11 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                           <div className="flex-1">
                             <div className="font-medium">{exception.date}</div>
                             <div className="text-sm text-gray-600">
-                              {user ? `${user.first_name} ${user.last_name}` : t('availabilitySettings.exceptions.common.companyWide', { defaultValue: 'Company-wide' })}
+                              {exception.user_id
+                                ? user
+                                  ? `${user.first_name} ${user.last_name}`
+                                  : t('availabilitySettings.exceptions.common.unknownUser', { defaultValue: 'Unknown user' })
+                                : t('availabilitySettings.exceptions.common.companyWide', { defaultValue: 'Company-wide' })}
                             </div>
                             {exception.reason && (
                               <div className="text-sm text-gray-500 italic">{exception.reason}</div>
@@ -1449,6 +1498,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                             id={`delete-exception-${exception.exception_id}`}
                             variant="ghost"
                             size="sm"
+                            disabled={isSavingException}
                             onClick={() => handleDeleteException(exception.exception_id)}
                           >
                             <Trash2 className="h-4 w-4" />

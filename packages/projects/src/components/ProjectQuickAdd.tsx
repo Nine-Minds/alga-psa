@@ -15,9 +15,9 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { createProject, getProjectStatuses } from '../actions/projectActions';
+import { createProject, getProjectStatuses, searchProjectClientsForPicker } from '../actions/projectActions';
 import { getTenantProjectStatuses } from '../actions/projectTaskStatusActions';
-import { loadServiceOptions } from '../lib/serviceOptions';
+import { getServices } from '../actions/serviceCatalogActions';
 import { timeEntryServiceChoices, type TimeEntryServiceChoice } from '@alga-psa/core';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -38,6 +38,7 @@ import ClientPortalConfigEditor from './ClientPortalConfigEditor';
 import { ChevronDown, ChevronRight, Settings } from 'lucide-react';
 import { useClientIntegration } from '../context/ClientIntegrationContext';
 import { useTranslation } from 'react-i18next';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface ProjectQuickAddProps {
   onClose: () => void;
@@ -88,14 +89,19 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [allUsers, projectStatusesResult, projectTaskStatuses, servicesResponse] = await Promise.all([
+        const [allUsers, projectStatusesResult, projectTaskStatuses] = await Promise.all([
           getAllUsersBasic(),
           getProjectStatuses(),
           getTenantProjectStatuses(),
-          loadServiceOptions()
         ]);
         setUsers(allUsers);
-        setServices(servicesResponse);
+        try {
+          const servicesResponse = await getServices(1, 999);
+          setServices(servicesResponse.services);
+        } catch (serviceError) {
+          console.info('Optional project service catalog is unavailable:', serviceError);
+          setServices([]);
+        }
         if (isActionPermissionError(projectStatusesResult)) {
           handleError(projectStatusesResult.permissionError);
           return;
@@ -188,6 +194,9 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
         handleError(getErrorMessage(newProject));
         return;
       }
+
+      // A new project appears in the activities project filter without a reload.
+      invalidateReferenceList('projectsWithPhases');
 
       // Create tags for the new project
       let createdTags: typeof newProject.tags = [];
@@ -303,6 +312,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                 <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.clientLabel', 'Client *')}</label>
                 <ClientPicker
                   id='client-picker'
+                  searchClients={searchProjectClientsForPicker}
                   onSelect={setSelectedClientId}
                   selectedClientId={selectedClientId}
                   filterState={filterState}

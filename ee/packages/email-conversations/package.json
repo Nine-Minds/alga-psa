@@ -13,12 +13,15 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@alga-psa/auth": "*",
     "@alga-psa/conversations": "*",
     "@alga-psa/core": "*",
     "@alga-psa/db": "*",
     "@alga-psa/email": "*",
+    "@alga-psa/integrations": "*",
     "@alga-psa/licensing": "*",
     "@alga-psa/shared": "*",
+    "@alga-psa/storage": "*",
     "@alga-psa/tickets": "*",
     "knex": "^3.1.0",
     "zod": "^4.6.7"

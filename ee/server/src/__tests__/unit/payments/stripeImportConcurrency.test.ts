@@ -31,7 +31,7 @@ describe('Stripe import fan-out limit', () => {
         return null;
       },
     } as unknown as StripeImportGateway;
-    const service = new StripeCustomerImportService('t', {} as any, gateway);
+    const service = new StripeCustomerImportService('t', {} as any, gateway, 'acct_test');
 
     const reads = await service.readCustomers(Array.from({ length: 60 }, (_, i) => `cus_${i}`));
 

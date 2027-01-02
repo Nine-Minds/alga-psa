@@ -39,6 +39,8 @@ export async function startApplianceLicenseIssuance(
       workflowId,
       args: [input],
       workflowExecutionTimeout: '1h',
+      // One run per payment, ever: the default would start another once this one closed.
+      workflowIdReusePolicy: 'REJECT_DUPLICATE',
     });
     return { workflowId: handle.workflowId };
   } catch (error: unknown) {
@@ -46,6 +48,27 @@ export async function startApplianceLicenseIssuance(
     if ((error as any)?.name === 'WorkflowExecutionAlreadyStartedError') {
       return { workflowId };
     }
+    throw error;
+  }
+}
+
+export type ApplianceLicenseIssuanceState = 'not_found' | 'running' | 'completed' | 'failed';
+
+/**
+ * How the issuance run for a payment stands. A start that reports "already
+ * started" says nothing about whether that run succeeded, so ask the run itself.
+ * Temporal forgets closed runs after its retention period ('not_found').
+ */
+export async function getApplianceLicenseIssuanceState(
+  paymentIntentId: string
+): Promise<ApplianceLicenseIssuanceState> {
+  const client = await getTemporalClient();
+  try {
+    const { status } = await client.workflow.getHandle(`license-issue:${paymentIntentId}`).describe();
+    if (status.name === 'RUNNING' || status.name === 'CONTINUED_AS_NEW') return 'running';
+    return status.name === 'COMPLETED' ? 'completed' : 'failed';
+  } catch (error: unknown) {
+    if ((error as Error)?.name === 'WorkflowNotFoundError') return 'not_found';
     throw error;
   }
 }

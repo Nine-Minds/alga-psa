@@ -128,10 +128,9 @@ These functions are duplicate implementations of role assignment used by the MSP
 10. ❌ `getMultipleUsersWithRoles()` → Add `user:read` permission check
 11. ❌ `getUserCompanyId()` → Add `user:read` permission check
 12. ❌ `getUserContactId()` → Add `user:read` permission check
-13. ❌ `registerClientUser()` → Add `user:create` permission check
-14. ❌ `getClientUsersForCompany()` → Add `user:read` permission check
-15. ✅ `assignRoleToUser()` / `removeRoleFromUser()` in `packages/users/src/lib/roleActions.ts` → Role-type-aware: `user:update` for MSP roles; `client:update` for pure client-portal roles (secured PR #2652)
-16. ✅ `assignRoleToUser()` / `removeRoleFromUser()` in `packages/auth/src/actions/policyActions.ts` → Same permission model; path used by MSP "Assign Roles to Users" screen, contact portal tab, and client portal (secured PR #2652)
+13. ❌ `getClientUsersForCompany()` → Add `user:read` permission check
+14. ✅ `assignRoleToUser()` / `removeRoleFromUser()` in `packages/users/src/lib/roleActions.ts` → Role-type-aware: `user:update` for MSP roles; `client:update` for pure client-portal roles (secured PR #2652)
+15. ✅ `assignRoleToUser()` / `removeRoleFromUser()` in `packages/auth/src/actions/policyActions.ts` → Same permission model; path used by MSP "Assign Roles to Users" screen, contact portal tab, and client portal (secured PR #2652)
 
 ### Ticket Actions - LOW PRIORITY
 1. ❌ `getTicketFormData()` → Add `ticket:read` permission check

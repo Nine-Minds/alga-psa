@@ -14,7 +14,10 @@ describe('time/delegation narrowing sweep contracts', () => {
     expect(delegationSource).toContain("action: 'read'");
     expect(delegationSource).toContain("action: 'approve'");
     expect(delegationSource).toContain('async function resolveBundleRulesOrThrow(');
-    expect(delegationSource).toContain('new BuiltinAuthorizationKernelProvider()');
+    expect(delegationSource).toContain('new BuiltinAuthorizationKernelProvider(');
+    // Self-approval is blocked unless the engine proved, under the row locks, that the approver is the sole approver.
+    expect(delegationSource).toContain('options.allowSelfApproval === true');
+    expect(delegationSource).toContain('isSelfApprovalBlocked(input)');
     expect(delegationSource).not.toContain('function buildTimesheetNotSelfApproverGuard(');
     expect(delegationSource).not.toContain("code: 'timesheet_not_self_approver_denied'");
     expect(delegationSource).toContain('const managedUserIds = canReadAll ? [] : await resolveManagedSubjectUserIds(db, tenant, actor);');
@@ -33,10 +36,15 @@ describe('time/delegation narrowing sweep contracts', () => {
     expect(timeSheetSource).toContain('export const requestChangesForTimeSheet = withAuth(async');
     expect(timeSheetSource).toContain("if (approverId !== user.user_id) {");
     expect(timeSheetSource).toContain("throw new Error('Permission denied: Invalid approver');");
-    expect(timeSheetSource).toContain('await assertCanActOnBehalf(user, tenant, timeSheet.user_id, trx);');
     expect(timeSheetSource).toContain('export const approveTimeSheet = withAuth(async');
-    expect(timeSheetSource).toContain('await assertCanApproveSubject(user, tenant, timeSheet.user_id, trx);');
     expect(timeSheetSource).toContain('export const reverseTimeSheetApproval = withAuth(async');
-    expect(timeSheetSource).toContain('await assertCanActOnBehalf(user, tenant, timeSheet.user_id, trx);');
+    // Lifecycle actions authorize the target subject inside the row-locked engine via the session actor.
+    expect(timeSheetSource.match(/actor: sessionLifecycleActor\(user, tenant\)/g)?.length).toBeGreaterThanOrEqual(4);
+    const actorSource = readSource('../src/lib/timeSheetLifecycleActor.ts');
+    expect(actorSource).toContain('await assertCanApproveSubject(user, tenant, subjectUserId, trx, options);');
+    expect(actorSource).toContain('await assertCanActOnBehalf(user, tenant, subjectUserId, trx);');
+    const engineSource = readSource('../src/lib/timeSheetApprovalTransition.ts');
+    expect(engineSource).toContain('await actor.assertSubject(rule.subject, sheet.user_id, trx, { allowSelfApproval });');
+    expect(engineSource).toContain('isSoleTimeApprover(trx, tenant, sheet.user_id');
   });
 });

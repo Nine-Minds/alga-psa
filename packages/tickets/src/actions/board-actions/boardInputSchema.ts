@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { canConfigureEmailConversationReopen } from '@enterprise/lib/conversations/boardReopenAvailability';
 
 /**
  * Write-side input contract for createBoard / updateBoard.
  *
  * Both schemas are strict: an unknown key (tenant, board_id, a made-up column,
  * or one of the dead display_* columns) or a wrongly typed value is rejected
- * before anything is read or written, and the parsed result is the explicit
+ * before a board is read or written, and the parsed result is the explicit
  * projection of writable columns the actions persist. Nothing the caller sent
  * outside this list can reach the database.
  *
@@ -32,6 +33,20 @@ const boardTicketStatusInputSchema = z
     portal_selectable: z.boolean().optional(),
   })
   .strict();
+
+const emailConversationReopenField = 'inbound_reply_reopen_email_conversations_enabled';
+
+/** Ignore this one input before strict validation when the tenant cannot configure it. */
+export async function omitUnavailableEmailConversationReopen(input: unknown, tenant: string): Promise<unknown> {
+  if (!input || typeof input !== 'object' || Array.isArray(input) ||
+      !(emailConversationReopenField in input) ||
+      await canConfigureEmailConversationReopen(tenant)) {
+    return input;
+  }
+
+  const { [emailConversationReopenField]: _ignored, ...board } = input as Record<string, unknown>;
+  return board;
+}
 
 const writableBoardColumns = {
   board_name: z.string().min(1),
@@ -73,6 +88,7 @@ function withoutDroppedColumns<T extends Record<string, unknown>>(value: T): T {
 export const createBoardInputSchema = z
   .object({
     ...writableBoardColumns,
+    [emailConversationReopenField]: z.boolean().optional(),
     copy_ticket_statuses_from_board_id: nullableString,
   })
   .strict()
@@ -81,6 +97,7 @@ export const createBoardInputSchema = z
 export const updateBoardInputSchema = z
   .object({
     ...writableBoardColumns,
+    [emailConversationReopenField]: z.boolean().optional(),
     board_name: writableBoardColumns.board_name.optional(),
     list_view_settings: z.unknown().optional(),
   })
@@ -91,6 +108,7 @@ export const updateBoardInputSchema = z
  * The keys a create accepts. A caller that assembled a row elsewhere (the reference-data import,
  * which maps a standard board onto a tenant row) narrows it to these before parsing, so the strict
  * schema judges the board's own columns and not the bookkeeping around them.
+ * Tenant-specific email conversation policy is only set through the authorized write surfaces.
  */
 export const CREATE_BOARD_INPUT_KEYS = Object.freeze([
   ...Object.keys(writableBoardColumns),

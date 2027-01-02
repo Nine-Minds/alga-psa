@@ -1567,6 +1567,7 @@
         "duplicate-customer-in-input": "Ten sam klient Stripe występuje w więcej niż jednym wierszu",
         "duplicate-profile-in-input": "Ten sam profil rozliczeniowy występuje z więcej niż jednym klientem Stripe",
         "customer-claimed-by-other": "Klient Stripe jest już przypisany do innego klienta lub profilu rozliczeniowego",
+        "customer-import-in-progress": "Ktoś inny właśnie importuje tego klienta Stripe. Spróbuj ponownie za chwilę.",
         "customer-metadata-owned-by-other": "Metadane klienta Stripe wskazują inną organizację, klienta lub profil rozliczeniowy",
         "profile-mapped-to-other-customer": "Ten profil rozliczeniowy używa już innego klienta Stripe",
         "client-not-found": "Nie znaleziono klienta",
@@ -1907,6 +1908,11 @@
       "exact": "Dokładne dopasowanie",
       "differs": "Różni się od katalogu",
       "needsDecision": "Wymaga decyzji"
+    },
+    "ignoredRates": {
+      "intro": "{{contract}}: gdy ta pozycja zacznie korzystać z katalogu, rozliczanie będzie ignorować te niestandardowe ceny usług w pakiecie. Ich wyczyszczenie nie zmienia faktury.",
+      "alsoClear": "Wyczyść również te ceny",
+      "changed": "Odrzucono wiersze ({{refused}}), ponieważ ich ignorowane ceny usług zmieniły się od podglądu. Nic w nich nie zmieniono."
     }
   },
   "priceBooks": {

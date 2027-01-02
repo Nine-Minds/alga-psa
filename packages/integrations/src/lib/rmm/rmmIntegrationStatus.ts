@@ -49,6 +49,15 @@ export function safeParseSettings(value: string): Record<string, unknown> {
   }
 }
 
+/**
+ * NinjaOne webhooks are rejected without a stored secret, and none arrive unless
+ * registration succeeded. Both are repaired by reconnecting.
+ */
+export function isNinjaOneWebhookSetupRequired(settings: Record<string, unknown>): boolean {
+  const { webhookSecret, webhookRegisteredAt } = settings;
+  return typeof webhookSecret !== 'string' || !webhookSecret || !webhookRegisteredAt;
+}
+
 export function clampDeviceSyncInterval(value: unknown): number {
   const raw = Number(value);
   return Number.isFinite(raw)

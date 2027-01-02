@@ -34,3 +34,19 @@ export function isBundledServiceRateNotAllowedError(
     )
   );
 }
+
+/**
+ * A bundled member price that billing ignores, as listed by
+ * `listIgnoredBundledServiceRates`. Screens send this list back when the user
+ * asks to clear it, so a clear only happens while it is still accurate. Kept in
+ * this import-free file so client components can use the type.
+ */
+export interface IgnoredBundledServiceRate {
+  serviceId: string;
+  serviceName: string;
+  configId: string;
+  /** `contract_line_service_configuration.custom_rate`, in cents. */
+  configRateCents: number | null;
+  /** `contract_line_services.custom_rate`, in cents. */
+  membershipRateCents: number | null;
+}

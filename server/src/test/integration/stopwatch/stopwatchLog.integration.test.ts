@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
-import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 import { createTenant } from '../../../../test-utils/testDataFactory';
 import { tenantDb } from '@alga-psa/db';
 import {
@@ -24,6 +24,8 @@ import {
   createPeriod,
   createSheet,
   createStopwatchUser,
+  createTicket,
+  grantPermissions,
   seedBucketClient,
   type BucketSeed,
 } from './stopwatchTestSeed';
@@ -193,6 +195,7 @@ async function freshUser(label: string) {
 
 describe('stopwatch log (real DB)', () => {
   beforeAll(async () => {
+    wireLocalTestDbEnv();
     db = await createTestDbConnection();
     tenantId = await createTenant(db, 'Stopwatch log tenant');
     periodId = await createPeriod(db, tenantId, '2026-10-01T00:00:00Z', '2026-11-01T00:00:00Z');
@@ -425,7 +428,6 @@ describe('stopwatch log (real DB)', () => {
       notes: 'drawer wins',
       user_id: userId,
       time_sheet_id: sheetId,
-      approval_status: 'DRAFT',
       service_id: bucket.serviceId,
     });
     expect(saved.actionError).toBeUndefined();
@@ -462,7 +464,6 @@ describe('stopwatch log (real DB)', () => {
       notes: 'should not persist',
       user_id: userId,
       time_sheet_id: sheetId,
-      approval_status: 'DRAFT',
       service_id: bucket.serviceId,
     });
     expect(result.actionError).toBeTruthy();
@@ -491,7 +492,6 @@ describe('stopwatch log (real DB)', () => {
         notes: 'locked',
         user_id: user,
         time_sheet_id: locked,
-        approval_status: 'DRAFT',
         service_id: bucket.serviceId,
       });
       expect(result.actionError).toBeTruthy();
@@ -510,5 +510,24 @@ describe('stopwatch log (real DB)', () => {
     const error = await inTrx((trx) => logSession(trx, tenantId, { ...actor, user_id: user }, sessionId, { service_id: bucket.serviceId }))
       .then(() => null, (e) => e);
     expect((error as StopwatchError).kind).toBe('notOpen');
+  });
+
+  it('auto-assigning an unassigned ticket from a logged entry leaves one timeline entry matching the stamp', async () => {
+    const fx = await freshUser('sw-log-autoassign');
+    // Staffing a ticket from a time entry needs ticket:update.
+    await grantPermissions(db, tenantId, fx.user, [{ resource: 'ticket', action: 'update' }]);
+    const ticket = await createTicket(db, tenantId, { clientId: bucket.clientId });
+    const sessionId = await seedPausedSession(fx.user, ticket.ticketId, bucket.serviceId);
+
+    await inTrx((trx) => logSession(trx, tenantId, fx.actor, sessionId, {}, { now: at(121) }));
+
+    const row = await tenantDb(db, tenantId).table('tickets').where({ ticket_id: ticket.ticketId }).first();
+    expect(row.assigned_to).toBe(fx.user);
+    const entries = await tenantDb(db, tenantId).table('ticket_audit_logs').where({ ticket_id: ticket.ticketId });
+    expect(entries).toHaveLength(1);
+    expect(entries[0].event_type).toBe('TICKET_ASSIGNED');
+    expect(entries[0].actor_user_id).toBe(fx.user);
+    expect(entries[0].details.trigger).toBe('time_entry_auto_assign');
+    expect(new Date(entries[0].occurred_at).getTime()).toBe(new Date(row.updated_at).getTime());
   });
 });

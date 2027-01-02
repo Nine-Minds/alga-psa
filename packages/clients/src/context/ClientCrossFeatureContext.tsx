@@ -1,8 +1,10 @@
 'use client';
 
 import { createContext, useContext, type ReactNode } from 'react';
+import type { PreviewClientCadenceChangeInput } from '@alga-psa/shared/billingClients/clientCadencePeriodValue';
+import type { ClientCadenceChangePreview } from '@alga-psa/shared/billingClients/clientCadenceScheduleRegeneration';
 import type { TabContent } from '@alga-psa/ui/components/CustomTabs';
-import type { ITicket, ITicketCategory, IBoard, IUser, ITag, ISlaPolicy, SurveyClientSatisfactionSummary, IOnlineMeeting } from '@alga-psa/types';
+import type { ClientQuickViewContactOption, ClientLocationContact, ClientLocationMutation, IClient, IClientLocation, ClientLocationView, IClientWithLocation, ITicket, ITicketCategory, IBoard, IUser, ITag, ISlaPolicy, SurveyClientSatisfactionSummary, IOnlineMeeting } from '@alga-psa/types';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ClientSoftwareSummaryParams, ClientSoftwareSummaryResponse } from '@alga-psa/types';
 
@@ -46,6 +48,10 @@ export interface LocationEquipmentRenderProps {
   locationId: string;
   locationName?: string | null;
   clientId: string;
+}
+
+export interface QuickViewLocationEquipmentRenderProps extends LocationEquipmentRenderProps {
+  sourceProjectId?: string;
 }
 
 export interface HourBlocksSectionRenderProps {
@@ -192,6 +198,34 @@ export interface ClientCoManagedIntegrationProps {
 export type RenderClientCoManagedIntegration = (props: ClientCoManagedIntegrationProps) => ReactNode;
 
 export interface ClientCrossFeatureCallbacks {
+  /** Read this client's tags under the drawer's client and source-project policies. */
+  loadClientQuickViewTags?: (clientId: string, sourceProjectId?: string) => Promise<ITag[] | ActionMessageError | ActionPermissionError>;
+  /** Server boundary for client quick-view reads; checks client and optional source-project access and masks fields. */
+  loadClientQuickView?: (clientId: string, sourceProjectId?: string) => Promise<IClientWithLocation | null>;
+  /** Minimal, scoped contact options for the quick-view default-contact picker. */
+  loadClientQuickViewContacts?: (clientId: string, sourceProjectId?: string) => Promise<ClientQuickViewContactOption[]>;
+  /** Server boundary for partial quick-view updates; preserves hidden fields and returns a masked row. */
+  updateClientQuickView?: (
+    clientId: string,
+    patch: Partial<Omit<IClient, 'account_manager_full_name'>>,
+    sourceProjectId?: string,
+  ) => Promise<IClientWithLocation | IClient | ActionMessageError | ActionPermissionError | null>;
+  /** Authorization and field-mask boundary for locations shown inside a quick view. */
+  loadClientQuickViewLocations?: (clientId: string, sourceProjectId?: string) => Promise<ClientLocationView[] | null>;
+  loadClientQuickViewLocationContacts?: (clientId: string, sourceProjectId?: string) => Promise<Record<string, ClientLocationContact[]>>;
+  /** Partial location update that preserves fields hidden from this quick view. */
+  updateClientQuickViewLocation?: (
+    clientId: string,
+    locationId: string,
+    patch: Partial<Omit<IClientLocation, 'location_id' | 'tenant' | 'client_id' | 'created_at'>>,
+    sourceProjectId?: string,
+  ) => Promise<void | ActionMessageError | ActionPermissionError>;
+  mutateClientQuickViewLocation?: (
+    clientId: string, mutation: ClientLocationMutation, sourceProjectId?: string,
+  ) => Promise<void | ActionMessageError | ActionPermissionError>;
+  previewClientCadenceChange?: (
+    input: PreviewClientCadenceChangeInput
+  ) => Promise<ClientCadenceChangePreview | ActionMessageError | ActionPermissionError>;
   renderQuickAddTicket: (props: QuickAddTicketRenderProps) => ReactNode;
   getTicketFormOptions: () => Promise<TicketFormOptions>;
   renderSurveySummaryCard: (props: SurveySummaryRenderProps) => ReactNode;
@@ -206,6 +240,7 @@ export interface ClientCrossFeatureCallbacks {
    * Owned by `@alga-psa/assets`, which `@alga-psa/clients` must not depend on.
    * Absent in AlgaDesk, quick view, and the client portal.
    */
+  renderQuickViewLocationEquipment?: (props: QuickViewLocationEquipmentRenderProps) => ReactNode;
   renderLocationEquipment?: (props: LocationEquipmentRenderProps) => ReactNode;
   /**
    * asset:read probe for the Audits tab. The tab is gated on the real

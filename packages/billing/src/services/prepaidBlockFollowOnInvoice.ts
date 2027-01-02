@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
+import { calculateTaxAfterCommit } from '../lib/tax-provider/calculateAfterCommit';
 import * as invoiceService from './invoiceService';
 import { TaxService } from './taxService';
 import { prepaidBlockFeeDescription } from '../lib/billing/compute/prepaidBlockDescriptions';
@@ -124,6 +125,7 @@ export async function createPrepaidBlockFollowOnInvoice(
     });
 
   await invoiceService.calculateAndDistributeTax(trx, invoiceId, client, new TaxService(), tenant);
+  await calculateTaxAfterCommit(trx, tenant, invoiceId);
   await invoiceService.updateInvoiceTotalsAndRecordTransaction(trx, invoiceId, client, tenant, invoiceNumber);
 
   const now = new Date().toISOString();

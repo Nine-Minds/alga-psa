@@ -1,4 +1,5 @@
 
+import { calculateTaxAfterCommit, inCommitHookTransaction } from '../lib/tax-provider/calculateAfterCommit';
 import { resolveUnitOfMeasure, withUnitCode } from '@alga-psa/core/unitOfMeasure';
 import { resolveUsageMeasurementRevision, setUsageMeasurementModeInTransaction } from '../lib/billing/usageMeasurementTransitions';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
@@ -428,9 +429,11 @@ export class ContractLineServiceConfigurationService {
     expectedRevisionVersion: number | null | undefined = null,
   ): Promise<boolean> {
     await this.initKnex();
+    let recalculated: string[] = [];
     await this.knex.transaction(async (trx) => {
       const { settledInvoiceIds = [] } = await new ContractLineServiceConfigurationService(trx, this.tenant)
         .updateConfigurationWithResult(configId, baseConfig, typeConfig, rateTiers, expectedRevisionVersion);
+      recalculated = settledInvoiceIds;
       if (settledInvoiceIds.length === 0) return;
       // Same transaction: the revision, its true-ups and the drafts move together.
       const { BillingEngine } = await import('../lib/billing/billingEngine');
@@ -438,6 +441,10 @@ export class ContractLineServiceConfigurationService {
         await new BillingEngine().recalculateInvoice(invoiceId, trx, this.tenant);
       }
     });
+    // The raw transaction above drops commit hooks when it is the outer one.
+    for (const invoiceId of recalculated) {
+      await calculateTaxAfterCommit(this.knex, this.tenant, invoiceId);
+    }
     return true;
   }
 
@@ -801,7 +808,8 @@ export class ContractLineServiceConfigurationService {
   /** Rebind a live configuration under the source-delete and target-create gates. */
   async rebindConfiguration(user: IUserWithRoles, configId: string, input: ConfigurationRebindInput): Promise<string> {
     await this.initKnex();
-    return this.knex.transaction(async (trx) => {
+    // Repricing a draft below requests its tax from a commit hook.
+    return inCommitHookTransaction(this.knex, async (trx) => {
       await lockTenantBilling(trx, this.tenant);
       const configModel = new ContractLineServiceConfiguration(trx, this.tenant);
       const current = await tenantDb(trx, this.tenant).table('contract_line_service_configuration')
@@ -946,6 +954,14 @@ export class ContractLineServiceConfigurationService {
         case 'Bucket':
           await bucketConfigModel.delete(configId);
           break;
+        default:
+          // An unsupported type does not say which detail rows exist, and any
+          // left behind would block the delete, so clear every kind.
+          await fixedConfigModel.delete(configId);
+          await hourlyConfigModel.delete(configId);
+          await usageConfigModel.deleteRateTiersByConfigId(configId);
+          await usageConfigModel.delete(configId);
+          await bucketConfigModel.delete(configId);
       }
       
       // Delete base configuration
@@ -1309,7 +1325,7 @@ export class ContractLineServiceConfigurationService {
   ): Promise<string> {
     await this.initKnex();
 
-    return await this.knex.transaction(async (trx) => {
+    return await inCommitHookTransaction(this.knex, async (trx) => {
       // LEVERAGE: pattern template-vs-live-branch — see getConfigurationForService
       const templateLine = await this.findTemplateLine(trx, contractLineId);
       if (templateLine) {
@@ -1423,7 +1439,7 @@ export class ContractLineServiceConfigurationService {
   ): Promise<string> {
     await this.initKnex();
 
-    return await this.knex.transaction(async (trx) => {
+    return await inCommitHookTransaction(this.knex, async (trx) => {
       // LEVERAGE: pattern template-vs-live-branch — see getConfigurationForService
       if (await this.findTemplateLine(trx, contractLineId)) {
         const configId = await this.ensureTemplateBaseConfig(trx, contractLineId, serviceId, 'Hourly');
@@ -1510,7 +1526,7 @@ export class ContractLineServiceConfigurationService {
   ): Promise<string> {
     await this.initKnex();
 
-    return await this.knex.transaction(async (trx) => {
+    return await inCommitHookTransaction(this.knex, async (trx) => {
       const normalizedUnitRate = Math.max(0, Math.round(usageConfigData.unit_rate ?? 0));
 
       // LEVERAGE: pattern template-vs-live-branch — see getConfigurationForService
