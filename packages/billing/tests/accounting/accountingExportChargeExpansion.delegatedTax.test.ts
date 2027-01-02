@@ -34,8 +34,23 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 import { expandAccountingExportCharges } from '../../src/services/accountingExportChargeExpansion';
+import { buildBundleSnapshot } from '../../src/lib/invoiceBundleComponents/snapshot';
 
 const TENANT = 'tenant-1';
+
+function bundlePresentation(invoiceLineDescription: string | null = null) {
+  return buildBundleSnapshot({
+    subtitle: null,
+    invoiceLineDescription,
+    previousPeriod: null,
+    details: [
+      { detailItemId: 'detail-1', serviceId: 'svc-1', serviceName: 'VIPRE Endpoint Protection (per PC)',
+        rawQuantity: 4, pricingBasis: 'unit', configCreatedAt: null, servicePeriodStart: null, servicePeriodEnd: null },
+      { detailItemId: 'detail-2', serviceId: 'svc-2', serviceName: 'Managed Firewall',
+        rawQuantity: 4, pricingBasis: 'bundle', configCreatedAt: null, servicePeriodStart: null, servicePeriodEnd: null },
+    ],
+  });
+}
 
 function parentCharge(overrides: Record<string, unknown> = {}) {
   return {
@@ -98,6 +113,63 @@ describe('expandAccountingExportCharges with delegated tax', () => {
 
     expect(expanded.lines.map((line) => line.amount_cents)).toEqual([25_672, 69_829]);
     expect(expanded.charges.get('detail-2')).toMatchObject({ net_amount: 68_000, tax_amount: 1_829, total_price: 69_829 });
+  });
+
+  it('uses invoice-time names and pricing despite later catalog, pricing and override changes', async () => {
+    const knex = createFakeKnex({
+      invoice_charges: [{ item_id: 'charge-1', bundle_presentation: JSON.stringify(bundlePresentation()) }],
+      'invoice_charge_details as d': [
+        { item_id: 'charge-1', item_detail_id: 'detail-1', service_id: 'svc-1', allocated_amount: 25_000, tax_amount: 0,
+          quantity: 4, rate: 6250, pricing_basis: 'bundle', service_name: 'Renamed endpoint service',
+          invoice_line_description: 'New live override' },
+        { item_id: 'charge-1', item_detail_id: 'detail-2', service_id: 'svc-2', allocated_amount: 68_000, tax_amount: 0,
+          quantity: 4, rate: 17000, pricing_basis: 'unit', service_name: 'Renamed firewall', invoice_line_description: null },
+      ],
+    });
+    const charges = new Map([['charge-1', parentCharge({ description: 'It Support Contract - Fixed Fee' })]]);
+
+    const expanded = await expandAccountingExportCharges(knex, TENANT, charges as any, [exportLine()]);
+
+    expect(expanded.charges.get('detail-1')?.description).toBe('VIPRE Endpoint Protection (per PC)');
+    expect(expanded.charges.get('detail-2')?.description).toBe('It Support Contract - Fixed Fee');
+    expect(expanded.charges.get('detail-1')).toMatchObject({ quantity: 4, unit_price: 6250, seat_quantity_authoritative: true });
+    expect(expanded.charges.get('detail-2')).not.toHaveProperty('seat_quantity_authoritative');
+  });
+
+  it.each([null, 'Replacement override'])('keeps the invoice-time override when the live override becomes %s', async (liveOverride) => {
+    const knex = createFakeKnex({
+      invoice_charges: [{ item_id: 'charge-1', bundle_presentation: bundlePresentation('Antivirus seats') }],
+      'invoice_charge_details as d': [
+        { item_id: 'charge-1', item_detail_id: 'detail-1', service_id: 'svc-1', allocated_amount: 93_000, tax_amount: 0,
+          pricing_basis: 'unit', service_name: 'Renamed endpoint service', invoice_line_description: liveOverride },
+      ],
+    });
+    const charges = new Map([['charge-1', parentCharge({ description: 'Antivirus seats' })]]);
+
+    const expanded = await expandAccountingExportCharges(knex, TENANT, charges as any, [exportLine()]);
+
+    expect(expanded.charges.get('detail-1')?.description).toBe('Antivirus seats');
+  });
+
+  it.each(['missing', 'legacy', 'unmatched', 'unnamed'])('preserves the parent text for a %s snapshot component', async (scenario) => {
+    const presentation = bundlePresentation();
+    const component = presentation.components.find(component => component.detailItemIds.includes('detail-1'));
+    if (!component) throw new Error('Expected the generated snapshot to contain detail-1');
+    if (scenario === 'legacy') delete presentation.hasDescriptionOverride;
+    if (scenario === 'unmatched') component.detailItemIds = ['other-detail'];
+    if (scenario === 'unnamed') component.name = ' ';
+    const knex = createFakeKnex({
+      invoice_charges: [{ item_id: 'charge-1', bundle_presentation: scenario === 'missing' ? null : presentation }],
+      'invoice_charge_details as d': [
+        { item_id: 'charge-1', item_detail_id: 'detail-1', service_id: 'svc-1', allocated_amount: 93_000, tax_amount: 0,
+          pricing_basis: 'unit', service_name: 'Live service name', invoice_line_description: null },
+      ],
+    });
+    const charges = new Map([['charge-1', parentCharge({ description: 'Saved invoice text' })]]);
+
+    const expanded = await expandAccountingExportCharges(knex, TENANT, charges as any, [exportLine()]);
+
+    expect(expanded.charges.get('detail-1')?.description).toBe('Saved invoice text');
   });
 
   it('names the invoice and both sums when the two levels disagree', async () => {
