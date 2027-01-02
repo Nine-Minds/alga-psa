@@ -1,9 +1,0 @@
-
- RUN  v4.1.12 /home/robert/alga-copies/feature-client-portal-ticket-search-a-pasted-ticket-numb/packages/client-portal
-
-
- Test Files  1 passed (1)
-      Tests  201 passed (201)
-   Start at  16:36:02
-   Duration  177ms (transform 64ms, setup 43ms, import 58ms, tests 13ms, environment 0ms)
-
