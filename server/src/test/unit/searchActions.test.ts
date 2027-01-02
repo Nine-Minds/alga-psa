@@ -298,7 +298,7 @@ describe('search actions', () => {
 
   it('translates a title that a field policy hides, and leaves a request with the same name alone', async () => {
     const hit = (id: string) => ({
-      type: 'service_request_submission', id, title: 'Service request', url: `/msp/service-requests/${id}`,
+      type: 'service_request_submission', id, title: 'Service request', url: `/msp/service-requests/definition-1?submissionId=${id}`,
       score: 1, updatedAt: new Date('2026-05-13T12:00:00.000Z'), metadata: {},
     });
     const hits = [{ ...hit('hidden'), titleHidden: true }, hit('named')];

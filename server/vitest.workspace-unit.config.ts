@@ -11,6 +11,7 @@ const include = [
   '../services/workflow-worker/**/*.{test,spec}.?(c|m)[jt]s?(x)',
   '../sdk/**/*.{test,spec}.?(c|m)[jt]s?(x)',
   '../ee/server/src/lib/**/*.{test,spec}.?(c|m)[jt]s?(x)',
+  '../ee/server/scripts/**/*.{test,spec}.?(c|m)[jt]s?(x)',
   '../scripts/dev/**/*.{test,spec}.?(c|m)[jt]s?(x)',
 ];
 

@@ -34,12 +34,20 @@ import {
   registerServiceRequestProviders,
   resetServiceRequestProviderRegistry,
 } from '../../lib/service-requests/providers/registry';
-import { getClientServiceRequestSubmissionDetail } from '../../lib/service-requests/submissionHistory';
+import {
+  getClientServiceRequestSubmissionDetail,
+  listClientServiceRequestSubmissions,
+} from '../../lib/service-requests/submissionHistory';
 import { tenantDb } from '@alga-psa/db';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import type { ServiceRequestReadScope } from '@alga-psa/authorization/serviceRequestReadAuthorization';
 import { getServiceRequestEnterpriseProviderRegistrations } from '../../../../ee/server/src/lib/service-requests/providers';
 import { purchaseApplianceLicense } from '../../../../ee/server/src/lib/actions/applianceLicenseActions';
-import { reconcileLicenseOrders } from '../../../../ee/server/scripts/reconcileLicenseOrdersLogic';
+import {
+  formatReconciliationSummary,
+  reconcileLicenseOrders,
+  summarizeReconciliationFindings,
+} from '../../../../ee/server/scripts/reconcileLicenseOrdersLogic';
 import { POST as stripeWebhook } from '../../../../packages/integrations/src/webhooks/stripe/payments';
 
 const nodeRequire = createRequire(import.meta.url);
@@ -96,13 +104,15 @@ vi.mock('stripe', async (importOriginal) => {
               h.objects.set(`in_${id}`, { id: `in_${id}`, object: 'invoice', payment_intent: `pi_${id}` });
               h.objects.set(`sub_${id}`, { id: `sub_${id}`, object: 'subscription', latest_invoice: `in_${id}` });
             }
+            const nowSec = Math.floor(Date.now() / 1000);
             const session = {
               id,
               mode: params.mode,
               url: `https://checkout.stripe.com/c/pay/${id}`,
               status: 'open',
               payment_status: 'unpaid',
-              expires_at: Math.floor(Date.now() / 1000) + 86_400,
+              created: nowSec,
+              expires_at: nowSec + 86_400,
               payment_intent: oneOff ? `pi_${id}` : null,
               invoice: oneOff ? null : `in_${id}`,
               subscription: oneOff ? null : `sub_${id}`,
@@ -499,18 +509,37 @@ describe('checkout created', () => {
   it.each([
     ['recent', 0],
     ['over 7 days old', EIGHT_DAYS_MS],
-  ])('S3: the sweep leaves an open %s order alone and creates no checkout', async (_name, age) => {
+  ])('S3: the sweep leaves an open %s order alone, uses stepped polling, and does not bump updated_at', async (_name, age) => {
     const order = await placeOrder();
     await patch(order, { created_at: new Date(Date.now() - (age as number)) });
+    const before = await row(order);
 
     await expect(sweep(order)).resolves.toEqual({ retried: 0, completed: 0, abandoned: 0, errors: 0 });
 
     const after = await row(order);
     expect(after.execution_status).toBe('awaiting_payment');
-    // Looked at again only once the checkout can have expired.
-    expect(new Date(after.execution_next_retry_at).getTime()).toBeGreaterThan(Date.now() + 23 * 60 * 60_000);
+    // Fresh open checkout steps at 5 minutes (not ~24 hours).
+    const nextRetryMs = new Date(after.execution_next_retry_at).getTime();
+    expect(nextRetryMs).toBeGreaterThan(Date.now() + 4 * 60_000);
+    expect(nextRetryMs).toBeLessThanOrEqual(Date.now() + 6 * 60_000);
+    // Background open polls must not bump updated_at.
+    expect(new Date(after.updated_at).getTime()).toBe(new Date(before.updated_at).getTime());
     expect(h.sessions.size).toBe(1);
     expect(h.starts).toEqual([]);
+  });
+
+  it('schedules the first check at ~5 minutes so a lost webhook is recovered without waiting for expiry', async () => {
+    const beforePlace = Date.now();
+    const order = await placeOrder();
+    const initial = await row(order);
+    const firstCheckMs = new Date(initial.execution_next_retry_at).getTime();
+    expect(firstCheckMs).toBeGreaterThanOrEqual(beforePlace + 4 * 60_000);
+    expect(firstCheckMs).toBeLessThanOrEqual(Date.now() + 6 * 60_000);
+
+    // Customer pays, webhook is lost; the ~5 minute check recovers and starts issuance.
+    session(order, PAID);
+    await sweep(order);
+    expect(h.starts).toEqual([issuanceId(order)]);
   });
 
   it('fans the sweep out to a tenant only once its order is due', async () => {
@@ -962,6 +991,14 @@ describe('S19: the operator script for orders left in the wrong state', () => {
       cancelled: undefined,
     });
     expect(findings.some((finding) => finding.applied)).toBe(false);
+    expect(summarizeReconciliationFindings(findings)).toEqual({
+      wrongState: 7,
+      unreadable: 1,
+      corrected: 0,
+    });
+    expect(formatReconciliationSummary(findings, false)).toEqual([
+      'REPORT ONLY: 7 license order(s) in the wrong state; 1 unreadable (could not read checkout from Stripe, skipped)',
+    ]);
     expect(await statuses(rows)).toEqual(before);
     expect(await successes(rows.issued)).toHaveLength(0);
   });
@@ -969,8 +1006,17 @@ describe('S19: the operator script for orders left in the wrong state', () => {
   it('corrects them with --apply, naming the correction in history, and issues nothing', async () => {
     const { tenant, rows } = await seed();
 
-    await reconcileLicenseOrders({ knex: db, getStripe, apply: true, tenant });
+    const appliedFindings = await reconcileLicenseOrders({ knex: db, getStripe, apply: true, tenant });
 
+    expect(summarizeReconciliationFindings(appliedFindings)).toEqual({
+      wrongState: 7,
+      unreadable: 1,
+      corrected: 7,
+    });
+    expect(formatReconciliationSummary(appliedFindings, true)).toEqual([
+      'APPLY: 7 license order(s) in the wrong state; 1 unreadable (could not read checkout from Stripe, skipped)',
+      'Corrected: 7',
+    ]);
     expect(await statuses(rows)).toEqual({
       expired: 'unpaid',
       open: 'awaiting_payment',
@@ -982,6 +1028,10 @@ describe('S19: the operator script for orders left in the wrong state', () => {
       issued: 'succeeded',
       cancelled: 'cancelled',
     });
+    const openRow = await row(rows.open);
+    const openNextRetryMs = new Date(openRow.execution_next_retry_at).getTime();
+    expect(openNextRetryMs).toBeGreaterThan(Date.now() + 4 * 60_000);
+    expect(openNextRetryMs).toBeLessThanOrEqual(Date.now() + 6 * 60_000);
     const entry = await tenantTable(tenant, 'audit_logs')
       .where({ record_id: rows.issued.id, operation: 'service_request_submission_execution_succeeded' })
       .first();
@@ -992,6 +1042,93 @@ describe('S19: the operator script for orders left in the wrong state', () => {
     // A second run finds only what it could not read.
     const again = await reconcileLicenseOrders({ knex: db, getStripe, apply: true, tenant });
     expect(again.map((finding) => finding.submissionId)).toEqual([rows.unreadable.id]);
+    expect(summarizeReconciliationFindings(again)).toEqual({
+      wrongState: 0,
+      unreadable: 1,
+      corrected: 0,
+    });
+    expect(formatReconciliationSummary(again, true)).toEqual([
+      'APPLY: 0 license order(s) in the wrong state; 1 unreadable (could not read checkout from Stripe, skipped)',
+      'Corrected: 0',
+    ]);
+  });
+});
+
+describe('client portal Last updated tracks license order status transitions', () => {
+  const earlier = new Date('2026-12-20T10:00:00.000Z');
+
+  it.each([
+    ['succeeded', async (order: Order) => { await deliver(order); }],
+    ['unpaid', async (order: Order) => {
+      session(order, { status: 'expired' });
+      await webhook(order, 'checkout.session.expired');
+    }],
+    ['cancelled', async (order: Order) => {
+      await cancelServiceRequestSubmission({ knex: db, tenant: order.fixture.tenant, submissionId: order.id });
+    }],
+  ] as const)(
+    'returns updated_at strictly after submitted_at on list and detail after transitioning to %s',
+    async (expectedStatus, transition) => {
+      const order = await placeOrder();
+      await patch(order, { created_at: earlier, updated_at: earlier });
+
+      await transition(order);
+
+      const scope = clientReadScope(order.fixture.tenant, order.fixture.clientId);
+      const list = await listClientServiceRequestSubmissions(db, order.fixture.tenant, scope);
+      const listRow = list.find((entry) => entry.submission_id === order.id);
+      const detail = await getClientServiceRequestSubmissionDetail(db, order.fixture.tenant, scope, order.id);
+
+      expect(listRow).toBeDefined();
+      expect(listRow?.execution_status).toBe(expectedStatus);
+      expect(listRow?.updated_at).toBeDefined();
+      expect(listRow?.submitted_at).toBeDefined();
+      if (listRow?.updated_at && listRow?.submitted_at) {
+        expect(new Date(listRow.updated_at).getTime()).toBeGreaterThan(new Date(listRow.submitted_at).getTime());
+      }
+
+      expect(detail).not.toBeNull();
+      expect(detail?.execution_status).toBe(expectedStatus);
+      expect(detail?.updated_at).toBeDefined();
+      expect(detail?.submitted_at).toBeDefined();
+      if (detail?.updated_at && detail?.submitted_at) {
+        expect(new Date(detail.updated_at).getTime()).toBeGreaterThan(new Date(detail.submitted_at).getTime());
+      }
+    }
+  );
+
+  it('strips updated_at from list and detail when redacted by field policy', async () => {
+    const order = await placeOrder();
+    await patch(order, { created_at: earlier, updated_at: earlier });
+    await deliver(order);
+
+    const baseScope = clientReadScope(order.fixture.tenant, order.fixture.clientId);
+    const redactedScope = {
+      ...baseScope,
+      subject: {
+        tenant: order.fixture.tenant,
+        userId: order.fixture.requesterUserId,
+        userType: 'client',
+      },
+      requestCache: new RequestLocalAuthorizationCache(),
+      rules: [
+        {
+          id: 'hide-updated-at',
+          resource: 'service_request_submission',
+          action: 'read',
+          redactedFields: ['updated_at'],
+        },
+      ],
+    } as unknown as ServiceRequestReadScope;
+
+    const list = await listClientServiceRequestSubmissions(db, order.fixture.tenant, redactedScope);
+    const listRow = list.find((entry) => entry.submission_id === order.id);
+    const detail = await getClientServiceRequestSubmissionDetail(db, order.fixture.tenant, redactedScope, order.id);
+
+    expect(listRow).toBeDefined();
+    expect(listRow).not.toHaveProperty('updated_at');
+    expect(detail).not.toBeNull();
+    expect(detail).not.toHaveProperty('updated_at');
   });
 });
 

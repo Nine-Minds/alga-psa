@@ -6,6 +6,7 @@ import type { EntityIndexer, SearchDoc } from '@alga-psa/types';
 
 interface ServiceRequestSubmissionSearchRow {
   submission_id: string;
+  definition_id: string;
   client_id: string | null;
   request_name: string;
   submitted_payload: unknown;
@@ -25,7 +26,7 @@ function toSearchDoc(tenant: string, row: ServiceRequestSubmissionSearchRow): Se
     objectId: row.submission_id,
     title: row.request_name,
     body: flattenJsonbPayload(row.submitted_payload) || undefined,
-    url: `/msp/service-requests/${row.submission_id}`,
+    url: `/msp/service-requests/${row.definition_id}?submissionId=${row.submission_id}`,
     acl: {
       requiredPermission: 'service_request:read',
       clientScopeId: row.client_id ?? undefined,
@@ -44,7 +45,7 @@ export const serviceRequestSubmissionIndexer: EntityIndexer = {
 
   async loadOne(knex: Knex, tenant: string, id: string): Promise<SearchDoc | null> {
     const row = await createTenantScopedIndexerQuery<ServiceRequestSubmissionSearchRow>(knex, 'service_request_submissions', 'service_request_submissions', tenant)
-      .select('submission_id', 'client_id', 'request_name', 'submitted_payload', 'created_at', 'updated_at')
+      .select('submission_id', 'definition_id', 'client_id', 'request_name', 'submitted_payload', 'created_at', 'updated_at')
       .andWhere('submission_id', id)
       .first();
 
@@ -58,7 +59,7 @@ export const serviceRequestSubmissionIndexer: EntityIndexer = {
     limit: number,
   ): Promise<SearchDoc[]> {
     const query = createTenantScopedIndexerQuery<ServiceRequestSubmissionSearchRow>(knex, 'service_request_submissions', 'service_request_submissions', tenant)
-      .select('submission_id', 'client_id', 'request_name', 'submitted_payload', 'created_at', 'updated_at')
+      .select('submission_id', 'definition_id', 'client_id', 'request_name', 'submitted_payload', 'created_at', 'updated_at')
       .orderBy('submission_id', 'asc')
       .limit(limit);
 
