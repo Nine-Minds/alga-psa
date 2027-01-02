@@ -17,6 +17,7 @@ import type {
   NotificationService
 } from '../types/notification';
 import { TenantEmailService, TenantEmailOutboundAdapter } from '@alga-psa/email';
+import { renderEmailTemplate } from '@alga-psa/email/renderEmailTemplate';
 import type { OutboundMailPort } from '@alga-psa/email';
 import type { TenantEmailSettings } from '@alga-psa/types';
 import { resolveEmailPreferenceEnabled } from './emailPreferenceState';
@@ -58,12 +59,6 @@ export class EmailNotificationService implements NotificationService {
   private async getTenantEmailSettings(tenantId: string): Promise<TenantEmailSettings | null> {
     const knex = await getConnection(tenantId);
     return TenantEmailService.getTenantEmailSettings(tenantId, knex);
-  }
-
-  private async compileTemplate(template: string, data: Record<string, any>): Promise<string> {
-    const Handlebars = (await import('handlebars')).default;
-    const compiledTemplate = Handlebars.compile(template);
-    return compiledTemplate(data);
   }
 
   private async getTenantKnex() {
@@ -452,8 +447,12 @@ export class EmailNotificationService implements NotificationService {
       });
 
       const template = await this.getEffectiveTemplate(params.tenant, params.templateName, recipientLocale);
-      const compiledSubject = await this.compileTemplate(template.subject, params.data);
-      const compiledBody = await this.compileTemplate(template.html_content || '', params.data);
+      const { templateName, data } = params;
+      const compiledSubject = renderEmailTemplate(template.subject, data, { templateName, field: 'subject', noEscape: true });
+      const compiledBody = renderEmailTemplate(template.html_content || '', data, { templateName, field: 'html' });
+      const compiledText = template.text_content
+        ? renderEmailTemplate(template.text_content, data, { templateName, field: 'text', noEscape: true })
+        : compiledBody.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 
       const result = await this.outboundMail.send({
         to: params.emailAddress,
@@ -464,7 +463,7 @@ export class EmailNotificationService implements NotificationService {
         userId: params.userId ?? undefined,
         subject: compiledSubject,
         html: compiledBody,
-        text: compiledBody.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(),
+        text: compiledText,
       });
       const success = result.status === 'sent';
 

@@ -44,6 +44,7 @@ describe('tenant recovery email platform branding', () => {
   beforeEach(() => {
     delete process.env.NEXT_PUBLIC_PLATFORM_NAME;
     templateRow.value = null;
+    sendMock.mockClear();
     sendMock.mockResolvedValue({ success: true });
   });
 
@@ -70,6 +71,29 @@ describe('tenant recovery email platform branding', () => {
     expect(subject).toBe('AlgaPSA - Your Sign-in Links');
     expect(html).toBe('<h1>AlgaPSA</h1>');
     expect(text).toBe('AlgaPSA sign-in');
+  });
+
+  it('preserves prepared login row markup in existing templates and escapes its name and URL', async () => {
+    templateRow.value = {
+      subject: 'Fixture',
+      html_content: '<table>{{tenantLinksHtml}}</table>',
+      text_content: '{{tenantLinksText}}',
+    };
+    await sendTenantRecoveryEmail('user@example.com', [{
+      ...infos[0], tenantName: 'Example & Co <Test>', loginUrl: 'https://example.invalid/?one=1&two=2',
+    }], { locale: 'en' });
+    const [{ html, text }] = sendMock.mock.calls[0];
+    expect(html).toContain('<tr>');
+    expect(html).toContain('Example &amp; Co &lt;Test&gt;');
+    expect(html).toContain('href="https://example.invalid/?one&#x3D;1&amp;two&#x3D;2"');
+    expect(text).toContain('Example & Co <Test>');
+  });
+
+  it('rejects malformed recovery templates before system delivery', async () => {
+    templateRow.value = { subject: 'Fixture', html_content: '<p>Fixture</p>', text_content: '{{#if isMultiple}}' };
+    await expect(sendTenantRecoveryEmail('user@example.com', infos, { locale: 'en' }))
+      .rejects.toThrow('Cannot render tenant-recovery text');
+    expect(sendMock).not.toHaveBeenCalled();
   });
 
   it('the client email still falls back to "Client Portal"', async () => {

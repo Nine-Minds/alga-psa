@@ -1,4 +1,5 @@
 import Handlebars from 'handlebars';
+import { renderEmailTemplate, renderEmailTemplateFields } from '@alga-psa/email/renderEmailTemplate';
 import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import type { IQuote } from '@alga-psa/types';
@@ -140,9 +141,9 @@ export const renderResolvedQuoteEmail = ({
     portalLink: (quoteReviewLink && hasPortalAccess === false && partRendersReviewLink ? '' : portalLink?.trim()) || '',
   });
   return {
-    subject: Handlebars.compile(template.subject, { noEscape: true })(contextFor(false)),
-    html: Handlebars.compile(template.html_content)(contextFor(resolved.htmlRendersReviewLink)),
-    text: Handlebars.compile(template.text_content, { noEscape: true })(contextFor(resolved.textRendersReviewLink)),
+    subject: renderEmailTemplate(template.subject, contextFor(false), { templateName, field: 'subject', noEscape: true }),
+    html: renderEmailTemplate(template.html_content, contextFor(resolved.htmlRendersReviewLink), { templateName, field: 'html' }),
+    text: renderEmailTemplate(template.text_content, contextFor(resolved.textRendersReviewLink), { templateName, field: 'text', noEscape: true }),
   };
 };
 
@@ -191,11 +192,7 @@ export const renderQuoteEmail = async ({
     customMessage: customMessage?.trim() || '',
   };
 
-  // Subject and plain-text are not HTML — disable Handlebars' HTML escape so
-  // characters like `"` in quote titles don't render as `&quot;`.
-  return {
-    subject: Handlebars.compile(template.subject, { noEscape: true })(templateContext),
-    html: Handlebars.compile(template.html_content)(templateContext),
-    text: Handlebars.compile(template.text_content, { noEscape: true })(templateContext),
-  };
+  return renderEmailTemplateFields({
+    subject: template.subject, html: template.html_content, text: template.text_content,
+  }, templateContext, templateName);
 };

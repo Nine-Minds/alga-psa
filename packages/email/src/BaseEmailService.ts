@@ -19,7 +19,6 @@ import { EmailTemplateRenderError } from './renderEmailTemplate';
 import { sameMessageId } from './onWireMessageId';
 import { addGradientFallback } from './branding/gradientFallback';
 import { embedBrandLogo } from './inlineBrandLogo';
-import { SupportedLocale } from './lib/localeConfig';
 import type { Knex } from 'knex';
 import type { OutboundMailClass, TenantEmailSettings } from '@alga-psa/types';
 
@@ -63,7 +62,7 @@ export interface ITemplateProcessor {
 export interface TemplateProcessorOptions {
   templateData?: Record<string, any>;
   tenantId?: string;
-  locale?: SupportedLocale;
+  locale?: string;
 }
 
 export interface EmailTemplateContent {
@@ -673,6 +672,14 @@ export abstract class BaseEmailService {
     this.initialized = true;
   }
 
+  protected async renderTemplate(params: BaseEmailParams): Promise<EmailTemplateContent | undefined> {
+    return params.renderedTemplate ?? params.templateProcessor?.process({
+      templateData: params.templateData,
+      tenantId: params.tenantId,
+      locale: params.locale,
+    });
+  }
+
   /**
    * Send an email with optional template processing
    */
@@ -716,17 +723,9 @@ export abstract class BaseEmailService {
       let html: string;
       let text: string | undefined;
 
-      if (params.renderedTemplate) {
-        ({ subject, html, text } = params.renderedTemplate);
-      } else if (params.templateProcessor) {
-        const templateContent = await params.templateProcessor.process({
-          templateData: params.templateData,
-          tenantId: params.tenantId,
-          locale: params.locale
-        });
-        subject = templateContent.subject;
-        html = templateContent.html;
-        text = templateContent.text;
+      const renderedTemplate = await this.renderTemplate(params);
+      if (renderedTemplate) {
+        ({ subject, html, text } = renderedTemplate);
       } else {
         // Expect subject, html, and text to be provided directly
         subject = params.subject || 'No Subject';

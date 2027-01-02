@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BaseEmailService } from '../BaseEmailService';
 import { EmailProviderError } from '@alga-psa/types';
 import { connectionFingerprint, verifyProviderSecretFingerprint } from '@alga-psa/core/providerConnectionIdentity';
 
@@ -436,44 +437,47 @@ describe('TenantEmailService settings freshness', () => {
 
   it('keeps an in-flight send paired with the provider settings it resolved', async () => {
     const service = TenantEmailService.getInstance('tenant-settings-freshness');
-    let releaseTemplate!: () => void;
-    let markTemplateStarted!: () => void;
-    const templateStarted = new Promise<void>((resolve) => {
-      markTemplateStarted = resolve;
+    let releaseDelivery!: () => void;
+    let markDeliveryStarted!: () => void;
+    const deliveryStarted = new Promise<void>((resolve) => {
+      markDeliveryStarted = resolve;
     });
-    const templateRelease = new Promise<void>((resolve) => {
-      releaseTemplate = resolve;
+    const deliveryRelease = new Promise<void>((resolve) => {
+      releaseDelivery = resolve;
+    });
+    const sendEmail = BaseEmailService.prototype.sendEmail;
+    const delivery = vi.spyOn(BaseEmailService.prototype, 'sendEmail').mockImplementationOnce(async function (this: BaseEmailService, params) {
+      markDeliveryStarted();
+      await deliveryRelease;
+      return sendEmail.call(this, params);
     });
 
     const firstSend = service.sendEmail({
       mailClass: 'general',
       tenantId: 'tenant-settings-freshness',
       to: 'first@example.test',
-      templateProcessor: {
-        process: async () => {
-          markTemplateStarted();
-          await templateRelease;
-          return { subject: 'First', html: '<p>First</p>', text: 'First' };
-        },
-      },
+      subject: 'First',
+      html: '<p>First</p>',
     });
-    await templateStarted;
-
-    runtime.settingsRow = buildSettingsRow({
-      password: 'new-password',
-      from: 'new-notifications@example.test',
-      fromName: 'New Notifications',
-    });
-    await service.sendEmail({
-      mailClass: 'general',
-      tenantId: 'tenant-settings-freshness',
-      to: 'second@example.test',
-      subject: 'Second',
-      html: '<p>Second</p>',
-    });
-
-    releaseTemplate();
-    await firstSend;
+    try {
+      await deliveryStarted;
+      runtime.settingsRow = buildSettingsRow({
+        password: 'new-password',
+        from: 'new-notifications@example.test',
+        fromName: 'New Notifications',
+      });
+      await service.sendEmail({
+        mailClass: 'general',
+        tenantId: 'tenant-settings-freshness',
+        to: 'second@example.test',
+        subject: 'Second',
+        html: '<p>Second</p>',
+      });
+    } finally {
+      delivery.mockRestore();
+      releaseDelivery();
+      await firstSend;
+    }
 
     expect(runtime.sent.map(send => ({
       password: send.config.password,

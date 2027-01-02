@@ -21,6 +21,7 @@ import { BaseEmailService, BaseEmailParams, EmailSendResult } from './BaseEmailS
 import { SystemEmailProviderFactory } from './system/SystemEmailProviderFactory';
 import { isEnterprise } from './features';
 import { DelayedEmailQueue } from './DelayedEmailQueue';
+import { EmailTemplateRenderError } from './renderEmailTemplate';
 import { TokenBucketRateLimiter } from '@alga-psa/core/rateLimit';
 import {
   applyFromNameOverride,
@@ -201,7 +202,7 @@ export class TenantEmailService extends BaseEmailService {
   /**
    * Override sendEmail to support provider-specific routing and rate limiting
    */
-  public async sendEmail(params: BaseEmailParams): Promise<EmailSendResult> {
+  public async sendEmail(input: BaseEmailParams): Promise<EmailSendResult> {
     // The inbound provider id describes where a ticket arrived; outbound identity is resolved by mail class and route.
 
     // Belt-and-braces: no tenant-scoped email leaves a suspended tenant
@@ -216,7 +217,7 @@ export class TenantEmailService extends BaseEmailService {
     if (tenantSuspended) {
       logger.info(`[${this.getServiceName()}] Dropping email for suspended tenant`, {
         tenantId: this.tenantId,
-        to: params.to,
+        to: input.to,
         event: 'email_dropped_tenant_suspended'
       });
       return {
@@ -224,6 +225,31 @@ export class TenantEmailService extends BaseEmailService {
         error: 'Tenant is suspended; outbound email is disabled',
         metadata: { definitelyNotSent: true, retryable: false, errorCode: 'TENANT_SUSPENDED' }
       };
+    }
+
+    // Prepare the message before quota can turn the send into an accepted retry.
+    // Neither the processor nor its input data belongs in the delivery payload.
+    const { templateProcessor, templateData, ...params } = input;
+    if (templateProcessor || params.renderedTemplate) {
+      try {
+        const content = await this.renderTemplate({ ...params, templateProcessor, templateData });
+        if (typeof content?.subject !== 'string' || typeof content.html !== 'string' ||
+            typeof content.text !== 'string') {
+          throw new EmailTemplateRenderError('email template');
+        }
+        const { subject, html, text } = content;
+        params.renderedTemplate = { subject, html, text };
+      } catch (error) {
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : 'Could not prepare email template',
+          metadata: {
+            definitelyNotSent: true,
+            retryable: false,
+            ...(error instanceof EmailTemplateRenderError ? { errorCode: error.code } : {}),
+          },
+        };
+      }
     }
 
     // Check rate limits before sending

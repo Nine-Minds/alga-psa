@@ -150,15 +150,11 @@ const params = {
   fromName: 'Example MSP Portal',
 };
 
-/** Render what a provider was handed, the way BaseEmailService would. */
+/** Read the finished content passed to the email service. */
 async function renderedBy(sendMock: typeof tenantSendMock) {
   const call = sendMock.mock.calls[0]?.[0];
   expect(call, 'expected the provider to be called').toBeTruthy();
-  return call.templateProcessor.process({
-    templateData: call.templateData,
-    tenantId: call.tenantId,
-    locale: call.locale,
-  });
+  return call.renderedTemplate;
 }
 
 describe('sendPortalInvitationEmail sender identity', () => {
@@ -328,27 +324,22 @@ describe('sendPortalInvitationEmail duration follows the template that is sent',
     expect(rendered.html).not.toContain('14 days');
   });
 
-  /**
-   * The lookup belongs to the template processor, not to this 'use server'
-   * module: resolving the row here would attribute a tenant-table read to an
-   * exported action that reaches no permission check (S20/F037). So nothing is
-   * read until the provider renders the message it was handed.
-   */
-  it('leaves the template lookup to the processor it hands the provider', async () => {
+  it('leaves lookup in the processor and completes it before handing off delivery', async () => {
     const lookups: string[] = [];
     const seeded = createFakeTemplateKnex([...SYSTEM_TEMPLATES, tenantRow('en')]);
     getConnectionMock.mockResolvedValue(((table: string) => {
       lookups.push(table);
       return (seeded as any)(table);
     }) as unknown as Knex);
+    tenantSendMock.mockImplementationOnce(async () => {
+      expect(lookups).toContain('tenant_email_templates');
+      return { success: true };
+    });
 
     await sendPortalInvitationEmail({ ...params, validityDays: 14 });
 
-    expect(lookups).toEqual([]);
-
     const rendered = await renderedBy(tenantSendMock);
     expect(rendered.html).toContain('<strong>14 days</strong>');
-    expect(lookups).toContain('tenant_email_templates');
   });
 
   it('renders the same language pairing on the system email fallback', async () => {

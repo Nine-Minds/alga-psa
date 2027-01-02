@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
-import { replaceTemplateVariables } from '@alga-psa/email/lib/replaceTemplateVariables';
+import { renderEmailTemplate, renderEmailTemplateFields } from '@alga-psa/email/renderEmailTemplate';
 
 // Lives in server (not packages/email) because it requires the real template
 // straight out of server/migrations: a packages/email test reaching into
@@ -32,11 +32,9 @@ function render(isMultiple: boolean) {
     isMultiple,
   };
 
-  return {
-    subject: replaceTemplateVariables(en.subject, variables),
-    html: replaceTemplateVariables(en.htmlContent, variables),
-    text: replaceTemplateVariables(en.textContent, variables),
-  };
+  return renderEmailTemplateFields({
+    subject: en.subject, html: en.htmlContent, text: en.textContent,
+  }, variables, 'tenant-recovery');
 }
 
 const HANDLEBARS_LITERALS = ['{{else}}', '{{#if', '{{/if}}'];
@@ -85,7 +83,7 @@ describe('tenant recovery template rendering', () => {
         };
 
         for (const field of [translation.subject, translation.htmlContent, translation.textContent]) {
-          const rendered = replaceTemplateVariables(field, variables);
+          const rendered = renderEmailTemplate(field, variables);
           for (const literal of HANDLEBARS_LITERALS) {
             expect(rendered, `${translation.language} isMultiple=${isMultiple}`).not.toContain(literal);
           }

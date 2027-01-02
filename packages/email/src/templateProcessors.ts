@@ -29,7 +29,8 @@ export interface ResolvedEmailTemplate extends EmailTemplateContent {
 export interface TemplateProcessorOptions {
   tenantId?: string;
   templateData?: Record<string, any>;
-  locale?: SupportedLocale;
+  /** Requested language code for lookup, including codes that may fall back. */
+  locale?: string;
 }
 
 /**
@@ -93,9 +94,8 @@ export class DatabaseTemplateProcessor extends BaseTemplateProcessor {
    * The row this send will actually use, with the language it is written in.
    *
    * The lookup order lives here only: a caller that needs the language before
-   * the body is rendered resolves once and hands the content to a
-   * StaticTemplateProcessor, so the language and the body always come from the
-   * same row.
+   * the body is rendered resolves once so the language and the body always
+   * come from the same row.
    */
   async resolveTemplate(options: TemplateProcessorOptions): Promise<ResolvedEmailTemplate> {
     const { tenantId, locale = 'en' } = options;
@@ -180,8 +180,7 @@ export class DatabaseTemplateProcessor extends BaseTemplateProcessor {
  *
  * The lookup stays inside the processor, where every other send keeps it: a
  * caller that resolved the row itself would be reading the template tables from
- * its own module. The row is resolved once per instance, so the tenant provider
- * and a system-provider retry of the same message render the same body.
+ * its own module. The row is resolved once per instance.
  *
  * `deriveData` may be async: the survey's score labels have to be read out of
  * the locale files for the row's language before they can be rendered.

@@ -147,15 +147,11 @@ const params = {
   tenant: TENANT,
 };
 
-/** Render what a provider was handed, the way BaseEmailService would. */
+/** Read the finished content passed to the email service. */
 async function renderedBy(sendMock: typeof tenantSendMock) {
   const call = sendMock.mock.calls[0]?.[0];
   expect(call, 'expected the provider to be called').toBeTruthy();
-  return call.templateProcessor.process({
-    templateData: call.templateData,
-    tenantId: call.tenantId,
-    locale: call.locale,
-  });
+  return call.renderedTemplate;
 }
 
 /**
