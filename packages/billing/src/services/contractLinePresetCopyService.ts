@@ -37,6 +37,10 @@ import { normalizeContractLineDate, validateContractLineWindow } from '../lib/bi
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import {
+    normalizeExplicitLocationId,
+    resolveDefaultLocationIdForContract,
+} from '../lib/billing/clientDefaultLocation';
 
 export class ContractLinePresetDomainError extends Error {
     constructor(message: string) {
@@ -140,6 +144,7 @@ export type ContractLinePresetCopyOverrides = {
     round_up_to_nearest?: number;
     cadence_owner?: CadenceOwner;
     invoice_line_description?: string | null;
+    location_id?: string | null;
     start_date?: string | null;
     end_date?: string | null;
 };
@@ -235,12 +240,17 @@ export async function copyPresetToContractLineInTransaction(
             ? preset.round_up_to_nearest
             : DEFAULT_HOURLY_MINUTES;
 
+    const locationId =
+        normalizeExplicitLocationId(overrides?.location_id) ??
+        (await resolveDefaultLocationIdForContract(trx, tenantId, contractId));
+
     const contractLineData: Omit<IContractLine, 'contract_line_id' | 'tenant' | 'created_at' | 'updated_at'> = {
         contract_line_name: overrides?.contract_line_name ?? preset.preset_name,
         contract_line_type: preset.contract_line_type,
         billing_frequency: copiedCadence.billing_frequency ?? preset.billing_frequency,
         billing_timing: recurringAuthoringPolicy.billingTiming,
         cadence_owner: recurringAuthoringPolicy.cadenceOwner,
+        location_id: locationId,
         service_category: undefined, // Presets don't have service_category
         is_custom: false, // Contract lines created from presets are not custom
         // Add hourly-specific fields if this is an hourly contract line
@@ -277,6 +287,7 @@ export async function copyPresetToContractLineInTransaction(
             contract_id: contractId,
             display_order: existingCount,
             custom_rate: null,
+            location_id: locationId,
             invoice_line_description: overrides?.invoice_line_description?.trim() || null,
             start_date: normalizeContractLineDate(overrides?.start_date),
             end_date: normalizeContractLineDate(overrides?.end_date),

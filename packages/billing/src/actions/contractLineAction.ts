@@ -28,6 +28,10 @@ import {
 } from '@shared/billingClients/contractLineTimingRule';
 import { getContractLineBillingCycle } from '@shared/billingClients/clientCadenceLineFrequency';
 import { assertContractClientScope, assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
+import {
+    normalizeExplicitLocationId,
+    resolveDefaultLocationIdForContract,
+} from '../lib/billing/clientDefaultLocation';
 import { syncRecurringServicePeriodsForContractLine } from './recurringServicePeriodSync';
 import { retirePeriodsOfInactiveLine } from '@alga-psa/shared/billingClients/contractLineBillingRetirement';
 import { normalizeContractLineDate } from '../lib/billing/contractLineWindow';
@@ -196,6 +200,19 @@ export const createContractLine = withAuth(async (
             safePlanData.billing_timing = recurringAuthoringPolicy.billingTiming;
             if (recurringAuthoringPolicy.billingFrequency !== null) {
                 safePlanData.billing_frequency = recurringAuthoringPolicy.billingFrequency;
+            }
+            const isTemplateLine = Boolean(
+                (safePlanData as { is_template?: boolean | null }).is_template,
+            );
+            const explicitLocationId = normalizeExplicitLocationId(safePlanData.location_id);
+            if (explicitLocationId !== null) {
+                safePlanData.location_id = explicitLocationId;
+            } else if (safePlanData.contract_id && !isTemplateLine) {
+                safePlanData.location_id = await resolveDefaultLocationIdForContract(
+                    trx,
+                    tenant,
+                    safePlanData.contract_id,
+                );
             }
             const plan = await ContractLine.create(trx, safePlanData);
             const enrichedPlan: IContractLine = normalizeLiveRecurringStorage(plan);
