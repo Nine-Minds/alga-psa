@@ -56,6 +56,10 @@ beforeAll(async () => {
   await insert('service_types', { id: serviceTypeId, name: 'Managed', order_number: 1 });
 }, 600_000);
 
+beforeEach(() => {
+  h.reset();
+});
+
 afterAll(async () => {
   await h?.stop();
   await db?.destroy();
@@ -167,7 +171,6 @@ describe('credit note refunds through Avalara (PRD §6 test 9)', () => {
   });
 
   beforeEach(async () => {
-    h.reset();
     // DC is 6% in June, then increases to 10% on 2026-10-01.
     h.sandbox.setRate({
       region: 'DC',
