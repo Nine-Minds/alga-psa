@@ -7,7 +7,7 @@ import {
   ensureWorkflowScheduleStateTable,
   resetWorkflowRuntimeTables
 } from '../helpers/workflowRuntimeV2TestUtils';
-import { createTenantKnex, getCurrentTenantId } from '@alga-psa/db';
+import { createTenantKnex, getCurrentTenantId, tenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/auth';
 import {
   createWorkflowDefinitionAction,
@@ -926,13 +926,17 @@ describe('workflow runtime v2 publish + registry + run integration tests', () =>
       ]
     };
 
-    await WorkflowDefinitionVersionModelV2.update(db, workflowId, 1, {
-      definition_json: invalidDefinition as any,
-      validation_status: null,
-      validation_errors: null,
-      validation_warnings: null,
-      validated_at: null
-    });
+    // Simulate a stored invalid version so the start action must validate it again.
+    const updated = await tenantDb(db, tenantId).table('workflow_definition_versions')
+      .where({ workflow_id: workflowId, version: 1 })
+      .update({
+        definition_json: invalidDefinition,
+        validation_status: null,
+        validation_errors: null,
+        validation_warnings: null,
+        validated_at: null
+      });
+    expect(updated).toBe(1);
 
     await expect(startWorkflowRunAction({ workflowId, workflowVersion: 1, payload: {} }))
       .rejects.toMatchObject({ status: 409 });
