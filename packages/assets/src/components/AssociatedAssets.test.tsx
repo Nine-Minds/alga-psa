@@ -5,9 +5,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { SWRConfig, mutate, useSWRConfig } from 'swr';
 import { matchAssetCacheKeys } from '../lib/assetCacheKeys';
 import AssociatedAssets from './AssociatedAssets';
-import { createAssetAssociation, getAssetSurfaceAccess, linkAssetToTicket, listAssets, listEntityAssets } from '../actions/assetActions';
+import { createAssetAssociation, getAssetSurfaceAccess, linkAssetToTicket, listAssets, listEntityAssets, removeAssetAssociation } from '../actions/assetActions';
 import { entityAssetsCacheKey, matchEntityAssetsCacheKeys } from '../lib/assetCacheKeys';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
+import { toast } from 'react-hot-toast';
 
 vi.mock('../actions/assetActions', () => ({ listEntityAssets: vi.fn(async () => []), createAssetAssociation: vi.fn(), removeAssetAssociation: vi.fn(), listAssets: vi.fn(async () => ({ assets: [], total: 0 })), getAssetSurfaceAccess: vi.fn(), linkAssetToTicket: vi.fn() }));
 const badges = vi.hoisted(() => ({ map: new Map<string, unknown>() }));
@@ -22,7 +23,10 @@ vi.mock('./warranty/RmaBadge', () => ({
 }));
 vi.mock('../actions/remoteAccessLinkActions', () => ({ hasRemoteAccessLinks: vi.fn(async () => false) }));
 vi.mock('../actions/assetDrawerActions', () => ({ loadAssetDetailDrawerData: vi.fn() }));
-vi.mock('../actions/assetActionErrors', () => ({ unwrapAssetActionResult: (value: any) => value }));
+vi.mock('../actions/assetActionErrors', () => ({
+  unwrapAssetActionResult: (value: any) => value,
+  isAssetActionError: (value: any) => Boolean(value?.permissionError ?? value?.actionError),
+}));
 const stableT = (_key: string, options: any) => options?.defaultValue ?? _key;
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: stableT }) }));
 vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({ ReflectionContainer: ({ children }: any) => <div>{children}</div> }));
@@ -173,6 +177,7 @@ describe('AssociatedAssets shared cache', () => {
 
   it('reports an initial read failure and can recover on revalidation', async () => {
     vi.mocked(handleError).mockClear();
+    vi.mocked(toast.success).mockClear();
     renderPanel({ initialAssets: Promise.reject(new Error('initial read failed')) });
     await waitFor(() => expect(handleError).toHaveBeenCalled());
     vi.mocked(listEntityAssets).mockResolvedValue([held] as any);
@@ -368,5 +373,20 @@ describe('AssociatedAssets when the ticket client changes', () => {
     await act(async () => { deferred['c-old']({ assets: [asset('o1', 'Old Client Router', 'c-old')], total: 1 }); });
     expect(screen.queryByText('Old Client Router')).toBeNull();
     expect(screen.getByText('New Client PC')).toBeTruthy();
+  });
+});
+
+describe('AssociatedAssets removal refusal', () => {
+  const asset = { asset_id: 'a1', asset_type: 'workstation', name: 'Dell dock', status: 'active', asset_tag: 'QA-1', client_id: 'c1' } as any;
+
+  it('hands the returned permission reason to the error toast, not the generic fallback', async () => {
+    const refusal = { permissionError: 'Permission denied: You do not have permission to update this ticket' };
+    vi.mocked(removeAssetAssociation).mockResolvedValue(refusal as any);
+    vi.mocked(handleError).mockClear();
+    vi.mocked(toast.success).mockClear();
+    render(<SWRConfig value={{ provider: () => new Map() }}><AssociatedAssets id="ticket-assets" entityId="ticket-1" entityType="ticket" clientId="c1" initialAssets={Promise.resolve([asset])} /></SWRConfig>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(handleError).toHaveBeenCalledExactlyOnceWith(refusal));
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });

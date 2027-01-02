@@ -65,6 +65,8 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'co-managed-upload-cleanup', cron: '17 * * * *' },
   // Abandoned conversation uploads and unsent copies past their retention window.
   { jobName: 'conversation-file-cleanup', cron: '37 * * * *' },
+  // EE-only: held conversation replies past retention. Not in the CE catalog.
+  { jobName: 'held-reply-source-cleanup', cron: '23 * * * *' },
 
   // Server-registered jobs (registerServerMaintenanceJobs.ts).
   { jobName: 'create-client-contract-line-cycles', cron: '0 0 * * *' },

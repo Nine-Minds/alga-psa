@@ -350,6 +350,7 @@
     "inbound_email_ingress",
     "inbound_email_outbox",
     "inbound_email_quarantine",
+    "email_conversation_held_sources",
     "inbound_webhook_deliveries",
     "internal_notifications",
     "itil_category_remap",

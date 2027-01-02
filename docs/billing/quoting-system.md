@@ -389,7 +389,7 @@ A "Quotes" tab is added to the client portal billing overview, accessible to all
 
 - Full line items display with optional item toggles
 - Toggling optional items recalculates totals client-side
-- Optional item selections are persisted server-side (survives page reload)
+- Optional item selections are saved only on accept; reloading the page before then restores the MSP's selection
 - Client-friendly status text ("Awaiting Your Response", "Accepted", etc.)
 - Terms and conditions display
 
@@ -397,6 +397,7 @@ A "Quotes" tab is added to the client portal billing overview, accessible to all
 
 - **Accept**: Persists client's optional item selections, sets `accepted_at` and `accepted_by` (portal user), status → `accepted`. The MSP then reviews the client's configuration choices before converting.
 - **Reject**: Opens comment field, sets `rejected_at` and `rejection_reason`, status → `rejected`
+- **Total changed before accept**: the page sends the total it shows, and the server compares it with the total it has just recalculated for the chosen optional items. Any difference, higher or lower, refuses the accept. The quote stays `sent` with the corrected total saved and the MSP's optional selection unchanged, and no decision, activity, event or notification is recorded. The page shows the new total with a "The total has changed" notice, keeps the client's optional choices, and the client can accept again without reloading. Reject is not checked.
 
 ### Data Returned to the Browser
 

@@ -2,6 +2,7 @@
 
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { assertAssignableInvoiceTemplate } from '@alga-psa/shared/billingClients/invoiceTemplates';
 import {
   normalizeBillingCurrencyCode,
   syncSystemManagedDefaultContractCurrency,
@@ -14,7 +15,7 @@ import {
   type InvoiceCopyRecipientInput,
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { copyRecipientErrorFrom } from '../lib/invoiceCopyRecipientErrors';
-import { CLIENT_BILLING_PERMISSION, canReadClientBilling, canWriteClientBilling, partitionClientBillingWrite, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
+import { CLIENT_BILLING_PERMISSION, CLIENT_BILLING_COLUMNS, canWriteClientBilling, partitionClientBillingWrite, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
 import { deactivateClientScopedTicketTemplates } from '@alga-psa/shared/lib/ticketTemplates';
@@ -102,6 +103,8 @@ function tenantScopedTable(
   return tenantDb(conn, tenant).table(table);
 }
 
+const TEMPLATE_NOT_FOUND_MESSAGE = 'Invoice template not found. It may have been updated or deleted. Please refresh and try again.';
+
 function updateClientExpectedErrorFrom(error: unknown, clientName?: string | null): ClientUpdateActionError | null {
   if (error instanceof InvalidPaymentTermError) return actionError(error.message, 'msp/clients:errors.billingProfile.invalidPaymentTerms');
   if (error instanceof ClientSeatArrangementError) {
@@ -119,6 +122,9 @@ function updateClientExpectedErrorFrom(error: unknown, clientName?: string | nul
     }
     if (error.message === 'Client not found') {
       return actionError('Client not found', 'msp/clients:errors.client.notFound');
+    }
+    if (error.message === 'TEMPLATE_NOT_FOUND') {
+      return actionError(TEMPLATE_NOT_FOUND_MESSAGE, 'msp/invoicing:errors.template.notFoundRefresh');
     }
   }
 
@@ -393,10 +399,13 @@ export const updateClient = withAuth(async (
       // keys that exist on the stored row are real columns; anything else would
       // fail the UPDATE (alga-2026-0002617).
       const clientColumns = new Set(Object.keys(currentClient));
+      const unchangedBillingColumns = new Set<string>(
+        CLIENT_BILLING_COLUMNS.filter((field) => !changedBillingFields.includes(field)),
+      );
       Object.entries(permittedUpdateData).forEach(([key, value]) => {
         // Exclude properties, url, tax_region, account_manager_id, logoUrl (computed field), location fields, and partition keys (tenant, client_id)
         const excludedFields = ['properties', 'url', 'tax_region', 'account_manager_id', 'logoUrl', 'logoWideUrl', 'tenant', 'client_id', 'phone', 'email', 'address', 'location_email', 'location_phone', 'location_phone_extension', 'location_country_code', 'location_address', 'address_line1', 'address_line2', 'city', 'state_province', 'postal_code', 'country_name'];
-        if (!excludedFields.includes(key) && clientColumns.has(key)) {
+        if (!excludedFields.includes(key) && clientColumns.has(key) && !unchangedBillingColumns.has(key)) {
           if (key === 'default_currency_code') {
             // clients.default_currency_code is NOT NULL; ignore blank/null values and normalize non-empty codes.
             if (typeof value === 'string' && value.trim().length > 0) {
@@ -430,6 +439,17 @@ export const updateClient = withAuth(async (
       // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
       await assertPaymentTermAssignment(trx, tenant, updateObject.payment_terms, currentClient.payment_terms);
       await assertClientPatchKeepsSeatArrangement(trx, tenant, clientId, updateObject);
+
+      // A changed layout needs the client in the caller's scope and a layout the tenant can use.
+      if (changedBillingFields.includes('invoice_template_id')) {
+        const scope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+        if (!(await scope.permits('client', clientId))) {
+          throw new Error('Client not found');
+        }
+        if (updateObject.invoice_template_id) {
+          await assertAssignableInvoiceTemplate(trx, tenant, updateObject.invoice_template_id);
+        }
+      }
 
       const previousCurrencyCode = normalizeBillingCurrencyCode(currentClient.default_currency_code);
       const nextCurrencyCode = typeof updateObject.default_currency_code === 'string'
@@ -624,6 +644,11 @@ export const createClient = withAuth(async (user, { tenant }, client: Omit<IClie
     await assertMspPermission(user, 'client', 'create', 'Permission denied: Cannot create clients');
 
     const { knex } = await createTenantKnex();
+
+    // Client creation with an invoice layout requires billing:update. Checked before the layout lookup.
+    if (client.invoice_template_id && !await canWriteClientBilling(user, knex)) {
+      throw new Error('Permission denied: Cannot set a client invoice layout without billing:update');
+    }
 
     // Ensure website field is synchronized between properties.website and url
     const clientData = { ...client };

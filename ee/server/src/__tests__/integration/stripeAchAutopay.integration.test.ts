@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createTestDbConnection } from '@main-test-utils/dbConfig';
 import type { PaymentWebhookEvent } from '@alga-psa/types';
 import { verifyPaymentLinkToken } from '@alga-psa/billing/lib/payments/paymentLinkToken';
+import { recoverAlgaPayInvoiceCredit } from '@alga-psa/billing/services/algapay';
 
 const mocks = vi.hoisted(() => ({
   db: null as unknown,
@@ -41,6 +42,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@alga-psa/db', async (importOriginal: () => Promise<typeof import('@alga-psa/db')>) => ({
   ...await importOriginal(),
   getConnection: async () => mocks.db,
+}));
+// Credit recovery reaches payments through the edition alias, which this config points at the CE stub.
+vi.mock('@enterprise/lib/payments', async () => ({
+  PaymentService: (await import('../../lib/payments/PaymentService')).PaymentService,
 }));
 vi.mock('../../lib/payments/StripePaymentProvider', () => ({ createStripePaymentProvider: () => mocks.provider }));
 vi.mock('../../lib/payments/stripeWebhookEvents', () => ({ reconcileStripeWebhookEvents: async () => true }));
@@ -757,6 +762,79 @@ describe('direct Stripe ACH settlement with isolated Postgres', () => {
       .update({ status: 'processing', is_ach: true });
     expect(await fixture.autopay.executeAttempt(attemptId)).toMatchObject({ status: 'processing' });
     expect(await fixture.autopay.executeAttempt(attemptId)).toMatchObject({ status: 'processing' });
+    expect(mocks.provider.chargeSavedPaymentMethod).toHaveBeenCalledTimes(1);
+  });
+
+  // Finalization leaves this behind when AlgaPay publication waits for automatic credit.
+  async function holdForCredit(fixture: Awaited<ReturnType<typeof seed>>) {
+    const { tenant, clientId, invoiceId } = fixture;
+    const [connectionId, mappingId, delegationId, commandId, actorId, transactionId] = Array.from({ length: 6 }, () => randomUUID());
+    await db('users').insert({ tenant, user_id: actorId, username: actorId, email: `${actorId}@example.test`,
+      hashed_password: 'unused', user_type: 'internal' });
+    await db('invoice_charges').insert({ tenant, invoice_id: invoiceId, description: 'Service', quantity: 1,
+      unit_price: 10000, total_price: 10000, net_amount: 10000, tax_rate: 0, is_manual: true });
+    await db('transactions').insert({ tenant, transaction_id: transactionId, client_id: clientId, amount: 1000,
+      type: 'credit_issuance', status: 'completed', currency_code: 'USD' });
+    await db('credit_tracking').insert({ tenant, credit_id: randomUUID(), client_id: clientId, transaction_id: transactionId,
+      amount: 1000, remaining_amount: 1000, currency_code: 'USD', is_expired: false });
+    await db('algapay_connections').insert({ tenant, connection_id: connectionId, installation_ref: 'install', tenant_ref: tenant, status: 'ready' });
+    await db('algapay_merchant_mappings').insert({ tenant, connection_id: connectionId, mapping_id: mappingId, merchant_ref: 'merchant', provider: 'stripe' });
+    await db('algapay_invoice_delegations').insert({ tenant, connection_id: connectionId, delegation_id: delegationId,
+      invoice_id: invoiceId, mapping_id: mappingId, merchant_ref: 'merchant', provider: 'stripe' });
+    await db('algapay_command_outbox').insert({ tenant, connection_id: connectionId, command_id: commandId, delegation_id: delegationId,
+      operation: 'payment_request.publish', idempotency_key: commandId, status: 'held_for_credit', next_attempt_at: new Date(),
+      payload: { invoice_id: invoiceId, credit_actor_user_id: actorId, credit_finalized_at: new Date().toISOString() } });
+    // Finalization writes the hold, after any enrollment recovery may release the invoice to.
+    await db('invoices').where({ tenant, invoice_id: invoiceId }).update({ finalized_at: db.fn.now() });
+    let clock = Date.now();
+    return {
+      recover: () => recoverAlgaPayInvoiceCredit(db, tenant, new Date(clock += 120_000)),
+      command: () => db('algapay_command_outbox').where({ tenant, command_id: commandId }).first(),
+      allocations: async () => (await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).map((row) => Number(row.amount)),
+    };
+  }
+
+  it('reserves and submits no debit while the invoice is held for credit, then debits the net amount', async () => {
+    const fixture = await seed();
+    const { attemptId, intent } = await scheduleDebit(fixture);
+    const hold = await holdForCredit(fixture);
+    await expect(fixture.autopay.executeAttempt(attemptId)).rejects.toThrow('credit resolution is still pending');
+    expect(mocks.provider.chargeSavedPaymentMethod).not.toHaveBeenCalled();
+    expect(await attemptRow(fixture.tenant, attemptId))
+      .toMatchObject({ status: 'scheduled', is_ach: false, stripe_submission_started_at: null });
+
+    await hold.recover();
+    expect(await hold.allocations()).toEqual([1000]);
+    expect(await hold.command()).toMatchObject({ status: 'cancelled', last_error_code: 'direct_collection_before_publish' });
+    mocks.provider.getAutopayIntent.mockResolvedValue({ ...intent, amount: 9000 });
+    await fixture.autopay.executeAttempt(attemptId);
+    await fixture.autopay.executeAttempt(attemptId);
+    expect(mocks.provider.chargeSavedPaymentMethod).toHaveBeenCalledTimes(1);
+    expect(mocks.provider.chargeSavedPaymentMethod.mock.calls[0][0]).toMatchObject({ amount: 9000 });
+  });
+
+  it('keeps credit off a submitted debit, and the debit out of card recovery, until its outcome is recorded', async () => {
+    const fixture = await seed();
+    const { attemptId, intent } = await submit(fixture);
+    const submitted = await attemptRow(fixture.tenant, attemptId);
+    const hold = await holdForCredit(fixture);
+
+    await hold.recover();
+    await fixture.autopay.finishAutopayWithFallback(fixture.invoiceId, attemptId, 'fallback');
+    await fixture.autopay.executeAttempt(attemptId);
+    expect(await hold.command()).toMatchObject({ status: 'held_for_credit', last_error_code: 'automatic_credit_resolution_failed' });
+    expect(await hold.allocations()).toEqual([]);
+    expect(await attemptRow(fixture.tenant, attemptId)).toMatchObject({ status: 'processing', submission_pending: null,
+      payment_intent_id: intent.id, stripe_submission_started_at: submitted.stripe_submission_started_at });
+    expect(mocks.provider.retrieveAttemptPaymentIntent).not.toHaveBeenCalled();
+    expect(mocks.provider.chargeSavedPaymentMethod).toHaveBeenCalledTimes(1);
+
+    mocks.provider.getAutopayIntent.mockResolvedValue({ ...intent, status: 'requires_payment_method',
+      last_payment_error: { code: 'insufficient_funds' } });
+    await fixture.payments.processWebhookEvent(delivery('payment_intent.payment_failed', intent));
+    await hold.recover();
+    expect(await hold.allocations()).toEqual([1000]);
+    expect(await hold.command()).not.toMatchObject({ status: 'held_for_credit' });
     expect(mocks.provider.chargeSavedPaymentMethod).toHaveBeenCalledTimes(1);
   });
 
