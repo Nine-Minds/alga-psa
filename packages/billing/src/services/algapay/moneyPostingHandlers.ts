@@ -49,6 +49,7 @@ import {
 } from './delegationMutationGuard';
 import { EXTERNAL_REFUND_CONFLICT_KIND, externalRefundDedupeKey } from './externalRefundHold';
 import { resolveAlgaPayFlag } from './hostedLinkResolver';
+import { recordAdjustmentNotices } from './adjustmentNoticeIntents';
 import { buildReconciledRefundIndex, isRefundCommandAwaitingIngestion } from './refundHandlers';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
@@ -2468,6 +2469,15 @@ async function applyRefundEvidence(
       },
     });
     await ledger.legs().update({ leg_id: match.attempt.leg_id }, resolved);
+    await recordAdjustmentNotices(trx, tenant, [{
+      adjustmentId: match.adjustment.adjustment_id,
+      kind: evidence.status === 'failed' ? 'refund_failed'
+        : match.adjustment.mode === 'repayment' ? 'repayment_due' : 'funds_returned',
+      subjectId: match.attempt.attempt_id,
+      legId: match.attempt.leg_id,
+      attemptId: match.attempt.attempt_id,
+      amountMinor: evidence.amount,
+    }]);
   }
   return outcome;
 }

@@ -83,6 +83,9 @@ const conversationFileCleanup = () => import('./handlers/conversationFileCleanup
 // Loaded on use, like the handler, to keep the webhook model out of the registry's import graph.
 const webhookSubscriptionCleanup = () => import('./handlers/cleanupExpiredWebhookSubscriptionsHandler');
 
+// Loaded on use to keep the email/notification delivery graph out of the registry's import graph.
+const algapayAdjustmentNoticeHandler = () => import('./handlers/algapayAdjustmentNoticeHandler');
+
 let registered = false;
 
 export function registerServerMaintenanceJobs(): void {
@@ -248,6 +251,12 @@ export function registerServerMaintenanceJobs(): void {
     scope: 'tenant',
     run: fulfillAlgaPayAdjustmentCredit,
     tenants: tenantsWithAlgaPayAdjustmentCredit,
+    concurrency: 3,
+  });
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.algapayAdjustmentNotices, {
+    scope: 'tenant',
+    run: async (tenantId) => (await algapayAdjustmentNoticeHandler()).deliverAlgaPayAdjustmentNotices(tenantId),
+    tenants: async (db) => (await algapayAdjustmentNoticeHandler()).tenantsWithAlgaPayAdjustmentNotices(db),
     concurrency: 3,
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupExpiredWebhookSubscriptions, {

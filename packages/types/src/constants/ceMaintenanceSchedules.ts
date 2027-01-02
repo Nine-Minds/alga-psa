@@ -49,6 +49,7 @@ export const CE_SHARED_MAINTENANCE_JOBS: ReadonlyArray<string> = [
   'service-request-recovery',
   'algapay-sync',
   'algapay-adjustment-credit',
+  'algapay-adjustment-notices',
 ];
 
 export const CE_ONLY_MAINTENANCE_SCHEDULES: ReadonlyArray<{ jobName: string; cron: string }> = [
