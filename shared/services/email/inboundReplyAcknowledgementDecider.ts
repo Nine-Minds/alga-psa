@@ -21,7 +21,9 @@ export interface InboundReplyAckDeciderResult {
     | 'message_not_candidate'
     | 'ai_classified'
     | 'ai_failed'
+    | 'ai_timed_out'
     | 'ai_invalid_output'
+    | 'addon_lookup_failed'
     | 'ee_module_unavailable';
   model?: string | null;
   rawOutput?: string | null;
@@ -45,6 +47,18 @@ const defaultDecider: InboundReplyAcknowledgementDecider = {
     };
   },
 };
+
+// On globalThis so that a process holding two copies of this module still sees the registration.
+const REGISTERED_DECIDER = Symbol.for('alga-psa.inbound-email.reply-acknowledgement-decider');
+const registry = globalThis as { [REGISTERED_DECIDER]?: InboundReplyAcknowledgementDecider };
+
+/**
+ * For processes whose build resolves `@ee` to the CE stub, such as the mail service: register
+ * the Enterprise decider at boot. It takes priority over the `@ee` import. CE ignores it.
+ */
+export function registerInboundReplyAcknowledgementDecider(decider: InboundReplyAcknowledgementDecider): void {
+  registry[REGISTERED_DECIDER] = decider;
+}
 
 let eeDeciderLoadAttempted = false;
 let eeDecider: InboundReplyAcknowledgementDecider | null = null;
@@ -71,6 +85,9 @@ export async function resolveInboundReplyAcknowledgementDecider(): Promise<Inbou
   if (!isEnterprise) {
     return defaultDecider;
   }
+
+  const registered = registry[REGISTERED_DECIDER];
+  if (registered) return registered;
 
   const resolvedEeDecider = await loadEeDecider();
   return resolvedEeDecider ?? defaultDecider;

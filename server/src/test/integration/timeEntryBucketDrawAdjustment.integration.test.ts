@@ -159,6 +159,7 @@ async function grantTimeEntryPermissions(connection: Knex, tenant: string, userI
     { resource: 'time_entry', action: 'create' },
     { resource: 'time_entry', action: 'update' },
     { resource: 'time_entry', action: 'delete' },
+    { resource: 'ticket', action: 'read' },
   ]) {
     const existingPerm = await scopedDb.table('permissions')
       .where({ resource: perm.resource, action: perm.action })
@@ -380,7 +381,6 @@ describe('time-entry edit/reassignment resolves weighted draws per record side (
       billable_duration: params.billableDuration,
       notes: 'weighted draw adjustment test',
       user_id: userId,
-      approval_status: 'DRAFT',
       service_id: params.serviceId,
       contract_line_id: params.contractLineId,
     };

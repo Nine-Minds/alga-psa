@@ -1,6 +1,6 @@
 'use server';
 
-import { projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
+import { canWriteClientBilling, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
@@ -237,6 +237,15 @@ export const createIntegrationClient = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
+
+  // Client creation with an invoice layout requires an MSP user with billing:update. Checked before the layout lookup.
+  // The parameter type omits the field, but a server action receives whatever object is sent.
+  if (
+    (client as CreateClientWithDefaultsData).invoice_template_id
+    && !(user.user_type === 'internal' && await canWriteClientBilling(user, knex))
+  ) {
+    return { success: false, error: 'Permission denied: Cannot set a client invoice layout without billing:update' };
+  }
 
   try {
     // The shared creation seam owns the website/url sync and every default a

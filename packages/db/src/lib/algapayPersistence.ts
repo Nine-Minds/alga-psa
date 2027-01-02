@@ -237,12 +237,43 @@ export interface AlgapayActiveDisputeJson {
   opened_at: string;
 }
 
+/** Bound to the tenant and invoice of the enclosing delegation row. */
+export interface DirectAutopayEnrollmentBinding {
+  billing_profile_id: string;
+  payment_method_id: string;
+  /** Exact PostgreSQL epoch seconds, including microseconds. */
+  authorized_at_epoch: string;
+}
+
 /**
  * Non-secret, payer-PII-free delegation coordination state persisted in
  * `algapay_invoice_delegations.coordination_state` (slice S9, F007; extended S11, F011).
  */
 export interface AlgapayDelegationCoordinationStateJson {
+  /** The initial publication hold completed automatic credit resolution. */
+  initial_credit_resolved?: true;
+  /** Initial AlgaPay publication was cancelled in favor of direct collection. */
+  initial_credit_released_to_direct?: true;
+  /** Legacy marker. Carries no authority for exceptional scheduling. */
+  initial_credit_released_to_direct_autopay?: true;
+  initial_credit_direct_enrollment?: DirectAutopayEnrollmentBinding;
   pending_action?: AlgapayDelegationPendingAction | null;
+  /** Latest posted repayment requiring a fresh, manual collection request. */
+  repayment_hold_adjustment_id?: string;
+  repayment_outstanding_minor?: number;
+  repayment_retired_request_ids?: string[];
+  repayment_manual_request_revision?: number;
+  repayment_release_command_id?: string;
+  /** Canonical request evidence, tied to the hold and remote revision. */
+  repayment_remote_status?: {
+    adjustment_id: string;
+    revision: number;
+    state: string;
+    currency: string;
+    amount_paid: number;
+    amount_remaining: number;
+    active_attempt_id: string | null;
+  } | null;
   /** Monotonic local mutation counter blocking renewal until synced/reconciled. */
   pending_local_change_version?: number | null;
   /** Short machine error/block reason code (never secrets or payer PII). */
@@ -293,7 +324,7 @@ export interface AlgapayInvoiceDelegationRow {
   updated_at: Date;
 }
 
-export type AlgapayCommandStatus = 'pending' | 'in_flight' | 'succeeded' | 'failed' | 'cancelled';
+export type AlgapayCommandStatus = 'held_for_credit' | 'pending' | 'in_flight' | 'succeeded' | 'failed' | 'cancelled';
 
 export interface AlgapayCommandOutboxRow {
   tenant: string;

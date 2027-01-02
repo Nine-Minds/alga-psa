@@ -11,9 +11,9 @@ import {
   isMspPrincipalUserType,
 } from '@alga-psa/types';
 import { revalidatePath } from 'next/cache';
-import { assertClientPortalContactAvailable, lockClientPortalMutations, addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorError, isUserRoleFloorRejected, recordTicketAssigneeChange, resolveInitialPortalRoleId, setUserRoles, tenantDb, UserRoleFloorError, type UserRoleFloorViolation } from '@alga-psa/db';
+import { assertClientPortalContactAvailable, lockClientPortalMutations, addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorError, isUserRoleFloorRejected, recordTicketAssigneeChange, setUserRoles, tenantDb, UserRoleFloorError, type UserRoleFloorViolation } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
-import { withAdminTransaction, withTransaction } from '@alga-psa/db';
+import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { isEnterprise } from '@alga-psa/core';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
@@ -24,17 +24,19 @@ import { getUserAvatarUrl } from '@alga-psa/user-composition/lib/avatarUtils';
 import { uploadEntityImage, deleteEntityImage } from '@alga-psa/storage';
 import { isActiveInAnotherTenant } from '../../lib/activeInAnotherTenant';
 import { hasPermission, throwPermissionError } from '@alga-psa/user-composition/lib/permissions';
+import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 import { getUserRoles } from '@alga-psa/user-composition/actions/userQueryActions';
 import logger from '@alga-psa/core/logger';
 import { validateStorableTimeZone } from '@alga-psa/core/timeZones';
 import { assertCoManagedSeatCapacity, CoManagedAdmissionError } from '@alga-psa/licensing';
 import { admitInternalUserSeat, assertInternalUserSeatsWithinLimit, isInternalUserLicenseLimitRejected, lockInternalUserSeats, type InternalUserLicenseLimitResult, type InternalUserLicenseLimitCode } from '../../lib/internalUserLicenseGuard';
 import { withAuth, withOptionalAuth } from '@alga-psa/auth';
+import { checkClientPortalRoleScope, checkClientPortalTargetScope } from '@alga-psa/auth/lib/clientPortalRoleScope';
 import type { ActionResultMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { prepareTicketResourceReassignment } from "@alga-psa/db/reassignTicketResources";
+import { applyTicketPatch } from '@alga-psa/shared/lib/ticketActivity/applyTicketPatch';
 import { applySystemTaskPatch } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
-import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
 import { dropTicketTeamOnUnassignment } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import {
   sanitizeUserForResponse,
@@ -43,6 +45,8 @@ import {
 } from '../../services/userResponseSanitizer';
 
 const USER_TENANT_DISCOVERY = 'tenant-discovery';
+const INVALID_USER_OR_ROLE_MESSAGE =
+  'One of the selected users or roles is invalid or no longer exists. Please refresh and try again.';
 
 interface ActionResult {
   success: boolean;
@@ -80,7 +84,7 @@ export type AddUserErrorCode =
 
 type AddUserResult =
   | { success: true; user: SafeApiUser }
-  | { success: false; code: AddUserErrorCode; error: string };
+  | ({ success: false; code: AddUserErrorCode; error: string } & ActionResultMessageKey);
 
 export type UpdateUserErrorCode =
   | 'LAST_MSP_ADMIN'
@@ -121,25 +125,6 @@ export type DeactivateUserWithDispositionResult =
       code: "PERMISSION_DENIED" | "DEACTIVATION_FAILED";
       error: string;
     } & ActionResultMessageKey);
-
-export type RegisterClientUserErrorCode =
-  | 'CONTACT_NOT_FOUND'
-  | 'CONTACT_INACTIVE'
-  | 'EMAIL_ALREADY_EXISTS'
-  | 'REGISTRATION_FAILED';
-
-/**
- * Client portal registration result. UI consumers should map error codes to
- * translation keys under `client-portal:auth.clientRegistration.errors.*`:
- *   CONTACT_NOT_FOUND     → contactNotFound
- *   CONTACT_INACTIVE      → contactInactive
- *   EMAIL_ALREADY_EXISTS  → emailAlreadyExists
- *   REGISTRATION_FAILED   → registrationFailed
- * The English `error` field is provided as a defaultValue fallback only.
- */
-export type RegisterClientUserResult =
-  | { success: true }
-  | { success: false; code: RegisterClientUserErrorCode; error: string };
 
 const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : '';
@@ -575,6 +560,37 @@ export const addUser = withAuth(async (
 
       if (!role) {
         return { success: false, code: 'INVALID_ROLE', error: 'Invalid role' };
+      }
+
+      // Client-portal callers are limited to client users of their own company.
+      // Checked before the email lookup and seat admission. MSP callers are
+      // unaffected.
+      let scopeError = await checkClientPortalRoleScope(
+        user, tenant, trx,
+        { user_type: newUserType, contact_id: userData.contactId },
+        role, { checkElevation: true },
+      );
+      // Reporting lines are managed by MSP staff.
+      if (!scopeError && !isMspPrincipalUserType(user.user_type) && userData.reportsTo) {
+        scopeError = {
+          permissionError: 'Permission denied: Client portal admins may only manage client portal users.',
+          messageKey: 'msp/settings:errors.security.permissions.portalUsersOnly',
+        };
+      }
+      if (scopeError) {
+        return {
+          success: false,
+          code: 'PERMISSION_DENIED',
+          error: scopeError.permissionError,
+          messageKey: scopeError.messageKey,
+        };
+      }
+
+      if (role.msp) {
+        if (!await hasPermission(user, 'user', 'update', trx)) {
+          throwPermissionError('assign user roles');
+        }
+        await assertMspRoleGrantsWithinActorPermissions(user.user_id, tenant, trx, [userData.roleId]);
       }
 
       // Validate role matches user type
@@ -1072,6 +1088,8 @@ export const updateUser = withAuth(async (
       // gate) could escalate by setting e.g. user_type or disabling their 2FA.
       const PROTECTED_USER_FIELDS: ReadonlyArray<keyof IUser> = [
         'tenant', 'user_type', 'hashed_password', 'two_factor_secret', 'two_factor_enabled',
+        // The contact link is managed by MSP staff.
+        ...(isMspPrincipalUserType(currentUser.user_type) ? [] : ['contact_id' as const]),
       ];
       for (const field of PROTECTED_USER_FIELDS) {
         if (field in userData) {
@@ -1510,19 +1528,30 @@ export const deactivateUserWithDisposition = withAuth(
               assigned_to: nextAssignee,
             };
             if (disposition.tickets.action === "archive") {
-              // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
               update.status_id = ticketArchiveStatuses.get(ticket.board_id);
-              Object.assign(update, ticketStatusClockPatch(trx, update.status_id as string | undefined));
               update.is_closed = true;
               update.closed_at = new Date();
               update.closed_by = currentUser.user_id;
             }
-            await db
-              .table("tickets")
-              .where({ ticket_id: ticket.ticket_id })
-              .update(update);
+            // LEVERAGE: pattern ticket-status-write — applyTicketPatch spreads the status clock patch into the UPDATE
+            // One stamp and one entry per ticket: the assignee (and status/closed on archive) and the
+            // team dropped on unassignment read as one change at `updated_at`.
+            await applyTicketPatch(trx, {
+              tenant,
+              ticketId: ticket.ticket_id,
+              patch: update,
+              actor: { actorType: "user", userId: currentUser.user_id },
+              source: "ui",
+              details: { trigger: "user_deactivation" },
+              settle: async (settleTrx, after) => {
+                const dropped = await dropTicketTeamOnUnassignment(
+                  settleTrx, tenant, currentUser.user_id, ticket.ticket_id,
+                  userId, nextAssignee, false, undefined, false,
+                );
+                return dropped ? { assigned_team_id: null } : undefined;
+              },
+            });
             await finalizeResources();
-            await dropTicketTeamOnUnassignment(trx, tenant, currentUser.user_id, ticket.ticket_id, userId, nextAssignee);
             // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
             await recordTicketAssigneeChange(trx, tenant, ticket.ticket_id);
           }
@@ -1644,11 +1673,45 @@ export const updateUserRoles = withAuth(async (
   try {
     const {knex: db} = await createTenantKnex();
 
-    const floorRejection = await withTransaction(db, async (trx: Knex.Transaction) => {
+    const rejection = await withTransaction(db, async (trx: Knex.Transaction) => {
       if (!await hasPermission(currentUser, 'user', 'update', trx)) {
         throwPermissionError('update user roles');
       }
+      // Same lock as the role floor below, taken before the scope checks.
+      await lockClientPortalMutations(trx, tenant);
       await assertInteractiveUserTarget(tenant, trx, userId);
+
+      // Client-portal callers: the target and every requested role must pass the
+      // shared policy, and every requested role must exist.
+      if (!isMspPrincipalUserType(currentUser.user_type)) {
+        const requestedRoleIds = Array.from(new Set(roleIds));
+        const scopedDb = tenantDb(trx, tenant);
+        const [target, roles] = await Promise.all([
+          scopedDb.table('users').where({ user_id: userId }).first('user_type', 'contact_id'),
+          scopedDb.table('roles').whereIn('role_id', requestedRoleIds).select('*'),
+        ]);
+        const refusal = (scopeError: { permissionError: string; messageKey: string }) => ({
+          success: false,
+          error: scopeError.permissionError,
+          messageKey: scopeError.messageKey,
+        }) satisfies ActionResult & ActionResultMessageKey;
+
+        const targetError = await checkClientPortalTargetScope(currentUser, tenant, trx, target);
+        if (targetError) {
+          return refusal(targetError);
+        }
+        if (roles.length !== requestedRoleIds.length) {
+          return { success: false, error: INVALID_USER_OR_ROLE_MESSAGE } satisfies ActionResult;
+        }
+        for (const role of roles) {
+          const scopeError = await checkClientPortalRoleScope(
+            currentUser, tenant, trx, target, role, { checkElevation: true },
+          );
+          if (scopeError) {
+            return refusal(scopeError);
+          }
+        }
+      }
 
       // The final role set decides: swapping Admin for another role on the last
       // admin is refused, a swap that keeps Admin is not.
@@ -1667,13 +1730,14 @@ export const updateUserRoles = withAuth(async (
       // Replace the role set. The shared write re-derives
       // contacts.is_client_admin from it in this transaction (client users only).
       // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+      await assertMspRoleGrantsWithinActorPermissions(currentUser.user_id, tenant, trx, roleIds, userId);
       await setUserRoles(trx, tenant, userId, roleIds);
 
       return null;
     });
 
-    if (floorRejection) {
-      return floorRejection;
+    if (rejection) {
+      return rejection;
     }
 
     const occurredAt = new Date().toISOString();
@@ -1705,10 +1769,7 @@ export const updateUserRoles = withAuth(async (
     }
     const dbError = error as { code?: string; column?: string };
     if (dbError?.code === '22P02' || dbError?.code === '23503') {
-      return {
-        success: false,
-        error: 'One of the selected users or roles is invalid or no longer exists. Please refresh and try again.',
-      };
+      return { success: false, error: INVALID_USER_OR_ROLE_MESSAGE };
     }
     if (dbError?.code === '23502') {
       return {
@@ -1720,175 +1781,6 @@ export const updateUserRoles = withAuth(async (
       return { success: false, error: 'That user already has one of the selected roles.' };
     }
     throw error;
-  }
-});
-
-export async function verifyContactEmail(email: string): Promise<{ exists: boolean; isActive: boolean; clientId?: string; tenant?: string }> {
-  try {
-    // Email suffix functionality removed for security - only check contacts
-    const contact = await withAdminTransaction(async (trx: Knex.Transaction) => {
-      const discoveryDb = tenantDb(trx, USER_TENANT_DISCOVERY);
-      const contactQuery = discoveryDb.unscoped('contacts', 'tenant discovery for client portal registration contact lookup');
-      discoveryDb.tenantJoin(contactQuery, 'clients', 'clients.client_id', 'contacts.client_id');
-
-      return await contactQuery
-        .where({ 'contacts.email': email.toLowerCase() })
-        .select({
-          contact_name_id: 'contacts.contact_name_id',
-          client_id: 'contacts.client_id',
-          is_inactive: 'contacts.is_inactive',
-          tenant: 'contacts.tenant',
-        })
-        .first();
-    });
-
-    if (!contact) {
-      return { exists: false, isActive: false };
-    }
-
-    return {
-      exists: true,
-      isActive: !contact.is_inactive,
-      clientId: contact.client_id,
-      tenant: contact.tenant
-    };
-  } catch (error) {
-    logger.error('Failed to verify contact email:', error);
-    throw error;
-  }
-}
-
-export const registerClientUser = withAuth(async (
-  currentUser,
-  _ctx,
-  email: string,
-  password: string
-): Promise<RegisterClientUserResult> => {
-  try {
-    const db = await getAdminConnection();
-
-    return await withTransaction(db, async (trx: Knex.Transaction): Promise<RegisterClientUserResult> => {
-      if (!await hasPermission(currentUser, 'user', 'create', trx)) {
-        throwPermissionError('create client user');
-      }
-
-      // First verify the contact exists and get their tenant
-      const discoveryDb = tenantDb(trx, USER_TENANT_DISCOVERY);
-      const contactQuery = discoveryDb.unscoped('contacts', 'tenant discovery for client portal registration contact lookup');
-      discoveryDb.tenantJoin(contactQuery, 'clients', 'clients.client_id', 'contacts.client_id');
-
-      const contact = await contactQuery
-        .where({ 'contacts.email': email.toLowerCase() })
-        .select({
-          contact_name_id: 'contacts.contact_name_id',
-          client_id: 'contacts.client_id',
-          tenant: 'contacts.tenant',
-          is_inactive: 'contacts.is_inactive',
-          contact_kind: 'contacts.contact_kind',
-          full_name: 'contacts.full_name',
-        })
-        .first();
-
-      if (!contact) {
-        return { success: false, code: 'CONTACT_NOT_FOUND', error: 'Contact not found' };
-      }
-
-      if (contact.is_inactive) {
-        return { success: false, code: 'CONTACT_INACTIVE', error: 'Contact is inactive' };
-      }
-
-      if (contact.contact_kind === 'shared_mailbox') {
-        return { success: false, code: 'REGISTRATION_FAILED', error: 'Shared mailbox contacts cannot have a client portal user.' };
-      }
-
-      // Check if a client user with this email already exists. Internal users
-      // with the same email are allowed (tenant provisioning creates both).
-      const emailExists = await findExistingUserByEmailGlobally(email, {
-        userType: 'client',
-      });
-      if (emailExists) {
-        return {
-          success: false,
-          code: 'EMAIL_ALREADY_EXISTS',
-          error: 'A user with this email address already exists',
-        };
-      }
-
-      // Split full name into first and last name
-      const nameParts = contact.full_name.trim().split(' ');
-      const firstName = nameParts[0] || '';
-      const lastName = nameParts.slice(1).join(' ') || '';
-
-      // Create the user with client user type
-      logger.debug('Creating new user record...');
-      const hashedPassword = await hashPassword(password);
-      logger.debug('Password hashed successfully');
-
-      await assertClientPortalContactAvailable(trx, contact.tenant, 'client', contact.contact_name_id);
-      const [newUser] = await tenantDb(trx, contact.tenant).table('users')
-        .insert({
-          email: email.toLowerCase(),
-          username: email.toLowerCase(),
-          first_name: firstName,
-          last_name: lastName,
-          hashed_password: hashedPassword,
-          tenant: contact.tenant,
-          user_type: 'client',
-          contact_id: contact.contact_name_id,
-          is_inactive: false,
-          created_at: new Date()
-        })
-        .returning(['user_id']);
-
-      // Registration assigns User; the assigned role replaces the invitation pre-seed.
-      const roleId = await resolveInitialPortalRoleId(trx, contact.tenant, null);
-
-      if (!roleId) {
-        throw new Error('Client portal User role not found for tenant');
-      }
-
-      // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
-      await addUserRoles(trx, contact.tenant, newUser.user_id, [roleId]);
-
-      return { success: true };
-    });
-  } catch (error) {
-    logger.error('Error registering client user:', error);
-    const message = getErrorMessage(error);
-    if (message.startsWith('Permission denied:')) {
-      return {
-        success: false,
-        code: 'REGISTRATION_FAILED',
-        error: message,
-      };
-    }
-    if (message === 'Client portal User role not found for tenant') {
-      return {
-        success: false,
-        code: 'REGISTRATION_FAILED',
-        error: 'Client portal role is not configured for this tenant. Please refresh and try again.',
-      };
-    }
-    const dbError = error as { code?: string };
-    if (dbError?.code === '23505') {
-      return {
-        success: false,
-        code: 'EMAIL_ALREADY_EXISTS',
-        error: 'A user with this email address already exists',
-      };
-    }
-    if (dbError?.code === '23503' || dbError?.code === '22P02') {
-      return {
-        success: false,
-        code: 'REGISTRATION_FAILED',
-        error: 'One of the selected registration records is invalid or no longer exists. Please refresh and try again.',
-      };
-    }
-    return {
-      success: false,
-      code: 'REGISTRATION_FAILED',
-      error: 'Failed to register user',
-    };
   }
 });
 

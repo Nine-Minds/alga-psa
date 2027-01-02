@@ -40,6 +40,7 @@ services:
       NODE_ENV: ${APP_ENV:-development}
       APP_EDITION: ${APP_EDITION:-enterprise}
       NEXT_PUBLIC_EDITION: ${NEXT_PUBLIC_EDITION:-enterprise}
+      STRIPE_PLATFORM_ACCOUNT_ID: ${STRIPE_PLATFORM_ACCOUNT_ID:-}
       HOST: ${HOST}
       VERIFY_EMAIL_ENABLED: ${VERIFY_EMAIL_ENABLED:-false}
       REDIS_HOST: ${REDIS_HOST_DOCKER:-redis}
@@ -54,7 +55,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_IS_FORMAT_JSON: ${LOG_IS_FORMAT_JSON:-false}
       LOG_IS_FULL_DETAILS: ${LOG_IS_FULL_DETAILS:-false}
-      EMAIL_ENABLE: ${EMAIL_ENABLE:-false}
+      EMAIL_ENABLE: ${EMAIL_ENABLE:-}
       EMAIL_FROM: ${EMAIL_FROM:-noreply@example.com}
       EMAIL_PORT: ${EMAIL_PORT:-587}
       EMAIL_USERNAME: ${EMAIL_USERNAME:-noreply@example.com}
@@ -93,6 +94,7 @@ services:
       WORKFLOW_RUNTIME_V2_EVENT_CORRELATION_PATHS_JSON: ${WORKFLOW_RUNTIME_V2_EVENT_CORRELATION_PATHS_JSON:-}
       IMAP_WEBHOOK_SECRET: ${IMAP_WEBHOOK_SECRET:-}
       EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST: ${EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST:-}
+      OIDC_PRIVATE_TARGET_ALLOWLIST: ${OIDC_PRIVATE_TARGET_ALLOWLIST:-}
       # NinjaOne Integration Configuration
       # These can be set via environment variables OR via secrets files (mounted at /run/secrets/)
       # The secret provider will check filesystem secrets first (if SECRET_READ_CHAIN includes 'filesystem')
@@ -181,7 +183,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_IS_FORMAT_JSON: ${LOG_IS_FORMAT_JSON:-false}
       LOG_IS_FULL_DETAILS: ${LOG_IS_FULL_DETAILS:-false}
-      EMAIL_ENABLE: ${EMAIL_ENABLE:-false}
+      EMAIL_ENABLE: ${EMAIL_ENABLE:-}
       EMAIL_FROM: ${EMAIL_FROM:-noreply@example.com}
       EMAIL_PORT: ${EMAIL_PORT:-587}
       EMAIL_USERNAME: ${EMAIL_USERNAME:-noreply@example.com}
@@ -420,6 +422,21 @@ services:
       IMAP_WEBHOOK_SECRET: ${IMAP_WEBHOOK_SECRET:-}
       EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST: ${EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST:-}
       STORAGE_LOCAL_BASE_PATH: ${STORAGE_LOCAL_BASE_PATH:-/data/files}
+      # AI provider for the thanks-only reply check. A bare name passes the value through only
+      # when it is set, so an empty one never hides a secret from the other secret providers.
+      AI_CHAT_PROVIDER:
+      OPENROUTER_API_KEY:
+      OPENROUTER_CHAT_MODEL:
+      AI_GATEWAY_URL:
+      AI_GATEWAY_SERVICE_SECRET:
+      AI_GATEWAY_MODEL:
+      AI_GATEWAY_ROLLOUT_ALL:
+      AI_GATEWAY_BYPASS:
+      VERTEX_PROJECT_ID:
+      VERTEX_LOCATION:
+      VERTEX_CHAT_MODEL:
+      VERTEX_OPENAPI_BASE_URL:
+      GOOGLE_CLOUD_ACCESS_TOKEN:
     volumes:
       # email-service writes inbound attachments and the original .eml here
       - files_data:/data/files
@@ -568,6 +585,7 @@ services:
     command: ["node", "dist/ee/temporal-workflows/src/worker.js"]
     environment:
       - LOG_LEVEL=INFO
+      - STRIPE_PLATFORM_ACCOUNT_ID=${STRIPE_PLATFORM_ACCOUNT_ID:-}
       - SECRET_READ_CHAIN=${SECRET_READ_CHAIN:-filesystem,env}
       - SECRET_WRITE_PROVIDER=${SECRET_WRITE_PROVIDER:-filesystem}
       - APPLICATION_URL=${APPLICATION_URL:-http://localhost:3000}

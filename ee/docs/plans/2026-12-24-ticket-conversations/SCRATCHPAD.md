@@ -71,3 +71,16 @@ One reached an open PR (4254, a behaviour-neutral composer refactor). This plan 
   `STORAGE_*` values by default, so setting them on the deployed worker is a rollout prerequisite:
   without them, deletion of a tenant that has conversation files fails and removes nothing.
   Robert sets and checks those values before release (decided 2026-12-28).
+
+## S28: held reply sources (2026-12-31)
+
+- `email_conversation_held_sources` keeps the original message of every Pro matcher quarantine under
+  `email-conversation-held/<tenant>/`. No foreign key to the quarantine row: the held row is the only
+  record of the object. `held-reply-source-cleanup` purges it after 30 days, open records included.
+- The row is kept after the purge, so S29 can tell expired from never held, and can refuse an
+  unauthenticated reply from `sender_authenticated`.
+- Rollout prerequisite: every process that runs the matcher must use the same file storage as the
+  server. `ee/helm/email-service` defaults to a pod-local `emptyDir`; with it, the server cannot read
+  a held reply and its cleanup cannot remove it. Set `filesStorage.existingClaim` or use S3 on both.
+- Not covered: the durable pipeline's `inbound-email/<tenant>/` staged copy of the same mail has no
+  cleanup, so the message can outlive the held source.

@@ -26,7 +26,7 @@
  * `ee/server/src` implementation, matching the production webpack alias).
  */
 
-import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, afterAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Knex } from 'knex';
 import knex from 'knex';
 import path from 'node:path';
@@ -36,6 +36,7 @@ import { tenantDb } from '@alga-psa/db';
 import { featureFlags } from '@alga-psa/core/server';
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import stripeEmulator, { signStripePayload, type StripeEmulatorCore } from '@alga-psa/emulator-stripe';
+import type { InvoiceLinkEligibilityFields } from '@alga-psa/billing/actions/invoiceEmailLinkContext';
 import { PaymentLinkError } from '@alga-psa/billing/actions/paymentLinkError';
 import { getSecret } from '../../../lib/utils/getSecret';
 
@@ -316,6 +317,9 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
     stripeBase = `http://127.0.0.1:${ports.stripe}`;
     process.env.STRIPE_API_BASE_URL = stripeBase;
     process.env.STRIPE_SECRET_KEY = 'sk_test_algasim';
+    // Tenant Stripe use is refused until the operator names the platform account,
+    // which must differ from the account the emulator reports for the tenant key.
+    vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', 'acct_platform_fixture');
     process.env.STRIPE_PAYMENT_WEBHOOK_SECRET = 'whsec_algasim';
     process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY = 'pk_test_algasim';
 
@@ -329,6 +333,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await host?.stop();
     await db?.destroy();
   }, HOOK_TIMEOUT);
@@ -557,8 +562,12 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       expect(await emulatorState('checkout-sessions')).toHaveLength(1);
     }, HOOK_TIMEOUT);
 
-    it('expires and replaces an active Checkout session when credits and prior payments reduce the balance', async () => {
+    it.each([false, true])('replaces ordinary Checkout with a PaymentIntent after a balance change (AlgaPay flag %s)', async (enabled) => {
       await resetSharedState();
+      const { featureFlags } = await import('@alga-psa/core/server');
+      // Send through the same local email path regardless of other AlgaPay fixtures in this suite.
+      featureFlags.setOverride('alga-pay', false);
+      onTestFinished(() => featureFlags.clearOverride('alga-pay'));
       const clientId = uuidv4();
       const invoiceId = uuidv4();
       await seedClientWithBillingContact(db, tenantId, clientId, `balance-${uuidv4().slice(0, 8)}@acme.test`);
@@ -576,10 +585,30 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       expect(first.successCount).toBe(1);
 
       // The email carries a durable /pay link; the Checkout session is minted on click.
+      featureFlags.setOverride('alga-pay', enabled);
       await clickEmailedPayLink(0);
       const [originalSession] = await emulatorState('checkout-sessions');
       expect(originalSession.amount_total).toBe(32000);
       expect(originalSession.status).toBe('open');
+
+      // A declined attempt leaves the session open with an associated intent.
+      await controlPost('actions/fail-session', { sessionId: originalSession.id });
+      const [attemptedSession] = await emulatorState('checkout-sessions');
+      expect(attemptedSession).toMatchObject({ status: 'open', payment_intent: expect.stringMatching(/^pi_/) });
+      const { StripePaymentProvider } = await import('@ee/lib/payments');
+      const lookup = vi.spyOn(StripePaymentProvider.prototype, 'getPaymentLinkStatus');
+      onTestFinished(() => { lookup.mockRestore(); });
+      // Rolled back, replacement needs only the expire call. With AlgaPay on,
+      // closure is read back from Stripe before a replacement is created.
+      if (!enabled) {
+        await controlPost('faults/operation-fault/arm', {
+          operation: 'checkout.sessions.retrieve',
+          status: 400,
+          code: 'api_error',
+          message: 'Checkout outcome lookup unavailable',
+          remaining: 5,
+        });
+      }
 
       // The current payable amount becomes 32,000 - 3,000 credit - 5,000
       // prior payment = 24,000 cents while the first link is still active.
@@ -597,24 +626,23 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
         updated_at: db.fn.now(),
       });
 
-      const second = await sendInvoiceEmailAction([invoiceId], '');
-      expect(second.successCount).toBe(1);
-      const secondClick = await clickEmailedPayLink(1);
+      const secondClick = await clickEmailedPayLink(0);
 
       const sessions = await emulatorState('checkout-sessions');
-      expect(sessions).toHaveLength(2);
       const expiredSession = sessions.find((session) => session.id === originalSession.id);
       const replacementSession = sessions.find((session) => session.id !== originalSession.id);
-      expect(expiredSession?.status).toBe('expired');
-      expect(replacementSession?.status).toBe('open');
-      expect(replacementSession?.amount_total).toBe(24000);
+      expect(expiredSession).toMatchObject({ status: 'expired', payment_intent: attemptedSession.payment_intent });
 
       const links = await tenantTable(db, tenantId, 'invoice_payment_links')
         .where({ invoice_id: invoiceId });
-      expect(links).toHaveLength(2);
       const staleLink = links.find((link) => link.external_link_id === originalSession.id);
       const replacementLink = links.find((link) => link.external_link_id === replacementSession?.id);
       expect(staleLink?.status).toBe('expired');
+      if (enabled) expect(lookup).toHaveBeenCalledWith(originalSession.id);
+      else expect(lookup).not.toHaveBeenCalled();
+      expect(sessions).toHaveLength(2);
+      expect(links).toHaveLength(2);
+      expect(replacementSession).toMatchObject({ status: 'open', amount_total: 24000 });
       expect(staleLink?.metadata).toMatchObject({
         stale_balance: true,
         stored_amount: 32000,
@@ -623,12 +651,11 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       expect(replacementLink?.status).toBe('active');
       expect(Number(replacementLink?.amount)).toBe(24000);
 
-      // Emails carry the same durable /pay link shape and never a session URL; the
-      // click on the second email lands on the replacement session, not the stale one.
-      const secondEmailHtml = String(capturedEmails[1].message.html);
-      expect(secondEmailHtml).toContain('/pay/');
-      expect(secondEmailHtml).not.toContain(originalSession.url);
-      expect(secondEmailHtml).not.toContain(replacementSession?.url);
+      // The original email's durable link now resolves to the replacement session.
+      const emailHtml = String(capturedEmails[0].message.html);
+      expect(emailHtml).toContain('/pay/');
+      expect(emailHtml).not.toContain(originalSession.url);
+      expect(emailHtml).not.toContain(replacementSession?.url);
       expect(secondClick).toEqual({ kind: 'redirect', url: replacementSession?.url });
     }, HOOK_TIMEOUT);
 
@@ -1325,6 +1352,10 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       expect(await rows('invoice_payment_links').where({ link_id: retry.paymentLinkId }).first()).toMatchObject({
         status: 'completed', metadata: { payment_intent: settledSession.payment_intent },
       });
+      const { hasPendingDirectCheckout } = await import('@alga-psa/billing/services/directCollectionState');
+      const { listOutstandingInvoicePaymentLinks } = await import('@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers');
+      expect(await hasPendingDirectCheckout(db, tenantId, invoiceId)).toBe(false);
+      expect(await listOutstandingInvoicePaymentLinks(db, tenantId, invoiceId).first()).toBeUndefined();
       expect(await rows('invoice_payments').where({ invoice_id: invoiceId })).toHaveLength(1);
       expect(await checkout.getOrCreatePaymentLink(invoiceId)).toBeNull();
     } finally {
@@ -2493,6 +2524,111 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       });
     }, HOOK_TIMEOUT);
 
+    it.each([45_000, 15_000])('holds recovered Checkout reminders before a %s-cent Stripe settlement posts', async (amount) => {
+      await resetSharedState();
+      const clientId = uuidv4();
+      const invoiceId = uuidv4();
+      const connectionId = uuidv4();
+      const mappingId = uuidv4();
+      const billingEmail = `recovered-checkout-${clientId}@acme.test`;
+      await seedClientWithBillingContact(db, tenantId, clientId, billingEmail);
+      await seedFinalizedInvoice(db, tenantId, clientId, invoiceId, 50_000);
+      await tenantTable(db, tenantId, 'invoices').where({ invoice_id: invoiceId }).update({ credit_applied: 5_000 });
+      await upsertProviderConfig(db, tenantId);
+      await tenantTable(db, tenantId, 'algapay_connections').insert({
+        tenant: tenantId, connection_id: connectionId, installation_ref: 'checkout-test', tenant_ref: tenantId,
+      });
+      await tenantTable(db, tenantId, 'algapay_merchant_mappings').insert({
+        tenant: tenantId, connection_id: connectionId, mapping_id: mappingId, merchant_ref: 'checkout-test', provider: 'stripe',
+      });
+      await tenantTable(db, tenantId, 'algapay_invoice_delegations').insert({
+        tenant: tenantId, connection_id: connectionId, mapping_id: mappingId, invoice_id: invoiceId,
+        merchant_ref: 'checkout-test', provider: 'stripe', state: 'withdrawn',
+        coordination_state: { initial_credit_resolved: true, initial_credit_released_to_direct: true },
+      });
+
+      setActiveActor({
+        user_id: MSP_ACTOR_USER_ID,
+        tenant: tenantId,
+        roles: [{ role_name: 'Admin' }],
+      });
+      const { featureFlags } = await import('@alga-psa/core/server');
+      const { sendInvoiceEmailAction } = await import('@alga-psa/billing/actions/invoiceJobActions');
+      const { getInvoicePaymentLinkAction } = await import('@alga-psa/billing/actions/invoicePaymentLinkActions');
+      const { getInvoiceEmailLinkContext } = await import('@alga-psa/billing/actions/invoiceEmailLinkContext');
+      const { PaymentService, createStripePaymentProvider } = await import('@ee/lib/payments');
+      const service = await PaymentService.create(tenantId);
+      // The partial case represents an earlier session for a smaller amount.
+      const link = amount === 45_000 ? await service.getOrCreatePaymentLink(invoiceId)
+        : await createStripePaymentProvider(tenantId).createPaymentLink({
+          invoiceId, amount, currency: 'USD', description: 'Partial invoice payment',
+          clientId, clientEmail: billingEmail, clientName: 'Acme',
+          metadata: {}, successUrl: 'http://localhost:3000/paid',
+        });
+      expect(link?.externalLinkId).toMatch(/^cs_/);
+      const [session] = await emulatorState('checkout-sessions');
+      expect(session).toMatchObject({ id: link?.externalLinkId, amount_total: amount, status: 'open' });
+      const invoiceQuery = tenantTable<InvoiceLinkEligibilityFields>(db, tenantId, 'invoices').where({ invoice_id: invoiceId });
+      const linkQuery = tenantTable(db, tenantId, 'invoice_payment_links').where({ invoice_id: invoiceId });
+      const expectSuppression = async () => {
+        expect(await sendInvoiceEmailAction([invoiceId])).toMatchObject({
+          results: [{ success: false, reason: 'stripe-checkout-pending' }],
+        });
+        const invoice = await invoiceQuery.clone().first();
+        if (!invoice) throw new Error('Expected recovered invoice');
+        const context = await getInvoiceEmailLinkContext(tenantId, invoice, { knex: db });
+        expect(context).toMatchObject({ paymentPending: true });
+        expect(context.paymentUrl).toBeUndefined();
+        expect(await getInvoicePaymentLinkAction(invoiceId)).toMatchObject({ reason: 'stripe-checkout-pending' });
+        expect(capturedEmails).toHaveLength(0);
+      };
+
+      featureFlags.setOverride('alga-pay', true);
+      try {
+        await linkQuery.clone().update({ status: 'expire_pending' });
+        await expectSuppression();
+        featureFlags.setOverride('alga-pay', false);
+        await expectSuppression();
+        await controlPost('actions/complete-session', { sessionId: session.id });
+        const [completed] = await emulatorState('checkout-sessions');
+
+        expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+        expect(await emulatorState('checkout-sessions')).toHaveLength(1);
+        const row = await tenantTable(db, tenantId, 'invoice_payment_links')
+          .where({ invoice_id: invoiceId }).first();
+        expect(row).toMatchObject({ status: 'completed', metadata: {
+          expire_state: 'confirmed', payment_intent: completed.payment_intent,
+        } });
+        expect(await tenantTable(db, tenantId, 'invoice_payments').where({ invoice_id: invoiceId })).toHaveLength(0);
+        await expectSuppression();
+        featureFlags.setOverride('alga-pay', true);
+        await expectSuppression();
+        featureFlags.setOverride('alga-pay', false);
+        expect(await service.processWebhookEvent({
+          eventId: `evt_recovered_checkout_${invoiceId}`, eventType: 'checkout.session.completed',
+          provider: 'stripe', status: 'succeeded', payload: {}, invoiceId,
+          amount, currency: 'USD', paymentIntentId: completed.payment_intent, externalLinkId: session.id,
+        })).toMatchObject({ success: true, paymentRecorded: true });
+        expect(await sendInvoiceEmailAction([invoiceId])).toMatchObject({ successCount: 1 });
+        expect(capturedEmails).toHaveLength(1);
+        if (amount === 45_000) {
+          expect(extractPayLinkToken(0)).toBeNull();
+          expect(await getInvoicePaymentLinkAction(invoiceId)).toMatchObject({ reason: 'invoice-paid' });
+          expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+          expect(await emulatorState('checkout-sessions')).toHaveLength(1);
+        } else {
+          expect(capturedEmails[0].message.html).toContain('$300.00');
+          expect(capturedEmails[0].message.html).not.toContain('$450.00');
+          await clickEmailedPayLink(0);
+          expect(await emulatorState('checkout-sessions')).toContainEqual(expect.objectContaining({
+            amount_total: 30_000, status: 'open',
+          }));
+        }
+      } finally {
+        featureFlags.clearOverride('alga-pay');
+      }
+    }, HOOK_TIMEOUT);
+
     it('finalizes the webhook-settled link as completed even when its stored payment_intent is null (real Stripe defers PaymentIntent creation)', async () => {
       await resetSharedState();
       const clientId = uuidv4();
@@ -3125,6 +3261,8 @@ async function upsertProviderConfig(db: Knex, tenantId: string): Promise<void> {
       is_default: true,
       configuration: JSON.stringify({ publishable_key: 'pk_test_algasim' }),
       credentials_vault_path: 'secrets/stripe',
+      // The webhook route verifies against the secret the connection publishes.
+      webhook_secret_vault_path: `tenant/${tenantId}/stripe_payment_webhook_secret`,
       settings: JSON.stringify({
         paymentLinkExpirationHours: 24,
         paymentLinksInEmails: true,
@@ -3134,7 +3272,7 @@ async function upsertProviderConfig(db: Knex, tenantId: string): Promise<void> {
       updated_at: db.fn.now(),
     })
     .onConflict(['tenant', 'provider_type'])
-    .merge(['configuration', 'credentials_vault_path', 'settings', 'updated_at']);
+    .merge(['configuration', 'credentials_vault_path', 'webhook_secret_vault_path', 'settings', 'updated_at']);
 }
 
 async function seedClientRow(

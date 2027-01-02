@@ -28,6 +28,7 @@ vi.mock('@alga-psa/db', () => ({
         whereRaw: () => qb,
         whereIn: () => qb,
         orderBy: () => qb,
+        forUpdate: () => qb,
         select: async () => name === 'assets' ? h.candidates : [],
         first: async () => name === 'asset_number_reservations' ? h.reservation : undefined,
         update: async () => 1,
@@ -37,6 +38,7 @@ vi.mock('@alga-psa/db', () => ({
   })),
 }));
 vi.mock('../lib/assetReadAuthorization', () => ({
+  authorizeAssetCreate: vi.fn(async () => true),
   createAssetReadContext: vi.fn(async () => ({ kernel: true })),
   filterReadableAssets: vi.fn(async (_trx: unknown, _tenant: string, _context: unknown, candidates: Array<Record<string, unknown>>) => {
     h.filterCalls += 1;
@@ -102,10 +104,10 @@ describe('asset numbering settings permissions', () => {
     vi.clearAllMocks();
   });
 
-  it('reads with asset:read and gates management on system_settings:update', async () => {
+  it('reads with system_settings:read and gates management on system_settings:update', async () => {
     await listAssetTagAudit();
     await canManageAssetNumbering();
-    expect(h.permissionCalls).toEqual(['asset:read', 'system_settings:update']);
+    expect(h.permissionCalls).toEqual(['system_settings:read', 'system_settings:update']);
   });
 
   it('refuses writes without system_settings:update', async () => {

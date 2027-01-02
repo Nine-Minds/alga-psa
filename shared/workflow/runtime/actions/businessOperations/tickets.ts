@@ -6,7 +6,6 @@ import { authorizeAssetsForAction, createAssetReadContext } from '@alga-psa/auth
 import { getActionRegistryV2, type ActionContext } from '../../registries/actionRegistry';
 import { getWorkflowEmailProvider } from '../../registries/workflowEmailRegistry';
 import { TicketModel } from '../../../../models/ticketModel';
-import { ticketStatusClockPatch } from '../../../../lib/ticketStatusClock';
 import {
   captureTicketTransitionSnapshot,
   publishTicketTransitionsAfterCommit,
@@ -18,7 +17,7 @@ import { replaceTagsOnEntity } from '../../../../services/tags/applyTagChanges';
 import { createTicketWithSideEffects } from '../../../../services/tickets/createTicketWithSideEffects';
 import { findValidClientDefaultContactId } from '../../../../models/clientDefaultContact';
 import { auditCloseRulesBypassIfGated } from '../../../../lib/ticketCloseRules';
-import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
+import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE, applyTicketPatch } from '../../../../lib/ticketActivity';
 import { addChecklistItemsToTicket, applyChecklistTemplateToTicket, type AddChecklistItemInput } from '../../../../lib/ticketChecklists';
 import {
   uuidSchema,
@@ -1084,7 +1083,8 @@ export function registerTicketActions(): void {
           }) as any,
           tx.tenantId,
           tx.trx,
-          { activitySource: TICKET_ACTIVITY_SOURCE.WORKFLOW },
+          { actor: { actorType: TICKET_ACTIVITY_ACTOR.WORKFLOW, userId: tx.actorUserId ?? null }, source: TICKET_ACTIVITY_SOURCE.WORKFLOW },
+          {},
           undefined,
           undefined,
           tx.actorUserId
@@ -1249,6 +1249,7 @@ export function registerTicketActions(): void {
           } as any,
           tx.tenantId,
           tx.trx,
+          { actor: { actorType: TICKET_ACTIVITY_ACTOR.WORKFLOW, userId: tx.actorUserId ?? null }, source: TICKET_ACTIVITY_SOURCE.WORKFLOW },
           {},
           undefined,
           undefined,
@@ -1422,19 +1423,21 @@ export function registerTicketActions(): void {
 
       const transitionBefore = await captureTicketTransitionSnapshot(tx.trx, tx.tenantId, input.ticket_id);
       // Update ticket closure fields.
-      await tenantScopedTable(tx, 'tickets')
-        .where('ticket_id', input.ticket_id)
-        // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-        .update({
+      // LEVERAGE: pattern ticket-status-write — applyTicketPatch spreads the status clock patch into the UPDATE
+      await applyTicketPatch(tx.trx, {
+        tenant: tx.tenantId,
+        ticketId: input.ticket_id,
+        patch: {
           status_id: closedStatus.status_id,
-          ...ticketStatusClockPatch(tx.trx, closedStatus.status_id as string),
           is_closed: true,
           closed_at: nowIso,
           closed_by: tx.actorUserId,
           attributes: mergedAttributes,
-          updated_at: nowIso,
-          updated_by: tx.actorUserId
-        });
+        },
+        actor: { actorType: TICKET_ACTIVITY_ACTOR.WORKFLOW, userId: tx.actorUserId ?? null },
+        source: TICKET_ACTIVITY_SOURCE.WORKFLOW,
+        stampUserId: tx.actorUserId ?? null,
+      });
 
       await publishTicketTransitionsAfterCommit(tx.trx, {
         tenant: tx.tenantId,

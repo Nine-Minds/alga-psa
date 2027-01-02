@@ -74,7 +74,8 @@ describe('BillingEngine recalculation recurring detail preservation', () => {
       expect.objectContaining({ invoice_id: 'invoice-1', client_id: 'client-1' }),
       10600,
     );
-    expect(queriedTables).toEqual(['trx:invoices', 'trx:clients', 'trx:invoice_charges', 'trx:invoices']);
+    // The second invoices read is the after-commit step looking for a provider.
+    expect(queriedTables).toEqual(['trx:invoices', 'trx:clients', 'trx:invoices', 'trx:invoice_charges', 'trx:invoices']);
     expect(queriedTables).not.toContain('invoice_charge_details');
     expect(queriedTables).not.toContain('trx:invoice_charge_details');
   });
@@ -118,7 +119,8 @@ describe('BillingEngine recalculation recurring detail preservation', () => {
     expect(knex).not.toHaveBeenCalled();
     expect(knex.transaction).not.toHaveBeenCalled();
     expect((engine as any).initKnex).not.toHaveBeenCalled();
-    expect(queriedTables).toEqual(['trx:invoices', 'trx:clients', 'trx:invoice_charges', 'trx:invoices']);
+    // The second invoices read is the after-commit step looking for a provider.
+    expect(queriedTables).toEqual(['trx:invoices', 'trx:clients', 'trx:invoices', 'trx:invoice_charges', 'trx:invoices']);
     expect(calculateAndDistributeTax).toHaveBeenLastCalledWith(
       trx,
       'invoice-1',

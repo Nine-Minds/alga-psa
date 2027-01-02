@@ -184,4 +184,24 @@ describe('MaintenanceCommandCenter', () => {
 
     expect((await screen.findByPlaceholderText('Search by name, tag, or serial number') as HTMLInputElement).value).toBe('');
   });
+
+  it.each([
+    ['restricted', { ticket_restricted: true }],
+    ['readable', { ticket_restricted: false, ticket_id: 'ticket-1', ticket_number: 'T-100', ticket_closed: false }],
+    ['absent', { ticket_restricted: false }],
+  ])('renders the linked ticket when it is %s', async (state, ticket) => {
+    listMaintenanceOccurrences.mockResolvedValue({
+      occurrences: [{ ...completedOccurrence, status: 'open', ...ticket }], total: 1,
+    });
+    const { container } = render(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}><MaintenanceCommandCenter /></SWRConfig>);
+    await screen.findByRole('button', { name: 'Complete maintenance' });
+
+    const restricted = screen.queryByText('A ticket is linked, but you do not have access to it.');
+    expect(Boolean(restricted)).toBe(state === 'restricted');
+    expect(Boolean(screen.queryByText('None yet'))).toBe(state === 'absent');
+    expect(Boolean(screen.queryByText('Assign via ticket'))).toBe(state === 'absent');
+    expect(Boolean(container.querySelector('#maintenance-create-ticket'))).toBe(state === 'absent');
+    expect(Boolean(container.querySelector('#maintenance-linked-ticket'))).toBe(state === 'readable');
+    expect(Boolean(container.querySelector('#maintenance-assignee-select'))).toBe(state === 'readable');
+  });
 });

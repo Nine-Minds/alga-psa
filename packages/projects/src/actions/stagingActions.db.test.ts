@@ -29,9 +29,16 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
     testState.permissions.has(`${resource}:${action}`)),
 }));
+vi.mock('@alga-psa/authorization/rbac', () => ({
+  hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
+    testState.permissions.has(`${resource}:${action}`)),
+}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn(async () => undefined) }));
 
+import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
+import { stagingContainerIdentifier } from '@alga-psa/inventory/lib';
+import { projectStagingLines } from '../lib/stagingProjection';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   createProjectStagingBox,
@@ -45,6 +52,7 @@ import {
   releaseAllProjectStaging,
   reserveProjectStaging,
   stageProjectStagingLines,
+  undoProjectStagingInstall,
 } from './stagingActions';
 import {
   createInventoryTestTenant,
@@ -59,6 +67,7 @@ let LOCATION: string;
 let USER: string;
 let RESTRICTED: string;
 let REDACTED: string;
+let ASSET_NARROWED: string;
 let CLIENT_A: string;
 let CLIENT_B: string;
 let TYPE_ID: string;
@@ -106,6 +115,20 @@ beforeAll(async () => {
       config: JSON.stringify({ selectedClientIds: [CLIENT_A], redactedFields: ['description', 'task_name', 'client_name', 'budgeted_hours'] }),
     });
     await trx('authorization_bundle_assignments').insert({ tenant: TENANT, bundle_id: redactBundle, target_type: 'user', target_id: REDACTED, status: 'active' });
+
+    // A user who may read every project but whose asset read is narrowed to client A's assets.
+    ASSET_NARROWED = randomUUID();
+    const assetBundle = randomUUID();
+    const assetRevision = randomUUID();
+    await trx('users').insert({ tenant: TENANT, user_id: ASSET_NARROWED, username: `asset-narrowed-${ASSET_NARROWED}`, email: `a-${ASSET_NARROWED}@example.invalid`, hashed_password: 'x', user_type: 'internal', first_name: 'A', last_name: 'User' });
+    await trx('authorization_bundles').insert({ tenant: TENANT, bundle_id: assetBundle, bundle_key: `c6-${assetBundle.slice(0, 8)}`, name: 'Client A assets', is_system: false, status: 'active' });
+    await trx('authorization_bundle_revisions').insert({ tenant: TENANT, revision_id: assetRevision, bundle_id: assetBundle, revision_number: 1, lifecycle_state: 'published' });
+    await trx('authorization_bundles').where({ tenant: TENANT, bundle_id: assetBundle }).update({ published_revision_id: assetRevision });
+    await trx('authorization_bundle_rules').insert({
+      tenant: TENANT, bundle_id: assetBundle, revision_id: assetRevision, resource_type: 'asset', action: 'read', template_key: 'selected_clients',
+      effect: 'narrow', config: JSON.stringify({ selectedClientIds: [CLIENT_A] }), position: 0,
+    });
+    await trx('authorization_bundle_assignments').insert({ tenant: TENANT, bundle_id: assetBundle, target_type: 'user', target_id: ASSET_NARROWED, status: 'active' });
   });
 });
 
@@ -163,7 +186,7 @@ describe('staging actions: RBAC and record-level authorization', () => {
     expect(await count('staging_containers', { project_id: projectId })).toBe(0);
     // Read is still allowed.
     const state: any = await getProjectStaging(projectId);
-    expect(state).toMatchObject({ lines: [], containers: [], canUpdate: false, canReadInventory: true });
+    expect(state).toMatchObject({ lines: [], containers: [], canUpdate: false, canReadInventory: true, canReadAssets: false });
   });
 
   it('reads need project:read', async () => {
@@ -259,6 +282,112 @@ describe('staging actions: fields hidden by the project read decision', () => {
   });
 });
 
+describe('staging actions: custody box identifier follows the project number projection', () => {
+  it('a packed client asset shows its box identifier only when the project number is visible', async () => {
+    testState.permissions = new Set([...ALL, 'asset:update']);
+    const projectId = await makeProject(CLIENT_A);
+    const number = (await trx()('projects').where({ tenant: TENANT, project_id: projectId }).first('project_number')).project_number as string;
+    const [asset] = await insertTestAssets(trx(), { tenant: TENANT, asset_tag: `CU-${randomUUID().slice(0, 6)}`, name: 'Client firewall', status: 'active', client_id: CLIENT_A, asset_type: 'unknown' });
+    const [line]: any = await addProjectClientItems(projectId, { items: [{ kind: 'client_asset', asset_id: asset.asset_id }] });
+    const box: any = await createProjectStagingBox(projectId, { name: 'Box one' });
+    await stageProjectStagingLines(projectId, [line.staging_line_id]);
+    const packed = await packProjectStagingBox(projectId, box.container_id, [{ staging_line_id: line.staging_line_id }]);
+    expect(Array.isArray(packed)).toBe(true);
+    const identifier = stagingContainerIdentifier(number, box.sequence);
+    const state: any = await getProjectStaging(projectId);
+    const custodyBin = (lines: any[]) => lines.find((l) => l.staging_line_id === line.staging_line_id).custody_bin as string | null;
+
+    // The full projection sees the identifier, which embeds the project number.
+    expect(custodyBin(state.lines)).toContain(number);
+    expect(custodyBin(state.lines)).toContain(identifier);
+    for (const visible of [[], ['task_name', 'client_name']]) expect(custodyBin(projectStagingLines(state.lines, visible))).toBe(identifier);
+
+    // With the project number outside the projection, the identifier is not shown, whichever form hides it.
+    const hidden = projectStagingLines(state.lines, ['project.*']);
+    expect(custodyBin(hidden)).toBeNull();
+    expect(JSON.stringify(hidden)).not.toContain(number);
+  });
+
+  it('the caller who hides only task and client fields still sees the identifier through the action', async () => {
+    testState.permissions = new Set([...ALL, 'asset:update']);
+    const projectId = await makeProject(CLIENT_A);
+    const number = (await trx()('projects').where({ tenant: TENANT, project_id: projectId }).first('project_number')).project_number as string;
+    const [asset] = await insertTestAssets(trx(), { tenant: TENANT, asset_tag: `CU-${randomUUID().slice(0, 6)}`, name: 'Client firewall', status: 'active', client_id: CLIENT_A, asset_type: 'unknown' });
+    const [line]: any = await addProjectClientItems(projectId, { items: [{ kind: 'client_asset', asset_id: asset.asset_id }] });
+    const box: any = await createProjectStagingBox(projectId, { name: 'Box one' });
+    await stageProjectStagingLines(projectId, [line.staging_line_id]);
+    await packProjectStagingBox(projectId, box.container_id, [{ staging_line_id: line.staging_line_id }]);
+    testState.user = { user_id: REDACTED, user_type: 'internal', roles: [] };
+    const state: any = await getProjectStaging(projectId);
+    expect(state.lines[0].custody_bin).toBe(stagingContainerIdentifier(number, box.sequence));
+  });
+});
+
+describe('staging actions: custody details follow the per-asset read decision', () => {
+  // An asset is staged for the project's own client; `movedTo` then reassigns it (staging is not told), which is
+  // what puts it outside a reader whose asset read is narrowed to the project's client.
+  async function packedClientAsset(projectId: string, label: string, movedTo?: string) {
+    const [asset] = await insertTestAssets(trx(), { tenant: TENANT, asset_tag: `CV-${randomUUID().slice(0, 6)}`, name: label, status: 'active', client_id: CLIENT_A, asset_type: 'unknown' });
+    const [line]: any = await addProjectClientItems(projectId, { items: [{ kind: 'client_asset', asset_id: asset.asset_id }] });
+    const box: any = await createProjectStagingBox(projectId, { name: `Box ${label}` });
+    await stageProjectStagingLines(projectId, [line.staging_line_id]);
+    const packed = await packProjectStagingBox(projectId, box.container_id, [{ staging_line_id: line.staging_line_id }]);
+    expect(Array.isArray(packed)).toBe(true);
+    if (movedTo) await trx()('assets').where({ tenant: TENANT, asset_id: asset.asset_id }).update({ client_id: movedTo });
+    return line.staging_line_id as string;
+  }
+  const lineOf = (state: any, id: string) => state.lines.find((l: any) => l.staging_line_id === id);
+  const CUSTODY_FIELDS = ['custody_id', 'custody_state', 'custody_purpose', 'custody_location_name', 'custody_bin'];
+
+  it('a reader whose asset read excludes the asset gets no custody details and custody_visible false', async () => {
+    testState.permissions = new Set([...ALL, 'asset:update']);
+    const projectId = await makeProject(CLIENT_A);
+    const lineId = await packedClientAsset(projectId, 'Moved firewall', CLIENT_B);
+    testState.user = { user_id: ASSET_NARROWED, user_type: 'internal', roles: [] };
+    const state: any = await getProjectStaging(projectId);
+    const line = lineOf(state, lineId);
+    expect(line.custody_visible).toBe(false);
+    for (const field of CUSTODY_FIELDS) expect(line[field]).toBeNull();
+    expect(state.canReadAssets).toBe(true);
+  });
+
+  it('a reader whose asset read is not narrowed still gets the custody details', async () => {
+    testState.permissions = new Set([...ALL, 'asset:update']);
+    const projectId = await makeProject(CLIENT_A);
+    const lineId = await packedClientAsset(projectId, 'Moved firewall', CLIENT_B);
+    const line = lineOf(await getProjectStaging(projectId), lineId);
+    expect(line.custody_visible).toBe(true);
+    expect(line.custody_state).toBe('in_office');
+    expect(line.custody_id).toBeTruthy();
+    expect(line.custody_bin).toBeTruthy();
+    expect(line).not.toHaveProperty('asset_client_id');
+  });
+
+  it('one project with a readable and an unreadable packed client asset answers each line on its own', async () => {
+    testState.permissions = new Set([...ALL, 'asset:update']);
+    const projectId = await makeProject(CLIENT_A);
+    const readableId = await packedClientAsset(projectId, 'Own client firewall');
+    const hiddenId = await packedClientAsset(projectId, 'Moved firewall', CLIENT_B);
+    testState.user = { user_id: ASSET_NARROWED, user_type: 'internal', roles: [] };
+    const state: any = await getProjectStaging(projectId);
+    expect(lineOf(state, readableId)).toMatchObject({ custody_visible: true, custody_state: 'in_office' });
+    expect(lineOf(state, readableId).custody_bin).toBeTruthy();
+    const hidden = lineOf(state, hiddenId);
+    expect(hidden.custody_visible).toBe(false);
+    for (const field of CUSTODY_FIELDS) expect(hidden[field]).toBeNull();
+  });
+
+  it('a caller without asset:read has no custody details and custody_visible false', async () => {
+    testState.permissions = new Set([...ALL, 'asset:update']);
+    const projectId = await makeProject(CLIENT_A);
+    const lineId = await packedClientAsset(projectId, 'Own client firewall');
+    testState.permissions = new Set(ALL.filter((p) => p !== 'asset:read'));
+    const state: any = await getProjectStaging(projectId);
+    expect(lineOf(state, lineId).custody_visible).toBe(false);
+    expect(lineOf(state, lineId).custody_state).toBeNull();
+  });
+});
+
 describe('staging actions: install, availability and client-item gates (repair round)', () => {
   it('install needs billing:create; a denied install consumes nothing and creates no material', async () => {
     const projectId = await makeProject(CLIENT_A);
@@ -280,6 +409,27 @@ describe('staging actions: install, availability and client-item gates (repair r
     testState.permissions = new Set(ALL);
     const ok: any = await installProjectStagingLines(projectId, [line.staging_line_id]);
     expect(ok[0]).toMatchObject({ ok: true });
+  });
+
+  it('denies undo on a hidden owning project and restores inventory only on an authorized undo', async () => {
+    const projectId = await makeProject(CLIENT_B);
+    const serviceId = await makeProduct(5);
+    const [line]: any = await reserveProjectStaging({ project_id: projectId, service_id: serviceId, quantity: 2, currency_code: 'USD' });
+    const install: any = await installProjectStagingLines(projectId, [line.staging_line_id]);
+    expect(install[0]).toMatchObject({ ok: true });
+    const level = () => trx()('stock_levels').where({ tenant: TENANT, service_id: serviceId, location_id: LOCATION }).first();
+    const before = await level();
+    const initialUser = testState.user;
+    testState.user = { ...initialUser, user_id: RESTRICTED };
+    expect(isActionMessageError(await undoProjectStagingInstall(projectId, line.staging_line_id))).toBe(true);
+    expect(await level()).toEqual(before);
+    expect(await count('project_materials', { project_id: projectId })).toBe(1);
+    expect(await count('stock_movements', { service_id: serviceId })).toBe(1);
+
+    testState.user = initialUser;
+    expect(await undoProjectStagingInstall(projectId, line.staging_line_id)).toMatchObject({ status: 'staged' });
+    expect(await count('project_materials', { project_id: projectId })).toBe(0);
+    expect(Number((await level()).quantity_on_hand)).toBe(5);
   });
 
   it('availability needs inventory:read', async () => {

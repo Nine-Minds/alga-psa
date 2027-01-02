@@ -39,7 +39,7 @@ import {
 import { formatDistanceToNow, format } from 'date-fns';
 import { getDateFnsLocale } from '@alga-psa/ui';
 import { TicketResponseState } from '@alga-psa/types';
-import type { ClientTicketDetailResponse, ClientTicketDocument } from '../../actions/client-portal-actions/clientTicketProjection';
+import type { ClientTicketDetailResponse, ClientTicketDocument } from '../../lib/clientTicketProjection';
 import { IComment } from '@alga-psa/types';
 import { IDocument } from '@alga-psa/types';
 import { PartialBlock } from '@blocknote/core';

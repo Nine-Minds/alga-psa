@@ -678,7 +678,9 @@
       "protectedEndDate": "Slutdatum måste vara tidigast {{boundary}} för att inkludera skyddad tjänstehistorik.",
       "protectedCadenceOwner": "Den här avtalsraden har redan fakturerats eller låsts, så schemat den faktureras enligt kan inte ändras. Dess faktureringsfrekvens kan fortfarande bekräftas som den faktureringscykel som raden faktureras enligt.",
       "cannotEditWithInvoices": "Avtalsraden kan inte redigeras: det finns fakturor kopplade till avtalet. Avtalsrader kan inte redigeras när fakturor har skapats.",
-      "reloadLatest": "Ladda senaste versionen"
+      "reloadLatest": "Ladda senaste versionen",
+      "ignoredRatesChanged": "De ignorerade tjänstepriserna har ändrats sedan de visades. Ingenting ändrades. Granska dem och försök igen.",
+      "failedToClearIgnoredRates": "Det gick inte att rensa de ignorerade tjänstepriserna"
     },
     "loading": {
       "contractLines": "Läser in avtalsrader",
@@ -708,6 +710,11 @@
       "rateTaxAllocation": "Taxa (för skattefördelning)",
       "shareOfLineFee": "Andel av radavgiften",
       "title": "Tjänster ({{count}})",
+      "configurationRepairNeedsReview": "Läs in avtalsraden igen. Om den fortfarande visar en typ som inte stöds, ta bort tjänsten, spara raden och lägg sedan till tjänsten igen med rätt faktureringstyp och priser. Kontakta supporten om raden inte går att redigera.",
+      "configurationRepaired": "Tjänstens konfiguration har reparerats",
+      "unsupportedConfiguration": "Faktureringskonfigurationen stöds inte ({{type}})",
+      "missingConfigurationType": "typ saknas",
+      "repairConfiguration": "Reparera tjänstens konfiguration",
       "typeLabel": "Tjänst av typen {{type}}",
       "unitOfMeasure": "Måttenhet",
       "unitPlaceholder": "enhet",
@@ -805,6 +812,12 @@
     "inactive": "Inaktiv",
     "marketplaceBinding": {
       "openPanel": "Marknadsplatskoppling, prisregler och konsekvensförhandsgranskning"
+    },
+    "ignoredRates": {
+      "notice": "Faktureringen ignorerar dessa anpassade priser på tjänster i paketet. Fakturan ändras inte om de rensas. Tills de har rensats kan raden inte förnyas eller kopieras.",
+      "clear": "Rensa ignorerade priser",
+      "resetIntro": "Efter återställningen ignorerar faktureringen dessa anpassade priser på tjänster i paketet. Fakturan ändras inte om de rensas.",
+      "alsoClear": "Rensa även dessa priser"
     }
   },
   "contractLineEdit": {
@@ -2610,7 +2623,15 @@
       "prefillUnchanged": "Inlästa värden från {{window}} matchar den nuvarande antagna aktiviteten.",
       "loadingHistory": "Läser in historisk aktivitet…",
       "prefillChange": "Inläst värde: {{before}} → {{after}} {{unit}} per tjänsteperiod",
-      "prefillOverrides": "Periodvärden har lästs in: {{count}}"
+      "prefillOverrides": "Periodvärden har lästs in: {{count}}",
+      "advanceTiming": "I förskott",
+      "arrearsTiming": "I efterskott",
+      "entriesPerPeriod": "Poster per period",
+      "afterHoursPercent": "% utanför kontorstid",
+      "historyLoaded": "Historisk aktivitet inläst",
+      "invalidEntries": "Ange ett positivt heltal.",
+      "invalidAfterHours": "Ange en procentsats från 0 till 100.",
+      "shapeHint": "Fördelningen gäller varje period. Tomma fält använder en post och pottens vanliga förbrukningstakt."
     },
     "compare": {
       "added": "Tillagd",
@@ -2628,6 +2649,7 @@
       "title": "Simuleringen kan inte köras",
       "baselineTitle": "Det nuvarande avtalet kan inte simuleras, så det finns inget att jämföra med",
       "unsupportedLineType": "Avtalsraden \"{{lineName}}\" har radtypen \"{{lineType}}\", som simulatorn inte kan prissätta. Ändra raden till Fast, Timbaserad eller Användning och simulera igen.",
+      "hourlyPricingBlocked": "{{detail}}",
       "unsupportedServiceConfiguration": "\"{{serviceName}}\" på avtalsraden \"{{lineName}}\" har konfigurationstypen \"{{configurationType}}\", som simulatorn inte kan prissätta. Ställ in tjänsten på Fast, Timbaserad, Användning eller Paket och simulera igen.",
       "serviceNotInCatalog": "Avtalsraden \"{{lineName}}\" använder en tjänst som inte längre finns i tjänstekatalogen ({{serviceId}}). Ta bort den från raden eller återställ tjänsten och simulera igen.",
       "poolMissing": "\"{{serviceName}}\" på avtalsraden \"{{lineName}}\" är inställd som paket men saknar en pool med inkluderade timmar. Lägg till poolens inkluderade timmar på avtalsraden och simulera igen.",
@@ -2636,6 +2658,7 @@
       "clientRequired": "Välj en kund innan du simulerar.",
       "historyRequiresClient": "Historiska antaganden kräver ett scenario som är knutet till en riktig kund. Välj en kund för den här simuleringen och försök igen.",
       "invalidReplayRange": "Uppspelningsintervallet är ogiltigt. Välj ett intervall som slutar efter att det börjar och omfattar högst 120 faktureringsperioder.",
+      "invalidActivityShape": "Aktivitetsmönstret är ogiltigt. Använd ett positivt heltal för poster per period och en procentsats utanför kontorstid från 0 till 100.",
       "scenarioInvalid": "Det här scenariot kan inte simuleras eftersom dess uppsättning är ofullständig. Ladda om sidan och försök igen.",
       "scenarioReferenceInvalid": "Det här scenariot hänvisar till något som inte längre är tillgängligt, till exempel en avtalsrad, tjänst, skattesats eller kundplats. Ladda om sidan för att utgå från det nuvarande avtalet.",
       "horizonTooLong": "En simulering kan omfatta högst {{maxPeriods}} hela faktureringsperioder. Välj en kortare horisont.",
@@ -2864,7 +2887,22 @@
         "timing": "Tidpunkt",
         "minimum": "Minimum",
         "maximum": "Maximum"
-      }
+      },
+      "editPool": "Redigera ingående pott",
+      "sharedPoolHint": "Villkoren gäller alla tjänster i den här potten.",
+      "poolOveragePerHour": "Överförbrukning per timme ({{currency}})",
+      "poolOveragePerUnit": "Överförbrukning per enhet ({{currency}})",
+      "poolRollover": "För över outnyttjat saldo",
+      "applyPoolEdit": "Använd i simuleringen",
+      "poolEditChanged": "Den valda tjänstens pott har ändrats. Öppna pottredigeraren igen.",
+      "poolEditUnavailable": "Tjänstens pott kan inte redigeras här. Kontrollera pottens konfiguration.",
+      "saveScenario": "Spara scenario",
+      "reloadScenario": "Läs in sparat scenario",
+      "savedInTab": "Scenariot har sparats på den här fliken.",
+      "saveFailed": "Webbläsaren kunde inte spara scenariot.",
+      "noSavedScenario": "Det finns inget sparat scenario för det här avtalet på den här fliken.",
+      "reloaded": "Det sparade scenariot har lästs in.",
+      "reloadFailed": "Webbläsaren kunde inte läsa in det sparade scenariot."
     },
     "timeline": {
       "deltaDown": "−{{amount}} jämfört med nuvarande avtal",

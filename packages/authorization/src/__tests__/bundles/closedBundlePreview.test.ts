@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUNDLE_RULE_RESOURCE_TYPES } from '../../bundles/catalog';
+import { BUNDLE_RULE_RESOURCE_TYPES, bundleRuleActionsForResource } from '../../bundles/catalog';
 import { computeClosedBundleDenialPreview } from '../../bundles/closedBundlePreview';
 import { closedBundlesNotNaming, type BundleNarrowingRule } from '../../kernel';
 
@@ -25,6 +25,21 @@ describe('closed bundle denial preview', () => {
     expect(preview.deniedResourceTypes).toEqual(['future_type']);
   });
 
+  it('covers task creation with project update scope', () => {
+    const preview = computeClosedBundleDenialPreview([rule('project', 'read'), rule('project', 'create'), rule('project', 'update')]);
+    expect(preview.partiallyDeniedResourceTypes).toEqual([]);
+  });
+
+  it('requires update or explicit task creation scope even when project creation is named', () => {
+    const rules = [rule('project', 'read'), rule('project', 'create')];
+    expect(computeClosedBundleDenialPreview(rules).partiallyDeniedResourceTypes).toEqual([
+      { resourceType: 'project', deniedActions: ['update', 'delete', 'create_task'], fullyDenied: false },
+    ]);
+    expect(computeClosedBundleDenialPreview([...rules, rule('project', 'create_task')]).partiallyDeniedResourceTypes).toEqual([
+      { resourceType: 'project', deniedActions: ['update', 'delete'], fullyDenied: false },
+    ]);
+  });
+
   it('agrees with the kernel rule for every catalog type and preview action', () => {
     const rules = [rule('ticket', 'read'), rule('client', 'update'), rule('tag', 'read'), rule('tag', 'create')];
     const kernelRules: BundleNarrowingRule[] = rules.map((r, i) => ({
@@ -33,7 +48,7 @@ describe('closed bundle denial preview', () => {
     const preview = computeClosedBundleDenialPreview(rules);
     for (const type of BUNDLE_RULE_RESOURCE_TYPES) {
       const entry = preview.entries.find((e) => e.resourceType === type);
-      for (const action of ['read', 'create', 'update', 'delete'] as const) {
+      for (const action of bundleRuleActionsForResource(type).filter((action) => action !== 'approve')) {
         const kernelDenies = closedBundlesNotNaming(kernelRules, type, action).length > 0;
         expect(entry?.deniedActions.includes(action) ?? false).toBe(kernelDenies);
       }
