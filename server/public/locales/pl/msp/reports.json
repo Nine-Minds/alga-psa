@@ -672,7 +672,9 @@
         "agreement": "Umowa",
         "allAgreements": "Wszystkie umowy",
         "currency": "Waluta"
-      }
+      },
+      "hidden": "Ukryte",
+      "hiddenNotice": "Koszty i marża są ukryte przez Twoje reguły dostępu."
     },
     "columnsMenu": {
       "label": "Kolumny",
