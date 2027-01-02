@@ -74,6 +74,17 @@
       "import": "./src/lib/documentPreviewJob.ts",
       "types": "./src/lib/documentPreviewJob.ts"
     },
+    "./lib/attachmentContent/docxWorker.cjs": {
+      "default": "./src/lib/attachmentContent/worker/docxWorker.cjs"
+    },
+    "./lib/attachmentContent": {
+      "import": "./src/lib/attachmentContent/index.ts",
+      "types": "./src/lib/attachmentContent/index.ts"
+    },
+    "./lib/documentDownloadResponse": {
+      "import": "./src/lib/documentDownloadResponse.ts",
+      "types": "./src/lib/documentDownloadResponse.ts"
+    },
     "./lib/documentPreviewGenerator": {
       "import": "./src/lib/documentPreviewGenerator.ts",
       "types": "./src/lib/documentPreviewGenerator.ts"
@@ -164,7 +175,11 @@
     "@alga-psa/validation": "*",
     "@alga-psa/workflow-streams": "*",
     "dompurify": ">=3.5.0",
+    "file-type": "^21.3.2",
     "jsdom": "^25.0.1",
+    "mammoth": "^1.13.0",
+    "turndown": "^7.2.0",
+    "unpdf": "^1.9.1",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
@@ -172,7 +187,9 @@
     "react-dom": "^18.0.0 || ^19.0.0"
   },
   "devDependencies": {
-    "typescript": "^5.3.0",
-    "tsup": "^8.0.0"
+    "@types/turndown": "^5.0.5",
+    "jszip": "^3.10.1",
+    "tsup": "^8.0.0",
+    "typescript": "^5.3.0"
   }
 }

@@ -104,7 +104,7 @@ jobs:
       - name: Install ripgrep
         uses: ./.github/actions/install-ripgrep
       # The label PDF end-to-end suite rasterizes Chromium's output with
-      # poppler's pdftoppm; the runner image has no poppler. Bounded apt
+      # poppler's pdftoppm and Ghostscript (pdfPageRender R3); the runner image has neither. Bounded apt
       # install — see the composite action.
       - name: Install poppler-utils
         uses: ./.github/actions/install-poppler
@@ -293,7 +293,7 @@ jobs:
       - name: Install ripgrep
         uses: ./.github/actions/install-ripgrep
       # The label PDF end-to-end suite rasterizes Chromium's output with
-      # poppler's pdftoppm; the runner image has no poppler. Bounded apt
+      # poppler's pdftoppm and Ghostscript (pdfPageRender R3); the runner image has neither. Bounded apt
       # install — see the composite action.
       - name: Install poppler-utils
         uses: ./.github/actions/install-poppler

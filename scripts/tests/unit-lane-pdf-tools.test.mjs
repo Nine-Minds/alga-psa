@@ -84,3 +84,14 @@ test('the install-poppler action installs poppler-utils with bounded apt calls',
     assert.match(line, /\btimeout \d+\b/, `unbounded apt call: ${line.trim()}`);
   }
 });
+
+test('the install-poppler action also installs ghostscript and only skips when both tools exist', () => {
+  const script = readFileSync(path.join(repoRoot, '.github/actions/install-poppler/action.yml'), 'utf8');
+  assert.match(script, /apt-get [^\n]*install -y [^\n]*\bghostscript\b/);
+  assert.match(
+    script,
+    /if command -v pdftoppm [^\n]*&& command -v gs [^\n]*; then/,
+    'early exit must require both pdftoppm and gs',
+  );
+  assert.match(script, /^\s*gs --version\s*$/m);
+});
