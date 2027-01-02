@@ -114,6 +114,7 @@ async function seed(tenant: string): Promise<Ids> {
     renewal_ticket_board_id: id.board, renewal_ticket_status_id: id.status, renewal_ticket_priority: id.priority, renewal_ticket_assignee_id: id.user,
     prepaid_replenishment_tier: 'draft', prepaid_credit_replenishment_amount: 50000, prepaid_bucket_replenishment_minutes: 600, prepaid_replenishment_horizon_days: 30 });
   await insert('contract_lines', { contract_line_id: id.line, contract_id: id.contract, contract_line_name: 'Hourly', contract_line_type: 'Hourly', billing_timing: 'arrears',
+    cadence_owner: 'contract', cadence_anchor: 'line',
     custom_rate: 100, rate_provenance: 'custom', invoice_line_description: 'Managed support, Boston', invoice_line_subtitle: 'Covers all sites' });
   await insert('contract_line_services', { contract_line_id: id.line, service_id: id.service, quantity: 1 });
   await insert('contract_line_service_configuration', { config_id: id.config, contract_line_id: id.line, service_id: id.service, configuration_type: 'Hourly' });
@@ -232,7 +233,7 @@ describe('billing details of a full transfer', () => {
     expect(await own('ticket_fixed_fee_services').first()).toMatchObject({ ticket_id: ticket.ticket_id, service_id: service.service_id, quantity: 2, rate: '7500', is_billed: false, billed_invoice_id: null });
 
     // The wording, terms and frozen detail of documents a customer already has.
-    expect(line).toMatchObject({ invoice_line_description: 'Managed support, Boston', invoice_line_subtitle: 'Covers all sites', rate_provenance: 'custom' });
+    expect(line).toMatchObject({ invoice_line_description: 'Managed support, Boston', invoice_line_subtitle: 'Covers all sites', rate_provenance: 'custom', cadence_owner: 'contract', cadence_anchor: 'line' });
     expect(contract).toMatchObject({ billing_timing: 'advance', template_metadata: { source_quote_id: quote.quote_id, source_quote_number: 'Q-1', conversion_kind: 'quote_to_contract' } });
     expect(invoice).toMatchObject({ prepayment_description: 'Block of hours', draft_adjustment_revision: 3, payment_term_id: id.term, payment_term_rule: { kind: 'next_month_day', days: 15 }, due_date_overridden: false });
     expect(new Date(invoice.credit_expiration_date).toISOString()).toBe('2027-06-30T00:00:00.000Z');
@@ -246,7 +247,7 @@ describe('billing details of a full transfer', () => {
     const quoteItem = await own('quote_items').where({ description: 'Support' }).first(), decision = await own('quote_decisions').first();
     expect(quoteItem).toMatchObject({ service_name: 'Support hour', phase: 'Year one', cost: '4200', cost_currency: 'CAD', catalog_description: 'On-site', catalog_description_edited: true, tax_unresolved: true, location_id: (await own('client_locations').first()).location_id });
     expect(await own('quote_items').where({ description: 'Setup' }).first()).toMatchObject({ catalog_description: 'Per the catalog', catalog_description_edited: false });
-    expect(String(new AmpSqliteReader(path).manifestRows()[0].format_version)).toBe('2.17.0');
+    expect(String(new AmpSqliteReader(path).manifestRows()[0].format_version)).toBe('2.20.0');
     expect(decision).toMatchObject({ signer_name: 'Casey Buyer', link_id: null, selections: { selected_optional_quote_item_ids: [quoteItem.quote_item_id], deselected_optional_quote_item_ids: [] } });
     expect((await own('quote_activities').first()).metadata).toEqual({ decision_id: decision.decision_id, link_id: null, method: 'email_link' });
 
@@ -287,11 +288,14 @@ describe('billing details of a full transfer', () => {
     await seed(source);
     // Nothing was edited, so the package is stamped before 2.17 and has no such column.
     await db('quote_items').where({ tenant: source }).update({ catalog_description_edited: false });
+    // Nor does a line anchor on its own start, which would need 2.20.
+    await db('contract_lines').where({ tenant: source }).update({ cadence_anchor: 'assignment' });
     const { path } = await exportPackage(source, 'before-2-17');
     const reader = new AmpSqliteReader(path);
     try {
       expect(String(reader.manifestRows()[0].format_version)).not.toBe('2.17.0');
       expect(reader.columnNames('quote_items')).not.toContain('catalog_description_edited');
+      expect(reader.columnNames('contract_lines')).not.toContain('cadence_anchor');
     } finally { reader.close(); }
     const { target } = await transfer(path);
     const own = (table: string) => db(table).where({ tenant: target });
@@ -300,6 +304,7 @@ describe('billing details of a full transfer', () => {
     expect(lines).toHaveLength(2);
     expect(lines.map(line => line.catalog_description_edited)).toEqual([false, false]);
     expect(lines.map(line => line.catalog_description).sort()).toEqual(['On-site', 'Per the catalog']);
+    expect((await own('contract_lines')).map(line => line.cadence_anchor)).toEqual(['assignment']);
   }, 180_000);
 
   it('transfers the history ordinary billing work leaves behind', async () => {

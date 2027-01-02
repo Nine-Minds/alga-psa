@@ -1,0 +1,61 @@
+[
+  {
+    "id": "T001",
+    "description": "Unit (server/src/test/unit/billing/prepaidBlockDueWork.test.ts): lists a new monthly or annual contract block today without advancing hourly billing.",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F002"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "Unit: uses the issuing line rather than a different line in the same contract.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "Unit: keeps a future issuance early until its actual due date.",
+    "implemented": true,
+    "featureIds": [
+      "F002"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Unit: can list an issuance even after its hourly period was invoiced.",
+    "implemented": true,
+    "featureIds": [
+      "F003"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Unit: reports missing period coverage instead of borrowing a future hourly window.",
+    "implemented": true,
+    "featureIds": [
+      "F004"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "Unit: preserves the client-cadence invoice window, and an ordinary hourly line with no scheduled issuance produces no block charges.",
+    "implemented": true,
+    "featureIds": [
+      "F005"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "Gated DB (packages/billing/tests/prepaidBlockDueWork.db.test.ts): lists and prices a newly created monthly or annual contract-cadence block without changing hourly arrears.",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F002",
+      "F005"
+    ]
+  }
+]

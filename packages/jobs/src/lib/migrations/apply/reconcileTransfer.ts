@@ -7,7 +7,7 @@ import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly'
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_217_COLUMNS, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_CONTENT_COLUMNS, AMP_ENTITY_REFERENCES, AMP_OPTIONAL_DOMAIN_TABLES, workspaceFields, type AmpCoreDetailEntity, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_217_COLUMNS, AMP_220_COLUMNS, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_CONTENT_COLUMNS, AMP_ENTITY_REFERENCES, AMP_OPTIONAL_DOMAIN_TABLES, workspaceFields, type AmpCoreDetailEntity, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { readPricing } from '../workspacePricing';
 import { LAYOUT_CHOICES, builtInLayoutId, clientInvoiceLayout } from '../layoutChoices';
@@ -305,7 +305,7 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           if (payload[column] == null) {
             // What `workspaceAppliers` fills in because the database takes no such row without it.
             const filledIn = (NAMES_ITSELF[entity]?.includes(target) && native[target] === id) || (column === 'issuance_package_record_id' && unnamedPurchase({ ...native, issuance_id: null }));
-            const later = AMP_210_COLUMNS[entity]?.includes(column) || AMP_217_COLUMNS[entity]?.includes(column); // an older package does not have it, and the database has a default
+            const later = AMP_210_COLUMNS[entity]?.includes(column) || AMP_217_COLUMNS[entity]?.includes(column) || AMP_220_COLUMNS[entity]?.includes(column); // an older package does not have it, and the database has a default
             if (financial && !later && native[target] != null && !carried.has(target) && !filledIn) throw new Error(`Unexpected value for ${entity}.${column}`);
             continue;
           }

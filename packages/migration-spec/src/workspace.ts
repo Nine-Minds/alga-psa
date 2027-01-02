@@ -1062,6 +1062,8 @@ export const AMP_WORKSPACE_FIELDS = {
     category_package_record_id: { kind: 'reference', target: 'service_categories' },
     billing_timing: { kind: 'text' },
     cadence_owner: { kind: 'text' },
+    /** `assignment` (the default) or `line`: a contract cadence anchored on the assignment's start or on the line's own. */
+    cadence_anchor: { kind: 'text' },
     billing_cycle_alignment: { kind: 'text' },
     enable_proration: { kind: 'flag' },
     custom_rate: { kind: 'number' },

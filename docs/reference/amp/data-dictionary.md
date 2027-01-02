@@ -489,7 +489,7 @@ state and accounting bindings.
 | `services` | `billing_method`, `default_rate`, `tax_rate_package_record_id`, `category_package_record_id` |
 | `billing_contracts` | `currency_code`, `state`, `template`, `organization_package_record_id`, `starts_at`, `ends_at`, `renewal_of_package_record_id`, `system_default` |
 | `client_contracts` | `billing_profile_package_record_id`, `state`, `purchase_order_number`, `purchase_order_required`, `purchase_order_amount`, `credit_drawdown_opt_out`, `renewal_mode`, `renewal_term_months`, `notice_period_days` |
-| `contract_lines` | `billing_profile_package_record_id`, `location_package_record_id`, `category_package_record_id`, `billing_timing`, `cadence_owner`, `billing_cycle_alignment`, `enable_proration`, `custom_rate`, `minimum_billable_time`, `round_up_to_nearest`, `template`, `position`, `starts_on`, `ends_on` |
+| `contract_lines` | `billing_profile_package_record_id`, `location_package_record_id`, `category_package_record_id`, `billing_timing`, `cadence_owner`, `cadence_anchor` (2.20), `billing_cycle_alignment`, `enable_proration`, `custom_rate`, `minimum_billable_time`, `round_up_to_nearest`, `template`, `position`, `starts_on`, `ends_on` |
 | `tax_rates` | `currency_code`, `tax_type`, `country_code`, `active`, `composite`, `reverse_charge`, `cap_amount` |
 | `service_prices` | `retired`, `position` |
 | `invoices` | `project_package_record_id`, `ticket_package_record_id`, `invoice_type`, `prepayment`, `payment_method`, `billing_period_start`, `billing_period_end`, `exchange_rate_basis_points` |
@@ -1082,6 +1082,16 @@ rewrites; the hash of the restored content differs from `snapshot_hash`.
 | `reversal_reason` | Why an approval was reversed |
 | `reversed_at` | When it was reversed |
 | `reversed_by_package_record_id` | The person who reversed it; a reference to `people` |
+
+### Contract line cadence anchor (AMP 2.20)
+
+| Entity | Field | Type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `contract_lines` | `cadence_anchor` | text | `assignment` | What a contract-owned cadence counts from: `assignment` (the client's contract assignment start) or `line` (the line's own `starts_on`) |
+
+A package in which every line anchors on `assignment` declares an earlier version and has no such column, in the
+package and in the CSV bundle. A package without the column restores every line with `assignment`. Any other value
+than `assignment` or `line` fails the line.
 
 ### Price book, cadence and work item fields
 

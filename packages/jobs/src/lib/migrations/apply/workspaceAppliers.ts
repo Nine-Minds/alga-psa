@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { CADENCE_ANCHORS } from '@alga-psa/types';
 import { isValidInteractionType } from '@alga-psa/shared/lib/interactions/interactionType';
 import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_BILLING_TABLES, AMP_SOURCE_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { templateAmountSlotKey } from '@alga-psa/shared/billingClients/templateAmounts';
@@ -254,6 +255,10 @@ class WorkspaceApplier implements EntityApplier {
     // Spaces run together, as when a label is typed on a contact.
     if (this.entityType === 'contact_phone_labels' || this.entityType === 'contact_email_labels') native.normalized_label = String(native.label).trim().replace(/\s+/g, ' ').toLowerCase();
     if (this.entityType === 'recurring_periods') native.schedule_key = recurringSchedule(context.tenant, native);
+    // The database checks the anchor too; a named error beats a constraint violation.
+    if (this.entityType === 'contract_lines' && native.cadence_anchor != null && !(CADENCE_ANCHORS as readonly unknown[]).includes(native.cadence_anchor)) {
+      throw new Error(`Unknown contract line cadence_anchor ${JSON.stringify(native.cadence_anchor)}; expected one of ${CADENCE_ANCHORS.join(', ')}`);
+    }
     if (this.entityType === 'contract_template_lines' && payload.shared_line_package_record_id != null) {
       native.template_line_id = await context.resolveReference(trx, 'contract_lines', String(payload.shared_line_package_record_id));
       if (!native.template_line_id) throw new Error('Unapplied dependency: contract_template_lines.shared_line_package_record_id');

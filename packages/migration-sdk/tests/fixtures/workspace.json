@@ -1658,7 +1658,8 @@
       "after_hours_multiplier": 1.5,
       "invoice_line_description": "invoice_line_description example",
       "invoice_line_subtitle": "invoice_line_subtitle example",
-      "rate_provenance": "rate_provenance example"
+      "rate_provenance": "rate_provenance example",
+      "cadence_anchor": "assignment"
     }
   ],
   "contract_line_services": [

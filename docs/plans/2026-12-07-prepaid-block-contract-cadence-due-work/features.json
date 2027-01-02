@@ -1,0 +1,42 @@
+[
+  {
+    "id": "F001",
+    "description": "Contract-cadence prepaid block issuances use the issuing line's live service period that contains due_date as their advance invoice window. They do not use the Hourly arrears invoice window or another line's period.",
+    "implemented": true,
+    "prdRefs": [
+      "Decisions"
+    ]
+  },
+  {
+    "id": "F002",
+    "description": "Readiness is due_date <= tenant business date only. The window groups the charge and never defers a due block. Blocks do not claim billing_cycle_id.",
+    "implemented": true,
+    "prdRefs": [
+      "Decisions"
+    ]
+  },
+  {
+    "id": "F003",
+    "description": "An already-invoiced hourly service period does not prevent listing a new block issuance.",
+    "implemented": true,
+    "prdRefs": [
+      "Decisions"
+    ]
+  },
+  {
+    "id": "F004",
+    "description": "Missing contract service-period coverage for the issuing line is logged with the line and due date. A later future window is never borrowed.",
+    "implemented": true,
+    "prdRefs": [
+      "Decisions"
+    ]
+  },
+  {
+    "id": "F005",
+    "description": "Client-cadence windows, hourly arrears timing, overage, selectors and cycle settlement are unchanged.",
+    "implemented": true,
+    "prdRefs": [
+      "Scope and hourly safety"
+    ]
+  }
+]

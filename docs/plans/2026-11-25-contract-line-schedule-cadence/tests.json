@@ -1,0 +1,53 @@
+[
+  {
+    "id": "T001",
+    "description": "Unit (packages/billing/tests/contractLineWindow.test.ts): the anchor is on the line start for 'line'; default and legacy null anchors keep the assignment; unknown anchors throw; a missing or earlier line start falls back to the assignment; an annual line bills once a year on its own renewal date.",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F004"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "Unit (packages/billing/tests/contractLinePresetCadenceOwner.actions.test.ts): custom creation persists the line, assignment or default anchor before syncing periods, and rejects an unknown anchor before writing.",
+    "implemented": true,
+    "featureIds": [
+      "F006"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "UI (packages/billing/tests/prepaidBlockCustomLineDialog.test.tsx): the creation dialog saves the selected Contract line schedule, Contract anniversary or Client schedule cadence with the matching cadence_owner / cadence_anchor, and clears a previous line anchor.",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F007"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Unit (server/src/test/unit/billing/prepaidBlockDueWork.test.ts): invoices a monthly or annual line-anchored block at its later line start, not at the contract anniversary.",
+    "implemented": true,
+    "featureIds": [
+      "F008"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Wiring (packages/billing/tests/clientCadenceBillingFrequency.wiring.test.ts): the line editor sends cadence_anchor next to billing_frequency, and creation derives cadence_owner / cadence_anchor from the three-choice selector.",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F005"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "Migration lint and freshness: both cadence anchor migrations sort after main's newest and pass scripts/ci/migration-lint.mjs.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  }
+]
