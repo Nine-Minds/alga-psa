@@ -73,7 +73,12 @@ const sensitiveFieldNames = [
   'verification_token', 'api_key', 'api_key_hash',
 ];
 
-function expectSafeUserResponse(value: unknown, rolesExpected: boolean): void {
+function expectSafeUserResponse(
+  value: unknown,
+  rolesExpected: boolean,
+  options: { expectTwoFactorEnabled?: boolean } = {},
+): void {
+  const { expectTwoFactorEnabled = true } = options;
   const assertNoSensitiveProperties = (candidate: unknown): void => {
     if (Array.isArray(candidate)) {
       candidate.forEach(assertNoSensitiveProperties);
@@ -97,7 +102,8 @@ function expectSafeUserResponse(value: unknown, rolesExpected: boolean): void {
   expect(serialized).not.toContain('MFA_SENTINEL');
   expect(serialized).toContain('ada@example.test');
   expect(serialized).toContain('Ada');
-  expect(serialized).toContain('two_factor_enabled');
+  if (expectTwoFactorEnabled) expect(serialized).toContain('two_factor_enabled');
+  else expect(serialized).not.toContain('two_factor_enabled');
   if (rolesExpected) expect(serialized).toContain('Administrator');
   else expect(serialized).not.toContain('roles');
 }
@@ -119,8 +125,17 @@ describe('browser-facing user query response sanitization', () => {
     expectSafeUserResponse(all, true);
 
     const basic = await actions.getAllUsersBasic();
-    expect(basic).toHaveLength(1);
-    expectSafeUserResponse(basic, false);
+    expect(basic).toEqual([{
+      user_id: 'user-1',
+      username: 'ada',
+      first_name: 'Ada',
+      last_name: 'Lovelace',
+      email: 'ada@example.test',
+      is_inactive: false,
+      tenant: 'tenant-1',
+      user_type: 'internal',
+    }]);
+    expectSafeUserResponse(basic, false, { expectTwoFactorEnabled: false });
 
     const found = await actions.findUserById('user-1');
     expect(found).not.toBeNull();
