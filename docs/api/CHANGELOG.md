@@ -2,6 +2,14 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2027-01-01 — Workflow tasks follow their assignment
+
+**Affected endpoints:** `GET /api/v1/workflows/tasks`, `GET /api/v1/workflows/tasks/{id}` and its `/claim`, `/unclaim` and `/complete`
+
+- **Who can use a task.** Only internal users, and service principals with their own key. An assigned task is open to the users and role holders it names. An unassigned task is open to everyone while it is pending, then only to the person who claimed or completed it. When a principal acts for a user, a role match must hold for both.
+- **No access** returns `404`, the same as an unknown task id.
+- **Wrong state,** such as completing a closed task, returns `409`.
+
 ## 2027-01-01 — Uploading a ticket document needs a create permission
 
 **Affected endpoints:** `POST /api/v1/tickets/{id}/documents`
