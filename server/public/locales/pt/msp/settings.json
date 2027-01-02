@@ -751,6 +751,8 @@
           "portalSelectable": "Os usuários do portal do cliente podem selecionar este status"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Aplicar a política de reabertura às conversas por e-mail",
+          "emailConversationsHelp": "Só se aplica quando a reabertura de tickets fechados ao receber respostas está ativada.",
           "enabledLabel": "Reabrir tickets fechados em respostas recebidas",
           "enabledHelp": "Aplica-se a respostas encadeadas correspondentes a tickets já fechados neste quadro.",
           "cutoffHoursLabel": "Reabertura de corte (horas)",
@@ -1848,7 +1850,24 @@
     },
     "yourCompanyName": "Nome da sua empresa",
     "brandingPreviewMode": "Modo de tema de visualização da marca",
-    "brandingUpdated": "Configurações de marca atualizadas"
+    "brandingUpdated": "Configurações de marca atualizadas",
+    "notices": {
+      "severity": {
+        "info": "Informação",
+        "warning": "Aviso",
+        "critical": "Crítico"
+      },
+      "status": {
+        "live": "Ativo",
+        "scheduled": "Agendado",
+        "expired": "Expirado"
+      },
+      "audience": {
+        "all": "Todos os clientes",
+        "clients": "Clientes específicos",
+        "tags": "Clientes com etiquetas"
+      }
+    }
   },
   "appearance": {
     "title": "Tema",
@@ -2956,6 +2975,7 @@
         "settings": "configurações de exibição e padrões",
         "conditions": "condições",
         "opportunity": "oportunidade vinculada",
+        "invoice_numbering": "quem atribuiu o número da fatura (um número ainda à espera do Xero chega como um número de fatura normal, com o número provisório que tinha)",
         "additional_fields": "campos adicionais",
         "billing_layout": "layout escolhido",
         "contract_template": "modelo de contrato de origem",
@@ -2970,6 +2990,7 @@
         "catalog_information": "informações de fabricante, fornecedor, código de barras e licença",
         "record_links": "alguns vínculos com outros registros",
         "unmatched_prices": "valores que não correspondem a nada no modelo",
+        "signed_content": "o conteúdo assinado íntegro dos orçamentos",
         "work_link": "vínculo com a interação, a solicitação de agendamento ou a etapa da oportunidade a que pertencem",
         "check_out": "vínculo com o empréstimo ou a custódia do ativo",
         "asset_holder": "quem está com eles",
@@ -4549,6 +4570,7 @@
         "TRANSFER_PERIOD_INVOICE": "Os períodos de faturamento recorrente e as respectivas faturas não coincidem. Corrija-os no espaço de trabalho exportado e exporte novamente.",
         "TRANSFER_PERIOD_UNSUPPORTED": "Um período de faturamento recorrente tem um formato que esta versão não consegue ler. Atualize ambas as instalações para a mesma versão e exporte novamente.",
         "TRANSFER_USAGE_QUANTITY": "Um registro de uso não tem uma quantidade válida. Corrija-o no espaço de trabalho exportado e exporte novamente.",
+        "TRANSFER_SNAPSHOT_INVALID": "Um registro de orçamento assinado não corresponde ao que foi assinado. Envie a exportação exatamente como foi gerada. Se continuar falhando, o registro está danificado no espaço de trabalho exportado.",
         "TRANSFER_CREDIT_HISTORY": "Os créditos e as faturas em que foram aplicados não batem. Corrija o histórico de créditos no espaço de trabalho exportado e exporte novamente.",
         "TRANSFER_PRICING_MISSING": "Preços de serviços de um contrato estão ausentes ou danificados no pacote. Exporte o espaço de trabalho novamente.",
         "TRANSFER_OWNER_MISSING": "{{entity}}: alguns registros não têm cliente, e aqui cada um precisa de um. Atribua-os a um cliente no espaço de trabalho exportado e exporte novamente.",
@@ -5415,6 +5437,7 @@
         "title": "Tickets em risco"
       },
       "breachChart": {
+        "measured": "{{count}} medidos",
         "breachRate": "Taxa de descumprimento",
         "empty": "Não há dados de descumprimento disponíveis",
         "title": "Descumprimentos por prioridade"
@@ -5440,6 +5463,8 @@
         "responseSla": "SLA de resposta"
       },
       "metrics": {
+        "responseMet": "{{count}} cumpridos",
+        "responseBreached": "{{count}} violados",
         "approachingBreach": "tickets próximos de descumprir o SLA",
         "atRisk": "Em risco",
         "currentlyPaused": "Pausados no momento",
@@ -5457,6 +5482,10 @@
         "unassigned": "Não atribuído"
       },
       "trendChart": {
+        "ticketsByDay": "Tickets por dia",
+        "ticketCount_many": "{{count}} tickets",
+        "ticketCount_one": "{{count}} ticket",
+        "ticketCount_other": "{{count}} tickets",
         "breaches": "Descumprimentos",
         "compliance": "Conformidade",
         "compliancePercent": "% de conformidade",

@@ -294,7 +294,11 @@ describeDb('co-managed seat devices: read-only own-client assets on real Postgre
       expect(await attempt(() => bulkDeleteAssets([ownAsset])), `bulkDeleteAssets (${label})`).not.toBeNull();
       expect(await attempt(() => createAssetRelationship({ parent_asset_id: ownAsset, child_asset_id: ownAsset, relationship_type: 'connected_to' } as any)), `relationship (${label})`).not.toBeNull();
       expect(await attempt(() => createAssetAssociation({ asset_id: ownAsset, entity_id: visibleTicket, entity_type: 'ticket', relationship_type: 'affected' })), `createAssetAssociation (${label})`).not.toBeNull();
-      expect(await attempt(() => removeAssetAssociation(ownAsset, visibleTicket, 'ticket')), `removeAssetAssociation (${label})`).not.toBeNull();
+      // The seat role holds `ticket:update` and `asset:read`, so like any ticket writer without `asset:delete` it may
+      // unlink from a ticket it works (nothing is linked here). Holding `asset:delete` keeps the asset rule, which refuses.
+      const unlinked = await attempt(() => removeAssetAssociation(ownAsset, visibleTicket, 'ticket'));
+      if (user === tech) expect(unlinked, `removeAssetAssociation (${label})`).toBeNull();
+      else expect(unlinked, `removeAssetAssociation (${label})`).not.toBeNull();
     }
     const row = await db('assets').where({ tenant, asset_id: ownAsset }).first('name');
     expect(row.name).toBe('Front desk PC');

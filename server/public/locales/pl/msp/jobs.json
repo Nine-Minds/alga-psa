@@ -96,6 +96,7 @@
     }
   },
   "stepHistory": {
+    "bankPaymentPending": "Wiadomość e-mail nie została wysłana, ponieważ płatność bankowa oczekuje na rozliczenie.",
     "title": "Kroki pracy",
     "labels": {
       "processed": "Obrobiony:",

@@ -1,3 +1,11 @@
+import { ceilRational, multiplyRational, rationalInteger, toRational } from "../taxCapMath";
+import {
+  BusinessHoursScheduleError,
+  parseTimeOfDayMinutes,
+  segmentSpanByBusinessHours,
+  type BusinessHoursScheduleInput,
+} from "@alga-psa/shared/lib/businessHours/businessHoursSegmentation";
+import { ContractConfigurationError, missingHourlyRateMessage } from "../chargeResolution/contractConfigurationError";
 import type {
   ChargeExplanation,
   IBillingPeriod,
@@ -13,7 +21,7 @@ import type {
   ChargeProfileAssignments,
 } from "./types";
 import { resolveChargeProfileFor } from "../billingProfileResolution";
-import { resolveHourlyMinutes } from "./hourlyTerms";
+import { resolveConfiguredHourlyRate, resolveHourlyMinutes } from "./hourlyTerms";
 import { blockNoteToPlainText } from "@alga-psa/formatting/blocknoteUtils";
 import { formatCurrencyWithSymbol } from "@alga-psa/core/formatters";
 import { explicitNonTaxableFields } from "./explicitTaxExemption";
@@ -21,10 +29,9 @@ import { explicitNonTaxableFields } from "./explicitTaxExemption";
 /**
  * Time-entry charge math extracted from BillingEngine.calculateTimeBasedCharges.
  * The engine's load phase supplies approved, positively-billable time entries
- * and hourly service configuration; this module reproduces the duration
- * rounding, rate resolution, and overtime arithmetic byte-for-byte with zero
- * I/O outside the injected tax ports. The simulator feeds synthetic aggregate
- * entries through the same math.
+ * and hourly service configuration. This module applies duration rounding,
+ * rate selection, overtime and after-hours pricing for both live and synthetic
+ * entries. The injected tax ports supply tax policies.
  */
 
 export interface TimeEntryComputeRow {
@@ -85,6 +92,8 @@ export interface HourlyServiceConfigEntry {
     hourly_rate: number | null;
     /** The service configuration's custom rate (minor units), the contract's fallback rate. */
     custom_rate?: number | null;
+    enable_after_hours_rate?: boolean | null;
+    after_hours_multiplier?: number | string | null;
     minimum_billable_time: number;
     round_up_to_nearest: number;
   };
@@ -104,11 +113,24 @@ export interface HourlyContractTerms {
   contractRate: number | undefined;
 }
 
-const positiveOrUndefined = (value: unknown): number | undefined => {
-  if (value == null) return undefined;
-  const numeric = Number(value);
-  return Number.isFinite(numeric) && numeric > 0 ? numeric : undefined;
-};
+type AfterHoursTerms = { enable_after_hours_rate?: boolean | null; after_hours_multiplier?: number | string | null };
+
+/**
+ * After-hours terms for one hourly service: its own when enabled, otherwise the
+ * contract line's. Lines made from a template, quote or copy always carry a
+ * service row defaulting to false, so a disabled service row cannot be read as
+ * overriding a line that has the rate switched on.
+ */
+export function resolveAfterHoursTerms(
+  service: AfterHoursTerms | null | undefined,
+  line: AfterHoursTerms | null | undefined,
+): { enabled: boolean; multiplier: number | null } {
+  const terms = service?.enable_after_hours_rate ? service : line;
+  return {
+    enabled: Boolean(terms?.enable_after_hours_rate),
+    multiplier: terms?.after_hours_multiplier == null ? null : Number(terms.after_hours_multiplier),
+  };
+}
 
 /**
  * The persisted contract terms one hourly entry is billed under. The contract
@@ -128,7 +150,7 @@ export function resolveHourlyContractTerms(
   return {
     minimumMinutes: resolveHourlyMinutes(line?.minimum_billable_time, serviceConfig?.config.minimum_billable_time),
     roundUpMinutes: resolveHourlyMinutes(line?.round_up_to_nearest, serviceConfig?.config.round_up_to_nearest),
-    contractRate: positiveOrUndefined(serviceConfig?.config.hourly_rate) ?? positiveOrUndefined(serviceConfig?.config.custom_rate),
+    contractRate: resolveConfiguredHourlyRate(serviceConfig?.config),
   };
 }
 
@@ -160,6 +182,7 @@ export interface TimeBasedChargeComputeInputs {
     overtime_rate?: number | null;
   };
   serviceConfigMap: Map<string, HourlyServiceConfigEntry>;
+  afterHoursSchedule?: BusinessHoursScheduleInput | null;
   timeEntries: TimeEntryComputeRow[];
   contractCurrency: string;
   /**
@@ -276,6 +299,81 @@ export function buildTimeEntryWorkItemSnapshot(
   };
 }
 
+type HourlyPricingSegment = { kind: 'regular' | 'overtime' | null; minutes: number; rate: number };
+
+function applyAfterHoursPricing(
+  segments: HourlyPricingSegment[],
+  entry: TimeEntryComputeRow,
+  durationMinutes: number,
+  multiplierValue: number | string | null | undefined,
+  schedule: BusinessHoursScheduleInput | null | undefined,
+  lineName: string | null | undefined,
+): HourlyPricingSegment[] {
+  const fail = (reason: string) => new ContractConfigurationError(
+    `Service "${entry.service_name ?? entry.service_id}" on contract line "${lineName ?? ""}" has enabled after-hours pricing. ${reason}`,
+  );
+  const multiplier = Number(multiplierValue);
+  if (!Number.isFinite(multiplier) || multiplier <= 0) {
+    throw fail("Set a positive after-hours multiplier on the hourly service before retrying.");
+  }
+  const exactMultiplier = toRational(multiplier);
+  const start = entry.start_time.getTime();
+  const end = entry.end_time.getTime();
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+    throw fail("Correct the time entry's start and end times before retrying.");
+  }
+  let spans: ReturnType<typeof segmentSpanByBusinessHours>;
+  try {
+    // Disabled rows, and rows whose end is not after their start, give no working time.
+    if (!schedule || (!schedule.is_24x7 && !schedule.entries.some((day) =>
+      day.is_enabled && parseTimeOfDayMinutes(day.end_time) > parseTimeOfDayMinutes(day.start_time)))) {
+      throw fail("Configure a business-hours schedule with working hours or 24×7 coverage before retrying.");
+    }
+    new Intl.DateTimeFormat('en', { timeZone: schedule.timezone });
+    spans = segmentSpanByBusinessHours(schedule, entry.start_time, entry.end_time);
+  } catch (error) {
+    if (error instanceof RangeError || error instanceof BusinessHoursScheduleError) {
+      throw fail("Correct the client timezone or the business-hours schedule before retrying.");
+    }
+    throw error;
+  }
+
+  // Allocate the rounded and minimum-adjusted minutes proportionally over the
+  // recorded span. Overtime remains the tail of those minutes. The premium
+  // multiplies whichever regular or overtime hourly rate applies there.
+  const priced: HourlyPricingSegment[] = [];
+  let offset = 0;
+  for (const segment of segments) {
+    let spanStart = 0;
+    for (const span of spans) {
+      const spanEnd = end === start
+        ? durationMinutes
+        : durationMinutes * (span.end.getTime() - start) / (end - start);
+      const minutes = Math.min(offset + segment.minutes, spanEnd) - Math.max(offset, spanStart);
+      if (minutes > 0) {
+        if (!Number.isSafeInteger(segment.rate)) {
+          throw fail("The hourly rate is too large. Check the hourly rate before retrying.");
+        }
+        const rate = span.isBusinessHours
+          ? segment.rate
+          : ceilRational(multiplyRational(rationalInteger(segment.rate), exactMultiplier));
+        if (!Number.isSafeInteger(rate)) {
+          throw fail("The after-hours rate is too large. Check the hourly rate and multiplier before retrying.");
+        }
+        const previous = priced[priced.length - 1];
+        if (previous?.rate === rate && previous.kind === segment.kind) {
+          previous.minutes += minutes;
+        } else {
+          priced.push({ kind: segment.kind, minutes, rate });
+        }
+      }
+      spanStart = spanEnd;
+    }
+    offset += segment.minutes;
+  }
+  return priced;
+}
+
 export function computeTimeBasedCharges(
   inputs: TimeBasedChargeComputeInputs,
   taxPorts: ChargeComputeTaxPorts,
@@ -303,6 +401,7 @@ export function computeTimeBasedCharges(
       (clientContractLine as { is_system_managed_default?: boolean | null })
         .is_system_managed_default === true;
 
+    const appliesAfterHours = !isSystemManagedDefault && serviceConfig?.config.enable_after_hours_rate;
     const terms = resolveHourlyContractTerms(plan, serviceConfig, isSystemManagedDefault);
     const rawDurationMinutes = Number(entry.billable_duration);
     let durationMinutes = rawDurationMinutes;
@@ -347,6 +446,13 @@ export function computeTimeBasedCharges(
       resolvePhaseRateOverride?.(entry.project_phase_id, entry.service_id) ??
       null;
     if (resolvedRate === undefined && phaseOverride?.rate === undefined) {
+      if (appliesAfterHours) {
+        throw new ContractConfigurationError(missingHourlyRateMessage(
+          clientContractLine.contract_line_name ?? "",
+          entry.service_name ?? entry.service_id,
+          contractCurrency,
+        ));
+      }
       throw new Error(
         `Missing pricing for time entry on service "${entry.service_name}" (${entry.service_id}) in ${contractCurrency}. ` +
           `Add a ${contractCurrency} price in the service catalog or set a custom rate on the time entry / contract line.`,
@@ -373,7 +479,7 @@ export function computeTimeBasedCharges(
     const overtimeMinutes = durationMinutes - regularMinutes;
     const isOvertime = overtimeRate !== null && overtimeMinutes > 0;
 
-    const segments: Array<{ kind: 'regular' | 'overtime' | null; minutes: number; rate: number }> =
+    let segments: HourlyPricingSegment[] =
       isOvertime && overtimeRate !== rate && regularMinutes > 0
         ? [
             { kind: 'regular', minutes: regularMinutes, rate },
@@ -386,9 +492,24 @@ export function computeTimeBasedCharges(
               rate: isOvertime && regularMinutes <= 0 ? overtimeRate : rate,
             },
           ];
-    const entryTotal = isOvertime
+    let entryTotal = isOvertime
       ? Math.round((regularMinutes / 60) * rate + (overtimeMinutes / 60) * (overtimeRate as number))
       : Math.round(duration * rate);
+
+    if (appliesAfterHours) {
+      segments = applyAfterHoursPricing(
+        segments,
+        entry,
+        durationMinutes,
+        serviceConfig.config.after_hours_multiplier,
+        inputs.afterHoursSchedule,
+        clientContractLine.contract_line_name,
+      );
+      if (segments.length > 1) {
+        segments = segments.map((segment) => ({ ...segment, kind: segment.kind ?? "regular" }));
+      }
+      entryTotal = Math.round(segments.reduce((sum, segment) => sum + segment.minutes / 60 * segment.rate, 0));
+    }
 
     const { taxRegion: serviceTaxRegion, isTaxable } =
       taxPorts.getTaxInfoFromService({
@@ -431,7 +552,9 @@ export function computeTimeBasedCharges(
         `${rawDurationMinutes} min${minimumApplied ? ` → minimum ${terms.minimumMinutes} min` : ""}${roundingApplied ? ` → rounded up to ${durationMinutes} min` : ""} = ${formatHours(duration)} hrs`,
       );
     }
-    if (isOvertime) {
+    if (appliesAfterHours) {
+      explanationInputs.push({ label: "After-hours multiplier", value: `×${serviceConfig.config.after_hours_multiplier}` });
+    } else if (isOvertime) {
       durationSteps.push(
         `${formatHours(regularMinutes / 60)} hrs × ${formatCents(rate, contractCurrency)} + ${formatHours(overtimeMinutes / 60)} hrs × ${formatCents(overtimeRate as number, contractCurrency)} = ${formatCents(entryTotal, contractCurrency)}`,
       );
@@ -443,14 +566,19 @@ export function computeTimeBasedCharges(
     const baseChargeKey = `${serviceConfig?.config.config_id ?? clientContractLine.client_contract_line_id}:${effectiveServiceId}:${entry.entry_id}`;
 
     let remainingTotal = entryTotal;
+    let accumulatedAmount = 0;
     return segments.map((segment, index): ITimeBasedCharge => {
       const segmentHours = segment.minutes / 60;
       // Rounding remainder lands on the last segment so the segments sum to
       // the entry total exactly.
+      const amount = segmentHours * segment.rate;
       const total =
         index === segments.length - 1
           ? remainingTotal
-          : Math.round(segmentHours * segment.rate);
+          : appliesAfterHours
+            ? Math.round(accumulatedAmount + amount) - Math.round(accumulatedAmount)
+            : Math.round(amount);
+      accumulatedAmount += amount;
       remainingTotal -= total;
 
       let taxAmount = 0;
@@ -477,7 +605,9 @@ export function computeTimeBasedCharges(
       }
 
       explanations.push({
-        chargeKey: segment.kind ? `${baseChargeKey}:${segment.kind}` : baseChargeKey,
+        chargeKey: appliesAfterHours && segments.length > 1
+          ? `${baseChargeKey}:${index}`
+          : segment.kind ? `${baseChargeKey}:${segment.kind}` : baseChargeKey,
         serviceName: effectiveServiceName ?? entry.service_id,
         chargeType: "time",
         inputs: explanationInputs,

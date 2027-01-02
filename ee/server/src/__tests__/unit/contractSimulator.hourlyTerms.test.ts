@@ -28,7 +28,9 @@ import {
   ScenarioChargeSource,
   createScenarioRunState,
 } from "@ee/lib/billing/simulator/scenarioChargeSource";
+import { aggregateActivityAssumptions } from "@ee/lib/billing/simulator/activityAssumptions";
 import { assumptionKey } from "@ee/lib/billing/simulator/syntheticActivity";
+import { applyScenarioUsageRate } from "@ee/lib/billing/simulator/scenarioUnitPricing";
 
 const SERVICE_ID = "svc-remote-support";
 const LINE_KEY = "line-hourly";
@@ -176,8 +178,13 @@ function chargeSource(
 }
 
 /** The charge the simulator produces for one invoice window of this line. */
-async function simulatedHourlyCharge(line: ScenarioLine) {
-  const supplied = await chargeSource(line).hourly(TIMING, null);
+async function simulatedHourlyCharge(
+  line: ScenarioLine,
+  assumption = { flat: ASSUMED_HOURS } as ContractScenario["assumptions"][string],
+) {
+  const scenario = scenarioFor(line);
+  scenario.assumptions[assumptionKey(LINE_KEY, SERVICE_ID)] = assumption;
+  const supplied = await chargeSource(line, [], 0, scenario).hourly(TIMING, null);
   if (!supplied) throw new Error("the scenario produced no hourly charge");
   const result = calculateNormalizedContractCharge(
     supplied.facts,
@@ -253,6 +260,71 @@ const billedShape = (charges: Awaited<ReturnType<typeof simulatedHourlyCharge>>[
   }));
 
 describe("simulated hourly minimum / rounding", () => {
+  it.each([
+    { lastEntry: 30, expectedMinutes: 243, billedLastEntry: 30 },
+    { lastEntry: 30.25, expectedMinutes: 243.25, billedLastEntry: 45 },
+  ])("prefills and rounds historical entries ending in $lastEntry minutes", async ({
+    lastEntry, expectedMinutes, billedLastEntry,
+  }) => {
+    const line = scenarioLine({ minimum_billable_time: 0, round_up_to_nearest: 15 });
+    const scenario = scenarioFor(line);
+    const periods = [
+      { start: "2026-05-01", endExclusive: "2026-06-01" },
+      { start: "2026-06-01", endExclusive: "2026-07-01" },
+      { start: "2026-07-01", endExclusive: "2026-08-01" },
+    ];
+    const input = {
+      scenario,
+      periods,
+      timeRows: periods.flatMap(({ start }) =>
+        [31, 31, 31, 30, 30, 30, 30, lastEntry].map((minutes) => ({
+          contract_line_id: LINE_KEY,
+          service_id: SERVICE_ID,
+          entry_date: start,
+          billable_duration: minutes,
+        })),
+      ),
+      usageRows: [],
+    };
+    const key = assumptionKey(LINE_KEY, SERVICE_ID);
+    const average = aggregateActivityAssumptions({ ...input, mode: "average" })[key];
+    const { charges } = await simulatedHourlyCharge(line, average);
+    expect(charges.map((charge) => charge.workItemSnapshot?.billedMinutes))
+      .toEqual([45, 45, 45, 30, 30, 30, 30, billedLastEntry]);
+    expect(average).toEqual({ flat: expectedMinutes / 60, entries_per_period: 8 });
+
+    const replay = aggregateActivityAssumptions({ ...input, mode: "replay" })[key];
+    expect(replay.overrides).toEqual({ 0: 0, 1: expectedMinutes / 60, 2: expectedMinutes / 60 });
+  });
+
+  it("bills 8.05 hours across four entries as 8.75 hours at 15-minute rounding", async () => {
+    const line = scenarioLine({ minimum_billable_time: 0, round_up_to_nearest: 15 });
+    const { charges } = await simulatedHourlyCharge(line, { flat: 8.05, entries_per_period: 4 });
+    expect(charges.map((charge) => charge.workItemSnapshot?.billedMinutes)).toEqual([135, 135, 135, 120]);
+  });
+
+  it("prices every split entry at an edited contract rate", async () => {
+    const service = hourlyService({ minimum: 15, roundUp: 15 });
+    if (service.configuration.configuration_type === "Hourly") service.configuration.hourly_rate = 20_000;
+    const { charges } = await simulatedHourlyCharge(
+      scenarioLine({ minimum_billable_time: 0, round_up_to_nearest: 15, services: [service] }),
+      { flat: 100 / 60, entries_per_period: 2 },
+    );
+    expect(charges.map((charge) => [charge.rate, charge.total])).toEqual([[20_000, 20_000], [20_000, 20_000]]);
+  });
+
+  it("applies minimums per nonempty split when the requested count exceeds worked minutes", async () => {
+    const line = scenarioLine({ minimum_billable_time: 15, round_up_to_nearest: 0 });
+    const { charges } = await simulatedHourlyCharge(line, { flat: 2.5 / 60, entries_per_period: 10 });
+    expect(charges.map((charge) => charge.workItemSnapshot?.billedMinutes)).toEqual([15, 15]);
+  });
+
+  it("produces no hourly charge at zero assumed hours even with a minimum and entry count", async () => {
+    const line = scenarioLine({ minimum_billable_time: 15 });
+    await expect(simulatedHourlyCharge(line, { flat: 0, entries_per_period: 10 }))
+      .rejects.toThrow("the scenario produced no hourly charge");
+  });
+
   it("carries the line's own terms into the charge facts", async () => {
     const { facts } = await simulatedHourlyCharge(
       scenarioLine({ minimum_billable_time: 0, round_up_to_nearest: 0 }),
@@ -295,6 +367,56 @@ describe("simulated hourly minimum / rounding", () => {
       billedShape(engineHourlyCharge({ minimum: null, roundUp: null }, { minimum: 30, roundUp: 10 })),
     );
   });
+});
+
+it("resizes a usage pool beside an edited usage rate, and ignores an hourly activity shape", async () => {
+  const usage = member("usage", SERVICE_ID, "Backup", 200);
+  applyScenarioUsageRate(usage, 500);
+  const line = scenarioLine({
+    contract_line_type: "Usage",
+    services: [usage],
+    pools: [{
+      pool_id: "pool-1",
+      pool_name: "Included units",
+      covers_all_services: false,
+      total_minutes: 20,
+      billing_period: "monthly",
+      overage_rate: 900,
+      allow_rollover: false,
+      after_hours_multiplier: 3,
+      business_hours_schedule_id: "hours",
+      members: [{ service_id: SERVICE_ID, burn_multiplier: 1 }],
+    }],
+  });
+  const scenario = scenarioFor(line);
+  scenario.assumptions[assumptionKey(LINE_KEY, SERVICE_ID)] = {
+    flat: 14,
+    entries_per_period: 4,
+    after_hours_percent: 100,
+  };
+  const source = chargeSource(line, [], 0, scenario);
+  const [pool] = await source.pools();
+  const state = await source.poolPeriodState(pool, TIMING);
+  expect(state.periods[0]).toMatchObject({ minutesUsed: 14, overageMinutes: 0 });
+  const supplied = await source.usage(TIMING);
+  const { charges } = calculateNormalizedContractCharge(supplied!.facts, "simulate", supplied!.taxContext);
+  expect(charges.map((charge) => [charge.rate, charge.total])).toEqual([[500, 7_000]]);
+});
+
+it("keeps assumed hourly work in one continuous block when it is split into entries", async () => {
+  const line = scenarioLine({ services: [hourlyService({ minimum: 0, roundUp: 0 })] });
+  const scenario = scenarioFor(line);
+  const spans = async (entries?: number) => {
+    scenario.assumptions[assumptionKey(LINE_KEY, SERVICE_ID)] = { flat: 12, entries_per_period: entries };
+    const supplied = await chargeSource(line, [], 0, scenario).hourly(TIMING, null);
+    return supplied!.facts.activity.map(({ start, end }) => [start, end]);
+  };
+  expect(await spans()).toEqual([["2026-08-01T00:00:00.000Z", "2026-08-01T12:00:00.000Z"]]);
+  expect(await spans(3)).toEqual([
+    ["2026-08-01T00:00:00.000Z", "2026-08-01T04:00:00.000Z"],
+    ["2026-08-01T04:00:00.000Z", "2026-08-01T08:00:00.000Z"],
+    ["2026-08-01T08:00:00.000Z", "2026-08-01T12:00:00.000Z"],
+  ]);
 });
 
 /** A member with a rate, or with none anywhere when `rate` is null. */

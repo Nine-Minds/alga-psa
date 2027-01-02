@@ -101,12 +101,15 @@ describe('toPortalFormView', () => {
 describe('submission audit catalog', () => {
   it('allow-lists only client-audience operations', () => {
     expect([...CLIENT_VISIBLE_SUBMISSION_AUDIT_OPERATIONS].sort()).toEqual([
+      // The customer follows the payment of a license order.
+      'service_request_submission_awaiting_payment',
       // A request an MSP user retired is the requester's business; the delete that
       // followed it is internal-only.
       'service_request_submission_cancelled',
       'service_request_submission_created',
       'service_request_submission_execution_failed',
       'service_request_submission_execution_succeeded',
+      'service_request_submission_payment_not_completed',
     ]);
     for (const [operation, { audience }] of Object.entries(SERVICE_REQUEST_SUBMISSION_AUDIT_CATALOG)) {
       expect(CLIENT_VISIBLE_SUBMISSION_AUDIT_OPERATIONS.includes(operation as never)).toBe(

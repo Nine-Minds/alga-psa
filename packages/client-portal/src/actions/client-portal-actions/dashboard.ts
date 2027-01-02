@@ -27,6 +27,8 @@ import { listDeployableStatusSlugs } from '@alga-psa/assets/lib/assetStatusRegis
 import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
 import { hasClientProjectReadPermission } from './clientProjectPermissions';
 import { hasClientBillingReadPermission } from './clientBillingPermissions';
+import { restrictToInvoiceScope } from '@alga-psa/shared/billingClients/portalInvoiceScope';
+import { resolveFlaggedPortalInvoiceScope } from '@alga-psa/billing/lib/portalInvoiceScope';
 import { getTenantDefaultLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
 
@@ -265,13 +267,19 @@ export const getDashboardMetrics = withAuth(async (
         // Pending invoice counts remain financial-document / invoice-state
         // metrics. They should not silently pivot to recurring coverage dates.
         // Only for roles granted billing:read.
+        // With alga-pay on, a profile-restricted contact counts only the
+        // invoices their billing profiles allow, as in recent activity.
         canReadBilling
-          ? scopedDb.table('invoices')
-              .where({
-                'invoices.client_id': clientId
-              })
-              .whereNull('finalized_at')
-              .count('* as count') as unknown as Promise<Array<{ count: string }>>
+          ? (async () => {
+              const pendingQuery = scopedDb.table('invoices')
+                .where({
+                  'invoices.client_id': clientId
+                })
+                .whereNull('finalized_at');
+              const profileScope = await resolveFlaggedPortalInvoiceScope(trx, tenant, user);
+              if (profileScope) restrictToInvoiceScope(pendingQuery, profileScope, 'invoices.billing_profile_id');
+              return pendingQuery.count('* as count') as unknown as Promise<Array<{ count: string }>>;
+            })()
           : Promise.resolve([{ count: '0' }]),
 
         // Active assets: FR-B5 reads "deployed" from the status registry's
@@ -427,8 +435,12 @@ export const getRecentActivity = withAuth(async (
           ]);
         scopedDb.tenantJoin(invoicesQuery, 'invoice_charges as ic', 'inv.invoice_id', 'ic.invoice_id', { type: 'left' });
         scopedDb.tenantJoin(invoicesQuery, 'invoice_charge_details as iid', 'ic.item_id', 'iid.item_id', { type: 'left' });
+        const profileScope = await resolveFlaggedPortalInvoiceScope(trx, tenant, user);
+        if (profileScope) restrictToInvoiceScope(invoicesQuery, profileScope, 'inv.billing_profile_id');
         invoices = await invoicesQuery
           .whereNotNull('inv.finalized_at')
+          // Still waiting for its accounting-system number: not client-facing yet.
+          .where('inv.invoice_number_source', '<>', 'pending_external')
           .where({
             'inv.client_id': clientId
           })

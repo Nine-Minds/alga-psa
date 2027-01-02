@@ -12,7 +12,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@alga-psa/core/logger', () => ({
   default: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock('@alga-psa/db', () => ({ getConnection: vi.fn(), tenantDb: vi.fn(), algapayTables: vi.fn() }));
+vi.mock('@alga-psa/db', () => ({
+  getConnection: vi.fn(async () => ({ raw: async () => ({ rows: [{ exists: false }] }) })),
+  tenantDb: vi.fn(() => ({
+    table: () => {
+      const query = {
+        where: () => query, whereRaw: () => query, select: () => query,
+        limit: () => query, as: () => query, first: async () => undefined,
+      };
+      return query;
+    },
+  })),
+  algapayTables: vi.fn(),
+}));
 
 const invoice = {
   invoice_id: 'inv-1', status: 'sent', finalized_at: '2026-09-01T00:00:00Z',
@@ -89,5 +101,14 @@ describe('static: no direct EE imports outside the bridge', () => {
       .filter((f) => !f.endsWith('enterprisePaymentsBridge.ts'))
       .filter((f) => /import\(\s*['"]@enterprise\/lib\/payments['"]|from\s+['"]@enterprise\/lib\/payments['"]/.test(readFileSync(f, 'utf8')));
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('edition detection', () => {
+  it('does not treat EDITION=enterprise alone as an EE build', async () => {
+    vi.stubEnv('EDITION', 'enterprise');
+    vi.stubEnv('NEXT_PUBLIC_EDITION', '');
+    const { isEnterpriseBuild } = await import('../src/services/enterprisePaymentsBridge');
+    expect(isEnterpriseBuild()).toBe(false);
   });
 });

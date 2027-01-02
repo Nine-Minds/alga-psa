@@ -12,6 +12,8 @@ import {
   AMP_TABLE_COLUMNS,
   columnsRequiringAmp216,
   columnsRequiringAmp217,
+  columnsRequiringAmp218,
+  columnsRequiringAmp219,
   moneyFields,
   type AmpEntityType,
   type AmpPackageRows,
@@ -331,7 +333,7 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
       /** Only the columns this writer adds; a native `status_name` stays the record's own value. */
       const resolvedNames = new Map<string, { column: string; target: AmpEntityType }>();
       // A workspace without a tax provider gets the headers it always got.
-      const absent = [...columnsRequiringAmp216(input.manifest.formatVersion, entity), ...columnsRequiringAmp217(input.manifest.formatVersion, entity)];
+      const absent = [...columnsRequiringAmp216(input.manifest.formatVersion, entity), ...columnsRequiringAmp217(input.manifest.formatVersion, entity), ...columnsRequiringAmp218(input.manifest.formatVersion, entity), ...columnsRequiringAmp219(input.manifest.formatVersion, entity)];
       for (const column of AMP_TABLE_COLUMNS[entity]) {
         if (absent.includes(column)) continue;
         columns.push(column);

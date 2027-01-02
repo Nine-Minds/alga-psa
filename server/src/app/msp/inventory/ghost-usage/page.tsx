@@ -12,6 +12,7 @@ import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { enforceServerProductRoute } from '@/lib/serverProductRouteGuard';
+import { checkReportDateRange } from '@alga-psa/reporting/actions/reportRange';
 import { canOpenReportOutsideHub } from '@/lib/reportsHubAccess';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -22,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function GhostUsagePage() {
+export default async function GhostUsagePage({ searchParams }: { searchParams: Promise<{ closedFrom?: string | string[] }> }) {
   const boundary = await enforceServerProductRoute({ pathname: '/msp/inventory/ghost-usage', scope: 'msp' });
   if (boundary) {
     return boundary;
@@ -40,8 +41,12 @@ export default async function GhostUsagePage() {
     notFound();
   }
 
+  const { closedFrom } = await searchParams;
+  const initialClosedFrom = typeof closedFrom === 'string' &&
+    checkReportDateRange({ from: closedFrom, to: closedFrom }) === null ? closedFrom : undefined;
   return (
     <GhostUsageReport
+      initialClosedFrom={initialClosedFrom}
       getAiStatus={getGhostUsageAiStatus}
       setAiEnabled={setGhostUsageAiEnabled}
       runAiClassification={runGhostUsageClassification}

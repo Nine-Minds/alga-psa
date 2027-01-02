@@ -105,10 +105,14 @@ async function world() {
   const sponsorTenant = operation.tenant, customerTenant = operation.customer_tenant, relationshipId = operation.relationship_id;
   await bootstrapCoManagedCustomer({ sponsorTenant, operationId: operation.operation_id });
   const customer = tenantDb(db, customerTenant), sponsor = tenantDb(db, sponsorTenant);
-  const invitation = await customer.table('user_invitations').first();
+  const invitation = await customer.table('user_invitations').where('invitation_id', operation.administrator_invitation_id).first();
+  expect(invitation.metadata.co_managed_initial_admin).toBe(true);
+  expect(invitation.metadata.created_by).toBeUndefined();
   const { completeUserInvitationSetup } = await import('../../../../../packages/users/src/actions/user-actions/userInvitationActions');
   const signup = await completeUserInvitationSetup(invitation.token, 'ValidPassword!2026');
   if (!signup.success) throw new Error(`Customer administrator setup failed: ${JSON.stringify(signup)}`);
+  expect(await customer.table('user_roles').where('user_id', signup.userId).pluck('role_id')).toEqual([invitation.role_id]);
+  expect((await customer.table('user_invitations').where('invitation_id', invitation.invitation_id).first('used_at')).used_at).not.toBeNull();
   const session = async (tenant: string, userId: string): Promise<Session> => {
     const sessionId = randomUUID();
     await tenantDb(db, tenant).table('sessions').insert({ tenant, session_id: sessionId, user_id: userId, expires_at: new Date(Date.now() + 3600000) });
@@ -142,7 +146,7 @@ async function world() {
   const work: Array<[string, string]> = [['ticket', 'read'], ['ticket', 'update'], ['ticket_settings', 'read'], ['ticket_settings', 'update'], ['client', 'read']];
   const MT = await person('MT', work), MV = await person('MV', work), MX = await person('MX', work);
   const admin = await session(sponsorTenant, operation.requested_by);
-  const manager = await grantRole(operation.requested_by, 'Manager', [['co_management', 'manage'], ['client', 'read']]);
+  const manager = await grantRole(operation.requested_by, 'Manager', [['co_management', 'manage'], ['client', 'read'], ['ticket', 'read']]);
   void manager;
 
   const target: CoManagedPolicyTarget = { customerTenant, relationshipId };
@@ -264,10 +268,14 @@ describe.sequential('sponsor administration: read vs manage', () => {
       const userId = randomUUID();
       await w.sponsor.table('users').insert({ tenant: w.sponsorTenant, user_id: userId, username: `reader-${userId}`, email: `reader-${userId}@example.test`,
         first_name: 'Rea', last_name: 'Der', hashed_password: 'x', user_type: 'internal', is_inactive: false });
-      const roleId = randomUUID(), permissionId = randomUUID();
+      const roleId = randomUUID();
       await w.sponsor.table('roles').insert({ tenant: w.sponsorTenant, role_id: roleId, role_name: `Reader ${roleId}`, description: 't', msp: true, client: false });
-      await w.sponsor.table('permissions').insert({ tenant: w.sponsorTenant, permission_id: permissionId, resource: 'co_management', action: 'read', msp: true, client: false });
-      await w.sponsor.table('role_permissions').insert({ tenant: w.sponsorTenant, role_id: roleId, permission_id: permissionId });
+      // co_management:read plus the client/ticket read the sponsor-relationship authorization composes with it.
+      for (const [resource, action] of [['co_management', 'read'], ['client', 'read'], ['ticket', 'read']]) {
+        const permissionId = randomUUID();
+        await w.sponsor.table('permissions').insert({ tenant: w.sponsorTenant, permission_id: permissionId, resource, action, msp: true, client: false });
+        await w.sponsor.table('role_permissions').insert({ tenant: w.sponsorTenant, role_id: roleId, permission_id: permissionId });
+      }
       await w.sponsor.table('user_roles').insert({ tenant: w.sponsorTenant, user_id: userId, role_id: roleId });
       return userId;
     })()));

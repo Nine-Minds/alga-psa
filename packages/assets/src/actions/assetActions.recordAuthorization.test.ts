@@ -95,6 +95,7 @@ const h = vi.hoisted(() => {
     orderBy() { return this; }
     // Single-threaded fixture queries do not contend for row locks.
     forUpdate() { return this; }
+    forShare() { return this; }
 
     private filtered(): Row[] {
       let rows = [...this.rows];
@@ -211,7 +212,10 @@ const h = vi.hoisted(() => {
   // Per-action kernel decisions: every authorizeResource request is recorded, and actions in `denied` are refused.
   const kernel = { requests: [] as Array<{ type: string; action: string; id: string }>, denied: new Set<string>() };
 
-  return { TENANT, dbState, knexMock, mockUser, resetDb, kernel };
+  // The read decision a refused ticket update consults before naming the missing permission.
+  const ticketRead = { allowed: true };
+
+  return { TENANT, dbState, knexMock, mockUser, resetDb, kernel, ticketRead };
 });
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -222,7 +226,14 @@ vi.mock('@alga-psa/auth', () => ({
   localizeActionError: vi.fn(async (value: unknown) => value),
 }));
 
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', () => ({
+  authorizeTicketRecordAccess: vi.fn(async ({ ticketRow }) => ticketRow),
+  TicketRecordAccessDeniedError: class extends Error {},
+}));
+vi.mock('@alga-psa/shared/lib/ticketActivity/writeTicketActivity', () => ({ writeTicketActivity: vi.fn() }));
 vi.mock('@alga-psa/db', () => ({
+  registerAfterCommit: vi.fn(),
   createTenantKnex: vi.fn(async () => ({ knex: h.knexMock, tenant: h.TENANT })),
   withTransaction: vi.fn(async (_knex: unknown, cb: (trx: unknown) => Promise<unknown>) => h.knexMock.transaction(cb)),
   recordTicketAssigneeChange: vi.fn(),
@@ -281,6 +292,20 @@ vi.mock('@alga-psa/authorization/bundles/service', () => ({
   resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []),
 }));
 
+// The shared ticket guard: RBAC and the record decision are stubbed here and run for real against Postgres in
+// server/src/test/integration/authorization/occurrenceTicketAuthorization.integration.test.ts.
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async importOriginal => ({
+  ...await importOriginal<any>(),
+  authorizeTicketRecordAccessConcealed: vi.fn(async () => ({})),
+  createTicketAuthorizationContext: vi.fn(async () => ({
+    authorizationKernel: { authorizeResource: async () => ({ allowed: h.ticketRead.allowed }) },
+  })),
+}));
+vi.mock('@alga-psa/shared/services/assets/maintenanceLifecycle', async importOriginal => ({
+  ...await importOriginal<any>(),
+  linkMaintenanceOccurrenceTicket: vi.fn(async () => ({ due_date: '2026-06-12', created_at: '2026-06-12', updated_at: '2026-06-12' })),
+}));
 vi.mock('@alga-psa/authorization/pagination', () => ({ buildAuthorizationAwarePage: vi.fn() }));
 vi.mock('../lib/assetFactsService', () => ({ listAvailableAssetFactsForAsset: vi.fn(async () => []) }));
 
@@ -295,7 +320,10 @@ vi.mock('@alga-psa/shared/workflow/adapters/workflowEventPublisher', () => ({
   WorkflowEventPublisher: class { publishTicketUpdated = vi.fn(); },
 }));
 
-import { updateAsset, deleteAsset, createAssetRelationship, setOccurrenceTicketAssignee } from './assetActions';
+import { updateAsset, deleteAsset, createAssetRelationship, createOccurrenceTicket, setOccurrenceTicketAssignee } from './assetActions';
+import { hasPermission as hasTicketPermission } from '@alga-psa/authorization/rbac';
+import { authorizeTicketRecordAccessConcealed } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { linkMaintenanceOccurrenceTicket } from '@alga-psa/shared/services/assets/maintenanceLifecycle';
 import { associateDocumentWithAsset, removeDocumentFromAsset } from './assetDocumentActions';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { HumanWorkAssigneeInvalidError } from '@alga-psa/shared/lib/humanWork/HumanWorkOwnerRequiredError';
@@ -320,8 +348,11 @@ beforeEach(() => {
   h.resetDb();
   h.kernel.requests.length = 0;
   h.kernel.denied.clear();
+  h.ticketRead.allowed = true;
   vi.clearAllMocks();
   vi.mocked(assertHumanWorkAssignee).mockReset().mockResolvedValue(undefined);
+  vi.mocked(hasTicketPermission).mockReset().mockResolvedValue(true);
+  vi.mocked(authorizeTicketRecordAccessConcealed).mockReset().mockResolvedValue({} as any);
 });
 
 describe('maintenance reassignment after a team assignment', () => {
@@ -330,7 +361,12 @@ describe('maintenance reassignment after a team assignment', () => {
 
   async function assignLinkedTicketTeam() {
     seedAsset();
-    h.dbState.asset_maintenance_occurrences = [{ tenant: TENANT, occurrence_id: occurrenceId, asset_id: ASSET_ID, ticket_id: ticketId }];
+    const scheduleId = id(8);
+    h.dbState.asset_maintenance_schedules = [{ tenant: TENANT, schedule_id: scheduleId, asset_id: ASSET_ID }];
+    h.dbState.asset_maintenance_occurrences = [{ tenant: TENANT, occurrence_id: occurrenceId, schedule_id: scheduleId, asset_id: ASSET_ID, ticket_id: ticketId }];
+    h.dbState.users = [lead, member, support, next].map(user_id => ({
+      tenant: TENANT, user_id, user_type: 'internal', is_inactive: false,
+    }));
     h.dbState.tickets = [{ tenant: TENANT, ticket_id: ticketId, assigned_to: null, assigned_team_id: null }];
     h.dbState.ticket_resources = [];
     h.dbState.teams = [{ tenant: TENANT, team_id: teamId, manager_id: lead }];
@@ -399,6 +435,84 @@ describe('maintenance reassignment after a team assignment', () => {
     expect(await setOccurrenceTicketAssignee(occurrenceId, null)).toBeUndefined();
     expect(h.dbState.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
     expect(h.dbState.ticket_resources).toEqual([]);
+  });
+});
+
+describe('maintenance actions authorize the ticket (alga-2026-0003784)', () => {
+  const ticketId = '00000000-0000-4000-8000-000000000001';
+  const occurrenceId = '00000000-0000-4000-8000-000000000007';
+  const assignee = '00000000-0000-4000-8000-000000000006';
+
+  function seedLinkedOccurrence() {
+    seedAsset();
+    h.dbState.asset_maintenance_schedules = [{ tenant: TENANT, schedule_id: 'schedule-1' }];
+    h.dbState.asset_maintenance_occurrences = [{ tenant: TENANT, occurrence_id: occurrenceId, schedule_id: 'schedule-1', asset_id: ASSET_ID, ticket_id: ticketId }];
+    h.dbState.tickets = [{ tenant: TENANT, ticket_id: ticketId, assigned_to: null, assigned_team_id: null }];
+    h.dbState.ticket_resources = [];
+  }
+
+  const actions = [
+    ['link', () => createOccurrenceTicket(occurrenceId, ticketId)],
+    ['reassign', () => setOccurrenceTicketAssignee(occurrenceId, assignee)],
+  ] as const;
+
+  const expectNothingWritten = (before: unknown) => {
+    expect(h.dbState).toEqual(before);
+    expect(linkMaintenanceOccurrenceTicket).not.toHaveBeenCalled();
+    expect(recordTicketAssigneeChange).not.toHaveBeenCalled();
+  };
+
+  const updateDenied = { messageKey: 'msp/assets:errors.asset.ticketUpdateDenied' };
+
+  it.each(actions)('%s: refuses a subject without ticket:update before any update decision', async (_name, run) => {
+    seedLinkedOccurrence();
+    const before = structuredClone(h.dbState);
+    vi.mocked(hasTicketPermission).mockResolvedValue(false);
+    expect(await run()).toMatchObject(updateDenied);
+    h.ticketRead.allowed = false;
+    expect(await run()).toMatchObject({ permissionError: 'Permission denied: Cannot update tickets' });
+    expect(authorizeTicketRecordAccessConcealed).not.toHaveBeenCalled();
+    expectNothingWritten(before);
+  });
+
+  it.each(actions)('%s: conceals a refused ticket only from someone who cannot read it', async (_name, run) => {
+    seedLinkedOccurrence();
+    const before = structuredClone(h.dbState);
+    vi.mocked(authorizeTicketRecordAccessConcealed).mockRejectedValue(new Error('Ticket not found'));
+    expect(await run()).toMatchObject(updateDenied);
+    h.ticketRead.allowed = false;
+    expect(await run()).toMatchObject({ messageKey: 'msp/assets:errors.asset.ticketNotFound' });
+    expectNothingWritten(before);
+  });
+
+  it.each(actions)('%s: gives the asset denial without looking at the ticket', async (_name, run) => {
+    seedLinkedOccurrence();
+    const before = structuredClone(h.dbState);
+    h.kernel.denied.add('asset:update');
+    expect(await run()).toMatchObject({ permissionError: 'Permission denied: Cannot update assets' });
+    expect(hasTicketPermission).not.toHaveBeenCalled();
+    expect(authorizeTicketRecordAccessConcealed).not.toHaveBeenCalled();
+    expectNothingWritten(before);
+  });
+
+  it('link: decides update on the supplied ticket before linking it', async () => {
+    seedLinkedOccurrence();
+    await createOccurrenceTicket(occurrenceId, ticketId);
+    expect(authorizeTicketRecordAccessConcealed).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ ticketId, action: 'update', conceal: 'all', user: h.mockUser }),
+    );
+    expect(vi.mocked(authorizeTicketRecordAccessConcealed).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(linkMaintenanceOccurrenceTicket).mock.invocationCallOrder[0]);
+  });
+
+  it('reassign: decides update on the linked ticket before changing its assignee', async () => {
+    seedLinkedOccurrence();
+    expect(await setOccurrenceTicketAssignee(occurrenceId, assignee)).toBeUndefined();
+    expect(authorizeTicketRecordAccessConcealed).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ ticketId, action: 'update', conceal: 'all', user: h.mockUser }),
+    );
+    expect(vi.mocked(authorizeTicketRecordAccessConcealed).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(recordTicketAssigneeChange).mock.invocationCallOrder[0]);
   });
 });
 

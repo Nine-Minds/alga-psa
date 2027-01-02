@@ -20,7 +20,7 @@ describe('projects smart search wiring contract', () => {
     expect(source).toContain('if (!smartSearchAvailable || query.length === 0) {');
     expect(source).toContain("runSmartSearch(list.search?.draft ?? '')");
     expect(source).toContain('id="projects-smart-search-run"');
-    expect(source).toContain('afterSearch={smartSearchAvailable && (');
+    expect(source).toContain('{smartSearchAvailable && <Button');
   });
 
   it('scores the chip-filtered ids only: the typed text is the query, not a filter', () => {
@@ -82,7 +82,15 @@ describe('projects smart search wiring contract', () => {
 
   it('leaves smart mode when the box is cleared and on Escape', () => {
     expect(source).toContain("if (smartSearch.active && !searchQuery) {");
-    expect(source).toContain("onEscape: () => { if (smartSearch.active) list.search?.setDraft(''); },");
+    expect(source).toContain("onEscape: () => list.search?.setDraft(''),");
+  });
+
+  it('keeps the search and filter controls reachable when the row wraps, and clears the active search value', () => {
+    const toolbar = source.slice(source.indexOf('<ListFilterToolbar'), source.indexOf('</ListToolbarSurface>'));
+    expect(toolbar).toContain('controller={list}');
+    expect(toolbar).toContain('id="projects-search-clear"');
+    expect(toolbar).toContain("onClick={() => list.search?.setDraft('')}");
+    expect(toolbar).toContain('aria-label={');
   });
 
   it('does not mirror smart mode into the URL', () => {

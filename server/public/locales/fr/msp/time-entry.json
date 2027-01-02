@@ -328,6 +328,10 @@
         "selectedCount": "{{count}} sélectionnés",
         "clear": "Effacer la sélection"
       }
+    },
+    "errors": {
+      "actionFailed": "Cette action n'a pas pu être effectuée. Veuillez réessayer.",
+      "ownSheetSkipped": "Votre propre feuille de temps a été ignorée ; un autre approbateur doit l'approuver."
     }
   },
   "workItemDrawer": {
@@ -468,13 +472,16 @@
       "removeEntriesFirst": "Supprimez les entrées de temps avant de supprimer cette feuille de temps.",
       "onlyApprovedReopenable": "Seules les feuilles de temps approuvées peuvent être rouvertes.",
       "invoicedCannotReopen": "Cette feuille de temps contient du temps facturé et ne peut pas être rouverte.",
-      "notEditable": "Cette feuille de temps est verrouillée. Choisissez une feuille brouillon ou une feuille avec modifications demandées."
+      "notEditable": "Cette feuille de temps est verrouillée. Choisissez une feuille brouillon ou une feuille avec modifications demandées.",
+      "selfApprovalDenied": "Les approbateurs ne peuvent pas approuver leurs propres saisies de temps.",
+      "approveSubjectDenied": "Vous n'êtes pas autorisé à approuver le temps de cet utilisateur."
     },
     "timeEntry": {
       "notFoundRefresh": "Entrée de temps introuvable. Elle a peut-être été supprimée. Veuillez actualiser la page et réessayer.",
       "serviceRequired": "Sélectionnez un service avant d’enregistrer cette entrée de temps.",
       "operationalNoBilling": "Votre temps est enregistré sans service ni données de facturation. Veuillez actualiser la page et réessayer.",
       "alreadyInvoiced": "Cette entrée de temps a déjà été facturée et ne peut pas être modifiée.",
+      "notEditable": "Cette entrée a déjà été soumise ou approuvée et n'a pas été renvoyée pour modification ; elle ne peut donc pas être modifiée.",
       "workItemTypeUnsupported": "Le type d’élément de travail sélectionné n’est pas pris en charge pour les entrées de temps.",
       "bucketUpdateFailed": "Impossible de mettre à jour la consommation du forfait d’heures pour cette entrée de temps. Veuillez actualiser la page et réessayer.",
       "wrongTimeSheet": "Cette entrée de temps n’appartient pas à la feuille de temps sélectionnée.",

@@ -9,6 +9,7 @@ import type { TenantDb } from '@alga-psa/db';
 import type { IEventPublisher } from '@alga-psa/types';
 import { ticketStatusClockPatch } from '../../lib/ticketStatusClock';
 import { captureTicketTransitionSnapshot, publishTicketTransitionsAfterCommit } from '../../lib/tickets/ticketLifecycleEvents';
+import { INBOUND_REPLY_ACK_TIMEOUT_MS } from './inboundReplyAcknowledgementLimit';
 import { checkInboundReopenRateLimit, type InboundReopenRateLimitResult } from './inboundReopenRateLimiter';
 import {
   resolveInboundReplyAcknowledgementDecider,
@@ -37,6 +38,9 @@ export type InboundReplyReopenFacts = {
   /** The caller's own switch, on top of the board's reopen option. */
   sideEnabled: boolean;
   receivedAt?: string;
+  /** Automatic mail in the narrow sense (`isAutomaticMail`). It never reopens or opens a ticket. */
+  automaticMail: boolean;
+  /** Any automated signal the caller suppresses a reopen for. Past the cutoff it does not count. */
   automated: boolean;
   senderIsInternal: boolean;
 };
@@ -180,6 +184,8 @@ export function screenInboundReplyReopen(facts: InboundReplyReopenFacts): Inboun
   if (!policy.ticketIsClosed) return 'ticket_open';
   if (!policy.inboundReplyReopenEnabled) return 'reopen_disabled';
   if (!facts.sideEnabled) return 'side_disabled';
+  // Before the cutoff, so that a late bounce or auto-reply never opens a ticket.
+  if (facts.automaticMail) return 'automated';
   if (isClosedTicketBeyondReopenCutoff({
     closedAt: policy.closedAt,
     receivedAt: facts.receivedAt,
@@ -190,6 +196,18 @@ export function screenInboundReplyReopen(facts: InboundReplyReopenFacts): Inboun
   return 'eligible';
 }
 
+const UNDECIDED_REASONS: ReadonlySet<InboundReplyAckDeciderResult['reason']> = new Set([
+  'ai_failed',
+  'ai_timed_out',
+  'ai_invalid_output',
+  'addon_lookup_failed',
+  'ee_module_unavailable',
+]);
+
+/**
+ * Always answers, within the time limit. When the check cannot decide, the answer is
+ * NOT_ACK, so the reply reopens the ticket as it would without the check.
+ */
 export async function classifyInboundReplyAcknowledgement(input: {
   tenantId: string;
   boardId: string;
@@ -197,8 +215,62 @@ export async function classifyInboundReplyAcknowledgement(input: {
   subject?: string;
   text: string;
 }): Promise<InboundReplyAckDeciderResult> {
-  const decider = await resolveInboundReplyAcknowledgementDecider();
-  return decider.decide(input);
+  const undecided = (reason: 'ai_failed' | 'ai_timed_out', error: unknown): InboundReplyAckDeciderResult => ({
+    decision: 'NOT_ACK',
+    source: 'ee_ai',
+    attempted: true,
+    reason,
+    model: null,
+    rawOutput: null,
+    error: error instanceof Error ? error.message : String(error),
+  });
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<InboundReplyAckDeciderResult>((resolve) => {
+    timer = setTimeout(
+      () => resolve(undecided('ai_timed_out', 'Acknowledgment check timed out')),
+      INBOUND_REPLY_ACK_TIMEOUT_MS,
+    );
+  });
+  const answer = (async () => {
+    const decider = await resolveInboundReplyAcknowledgementDecider();
+    return decider.decide(input);
+  })().catch((error) => undecided('ai_failed', error));
+
+  const result = await Promise.race([answer, timedOut]);
+  clearTimeout(timer);
+
+  if (UNDECIDED_REASONS.has(result.reason)) {
+    // Identifiers and the reason only: never the message, an address or the provider's error.
+    console.warn('inbound reply acknowledgment check could not decide; treating the reply as NOT_ACK', {
+      tenantId: input.tenantId,
+      ticketId: input.ticketId,
+      boardId: input.boardId,
+      reason: result.reason,
+    });
+  }
+  return result;
+}
+
+/**
+ * Whether the board's acknowledgment check applies to a reply that would reopen a bundle
+ * master. `facts` describe the ticket that was replied to, which may itself be open.
+ */
+export function bundleMasterAcknowledgementApplies(
+  facts: Pick<InboundReplyReopenFacts, 'policy' | 'automaticMail' | 'automated' | 'senderIsInternal'>,
+): boolean {
+  return screenInboundReplyReopen({
+    ...facts,
+    policy: { ...facts.policy, ticketIsClosed: true },
+    sideEnabled: true,
+  }) === 'needs_acknowledgement_check';
+}
+
+/** What a reopen activity records about the check: no message text and no provider error. */
+export function acknowledgementActivityDetails(result: InboundReplyAckDeciderResult | undefined) {
+  return result
+    ? { acknowledgement_check: { decision: result.decision, reason: result.reason, attempted: result.attempted } }
+    : {};
 }
 
 /** Null when the board has neither a usable explicit status nor a default one. */
@@ -236,9 +308,10 @@ async function resolveBoardReopenStatusTarget(params: {
 
 /**
  * Decide whether an inbound reply reopens its ticket. The order is: ticket closed,
- * board switch, side switch, cutoff, automated mail, internal sender, acknowledgment,
- * rate limit, target status. It writes nothing to the ticket, but it counts a reopen
- * attempt against the ticket's rate limit, so call it once per accepted reply.
+ * board switch, side switch, automatic mail, cutoff, other automated signals,
+ * internal sender, acknowledgment, rate limit, target status. It writes nothing to
+ * the ticket, but it counts a reopen attempt against the ticket's rate limit, so call
+ * it once per accepted reply.
  */
 export async function decideInboundReplyReopen(params: InboundReplyReopenFacts & {
   tenantId: string;
@@ -288,6 +361,8 @@ export async function applyInboundReplyReopenTransition(params: {
   ticketId: string;
   statusId: string;
   updatedByUserId?: string;
+  /** The check that let this reply reopen, recorded on the reopen activity. */
+  acknowledgement?: InboundReplyAckDeciderResult;
   existingConnection?: any;
   /** Durable-path outbox publisher; the status event is enqueued in the same transaction. */
   eventPublisher?: IEventPublisher;
@@ -309,7 +384,7 @@ export async function applyInboundReplyReopenTransition(params: {
       .first();
     const beforeSnapshot = await captureTicketTransitionSnapshot(trx, params.tenantId, params.ticketId);
 
-    await db.table('tickets')
+    const [stamped] = await db.table('tickets')
       .where({ ticket_id: params.ticketId })
       // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
       .update({
@@ -318,9 +393,11 @@ export async function applyInboundReplyReopenTransition(params: {
         is_closed: false,
         closed_at: null,
         closed_by: null,
+        // Timeline: the REOPENED entry below is written at this exact stamp (read back, not re-clocked).
         updated_at: trx.fn.now(),
         updated_by: params.updatedByUserId ?? null,
-      });
+      })
+      .returning('updated_at');
 
     // Reopen activity row. Source is inbound_email even though we don't have
     // an email contact_id here — the reopen was triggered by inbound mail.
@@ -335,12 +412,14 @@ export async function applyInboundReplyReopenTransition(params: {
         userId: params.updatedByUserId ?? null,
       },
       source: TICKET_ACTIVITY_SOURCE.INBOUND_EMAIL,
+      occurredAt: stamped?.updated_at ?? undefined,
       changes: {
         status_id: { old: previous?.status_id ?? null, new: params.statusId },
         closed_at: { old: null, new: null },
       },
       details: {
         reopen_trigger: 'inbound_email_reply',
+        ...acknowledgementActivityDetails(params.acknowledgement),
       },
     });
 

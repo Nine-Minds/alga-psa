@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { tenantSchema } from '@alga-psa/validation';
 import { formatInTimeZone } from 'date-fns-tz';
+import { exceptionDateSchema } from '../lib/availabilityExceptionDates';
 
 /**
  * Shared Validation Patterns
@@ -220,6 +221,13 @@ export const availabilityExceptionSchema = z.object({
 });
 
 export type AvailabilityExceptionInput = z.infer<typeof availabilityExceptionSchema>;
+
+export const availabilityExceptionRangeSchema = availabilityExceptionSchema.omit({ date: true }).extend({
+  start_date: exceptionDateSchema,
+  end_date: exceptionDateSchema,
+});
+
+export type AvailabilityExceptionRangeInput = z.infer<typeof availabilityExceptionRangeSchema>;
 
 /**
  * Update Availability Setting Schema

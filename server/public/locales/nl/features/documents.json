@@ -62,6 +62,7 @@
     "moveDocumentFailed": "Document kon niet worden verplaatst",
     "createFailed": "Document kon niet worden aangemaakt",
     "saveFailed": "Document kon niet worden opgeslagen",
+    "contentNotSyncedYet": "Uw laatste wijzigingen zijn nog niet opgeslagen. Probeer het opnieuw zodra de verbinding is hersteld.",
     "loadContentFailed": "Documentinhoud kon niet worden geladen",
     "downloadFailed": "Document kon niet worden gedownload",
     "bulkDeleteFailed": "Sommige documenten konden niet worden verwijderd",

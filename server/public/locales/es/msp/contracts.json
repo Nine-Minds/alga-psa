@@ -678,7 +678,9 @@
       "protectedEndDate": "La fecha de fin debe ser el {{boundary}} o posterior para incluir el historial protegido.",
       "protectedCadenceOwner": "Esta línea de contrato ya se ha facturado o bloqueado, por lo que no se puede cambiar el calendario según el que se factura. Su frecuencia de facturación todavía se puede confirmar como el ciclo de facturación con el que se factura.",
       "cannotEditWithInvoices": "No se puede editar la línea de contrato: este contrato tiene facturas asociadas. Las líneas de contrato no se pueden editar una vez que se han generado facturas.",
-      "reloadLatest": "Cargar la última versión"
+      "reloadLatest": "Cargar la última versión",
+      "ignoredRatesChanged": "Los precios de servicios ignorados cambiaron desde que se mostraron. No se cambió nada. Revíselos e inténtelo de nuevo.",
+      "failedToClearIgnoredRates": "No se pudieron borrar los precios de servicios ignorados"
     },
     "loading": {
       "contractLines": "Cargando líneas de contrato",
@@ -708,6 +710,11 @@
       "rateTaxAllocation": "Tarifa (para asignación de impuestos)",
       "shareOfLineFee": "Parte de la tarifa de la línea",
       "title": "Servicios ({{count}})",
+      "configurationRepairNeedsReview": "Vuelva a cargar la línea del contrato. Si sigue apareciendo un tipo incompatible, quite el servicio, guarde la línea y vuelva a añadir el servicio con el tipo de facturación y las tarifas correctos. Si no puede editar la línea, póngase en contacto con soporte.",
+      "configurationRepaired": "Se ha reparado la configuración del servicio",
+      "unsupportedConfiguration": "Configuración de facturación incompatible ({{type}})",
+      "missingConfigurationType": "falta el tipo",
+      "repairConfiguration": "Reparar configuración del servicio",
       "typeLabel": "Servicio {{type}}",
       "unitOfMeasure": "Unidad de medida",
       "unitPlaceholder": "unidad",
@@ -805,6 +812,12 @@
     "inactive": "Inactiva",
     "marketplaceBinding": {
       "openPanel": "Vinculación de mercado, reglas de precios y vista previa de impacto"
+    },
+    "ignoredRates": {
+      "notice": "La facturación ignora estos precios personalizados de los servicios del paquete. Borrarlos no cambia la factura. Mientras no se borren, esta línea no se puede renovar ni copiar.",
+      "clear": "Borrar precios ignorados",
+      "resetIntro": "Tras el restablecimiento, la facturación ignora estos precios personalizados de los servicios del paquete. Borrarlos no cambia la factura.",
+      "alsoClear": "Borrar también estos precios"
     }
   },
   "contractLineEdit": {
@@ -2610,7 +2623,15 @@
       "title": "Actividad prevista",
       "useRecent": "Usar el promedio de los últimos 3 períodos de facturación",
       "varyByPeriod": "Definir la actividad de cada factura",
-      "zeroActivity": "Este servicio no aporta nada hasta que la actividad prevista sea mayor que cero."
+      "zeroActivity": "Este servicio no aporta nada hasta que la actividad prevista sea mayor que cero.",
+      "advanceTiming": "Por adelantado",
+      "arrearsTiming": "Por período vencido",
+      "entriesPerPeriod": "Registros por período",
+      "afterHoursPercent": "% fuera de horario",
+      "historyLoaded": "Actividad histórica cargada",
+      "invalidEntries": "Introduzca un número entero positivo.",
+      "invalidAfterHours": "Introduzca un porcentaje de 0 a 100.",
+      "shapeHint": "La distribución se aplica a todos los períodos. Los campos vacíos usan un solo registro y la tasa de consumo normal de la bolsa."
     },
     "compare": {
       "added": "Agregado",
@@ -2639,6 +2660,7 @@
       "title": "No se puede ejecutar la simulación",
       "baselineTitle": "No se puede simular el contrato actual, así que no hay nada con lo que comparar",
       "unsupportedLineType": "La línea de contrato \"{{lineName}}\" tiene el tipo de línea \"{{lineType}}\", que el simulador no puede calcular. Cambie la línea a Fija, Por horas o De uso y vuelva a simular.",
+      "hourlyPricingBlocked": "{{detail}}",
       "unsupportedServiceConfiguration": "\"{{serviceName}}\" en la línea de contrato \"{{lineName}}\" tiene el tipo de configuración \"{{configurationType}}\", que el simulador no puede calcular. Configure el servicio como Fijo, Por horas, De uso o Bolsa y vuelva a simular.",
       "serviceNotInCatalog": "La línea de contrato \"{{lineName}}\" usa un servicio que ya no está en el catálogo de servicios ({{serviceId}}). Quítelo de la línea o restaure el servicio y vuelva a simular.",
       "poolMissing": "\"{{serviceName}}\" en la línea de contrato \"{{lineName}}\" está configurado como bolsa, pero no tiene un fondo de horas incluidas. Añada las horas incluidas del fondo en la línea de contrato y vuelva a simular.",
@@ -2647,6 +2669,7 @@
       "clientRequired": "Seleccione un cliente antes de simular.",
       "historyRequiresClient": "Los supuestos históricos requieren un escenario vinculado a un cliente real. Elija un cliente para esta simulación e inténtelo de nuevo.",
       "invalidReplayRange": "El rango de reproducción no es válido. Elija un rango que termine después de empezar y que no abarque más de 120 períodos de facturación.",
+      "invalidActivityShape": "El patrón de actividad no es válido. Use un número entero positivo de registros por período y un porcentaje fuera de horario de 0 a 100.",
       "scenarioInvalid": "Este escenario no se puede simular porque su configuración está incompleta. Recargue la página e inténtelo de nuevo.",
       "scenarioReferenceInvalid": "Este escenario hace referencia a algo que ya no está disponible, como una línea de contrato, un servicio, una tasa de impuesto o una ubicación del cliente. Recargue la página para empezar desde el contrato actual.",
       "horizonTooLong": "Una simulación puede abarcar como máximo {{maxPeriods}} períodos de facturación completos. Elija un horizonte más corto.",
@@ -2864,7 +2887,22 @@
         "timing": "Momento",
         "minimum": "Mínimo",
         "maximum": "Máximo"
-      }
+      },
+      "editPool": "Editar bolsa incluida",
+      "sharedPoolHint": "Estas condiciones se aplican a todos los servicios de esta bolsa.",
+      "poolOveragePerHour": "Exceso por hora ({{currency}})",
+      "poolOveragePerUnit": "Exceso por unidad ({{currency}})",
+      "poolRollover": "Acumular el saldo no utilizado",
+      "applyPoolEdit": "Aplicar a la simulación",
+      "poolEditChanged": "La bolsa del servicio seleccionado ha cambiado. Vuelva a abrir el editor de la bolsa.",
+      "poolEditUnavailable": "La bolsa de este servicio no se puede editar aquí. Revise su configuración.",
+      "saveScenario": "Guardar escenario",
+      "reloadScenario": "Cargar escenario guardado",
+      "savedInTab": "Escenario guardado en esta pestaña.",
+      "saveFailed": "Este navegador no pudo guardar el escenario.",
+      "noSavedScenario": "No hay ningún escenario guardado para este contrato en esta pestaña.",
+      "reloaded": "Escenario guardado cargado.",
+      "reloadFailed": "Este navegador no pudo cargar el escenario guardado."
     },
     "timeline": {
       "deltaDown": "−{{amount}} respecto al contrato actual",
