@@ -295,7 +295,7 @@ describe('ClientService billing projection and authorization', () => {
   describe('create', () => {
     it('projects the create echo for a creator without billing:read', async () => {
       const tenantId = await createTenant();
-      grant('client:read');
+      grant('client:read', 'billing:update');
 
       const created = await serviceFor(tenantId).create(
         {
