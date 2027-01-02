@@ -718,8 +718,7 @@
       "settings.links.debugConsole": ["Service"]
     },
     "msp/auth": {
-      "signIn.clientPortalLink": ["Client"],
-      "verifyEmail.goToSignIn": ["Sign"]
+      "signIn.clientPortalLink": ["Client"]
     },
     "msp/credentials": {
       "credentials.form.errors.huduUnmapped": ["Integrations"]

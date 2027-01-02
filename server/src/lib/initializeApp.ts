@@ -14,7 +14,7 @@ import { isHeldForTenantImport, TenantImportActiveError } from '@alga-psa/jobs/l
 import { initializeScheduler } from 'server/src/lib/jobs';
 import { validateEmailConfiguration, logEmailConfigWarnings } from './validation/emailConfigValidation';
 import { initializeNotificationAccumulator, shutdownNotificationAccumulator } from './eventBus/subscribers/ticketEmailSubscriber';
-import { DelayedEmailQueue, TenantEmailService, StaticTemplateProcessor, EmailProviderManager, sendPasswordResetEmail, getSystemEmailService, isSystemEmailConfigured, resolveSystemEmailState, markSystemEmailIntentWarned } from '@alga-psa/email';
+import { DelayedEmailQueue, TenantEmailService, StaticTemplateProcessor, EmailProviderManager, sendPasswordResetEmail, resolveSystemEmailState, markSystemEmailIntentWarned } from '@alga-psa/email';
 import { buildTenantPortalUrl } from '@alga-psa/tenancy/server';
 import { TokenBucketRateLimiter, type BucketConfig } from '@alga-psa/core/rateLimit';
 import { EventEmailRetryQueue } from './notifications/EventEmailRetryQueue';
@@ -213,8 +213,6 @@ export async function initializeApp() {
     // This breaks circular dependencies: auth and shared no longer import from email directly
     registerAuthEmailProvider({
       sendPasswordResetEmail,
-      isSystemEmailConfigured,
-      getSystemEmailService: async () => getSystemEmailService(),
       getTenantEmailService: async (tenant) => TenantEmailService.getInstance(tenant),
     });
     registerWorkflowQuotePublication(onQuoteSent);

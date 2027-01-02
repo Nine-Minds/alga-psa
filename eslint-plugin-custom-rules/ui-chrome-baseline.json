@@ -4406,21 +4406,9 @@
     "ui-page-spacing": 7,
     "ui-raw-button": 3
   },
-  "server/src/app/auth/register/page.tsx": {
-    "ui-page-spacing": 4,
-    "ui-raw-button": 2,
-    "ui-required-mark": 1
-  },
   "server/src/app/auth/team/setup/page.tsx": {
     "ui-page-spacing": 7,
     "ui-raw-button": 3
-  },
-  "server/src/app/auth/verify-email/VerifyEmailRedirect.tsx": {
-    "ui-page-spacing": 2,
-    "ui-raw-button": 1
-  },
-  "server/src/app/auth/verify-email/page.tsx": {
-    "ui-page-heading": 3
   },
   "server/src/app/client-portal/billing/invoices/[invoiceId]/payment-success/page.tsx": {
     "ui-page-spacing": 2
