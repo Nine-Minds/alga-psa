@@ -29,6 +29,8 @@ vi.mock('../src/actions/timeEntryActions', () => ({
   fetchTaxRegions,
   fetchScheduleEntryForWorkItem,
   fetchClientTaxRateForWorkItem: vi.fn(),
+  fetchTimeEntryServiceScopeFlags: vi.fn(async () => ({ inScopeServiceIds: [], coversAllLabor: true })),
+  resolveDefaultTicketTimeEntryService: vi.fn(async () => ({ serviceId: null })),
 }));
 
 vi.mock('../src/actions/clientInteractionLookupActions', () => ({

@@ -43,6 +43,7 @@ vi.mock('../src/actions/timeEntryActions', () => ({
   isServiceOptionalForWorkItem: vi.fn(async () => false),
   fetchServicesForTimeEntry: (...args: unknown[]) => mocks.fetchServicesForTimeEntry(...args),
   fetchTaxRegions: (...args: unknown[]) => mocks.fetchTaxRegions(...args),
+  fetchTimeEntryServiceScopeFlags: vi.fn(async () => ({ inScopeServiceIds: [], coversAllLabor: true })),
   fetchClientTaxRateForWorkItem: vi.fn(async () => null),
   fetchScheduleEntryForWorkItem: vi.fn(async () => null),
   deleteTimeEntry: (...args: unknown[]) => mocks.deleteTimeEntry(...args),

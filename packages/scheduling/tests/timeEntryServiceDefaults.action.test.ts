@@ -75,6 +75,17 @@ vi.mock('../src/lib/contractLineDisambiguation', () => ({
   getEligibleContractLines: (...args: unknown[]) => mockGetEligibleContractLines(...(args as [unknown, string, string, string])),
 }));
 
+const mockFetchTimeEntryServiceScope = vi.fn(async (_params: unknown) => ({
+  coversAllLabor: false,
+  inScopeServiceIds: new Set<string>(),
+  orderedCandidateServiceIds: [] as string[],
+}));
+
+vi.mock(import('../src/lib/timeEntryServiceScope'), async (importOriginal) => ({
+  ...await importOriginal(),
+  fetchTimeEntryServiceScope: mockFetchTimeEntryServiceScope,
+}));
+
 const user = { user_id: 'user-1', user_type: 'internal' as const };
 const ctx = { tenant: 'tenant-1' };
 
@@ -88,6 +99,12 @@ describe('resolveDefaultTicketTimeEntryService (DB-backed rules)', () => {
     lastCatalogFilters = null;
     (mockHasPermission as Mock).mockReset().mockResolvedValue(true);
     mockGetEligibleContractLines.mockClear();
+    mockFetchTimeEntryServiceScope.mockClear();
+    mockFetchTimeEntryServiceScope.mockResolvedValue({
+      coversAllLabor: false,
+      inScopeServiceIds: new Set<string>(),
+      orderedCandidateServiceIds: [],
+    });
   });
 
   it('prefers the valid client default', async () => {
@@ -167,6 +184,89 @@ describe('resolveDefaultTicketTimeEntryService (DB-backed rules)', () => {
     });
 
     expect(result).toEqual({ serviceId: 'service-client', source: 'client' });
+  });
+
+  it.each([false, true])('prefers scope candidates over a configured default (include scope: %s)', async (includeServiceScope) => {
+    state.clientDefault = 'service-client';
+    state.catalog = { 'service-client': true, 'service-block': true };
+    state.eligible = { 'service-client': true };
+    mockFetchTimeEntryServiceScope.mockResolvedValue({
+      coversAllLabor: false,
+      inScopeServiceIds: new Set(['service-block']),
+      orderedCandidateServiceIds: ['service-block'],
+    });
+
+    const { resolveDefaultTicketTimeEntryService } = await import('../src/actions/timeEntryServiceDefaults');
+    const result = await (resolveDefaultTicketTimeEntryService as any)(user, ctx, {
+      clientId: 'client-1',
+      ...(includeServiceScope ? { includeServiceScope: true } : {}),
+    });
+
+    expect(result).toEqual({
+      serviceId: 'service-block',
+      source: 'scope',
+      ...(includeServiceScope ? { serviceScope: { inScopeServiceIds: ['service-block'], coversAllLabor: false } } : {}),
+    });
+    expect(mockFetchTimeEntryServiceScope).toHaveBeenCalledTimes(1);
+    // The configured default is never reached once a scope candidate wins.
+    expect(mockGetEligibleContractLines).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the configured default when no scope candidate resolves', async () => {
+    state.clientDefault = 'service-client';
+    state.catalog = { 'service-client': true };
+    state.eligible = { 'service-client': true };
+    mockFetchTimeEntryServiceScope.mockResolvedValue({
+      coversAllLabor: false,
+      inScopeServiceIds: new Set(['service-block']),
+      orderedCandidateServiceIds: ['service-block'],
+    });
+
+    const { resolveDefaultTicketTimeEntryService } = await import('../src/actions/timeEntryServiceDefaults');
+    const result = await (resolveDefaultTicketTimeEntryService as any)(user, ctx, { clientId: 'client-1' });
+
+    expect(result).toEqual({ serviceId: 'service-client', source: 'client' });
+    // Configured defaults keep their contract-line eligibility re-check.
+    expect(
+      mockGetEligibleContractLines.mock.calls.some(
+        (call: unknown[]) => call[2] === 'client-1' && call[3] === 'service-client'
+      )
+    ).toBe(true);
+  });
+
+  it('falls back to the first scope candidate when no configured default resolves', async () => {
+    state.clientDefault = 'service-stale';
+    state.catalog = { 'service-block': true, 'service-line': true };
+    mockFetchTimeEntryServiceScope.mockResolvedValue({
+      coversAllLabor: false,
+      inScopeServiceIds: new Set(['service-block', 'service-line']),
+      orderedCandidateServiceIds: ['service-block', 'service-line'],
+    });
+
+    const { resolveDefaultTicketTimeEntryService } = await import('../src/actions/timeEntryServiceDefaults');
+    const result = await (resolveDefaultTicketTimeEntryService as any)(user, ctx, { clientId: 'client-1' });
+
+    expect(result).toEqual({ serviceId: 'service-block', source: 'scope' });
+    // Block-covered services stand on their own: no contract-line re-check.
+    expect(
+      mockGetEligibleContractLines.mock.calls.some(
+        (call: unknown[]) => call[2] === 'client-1' && call[3] === 'service-block'
+      )
+    ).toBe(false);
+  });
+
+  it('skips scope candidates that are not active hourly catalog services', async () => {
+    state.catalog = { 'service-line': true };
+    mockFetchTimeEntryServiceScope.mockResolvedValue({
+      coversAllLabor: false,
+      inScopeServiceIds: new Set(['service-block', 'service-line']),
+      orderedCandidateServiceIds: ['service-block', 'service-line'],
+    });
+
+    const { resolveDefaultTicketTimeEntryService } = await import('../src/actions/timeEntryServiceDefaults');
+    const result = await (resolveDefaultTicketTimeEntryService as any)(user, ctx, { clientId: 'client-1' });
+
+    expect(result).toEqual({ serviceId: 'service-line', source: 'scope' });
   });
 
   it('returns no service when the user lacks time-entry read permission', async () => {

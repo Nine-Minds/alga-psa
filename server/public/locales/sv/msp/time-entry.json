@@ -159,6 +159,7 @@
     },
     "options": {
       "resolveContractLineLater": "Ingen rad - lös senare",
+      "outOfScope": "Utanför omfattningen",
       "noServicesFound": "Inga tjänster hittades"
     }
   },

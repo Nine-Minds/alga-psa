@@ -31,7 +31,8 @@ import {
   fetchClientTaxRateForWorkItem,
   fetchServicesForTimeEntry,
   fetchScheduleEntryForWorkItem,
-  fetchDefaultClientTaxRateInfoForWorkItem // Added export
+  fetchDefaultClientTaxRateInfoForWorkItem, // Added export
+  fetchTimeEntryServiceScopeFlags
 } from './timeEntryServices';
 import { resolveDefaultTicketTimeEntryService } from './timeEntryServiceDefaults';
 import {
@@ -66,6 +67,7 @@ export {
   fetchServicesForTimeEntry,
   fetchScheduleEntryForWorkItem,
   fetchDefaultClientTaxRateInfoForWorkItem, // Added export
+  fetchTimeEntryServiceScopeFlags,
   resolveDefaultTicketTimeEntryService,
   bootstrapWorkItemTimeEntry,
 };

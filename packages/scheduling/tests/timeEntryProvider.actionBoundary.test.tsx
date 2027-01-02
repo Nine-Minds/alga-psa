@@ -207,6 +207,9 @@ describe('TimeEntryProvider action export boundary', () => {
       [providerFile, providerSource],
       [facadeFile, facadeSource],
     ]);
+    // The provider's pure service-scope helper runs as compiled, like the provider.
+    const serviceScopeFile = path.join(path.dirname(providerFile), 'tagTimeEntryServiceScope.ts');
+    moduleSources.set(serviceScopeFile, readFileSync(serviceScopeFile, 'utf8'));
     for (const actionFile of facadeActionFiles) {
       moduleSources.set(actionFile, readFileSync(actionFile, 'utf8'));
     }
@@ -328,6 +331,15 @@ describe('TimeEntryProvider action export boundary', () => {
         }
         if (specifier.endsWith('/clientInteractionLookupActions')) {
           return { getSchedulingClientById: async () => null };
+        }
+        if (specifier.endsWith('/lib/timeEntryServiceScope')) {
+          return {
+            fetchTimeEntryServiceScope: async () => ({ coversAllLabor: true, inScopeServiceIds: new Set<string>() }),
+            toTimeEntryServiceScopeFlags: (scope: { coversAllLabor: boolean; inScopeServiceIds: Set<string> }) => ({
+              coversAllLabor: scope.coversAllLabor,
+              inScopeServiceIds: [...scope.inScopeServiceIds],
+            }),
+          };
         }
 
         const imported = path.resolve(path.dirname(filename), specifier);

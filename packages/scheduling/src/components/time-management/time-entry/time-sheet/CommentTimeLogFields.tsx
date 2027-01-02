@@ -15,6 +15,7 @@ import { NO_COMMENT_TIME_EDITS, editCommentTime, resolveCommentTimeRange } from 
 import { formatZonedTime, instantAtZonedTime, workDateInTimeZone, zonedWorkDayCalendar } from '../../../../lib/timeEntryPeriodSelection';
 import { TimeEntryDurationFields, parseDurationInputValue } from './TimeEntryDurationFields';
 import { TimeEntryServiceSelect } from './TimeEntryServiceSelect';
+import { tagTimeEntryServiceScope } from './tagTimeEntryServiceScope';
 import type { Service } from './types';
 
 const MINUTE_MS = 60_000;
@@ -61,7 +62,7 @@ export function CommentTimeLogFields({ idPrefix, ticketId, onChange, disabled, s
     const load = async () => {
       const [serviceList, resolved, zone] = await Promise.all([
         fetchServicesForTimeEntry('ticket'),
-        resolveDefaultTicketTimeEntryService({ workItemId: ticketId, workItemType: 'ticket' }),
+        resolveDefaultTicketTimeEntryService({ workItemId: ticketId, workItemType: 'ticket', includeServiceScope: true }),
         getTimeEntryUserTimeZone(),
       ]);
       if (cancelled) return;
@@ -69,8 +70,13 @@ export function CommentTimeLogFields({ idPrefix, ticketId, onChange, disabled, s
         setLoadError(getErrorMessage(serviceList));
         return;
       }
-      setServices(serviceList);
-      if ('serviceId' in resolved) setDefaultServiceId(resolved.serviceId);
+      if ('serviceId' in resolved) {
+        setServices(tagTimeEntryServiceScope(serviceList, resolved.serviceScope));
+        setDefaultServiceId(resolved.serviceId);
+      } else {
+        console.warn('Unable to resolve time entry service scope and default for the comment composer:', getErrorMessage(resolved));
+        setServices(serviceList);
+      }
       if (typeof zone === 'string') setTimeZone(zone);
     };
     load().catch((error) => {

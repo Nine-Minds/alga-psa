@@ -15,6 +15,11 @@ export interface Service {
   type: string;
   tax_rate_id: string | null;
   tax_percentage: number | null;
+  /**
+   * In a ticket picker with mixed coverage, this service is covered by neither
+   * a drawable hour block nor a billable hourly contract line.
+   */
+  outOfScope?: boolean;
 }
 
 export interface ITimeEntryWithNew extends Omit<ITimeEntry, 'tenant'> {

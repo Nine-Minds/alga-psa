@@ -10,6 +10,7 @@ import {
   fetchScheduleEntryForWorkItem,
   fetchServicesForTimeEntry,
   fetchTaxRegions,
+  fetchTimeEntryServiceScopeFlags,
   resolveDefaultTicketTimeEntryService,
   type TimeEntryBootstrapCommercialData,
 } from '../../../../actions/timeEntryActions';
@@ -18,6 +19,7 @@ import { formatISO, parseISO } from 'date-fns';
 import { generateUUID } from '@alga-psa/core';
 import { getSchedulingClientById } from '../../../../actions/clientInteractionLookupActions';
 import { Service, ITimeEntryWithNew } from './types';
+import { tagTimeEntryServiceScope } from './tagTimeEntryServiceScope';
 import { useTimeEntryMode } from '../../../../context/TimeEntryModeContext';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
@@ -212,14 +214,32 @@ export function TimeEntryProvider({ children }: { children: React.ReactNode }): 
         }
       }
 
+      // Tickets: split the picker into client-scoped services and (when the
+      // scope covers only part of the catalog) an "Out of Scope" section at the
+      // bottom. Failures leave the picker ungrouped rather than blocking entry.
+      let scopedServices = services;
+      if (!operational && workItem.type === 'ticket' && clientId) {
+        try {
+          const scope = await fetchTimeEntryServiceScopeFlags(clientId);
+          if (isActionMessageError(scope) || isActionPermissionError(scope)) {
+            console.warn('Unable to resolve time entry service scope:', getErrorMessage(scope));
+          } else {
+            scopedServices = tagTimeEntryServiceScope(services, scope);
+          }
+        } catch (error) {
+          console.warn('Unable to resolve time entry service scope:', error);
+        }
+      }
+
       dispatch({
         type: 'SET_INITIAL_DATA',
-        payload: { services, taxRegions },
+        payload: { services: scopedServices, taxRegions },
       });
 
-      // New ticket entries default to the client/tenant configured service (if
-      // one resolves to a service still offered in the selector). Existing
-      // entries and an explicitly supplied service are never overwritten.
+      // New ticket entries default to what the client actually holds (drawable
+      // hour-block services first, then hourly contract-line services), with
+      // the configured client/tenant defaults as fallback. Existing entries
+      // and an explicitly supplied service are never overwritten.
       const serviceIds = new Set(services.map((service) => service.id));
       if (!operational && workItem.type === 'ticket' && !existingEntries?.length && clientId) {
         if (workItem.service_id && serviceIds.has(workItem.service_id)) {

@@ -2,6 +2,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import type { SelectOption } from '@alga-psa/ui/components/SearchableSelect';
 import { StopwatchContextProvider } from '@alga-psa/ui/context';
 
 const h = vi.hoisted(() => ({ services: vi.fn(), defaultService: vi.fn() }));
@@ -15,10 +16,18 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }),
 }));
 vi.mock('@alga-psa/ui/components/SearchableSelect', () => ({
-  default: ({ id, value, options, onChange, disabled }: any) => (
+  default: ({ id, value, options, onChange, disabled }: {
+    id: string;
+    value: string;
+    options: SelectOption[];
+    onChange: (value: string) => void;
+    disabled?: boolean;
+  }) => (
     <select id={id} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
       <option value="" />
-      {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      {options.map((option) => (
+        <option key={option.value} value={option.value} data-group={option.group}>{option.label}</option>
+      ))}
     </select>
   ),
 }));
@@ -75,6 +84,43 @@ describe('CommentTimeLogFields', () => {
       isValid: true, isSuggested: false,
       value: { durationMinutes: 20, startTime: '2026-12-10T11:40:00.000Z', serviceId: 'service-2', isBillable: true },
     });
+  });
+
+  it('lists covered services first and still lets the author log time against an out-of-scope service', async () => {
+    h.defaultService.mockResolvedValue({
+      serviceId: 'service-2',
+      source: 'scope',
+      serviceScope: { inScopeServiceIds: ['service-2'], coversAllLabor: false },
+    });
+
+    await open();
+
+    expect(h.defaultService).toHaveBeenCalledWith({
+      workItemId: 'ticket-1', workItemType: 'ticket', includeServiceScope: true,
+    });
+    expect(Array.from(field('service').querySelectorAll('option[value]:not([value=""])'),
+      (option) => [option.getAttribute('value'), option.getAttribute('data-group')],
+    )).toEqual([
+      ['service-2', null],
+      ['service-1', 'Out of scope'],
+    ]);
+    expect(field('service').value).toBe('service-2');
+
+    fireEvent.change(field('duration-minutes'), { target: { value: '20' } });
+    fireEvent.change(field('service'), { target: { value: 'service-1' } });
+    expect(last()).toMatchObject({ isValid: true, value: { serviceId: 'service-1', durationMinutes: 20 } });
+  });
+
+  it.each([
+    ['a block covers all labor', { inScopeServiceIds: ['service-2'], coversAllLabor: true }],
+    ['no covered service is offered', { inScopeServiceIds: ['service-3'], coversAllLabor: false }],
+    ['all offered services are covered', { inScopeServiceIds: ['service-1', 'service-2'], coversAllLabor: false }],
+  ])('keeps the picker flat when %s', async (_label, serviceScope) => {
+    h.defaultService.mockResolvedValue({ serviceId: 'service-1', source: 'scope', serviceScope });
+
+    await open();
+
+    expect(field('service').querySelector('[data-group]')).toBeNull();
   });
 
   it('asks for a service when there is no default', async () => {
