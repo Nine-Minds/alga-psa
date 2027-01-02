@@ -42,6 +42,7 @@ describe('browser-facing user response fields', () => {
     is_inactive: false,
     hashed_password: 'password-hash-canary',
     two_factor_secret: 'totp-secret-canary',
+    two_factor_enabled: true,
   };
 
   beforeEach(() => {
@@ -49,15 +50,21 @@ describe('browser-facing user response fields', () => {
     mocks.getAuthenticatedCurrentUser.mockReset();
   });
 
-  it('preserves profile fields in directory responses while excluding credentials', async () => {
+  it('returns only directory picker fields and excludes credentials', async () => {
     mocks.getAll.mockResolvedValue([fixture]);
 
     const directory = await getAllUsersBasic();
     const response = directory[0];
-    expect(response).toMatchObject({
-      phone: fixture.phone,
-      phone_extension: fixture.phone_extension,
+    expect(response).toEqual({
+      user_id: fixture.user_id,
+      username: fixture.username,
+      email: fixture.email,
+      first_name: fixture.first_name,
+      last_name: fixture.last_name,
       icon: fixture.icon,
+      tenant: fixture.tenant,
+      user_type: fixture.user_type,
+      is_inactive: fixture.is_inactive,
     });
     expect(JSON.stringify(response)).not.toContain(fixture.hashed_password);
     expect(JSON.stringify(response)).not.toContain(fixture.two_factor_secret);

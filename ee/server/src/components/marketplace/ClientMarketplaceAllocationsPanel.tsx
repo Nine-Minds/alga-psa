@@ -107,7 +107,7 @@ export default function ClientMarketplaceAllocationsPanel({
         kind: 'text',
         keep: 5,
         render: (_: unknown, row) => (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-toolbar">
             <span>{row.sourceLabel || '—'}</span>
             {row.confidenceLabel && <Badge variant="secondary">{row.confidenceLabel}</Badge>}
           </div>
@@ -213,7 +213,7 @@ export default function ClientMarketplaceAllocationsPanel({
           onClick={() => void load()}
           disabled={loading}
         >
-          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+          <RefreshCw className="h-3.5 w-3.5" />
           {t('common:actions.refresh', { defaultValue: 'Refresh' })}
         </Button>
       </CardHeader>
@@ -250,7 +250,7 @@ export default function ClientMarketplaceAllocationsPanel({
               </Alert>
             )}
 
-            <div className="space-y-2">
+            <div className="space-y-head">
               <h4 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('marketplaceAllocations.sharedPoolsHeading', {
                   defaultValue: 'Shared-pool allocations',
@@ -272,7 +272,7 @@ export default function ClientMarketplaceAllocationsPanel({
               )}
             </div>
 
-            <div className="space-y-2 border-t border-[rgb(var(--color-border-200))] pt-block">
+            <div className="space-y-head border-t border-[rgb(var(--color-border-200))] pt-block">
               <h4 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('marketplaceAllocations.subscriptionsHeading', {
                   defaultValue: 'Attributed subscriptions',

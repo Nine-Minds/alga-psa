@@ -195,7 +195,7 @@ const DisplaySettings = (): React.JSX.Element => {
         )}
 
         <SettingsPart title={t('settings.display.columnsTitle', 'Ticket list columns')}>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-toolbar sm:grid-cols-2 lg:grid-cols-3">
             {columnOptions.map(({ key, label }) => (
               <Checkbox
                 key={key}

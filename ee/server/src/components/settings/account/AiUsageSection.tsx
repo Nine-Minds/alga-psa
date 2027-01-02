@@ -421,12 +421,12 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
           >
             {subscribing ? (
               <>
-                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                <RefreshCw className="h-4 w-4 animate-spin" />
                 {t('aiUsage.upsell.subscribing', { defaultValue: 'Redirecting…' })}
               </>
             ) : (
               <>
-                <Sparkles className="h-4 w-4 mr-2" />
+                <Sparkles className="h-4 w-4" />
                 {t('aiUsage.upsell.subscribe', { defaultValue: 'Subscribe to AI add-on' })}
               </>
             )}
@@ -448,7 +448,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
         {/* Balance card */}
         <SettingsSection
           title={(
-            <span className="flex flex-wrap items-center gap-2">
+            <span className="flex flex-wrap items-center gap-toolbar">
               {t('aiUsage.title', { defaultValue: 'AI usage' })}
               <Badge variant={statusBadgeVariant(summary.subscriptionStatus)}>
                 {subscriptionStatusLabel(t, summary.subscriptionStatus)}
@@ -459,7 +459,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
           actions={(
             <Button
               id="ai-usage-refresh"
-              variant="ghost"
+              variant="ghost" size="icon"
               onClick={() => void loadSummary()}
               aria-label={t('aiUsage.refresh', { defaultValue: 'Refresh' })}
               title={t('aiUsage.refresh', { defaultValue: 'Refresh' })}
@@ -471,13 +471,13 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
           {inGrace && (
             <Alert variant="warning" showIcon={false} id="ai-usage-grace-alert">
               <AlertDescription>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <AlertTriangle className="h-4 w-4 text-warning" />
                   <span className="font-medium">
                     {t('aiUsage.grace.title', { defaultValue: 'Credits exhausted — grace buffer in use' })}
                   </span>
                 </div>
-                <p className="text-sm mt-1">
+                <p className="text-sm mt-fact">
                   {t('aiUsage.grace.body', {
                     defaultValue:
                       'AI keeps working within a small grace buffer of {{grace}} credits. Top up to avoid a hard stop.',
@@ -491,13 +491,13 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
           {lowBalance && (
             <Alert variant="warning" showIcon={false} id="ai-usage-low-balance-alert">
               <AlertDescription>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <AlertTriangle className="h-4 w-4 text-warning" />
                   <span className="font-medium">
                     {t('aiUsage.lowBalance.title', { defaultValue: 'Low credit balance' })}
                   </span>
                 </div>
-                <p className="text-sm mt-1">
+                <p className="text-sm mt-fact">
                   {t('aiUsage.lowBalance.body', {
                     defaultValue: 'Consider topping up or enabling auto top-up to avoid interruptions.',
                   })}
@@ -543,7 +543,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
           </div>
 
           {/* Cycle progress */}
-          <div className="space-y-2">
+          <div className="space-y-head">
             <div className="flex items-center justify-between text-sm text-gray-500">
               <span>{t('aiUsage.cycle.label', { defaultValue: 'Billing cycle' })}</span>
               {resetsInDays != null && (
@@ -583,9 +583,9 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                   disabled={topupPendingPriceId !== null}
                 >
                   {topupPendingPriceId === pack.priceId ? (
-                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                    <RefreshCw className="h-4 w-4 animate-spin" />
                   ) : (
-                    <Zap className="h-4 w-4 mr-2" />
+                    <Zap className="h-4 w-4" />
                   )}
                   {pack.credits != null
                     ? t('aiUsage.topup.packWithCredits', {
@@ -659,7 +659,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                 >
                   {savingAuto ? (
                     <>
-                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                      <RefreshCw className="h-4 w-4 animate-spin" />
                       {t('common:actions.saving')}
                     </>
                   ) : (
@@ -696,7 +696,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
               <TableBody>
                 {events.length === 0 && !loadingUsage ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center text-sm text-gray-500 py-6">
+                    <TableCell colSpan={5} className="text-center text-sm text-gray-500 py-empty">
                       {t('aiUsage.history.empty', { defaultValue: 'No usage recorded yet.' })}
                     </TableCell>
                   </TableRow>
@@ -728,7 +728,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
               >
                 {loadingUsage ? (
                   <>
-                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                    <RefreshCw className="h-4 w-4 animate-spin" />
                     {t('aiUsage.history.loading', { defaultValue: 'Loading…' })}
                   </>
                 ) : (

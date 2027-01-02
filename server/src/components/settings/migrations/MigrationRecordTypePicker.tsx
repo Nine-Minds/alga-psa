@@ -49,15 +49,13 @@ export function MigrationRecordTypePicker({ roster, pullSourceType, excluded, on
           return (
             <div key={item.type}>
               <Checkbox id={id} label={recordTypeLabel(item.type, t)} checked={locked || !excluded.includes(item.type)}
-                disabled={disabled || locked} aria-describedby={`${id}-help`}
-                onChange={event => event.target.checked ? include(item) : onChange([...excluded, item.type])} />
-              <p id={`${id}-help`} className="pl-6 text-xs text-muted-foreground">
-                {item.always ? t('importExport.migration.selection.always')
+                disabled={disabled || locked}
+                onChange={event => event.target.checked ? include(item) : onChange([...excluded, item.type])}
+                help={item.always ? t('importExport.migration.selection.always')
                   : dependent ? t('importExport.migration.selection.requiredBy', { name: recordTypeLabel(dependent, t) })
                     : item.type === 'ticket_comments' && pullSourceType === 'connectwise-psa-csv'
                       ? t('importExport.migration.selection.connectWisePullComments')
-                      : t(`importExport.migration.selection.omit.${item.type}`)}
-              </p>
+                      : t(`importExport.migration.selection.omit.${item.type}`)} />
             </div>
           );
         })}

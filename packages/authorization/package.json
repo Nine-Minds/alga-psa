@@ -18,6 +18,10 @@
       "types": "./src/kernel/*.ts",
       "import": "./dist/kernel/*.js"
     },
+    "./clientBillingColumns": {
+      "import": "./dist/clientBillingColumns.js",
+      "types": "./src/clientBillingColumns.ts"
+    },
     "./catalogCostAccess": {
       "import": "./dist/catalogCostAccess.js",
       "types": "./src/catalogCostAccess.ts"
@@ -62,9 +66,21 @@
       "import": "./dist/projectReadAuthorization.js",
       "types": "./src/projectReadAuthorization.ts"
     },
+    "./projectSearchAuthorization": {
+      "import": "./dist/projectSearchAuthorization.js",
+      "types": "./src/projectSearchAuthorization.ts"
+    },
     "./assetReadAuthorization": {
       "import": "./dist/assetReadAuthorization.js",
       "types": "./src/assetReadAuthorization.ts"
+    },
+    "./roleGrantAuthorization": {
+      "import": "./dist/roleGrantAuthorization.js",
+      "types": "./src/roleGrantAuthorization.ts"
+    },
+    "./permissionSubset": {
+      "import": "./dist/permissionSubset.js",
+      "types": "./src/permissionSubset.ts"
     },
     "./ticketRecordAuthorization": {
       "import": "./dist/ticketRecordAuthorization.js",
@@ -181,6 +197,18 @@
     "./recordCreateAuthorization": {
       "import": "./dist/recordCreateAuthorization.js",
       "types": "./src/recordCreateAuthorization.ts"
+    },
+    "./clientReadAuthorization": {
+      "types": "./src/clientReadAuthorization.ts",
+      "import": "./dist/clientReadAuthorization.js"
+    },
+    "./redaction": {
+      "types": "./src/redaction.ts",
+      "import": "./dist/redaction.js"
+    },
+    "./clientFieldRedaction": {
+      "types": "./src/clientFieldRedaction.ts",
+      "import": "./dist/clientFieldRedaction.js"
     },
     "./quoteActionAuthorization": {
       "import": "./dist/quoteActionAuthorization.js",

@@ -10,6 +10,7 @@ import type { TabContent } from '@alga-psa/ui/components/CustomTabs';
 const pushMock = vi.fn();
 const replaceMock = vi.fn();
 const checkCurrentUserPermissionMock = vi.fn();
+const getClientLogoChangeAccessMock = vi.fn();
 const entityImageUploadPropsSpy = vi.fn();
 const commandCenterPropsSpy = vi.fn();
 const findTagsByEntityIdMock = vi.fn();
@@ -73,6 +74,7 @@ vi.mock('@alga-psa/clients/actions', () => ({
   uploadClientLogo: vi.fn(),
   deleteClientLogo: vi.fn(),
   recropClientLogo: vi.fn(),
+  getClientLogoChangeAccess: (...args: unknown[]) => getClientLogoChangeAccessMock(...args),
   deleteClient: vi.fn(),
   validateClientDeletion: vi.fn(),
   reactivateClientContacts: vi.fn(),
@@ -307,6 +309,7 @@ describe('ClientDetails header edit button and client:update gating', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     currentSearchParams = new URLSearchParams();
+    getClientLogoChangeAccessMock.mockResolvedValue(true);
     findTagsByEntityIdMock.mockResolvedValue([]);
     getAllUsersBasicAsyncMock.mockResolvedValue([]);
     getSlaPoliciesMock.mockResolvedValue([]);
@@ -511,5 +514,54 @@ describe('ClientDetails header edit button and client:update gating', () => {
     expect(listClientInboundEmailDomainsMock).not.toHaveBeenCalled();
     expect(listInboundTicketDestinationOptionsMock).not.toHaveBeenCalled();
     expect(listClientNameAliasesMock).not.toHaveBeenCalled();
+  });
+
+  it('disables logo controls when logo field permissions deny changes even if client:update is granted', async () => {
+    checkCurrentUserPermissionMock.mockResolvedValue(true);
+    getClientLogoChangeAccessMock.mockResolvedValue(false);
+
+    render(<ClientDetails id="client-details" client={baseClient} />);
+
+    await screen.findByRole('button', { name: 'Edit details' });
+    await waitFor(() => expect(getClientLogoChangeAccessMock).toHaveBeenCalledWith('client-1'));
+    expect(screen.getByTestId('entity-image-upload')).toHaveAttribute('data-can-modify', 'false');
+    expect(screen.getByTestId('client-command-center')).toHaveAttribute('data-can-update-client', 'true');
+  });
+
+  it('keeps logo controls disabled while logo change access is loading and enables them when allowed', async () => {
+    let resolveLogoAccess!: (value: boolean | undefined) => void;
+    const pendingLogoAccess = new Promise<boolean | undefined>((resolve) => {
+      resolveLogoAccess = resolve;
+    });
+
+    render(
+      <ClientDetails
+        id="client-details"
+        client={baseClient}
+        initialCanUpdateClient={true}
+        initialCanChangeLogo={pendingLogoAccess}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: 'Edit details' })).toBeInTheDocument();
+    expect(screen.getByTestId('entity-image-upload')).toHaveAttribute('data-can-modify', 'false');
+
+    resolveLogoAccess(true);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('entity-image-upload')).toHaveAttribute('data-can-modify', 'true');
+    });
+    expect(getClientLogoChangeAccessMock).not.toHaveBeenCalled();
+  });
+
+  it('fails closed on logo controls when logo change access probe rejects', async () => {
+    checkCurrentUserPermissionMock.mockResolvedValue(true);
+    getClientLogoChangeAccessMock.mockRejectedValue(new Error('logo access probe failed'));
+
+    render(<ClientDetails id="client-details" client={baseClient} />);
+
+    await screen.findByRole('button', { name: 'Edit details' });
+    await waitFor(() => expect(getClientLogoChangeAccessMock).toHaveBeenCalledWith('client-1'));
+    expect(screen.getByTestId('entity-image-upload')).toHaveAttribute('data-can-modify', 'false');
   });
 });

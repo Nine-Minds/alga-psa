@@ -145,6 +145,7 @@ export default defineConfig({
       { find: /^@alga-psa\/tickets$/, replacement: `${path.resolve(__dirname, '../../packages/tickets/src/index.ts')}` },
       { find: /^@alga-psa\/tickets\/(.*)$/, replacement: `${path.resolve(__dirname, '../../packages/tickets/src')}/$1` },
       { find: /^@alga-psa\/reference-data\/(actions|components)$/, replacement: `${path.resolve(__dirname, '../../packages/reference-data/src')}/$1/index.ts` },
+      { find: /^@alga-psa\/reference-data\/lib\/boardCreator$/, replacement: path.resolve(__dirname, '../../packages/reference-data/src/lib/boardCreator.ts') },
       { find: /^@alga-psa\/projects$/, replacement: `${path.resolve(__dirname, '../../packages/projects/src/index.ts')}` },
       { find: /^@alga-psa\/projects\/(.*)$/, replacement: `${path.resolve(__dirname, '../../packages/projects/src')}/$1` },
       { find: /^@alga-psa\/teams$/, replacement: `${path.resolve(__dirname, '../../packages/teams/src/index.ts')}` },

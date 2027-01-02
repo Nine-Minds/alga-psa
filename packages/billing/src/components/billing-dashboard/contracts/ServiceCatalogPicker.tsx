@@ -2,6 +2,7 @@
 
 import React, { useCallback, useRef, useState } from 'react';
 import AsyncSearchableSelect, { SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { getServiceById, searchServiceCatalogForPicker } from '@alga-psa/billing/actions/serviceActions';
 import type { CatalogPickerItem } from '@alga-psa/billing/actions/serviceActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -94,7 +95,7 @@ function getCachedOrFetch(params: {
 function ProductThumbnail({ documentId }: { documentId: string }): React.JSX.Element {
   const [failed, setFailed] = useState(false);
   return (
-    <span className="-my-0.5 inline-block h-6 w-6 shrink-0 overflow-hidden rounded">
+    <span className="-my-title inline-block h-6 w-6 shrink-0 overflow-hidden rounded">
       {!failed && (
         <img
           src={`/api/documents/${documentId}/thumbnail`}
@@ -253,7 +254,7 @@ export function ServiceCatalogPicker({
         return (
           <button
             type="button"
-            className={`flex w-full items-center gap-toolbar px-3 py-2.5 text-left text-sm transition-colors ${trimmed ? 'hover:bg-[rgb(var(--color-border-100))] cursor-pointer' : 'opacity-50 cursor-default'}`}
+            className={`flex w-full items-center gap-toolbar px-inset-x py-list-row text-left text-sm transition-colors ${trimmed ? 'hover:bg-[rgb(var(--color-border-100))] cursor-pointer' : 'opacity-50 cursor-default'}`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               if (!trimmed) return;
@@ -261,9 +262,9 @@ export function ServiceCatalogPicker({
               close();
             }}
           >
-            <span className="inline-flex items-center rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-xs font-medium text-[rgb(var(--color-text-600))]">
+            <Badge variant="default-muted">
               {t('servicePicker.catalog.custom.badge', { defaultValue: 'Custom' })}
-            </span>
+            </Badge>
             {trimmed
               ? (
                 <span>

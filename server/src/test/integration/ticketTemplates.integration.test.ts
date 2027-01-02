@@ -17,6 +17,7 @@ import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { NextRequest } from 'next/server';
 import { ApiTicketTemplateController } from '../../lib/api/controllers/ApiTicketTemplateController';
 import { TICKET_ACTIVITY_EVENT } from '../../../../shared/lib/ticketActivity';
+import { instantiateTicketTemplate } from '@alga-psa/tickets/lib/instantiateTicketTemplate';
 
 vi.mock('@alga-psa/auth', async () => {
   const { createAuthModuleMock } = await import('../../../test-utils/authModuleMock');
@@ -316,6 +317,86 @@ describe('Ticket templates (integration)', () => {
       for (const denied of ['completed', 'completed_by', 'client_id', 'contact_name_id', 'assigned_to', 'watch_list', 'sla_last']) {
         expect(serialized, `${denied} must not leak into the draft`).not.toContain(denied);
       }
+    });
+
+    it('retains renamed definitions and releases the reference when the template clears its tags', async () => {
+      const tagId = uuidv4();
+      const wrongTypeId = uuidv4();
+      await tt('tag_definitions').insert([
+        { tenant: tenantId, tag_id: tagId, tagged_type: 'ticket', tag_text: 'before', created_by: admin.user_id, background_color: '#123456', text_color: '#FFFFFF' },
+        { tenant: tenantId, tag_id: wrongTypeId, tagged_type: 'contact', tag_text: 'before' },
+      ]);
+      const input = { name: 'Stable tag', title: 'Stable tag', board_id: boardId, priority_id: priorityId, tag_definition_ids: [tagId] };
+      const { template_id } = await templateActions.createTicketTemplate(input) as { template_id: string };
+      expect(await tt('tag_references').where({ referrer_id: template_id }).pluck('tag_id')).toEqual([tagId]);
+      await tt('tag_definitions').where({ tag_id: tagId }).update({ tag_text: 'after' });
+      expect(await templateActions.getTicketTemplateForCreate(template_id)).toMatchObject({
+        tags: [{ tag_id: tagId, tag_text: 'after', background_color: '#123456', text_color: '#FFFFFF' }],
+      });
+      const { ticketId } = await context.db.transaction((trx) => instantiateTicketTemplate(trx, tenantId, {
+        templateId: template_id,
+        client: { client_id: clientId },
+        overrides: [],
+        dispatch: { status_id: statusId, assigned_to: null, assigned_team_id: null, additional_agent_ids: [] },
+        actor: { type: 'user', userId: admin.user_id },
+        titleContext: { clientName: 'Client', contactName: null, dueDate: null, locale: 'en' },
+        origin: { ticket_origin: 'api', source: 'api' },
+      }));
+      expect(await tt('tag_mappings').where({ tagged_id: ticketId }).pluck('tag_id')).toEqual([tagId]);
+      await tt('tag_mappings').where({ tagged_id: ticketId, tag_id: tagId }).del();
+
+      const rejected = await attempt(() =>
+        templateActions.updateTicketTemplate(template_id, { ...input, tag_definition_ids: [wrongTypeId] }));
+      expect(refusalMessage(rejected)).toMatch(/invalid/i);
+      expect(await tt('tag_references').where({ referrer_id: template_id }).pluck('tag_id')).toEqual([tagId]);
+      await templateActions.updateTicketTemplate(template_id, { ...input, tag_definition_ids: [] });
+      expect(await tt('tag_references').where({ referrer_id: template_id })).toHaveLength(0);
+      expect(await tt('tag_definitions').where({ tag_id: tagId })).toHaveLength(0);
+    });
+
+    it('saves and reloads 50 distinct mixed tags and rolls back a direct submission of 51', async () => {
+      const definitions = Array.from({ length: 49 }, (_, index) => ({
+        tenant: tenantId, tag_id: uuidv4(), tagged_type: 'ticket', tag_text: `template-limit-${index}`,
+      }));
+      await tt('tag_definitions').insert(definitions);
+      const first = definitions[0];
+      const input = {
+        name: 'Template at the tag limit',
+        title: 'Ticket at the tag limit',
+        tag_definition_ids: [...definitions.map((tag) => tag.tag_id), first.tag_id.toUpperCase()],
+        tags: [` ${first.tag_text} `, 'template-limit-new', ' template-limit-new '],
+      };
+      const created = await templateActions.createTicketTemplate(input);
+      expect(created).toHaveProperty('template_id');
+      if (!('template_id' in created)) throw new Error(refusalMessage({ threw: null, value: created }));
+      const { template_id } = created;
+      const reloaded = await templateActions.getTicketTemplate(template_id);
+      if (!('tag_definitions' in reloaded) || !reloaded.tag_definitions) throw new Error('Missing reloaded tag definitions');
+      const reloadedIds = reloaded.tag_definitions.map((tag) => tag.tag_id);
+      expect(new Set(reloadedIds).size).toBe(50);
+      expect(await templateActions.updateTicketTemplate(template_id, {
+        ...input, tag_definition_ids: reloadedIds, tags: [],
+      })).toEqual({ template_id });
+
+      const stored = () => tt('ticket_templates').where({ template_id }).first();
+      const references = () => tt('tag_references')
+        .where({ referrer_type: 'ticket_template', referrer_id: template_id }).orderBy('tag_id').pluck('tag_id');
+      const before = await stored();
+      const beforeReferences = await references();
+      expect(beforeReferences).toEqual([...reloadedIds].sort());
+      const rejectedInput = {
+        ...input, title: 'Rejected title', tag_definition_ids: reloadedIds, tags: ['template-limit-overflow'],
+      };
+      const rejected = await attempt(() => templateActions.updateTicketTemplate(template_id, rejectedInput));
+      expect(refusalMessage(rejected)).toMatch(/at most 50 distinct tags/i);
+      expect(await stored()).toEqual(before);
+      expect(await references()).toEqual(beforeReferences);
+
+      const rejectedName = 'Rejected template';
+      const rejectedCreate = await attempt(() => templateActions.createTicketTemplate({ ...rejectedInput, name: rejectedName }));
+      expect(refusalMessage(rejectedCreate)).toMatch(/at most 50 distinct tags/i);
+      expect(await tt('ticket_templates').where({ name: rejectedName })).toHaveLength(0);
+      expect(await tt('tag_definitions').where({ tagged_type: 'ticket', tag_text: 'template-limit-overflow' })).toHaveLength(0);
     });
 
     it('createTicketTemplate persists exactly the edited draft', async () => {

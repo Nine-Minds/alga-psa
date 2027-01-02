@@ -188,7 +188,7 @@ interface LinkableTransaction {
   metadata?: Record<string, unknown> | string | null;
 }
 
-/** The only form readers of `reversal_of` can match against a transaction ID. */
+/** The only form readers of `reversal_of` and `partial_reversal_of` can match against a transaction ID. */
 const TRANSACTION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function parseMetadata(metadata: LinkableTransaction['metadata']): Record<string, unknown> | null | undefined {
@@ -196,8 +196,9 @@ function parseMetadata(metadata: LinkableTransaction['metadata']): Record<string
 }
 
 /**
- * True for a row that readers take as the restoration of a linked credit
- * application. Safe on caller input: `reversal_of` is free-form.
+ * True for a row that readers take as the full or partial restoration of a
+ * linked credit application. Safe on caller input: `reversal_of` and
+ * `partial_reversal_of` are free-form.
  */
 export async function restoresLinkedCreditApplication(
   conn: Knex | Knex.Transaction,
@@ -205,10 +206,13 @@ export async function restoresLinkedCreditApplication(
   transaction: Pick<LinkableTransaction, 'type' | 'metadata'>,
 ): Promise<boolean> {
   if (transaction.type !== 'credit_adjustment') return false;
-  const reversalOf = parseMetadata(transaction.metadata)?.reversal_of;
-  if (typeof reversalOf !== 'string' || !TRANSACTION_ID_PATTERN.test(reversalOf)) return false;
+  const metadata = parseMetadata(transaction.metadata);
+  const restored = [metadata?.reversal_of, metadata?.partial_reversal_of]
+    .filter((id): id is string => typeof id === 'string' && TRANSACTION_ID_PATTERN.test(id));
+  if (restored.length === 0) return false;
   return Boolean(await tenantDb(conn, tenant).table('algapay_adjustment_effects')
-    .where({ effect_kind: 'credit_application', transaction_id: reversalOf })
+    .where({ effect_kind: 'credit_application' })
+    .whereIn('transaction_id', restored)
     .first('effect_id'));
 }
 

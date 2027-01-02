@@ -68,6 +68,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ isActionPermissionError: () =
 vi.mock('@alga-psa/clients/actions', () => ({
   getClientById: async () => ({ client_id: 'c1', client_name: 'Acme' }),
   canManageEntraSync: async () => false,
+  getClientLogoChangeAccess: async () => false,
   getContactsByClient: async () => [],
   getContactByContactNameId: async () => ({
     contact_name_id: 'p1',

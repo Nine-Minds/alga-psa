@@ -1748,5 +1748,75 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/components/schemas/EmailOAuthState",
     "reason": "Email OAuth state is now an opaque signed token, so the EmailOAuthState schema of the old decodable state no longer describes anything. No operation referenced it. The initiate response still returns state as a string; clients must not decode it."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1clients/post/responses/201/content/application~1json/schema/$ref",
+    "reason": "Client create billing permission (alga-2027-0003978): the create response now has its own schema so it can document the optional data.warnings list. Its data is the same client object as before plus that optional field; the fields returned are unchanged."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1clients/post/responses/201/content/application~1json/schema/$ref",
+    "reason": "Client create billing permission (alga-2027-0003978): the create response now has its own schema so it can document the optional data.warnings list. Its data is the same client object as before plus that optional field; the fields returned are unchanged."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm/get/responses/200/content/application~1json/schema",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}/get/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}~1device-sync/put/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}~1sync/post/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm/get/responses/200/content/application~1json/schema",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}/get/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}~1device-sync/put/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}~1sync/post/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketTemplateCreateBody/properties/tags/maxItems",
+    "reason": "Ticket template requests count up to 50 distinct definitions across both tag fields. Removing the raw array cap accepts repeated names and preserves name-only requests within the original limit."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketTemplateUpdateBody/properties/tags/maxItems",
+    "reason": "Ticket template requests count up to 50 distinct definitions across both tag fields. Removing the raw array cap accepts repeated names and preserves name-only requests within the original limit."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketTemplateCreateBody/properties/tags/maxItems",
+    "reason": "Ticket template requests count up to 50 distinct definitions across both tag fields. Removing the raw array cap accepts repeated names and preserves name-only requests within the original limit."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketTemplateUpdateBody/properties/tags/maxItems",
+    "reason": "Ticket template requests count up to 50 distinct definitions across both tag fields. Removing the raw array cap accepts repeated names and preserves name-only requests within the original limit."
   }
 ]

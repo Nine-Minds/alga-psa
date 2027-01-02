@@ -6,6 +6,7 @@ import { notCarriedId, statedId } from './transferBlockers';
 import { LOOKED_UP_TARGETS, NAMED_IN_TEXTS, composedTexts, jsonReferenceDocuments, mapJsonReferences, packagedText } from './workspaceJsonReferences';
 import { RecordTypes, lookedUpColumns } from './lookedUpLinks';
 import { ownRows } from './ownRows';
+import { exportWorkflowTagSelections } from '@alga-psa/workflows/persistence';
 import { creditProvenance } from './workspaceCredit';
 import { MARKETPLACE_SOURCE_COLUMNS, MarketplaceRecords } from './marketplaceRecords';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
@@ -421,7 +422,15 @@ export async function exportWorkspaceRecords(
     if (entity === 'ticket_reactions') query = query.whereRaw('?', [mainStreamCommentRefSql(trx, mapping.table)]);
     // Attachments are all read, marked: a named one's document has to be withheld below.
     if (entity === 'conversation_files') query = query.select({ main_stream: mainStreamCommentRefSql(trx, mapping.table) });
+    if (entity === 'workflow_versions' && info.legacy_tag_bindings) query = query.select('legacy_tag_bindings');
     let native = await query;
+    // A tag has another identity in another tenant, so a workflow names its tags in the package, as a workflow bundle does.
+    const steps = entity === 'workflow_definitions' ? 'draft_definition' : entity === 'workflow_versions' ? 'definition_json' : undefined;
+    if (steps) {
+      for (const row of native) {
+        if (row[steps]) row[steps] = await exportWorkflowTagSelections(trx, tenant, row[steps], row.legacy_tag_bindings?.by_literal);
+      }
+    }
     if (native.length > WORKSPACE_EXPORT_ROWS_PER_ENTITY) throw new WorkspaceExportLimitError('rowsPerEntity', entity, WORKSPACE_EXPORT_ROWS_PER_ENTITY);
     if (entity === 'conversation_files') {
       for (const row of native) if (row.main_stream === false) conversationOnly.add(String(row.document_id));

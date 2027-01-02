@@ -64,4 +64,52 @@ describe('isFeatureFlagEnabled', () => {
     ).resolves.toBe(true);
     expect(checker).toHaveBeenCalledWith('marketing-module', context);
   });
+
+  it('distinguishes not_configured from lookup_failed in evaluateFeatureFlag and preserves checker reason', async () => {
+    const { evaluateFeatureFlag, registerFeatureFlagChecker } = await import('./features');
+
+    await expect(evaluateFeatureFlag('alga-pay', { tenantId: 'tenant-a' })).resolves.toEqual({
+      status: 'unavailable',
+      enabled: false,
+      reason: 'not_configured',
+    });
+
+    registerFeatureFlagChecker(async () => ({
+      status: 'unavailable',
+      enabled: false,
+      reason: 'not_configured',
+    }));
+    await expect(evaluateFeatureFlag('alga-pay', { tenantId: 'tenant-a' })).resolves.toEqual({
+      status: 'unavailable',
+      enabled: false,
+      reason: 'not_configured',
+    });
+
+    registerFeatureFlagChecker(async () => ({
+      status: 'unavailable',
+      enabled: false,
+      reason: 'lookup_failed',
+    }));
+    await expect(evaluateFeatureFlag('alga-pay', { tenantId: 'tenant-a' })).resolves.toEqual({
+      status: 'unavailable',
+      enabled: false,
+      reason: 'lookup_failed',
+    });
+
+    registerFeatureFlagChecker(async () => undefined as never);
+    await expect(evaluateFeatureFlag('alga-pay', { tenantId: 'tenant-a' })).resolves.toEqual({
+      status: 'unavailable',
+      enabled: false,
+      reason: 'lookup_failed',
+    });
+
+    registerFeatureFlagChecker(async () => {
+      throw new Error('PostHog timeout');
+    });
+    await expect(evaluateFeatureFlag('alga-pay', { tenantId: 'tenant-a' })).resolves.toEqual({
+      status: 'unavailable',
+      enabled: false,
+      reason: 'lookup_failed',
+    });
+  });
 });

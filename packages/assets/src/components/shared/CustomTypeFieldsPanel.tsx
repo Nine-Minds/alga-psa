@@ -40,7 +40,7 @@ export function CustomTypeFieldsPanel({
         return (
           <NumericInput
             id={fieldId}
-            className={`mt-1 ${errorClass}`}
+            className={`mt-fact ${errorClass}`}
             disabled={disabled}
             maxDecimals={20}
             value={typeof value === 'number' ? value : undefined}
@@ -65,7 +65,7 @@ export function CustomTypeFieldsPanel({
             options={(field.options ?? []).map((option) => ({ value: option, label: option }))}
             value={typeof value === 'string' ? value : ''}
             onValueChange={(next) => onChange(field.key, next)}
-            className={`mt-1 ${errorClass}`}
+            className={`mt-fact ${errorClass}`}
             disabled={disabled}
           />
         );
@@ -76,7 +76,7 @@ export function CustomTypeFieldsPanel({
             type="url"
             value={typeof value === 'string' ? value : ''}
             onChange={(e) => onChange(field.key, e.target.value)}
-            className={`mt-1 ${errorClass}`}
+            className={`mt-fact ${errorClass}`}
             disabled={disabled}
           />
         );
@@ -87,7 +87,7 @@ export function CustomTypeFieldsPanel({
             id={fieldId}
             value={typeof value === 'string' ? value : ''}
             onChange={(e) => onChange(field.key, e.target.value)}
-            className={`mt-1 ${errorClass}`}
+            className={`mt-fact ${errorClass}`}
             disabled={disabled}
           />
         );
@@ -121,7 +121,7 @@ export function CustomTypeFieldsPanel({
             </label>
             {renderControl(field)}
             {error && (
-              <p id={`${fieldId}-error`} className="mt-1 text-sm text-red-600">
+              <p id={`${fieldId}-error`} className="mt-title text-sm text-red-600">
                 {error}
               </p>
             )}

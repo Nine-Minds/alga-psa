@@ -131,6 +131,136 @@
           }
         ]
       }
+    },
+    {
+      "match": {
+        "method": "get",
+        "path": "/api/v1/projects/{id}/external-links"
+      },
+      "metadata": {
+        "displayName": "List Project External Links",
+        "summary": "List external links for a project",
+        "description": "Returns the links from the project to records in other systems (Jira, GitHub, Trello, Asana, Linear, Azure DevOps, custom systems). Each entry carries the registry key, realm (site), external id, relationship (origin/mirror/reference), external_status and a display object with a readable label and the address to open. Links on the project's tasks are not included: use GET /api/v1/projects/tasks/{taskId}/external-links for those.",
+        "rbacResource": "project",
+        "approvalRequired": false
+      }
+    },
+    {
+      "match": {
+        "method": "post",
+        "path": "/api/v1/projects/{id}/external-links"
+      },
+      "metadata": {
+        "displayName": "Add Project External Link",
+        "summary": "Add an external link to a project",
+        "description": "Links the project to a record in another system. A second origin link is refused with 409 origin_exists, and an external record that is already linked (same system, realm and external_id) with 409 duplicate_external_link. Send an http(s) url when the system has no URL pattern. When realm is omitted and the url is a recognised address of the same external_id, realm is read from the url. Check GET /api/v1/projects/by-external-link first when the record may be linked already.",
+        "rbacResource": "project",
+        "approvalRequired": true
+      }
+    },
+    {
+      "match": {
+        "method": "patch",
+        "path": "/api/v1/projects/{id}/external-links/{linkId}"
+      },
+      "metadata": {
+        "displayName": "Update Project External Link",
+        "summary": "Update a project external link",
+        "description": "Changes relationship, url, title, actor, external_status, external_updated_at, last_synced_at or metadata of a link on the project. system, realm and external_id cannot be changed: remove the link and add another.",
+        "rbacResource": "project",
+        "approvalRequired": true
+      }
+    },
+    {
+      "match": {
+        "method": "delete",
+        "path": "/api/v1/projects/{id}/external-links/{linkId}"
+      },
+      "metadata": {
+        "displayName": "Remove Project External Link",
+        "summary": "Remove an external link from a project",
+        "description": "Removes a link from the project. The record in the other system is not changed.",
+        "rbacResource": "project",
+        "approvalRequired": true
+      }
+    },
+    {
+      "match": {
+        "method": "get",
+        "path": "/api/v1/projects/by-external-link"
+      },
+      "metadata": {
+        "displayName": "Find Project By External Link",
+        "summary": "Find a project by its external record",
+        "description": "Returns the project linked to a system/external_id pair, with the link. Returns 404 when no project the caller may see carries the record, and 409 ambiguous_external_link when realm is omitted and the record is linked on more than one site: repeat the call with realm instead of picking one. Use it to look for an existing project before creating one from an external source.",
+        "rbacResource": "project",
+        "approvalRequired": false
+      }
+    },
+    {
+      "match": {
+        "method": "get",
+        "path": "/api/v1/projects/tasks/{taskId}/external-links"
+      },
+      "metadata": {
+        "displayName": "List Project Task External Links",
+        "summary": "List external links for a project task",
+        "description": "Returns the links from the project task to records in other systems (Jira, GitHub, Trello, Asana, Linear, Azure DevOps, custom systems). Each entry carries the registry key, realm (site), external id, relationship (origin/mirror/reference), external_status and a display object with a readable label and the address to open. Links on the task's comments are included when the caller may read them.",
+        "rbacResource": "project",
+        "approvalRequired": false
+      }
+    },
+    {
+      "match": {
+        "method": "post",
+        "path": "/api/v1/projects/tasks/{taskId}/external-links"
+      },
+      "metadata": {
+        "displayName": "Add Project Task External Link",
+        "summary": "Add an external link to a project task",
+        "description": "Links the project task to a record in another system. It goes on the task itself unless entity_type is 'project_task_comment' with a comment_id. A second origin link is refused with 409 origin_exists, and an external record that is already linked (same system, realm and external_id) with 409 duplicate_external_link. Send an http(s) url when the system has no URL pattern. When realm is omitted and the url is a recognised address of the same external_id, realm is read from the url. Check GET /api/v1/projects/tasks/by-external-link first when the record may be linked already. To link a task while creating it, send external_links on POST /api/v1/projects/{id}/phases/{phaseId}/tasks instead.",
+        "rbacResource": "project",
+        "approvalRequired": true
+      }
+    },
+    {
+      "match": {
+        "method": "patch",
+        "path": "/api/v1/projects/tasks/{taskId}/external-links/{linkId}"
+      },
+      "metadata": {
+        "displayName": "Update Project Task External Link",
+        "summary": "Update a project task external link",
+        "description": "Changes relationship, url, title, actor, external_status, external_updated_at, last_synced_at or metadata of a link on the project task. system, realm and external_id cannot be changed: remove the link and add another.",
+        "rbacResource": "project",
+        "approvalRequired": true
+      }
+    },
+    {
+      "match": {
+        "method": "delete",
+        "path": "/api/v1/projects/tasks/{taskId}/external-links/{linkId}"
+      },
+      "metadata": {
+        "displayName": "Remove Project Task External Link",
+        "summary": "Remove an external link from a project task",
+        "description": "Removes a link from the project task. The record in the other system is not changed.",
+        "rbacResource": "project",
+        "approvalRequired": true
+      }
+    },
+    {
+      "match": {
+        "method": "get",
+        "path": "/api/v1/projects/tasks/by-external-link"
+      },
+      "metadata": {
+        "displayName": "Find Project Task By External Link",
+        "summary": "Find a project task by its external record",
+        "description": "Returns the project task linked to a system/external_id pair, with the link. Returns 404 when no project task the caller may see carries the record, and 409 ambiguous_external_link when realm is omitted and the record is linked on more than one site: repeat the call with realm instead of picking one. Use it to look for an existing project task before creating one from an external source.",
+        "rbacResource": "project",
+        "approvalRequired": false
+      }
     }
   ]
 }

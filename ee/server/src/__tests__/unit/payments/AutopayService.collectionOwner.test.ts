@@ -50,6 +50,7 @@ vi.mock('../../../lib/payments/StripePaymentProvider', async (importOriginal) =>
       const amount = await verifyAmount();
       return amount === null ? null : mocks.chargeSavedPaymentMethod({ ...request, amount });
     },
+    prepareSavedPaymentMethodCharge: async (request: Record<string, unknown>) => () => mocks.chargeSavedPaymentMethod(request),
     retrieveAttemptPaymentIntent: mocks.retrieveAttemptPaymentIntent,
   })),
 }));
@@ -60,6 +61,7 @@ vi.mock('../../../lib/temporal/invoiceAutopay', () => ({
 }));
 vi.mock('../../../lib/payments/stripeWebhookEvents', () => ({ reconcileStripeWebhookEvents: vi.fn() }));
 vi.mock('@alga-psa/billing/services/directCollectionState', () => ({
+  hasUnreconciledStripeRefund: vi.fn(async () => false),
   hasDirectCheckoutExposure: vi.fn(async () => mocks.pendingCheckout),
   hasGuardedActiveDirectCheckout: vi.fn(async () => false),
   hasPendingDirectCheckout: vi.fn(async () => mocks.pendingCheckout),
@@ -68,7 +70,8 @@ vi.mock('@alga-psa/email', () => ({ getSystemEmailService: vi.fn() }));
 vi.mock('@alga-psa/billing/services/invoiceBillingRecipientService', () => ({ resolveInvoiceBillingRecipient: vi.fn() }));
 vi.mock('@alga-psa/billing/lib/payments/invoicePaymentUrls', () => ({ buildDurablePaymentUrl: vi.fn(), buildPortalInvoiceUrl: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn() }));
-vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
+vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', async (importOriginal) => ({
+  ...(await importOriginal() as typeof import('@alga-psa/billing/services/invoiceCollectionOwner')),
   resolveInvoiceCollectionOwner: vi.fn(async ({
     invoiceId, directAutopay, allowDirectCheckoutRecovery,
   }: { invoiceId: string; directAutopay?: { attemptId?: string }; allowDirectCheckoutRecovery?: boolean }) => {
@@ -79,8 +82,6 @@ vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
       verifiedBalanceDue: directAutopay ? mocks.verifiedBalanceDue : undefined,
     };
   }),
-  ownerPermitsDirectAutopay: ({ owner, reason }: { owner: string; reason?: string }) =>
-    owner === 'direct' || (owner === 'none' && reason === 'direct-assumed'),
 }));
 
 vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', () => ({
@@ -157,7 +158,7 @@ describe('AutopayService collection-owner guard', () => {
     expect(mocks.signalInvoiceAutopay).toHaveBeenCalledWith('t1', 'inv-1', 'chargeNow');
   });
 
-  it.each(['algapay', 'offline'])('%s owner: no workflow is started and charge-now is refused', async (owner) => {
+  it.each(['algapay', 'offline', 'none'])('%s owner: no workflow is started and charge-now is refused', async (owner) => {
     mocks.defaultOwner = owner;
     await AutopayService.startInvoiceAutopay('t1', 'inv-1');
     expect(await AutopayService.chargeInvoiceNow('t1', 'inv-1')).toBe(false);
@@ -425,7 +426,7 @@ describe('AutopayService collection-owner guard', () => {
     }
     if (mocks.enabled) {
       expect(resolveInvoiceCollectionOwner).toHaveBeenCalledWith(expect.objectContaining({
-        failClosedOnDirectLookupError: true, directAutopay: { attemptId: 'att-direct' },
+        failClosedOnDirectLookupError: true, verifyDelegatedCheckout: true, directAutopay: { attemptId: 'att-direct' },
       }));
     }
     if (scenario.startsWith('reserved') || scenario === 'lookup-failed' || scenario === 'lookup-lost-after-claim-flag-off' ||

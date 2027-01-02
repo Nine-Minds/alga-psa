@@ -511,22 +511,10 @@
     "configurationTitle": "Échec de la connexion",
     "configurationMessage": "La connexion a échoué. Veuillez réessayer ou contacter votre prestataire de services.",
     "registration": {
-      "messages": {
-        "verified": "Utilisateur vérifié et inscrit avec succès"
-      },
-      "errors": {
-        "verifyFailed": "Impossible de vérifier et d’inscrire l’utilisateur",
-        "invalidToken": "Jeton non valide",
-        "tokenExpired": "Jeton expiré",
-        "tokenNotActive": "Le jeton n’est pas encore actif",
-        "unknown": "Erreur inconnue"
-      },
       "user": "Utilisateur",
       "clientPortalUser": "Utilisateur du portail client",
       "mspUser": "Utilisateur MSP",
-      "resetExpiration": "1 heure",
-      "verificationExpiration": "24 heures",
-      "superadminRole": "Rôle de superadministrateur"
+      "resetExpiration": "1 heure"
     },
     "clientLogoAlt": "Logo de l'entreprise",
     "logoAlt": "Logo",

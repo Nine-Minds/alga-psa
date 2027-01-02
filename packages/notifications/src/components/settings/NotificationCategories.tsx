@@ -100,7 +100,7 @@ function NotificationCategoriesLoader() {
 
   if (!categories) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('notifications.categoriesUi.loading', 'Loading notification categories...')}
@@ -380,7 +380,7 @@ function NotificationCategoriesContent({
               className="flex items-center"
               id={`expand-category-${record.id}`}
             >
-              <div className="p-1 mr-2">
+              <div className="p-fact mr-toolbar">
                 {isLoading ? (
                   <LoadingIndicator spinnerProps={{ size: 'sm' }} />
                 ) : isExpanded ? (
@@ -391,10 +391,10 @@ function NotificationCategoriesContent({
               </div>
               <span className={`font-semibold ${rowHasChanges(record) ? 'text-blue-600' : 'text-gray-700'}`}>
                 {record.name === 'Reports' ? reportText('page.title', { defaultValue: 'Reports' }) : value}
-                {rowHasChanges(record) && <span className="ml-1 text-xs">*</span>}
+                {rowHasChanges(record) && <span className="ml-toolbar text-xs">*</span>}
               </span>
               {record.is_locked && (
-                <span className="ml-2 flex items-center text-gray-400" title={t('notifications.categoriesUi.tooltips.cannotDisable', 'This category cannot be disabled')}>
+                <span className="ml-toolbar flex items-center text-gray-400" title={t('notifications.categoriesUi.tooltips.cannotDisable', 'This category cannot be disabled')}>
                   <Lock className="h-3.5 w-3.5" />
                 </span>
               )}
@@ -402,12 +402,12 @@ function NotificationCategoriesContent({
           );
         } else {
           return (
-            <div className="flex items-center pl-8">
-              <CornerDownRight className="h-3 w-3 text-muted-foreground mr-2" />
+            <div className="flex items-center pl-indent">
+              <CornerDownRight className="h-3 w-3 text-muted-foreground mr-toolbar" />
               <span className={`font-medium ${rowHasChanges(record) ? 'text-blue-600' : 'text-gray-700'}`}>
                 {record.name === 'Scheduled Report Delivery'
                   ? reportText('scheduledReports.title', { defaultValue: 'Scheduled reports' }) : value}
-                {rowHasChanges(record) && <span className="ml-1 text-xs">*</span>}
+                {rowHasChanges(record) && <span className="ml-toolbar text-xs">*</span>}
               </span>
             </div>
           );
@@ -509,7 +509,7 @@ function NotificationCategoriesContent({
             <div onClick={(e) => e.stopPropagation()}>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button id={`category-${value}-actions-button`} variant="ghost" className="h-8 w-8 p-0">
+                  <Button id={`category-${value}-actions-button`} variant="ghost" size="icon-xs">
                     <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -556,7 +556,7 @@ function NotificationCategoriesContent({
             <div onClick={(e) => e.stopPropagation()}>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button id={`subtype-${value}-actions-button`} variant="ghost" className="h-8 w-8 p-0">
+                  <Button id={`subtype-${value}-actions-button`} variant="ghost" size="icon-xs">
                     <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -589,7 +589,7 @@ function NotificationCategoriesContent({
         <p>
           {t('notifications.categoriesUi.help.intro', 'Control which email notification types are available and set defaults for new users.')}
         </p>
-        <ul className="mt-fact ml-4 list-disc space-y-fact">
+        <ul className="mt-fact ml-indent list-disc space-y-fact">
           <li><strong>{t('notifications.categoriesUi.help.enabledLabel', 'Enabled:')}</strong> {t('notifications.categoriesUi.help.enabledDescription', 'Controls whether this notification type is active')}</li>
           <li><strong>{t('notifications.categoriesUi.help.defaultLabel', 'Default for users:')}</strong> {t('notifications.categoriesUi.help.defaultDescription', 'Sets whether new users have this notification enabled by default')}</li>
         </ul>

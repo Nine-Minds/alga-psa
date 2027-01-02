@@ -1,4 +1,5 @@
 import { normalizePaymentTerms } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { resolveTenantDefaultPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { mappedInvoiceTerm } from './invoicePaymentTerm';
 import type { InvoiceTermSnapshot } from '@alga-psa/types';
@@ -49,6 +50,7 @@ type DbInvoice = InvoiceTermSnapshot & {
   client_id?: string | null;
   currency_code?: string | null;
   tax_source?: string | null;
+  tax_provider?: string | null;
 };
 
 type DbCharge = {
@@ -195,6 +197,20 @@ export class QuickBooksCSVAdapter implements AccountingExportAdapter {
     const linesByInvoice = this.groupBy(context.lines, (line) => line.document_id);
     const documents: AccountingExportDocument[] = [];
     let invoicesWithExternalTax = 0;
+    let providerTaxCodeResolved = false;
+    let providerTaxCode = '';
+    const resolveProviderTaxCode = async (): Promise<string> => {
+      if (!providerTaxCodeResolved) {
+        const taxMapping = await resolver.resolveProviderTaxCodeMapping({
+          tenantId: context.batch.tenant,
+          adapterType: this.type,
+          targetRealm: context.batch.target_realm
+        });
+        providerTaxCode = taxMapping?.external_entity_id ?? '';
+        providerTaxCodeResolved = true;
+      }
+      return providerTaxCode;
+    };
 
     for (const [invoiceId, exportLines] of linesByInvoice.entries()) {
       const invoice = invoicesById.get(invoiceId);
@@ -215,6 +231,7 @@ export class QuickBooksCSVAdapter implements AccountingExportAdapter {
       // Determine if tax should be excluded based on invoice's tax_source setting
       // 'external' or 'pending_external' means tax will be calculated by QuickBooks
       const shouldExcludeTax = invoice.tax_source === 'external' || invoice.tax_source === 'pending_external';
+      const isProviderInvoice = isTaxProviderInvoice(invoice);
       const currency = invoice.currency_code ?? 'USD';
       if (shouldExcludeTax) {
         invoicesWithExternalTax++;
@@ -282,14 +299,22 @@ export class QuickBooksCSVAdapter implements AccountingExportAdapter {
 
         // Resolve tax code if applicable
         let taxCode = '';
-        if (!shouldExcludeTax && charge.tax_region) {
-          const taxMapping = await resolver.resolveTaxCodeMapping({
-            tenantId: context.batch.tenant,
-            adapterType: this.type,
-            taxRegionId: charge.tax_region,
-            targetRealm: context.batch.target_realm
-          });
-          taxCode = taxMapping?.external_entity_id ?? '';
+        if (!shouldExcludeTax) {
+          if (isProviderInvoice) {
+            const lineNeedsProviderTaxCode =
+              (!charge.is_discount && charge.is_taxable !== false) || Number(charge.tax_amount ?? 0) !== 0;
+            if (lineNeedsProviderTaxCode) {
+              taxCode = await resolveProviderTaxCode();
+            }
+          } else if (charge.tax_region) {
+            const taxMapping = await resolver.resolveTaxCodeMapping({
+              tenantId: context.batch.tenant,
+              adapterType: this.type,
+              taxRegionId: charge.tax_region,
+              targetRealm: context.batch.target_realm
+            });
+            taxCode = taxMapping?.external_entity_id ?? '';
+          }
         }
 
       let legacyTerm: string | null = null;
@@ -563,7 +588,8 @@ export class QuickBooksCSVAdapter implements AccountingExportAdapter {
         'total_amount',
         'client_id',
         'currency_code',
-        'tax_source'
+        'tax_source',
+        'tax_provider'
       )
       .whereIn('invoice_id', invoiceIds);
 

@@ -511,22 +511,10 @@
     "configurationTitle": "Accesso non riuscito",
     "configurationMessage": "L'accesso non è riuscito. Riprova oppure contatta il tuo fornitore di servizi.",
     "registration": {
-      "messages": {
-        "verified": "Utente verificato e registrato correttamente"
-      },
-      "errors": {
-        "verifyFailed": "Impossibile verificare e registrare l’utente",
-        "invalidToken": "Token non valido",
-        "tokenExpired": "Token scaduto",
-        "tokenNotActive": "Il token non è ancora attivo",
-        "unknown": "Errore sconosciuto"
-      },
       "user": "Utente",
       "clientPortalUser": "Utente del portale clienti",
       "mspUser": "Utente MSP",
-      "resetExpiration": "1 ora",
-      "verificationExpiration": "24 ore",
-      "superadminRole": "Ruolo di superamministratore"
+      "resetExpiration": "1 ora"
     },
     "clientLogoAlt": "Logo aziendale",
     "logoAlt": "Logo",

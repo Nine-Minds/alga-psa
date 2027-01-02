@@ -6,7 +6,7 @@ import { ITag } from '@alga-psa/types';
 import HoursProgressBar from './HoursProgressBar';
 import { calculateProjectCompletion } from '@alga-psa/projects/lib/projectUtils';
 import { projectScreenOffers } from '../lib/projectSurface';
-import { Boxes, Download, Edit2, Mail, Package, Printer, Save, Settings2 } from 'lucide-react';
+import { Boxes, Download, Edit2, ExternalLink, Mail, Package, Printer, Save, Settings2 } from 'lucide-react';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -18,6 +18,7 @@ import { TagManager } from '@alga-psa/tags/components';
 import { toast } from 'react-hot-toast';
 import CreateTemplateDialog from './project-templates/CreateTemplateDialog';
 import ProjectMaterialsDrawer from './ProjectMaterialsDrawer';
+import { ProjectExternalLinksFact, ProjectExternalLinksPanel, useProjectExternalLinks } from './ProjectExternalLinks';
 import ProjectTaskExportDialog from './ProjectTaskExportDialog';
 import SendStatusUpdateDialog from './SendStatusUpdateDialog';
 import { useProjectBillingIntegration } from '../context/ProjectBillingIntegrationContext';
@@ -85,6 +86,7 @@ export default function ProjectInfo({
   const materialsOffered = projectScreenOffers(projectSource.screen, 'project_materials');
   const projectFrozen = freezeProjectEdit || projectSource.screen.freezeProjectEdit;
   const backHref = projectSource.screen.backHref;
+  const [externalLinks, setExternalLinks] = useProjectExternalLinks(project.project_id, manageOffered);
   const { openDrawer, closeDrawer } = useDrawer();
   const { selectedTaskIds } = useTaskSelection();
   const selectedTaskCount = selectedTaskIds.size;
@@ -125,7 +127,7 @@ export default function ProjectInfo({
       if (metricsResult.status === 'fulfilled') {
         const metrics = metricsResult.value;
         // The budget section renders only with a budget: a seat technician's metrics carry none (the keys are absent).
-        setProjectMetrics(metrics.budgetedHours === undefined ? null : {
+        setProjectMetrics(metrics.budgetedHours == null ? null : {
           taskCompletionPercentage: metrics.taskCompletionPercentage,
           hoursCompletionPercentage: metrics.hoursCompletionPercentage || 0,
           budgetedHours: metrics.budgetedHours || 0,
@@ -202,6 +204,19 @@ export default function ProjectInfo({
     );
   };
 
+  const handleExternalLinksClick = () => {
+    openDrawer(
+      <ProjectExternalLinksPanel
+        projectId={currentProject.project_id}
+        onLinksChanged={setExternalLinks}
+        readOnly={projectFrozen || projectSource.screen.readOnly}
+      />,
+      undefined,
+      undefined,
+      '560px'
+    );
+  };
+
   return (
     <>
       <RecordHeading
@@ -254,6 +269,12 @@ export default function ProjectInfo({
                 onSelect: handleMaterialsClick,
               }] : []),
               {
+                id: 'project-external-links-button',
+                label: t('projectInfo.externalLinks', 'External links'),
+                icon: ExternalLink,
+                onSelect: handleExternalLinksClick,
+              },
+              {
                 id: 'project-staging-button',
                 label: t('projectInfo.staging', 'Staging'),
                 icon: Package,
@@ -262,7 +283,7 @@ export default function ProjectInfo({
             ]}
             primary={(
               <Button id="edit-project-button" onClick={handleEditClick}>
-                <Edit2 className="mr-toolbar h-4 w-4" />
+                <Edit2 className="h-4 w-4" />
                 {t('common:actions.edit', 'Edit')}
               </Button>
             )}
@@ -284,6 +305,8 @@ export default function ProjectInfo({
           <span>{contact?.full_name || t('projectInfo.notAvailable', 'N/A')}</span>
         </div>
 
+        <ProjectExternalLinksFact links={externalLinks} />
+
         {/* Project Budget Section - takes remaining space */}
         {Object.hasOwn(project, 'budgeted_hours') && projectMetrics && (
           <div className="flex min-w-60 flex-1 items-center gap-label">
@@ -299,7 +322,7 @@ export default function ProjectInfo({
                   height={8}
                   showTooltip={true}
                   tooltipContent={
-                    <div className="p-2">
+                    <div className="p-inset">
                       <p className="font-medium">{t('hoursUsage', 'Hours usage')}</p>
                       <p className="text-sm">{t('hoursUsedDetail', '{{spent}} of {{budgeted}} hours used', { spent: projectMetrics.spentHours.toFixed(1), budgeted: projectMetrics.budgetedHours.toFixed(1) })}</p>
                       <p className="text-sm">{t('hoursRemaining', '{{remaining}} hours remaining', { remaining: projectMetrics.remainingHours.toFixed(1) })}</p>

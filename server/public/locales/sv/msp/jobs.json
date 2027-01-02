@@ -96,6 +96,7 @@
     }
   },
   "stepHistory": {
+    "bankPaymentPending": "E-postmeddelandet skickades inte eftersom en bankbetalning väntar på att slutföras.",
     "title": "Jobbsteg",
     "labels": {
       "processed": "Bearbetat:",

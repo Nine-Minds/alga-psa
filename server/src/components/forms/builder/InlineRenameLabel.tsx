@@ -98,7 +98,7 @@ export function InlineRenameLabel({
             setEditing(false);
           }
         }}
-        className={`w-full max-w-full rounded border border-[rgb(var(--color-primary-400))] bg-[rgb(var(--color-background))] px-1 py-0 text-inherit font-inherit focus:outline-none focus:ring-1 focus:ring-[rgb(var(--color-primary-400))] ${className ?? ''}`.trim()}
+        className={`w-full max-w-full rounded border border-[rgb(var(--color-primary-400))] bg-[rgb(var(--color-background))] px-fact py-0 text-inherit font-inherit focus:outline-none focus:ring-1 focus:ring-[rgb(var(--color-primary-400))] ${className ?? ''}`.trim()}
       />
     );
   }
@@ -107,7 +107,7 @@ export function InlineRenameLabel({
     <span
       id={id}
       title={editable ? renameHint : undefined}
-      className={`${editable ? 'cursor-text rounded px-0.5 hover:bg-[rgb(var(--color-border-100))]' : ''} ${className ?? ''}`.trim()}
+      className={`${editable ? 'cursor-text rounded px-fact hover:bg-[rgb(var(--color-border-100))]' : ''} ${className ?? ''}`.trim()}
       onClick={(event) => {
         if (!editable) return;
         event.stopPropagation();

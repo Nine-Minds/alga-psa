@@ -495,22 +495,10 @@
     "configurationTitle": "Falha no login",
     "configurationMessage": "O login falhou. Tente novamente ou fale com seu prestador de serviços.",
     "registration": {
-      "messages": {
-        "verified": "Usuário verificado e registrado com sucesso"
-      },
-      "errors": {
-        "verifyFailed": "Falha ao verificar e registrar o usuário",
-        "invalidToken": "Token inválido",
-        "tokenExpired": "Token expirado",
-        "tokenNotActive": "O token ainda não está ativo",
-        "unknown": "Erro desconhecido"
-      },
       "user": "Usuário",
       "clientPortalUser": "Usuário do portal do cliente",
       "mspUser": "Usuário MSP",
-      "resetExpiration": "1 hora",
-      "verificationExpiration": "24 horas",
-      "superadminRole": "Função de superadministrador"
+      "resetExpiration": "1 hora"
     },
     "clientLogoAlt": "Logotipo do cliente",
     "logoAlt": "Logotipo",

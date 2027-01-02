@@ -140,6 +140,9 @@ import {
   type RelationshipSqlCompileResult,
 } from '@alga-psa/authorization/kernel';
 import { createTicketReadScopeFromRules, createTicketReadScope, type TicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { createClientAccessDecider } from '@alga-psa/authorization/clientReadAuthorization';
+import { isClientTagFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import { buildTicketListItemsQuery, loadTicketRowsByReadTargets, type TicketReadTarget } from '../lib/ticketListReadProjection';
 import { redactTicketReadPayload, ticketProjectionRedactions, ticketReadMask } from '../lib/ticketReadRedaction';
@@ -3044,6 +3047,30 @@ export const getTicketBoardIds = withAuth(async (
   });
 });
 
+async function resolveClientTagCatalogClientIds(
+  trx: Knex.Transaction, tenant: string, user: IUserWithRoles,
+): Promise<string[] | null> {
+  if (!await hasPermission(user, 'client', 'read', trx)) return [];
+
+  const scope = await createClientScopeContext(trx, tenant, user);
+  const narrowing = await scope.narrowing('client');
+  if (!narrowing.narrowed) return null;
+
+  const db = tenantDb(trx, tenant);
+  const taggedClientIds = db.table('tag_mappings').where('tagged_type', 'client').select('tagged_id');
+  const clients = await narrowing.apply(db.table('clients'))
+    .whereIn('client_id', taggedClientIds)
+    .select<Array<{ client_id: string }>>('client_id');
+  if (clients.length === 0) return [];
+
+  const decide = await createClientAccessDecider(trx, tenant, user);
+  const decisions = await Promise.all(clients.map(decide));
+  return clients.flatMap(({ client_id }, index) => {
+    const { allowed, redactedFields } = decisions[index];
+    return allowed && !isClientTagFieldHidden(redactedFields) ? [client_id] : [];
+  });
+}
+
 /**
  * Get all options needed for ticket forms and filters
  * This consolidates multiple API calls into a single request
@@ -3153,9 +3180,9 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         seatAssigneeAudience
       );
 
-      // Contact and client tag definitions for the Requester tags / Client tags filters. A definition
-      // is listed when it has a mapping or something refers to it (tag_references), so a referenced tag
-      // (e.g. VIP under a display rule) stays selectable after its last mapping is removed.
+      const readableClientIds = await resolveClientTagCatalogClientIds(trx, tenant, user);
+      // References keep tags selectable after their last mapping is removed. They identify the
+      // referring configuration, so only an unrestricted client reader can use them for client tags.
       const partyTagMappings = scopedDb.table('tag_mappings as tm')
         .select(trx.raw('1'))
         .whereRaw('?? = ??', ['tm.tag_id', 'td.tag_id']);
@@ -3167,7 +3194,21 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
       const partyTagRows = await scopedDb.table('tag_definitions as td')
         .select('td.tag_id', 'td.tag_text', 'td.tagged_type', 'td.background_color', 'td.text_color')
         .whereIn('td.tagged_type', ['contact', 'client'])
-        .where((builder) => builder.whereExists(partyTagMappings).orWhereExists(partyTagRules))
+        .where((builder) => {
+          if (readableClientIds === null) {
+            builder.whereExists(partyTagMappings).orWhereExists(partyTagRules);
+            return;
+          }
+
+          builder.where((contactTags) => contactTags.where('td.tagged_type', 'contact')
+            .andWhere((eligible) => eligible.whereExists(partyTagMappings).orWhereExists(partyTagRules)));
+          if (readableClientIds.length > 0) {
+            const readableClientMappings = partyTagMappings.clone()
+              .where('tm.tagged_type', 'client')
+              .whereRaw('?? = ANY(?::uuid[])', ['tm.tagged_id', readableClientIds]);
+            builder.orWhere((clientTags) => clientTags.where('td.tagged_type', 'client').whereExists(readableClientMappings));
+          }
+        })
         .orderBy('td.tag_text', 'asc')
         .orderBy('td.created_at', 'asc');
       const toPartyTag = (row: any) => ({

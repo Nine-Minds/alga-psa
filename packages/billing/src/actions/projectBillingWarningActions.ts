@@ -2,10 +2,11 @@
 
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { createTenantKnex } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { IUserWithRoles, ProjectPaymentWarning, ProjectPaymentWarningKind } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { withProjectBillingActionErrors } from './projectBillingActionErrors';
+import { requireReadableProject } from './projectBillingAuthorization';
 
 // DTOs live in @alga-psa/types; re-exported here for existing consumers.
 
@@ -22,22 +23,26 @@ function warningKind(status: string): ProjectPaymentWarningKind {
   return 'payment_outstanding';
 }
 
+async function assertProjectWarningReadPermission(user: IUserWithRoles): Promise<void> {
+  if (user.user_type === 'client') {
+    throw new Error('Permission denied: project payment work warnings are for internal users');
+  }
+  if (!await hasPermission(user, 'project', 'read')) {
+    throw new Error('Permission denied: Cannot view project');
+  }
+}
+
 async function findPaymentWarning(
-  knex: Knex,
+  connection: Knex | Knex.Transaction,
   tenant: string,
   projectId: string,
 ): Promise<PaymentWarningRow | null> {
-  const row = await knex('project_billing_schedule_entries as entry')
-    .join('project_billing_configs as config', function joinConfig() {
-      this.on('config.tenant', '=', 'entry.tenant')
-        .andOn('config.config_id', '=', 'entry.config_id');
-    })
-    .join('invoices as invoice', function joinInvoice() {
-      this.on('invoice.tenant', '=', 'entry.tenant')
-        .andOn('invoice.invoice_id', '=', 'entry.invoice_id');
-    })
-    .where('entry.tenant', tenant)
-    .andWhere('config.project_id', projectId)
+  const db = tenantDb(connection, tenant);
+  const query = db.table('project_billing_schedule_entries as entry');
+  db.tenantJoin(query, 'project_billing_configs as config', 'config.config_id', 'entry.config_id');
+  db.tenantJoin(query, 'invoices as invoice', 'invoice.invoice_id', 'entry.invoice_id');
+  const row = await query
+    .where('config.project_id', projectId)
     .andWhere('entry.requires_payment_before_work', true)
     .whereNot('invoice.status', 'paid')
     .orderBy('entry.display_order', 'asc')
@@ -52,44 +57,30 @@ async function findPaymentWarning(
 }
 
 async function resolveTaskProjectId(
-  knex: Knex,
+  connection: Knex | Knex.Transaction,
   tenant: string,
   taskId: string,
 ): Promise<string> {
-  const row = await knex('project_tasks as task')
-    .join('project_phases as phase', function joinPhase() {
-      this.on('phase.tenant', '=', 'task.tenant')
-        .andOn('phase.phase_id', '=', 'task.phase_id');
-    })
-    .where('task.tenant', tenant)
-    .andWhere('task.task_id', taskId)
+  const db = tenantDb(connection, tenant);
+  const query = db.table('project_tasks as task');
+  db.tenantJoin(query, 'project_phases as phase', 'phase.phase_id', 'task.phase_id');
+  const row = await query
+    .where('task.task_id', taskId)
     .first<{ project_id: string }>('phase.project_id');
   if (!row) throw new Error('Project task not found');
   return row.project_id;
 }
 
-async function getWarningForProject(
-  user: IUserWithRoles,
+async function buildPaymentWarningForProject(
+  trx: Knex.Transaction,
   tenant: string,
+  user: IUserWithRoles,
   projectId: string,
 ): Promise<ProjectPaymentWarning | null> {
-  if (user.user_type === 'client') {
-    throw new Error('Permission denied: project payment work warnings are for internal users');
-  }
-  if (!await hasPermission(user, 'project', 'read')) {
-    throw new Error('Permission denied: Cannot view project');
-  }
-
-  const { knex } = await createTenantKnex();
-  const project = await knex('projects')
-    .where({ tenant, project_id: projectId })
-    .first('project_id');
-  if (!project) throw new Error('Project not found');
-
-  const row = await findPaymentWarning(knex, tenant, projectId);
+  const row = await findPaymentWarning(trx, tenant, projectId);
   if (!row) return null;
 
-  const canReadBilling = await hasPermission(user, 'billing', 'read', knex);
+  const canReadBilling = await hasPermission(user, 'billing', 'read', trx);
   if (!canReadBilling) {
     return {
       kind: warningKind(row.invoice_status),
@@ -110,14 +101,25 @@ export const getProjectPaymentWarning = withAuth(withProjectBillingActionErrors(
   user,
   { tenant },
   projectId: string,
-): Promise<ProjectPaymentWarning | null> => getWarningForProject(user, tenant, projectId)));
+): Promise<ProjectPaymentWarning | null> => {
+  await assertProjectWarningReadPermission(user);
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, async (trx) => {
+    await requireReadableProject(trx, tenant, user, projectId, 'Project not found');
+    return buildPaymentWarningForProject(trx, tenant, user, projectId);
+  });
+}));
 
 export const getProjectTaskPaymentWarning = withAuth(withProjectBillingActionErrors(async (
   user,
   { tenant },
   taskId: string,
 ): Promise<ProjectPaymentWarning | null> => {
+  await assertProjectWarningReadPermission(user);
   const { knex } = await createTenantKnex();
-  const projectId = await resolveTaskProjectId(knex, tenant, taskId);
-  return getWarningForProject(user, tenant, projectId);
+  return withTransaction(knex, async (trx) => {
+    const projectId = await resolveTaskProjectId(trx, tenant, taskId);
+    await requireReadableProject(trx, tenant, user, projectId, 'Project task not found');
+    return buildPaymentWarningForProject(trx, tenant, user, projectId);
+  });
 }));

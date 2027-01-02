@@ -1,6 +1,7 @@
 'use server';
 
 import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
+import type { ClientLocationContact } from '@alga-psa/types';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { BillingProfileAssignmentError } from '@alga-psa/shared/billingClients/billingProfileAssignment';
 import type { IClientLocation } from '@alga-psa/types';
@@ -158,11 +159,7 @@ export const getClientLocations = withAuth(async (user, { tenant }, clientId: st
   }
 });
 
-export interface ClientLocationContact {
-  contact_name_id: string;
-  full_name: string;
-  is_primary: boolean;
-}
+export type { ClientLocationContact } from '@alga-psa/types';
 
 async function readClientLocationContacts(
   trx: Knex.Transaction,

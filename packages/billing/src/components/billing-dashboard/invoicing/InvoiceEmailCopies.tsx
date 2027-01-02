@@ -82,7 +82,7 @@ export function InvoiceEmailCopies({
   const chip = (id: string, label: string, onRemove: () => void, skippedReason?: string) => (
     <li
       key={id}
-      className={`inline-flex max-w-full items-center gap-1 rounded-full border border-[rgb(var(--color-border-200))] py-0.5 pl-2 pr-1 text-xs ${
+      className={`inline-flex max-w-full items-center gap-toolbar rounded-full border border-[rgb(var(--color-border-200))] py-title pl-toolbar pr-fact text-xs ${
         skippedReason ? 'bg-muted text-muted-foreground' : 'bg-card'
       }`}
     >
@@ -90,10 +90,10 @@ export function InvoiceEmailCopies({
       <Button
         id={`invoice-email-copy-remove-${id}`}
         variant="ghost"
-        size="sm"
+        size="icon-bare"
         aria-label={t('sendEmail.copies.remove', { name: label, defaultValue: 'Do not send a copy to {{name}}' })}
         onClick={onRemove}
-        className="h-4 w-4 rounded-full p-0"
+        className="rounded-full"
       >
         <X className="h-3 w-3" />
       </Button>
@@ -101,13 +101,13 @@ export function InvoiceEmailCopies({
   );
 
   return (
-    <div className="mt-2 space-y-2 text-sm" data-automation-id={`send-invoice-copies-${invoiceId}`}>
+    <div className="mt-head space-y-head text-sm" data-automation-id={`send-invoice-copies-${invoiceId}`}>
       {(shown.length > 0 || extra.length > 0) && (
         <div className="flex items-start gap-toolbar">
           <span className="text-muted-foreground">
             {t('sendEmail.copies.label', { defaultValue: 'Copies' })}
           </span>
-          <ul className="flex min-w-0 flex-wrap gap-1">
+          <ul className="flex min-w-0 flex-wrap gap-toolbar">
             {shown.map((copy) => chip(
               `${invoiceId}-${copy.recipientId}`,
               copy.name && copy.email ? `${copy.name} <${copy.email}>` : copy.name || copy.email || '',

@@ -28,6 +28,43 @@ export const savedQuoteTotals = (quote: IQuote): SavedQuoteTotals => ({
   total_amount: savedAmount(quote.total_amount),
 });
 
+export type SavedTotalComparison = 'same' | 'different' | 'hidden';
+
+export interface ShownPreviewTotal {
+  /** Preview total in minor units; undefined when unavailable (failed, loading, or hidden). */
+  amount: number | undefined;
+  /** Currency code shown alongside the preview total. */
+  currencyCode: string;
+  /** True when the preview total rests on a hidden price. */
+  isHidden?: boolean;
+  /** True while the preview calculation is still in flight. */
+  isLoading?: boolean;
+  /** True when the preview calculation failed. */
+  failed?: boolean;
+}
+
+/**
+ * Compares the quote returned by a save against the preview total shown in the
+ * unsaved-changes dialog before saving.
+ */
+export function compareSavedTotalWithPreview(
+  savedQuote: IQuote,
+  shown: ShownPreviewTotal,
+): SavedTotalComparison {
+  const storedTotal = savedQuoteTotals(savedQuote).total_amount;
+  if (storedTotal === undefined || Number.isNaN(storedTotal)) {
+    return 'hidden';
+  }
+  if (shown.isHidden || shown.isLoading || shown.failed || shown.amount === undefined) {
+    return 'different';
+  }
+  const storedCurrency = savedQuote.currency_code || '';
+  if (storedTotal === shown.amount && storedCurrency === shown.currencyCode) {
+    return 'same';
+  }
+  return 'different';
+}
+
 /** The saved per-line tax, keyed the way the line editor looks rows up. */
 export const savedRowTaxById = (items: IQuoteItem[]): Record<string, QuoteDraftRowTax> =>
   Object.fromEntries(items.filter((item) => !item.is_discount).map((item) => [item.quote_item_id, {

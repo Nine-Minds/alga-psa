@@ -147,6 +147,7 @@ const nonMutatingActions: Record<string, readonly string[]> = {
     'getContactBillingProfiles',
   ],
   'clientActions.ts': [
+    'getClientLogoChangeAccess',
     'getAllClientsPaginated',
     'getClientsWithBillingCycleRangePaginated',
     'validateClientDeletion',

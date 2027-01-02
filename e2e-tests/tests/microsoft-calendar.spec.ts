@@ -75,13 +75,20 @@ if (process.env.E2E_EDITION !== 'enterprise') {
         await page.goto('/msp/schedule');
         const todayColumn = page.locator('.rbc-day-slot.rbc-today');
         const noonSlot = todayColumn.locator('.rbc-time-slot').nth(24);
-        await noonSlot.scrollIntoViewIfNeeded();
-        const slotBounds = await noonSlot.boundingBox();
-        if (!slotBounds) throw new Error('Today noon slot must be visible');
-        // Click the measured viewport point. locator.click on the entire day
-        // column scrolls that tall element again and invalidates slot coordinates.
-        await page.mouse.click(slotBounds.x + slotBounds.width / 2, slotBounds.y + slotBounds.height / 2);
         const newEntryDialog = page.getByRole('dialog', { name: 'New entry', exact: true });
+        // The calendar resets its scroll position when its data finishes loading,
+        // so a slot measured before that is stale: measure and click again.
+        await expect(async () => {
+          if (!await newEntryDialog.isVisible()) {
+            await noonSlot.scrollIntoViewIfNeeded();
+            const slotBounds = await noonSlot.boundingBox();
+            if (!slotBounds) throw new Error('Today noon slot must be visible');
+            // Click the measured viewport point. locator.click on the entire day
+            // column scrolls that tall element again and invalidates slot coordinates.
+            await page.mouse.click(slotBounds.x + slotBounds.width / 2, slotBounds.y + slotBounds.height / 2);
+          }
+          await expect(newEntryDialog).toBeVisible({ timeout: 5000 });
+        }).toPass({ timeout: 60000 });
         await newEntryDialog.locator('#title').fill(outboundTitle);
         await newEntryDialog.locator('#save-entry-btn').click();
         await expect(newEntryDialog).toBeHidden();

@@ -8,7 +8,9 @@ import {
 import { resolveXeroRealmAliases } from './accountingSync/xeroRealmIdentity';
 import {
   AUTOMATIC_DISCOUNT_MAPPING_ID,
-  DISCOUNT_MAPPING_ENTITY_TYPE
+  DISCOUNT_MAPPING_ENTITY_TYPE,
+  PROVIDER_TAX_MAPPING_ENTITY_TYPE,
+  PROVIDER_TAX_MAPPING_ID
 } from '@alga-psa/types';
 
 export interface MappingResolution {
@@ -99,6 +101,17 @@ export class AccountingMappingResolver {
       tenantId: params.tenantId,
       entityType: 'tax_code',
       entityId: params.taxRegionId,
+      source: 'tax_code',
+      targetRealm: params.targetRealm ?? null
+    });
+  }
+
+  async resolveProviderTaxCodeMapping(params: { tenantId?: string; adapterType: string; targetRealm?: string | null }): Promise<MappingResolution | null> {
+    return this.resolveGenericMapping({
+      adapterType: params.adapterType,
+      tenantId: params.tenantId,
+      entityType: PROVIDER_TAX_MAPPING_ENTITY_TYPE,
+      entityId: PROVIDER_TAX_MAPPING_ID,
       source: 'tax_code',
       targetRealm: params.targetRealm ?? null
     });

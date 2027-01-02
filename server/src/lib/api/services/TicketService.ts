@@ -187,7 +187,7 @@ import { loadDocumentVariant, type DocumentVariant } from './documents/documentV
 import { attachDocument } from './documents/attachDocument';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
-import { addMaterial, listMaterials, InsufficientStockError, MaterialValidationError } from '@alga-psa/inventory/lib';
+import { addMaterial, listMaterials, InsufficientStockError, insufficientStockMessageFrom, MaterialValidationError } from '@alga-psa/inventory/lib';
 import { v4 as uuidv4 } from 'uuid';
 // import { performanceTracker } from '../../analytics/performanceTracking';
 
@@ -1897,8 +1897,12 @@ export class TicketService extends BaseService<ITicket> {
       // B1: the REST path never passes allow_reserved_override — that is an interactive
       // confirm — so stock reserved or held for sales orders is a clean refusal here.
       if (error instanceof InsufficientStockError || name === 'InsufficientStockError') {
+        const includeCounts = await hasApiContextPermission(context, 'inventory', 'read', knex);
+        const message = error instanceof InsufficientStockError
+          ? insufficientStockMessageFrom(error, { includeCounts })
+          : (error as Error).message;
         throw new ValidationError('Validation failed', [
-          { path: ['quantity'], message: (error as Error).message },
+          { path: ['quantity'], message },
         ]);
       }
       throw error;

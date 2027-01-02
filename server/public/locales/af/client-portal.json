@@ -511,22 +511,10 @@
     "configurationTitle": "Aanmelding het misluk",
     "configurationMessage": "Aanmelding het misluk. Probeer weer of kontak u diensverskaffer.",
     "registration": {
-      "messages": {
-        "verified": "Die gebruiker is suksesvol geverifieer en geregistreer."
-      },
-      "errors": {
-        "verifyFailed": "Die gebruiker kon nie geverifieer en geregistreer word nie.",
-        "invalidToken": "Ongeldige token",
-        "tokenExpired": "Token het verval",
-        "tokenNotActive": "Token is nog nie aktief nie",
-        "unknown": "Onbekende fout"
-      },
       "user": "Gebruiker",
       "clientPortalUser": "Gebruiker van die kliënteportaal",
       "mspUser": "MSP-gebruiker",
-      "resetExpiration": "1 uur",
-      "verificationExpiration": "24 uur",
-      "superadminRole": "Rol van superadministrateur"
+      "resetExpiration": "1 uur"
     },
     "clientLogoAlt": "Kliëntlogo",
     "logoAlt": "Logo",

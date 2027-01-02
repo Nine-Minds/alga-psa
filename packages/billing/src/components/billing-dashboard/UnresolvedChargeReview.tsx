@@ -257,7 +257,7 @@ export function UnresolvedChargeReview({
                     >
                       {row.catalogPricingAcknowledgedAt ? (
                         <>
-                          <Check className="mr-1 h-4 w-4" />
+                          <Check className="h-4 w-4" />
                           {t('unresolvedReview.undoCatalogPricing', { defaultValue: 'Undo' })}
                         </>
                       ) : (

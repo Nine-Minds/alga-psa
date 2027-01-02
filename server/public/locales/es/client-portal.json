@@ -511,22 +511,10 @@
     "configurationTitle": "No se pudo iniciar sesión",
     "configurationMessage": "No se pudo iniciar sesión. Inténtelo de nuevo o póngase en contacto con su proveedor de servicios.",
     "registration": {
-      "messages": {
-        "verified": "Usuario verificado y registrado correctamente"
-      },
-      "errors": {
-        "verifyFailed": "No se pudo verificar y registrar al usuario",
-        "invalidToken": "Token inválido",
-        "tokenExpired": "Token vencido",
-        "tokenNotActive": "El token aún no está activo",
-        "unknown": "Error desconocido"
-      },
       "user": "Usuario",
       "clientPortalUser": "Usuario del portal del cliente",
       "mspUser": "Usuario MSP",
-      "resetExpiration": "1 hora",
-      "verificationExpiration": "24 horas",
-      "superadminRole": "Rol de superadministrador"
+      "resetExpiration": "1 hora"
     },
     "clientLogoAlt": "Logotipo de la empresa",
     "logoAlt": "Logotipo",

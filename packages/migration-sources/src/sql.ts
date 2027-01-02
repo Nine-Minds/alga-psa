@@ -257,7 +257,7 @@ export type TlsConnectFn = (options: Record<string, unknown>) => TlsSocketLike;
  * flag. A `strict` connection is TLS *before* the prelogin, established by the
  * driver's own `wrapWithTls`, and that `tls.connect` call passes no
  * `rejectUnauthorized` at all — so Node verifies, and the opt-in is silently
- * ignored (the same in the installed 19.2.2 and in 20.4.4, so there is no
+ * ignored (still so in the installed 20.6.0, so there is no
  * version to upgrade to). An on-prem SQL Server's auto-generated certificate is
  * self-signed, which made the mode the form offers first the one mode in which
  * "accept a certificate this server cannot prove" could not be accepted — and

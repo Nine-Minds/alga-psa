@@ -18,7 +18,7 @@ export default function CoManagedPoolExplainer() {
       <ol className="space-y-block">
         {STEPS.map((step, index) => (
           <li key={step} className="flex gap-toolbar">
-            <span aria-hidden="true" className="flex h-7 w-7 flex-none items-center justify-center rounded-full chip-primary text-sm font-semibold">{index + 1}</span>
+            <span aria-hidden="true" className="flex h-control-xs w-control-xs flex-none items-center justify-center rounded-full chip-primary text-sm font-semibold">{index + 1}</span>
             <div>
               <p className="font-semibold text-[rgb(var(--color-text-900))]">{t(`coManaged.howItWorks.${step}.title`)}</p>
               <p className="text-sm text-[rgb(var(--color-text-600))]">{t(`coManaged.howItWorks.${step}.body`)}</p>

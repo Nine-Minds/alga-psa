@@ -65,6 +65,17 @@ import {
 import { v4 as uuidv4 } from 'uuid';
 import { publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
 import { applyRmmSignedInUserAssignment } from '@alga-psa/shared/rmm/autoAssignFromSignedInUser';
+import {
+  findStrongKeyAssetMatch,
+  isPlaceholderAssetSerial,
+  normalizeStrongAssetSerial,
+  upsertRmmAssetExternalMapping,
+  type StrongAssetMatchKey,
+} from '@alga-psa/shared/rmm/strongKeyAssetMatcher';
+
+function hasNonEmptyText(value: unknown): boolean {
+  return typeof value === 'string' && value.trim().length > 0;
+}
 
 /**
  * Hardware identity columns NinjaOne owns (FR-A3). Only non-empty values are
@@ -622,17 +633,29 @@ export class NinjaOneSyncEngine {
       // Check for existing asset
       const existingMapping = await this.findAssetByDeviceId(deviceId);
 
-      const asset = existingMapping
-        ? await this.updateExistingAsset(existingMapping.alga_entity_id, device, mapping)
-        : await this.createNewAsset(device, mapping);
+      let asset: Asset;
+      let action: 'created' | 'updated';
+      if (existingMapping) {
+        asset = await this.updateExistingAsset(existingMapping.alga_entity_id, device, mapping);
+        action = 'updated';
+      } else {
+        const linked = await this.linkOrCreateAsset(device, mapping);
+        asset = linked.asset;
+        action = linked.action;
+        if (action === 'updated') {
+          await this.emitDeviceUpdatedEvent(asset, device);
+        } else {
+          await this.emitDeviceCreatedEvent(asset, device);
+        }
+      }
 
       await this.publishIntegrationSyncCompletedWorkflowEvent({
         syncId: workflowSyncId,
         startedAt,
         completedAt: new Date().toISOString(),
         durationMs: Date.now() - startTime,
-        created: existingMapping ? 0 : 1,
-        updated: existingMapping ? 1 : 0,
+        created: action === 'created' ? 1 : 0,
+        updated: action === 'updated' ? 1 : 0,
         skipped: 0,
       });
 
@@ -701,7 +724,7 @@ export class NinjaOneSyncEngine {
             }
           }
         } else {
-          // Create new asset
+          // Auto-match an existing unmapped manual asset by strong key, or create a new asset
           if (!mapping.client_id) {
             results.push({
               deviceId: device.id,
@@ -712,16 +735,19 @@ export class NinjaOneSyncEngine {
             continue;
           }
 
-          const newAsset = await this.createNewAsset(deviceDetail, mapping);
+          const { asset, action } = await this.linkOrCreateAsset(deviceDetail, mapping);
           results.push({
             deviceId: device.id,
             deviceName: device.displayName || device.systemName || `Device-${device.id}`,
-            assetId: newAsset.asset_id,
-            action: 'created',
+            assetId: asset.asset_id,
+            action,
           });
 
-          // Emit device created event
-          await this.emitDeviceCreatedEvent(newAsset, deviceDetail);
+          if (action === 'updated') {
+            await this.emitDeviceUpdatedEvent(asset, deviceDetail);
+          } else {
+            await this.emitDeviceCreatedEvent(asset, deviceDetail);
+          }
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -738,9 +764,271 @@ export class NinjaOneSyncEngine {
   }
 
   /**
-   * Create a new asset from NinjaOne device
+   * Link an unmapped NinjaOne device to a uniquely matched manual asset by
+   * strong key (normalized serial number), or create a new asset when no unique
+   * match exists. Runs under an integration row lock to serialize concurrent
+   * webhooks and batch syncs.
    */
-  private async createNewAsset(
+  private async linkOrCreateAsset(
+    device: NinjaOneDeviceDetail,
+    mapping: RmmOrganizationMapping
+  ): Promise<{ asset: Asset; action: 'created' | 'updated' }> {
+    return await withTransaction(this.knex!, async (trx: Knex.Transaction) => {
+      const db = tenantDb(trx, this.tenantId);
+
+      // Serialize concurrent full/incremental syncs and device webhooks for this integration.
+      await db.table('rmm_integrations')
+        .where({ integration_id: this.integrationId, provider: 'ninjaone' })
+        .forUpdate()
+        .first('integration_id');
+
+      // Re-check mapping and RMM columns inside the locked transaction to handle races.
+      const existingMapping = await db.table('tenant_external_entity_mappings')
+        .where({
+          integration_type: 'ninjaone',
+          alga_entity_type: 'asset',
+          external_entity_id: String(device.id),
+        })
+        .whereNull('deleted_at')
+        .forUpdate()
+        .first<{ id: string; alga_entity_id: string }>('id', 'alga_entity_id');
+
+      if (existingMapping?.alga_entity_id) {
+        const asset = await this.updateExistingAssetInTransaction(
+          trx,
+          String(existingMapping.alga_entity_id),
+          device,
+          mapping,
+        );
+        return { asset, action: 'updated' as const };
+      }
+
+      const existingRmmAsset = await db.table('assets')
+        .where({
+          rmm_provider: 'ninjaone',
+          rmm_device_id: String(device.id),
+        })
+        .forUpdate()
+        .first<{ asset_id: string }>('asset_id');
+
+      if (existingRmmAsset?.asset_id) {
+        const asset = await this.updateExistingAssetInTransaction(
+          trx,
+          String(existingRmmAsset.asset_id),
+          device,
+          mapping,
+          { ensureMapping: true },
+        );
+        return { asset, action: 'updated' as const };
+      }
+
+      // Never pass generateAssetTag(device) — it fabricates synthetic `NINJA-...` tags.
+      const strongMatch = await findStrongKeyAssetMatch(trx, {
+        tenant: this.tenantId,
+        clientId: mapping.client_id!,
+        integrationType: 'ninjaone',
+        serialNumber: device.system?.serialNumber || device.system?.biosSerialNumber || null,
+        assetTag: null,
+        forUpdate: true,
+      });
+
+      if (strongMatch.outcome === 'matched') {
+        const asset = await this.attachNinjaOneMappingInTransaction(
+          trx,
+          strongMatch.assetId,
+          device,
+          mapping,
+          strongMatch.matchKey,
+        );
+        return { asset, action: 'updated' as const };
+      }
+
+      if (strongMatch.outcome === 'ambiguous') {
+        logger.warn('Skipping NinjaOne strong-key auto-match due to multiple candidate assets', {
+          tenantId: this.tenantId,
+          integrationId: this.integrationId,
+          deviceId: device.id,
+          clientId: mapping.client_id,
+          matchKey: strongMatch.matchKey,
+          candidateAssetIds: strongMatch.candidateAssetIds,
+        });
+      }
+
+      const asset = await this.createNewAssetInTransaction(trx, device, mapping);
+      return { asset, action: 'created' as const };
+    });
+  }
+
+  /**
+   * Build extension fields for a NinjaOne device according to target asset type.
+   */
+  private mapExtensionFieldsForType(
+    assetType: string,
+    device: NinjaOneDeviceDetail
+  ): Record<string, unknown> | undefined {
+    switch (assetType) {
+      case 'workstation':
+        return mapToWorkstationExtension(device) as Record<string, unknown>;
+      case 'server':
+        return mapToServerExtension(device) as Record<string, unknown>;
+      case 'network_device':
+        return mapToNetworkDeviceExtension(device) as Record<string, unknown>;
+      default:
+        return undefined;
+    }
+  }
+
+  /**
+   * Attach NinjaOne identity and mapping to an existing unmapped manual asset
+   * without overwriting technician-authored fields or custody history.
+   */
+  private async attachNinjaOneMappingInTransaction(
+    trx: Knex.Transaction,
+    assetId: string,
+    device: NinjaOneDeviceDetail,
+    mapping: RmmOrganizationMapping,
+    matchKey: StrongAssetMatchKey
+  ): Promise<Asset> {
+    const now = new Date().toISOString();
+    const db = tenantDb(trx, this.tenantId);
+
+    const existingAsset = await db.table('assets')
+      .where({ asset_id: assetId })
+      .forUpdate()
+      .first<Asset>();
+
+    if (!existingAsset) {
+      throw new Error(`Matched asset ${assetId} not found during NinjaOne strong-key attach`);
+    }
+
+    const incomingAssetType = determineAssetType(device.nodeClass);
+    const baseFields = mapDeviceToAssetBase(device, mapping.client_id!, this.integrationId);
+    const effectiveAssetType =
+      (!existingAsset.asset_type || existingAsset.asset_type === 'unknown') && incomingAssetType !== 'unknown'
+        ? incomingAssetType
+        : (existingAsset.asset_type || incomingAssetType);
+
+    const attachPatch: Record<string, unknown> = {
+      rmm_provider: 'ninjaone',
+      rmm_device_id: String(device.id),
+      rmm_organization_id: String(device.organizationId),
+      agent_status: baseFields.agent_status,
+      last_seen_at: baseFields.last_seen_at,
+      last_rmm_sync_at: now,
+      updated_at: now,
+    };
+
+    if ((!existingAsset.asset_type || existingAsset.asset_type === 'unknown') && incomingAssetType !== 'unknown') {
+      attachPatch.asset_type = incomingAssetType;
+    }
+
+    if (!hasNonEmptyText(existingAsset.name) && hasNonEmptyText(baseFields.name)) {
+      attachPatch.name = baseFields.name;
+    }
+
+    if (!hasNonEmptyText(existingAsset.location) && hasNonEmptyText(baseFields.location)) {
+      attachPatch.location = baseFields.location;
+    }
+
+    const existingSerialMissingOrPlaceholder =
+      !hasNonEmptyText(existingAsset.serial_number) || isPlaceholderAssetSerial(existingAsset.serial_number);
+    if (existingSerialMissingOrPlaceholder && normalizeStrongAssetSerial(baseFields.serial_number)) {
+      attachPatch.serial_number = baseFields.serial_number!.trim();
+    }
+
+    const hardwarePatch = ninjaOneHardwareIdentityPatch(baseFields);
+    if (!hasNonEmptyText(existingAsset.manufacturer) && hardwarePatch.manufacturer) {
+      attachPatch.manufacturer = hardwarePatch.manufacturer;
+    }
+    if (!hasNonEmptyText(existingAsset.model) && hardwarePatch.model) {
+      attachPatch.model = hardwarePatch.model;
+    }
+
+    const [asset] = await db.table('assets')
+      .where({ asset_id: assetId })
+      .update(attachPatch)
+      .returning('*');
+
+    const extensionFields = this.mapExtensionFieldsForType(effectiveAssetType, device);
+    if (extensionFields && effectiveAssetType !== 'unknown') {
+      const extensionTable = `${effectiveAssetType}_assets`;
+      const existingExtension = await db.table(extensionTable)
+        .where({ asset_id: assetId })
+        .first();
+
+      if (existingExtension) {
+        await db.table(extensionTable)
+          .where({ asset_id: assetId })
+          .update(extensionFields);
+      } else {
+        await db.table(extensionTable).insert({
+          tenant: this.tenantId,
+          asset_id: assetId,
+          ...extensionFields,
+        });
+      }
+    }
+
+    const assignmentClientId = asset?.client_id ? String(asset.client_id) : mapping.client_id ?? null;
+    if (assignmentClientId) {
+      await applyRmmSignedInUserAssignment(trx, {
+        tenant: this.tenantId,
+        assetId,
+        clientId: assignmentClientId,
+        integrationId: this.integrationId,
+        provider: 'ninjaone',
+        mode: (mapping as { contact_assignment_mode?: string | null }).contact_assignment_mode ?? 'suggest',
+        currentUser: device.lastLoggedInUser ?? null,
+        actorUserId: this.auditUserId,
+      });
+    }
+
+    await upsertRmmAssetExternalMapping(trx, {
+      tenant: this.tenantId,
+      integrationType: 'ninjaone',
+      assetId,
+      externalDeviceId: String(device.id),
+      externalRealmId: String(device.organizationId),
+      metadata: {
+        deviceName: device.displayName || device.systemName,
+        nodeClass: device.nodeClass,
+      },
+      now,
+      generateId: true,
+    });
+
+    if (this.auditUserId) {
+      await db.table('asset_history').insert({
+        tenant: this.tenantId,
+        asset_id: assetId,
+        changed_by: this.auditUserId,
+        change_type: 'updated',
+        changes: {
+          source: 'ninjaone_sync',
+          action: 'auto_matched',
+          match_key: matchKey,
+          device_id: device.id,
+          integration_id: this.integrationId,
+        },
+        changed_at: now,
+      });
+    }
+
+    logger.debug('Auto-matched manual asset to NinjaOne device', {
+      tenantId: this.tenantId,
+      assetId,
+      deviceId: device.id,
+      matchKey,
+    });
+
+    return asset as Asset;
+  }
+
+  /**
+   * Create a new asset from NinjaOne device inside an active transaction
+   */
+  private async createNewAssetInTransaction(
+    trx: Knex.Transaction,
     device: NinjaOneDeviceDetail,
     mapping: RmmOrganizationMapping
   ): Promise<Asset> {
@@ -751,104 +1039,232 @@ export class NinjaOneSyncEngine {
     }
 
     const createRequest = mappingResult.createRequest;
-
-    // Add RMM-specific fields that aren't in CreateAssetRequest
     const baseAssetData = mappingResult.baseFields!;
+    const now = new Date().toISOString();
+    const db = tenantDb(trx, this.tenantId);
+    const identity = await prepareAssetIdentity(trx, { tenant: this.tenantId, clientId: createRequest.client_id });
 
-    return await withTransaction(this.knex!, async (trx: Knex.Transaction) => {
-      const now = new Date().toISOString();
-      const db = tenantDb(trx, this.tenantId);
-      const identity = await prepareAssetIdentity(trx, { tenant: this.tenantId, clientId: createRequest.client_id });
-
-      // Insert base asset
-      const [asset] = await db.table('assets')
-        .insert({
-          tenant: this.tenantId,
-          asset_type: createRequest.asset_type,
-          client_id: createRequest.client_id,
-          ...identity,
-          name: createRequest.name,
-          status: createRequest.status,
-          location: createRequest.location || '',
-          serial_number: createRequest.serial_number || '',
-          ...ninjaOneHardwareIdentityPatch(baseAssetData),
-          // RMM fields
-          rmm_provider: 'ninjaone',
-          rmm_device_id: String(device.id),
-          rmm_organization_id: String(device.organizationId),
-          agent_status: device.offline ? 'offline' : 'online',
-          last_seen_at: unixTimestampToIso(device.lastContact),
-          last_rmm_sync_at: now,
-          created_at: now,
-          updated_at: now,
-        })
-        .returning('*');
-
-      // Insert extension data
-      const assetType = createRequest.asset_type;
-      if (assetType && mappingResult.extensionFields) {
-        const extensionTable = `${assetType}_assets`;
-        await db.table(extensionTable).insert({
-          tenant: this.tenantId,
-          asset_id: asset.asset_id,
-          ...mappingResult.extensionFields,
-        });
-      }
-
-      // Create external entity mapping
-      await db.table('tenant_external_entity_mappings').insert({
-        id: trx.raw('gen_random_uuid()'),
+    // Insert base asset
+    const [asset] = await db.table('assets')
+      .insert({
         tenant: this.tenantId,
-        integration_type: 'ninjaone',
-        alga_entity_type: 'asset',
-        alga_entity_id: asset.asset_id,
-        external_entity_id: String(device.id),
-        external_realm_id: String(device.organizationId),
-        sync_status: 'synced',
-        last_synced_at: now,
-        metadata: {
-          deviceName: device.displayName || device.systemName,
-          nodeClass: device.nodeClass,
-        },
+        asset_type: createRequest.asset_type,
+        client_id: createRequest.client_id,
+        ...identity,
+        name: createRequest.name,
+        status: createRequest.status,
+        location: createRequest.location || '',
+        serial_number: createRequest.serial_number || '',
+        ...ninjaOneHardwareIdentityPatch(baseAssetData),
+        // RMM fields
+        rmm_provider: 'ninjaone',
+        rmm_device_id: String(device.id),
+        rmm_organization_id: String(device.organizationId),
+        agent_status: device.offline ? 'offline' : 'online',
+        last_seen_at: unixTimestampToIso(device.lastContact),
+        last_rmm_sync_at: now,
         created_at: now,
         updated_at: now,
-      });
+      })
+      .returning('*');
 
+    // Insert extension data
+    const assetType = createRequest.asset_type;
+    if (assetType && mappingResult.extensionFields) {
+      const extensionTable = `${assetType}_assets`;
+      await db.table(extensionTable).insert({
+        tenant: this.tenantId,
+        asset_id: asset.asset_id,
+        ...mappingResult.extensionFields,
+      });
+    }
+
+    // Create external entity mapping
+    await db.table('tenant_external_entity_mappings').insert({
+      id: trx.raw('gen_random_uuid()'),
+      tenant: this.tenantId,
+      integration_type: 'ninjaone',
+      alga_entity_type: 'asset',
+      alga_entity_id: asset.asset_id,
+      external_entity_id: String(device.id),
+      external_realm_id: String(device.organizationId),
+      sync_status: 'synced',
+      last_synced_at: now,
+      metadata: {
+        deviceName: device.displayName || device.systemName,
+        nodeClass: device.nodeClass,
+      },
+      created_at: now,
+      updated_at: now,
+    });
+
+    await applyRmmSignedInUserAssignment(trx, {
+      tenant: this.tenantId,
+      assetId: asset.asset_id,
+      clientId: createRequest.client_id,
+      integrationId: this.integrationId,
+      provider: 'ninjaone',
+      mode: (mapping as { contact_assignment_mode?: string | null }).contact_assignment_mode ?? 'suggest',
+      currentUser: device.lastLoggedInUser ?? null,
+      actorUserId: this.auditUserId,
+    });
+
+    // Create asset history record (only if we have an audit user)
+    if (this.auditUserId) {
+      await db.table('asset_history').insert({
+        tenant: this.tenantId,
+        asset_id: asset.asset_id,
+        changed_by: this.auditUserId,
+        change_type: 'created',
+        changes: {
+          source: 'ninjaone_sync',
+          device_id: device.id,
+          integration_id: this.integrationId,
+        },
+        changed_at: now,
+      });
+    }
+
+    logger.debug('Created asset from NinjaOne device', {
+      tenantId: this.tenantId,
+      assetId: asset.asset_id,
+      deviceId: device.id,
+    });
+
+    return asset as Asset;
+  }
+
+  /**
+   * Update an existing asset from NinjaOne device inside an active transaction
+   */
+  private async updateExistingAssetInTransaction(
+    trx: Knex.Transaction,
+    assetId: string,
+    device: NinjaOneDeviceDetail,
+    mapping: RmmOrganizationMapping,
+    options?: { ensureMapping?: boolean }
+  ): Promise<Asset> {
+    const assetType = determineAssetType(device.nodeClass);
+    const baseFields = mapDeviceToAssetBase(device, mapping.client_id!, this.integrationId);
+    const extensionFields = this.mapExtensionFieldsForType(assetType, device);
+    const now = new Date().toISOString();
+    const db = tenantDb(trx, this.tenantId);
+
+    // Update base asset — omit serial_number when incoming serial is absent so
+    // a non-empty serial_number is never overwritten with ''.
+    const [asset] = await db.table('assets')
+      .where({ asset_id: assetId })
+      .update({
+        name: baseFields.name,
+        ...(hasNonEmptyText(baseFields.serial_number) ? { serial_number: baseFields.serial_number } : {}),
+        location: baseFields.location || '',
+        // FR-B6: `status` is the human lifecycle state. Sync sets it on
+        // create only, so an MSP's "In repair" survives every run.
+        agent_status: baseFields.agent_status,
+        last_seen_at: baseFields.last_seen_at,
+        last_rmm_sync_at: now,
+        ...ninjaOneHardwareIdentityPatch(baseFields),
+        updated_at: now,
+      })
+      .returning('*');
+
+    // Update extension data if applicable
+    if (extensionFields && assetType !== 'unknown') {
+      const extensionTable = `${assetType}_assets`;
+
+      // Check if extension record exists
+      const existingExtension = await db.table(extensionTable)
+        .where({ asset_id: assetId })
+        .first();
+
+      if (existingExtension) {
+        await db.table(extensionTable)
+          .where({ asset_id: assetId })
+          .update(extensionFields);
+      } else {
+        await db.table(extensionTable).insert({
+          tenant: this.tenantId,
+          asset_id: assetId,
+          ...extensionFields,
+        });
+      }
+    }
+
+    // FR-D4: assignment from the signed-in user, after the extension row so
+    // the matcher sees the value this run reported.
+    // The asset's own client, not the mapping's: sync no longer moves it
+    // (FR-G5), so a manually moved device matches against where it is now.
+    const assignmentClientId = asset?.client_id ? String(asset.client_id) : mapping.client_id ?? null;
+    if (assignmentClientId) {
       await applyRmmSignedInUserAssignment(trx, {
         tenant: this.tenantId,
-        assetId: asset.asset_id,
-        clientId: createRequest.client_id,
+        assetId,
+        clientId: assignmentClientId,
         integrationId: this.integrationId,
         provider: 'ninjaone',
         mode: (mapping as { contact_assignment_mode?: string | null }).contact_assignment_mode ?? 'suggest',
         currentUser: device.lastLoggedInUser ?? null,
         actorUserId: this.auditUserId,
       });
+    }
 
-      // Create asset history record (only if we have an audit user)
-      if (this.auditUserId) {
-        await db.table('asset_history').insert({
-          tenant: this.tenantId,
-          asset_id: asset.asset_id,
-          changed_by: this.auditUserId,
-          change_type: 'created',
-          changes: {
-            source: 'ninjaone_sync',
-            device_id: device.id,
-            integration_id: this.integrationId,
-          },
-          changed_at: now,
-        });
-      }
-
-      logger.debug('Created asset from NinjaOne device', {
-        tenantId: this.tenantId,
-        assetId: asset.asset_id,
-        deviceId: device.id,
+    // Update external entity mapping
+    const updatedMappings = await db.table('tenant_external_entity_mappings')
+      .where({
+        integration_type: 'ninjaone',
+        alga_entity_type: 'asset',
+        external_entity_id: String(device.id),
+      })
+      .whereNull('deleted_at')
+      .update({
+        sync_status: 'synced',
+        last_synced_at: now,
+        metadata: {
+          deviceName: device.displayName || device.systemName,
+          nodeClass: device.nodeClass,
+        },
+        updated_at: now,
       });
 
-      return asset as Asset;
+    if (options?.ensureMapping && !updatedMappings) {
+      await upsertRmmAssetExternalMapping(trx, {
+        tenant: this.tenantId,
+        integrationType: 'ninjaone',
+        assetId,
+        externalDeviceId: String(device.id),
+        externalRealmId: String(device.organizationId),
+        metadata: {
+          deviceName: device.displayName || device.systemName,
+          nodeClass: device.nodeClass,
+        },
+        now,
+        generateId: true,
+      });
+    }
+
+    // Create asset history record (only if we have an audit user)
+    if (this.auditUserId) {
+      await db.table('asset_history').insert({
+        tenant: this.tenantId,
+        asset_id: assetId,
+        changed_by: this.auditUserId,
+        change_type: 'updated',
+        changes: {
+          source: 'ninjaone_sync',
+          device_id: device.id,
+          integration_id: this.integrationId,
+        },
+        changed_at: now,
+      });
+    }
+
+    logger.debug('Updated asset from NinjaOne device', {
+      tenantId: this.tenantId,
+      assetId,
+      deviceId: device.id,
     });
+
+    return asset as Asset;
   }
 
   /**
@@ -859,127 +1275,14 @@ export class NinjaOneSyncEngine {
     device: NinjaOneDeviceDetail,
     mapping: RmmOrganizationMapping
   ): Promise<Asset> {
-    const assetType = determineAssetType(device.nodeClass);
-    const baseFields = mapDeviceToAssetBase(device, mapping.client_id!, this.integrationId);
+    const asset = await withTransaction(this.knex!, async (trx: Knex.Transaction) =>
+      this.updateExistingAssetInTransaction(trx, assetId, device, mapping)
+    );
 
-    let extensionFields: Record<string, unknown> | undefined;
-    switch (assetType) {
-      case 'workstation':
-        extensionFields = mapToWorkstationExtension(device) as Record<string, unknown>;
-        break;
-      case 'server':
-        extensionFields = mapToServerExtension(device) as Record<string, unknown>;
-        break;
-      case 'network_device':
-        extensionFields = mapToNetworkDeviceExtension(device) as Record<string, unknown>;
-        break;
-    }
+    // Emit device updated event
+    await this.emitDeviceUpdatedEvent(asset, device);
 
-    return await withTransaction(this.knex!, async (trx: Knex.Transaction) => {
-      const now = new Date().toISOString();
-      const db = tenantDb(trx, this.tenantId);
-
-      // Update base asset
-      const [asset] = await db.table('assets')
-        .where({ asset_id: assetId })
-        .update({
-          name: baseFields.name,
-          serial_number: baseFields.serial_number || '',
-          location: baseFields.location || '',
-          // FR-B6: `status` is the human lifecycle state. Sync sets it on
-          // create only, so an MSP's "In repair" survives every run.
-          agent_status: baseFields.agent_status,
-          last_seen_at: baseFields.last_seen_at,
-          last_rmm_sync_at: now,
-          ...ninjaOneHardwareIdentityPatch(baseFields),
-          updated_at: now,
-        })
-        .returning('*');
-
-      // Update extension data if applicable
-      if (extensionFields && assetType !== 'unknown') {
-        const extensionTable = `${assetType}_assets`;
-
-        // Check if extension record exists
-        const existingExtension = await db.table(extensionTable)
-          .where({ asset_id: assetId })
-          .first();
-
-        if (existingExtension) {
-          await db.table(extensionTable)
-            .where({ asset_id: assetId })
-            .update(extensionFields);
-        } else {
-          await db.table(extensionTable).insert({
-            tenant: this.tenantId,
-            asset_id: assetId,
-            ...extensionFields,
-          });
-        }
-      }
-
-      // FR-D4: assignment from the signed-in user, after the extension row so
-      // the matcher sees the value this run reported.
-      // The asset's own client, not the mapping's: sync no longer moves it
-      // (FR-G5), so a manually moved device matches against where it is now.
-      const assignmentClientId = asset?.client_id ? String(asset.client_id) : mapping.client_id ?? null;
-      if (assignmentClientId) {
-        await applyRmmSignedInUserAssignment(trx, {
-          tenant: this.tenantId,
-          assetId,
-          clientId: assignmentClientId,
-          integrationId: this.integrationId,
-          provider: 'ninjaone',
-          mode: (mapping as { contact_assignment_mode?: string | null }).contact_assignment_mode ?? 'suggest',
-          currentUser: device.lastLoggedInUser ?? null,
-          actorUserId: this.auditUserId,
-        });
-      }
-
-      // Update external entity mapping
-      await db.table('tenant_external_entity_mappings')
-        .where({
-          integration_type: 'ninjaone',
-          alga_entity_type: 'asset',
-          external_entity_id: String(device.id),
-        })
-        .update({
-          sync_status: 'synced',
-          last_synced_at: now,
-          metadata: {
-            deviceName: device.displayName || device.systemName,
-            nodeClass: device.nodeClass,
-          },
-          updated_at: now,
-        });
-
-      // Create asset history record (only if we have an audit user)
-      if (this.auditUserId) {
-        await db.table('asset_history').insert({
-          tenant: this.tenantId,
-          asset_id: assetId,
-          changed_by: this.auditUserId,
-          change_type: 'updated',
-          changes: {
-            source: 'ninjaone_sync',
-            device_id: device.id,
-            integration_id: this.integrationId,
-          },
-          changed_at: now,
-        });
-      }
-
-      // Emit device updated event
-      await this.emitDeviceUpdatedEvent(asset as Asset, device);
-
-      logger.debug('Updated asset from NinjaOne device', {
-        tenantId: this.tenantId,
-        assetId,
-        deviceId: device.id,
-      });
-
-      return asset as Asset;
-    });
+    return asset;
   }
 
   /**
@@ -1115,8 +1418,8 @@ export class NinjaOneSyncEngine {
         'm.integration_type': 'ninjaone',
         'm.alga_entity_type': 'asset',
         'm.external_entity_id': String(deviceId),
-        'a.status': 'active',
       })
+      .whereNull('m.deleted_at')
       .select('m.alga_entity_id as alga_entity_id', 'm.external_entity_id as external_entity_id')
       .first<{ alga_entity_id: string; external_entity_id: string }>();
 

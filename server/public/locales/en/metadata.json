@@ -51,11 +51,6 @@
         }
       }
     },
-    "register": {
-      "layout": {
-        "title": "Register"
-      }
-    },
     "signin": {
       "title": "Sign in"
     },
@@ -69,11 +64,6 @@
     "verify": {
       "layout": {
         "description": "Verify your email address to complete registration",
-        "title": "Verify email"
-      }
-    },
-    "verifyEmail": {
-      "layout": {
         "title": "Verify email"
       }
     },

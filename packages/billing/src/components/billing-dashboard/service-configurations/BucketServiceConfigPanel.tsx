@@ -138,7 +138,7 @@ export function BucketServiceConfigPanel({
               disabled={disabled}
             />
             {contractLineBillingFrequency && billingPeriod !== contractLineBillingFrequency ? (
-              <p className="text-sm text-amber-600 mt-1 flex items-center gap-1">
+              <p className="text-sm text-amber-600 mt-help flex items-center gap-toolbar">
                 <span className="font-semibold">
                   {t('bucketConfig.fields.billingPeriod.mismatchPrefix', {
                     defaultValue: 'Mismatch:',
@@ -152,7 +152,7 @@ export function BucketServiceConfigPanel({
                 })}
               </p>
             ) : (
-              <p className="text-sm text-muted-foreground mt-1">
+              <p className="text-sm text-muted-foreground mt-fact">
                 {t('bucketConfig.fields.billingPeriod.help', {
                   defaultValue: 'The period over which the bucket hours are allocated',
                 })}
@@ -183,7 +183,7 @@ export function BucketServiceConfigPanel({
             )}
           </div>
 
-          <div className="flex items-center space-x-toolbar pt-2">
+          <div className="flex items-center space-x-toolbar pt-head">
             <Switch
               id="bucket-allow-rollover"
               checked={allowRollover}
