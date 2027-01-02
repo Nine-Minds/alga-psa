@@ -121,7 +121,7 @@ Opening and working a ticket needs only the `ticket` permissions. The pickers ar
 | Upload a document | `document:create` | The upload is refused |
 | See linked assets | `asset:read` | The section is empty |
 | Link an asset | `asset:update` | The change is refused |
-| Unlink an asset | `asset:delete`, or `ticket:update` and `asset:read` for a ticket and asset that access rules let the user update and read | The change is refused |
+| Unlink an asset | `ticket:update` with `asset:delete`, or `ticket:update` and `asset:read` for a ticket and asset that access rules let the user update and read | The change is refused |
 | Add or remove materials | `ticket:update` | The change is refused |
 | Pick a product or service for materials | `service:read` and `inventory:read` | The picker is empty |
 | See linked project tasks | `project:read` | The badge is empty |
@@ -149,7 +149,7 @@ Three defaults catch people out:
 
 ## Clients, contacts, interactions and opportunities
 
-Opening a client needs both `client:read` and `contact:read`. A client's billing settings, contracts and tax assignment are saved with `client:update`, not with the `billing` permissions.
+Opening a client needs both `client:read` and `contact:read`. A client's contracts and tax assignment are saved with `client:update`. Its billing settings need `billing:update` too: payment terms, billing cycle and schedule, credit limit, invoice delivery and layout, billing contact and email, invoice copy recipients, and billing profiles. Tax region and currency do not.
 
 **Clients list**
 
@@ -157,12 +157,12 @@ Opening a client needs both `client:read` and `contact:read`. A client's billing
 | --- | --- | --- |
 | See the clients list | `client:read` | The list is empty, with no error |
 | See open ticket counts | `ticket:read` | The counts are missing |
-| Add a client | `client:create` | The save is refused |
+| Add a client | `client:create`. Billing values also need `billing:update`. | The save is refused. Without `billing:update`, the client is saved with default billing settings and a warning. |
 | Add a location while creating a client | `client:update` | The client is saved without the location |
 | Add a contact while creating a client | `contact:create` | The client is saved without the contact |
 | Pick an account manager | `user:read` | The picker is empty |
 | Tag a client | `client:update`. A new tag also needs `tag:create`. | The tag is refused |
-| Import clients from CSV | `client:read` and `client:create`. Updating existing clients also needs `client:update`. | Every row fails |
+| Import clients from CSV | `client:read` and `client:create`. Updating existing clients also needs `client:update`, and billing columns need `billing:update`. | Every row fails; without `billing:update`, only rows with billing values |
 | Export clients | `client:read` | The export is refused |
 | Deactivate or reactivate a client | `client:update`. Including its contacts also needs `contact:update`. | The action is refused |
 | Delete a client | `client:delete` | The delete is refused |
@@ -197,6 +197,8 @@ Opening a client needs both `client:read` and `contact:read`. A client's billing
 | Edit a contact, notes or avatar | `contact:update` | The save is refused |
 | Deactivate a contact | `contact:update` | The action is refused |
 | Delete a contact | `contact:delete` | The delete is refused |
+| Change billing settings, invoice copy recipients or the billing schedule | `client:update` and `billing:update` | The fields are read-only |
+| Create, change, archive or delete a billing profile | `client:update` and `billing:update` | The change is refused |
 | Import contacts | `contact:read`, `client:read` and `contact:create` | The import is refused |
 | See the client portal section on a contact | `client:read` | The section is hidden |
 | See the contact's portal user and invitation history | `user:read` | They do not show |
@@ -456,7 +458,7 @@ This matters for the default Technician role. They hold `project_task:create` an
 | See the project Billing tab | `billing:read` | The tab is hidden |
 | Configure project billing | `invoice:create` or `invoice:generate` | The change is refused |
 | Add or edit materials | `project:update` | The change is refused |
-| Pick materials from stock | `inventory:read` | The picker is empty |
+| Pick materials | `service:read`. Stock figures and products tracked by serial number also need `inventory:read`. | Without `service:read`, the picker is empty. Without `inventory:read`, serialized products cannot be added. |
 
 **Tasks**
 
@@ -470,6 +472,8 @@ This matters for the default Technician role. They hold `project_task:create` an
 | Delete a checklist item | `project:delete` | The delete is refused |
 | Add or remove dependencies | `project:update` | The change is refused |
 | Link or unlink a ticket | `project:update`. Searching tickets needs `ticket:read`. | The change is refused |
+| See external links on a project or task | `project:read`, internal users only | The links do not show |
+| Add, edit or remove external links | `project:update` | The list is read-only |
 | Duplicate a task | `project:create` | The duplicate is refused |
 | Delete a task | `project:delete` | The delete is refused |
 | Read task comments | `project_task:read` | Comments do not load |
@@ -504,7 +508,7 @@ Time tracking uses `time_entry` and `time_sheet`. Approval depends on both a per
 | --- | --- | --- |
 | See your time periods and create your timesheet | None | - |
 | Open a timesheet | `time_sheet:read` and `time_entry:read` | The timesheet page shows an error |
-| Log time against a ticket or project task | `time_entry:create` and `client:read` | Without `client:read`, the entry form fails with "Failed to initialize time entries" |
+| Log time against a ticket or project task | `time_entry:create` and `client:read`. A ticket also needs `ticket:read`. | Without `client:read`, the entry form fails with "Failed to initialize time entries". Without `ticket:read`, the save is refused. |
 | Pick a ticket as the work item | `ticket:read` | No tickets are listed |
 | Filter work items by assigned user | `user:read` | The filter list is empty |
 | Edit a time entry | `time_entry:update` | The save is refused |
@@ -591,8 +595,8 @@ Asset permissions also control documents and tickets linked to assets. A user wi
 | See an asset's cached RMM vitals | `asset:read`, and access rules must allow reading that asset | The asset shows as not RMM-managed |
 | Refresh RMM data, reboot, run a script, or list and open remote sessions | `asset:update`, and access rules must allow reading and updating that asset. Datto RMM devices also need `rmm:execute_command`. NinjaOne remote access, which used to need only `asset:read`, now needs `asset:update` too. | The action is refused |
 | Print labels | `asset:read` | The action is refused |
-| Link an asset to a ticket | `asset:update` | The change is refused |
-| Unlink an asset from a ticket | `asset:delete`, or (internal users) `ticket:update` on that ticket and `asset:read` on that asset, including under access rules | The change is refused |
+| Link an asset to a ticket | `asset:update`, and `ticket:update` on that ticket | The change is refused |
+| Unlink an asset from a ticket | `ticket:update` on that ticket, with `asset:delete` or (internal users) `asset:read` on that asset, including under access rules | The change is refused |
 
 - **Access rules apply to each asset's RMM actions.** Holding `asset:update` is not enough on its own: refresh, reboot, scripts, remote session types and remote session URLs (including NinjaOne remote access) are decided per asset, using the authorization bundles assigned to the user, their roles and teams, or the API key. An asset the bundle does not let the user read answers as if it did not exist, so asset ids cannot be probed. An asset they can read but not update answers `Permission denied: Cannot update assets`. On the asset page, a refused reboot or refresh shows that reason instead of a generic error.
 
@@ -635,7 +639,7 @@ A restricted password is visible only to its owner and the users and teams it is
 Two things to know:
 
 - **Only Admin can delete maintenance schedules by default.** That needs `asset:delete`.
-- **Ticket staff can unlink an asset from a ticket without `asset:delete`.** An internal user needs to be able to update the ticket and read the asset. Unlinking an asset from a project still needs `asset:delete`.
+- **Ticket staff can unlink an asset from a ticket without `asset:delete`.** An internal user needs to be able to update the ticket and read the asset. Unlinking an asset from a project needs `asset:delete` and `project:update`.
 - **Datto RMM commands need `rmm:execute_command`.** Only Admin has it by default.
 
 ## Inventory, purchasing and sales orders
@@ -735,7 +739,7 @@ Every user sees every settings tab. Each tab checks permissions only when it loa
 | Edit board statuses and display settings | `ticket_settings:update` |
 | View a board's close rules and auto-close rules | `ticket_settings:read` |
 | Change close rules, or create, edit or delete auto-close rules | `ticket_settings:update` to change close rules and edit auto-close rules, `ticket_settings:create` to add one, `ticket_settings:delete` to remove one |
-| Edit external systems | `ticket:update` |
+| Edit external systems | `ticket:update` or `project:update` |
 | Change ticket numbering | `settings:update` |
 | Edit checklist templates | `ticket_settings:update` |
 | Manage SLA policies | `sla_policy:read`, `create`, `update`, `delete` |

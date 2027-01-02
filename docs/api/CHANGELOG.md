@@ -2,6 +2,52 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2027-01-02 — The aging report follows client limits on billing records
+
+**Affected endpoints:** `GET /api/v1/financial/reports/aging`
+
+A caller whose authorization bundle limits `billing` to certain clients now gets only those clients' balances. Before, only limits on `client` were applied.
+
+## 2027-01-02 — License orders have payment states and return the payment link
+
+**Affected endpoints:** `POST /api/v1/service-requests/{definitionId}/submissions` and its replays with the same `clientSubmissionKey`
+
+- **New `executionStatus` values.** `awaiting_payment` after the checkout is created, and `unpaid` when it ends without payment. A license order is `succeeded` only once the license has been issued. It used to be `succeeded` as soon as the checkout existed.
+- **`paymentLink`.** While the order is `awaiting_payment`, `data.paymentLink` holds `url` and `expiresAt`. Anyone who has the link can open it, so pass it only to the buyer. Repeating the call with the same `clientSubmissionKey` returns the current link while the checkout is open. Otherwise it is `null`.
+
+**Migration note:** Code that treats every status other than `failed` as done must handle the two new values.
+
+## 2027-01-01 — Billing profile writes and invoice layouts on clients are checked
+
+**Affected endpoints:** `POST`, `PUT` and `DELETE` on `/api/v1/clients/{id}/billing-profiles` and below, `POST /api/v1/clients`, `PUT /api/v1/clients/{id}`
+
+- **Billing profiles.** Every write, including rename, archive and delete, needs `billing:update` as well as `client:update`; otherwise it returns `403`. Before, only changes to a billing setting did.
+- **Invoice layout.** An `invoice_template_id` that is neither one of the tenant's layouts nor a standard layout returns `400`. Sending the stored value again is not checked, and an empty string is stored as `null`.
+
+**Migration note:** Integrations that manage billing profiles with `client:update` alone need `billing:update` added to their role.
+
+## 2027-01-01 — Exported drafts cannot be deleted
+
+**Affected endpoints:** `DELETE /api/v1/invoices/{id}`
+
+A draft that was exported to any accounting system, or included in a delivered export file, returns `409` and stays. Previously only QuickBooks Online exports were protected. Void such an invoice in the app; there is no REST endpoint for that. While an export is being prepared, the `409` message asks you to wait, and the request can be retried afterwards.
+
+## 2027-01-01 — Workflow tasks follow their assignment
+
+**Affected endpoints:** `GET /api/v1/workflows/tasks`, `GET /api/v1/workflows/tasks/{id}` and its `/claim`, `/unclaim` and `/complete`
+
+- **Who can use a task.** Only internal users, and service principals with their own key. An assigned task is open to the users and role holders it names. An unassigned task is open to everyone while it is pending, then only to the person who claimed or completed it. When a principal acts for a user, a role match must hold for both.
+- **No access** returns `404`, the same as an unknown task id.
+- **Wrong state,** such as completing a closed task, returns `409`.
+
+## 2027-01-01 — Uploading a ticket document needs a create permission
+
+**Affected endpoints:** `POST /api/v1/tickets/{id}/documents`
+
+Besides `ticket:update`, the caller needs `document:create` or `ticket_attachment:create`. Without either, the request returns `403` before the ticket is looked up. When a service principal acts for a user, both need the same grant.
+
+**Migration note:** The default **PSA Dispatcher** role has `ticket:update` but neither create permission, so its API keys can no longer upload ticket files.
+
 ## 2027-01-01 — Billing values on client create need `billing:update`
 
 **Affected endpoints:** `POST /api/v1/clients`
@@ -32,6 +78,49 @@ The time sheets screens and the API now share one lifecycle.
 - **Saving a time entry does not set its status.** A save may repeat the entry's current status (`DRAFT` for a new entry), which is ignored; any other status is refused.
 
 **Migration note:** An integration that reversed approvals, acted for other users or relied on `POST /time-sheets/bulk` listing sheets needs to be updated.
+
+## 2027-01-01 — Quote content can be edited in draft only
+
+**Affected endpoints:** `PUT /api/v1/quotes/{id}`, `/api/v1/quotes/{id}/items` and below, `POST /api/v1/quotes/{id}/convert`
+
+- **Drafts only.** Changing the content or the lines (add, update, delete, reorder) of a quote that is not a `draft` returns `409` and changes nothing. Create a revision instead.
+- **Changing the client.** `PUT` with a new `client_id` returns `400` while a line has a `location_id` the new client does not own, or while the quote is linked to an opportunity. Clear or replace the locations, or unlink the opportunity, first.
+- **Conversion** needs `billing:read`, `billing:create` and `billing:update`.
+
+## 2027-01-01 — A client's currency change carries over to its default contract
+
+**Affected endpoints:** `PUT /api/v1/clients/{id}`
+
+Changing `default_currency_code` now also changes the currency of the client's system-managed default contract. The request returns `409` with the reason, and saves nothing, when the client has an active or scheduled contract in another currency, or when the default contract has contract lines, unbilled charges or ticket materials, or invoices that are not voided.
+
+## 2027-01-01 — An invoice whose tax cannot be worked out is refused
+
+**Affected endpoints:** `POST /api/v1/invoices`, `PUT /api/v1/invoices/{id}`, `POST /api/v1/invoices/manual`
+
+A tax error used to be logged and the invoice saved with $0 tax. The request now returns `422` with the reason and saves nothing. The error details carry `code`:
+
+- `NO_TAX_RATE`: a taxable line is in a region with no active tax rate.
+- `INVALID_DEFAULT_TAX_RATE`: the default tax rate cannot be applied to the client.
+
+**Migration note:** A tenant with incomplete tax setup can see requests fail that used to create an invoice. Recurring billing runs refuse such invoices for the same reasons and leave the service period unbilled.
+
+## 2027-01-01 — Moving a ticket to another client is checked
+
+**Affected endpoints:** `PUT /api/v1/tickets/{id}`
+
+The check runs when `client_id`, `contact_name_id`, `location_id` or `billing_profile_id` changes. A refused request saves nothing.
+
+- **Scope.** A destination client or contact outside the caller's authorization bundle returns `403`. A caller limited to certain clients cannot clear `client_id` either.
+- **Ownership.** A contact, location or billing profile in the request must belong to the resulting client; otherwise the request returns `400` on that field. When the client changes and one of them is left out, a value that belongs to the old client is set to `null`. The old client's contact group is dropped unless a new one is sent.
+- **Linked assets.** While client-owned assets of another client are linked to the ticket, a client change returns `400` on `client_id` with the number of assets. Unlink them first. MSP-owned assets do not block the change.
+
+## 2027-01-01 — CORS headers are sent to configured origins only
+
+**Affected endpoints:** all
+
+Responses used to echo any request `Origin` with `Access-Control-Allow-Credentials: true`. They now carry CORS headers only when the origin is the `NEXTAUTH_URL` origin or the origin the request itself arrived on. Outside production, `localhost` and `127.0.0.1` on ports 3000 and 3001 are also allowed.
+
+**Migration note:** JavaScript on another website can no longer read API responses, even with a valid API key. Make the calls from a server. Server-to-server and native clients are not affected. For extensions, see "Cross-origin access for extensions" in the configuration guide.
 
 ## 2026-12-31 — Project-level webhooks are delivered with the full payload
 
@@ -78,6 +167,17 @@ A project, a project task or a task comment can now be linked to a record in ano
 
 **Migration note:** Inbound webhooks that do not map `external_system` behave as before, and tasks they created earlier do not get links. A webhook endpoint with a saved `payload_fields` list receives `external_link` only after it is added to the list.
 
+## 2026-12-31 — Vendors and vendor price lists
+
+**New endpoints:** `GET`/`POST /api/v1/inventory/vendors`, `GET`/`PUT /api/v1/inventory/vendors/{vendorId}`, `POST /api/v1/inventory/vendors/{vendorId}/deactivate`, `GET /api/v1/inventory/vendors/{vendorId}/products`, `PUT`/`DELETE /api/v1/inventory/vendors/{vendorId}/products/{serviceId}`
+
+- **Permissions.** `vendor:read`, `vendor:create` and `vendor:update`. Deactivating a vendor and every price list write, `DELETE` included, need `vendor:update`.
+- **List.** Active vendors by name. `search` filters by name; `include_inactive=true` adds inactive ones.
+- **Names** are unique per tenant, ignoring case. A duplicate on create or rename returns `409` with `existing_vendor_id` and `existing_vendor_name` in the details.
+- **Deactivation.** `POST …/deactivate` and `PUT` with `is_active: false` return `409` while the vendor has a draft, open or partially received purchase order, and none of the other fields in the request are saved. `is_active: true` reactivates.
+- **Price list `PUT`** creates or updates one entry. An omitted field keeps its stored value; `null` clears `vendor_sku`, `unit_cost` (integer minor units) or `lead_time_days`. `is_preferred` and `cost_currency` do not accept `null`. A new entry without `cost_currency` takes the currency most of the vendor's priced entries use, then the tenant's configured currency. If there is neither, the request returns `400` (`cost_currency_required`). `is_preferred: true` moves the product's preferred mark to this vendor.
+- **Price list `DELETE`** returns `200` with `removed`, which is `false` when there was no entry.
+
 ## 2026-12-31 — Assets can only be linked to tickets of the same client
 
 **Affected endpoints:** `POST /api/v1/tickets` (`asset_ids`), `POST /api/v1/tickets/from-asset`, `POST /api/v1/tickets/{id}/assets`
@@ -100,7 +200,7 @@ Changing `client_id` used to move a quote to the new client but keep the old cli
 
 - **Drafts only.** A different `client_id` on a quote that is not a `draft` returns `409` and nothing is saved. Previously the quote was recalculated. Sending the same `client_id` is not a change.
 - **Tax areas.** A line whose `tax_region` belonged to the old client, or to one of its locations, is resolved again for the new client. Any other `tax_region` is kept.
-- **Locations.** A line `location_id` that the new client does not own is cleared.
+- **Locations.** A line `location_id` that the new client does not own refuses the change with `400`. See the 2027-01-01 entry on quote content.
 - **Report.** When the client changed, the response carries `tax_area_changes`: `changed` (`quote_item_id`, `from`, `to`) and `kept` (`quote_item_id`, `tax_region`). To override either result, update the line's `tax_region`; `null` means automatic. Values the caller may not see are `null`.
 - **Clearing the client** counts as a change: the old areas and all line locations are released and tax becomes 0 until a client is set.
 

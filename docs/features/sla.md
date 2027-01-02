@@ -99,6 +99,9 @@ Internal notification subtypes: `sla-warning`, `sla-breach`, `sla-response-met`,
 
 Escalation is a three-level system tied to SLA thresholds:
 - Each board can have up to 3 escalation managers configured (one per level) via `escalation_managers`
+  - Reading the configuration requires an internal user with `sla_policy:read`; setting, clearing or deleting a manager requires `sla_policy:update`
+  - A manager must be an active internal user of the tenant. A client user stored by an earlier version is ignored, so nobody is notified at that level until it is set again
+  - The bulk setter validates the board and every manager before its first write
 - Escalation thresholds are defined on policy targets: `escalation_1_percent` (default 70%), `escalation_2_percent` (90%), `escalation_3_percent` (110%)
 - When a threshold is crossed, the system checks if escalation is needed for that level
 - On escalation:
@@ -116,7 +119,7 @@ The settings page includes an SLA dashboard tab with:
 - **Breach rates by dimension** — grouped by priority, technician, or client
 - **Trend data** — daily compliance rate over a configurable date range (7d, 14d, 30d, 90d)
 - **Recent breaches table** — ticket list with breach details
-- **Tickets at risk** — tickets approaching their SLA deadline
+- **Tickets at risk** — tickets with an unfinished, running response or resolution clock that has a quarter or less of its time left. Breached tickets are not included. The badge, the ticket list and the counts share `SLA_AT_RISK_REMAINING_FRACTION` in `shared/lib/ticketQuery/ticketSlaSql.ts`
 
 ### Deadline Explanation
 

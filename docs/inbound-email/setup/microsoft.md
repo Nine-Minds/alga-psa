@@ -18,7 +18,7 @@ existing app manually.
   service principals, and credentials, such as Application Administrator or
   Cloud Application Administrator.
 * A licensed user mailbox or a shared mailbox the authorizing user can read.
-* An AlgaPSA user with `system_settings:update` permission.
+* An AlgaPSA MSP (internal) user with the `ticket_settings:update` permission. The callback checks it again before it saves the connection.
 * Outbound HTTPS access to `graph.microsoft.com` and
   `login.microsoftonline.com`. A public inbound URL is optional because AlgaPSA
   falls back to polling when Microsoft cannot validate the webhook endpoint.

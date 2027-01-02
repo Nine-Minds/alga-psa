@@ -91,6 +91,15 @@ The original sender is read from a forwarded `message/rfc822` attachment, or fro
 
 A header block counts as complete once it has `From`, `Sent` or `Date`, `To` and `Subject` (or their translated labels). Gmail hard-wraps the plain-text part at about 78 characters and does not indent the remainder, so a long `Subject` can continue on an unindented line. While the block is still missing one of those four fields, an unindented line directly after a field is joined to that field. Long subjects therefore no longer make a forward `ambiguous`. Once the block is complete, the next line is never joined, so the first body line is not absorbed when no blank line separates it from the headers.
 
+## Attachment type checks
+
+The content of every attachment and inline image is checked, not only the type the sender declared.
+
+* **Attachments** must match the storage provider's allowlist (`STORAGE_LOCAL_ALLOWED_MIME_TYPES` or `STORAGE_S3_ALLOWED_MIME_TYPES`, `*/*` by default). A file whose content does not match is tried once more as `application/octet-stream` and kept only if the list allows that type.
+* **The original `.eml`** is not checked, because the application sets its type.
+* **Rejections are final.** A file of a refused type, or one that is too large, is recorded as `skipped` and named in an internal note on the ticket. Other errors are recorded as `failed` and retried.
+* **Stored type.** The document records the detected type. A narrow allowlist must name detected types, for example `audio/x-wav`.
+
 ## Workflow events published
 
 When the system email processing workflow creates a new ticket (node **T** in the diagram), it stamps an `occurredAt` timestamp and publishes a `TICKET_CREATED` event to the workflow event bus. Any custom workflow in the Automation Hub that is attached to the **Ticket Created** trigger will therefore fire for inbound-email tickets, just as it does for tickets created through the UI, API, or client portal.
