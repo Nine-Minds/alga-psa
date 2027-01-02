@@ -71,6 +71,15 @@ export function createAvataxTaxProvider(client: AvataxClient, companyCode: strin
     return standing;
   }
 
+  /** Live, unlocked documents eligible to be reopened. Read-only. */
+  async function reopenable(documentCode: string): Promise<RecordedDocument[]> {
+    const documents = await live(documentCode);
+    if (documents.some(({ transaction }) => transaction.locked)) {
+      refuse(`Document ${documentCode} is locked: its tax period has been filed.`, 'locked');
+    }
+    return documents;
+  }
+
   async function saveDraft(input: TaxProviderDocumentInput) {
     const code = input.documentCode;
     const document = toAvataxTransaction(input, companyCode, 1);
@@ -138,11 +147,12 @@ export function createAvataxTaxProvider(client: AvataxClient, companyCode: strin
       if (draft) await client.commit(companyCode, documentCode, draft.type);
     }),
 
+    checkReopen: ({ documentCode }) => classified(false, async () => {
+      await reopenable(documentCode);
+    }),
+
     reopen: ({ documentCode }) => classified(true, async () => {
-      const documents = await live(documentCode);
-      if (documents.some(({ transaction }) => transaction.locked)) {
-        refuse(`Document ${documentCode} is locked: its tax period has been filed.`, 'locked');
-      }
+      const documents = await reopenable(documentCode);
       // AvaTax refuses to uncommit what is not committed, so a repeat must not ask.
       for (const { type, transaction } of documents) {
         if (transaction.status === 'Committed') await client.uncommit(companyCode, documentCode, type);

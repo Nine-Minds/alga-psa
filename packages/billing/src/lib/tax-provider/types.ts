@@ -154,6 +154,12 @@ export interface TaxProvider {
   calculate(input: TaxProviderDocumentInput): Promise<TaxProviderCalculation>;
   /** Invoice finalized. Safe to repeat. */
   commit(ref: TaxProviderDocumentRef): Promise<void>;
+  /**
+   * Read-only preflight check before unfinalizing: verifies the document exists,
+   * is not voided, and is not locked (tax period filed), and that the provider
+   * is reachable with valid credentials. Must never mutate provider state.
+   */
+  checkReopen(ref: TaxProviderDocumentRef): Promise<void>;
   /** Invoice unfinalized. May fail as locked. */
   reopen(ref: TaxProviderDocumentRef): Promise<void>;
   /**

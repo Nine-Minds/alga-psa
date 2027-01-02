@@ -30,10 +30,12 @@ import QuoteActivity from '../models/quoteActivity';
 import { remarkProviderInvoiceTax } from '../lib/tax-provider/remarkInvoiceTax';
 import { queueTaxProviderCommit } from '../lib/tax-provider/queueCommit';
 import {
+  checkTaxProviderReopenBeforeUnfinalize,
+  drainQueuedTaxProviderReopenAfterCommit,
   queueTaxProviderReopen,
-  reopenTaxProviderBeforeUnfinalize,
   type VerifiedTaxProviderReopen,
 } from '../lib/tax-provider/queueReopen';
+import type { TaxProviderOperation } from '../repositories/taxProviderOperationRepository';
 import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { QUOTE_ACTIVITY_TYPES } from '../lib/quoteActivityTypes';
 import { reconcileAutomaticInvoiceAdjustments } from '../services/invoiceAutomaticAdjustments';
@@ -1878,10 +1880,11 @@ export const unfinalizeInvoice = withAuth(async (
     return toInvoiceActionError(error) ?? actionError(getErrorMessage(error));
   }
 
-  // Verify/reopen a finalized tax-provider invoice with its provider outside
-  // any DB transaction or row lock. Non-provider invoices, missing/draft
-  // invoices, and linked-record refusals never call a tax provider and keep
-  // their existing errors unchanged.
+  // Read-only preflight check for a finalized tax-provider invoice outside any
+  // DB transaction or row lock so provider state is never mutated before in-tx
+  // guards succeed. Non-provider invoices, missing/draft invoices, and
+  // linked-record refusals never call a tax provider and keep their existing
+  // errors unchanged.
   let verifiedTaxProviderReopen: VerifiedTaxProviderReopen | null = null;
   try {
     const preflightInvoice = await tenantScopedTable(knex, tenant, 'invoices')
@@ -1899,7 +1902,7 @@ export const unfinalizeInvoice = withAuth(async (
           return actionError(preflightLinkedRefusal.message, preflightLinkedRefusal.messageKey);
         }
 
-        const reopenCheck = await reopenTaxProviderBeforeUnfinalize(
+        const reopenCheck = await checkTaxProviderReopenBeforeUnfinalize(
           knex,
           tenant,
           invoiceId,
@@ -1926,6 +1929,7 @@ export const unfinalizeInvoice = withAuth(async (
   }
 
   let expectedError: InvoiceActionError | null = null;
+  let queuedTaxProviderReopen: TaxProviderOperation | null = null;
 
   try {
     await withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -2030,7 +2034,7 @@ export const unfinalizeInvoice = withAuth(async (
     });
 
     if (isTaxProviderInvoice(invoice)) {
-      await queueTaxProviderReopen(trx, tenant, invoiceId, {
+      queuedTaxProviderReopen = await queueTaxProviderReopen(trx, tenant, invoiceId, {
         invoiceProvider: invoice.tax_provider,
         verified: verifiedTaxProviderReopen,
       });
@@ -2061,6 +2065,10 @@ export const unfinalizeInvoice = withAuth(async (
 
   if (expectedError) {
     return expectedError;
+  }
+
+  if (queuedTaxProviderReopen) {
+    await drainQueuedTaxProviderReopenAfterCommit(knex, tenant, queuedTaxProviderReopen);
   }
 
   return { success: true };

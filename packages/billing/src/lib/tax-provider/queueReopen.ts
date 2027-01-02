@@ -1,12 +1,18 @@
 /**
- * Tax-provider reopen verification and queueing for `unfinalizeInvoice`.
+ * Tax-provider reopen verification, queueing, and post-commit drain for
+ * `unfinalizeInvoice`.
  *
- * The provider call runs outside any database transaction or row lock so
- * network I/O never holds invoice locks, and a locked tax period (or an
- * unreachable provider) refuses unfinalize before anything in Alga changes.
- * Inside the transaction, the document transitions back to `calculated`,
- * unneeded queued/stopped `commit` operations are cancelled, and a `reopen`
- * operation is enqueued atomically with the invoice moving back to `draft`.
+ * The preflight check (`checkTaxProviderReopenBeforeUnfinalize`) runs outside
+ * any database transaction or row lock and is strictly read-only: a locked tax
+ * period or unreachable provider refuses unfinalize before anything in Alga
+ * changes, while an in-tx refusal or rollback leaves the provider document
+ * untouched. Inside the transaction, the document transitions back to
+ * `calculated`, unneeded queued/stopped `commit` operations are cancelled, and
+ * a `reopen` operation is enqueued atomically with the invoice moving back to
+ * `draft`. After commit, `drainQueuedTaxProviderReopenAfterCommit` attempts to
+ * execute that `reopen` immediately within a bounded wait when no earlier
+ * operation is still unfinished, falling back cleanly to the background worker
+ * on transient failures or timeout.
  */
 import type { Knex } from 'knex';
 import { ExpectedInvoiceActionError } from '../invoiceDeletionErrors';
@@ -16,9 +22,17 @@ import {
 } from '../../repositories/taxProviderDocumentRepository';
 import {
   cancelUnneededTaxCommits,
+  claimTaxProviderOperation,
   enqueueTaxProviderOperation,
+  listTaxProviderOperationsForInvoice,
+  TAX_PROVIDER_OPERATION_STATUS,
+  transitionTaxProviderOperation,
+  type TaxProviderOperation,
 } from '../../repositories/taxProviderOperationRepository';
-import { isTaxProviderError, isTaxProviderLockedError } from './errors';
+import { TAX_PROVIDER_IMMEDIATE_TIMEOUT_MS } from './calculateAfterCommit';
+import { classifyTaxProviderFailure, isTaxProviderError, isTaxProviderLockedError } from './errors';
+import { taxProviderRetryDelayMs } from './operationWorker';
+import { reopenTaxOperationHandler } from './registerReopenHandler';
 import { getTaxProvider } from './registry';
 
 export interface TaxProviderReopenPayload {
@@ -36,19 +50,19 @@ export type TaxProviderReopenPreflightResult =
   | { ok: false; error: string };
 
 /**
- * Verifies/reopens the invoice's document with its tax provider before
+ * Read-only preflight verification with the invoice's tax provider before
  * `unfinalizeInvoice` opens a transaction. Fails closed on missing/mismatched/
  * voided documents, locked tax periods, unreachable providers, and any
- * unexpected provider error.
+ * unexpected provider error without mutating provider state.
  */
-export async function reopenTaxProviderBeforeUnfinalize(
+export async function checkTaxProviderReopenBeforeUnfinalize(
   knex: Knex,
   tenant: string,
   invoiceId: string,
   invoiceProvider: string,
 ): Promise<TaxProviderReopenPreflightResult> {
   if ((knex as Knex.Transaction).isTransaction) {
-    throw new Error('reopenTaxProviderBeforeUnfinalize must run outside a database transaction');
+    throw new Error('checkTaxProviderReopenBeforeUnfinalize must run outside a database transaction');
   }
 
   const document = await getTaxProviderDocument(knex, tenant, invoiceId);
@@ -67,7 +81,7 @@ export async function reopenTaxProviderBeforeUnfinalize(
 
   try {
     const provider = await getTaxProvider(document.provider, tenant);
-    await provider.reopen({ documentCode: document.documentCode });
+    await provider.checkReopen({ documentCode: document.documentCode });
   } catch (error) {
     return {
       ok: false,
@@ -126,7 +140,7 @@ export async function queueTaxProviderReopen(
     invoiceProvider: string;
     verified: VerifiedTaxProviderReopen | null;
   },
-): Promise<void> {
+): Promise<TaxProviderOperation> {
   const document = await getTaxProviderDocument(trx, tenant, invoiceId);
   if (!document || document.provider !== input.invoiceProvider) {
     throw new ExpectedInvoiceActionError(
@@ -162,11 +176,125 @@ export async function queueTaxProviderReopen(
   await cancelUnneededTaxCommits(trx, tenant, invoiceId);
 
   const payload: TaxProviderReopenPayload = { inputVersion: document.inputVersion };
-  await enqueueTaxProviderOperation(trx, tenant, {
+  return enqueueTaxProviderOperation(trx, tenant, {
     invoiceId,
     provider: document.provider,
     documentCode: document.documentCode,
     operation: 'reopen',
     payload: { ...payload },
   });
+}
+
+/**
+ * Best-effort, bounded post-commit drain of a newly queued `reopen` operation.
+ *
+ * Enforces strict per-invoice ordering (leaves `reopen` queued if any earlier
+ * operation is still unfinished, such as an in-flight `running` `commit`),
+ * claims the exact operation, runs `reopenTaxOperationHandler` directly, and
+ * records the outcome identically to the background worker. Never throws back
+ * to `unfinalizeInvoice` and never marks a slow in-flight call failed on timeout.
+ */
+export async function drainQueuedTaxProviderReopenAfterCommit(
+  knex: Knex,
+  tenant: string,
+  operation: TaxProviderOperation,
+): Promise<void> {
+  if ((knex as Knex.Transaction).isTransaction) {
+    console.warn(
+      `[drainQueuedTaxProviderReopenAfterCommit] Refusing to drain reopen ${operation.operationId} inside a database transaction`,
+    );
+    return;
+  }
+
+  const work = drainReopenOperation(knex, tenant, operation);
+  // The abandoned attempt may still finish, or fail, after the caller has gone on.
+  work.catch((error) => {
+    console.warn(
+      `[drainQueuedTaxProviderReopenAfterCommit] Late reopen ${operation.operationId} failed`,
+      error,
+    );
+  });
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, TAX_PROVIDER_IMMEDIATE_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([work, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function drainReopenOperation(
+  knex: Knex,
+  tenant: string,
+  operation: TaxProviderOperation,
+): Promise<void> {
+  let claimed: TaxProviderOperation | null = null;
+  try {
+    const operations = await listTaxProviderOperationsForInvoice(knex, tenant, operation.invoiceId);
+    const blockedByEarlier = operations.some(
+      (earlier) =>
+        earlier.sequenceNumber < operation.sequenceNumber
+        && earlier.status !== TAX_PROVIDER_OPERATION_STATUS.succeeded
+        && earlier.status !== TAX_PROVIDER_OPERATION_STATUS.cancelled,
+    );
+    if (blockedByEarlier) return;
+
+    claimed = await claimTaxProviderOperation(knex, tenant, operation);
+    if (!claimed) return;
+  } catch (error) {
+    console.warn(
+      `[drainQueuedTaxProviderReopenAfterCommit] Could not claim reopen ${operation.operationId}; leaving to worker`,
+      error,
+    );
+    return;
+  }
+
+  let failure: { error: unknown } | null = null;
+  try {
+    await reopenTaxOperationHandler({ knex, tenant, operation: claimed });
+  } catch (error) {
+    failure = { error };
+  }
+
+  try {
+    const from = TAX_PROVIDER_OPERATION_STATUS.running;
+    if (!failure) {
+      await transitionTaxProviderOperation(knex, tenant, claimed.operationId, {
+        from,
+        to: 'succeeded',
+        attempts: claimed.attempts,
+        lastError: null,
+      });
+      return;
+    }
+
+    const { error } = failure;
+    const lastError = error instanceof Error ? error.message : String(error);
+    const stop = classifyTaxProviderFailure(error) === 'needs_attention';
+    await transitionTaxProviderOperation(
+      knex,
+      tenant,
+      claimed.operationId,
+      stop
+        ? { from, to: 'needs_attention', attempts: claimed.attempts, lastError }
+        : {
+          from,
+          to: 'pending',
+          attempts: claimed.attempts,
+          lastError,
+          retryDelayMs: taxProviderRetryDelayMs(
+            claimed.attempts,
+            isTaxProviderError(error) ? error.retryAfterMs : undefined,
+          ),
+        },
+    );
+  } catch (error) {
+    console.warn(
+      `[drainQueuedTaxProviderReopenAfterCommit] Could not record outcome of reopen ${claimed.operationId}`,
+      error,
+    );
+  }
 }

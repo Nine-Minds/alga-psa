@@ -72,6 +72,7 @@ describe('fake tax provider', () => {
       () => provider.estimate(input),
       () => provider.calculate(input),
       () => provider.commit(ref),
+      () => provider.checkReopen(ref),
       () => provider.reopen(ref),
       () => provider.void({ ...ref, reason: 'voided' }),
       () => provider.refund(refundInput),
@@ -109,15 +110,53 @@ describe('fake tax provider', () => {
     },
   );
 
-  it('locked: reopen and void are refused and the document is unchanged', async () => {
+  it('locked: checkReopen, reopen and void are refused and the document is unchanged', async () => {
     const { fake, provider } = setup();
     await provider.calculate(input);
     await provider.commit(ref);
     fake.setFault('locked');
-    for (const call of [() => provider.reopen(ref), () => provider.void({ ...ref, reason: 'voided' })]) {
+    for (const call of [
+      () => provider.checkReopen(ref),
+      () => provider.reopen(ref),
+      () => provider.void({ ...ref, reason: 'voided' }),
+    ]) {
       await expect(call()).rejects.toMatchObject({ reason: 'locked', kind: 'needs_attention' });
     }
     await expect(provider.commit(ref)).resolves.toBeUndefined();
     expect(fake.documents('t1').get('INV-1')?.status).toBe('committed');
+  });
+
+  it('checkReopen is read-only across calculated, committed, voided, missing, and faulted documents', async () => {
+    const { fake, provider } = setup();
+
+    // Missing document -> not_found.
+    await expect(provider.checkReopen(ref)).rejects.toMatchObject({ reason: 'not_found', kind: 'needs_attention' });
+
+    // Calculated document -> succeeds and remains calculated.
+    await provider.calculate(input);
+    await expect(provider.checkReopen(ref)).resolves.toBeUndefined();
+    expect(fake.documents('t1').get('INV-1')?.status).toBe('calculated');
+
+    // Committed document -> succeeds and remains committed (zero mutation).
+    await provider.commit(ref);
+    await expect(provider.checkReopen(ref)).resolves.toBeUndefined();
+    expect(fake.documents('t1').get('INV-1')?.status).toBe('committed');
+
+    // Locked -> refused as locked, document stays committed.
+    fake.setFault('locked', { times: 1 });
+    await expect(provider.checkReopen(ref)).rejects.toMatchObject({ reason: 'locked', kind: 'needs_attention' });
+    expect(fake.documents('t1').get('INV-1')?.status).toBe('committed');
+
+    // Down and lost_response -> both retryable (non-ambiguous), document stays committed.
+    for (const fault of ['down', 'lost_response'] as const) {
+      fake.setFault(fault, { times: 1 });
+      await expect(provider.checkReopen(ref)).rejects.toMatchObject({ reason: 'unavailable', kind: 'retryable' });
+      expect(fake.documents('t1').get('INV-1')?.status).toBe('committed');
+    }
+
+    // Voided document -> rejected.
+    await provider.void({ ...ref, reason: 'voided' });
+    await expect(provider.checkReopen(ref)).rejects.toMatchObject({ reason: 'rejected', kind: 'needs_attention' });
+    expect(fake.documents('t1').get('INV-1')?.status).toBe('voided');
   });
 });
