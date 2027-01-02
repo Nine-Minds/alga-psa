@@ -472,6 +472,8 @@ This matters for the default Technician role. They hold `project_task:create` an
 | Delete a checklist item | `project:delete` | The delete is refused |
 | Add or remove dependencies | `project:update` | The change is refused |
 | Link or unlink a ticket | `project:update`. Searching tickets needs `ticket:read`. | The change is refused |
+| See external links on a project or task | `project:read`, internal users only | The links do not show |
+| Add, edit or remove external links | `project:update` | The list is read-only |
 | Duplicate a task | `project:create` | The duplicate is refused |
 | Delete a task | `project:delete` | The delete is refused |
 | Read task comments | `project_task:read` | Comments do not load |
@@ -737,7 +739,7 @@ Every user sees every settings tab. Each tab checks permissions only when it loa
 | Edit board statuses and display settings | `ticket_settings:update` |
 | View a board's close rules and auto-close rules | `ticket_settings:read` |
 | Change close rules, or create, edit or delete auto-close rules | `ticket_settings:update` to change close rules and edit auto-close rules, `ticket_settings:create` to add one, `ticket_settings:delete` to remove one |
-| Edit external systems | `ticket:update` |
+| Edit external systems | `ticket:update` or `project:update` |
 | Change ticket numbering | `settings:update` |
 | Edit checklist templates | `ticket_settings:update` |
 | Manage SLA policies | `sla_policy:read`, `create`, `update`, `delete` |
