@@ -29,7 +29,7 @@ interface Harness {
 }
 
 /** Queries one ordinary PSA team invitation issues, excluding BEGIN/COMMIT (see the switch-off case). */
-const PSA_INVITATION_QUERY_BUDGET = 15;
+const PSA_INVITATION_QUERY_BUDGET = 17;
 
 /**
  * A PSA team invitation never reads the co-managed switch's state: no relationship, entitlement,
@@ -98,10 +98,7 @@ export function registerCoManagedProvisioningTests({ getDb, prepare, delivery, a
         process.env.FORCE_CAPABILITIES = 'co-managed:off';
         expect((await invite()).success).toBe(true);
         expect(captured.length).toBe(ordinary.length);
-        // The PSA budget: role, existing user, the tenant's invitation-validity setting; seat lock,
-        // existing user again under that lock, the email's pending invitation, pending seats, seat
-        // lock, tenant row, licensed users, the refreshed invitation, the service's pending invitation and existing-user identity reads,
-        // its insert; the MSP's name. BEGIN/COMMIT are not queries.
+        // Includes the tenant-scoped role and actor grant checks and the account recheck under the seat lock. BEGIN/COMMIT are not queries.
         expect(ordinary.filter(sql => !/^(BEGIN|COMMIT);?$/.test(sql))).toHaveLength(PSA_INVITATION_QUERY_BUDGET);
         expectNoCoManagedSwitchReads([...ordinary, ...captured]);
         const createdInvitation = await sponsor.table('user_invitations').where({ invitation_id: acceptedByAction.invitationId }).first();
@@ -154,6 +151,58 @@ export function registerCoManagedProvisioningTests({ getDb, prepare, delivery, a
         appliance.check.mockReset();
         appliance.check.mockResolvedValue({ seats: 0 });
       }
+    });
+
+    it('refreshes the original row, attributes a changed role to the resender, and rechecks that grant on acceptance', async () => {
+      const db = getDb(), operation = await prepare();
+      const { tenant, requested_by: issuer } = operation;
+      const home = tenantDb(db, tenant);
+      const resender = randomUUID(), initialRole = randomUUID(), newRole = randomUUID(), actorRole = randomUUID();
+      const permission = randomUUID(), email = `resend-${randomUUID()}@example.test`;
+      await home.table('users').insert({
+        tenant, user_id: resender, user_type: 'internal', is_inactive: false, hashed_password: 'test',
+        username: resender, email: `${resender}@example.test`,
+      });
+      await home.table('roles').insert([initialRole, newRole, actorRole].map(role_id => ({
+        tenant, role_id, role_name: role_id, msp: true, client: false,
+      })));
+      await home.table('permissions').insert({ tenant, permission_id: permission, resource: 'ticket', action: 'read', msp: true });
+      await home.table('role_permissions').insert([newRole, actorRole].map(role_id => ({ tenant, role_id, permission_id: permission })));
+      await home.table('user_roles').insert({ tenant, user_id: resender, role_id: actorRole });
+      appliance.check.mockResolvedValue(null);
+      const { sendUserInvitation, completeUserInvitationSetup } = await import('../../../../../../packages/users/src/actions/user-actions/userInvitationActions');
+      const send = (roleId: string) => runWithTenant(tenant, () => sendUserInvitation({
+        email: ` ${email.toUpperCase()} `, firstName: 'New', lastName: 'User', roleId: roleId.toUpperCase(),
+      }));
+      actorState.user = { tenant, user_id: issuer, user_type: 'internal', username: issuer };
+      const first = await send(initialRole);
+      expect(first.success).toBe(true);
+      const row = () => home.table('user_invitations').where('email_normalized', email).first();
+      const original = await row();
+      expect(await send(newRole)).toMatchObject({ success: false, errorCode: 'PERMISSION_DENIED_INVITE' });
+      expect(await row()).toEqual(original);
+
+      actorState.user = { ...actorState.user, user_id: resender };
+      expect(await send(newRole)).toMatchObject({ success: true, invitationId: first.invitationId });
+      const refreshed = await row();
+      expect(refreshed.token).not.toBe(original.token);
+      expect(refreshed.metadata.role_grant).toEqual({ granted_by: resender, role_id: newRole });
+      expect(await completeUserInvitationSetup(original.token, 'ValidPassword!2026')).toMatchObject({
+        success: false, errorCode: 'INVALID_OR_EXPIRED_TOKEN',
+      });
+
+      await home.table('user_roles').where('user_id', resender).delete();
+      expect(await completeUserInvitationSetup(refreshed.token, 'ValidPassword!2026')).toMatchObject({ success: false });
+      await home.table('user_roles').insert({ tenant, user_id: resender, role_id: actorRole });
+      await home.table('user_invitations').where('invitation_id', refreshed.invitation_id)
+        .update({ metadata: { role_grant: { granted_by: resender, role_id: initialRole } } });
+      expect(await completeUserInvitationSetup(refreshed.token, 'ValidPassword!2026')).toMatchObject({ success: false });
+      expect(await row()).toMatchObject({ used_at: null });
+
+      await home.table('user_invitations').where('invitation_id', refreshed.invitation_id).update({ metadata: refreshed.metadata });
+      const accepted = await completeUserInvitationSetup(refreshed.token, 'ValidPassword!2026');
+      expect(accepted).toMatchObject({ success: true });
+      expect(await row()).toMatchObject({ invited_user_id: accepted.userId });
     });
 
     it('keeps PSA token verification and cleanup at the existing query budget with the co-managed switch off', async () => {
@@ -293,12 +342,39 @@ export function registerCoManagedProvisioningTests({ getDb, prepare, delivery, a
       expect(await customer.table('user_invitations')).toEqual(pendingBefore);
       expect(delivery.send).not.toHaveBeenCalled();
       delete process.env.FORCE_CAPABILITIES;
+      const failure = { success: false, errorCode: 'INVITATION_FAILED' };
+      const failedAddress = `failed-${randomUUID()}@example.test`;
+      delivery.send.mockRejectedValueOnce(new Error('test transport unavailable'));
+      expect(await invite(failedAddress)).toMatchObject(failure);
+      expect(await customer.table('user_invitations').where('email_normalized', failedAddress)).toHaveLength(0);
+      expect(await countCoManagedCommittedSeats(db, actor.tenant)).toBe(1);
+
       const attempts = await Promise.all([invite(`next-${randomUUID()}@example.test`), invite(`excess-${randomUUID()}@example.test`)]);
       const next = attempts.find(result => result.success)!;
       expect(attempts.filter(result => result.success)).toHaveLength(1);
       expect(attempts.find(result => !result.success)).toMatchObject({ errorCode: 'CO_MANAGED_SEAT_LIMIT' });
+      expect(await countCoManagedCommittedSeats(db, actor.tenant)).toBe(2);
       const pending = await customer.table('user_invitations').where('invitation_id', next.invitationId).first();
-      expect((await completeUserInvitationSetup(pending.token, 'ValidPassword!2026')).success).toBe(true);
+      delivery.send.mockClear();
+      delivery.send.mockRejectedValueOnce(new Error('test transport unavailable'));
+      expect(await invite(` \t${pending.email.toUpperCase()}\u00a0 `)).toMatchObject(failure);
+      expect(delivery.send).toHaveBeenCalledOnce();
+      expect(delivery.send.mock.calls[0][0].email).toBe(pending.email);
+      const failedToken = new URL(delivery.send.mock.calls[0][0].inviteLink).searchParams.get('token')!;
+      expect(Boolean(failedToken && failedToken !== pending.token)).toBe(true);
+
+      expect(await countCoManagedCommittedSeats(db, actor.tenant)).toBe(2);
+      expect(await customer.table('user_invitations').where('invitation_id', next.invitationId).first()).toEqual(pending);
+      expect(await completeUserInvitationSetup(failedToken, 'ValidPassword!2026')).toMatchObject({
+        success: false, errorCode: 'INVALID_OR_EXPIRED_TOKEN',
+      });
+
+      const replacement = await invite(`replacement-${randomUUID()}@example.test`);
+      expect(replacement).toMatchObject({ success: false, errorCode: 'CO_MANAGED_SEAT_LIMIT' });
+      const accepted = await completeUserInvitationSetup(pending.token, 'ValidPassword!2026');
+      expect(accepted).toMatchObject({ success: true, username: pending.email });
+      expect(await customer.table('user_roles').where('user_id', accepted.userId).pluck('role_id'))
+        .toEqual([invitation.role_id]);
       expect(await customer.table('users').where({ user_type: 'internal', is_inactive: false })).toHaveLength(2);
       expect(appliance.check).not.toHaveBeenCalled();
       expect(rolloutFlag).not.toHaveBeenCalled();
@@ -445,6 +521,10 @@ export function registerCoManagedProvisioningTests({ getDb, prepare, delivery, a
       const row = await stored(operation);
       expect(row).toMatchObject({ state: 'pending_acceptance', step: 'administrator_invitation' });
       expect(await tenantDb(db, operation.customer_tenant).table('tenants').count({ n: '*' }).first()).toMatchObject({ n: '1' });
+      const invitation = await tenantDb(db, operation.customer_tenant).table('user_invitations')
+        .where('invitation_id', operation.administrator_invitation_id).first();
+      expect(invitation).toMatchObject({ email: operation.request.administrator.email,
+        email_normalized: operation.request.administrator.email.trim().toLowerCase() });
       expect(await invitations(operation)).toHaveLength(1);
       expect(row.invitation_sent_at).toBeNull(); // bootstrap never sends mail
       expect(order).toEqual([]); void original;

@@ -13,6 +13,7 @@ import {
 import { ensureDefaultBillingSettings } from '../../../test-utils/billingTestHelpers';
 import { seedBillingCycle } from '../../../test-utils/billingProfileTestHelpers';
 import { BillingEngine } from '@alga-psa/billing/services';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import { ContractLineService } from '../../lib/api/services/ContractLineService';
 
 // A bundle is priced by its contract line, so billing never reads a bundled
@@ -74,6 +75,19 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
+// Real client scope unless a test revokes access for one call.
+const clientAccess = vi.hoisted(() => ({ deny: false }));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', async () => {
+  const actual = await vi.importActual<typeof import('@alga-psa/authorization/clientScopeAuthorization')>(
+    '@alga-psa/authorization/clientScopeAuthorization',
+  );
+  return {
+    ...actual,
+    createClientScopeContext: vi.fn(async (...args: Parameters<typeof actual.createClientScopeContext>) =>
+      clientAccess.deny ? ({ permits: async () => false } as any) : actual.createClientScopeContext(...args)),
+  };
+});
+
 const HOOK_TIMEOUT = 180_000;
 const KEY = 'msp/contract-lines:errors.line.bundledServiceRateNotAllowed';
 const CODE = 'BUNDLED_SERVICE_RATE_NOT_ALLOWED';
@@ -95,6 +109,9 @@ let billingClone: typeof import('@alga-psa/billing/lib/billing/utils/templateClo
 let templateAmounts: typeof import('@shared/billingClients/templateAmounts');
 let clientLineActions: typeof import('../../../../packages/clients/src/actions/clientContractLineActions');
 let clientContractActions: typeof import('../../../../packages/clients/src/actions/clientContractActions');
+let rateReview: typeof import('@alga-psa/billing/actions/rateReviewActions');
+let mappingActions: typeof import('@alga-psa/billing/actions/contractLineMappingActions');
+let rateRule: typeof import('@alga-psa/shared/billingClients/bundledServiceRateRule');
 
 const table = (name: string) => tenantTable<any>(db, tenantId, name);
 const context = () => ({ tenant: tenantId, userId, user: { user_id: userId, tenant: tenantId, user_type: 'internal', roles: [] } }) as any;
@@ -361,6 +378,9 @@ describe('a custom rate only on a bundled service is refused by every writer', (
     templateAmounts = await import('@shared/billingClients/templateAmounts');
     clientLineActions = await import('../../../../packages/clients/src/actions/clientContractLineActions');
     clientContractActions = await import('../../../../packages/clients/src/actions/clientContractActions');
+    rateReview = await import('@alga-psa/billing/actions/rateReviewActions');
+    mappingActions = await import('@alga-psa/billing/actions/contractLineMappingActions');
+    rateRule = await import('@alga-psa/shared/billingClients/bundledServiceRateRule');
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
@@ -857,6 +877,283 @@ describe('a custom rate only on a bundled service is refused by every writer', (
       await expectRefusedThrow(copy(stale));
       expect(await footprint()).toEqual(before);
       await copy(await sourceLine(20000));
+    });
+  });
+
+  describe('ignored member prices left on a line', () => {
+    type MemberSpec = {
+      serviceId: string;
+      quantity?: number;
+      configRate?: number | null;
+      membershipRate?: number | null;
+      baseRate?: number | null;
+      unit?: boolean;
+    };
+
+    /**
+     * A line holding rows as they were stored before the rule: members are
+     * written under a line rate, then the columns are set directly.
+     */
+    async function staleLine(
+      members: MemberSpec[],
+      options: { rate?: number | null; provenance?: string; clientId?: string; type?: 'Fixed' | 'Hourly' } = {},
+    ) {
+      const { contractId } = await newContract(null, options.clientId ?? clientId);
+      const lineId = await newLine({ rate: 20000, contractId });
+      for (const spec of members) {
+        await api().addServiceToPlan(lineId, {
+          service_id: spec.serviceId,
+          quantity: spec.quantity ?? 1,
+          type_config: spec.unit ? { pricing_basis: 'unit', base_rate: spec.baseRate ?? 100 } : {},
+        } as any, context());
+        const where = { contract_line_id: lineId, service_id: spec.serviceId };
+        await table('contract_line_service_configuration').where(where)
+          .update({ custom_rate: spec.configRate ?? null });
+        await table('contract_line_services').where(where)
+          .update({ custom_rate: spec.membershipRate ?? null });
+        if (spec.baseRate != null && !spec.unit) {
+          const { configId } = await member(lineId, spec.serviceId);
+          const updated = await table('contract_line_service_fixed_config').where({ config_id: configId })
+            .update({ base_rate: spec.baseRate, base_rate_basis: 'share', rate_provenance: 'custom' });
+          expect(updated).toBe(1);
+        }
+      }
+      const rate = options.rate ?? null;
+      await table('contract_lines').where({ contract_line_id: lineId }).update({
+        contract_line_type: options.type ?? 'Fixed',
+        custom_rate: rate,
+        rate_provenance: options.provenance ?? (rate === null ? 'inherited' : 'custom'),
+      });
+      return { lineId, contractId };
+    }
+
+    const listed = async (lineId: string) =>
+      (await rateRule.listIgnoredBundledServiceRates(db, tenantId, [lineId])).get(lineId) ?? [];
+
+    const stored = async (lineId: string, serviceId: string) => {
+      const { customRate, membershipRate } = await member(lineId, serviceId);
+      return [customRate, membershipRate];
+    };
+
+    const lineRow = (lineId: string) => table('contract_lines').where({ contract_line_id: lineId }).first();
+
+    const notice = async (contractId: string, lineId: string) => {
+      const rows: any = ok(await mappingActions.getDetailedContractLines(contractId));
+      return rows.find((row: any) => row.contract_line_id === lineId)?.ignored_member_rates;
+    };
+
+    const invoiceFixed = async (billed: Awaited<ReturnType<typeof billableClient>>) => {
+      const cycle = billed.cycles[1];
+      const result = await new BillingEngine().calculateBilling(billed.clientId, cycle.start, cycle.end, cycle.id);
+      return result.charges.filter((charge) => charge.type === 'fixed') as any[];
+    };
+    const sum = (charges: any[]) => charges.reduce((total, charge) => total + charge.total, 0);
+
+    it('lists a rate from either column, both, or zero, and clears exactly those', async () => {
+      const [configOnly, membershipOnly, both, zero] = await newServices([100, 100, 100, 100]);
+      const { lineId, contractId } = await staleLine([
+        { serviceId: configOnly, configRate: 9000 },
+        { serviceId: membershipOnly, membershipRate: 8000 },
+        { serviceId: both, configRate: 7000, membershipRate: 6000 },
+        { serviceId: zero, configRate: 0 },
+        { serviceId: serviceA, configRate: 5000, unit: true },
+        { serviceId: productId, configRate: 4000, membershipRate: 4000 },
+        { serviceId: serviceB, configRate: 3000, baseRate: 2000 },
+      ]);
+
+      const shown = await listed(lineId);
+      expect(shown.map((rate) => [rate.serviceId, rate.configRateCents, rate.membershipRateCents]).sort())
+        .toEqual([
+          [configOnly, 9000, null],
+          [membershipOnly, null, 8000],
+          [both, 7000, 6000],
+          [zero, 0, null],
+        ].sort());
+      expect(await notice(contractId, lineId)).toEqual(shown);
+
+      expect(await rateReview.clearContractLineIgnoredRates(lineId, shown)).toEqual({ cleared: 4 });
+      for (const serviceId of [configOnly, membershipOnly, both, zero]) {
+        expect(await stored(lineId, serviceId)).toEqual([null, null]);
+      }
+      expect((await member(lineId, serviceA)).customRate).toBe(5000);
+      expect(await stored(lineId, productId)).toEqual([4000, 4000]);
+      expect((await member(lineId, serviceB)).customRate).toBe(3000);
+      expect(await notice(contractId, lineId)).toEqual([]);
+    });
+
+    it('lists nothing on a line with its own rate, a non-Fixed line or a template', async () => {
+      const priced = await staleLine([{ serviceId: serviceA, configRate: 9000 }], { rate: 20000 });
+      const hourly = await staleLine([{ serviceId: serviceA, configRate: 9000 }], { type: 'Hourly' });
+      const template = await newTemplate();
+      await setTemplateMemberRate(template.templateLineId, serviceA, 4321);
+
+      for (const lineId of [priced.lineId, hourly.lineId, template.templateLineId]) {
+        expect(await listed(lineId)).toEqual([]);
+      }
+      expect(await notice(priced.contractId, priced.lineId)).toEqual([]);
+      expect(await notice(hourly.contractId, hourly.lineId)).toEqual([]);
+      expect(await rateReview.clearContractLineIgnoredRates(template.templateLineId, []))
+        .toHaveProperty('actionError');
+    });
+
+    it('refuses a clear when the prices changed, or without permission or client access', async () => {
+      const { lineId } = await staleLine([{ serviceId: serviceA, configRate: 9000 }]);
+      const shown = await listed(lineId);
+
+      vi.mocked(hasPermission).mockResolvedValueOnce(false);
+      expect(await rateReview.clearContractLineIgnoredRates(lineId, shown)).toHaveProperty('permissionError');
+
+      clientAccess.deny = true;
+      try {
+        expect(await rateReview.clearContractLineIgnoredRates(lineId, shown)).toHaveProperty('permissionError');
+      } finally {
+        clientAccess.deny = false;
+      }
+
+      await table('contract_line_services').where({ contract_line_id: lineId, service_id: serviceA })
+        .update({ custom_rate: 100 });
+      expect(await rateReview.clearContractLineIgnoredRates(lineId, shown))
+        .toMatchObject({ messageKey: 'msp/billing:errors.rateReview.ignoredRatesChanged' });
+      expect(await stored(lineId, serviceA)).toEqual([9000, 100]);
+    });
+
+    it('leaves the invoice unchanged, and lets the line be renewed', async () => {
+      const billed = await billableClient();
+      const { lineId } = await staleLine(
+        [{ serviceId: serviceA, configRate: 10000, membershipRate: 10000 }, { serviceId: serviceB }],
+        { clientId: billed.clientId },
+      );
+      await syncPeriods(lineId);
+      const renewal = await newContract(null, billed.clientId, '2027-01-01');
+      const renew = () => db.transaction((trx) =>
+        repository.cloneContractLineToContract(trx, tenantId, lineId, renewal.contractId, {}));
+
+      await expectRefusedThrow(renew());
+      const before = await invoiceFixed(billed);
+      expect(sum(before)).toBe(20000);
+
+      expect(await rateReview.clearContractLineIgnoredRates(lineId, await listed(lineId))).toEqual({ cleared: 1 });
+      expect(await invoiceFixed(billed)).toEqual(before);
+      await renew();
+    });
+
+    describe('reset to standard', () => {
+      /** $400 line; members carry $100 shares, one ignored price, and five seats. */
+      async function mixedLine(billed: Awaited<ReturnType<typeof billableClient>>) {
+        const line = await staleLine(
+          [
+            { serviceId: serviceA, configRate: 10000, baseRate: 10000 },
+            { serviceId: serviceB, quantity: 3, baseRate: 30000 },
+            { serviceId: (await newServices([100]))[0], quantity: 5, unit: true, baseRate: 1000 },
+          ],
+          { rate: 40000, clientId: billed.clientId },
+        );
+        await syncPeriods(line.lineId);
+        return line;
+      }
+
+      it('previews the invoiced bundle amount, and declining keeps the member prices', async () => {
+        const billed = await billableClient();
+        const { lineId } = await mixedLine(billed);
+
+        const preview: any = ok(await rateReview.previewContractLineRateReset(lineId));
+        // Catalog: $150 + 3 x $50. Not the old shares, the $100 leftover or the seats.
+        expect(preview).toMatchObject({ currentRateCents: 40000, targetRateCents: 30000, canReset: true });
+        expect(preview.ignoredRates).toEqual([
+          expect.objectContaining({ serviceId: serviceA, configRateCents: 10000 }),
+        ]);
+
+        expect(ok(await rateReview.resetContractLineRateToStandard(lineId))).toMatchObject({ refused: [] });
+        expect(await stored(lineId, serviceA)).toEqual([10000, null]);
+        expect((await lineRow(lineId)).custom_rate).toBeNull();
+        const charges = await invoiceFixed(billed);
+        expect(sum(charges) - 5000).toBe(preview.targetRateCents);
+      });
+
+      it('clears the approved prices with the reset', async () => {
+        const billed = await billableClient();
+        const { lineId } = await mixedLine(billed);
+        const preview: any = ok(await rateReview.previewContractLineRateReset(lineId));
+
+        expect(await rateReview.resetContractLineRateToStandard(lineId, { clearIgnoredRates: preview.ignoredRates }))
+          .toMatchObject({ refused: [], applied: [{ contractLineId: lineId }] });
+        expect(await stored(lineId, serviceA)).toEqual([null, null]);
+        expect(sum(await invoiceFixed(billed)) - 5000).toBe(preview.targetRateCents);
+      });
+
+      it('writes nothing when the prices changed since the preview', async () => {
+        const { lineId } = await mixedLine(await billableClient());
+        const preview: any = ok(await rateReview.previewContractLineRateReset(lineId));
+        await table('contract_line_service_configuration').where({ contract_line_id: lineId, service_id: serviceB })
+          .update({ custom_rate: 1 });
+
+        expect(await rateReview.resetContractLineRateToStandard(lineId, { clearIgnoredRates: preview.ignoredRates }))
+          .toMatchObject({ applied: [], refused: [{ code: 'ignored_rates_changed' }] });
+        expect(Number((await lineRow(lineId)).custom_rate)).toBe(40000);
+        expect((await member(lineId, serviceA)).baseRate).toBe(10000);
+        expect(await stored(lineId, serviceA)).toEqual([10000, null]);
+      });
+
+      it('is refused with no catalog price, whatever the members still store', async () => {
+        const [unpriced] = await newServices([100]);
+        await table('service_prices').where({ service_id: unpriced }).delete();
+        await table('service_catalog').where({ service_id: unpriced }).update({ default_rate: 0 });
+        const { lineId } = await staleLine(
+          [{ serviceId: unpriced, configRate: 10000, baseRate: 10000 }],
+          { rate: 10000 },
+        );
+
+        expect(ok(await rateReview.previewContractLineRateReset(lineId)))
+          .toMatchObject({ targetRateCents: null, canReset: false });
+        expect(await rateReview.resetContractLineRateToStandard(lineId))
+          .toMatchObject({ applied: [], refused: [{ contractLineId: lineId }] });
+        expect(Number((await lineRow(lineId)).custom_rate)).toBe(10000);
+      });
+    });
+
+    describe('rate review', () => {
+      const unreviewed = (rate: number) => staleLine(
+        [{ serviceId: serviceA, configRate: 10000 }],
+        { rate, provenance: 'unreviewed' },
+      );
+      const row = async (lineId: string) => {
+        const preview: any = ok(await rateReview.previewRateReclassification());
+        return preview.rows.find((candidate: any) => candidate.contractLineId === lineId);
+      };
+
+      it('does not call a leftover an exact match', async () => {
+        const { lineId } = await unreviewed(10000);
+        expect(await row(lineId)).toMatchObject({
+          proposed: 'custom', storedRateCents: 10000, resolvedRateCents: 15000, ignoredRates: [],
+        });
+      });
+
+      it('clears nothing when declined', async () => {
+        const { lineId } = await unreviewed(15000);
+        expect(await row(lineId)).toMatchObject({ proposed: 'inherited', resolvedRateCents: 15000 });
+        expect(await rateReview.applyRateReclassification([{ contractLineId: lineId, target: 'inherited' }]))
+          .toMatchObject({ refused: [] });
+        expect((await lineRow(lineId)).custom_rate).toBeNull();
+        expect(await stored(lineId, serviceA)).toEqual([10000, null]);
+      });
+
+      it('clears the approved prices, and refuses the row if they changed', async () => {
+        const { lineId } = await unreviewed(15000);
+        const { ignoredRates } = await row(lineId);
+        expect(ignoredRates).toHaveLength(1);
+        const decide = (clearIgnoredRates: any) => rateReview.applyRateReclassification(
+          [{ contractLineId: lineId, target: 'inherited', clearIgnoredRates }],
+        );
+
+        expect(await decide([{ ...ignoredRates[0], configRateCents: 1 }]))
+          .toMatchObject({ applied: [], refused: [{ code: 'ignored_rates_changed' }] });
+        expect(Number((await lineRow(lineId)).custom_rate)).toBe(15000);
+        expect((await lineRow(lineId)).rate_provenance).toBe('unreviewed');
+        expect(await stored(lineId, serviceA)).toEqual([10000, null]);
+
+        expect(await decide(ignoredRates)).toMatchObject({ refused: [] });
+        expect(await stored(lineId, serviceA)).toEqual([null, null]);
+      });
     });
   });
 });

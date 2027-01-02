@@ -17,9 +17,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // ─── Module mocks (hoisted) ─────────────────────────────────────────────────
 
+const currentUser = { user_id: 'user-1', user_type: 'internal' as string };
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (input?: any) =>
-    fn({ user_id: 'user-1' }, { tenant: 'tenant-test' }, input)
+    fn({ ...currentUser }, { tenant: 'tenant-test' }, input)
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
@@ -67,6 +69,7 @@ describe('qboItemImportActions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.EDITION = 'ee';
+    currentUser.user_type = 'internal';
     vi.mocked(checkMultiplePermissions).mockImplementation(async (_user, checks) =>
       checks.map(check => ({ ...check, granted: true })));
     vi.mocked(hasPermission).mockResolvedValue(true);
@@ -83,7 +86,9 @@ describe('qboItemImportActions', () => {
     const result = await previewQboItemImport(OPTIONS as any);
     expect(result.realm).toBe('realm-1');
     expect(result.rows[0].fieldChanges).toEqual(fieldChanges);
-    expect(previewForTenant).toHaveBeenCalledWith({ tenant: 'tenant-test', realm: 'realm-1', options: OPTIONS });
+    expect(previewForTenant).toHaveBeenCalledWith({
+      tenant: 'tenant-test', realm: 'realm-1', options: OPTIONS, includeCost: true
+    });
   });
 
   it('execute: returns the service result on the happy path', async () => {
@@ -109,7 +114,10 @@ describe('qboItemImportActions', () => {
     });
 
     const response = JSON.parse(JSON.stringify(await previewQboItemImport(OPTIONS as any)));
-    expect(hasPermission).toHaveBeenCalledWith({ user_id: 'user-1' }, 'service', 'update');
+    expect(hasPermission).toHaveBeenCalledWith({ user_id: 'user-1', user_type: 'internal' }, 'service', 'update');
+    expect(previewForTenant).toHaveBeenCalledWith({
+      tenant: 'tenant-test', realm: 'realm-1', options: OPTIONS, includeCost: granted,
+    });
     expect(response.costsHidden).toBe(granted ? undefined : true);
     expect(response.rows).toEqual([
       {
@@ -123,6 +131,17 @@ describe('qboItemImportActions', () => {
         fieldChanges: null,
       },
     ]);
+  });
+
+  it('rejects non-MSP principals before checking flags, realms, or services', async () => {
+    currentUser.user_type = 'client';
+    await expect(previewQboItemImport(OPTIONS as any)).rejects.toThrow('Forbidden');
+    await expect(executeQboItemImport(OPTIONS as any)).rejects.toThrow('Forbidden');
+    expect(checkMultiplePermissions).not.toHaveBeenCalled();
+    expect(featureFlags.isEnabled).not.toHaveBeenCalled();
+    expect(getDefaultQboRealmId).not.toHaveBeenCalled();
+    expect(previewForTenant).not.toHaveBeenCalled();
+    expect(executeForTenant).not.toHaveBeenCalled();
   });
 
   it('throws the typed "not enabled" error when the flag is off (never silent success)', async () => {

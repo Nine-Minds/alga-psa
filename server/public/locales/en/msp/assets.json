@@ -1643,7 +1643,8 @@
       "noChecklistPrefix": "No checklist on this plan —",
       "addStepsLink": "add steps on the asset",
       "noChecklistSuffix": "to guide technicians.",
-      "timeline": "Timeline"
+      "timeline": "Timeline",
+      "ticketRestricted": "A ticket is linked, but you do not have access to it."
     },
     "timeline": {
       "created": "Occurrence created",
@@ -2122,7 +2123,10 @@
       "workspaceMember": "This asset belongs to a shared workspace, so it cannot be assigned to one person.",
       "billingProfileUnavailable": "Selected billing profile is not available for this client.",
       "mspDefaultCompanyMissing": "Cannot save an MSP-owned asset because this tenant has no default company configured",
-      "mspClientMismatch": "MSP-owned assets must belong to your own company client record"
+      "mspClientMismatch": "MSP-owned assets must belong to your own company client record",
+      "ticketUpdateDenied": "You don't have permission to update this ticket.",
+      "projectUpdateDenied": "You don't have permission to update this project.",
+      "removeLinkDenied": "You don't have permission to remove this asset link."
     },
     "assetGroup": {
       "not_found": "Asset group not found.",
@@ -2810,6 +2814,7 @@
       "location": "No equipment currently held at this location."
     },
     "errors": {
+      "load": "Could not load equipment.",
       "permissionDenied": "You do not have permission to view held equipment."
     },
     "sheet": {
@@ -3136,5 +3141,10 @@
     "loadError": "Unable to load the checkout ledger.",
     "exportFailed": "Unable to export the checkout ledger.",
     "exportTruncated": "Only the first {{cap}} of {{total}} checkouts were exported. Narrow the filters to export the rest."
+  },
+  "assetTagPreview": {
+    "loading": "Loading the next tag…",
+    "notAllowed": "You do not have permission to create assets for this client.",
+    "failed": "The next tag could not be loaded."
   }
 }

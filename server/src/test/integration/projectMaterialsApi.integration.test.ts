@@ -2,7 +2,8 @@
  * alga-2026-0003114 - REST API for project materials (T001-T004).
  *
  * Real DB, real RBAC, real record-level project authorization, real ApiProjectController and ProjectService
- * calling the real inventory cores. Only the event bus is stubbed. Fixtures are seeded here.
+ * calling the real inventory cores. The suite installs the EE kernel so published bundles apply in-process.
+ * The event bus and Next cache are stubbed. Fixtures are seeded here.
  *
  * Run against a private database so the shared `test_database` is not recreated:
  *   TEST_DB_NAME=test_project_materials_api npx vitest run src/test/integration/projectMaterialsApi.integration.test.ts
@@ -11,6 +12,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import type { Knex } from 'knex';
+import { createEnterpriseAuthorizationKernel } from '../../../../ee/server/src/lib/authorization/kernel';
 
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
@@ -41,6 +43,7 @@ type Fixture = {
   tenant: string;
   apiKey: string;
   readOnlyApiKey: string;
+  makeUser: (label: string, perms: Array<[string, string]>) => Promise<{ key: string; userId: string }>;
   clientId: string;
   projectId: string;
   otherProjectId: string;
@@ -108,10 +111,10 @@ async function seed(): Promise<Fixture> {
       ...(has('api_keys', 'created_at') ? { created_at: db.fn.now() } : {}),
       ...(has('api_keys', 'updated_at') ? { updated_at: db.fn.now() } : {}),
     });
-    return plain;
+    return { key: plain, userId };
   };
-  const apiKey = await makeUser('full', [['project', 'read'], ['project', 'update']]);
-  const readOnlyApiKey = await makeUser('read', [['project', 'read']]);
+  const { key: apiKey } = await makeUser('full', [['project', 'read'], ['project', 'update']]);
+  const { key: readOnlyApiKey } = await makeUser('read', [['project', 'read']]);
 
   const clientId = randomUUID();
   await table(tenant, 'clients').insert({ tenant, client_id: clientId, client_name: 'Material Client' });
@@ -166,7 +169,7 @@ async function seed(): Promise<Fixture> {
     location_id: warehouseId, received_at: db.fn.now(),
   });
 
-  return { tenant, apiKey, readOnlyApiKey, clientId, projectId, otherProjectId, stockedId, serializedId, untrackedId, warehouseId, unitId };
+  return { tenant, apiKey, readOnlyApiKey, makeUser, clientId, projectId, otherProjectId, stockedId, serializedId, untrackedId, warehouseId, unitId };
 }
 
 const call = (f: Fixture, key: string, method: string, path: string, body?: unknown) => new NextRequest(`http://localhost${path}`, {
@@ -193,7 +196,8 @@ const body = (serviceId: string, extra: Record<string, unknown> = {}) =>
 
 // stock_movements is an append-only ledger app_user cannot delete; best-effort cleanup, residue is inert.
 async function cleanup(tenant: string) {
-  for (const name of ['project_materials', 'checkouts', 'assets', 'asset_statuses', 'asset_associations', 'asset_history', 'asset_tag_claims', 'asset_number_reservations', 'next_number', 'projects', 'statuses', 'clients', 'stock_movements', 'stock_units', 'stock_levels',
+  await table(tenant, 'authorization_bundles').update({ published_revision_id: null });
+  for (const name of ['authorization_bundle_assignments', 'authorization_bundle_rules', 'authorization_bundle_revisions', 'authorization_bundles', 'project_materials', 'checkouts', 'assets', 'asset_statuses', 'asset_associations', 'asset_history', 'asset_tag_claims', 'asset_number_reservations', 'next_number', 'projects', 'statuses', 'clients', 'stock_movements', 'stock_units', 'stock_levels',
     'product_inventory_settings', 'stock_locations', 'service_catalog', 'service_types', 'api_keys', 'role_permissions',
     'user_roles', 'permissions', 'roles', 'users']) {
     await table(tenant, name).del().catch(() => undefined);
@@ -343,23 +347,68 @@ describe('project materials REST API (integration)', () => {
     expect((await table(f.tenant, 'stock_units').where({ unit_id: unitId }).first() as any).asset_id).toBeTruthy();
   }, HOOK_TIMEOUT);
 
-  it('T003: deleting the material returns on-hand and empties the list; a material of another project is a 404 and survives', async () => {
-    const f = await seed();
-    const created = (await (await add(f, body(f.stockedId))).json()).data;
-    expect(Number((await level(f, f.stockedId)).quantity_on_hand)).toBe(3);
+  it('conceals missing, mismatched and hidden materials and only restores stock on an authorized DELETE', async () => {
+    const previousKernel = globalThis.__algaAuthorizationKernelSingleton;
+    globalThis.__algaAuthorizationKernelSingleton = createEnterpriseAuthorizationKernel();
+    try {
+      const f = await seed();
+      const { key, userId } = await f.makeUser('restricted', [['project', 'read'], ['project', 'update']]);
+      const bundle_id = randomUUID();
+      const revision_id = randomUUID();
+      const visibleClientId = randomUUID();
+      await table(f.tenant, 'clients').insert({ tenant: f.tenant, client_id: visibleClientId, client_name: 'Visible Client' });
+      await table(f.tenant, 'authorization_bundles').insert({
+        tenant: f.tenant, bundle_id, bundle_key: 'project-materials', name: 'Visible client projects', is_system: false, status: 'active',
+      });
+      await table(f.tenant, 'authorization_bundle_revisions').insert({
+        tenant: f.tenant, bundle_id, revision_id, revision_number: 1, lifecycle_state: 'published',
+      });
+      await table(f.tenant, 'authorization_bundles').where({ bundle_id }).update({ published_revision_id: revision_id });
+      await table(f.tenant, 'authorization_bundle_rules').insert({
+        tenant: f.tenant, bundle_id, revision_id, resource_type: 'project', action: 'read',
+        template_key: 'selected_clients', effect: 'narrow', config: JSON.stringify({ selectedClientIds: [visibleClientId] }), position: 0,
+      });
+      await table(f.tenant, 'authorization_bundle_assignments').insert({
+        tenant: f.tenant, bundle_id, target_type: 'user', target_id: userId, status: 'active',
+      });
 
-    // Ownership: addressed through a different (existing) project it must not be touched.
-    const wrongProject = await del(f, created.project_material_id, f.otherProjectId);
-    expect(wrongProject.status).toBe(404);
-    expect(await materialRows(f)).toHaveLength(1);
-    expect(Number((await level(f, f.stockedId)).quantity_on_hand)).toBe(3);
+      const created = (await (await add(f, body(f.stockedId))).json()).data;
+      const materialId = created.project_material_id;
+      const rowsBefore = await materialRows(f);
+      const levelBefore = await level(f, f.stockedId);
+      const movementsBefore = await movements(f, f.stockedId);
+      expect(rowsBefore).toHaveLength(1);
+      expect(rowsBefore[0]).toMatchObject({ client_id: f.clientId });
+      expect(Number(levelBefore.quantity_on_hand)).toBe(3);
+      expect(movementsBefore).toMatchObject([{ movement_type: 'consume', source_doc_id: materialId }]);
 
-    const res = await del(f, created.project_material_id);
-    expect(res.status).toBe(204);
-    expect(Number((await level(f, f.stockedId)).quantity_on_hand)).toBe(5);
-    expect(await list(f)).toEqual([]);
-    expect(await materialRows(f)).toHaveLength(0);
-    expect((await del(f, created.project_material_id)).status).toBe(404);
+      for (const [id, projectId, apiKey] of [
+        [randomUUID(), f.projectId, f.apiKey],
+        [materialId, f.otherProjectId, f.apiKey],
+        [materialId, f.projectId, key],
+      ]) {
+        const response = await del(f, id, projectId, apiKey);
+        expect(response.status).toBe(404);
+        expect(await response.json()).toEqual({ error: { code: 'NOT_FOUND', message: 'Project material not found' } });
+        expect(await materialRows(f)).toEqual(rowsBefore);
+        expect(await level(f, f.stockedId)).toEqual(levelBefore);
+        expect(await movements(f, f.stockedId)).toEqual(movementsBefore);
+      }
+
+      const res = await del(f, materialId);
+      expect(res.status).toBe(204);
+      expect(Number((await level(f, f.stockedId)).quantity_on_hand)).toBe(5);
+      expect(await list(f)).toEqual([]);
+      expect(await materialRows(f)).toHaveLength(0);
+      const movementsAfter = await movements(f, f.stockedId);
+      expect(movementsAfter).toHaveLength(2);
+      expect(movementsAfter).toEqual(expect.arrayContaining([
+        ...movementsBefore,
+        expect.objectContaining({ movement_type: 'return_restock', source_doc_id: materialId }),
+      ]));
+    } finally {
+      globalThis.__algaAuthorizationKernelSingleton = previousKernel;
+    }
   }, HOOK_TIMEOUT);
 
   it('T003: a billed material cannot be deleted (409) and keeps its stock consumption', async () => {

@@ -12,6 +12,7 @@ import { applyCreditToInvoiceInternal } from '@alga-psa/billing/services/creditA
 import { applyCreditToInvoice, listClientCredits, manuallyExpireCredit, transferCredit, updateCreditExpiration } from '@alga-psa/billing/actions/creditActions';
 import { expiredCreditsHandler } from '@alga-psa/jobs/handlers/expiredCreditsHandler';
 import { expiringCreditsNotificationHandler } from '@alga-psa/jobs/handlers/expiringCreditsNotificationHandler';
+import { resolveCreditDrawdownPolicy } from '@alga-psa/shared/billingClients/billingSettings';
 import { reverseCreditApplicationsForInvoice } from '@alga-psa/billing/lib/creditReversal';
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
 import { deleteInvoiceWithKnex, finalizeInvoiceWithKnex, unfinalizeInvoice } from '@alga-psa/billing/actions/invoiceModification';
@@ -842,6 +843,50 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     expect(await tracking()).toEqual(before);
     expect(await f.db.table('credit_tracking')).toEqual([before]);
     expect(Number((await f.db.table('invoices').where({ invoice_id }).first()).credit_applied)).toBe(500);
+    // Settlement cannot take back a permanent offset, and must not fail on it either.
+    expect((await context.db.transaction(trx => reverseCreditApplicationsForInvoice(
+      trx, f.tenant, invoice_id, null, 'external_settlement', false, { excess: 500, creditApplied: 500 },
+    ))).totalRestored).toBe(0);
+    expect(await tracking()).toEqual(before);
+    expect(Number((await f.db.table('invoices').where({ invoice_id }).first()).credit_applied)).toBe(500);
+  });
+
+  it.each(['completed', 'rejected'])('T012 restores refund credit in two parts after a partial settlement (%s row)', async (status) => {
+    const f = await setupDrawdown();
+    const { remaining, effects } = await f.issue();
+    const invoiceId = await f.newInvoice(3000, false);
+    await expect(f.applyInternal(invoiceId, 3000)).resolves.toEqual({ appliedAmount: 3000 });
+    const applied = await effects();
+
+    const settled = await context.db.transaction(trx => reverseCreditApplicationsForInvoice(
+      trx, f.tenant, invoiceId, null, 'external_settlement', false, { excess: 1000, creditApplied: 3000 },
+    ));
+    expect(settled.totalRestored).toBe(1000);
+    expect(await remaining()).toBe(3000);
+    expect(Number((await f.db.table('credit_allocations').where({ invoice_id: invoiceId }).first()).amount)).toBe(2000);
+    // The partial row of a linked draw counts whatever later happens to its status.
+    await f.db.table('transactions').where({ invoice_id: invoiceId, type: 'credit_adjustment' }).update({ status });
+
+    expect((await f.reverse(invoiceId)).totalRestored).toBe(2000);
+    expect((await f.reverse(invoiceId)).totalRestored).toBe(0);
+    expect(await remaining()).toBe(5000);
+    expect(await effects()).toEqual(applied);
+  });
+
+  it.each([true, false])('S11 recovery draws refund credit only if issued before its finalization=%s', async (issuedBefore) => {
+    const f = await setupDrawdown();
+    const { remaining, tracking } = await f.issue();
+    const issuedAt = new Date((await tracking()).created_at).getTime();
+    const invoiceId = await f.newInvoice(3000, false);
+    const policy = await resolveCreditDrawdownPolicy(context.db, f.tenant, f.client.client_id);
+    const cutoff = new Date(issuedAt + (issuedBefore ? 60_000 : -60_000)).toISOString();
+    const result = await context.db.transaction(trx => applyCreditToInvoiceInternal(
+      f.tenant, { user_id: f.actor } as Parameters<typeof applyCreditToInvoiceInternal>[1],
+      f.client.client_id, invoiceId, 3000,
+      { systemPolicy: true, automaticResolution: { trx, policy }, refundCreditFinalizedAt: cutoff },
+    ));
+    expect(result).toEqual({ appliedAmount: issuedBefore ? 3000 : 0 });
+    expect(await remaining()).toBe(issuedBefore ? 2000 : 5000);
   });
 
   it('T012 rolls back failed allocation and restoration writes and rejects inconsistent provenance', async () => {
@@ -1766,6 +1811,73 @@ describe('T002 linked AlgaPay corrections refuse generic mutation (issued credit
     }
     expect(await f.db.table('transactions').where({ invoice_id: invoiceId, type: 'credit_adjustment' }))
       .toHaveLength(10);
+  });
+
+  it('refuses generic edit and delete of a partial restoration row, so the rest restores exactly once', async () => {
+    const { f } = await issuedFixture();
+    const target = await drawnInvoice(f, 3000);
+    const application = await f.db.table('transactions')
+      .where({ invoice_id: target, type: 'credit_application' }).first();
+    await context.db.transaction(trx => reverseCreditApplicationsForInvoice(
+      trx, f.tenant, target, null, 'external_settlement', false, { excess: 1000, creditApplied: 3000 }));
+    const [partial] = await restorations(f, target);
+    expect(partial.metadata.partial_reversal_of).toBe(application.transaction_id);
+
+    await expectTransactionEditsRefused(context.db, f.tenant, f.actor, [partial.transaction_id]);
+    const { financial, ctx } = linkedRecordServices(context.db, f.tenant, f.actor);
+    const { partial_reversal_of: _dropped, ...metadata } = partial.metadata;
+    await expectRefused(f, () => financial.update(partial.transaction_id, { metadata } as any, ctx),
+      /belongs to an AlgaPay refund correction/);
+
+    expect(await available(f)).toBe(3000);
+    expect(await voidInvoice(target, 'T002 void')).toEqual({ success: true });
+    await context.db.transaction(trx =>
+      reverseCreditApplicationsForInvoice(trx, f.tenant, target, f.actor, 'T002 replay'));
+    expect(await available(f)).toBe(5000);
+    expect((await restorations(f, target)).map(row => Number(row.amount)).sort()).toEqual([1000, 2000]);
+  });
+
+  it('refuses a forged partial restoration of a linked draw on create and on edit', async () => {
+    const { f, issued, target, control, forged, financial, ctx } = await forgeryFixture();
+    const metadata = {
+      partial_reversal_of: forged.metadata.reversal_of,
+      restored_credits: [{ creditId: issued.creditTrackingId, amount: 1000 }],
+    };
+    const partial = { ...forged, amount: 1000, metadata };
+    for (const variant of [partial, { ...partial, status: 'pending' }, { ...partial, invoice_id: undefined }]) {
+      await expectRefused(f, () => financial.createTransaction(variant as any, ctx));
+      await expectRefused(f, () => financial.create(variant as any, ctx));
+    }
+
+    const { transaction_id: id } = await financial.create(
+      { client_id: f.client.client_id, type: 'service_adjustment', amount: 1000, status: 'completed' } as any, ctx);
+    await expectRefused(f, () => financial.update(
+      id, { type: 'credit_adjustment', invoice_id: target, metadata } as any, ctx));
+    await financial.update(id, { type: 'credit_adjustment', invoice_id: target } as any, ctx);
+    await expectRefused(f, () => financial.update(id, { metadata } as any, ctx));
+    await financial.delete(id, ctx);
+
+    await expectOwnDrawRestoredOnce(f, target, control);
+  });
+
+  it('still edits and deletes a partial restoration of an ordinary application', async () => {
+    const { f } = await issuedFixture();
+    const { financial, ctx } = linkedRecordServices(context.db, f.tenant, f.actor);
+    const invoiceId = await targetInvoice(f, f.originalProfile.billing_profile_id, currency);
+    const row = { tenant: f.tenant, client_id: f.client.client_id, invoice_id: invoiceId, status: 'completed' };
+    const [application] = await f.db.table('transactions')
+      .insert({ ...row, type: 'credit_application', amount: -3000 }).returning('transaction_id');
+    const metadata = { partial_reversal_of: application.transaction_id, restored_credits: [] };
+    const [{ transaction_id: id }] = await f.db.table('transactions')
+      .insert({ ...row, type: 'credit_adjustment', amount: 1000, metadata }).returning('transaction_id');
+
+    await financial.update(id, { metadata: { ...metadata, note: 'edited' } } as any, ctx);
+    await financial.update(id, { amount: 250, status: 'pending' } as any, ctx);
+    const edited = await f.db.table('transactions').where({ transaction_id: id }).first();
+    expect(edited).toMatchObject({ status: 'pending', metadata: { ...metadata, note: 'edited' } });
+    expect(Number(edited.amount)).toBe(250);
+    await financial.delete(id, ctx);
+    expect(await f.db.table('transactions').where({ transaction_id: id }).first()).toBeUndefined();
   });
 
   it('has the database reject direct writes that would break the refund origin', async () => {

@@ -57,6 +57,8 @@ export interface ClientScopeNarrowing {
 }
 
 export interface ClientScopeContext {
+  /** False only when the tenant probe rules out both bundles and built-in resolver subjects. */
+  readonly hasRecordPolicies: boolean;
   narrowing(resource: ClientScopeResource, alias?: string): Promise<ClientScopeNarrowing>;
   /**
    * Whether the one row `id` is in scope: an existence query carrying the same
@@ -69,6 +71,7 @@ const UNNARROWED: ClientScopeNarrowing = Object.freeze({ narrowed: false, apply:
 
 /** Nothing can narrow in this tenant: no bundle assignment and no built-in resolver subject. Every row is in scope. */
 const UNNARROWED_CONTEXT: ClientScopeContext = Object.freeze({
+  hasRecordPolicies: false,
   narrowing: async () => UNNARROWED,
   permits: async () => true,
 });
@@ -109,6 +112,7 @@ export async function createClientScopeContext(
   };
 
   const context: ClientScopeContext = {
+    hasRecordPolicies: true,
     async permits(resource, id) {
       const narrowing = await context.narrowing(resource, 'r');
       if (!narrowing.narrowed) return true;

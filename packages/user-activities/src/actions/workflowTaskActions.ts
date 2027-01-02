@@ -4,13 +4,20 @@ import {
   WorkflowTaskActivity,
   ActivityFilters
 } from "@alga-psa/types";
-import { createTenantKnex, tenantDb } from "@alga-psa/db";
+import { createTenantKnex } from "@alga-psa/db";
 import { withAuth } from "@alga-psa/auth";
 import { revalidatePath } from "next/cache";
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { fetchWorkflowTaskActivities } from "./activityAggregationActions";
 import { getFormRegistry } from '@shared/task-inbox';
+import {
+  assertWorkflowTaskOpen,
+  loadAuthorizedWorkflowTask,
+  resolveWorkflowTaskSubject,
+  updateAuthorizedWorkflowTask,
+} from '@shared/workflow/persistence/workflowTaskAccess';
+import { reassignWorkflowTaskInTransaction } from '../lib/workflowTaskReassignment';
 
 /**
  * Server action to fetch a workflow task by ID
@@ -96,7 +103,7 @@ export const fetchTaskFormSchema = withAuth(async (
  * @returns Promise resolving to the form data or null if not found
  */
 export const fetchTaskFormData = withAuth(async (
-  _user,
+  user,
   { tenant },
   taskId: string
 ): Promise<Record<string, any> | null> => {
@@ -104,65 +111,13 @@ export const fetchTaskFormData = withAuth(async (
     const { knex: db } = await createTenantKnex();
 
     const task = await withTransaction(db, async (trx: Knex.Transaction) => {
-      const task = await tenantDb(trx, tenant).table("workflow_tasks")
-        .where("task_id", taskId)
-        .first();
-
-      if (!task) {
-        throw new Error(`Task not found: ${taskId}`);
-      }
-      return task;
+      const subject = await resolveWorkflowTaskSubject(trx, tenant, user);
+      return await loadAuthorizedWorkflowTask(trx, tenant, subject, taskId);
     });
 
     return task.context_data || null;
   } catch (error) {
     console.error(`Error fetching task form data (${taskId}):`, error);
-    throw error;
-  }
-});
-
-/**
- * Server action to submit a workflow task form
- *
- * @param taskId The ID of the workflow task
- * @param formData The form data to submit
- * @returns Promise resolving to a boolean indicating success
- */
-export const submitTaskForm = withAuth(async (
-  _user,
-  { tenant },
-  taskId: string,
-  formData: Record<string, any>
-): Promise<boolean> => {
-  try {
-    const { knex: db } = await createTenantKnex();
-
-    // Update task completion details in a transaction
-    await withTransaction(db, async (trx: Knex.Transaction) => {
-      const task = await tenantDb(trx, tenant).table("workflow_tasks")
-        .where("task_id", taskId)
-        .first();
-
-      if (!task) {
-        throw new Error(`Task not found: ${taskId}`);
-      }
-
-      // Update the task status to completed
-      await tenantDb(trx, tenant).table("workflow_tasks")
-        .where("task_id", taskId)
-        .update({
-          status: "completed",
-          response_data: formData,
-          updated_at: new Date()
-        });
-    });
-
-    // Revalidate the activities path to refresh the data
-    revalidatePath('/activities');
-
-    return true;
-  } catch (error) {
-    console.error(`Error submitting task form (${taskId}):`, error);
     throw error;
   }
 });
@@ -174,7 +129,7 @@ export const submitTaskForm = withAuth(async (
  * @returns Promise resolving to a boolean indicating success
  */
 export const cancelWorkflowTask = withAuth(async (
-  _user,
+  user,
   { tenant },
   taskId: string
 ): Promise<boolean> => {
@@ -183,12 +138,10 @@ export const cancelWorkflowTask = withAuth(async (
 
     // Update the task status to cancelled
     await withTransaction(db, async (trx: Knex.Transaction) => {
-      await tenantDb(trx, tenant).table("workflow_tasks")
-        .where("task_id", taskId)
-        .update({
-          status: "cancelled",
-          updated_at: new Date()
-        });
+      const subject = await resolveWorkflowTaskSubject(trx, tenant, user);
+      const task = await loadAuthorizedWorkflowTask<any>(trx, tenant, subject, taskId, { forUpdate: true });
+      assertWorkflowTaskOpen(task, 'cancelled');
+      await updateAuthorizedWorkflowTask(trx, tenant, task, { status: "cancelled" });
     });
 
     // Revalidate the activities path to refresh the data
@@ -209,7 +162,7 @@ export const cancelWorkflowTask = withAuth(async (
  * @returns Promise resolving to a boolean indicating success
  */
 export const reassignWorkflowTask = withAuth(async (
-  _user,
+  user,
   { tenant },
   taskId: string,
   newAssigneeId: string
@@ -217,25 +170,9 @@ export const reassignWorkflowTask = withAuth(async (
   try {
     const { knex: db } = await createTenantKnex();
 
-    // Update task assignment in a transaction
-    await withTransaction(db, async (trx: Knex.Transaction) => {
-      // Fetch the task to get the current assigned users
-      const task = await tenantDb(trx, tenant).table("workflow_tasks")
-        .where("task_id", taskId)
-        .first();
-
-      if (!task) {
-        throw new Error(`Task not found: ${taskId}`);
-      }
-
-      // Replace the assigned users with the new assignee
-      await tenantDb(trx, tenant).table("workflow_tasks")
-        .where("task_id", taskId)
-        .update({
-          assigned_users: [newAssigneeId],
-          updated_at: new Date()
-        });
-    });
+    await withTransaction(db, async (trx: Knex.Transaction) =>
+      reassignWorkflowTaskInTransaction(trx, tenant, user, taskId, newAssigneeId)
+    );
 
     // Revalidate the activities path to refresh the data
     revalidatePath('/activities');

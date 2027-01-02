@@ -3115,7 +3115,7 @@ describe('contract invoice adjustments (DB-backed)', () => {
         tenant,
         config_id: configId,
         service_id: serviceId,
-        configuration_type: 'fixed',
+        configuration_type: 'Fixed',
         contract_line_id: contractLineId,
       });
       await db('invoice_charge_details').insert({

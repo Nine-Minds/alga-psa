@@ -14,6 +14,7 @@ import { contactEmailMatch } from '../../lib/email/contactEmailMatch';
 import { analyzeForwardedSender, isForwardedSenderResolutionEnabled } from '../../lib/email/forwardedMessage';
 import {
   detectAutomatedInboundMessage,
+  isAutomaticMail,
   extractRelevantInboundHeaders,
   type AutomatedMessageSignal,
 } from '../../lib/email/automatedMessage';
@@ -24,9 +25,13 @@ import type { InboundReopenRateLimitResult } from './inboundReopenRateLimiter';
 import {
   applyInboundReplyReopenTransition,
   decideInboundReplyReopen,
+  acknowledgementActivityDetails,
+  bundleMasterAcknowledgementApplies,
+  classifyInboundReplyAcknowledgement,
   loadInboundReplyPolicyContext,
   type InboundReplyReopenPolicyContext,
 } from './inboundReplyReopen';
+import type { InboundReplyAckDeciderResult } from './inboundReplyAcknowledgementDecider';
 import { canArchiveOriginalEmail, processInboundEmailArtifactsBestEffort } from './processInboundEmailArtifacts';
 import {
   applyEmbeddedImageUrlMappingsToStoredBodies,
@@ -48,7 +53,7 @@ import { getTicketOneOffRecipients } from '../../lib/tickets/commentEmailRecipie
 import { evaluateInboundEmailRules } from './inboundEmailRules';
 import { normalizeRfc822MessageId, rfcMessageIdLookupForms } from './inboundEmailIdentity';
 import { withTenantAdminTransaction } from './tenantAdminTransaction';
-import { commitInboundConversationQuarantine, QUARANTINE_REASONS, surfaceInboundQuarantine, type QuarantineReason } from './inboundQuarantine';
+import { commitInboundConversationQuarantine, QUARANTINE_REASONS, surfaceInboundQuarantine, type InboundQuarantineHold, type QuarantineReason } from './inboundQuarantine';
 import {
   admitTicketConversationInbound,
   isTicketConversationReplyToken,
@@ -124,8 +129,8 @@ export interface ProcessInboundEmailInAppOptions {
   /** Legacy path: the caller can run an accepted conversation reply again for missing files. */
   mayRetryConversationFiles?: boolean;
   collectDiagnostics?: boolean;
-  /** Legacy Gmail loads raw MIME only when conversation admission needs a digest. */
-  loadSourceSha256?: () => Promise<string>;
+  /** Legacy Gmail downloads raw MIME only when conversation admission needs it. */
+  loadSourceMime?: () => Promise<Buffer>;
   /**
    * Durable pipeline execution. When present, all ticket/comment/watch-list/
    * reopen writes execute inside the provided transaction with the injected
@@ -1111,6 +1116,8 @@ async function processInboundEmail(
   const quarantined = async (params: {
     reason: QuarantineReason;
     conversationAdmission?: boolean;
+    /** Commits with a conversation-admission record; see InboundQuarantineHold. */
+    hold?: InboundQuarantineHold;
     ticketId?: string | null;
     matchedBy?: 'thread_headers' | 'reply_token' | null;
     /** Overrides the generic security log line for sites that already had a specific one. */
@@ -1137,7 +1144,7 @@ async function processInboundEmail(
       ticketId: params.ticketId ?? null,
     };
     if (params.conversationAdmission) {
-      await commitInboundConversationQuarantine(quarantine, durableExecution?.trx).catch(() => {
+      await commitInboundConversationQuarantine(quarantine, durableExecution?.trx, params.hold).catch(() => {
         throw new InboundRetryLaterError('could not record conversation quarantine');
       });
     } else {
@@ -1156,7 +1163,7 @@ async function processInboundEmail(
   });
   if (admission.outcome !== 'not_ours') {
     if (admission.outcome === 'quarantined') {
-      return quarantined({ reason: admission.reason, conversationAdmission: true });
+      return quarantined({ reason: admission.reason, conversationAdmission: true, hold: admission.hold });
     }
     // Durable execution imports through the artifact ledger after its commit.
     if (!durableExecution && await importConversationReplyFiles(
@@ -1827,6 +1834,12 @@ async function processInboundEmail(
       aiSuppression: aiSuppressionDefault,
     };
 
+    // The check's answer for this reply, asked at most once however many tickets it could reopen.
+    let acknowledgement: InboundReplyAckDeciderResult | undefined;
+
+    // Automatic mail recorded on a closed ticket must not reopen its bundle master either.
+    let keepBundleMasterClosed = false;
+
     // The reopen policy is for a client asking for more work. The mailbox owner's own answer is
     // recorded on the closed ticket as it is: no reopen and no reroute to a new ticket.
     if (policyContext?.ticketIsClosed && !isOwnerReply) {
@@ -1837,6 +1850,7 @@ async function processInboundEmail(
         // Native replies have no switch of their own: the board's reopen option is enough.
         sideEnabled: true,
         receivedAt: emailData.receivedAt,
+        automaticMail: isAutomaticMail(automatedSignal),
         automated: automatedSignal.isAutomated,
         senderIsInternal: Boolean(matchedSenderIsInternalUser),
         reply: { subject: emailData.subject, text: parsedText ?? '' },
@@ -1859,6 +1873,7 @@ async function processInboundEmail(
       }
 
       if (reopen.result === 'automated') {
+        keepBundleMasterClosed = isAutomaticMail(automatedSignal);
         // RFC 3834/5230: never reopen a closed ticket on an automated message
         // (auto-reply, vacation/OOO, delivery-status bounce, or bulk/list mail).
         // This breaks the notification -> auto-reply -> reopen email loop. The reply
@@ -1875,6 +1890,7 @@ async function processInboundEmail(
       }
 
       const ackResult = reopen.acknowledgement;
+      acknowledgement = ackResult;
       if (ackResult) {
         decisionMetadata.aiSuppression = {
           enabled: true,
@@ -1911,6 +1927,7 @@ async function processInboundEmail(
           ticketId: params.ticketId,
           statusId: reopen.target.statusId,
           updatedByUserId: matchedSenderIsInternalUser ? senderContact?.user_id : undefined,
+          acknowledgement: ackResult,
           existingConnection: durableExecution?.trx,
           eventPublisher: durableExecution?.eventPublishers?.comment ?? durableExecution?.eventPublishers?.ticket,
         });
@@ -1964,10 +1981,34 @@ async function processInboundEmail(
     const mailboxOwnerReply = isOwnerReply
       ? buildMailboxOwnerReplyMetadata(emailData, await findAddressesOfSameContacts(tenantId, ownerReplyRecipients))
       : null;
+    // A reply on a bundled child can also reopen its closed master. The board of the ticket
+    // that was replied to decides whether a thanks-only reply may do that.
+    const repliedTo = policyContext;
+    const bundleMasterReopenGate = repliedTo && bundleMasterAcknowledgementApplies({
+      policy: repliedTo,
+      automaticMail: isAutomaticMail(automatedSignal),
+      automated: automatedSignal.isAutomated,
+      senderIsInternal: authorIsInternal,
+    })
+      ? async () => {
+        acknowledgement ??= await classifyInboundReplyAcknowledgement({
+          tenantId,
+          boardId: repliedTo.boardId,
+          ticketId: params.ticketId,
+          subject: emailData.subject,
+          text: parsedText ?? '',
+        });
+        return {
+          reopen: acknowledgement.decision !== 'ACK',
+          details: acknowledgementActivityDetails(acknowledgement),
+        };
+      }
+      : undefined;
     const commentId = await createCommentFromEmail(
       {
         ticket_id: params.ticketId,
         content: serializedBlocks,
+        ...(bundleMasterReopenGate ? { bundleMasterReopenGate } : {}),
         // A comment takes the visibility of its parent's thread, so the note never joins a public one.
         parent_comment_id: ownerReplyAsInternalNote || (seatReply && !seatReply.joinThread)
           ? undefined
@@ -1978,6 +2019,7 @@ async function processInboundEmail(
         author_type: authorIsInternal ? 'internal' : 'contact',
         author_id: senderContact?.user_id,
         contact_id: matchedSenderIsInternalUser ? undefined : matchedSenderContactId,
+        ...(keepBundleMasterClosed ? { reopenBundleMaster: false } : {}),
         metadata: {
           email: buildCommentEmailMetadata({
             matchedSenderEmail: senderContact?.matched_email ?? senderEmail ?? null,

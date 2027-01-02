@@ -5,7 +5,7 @@ import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { requireAccountingPermissions } from '../lib/requireAccountingPermissions';
 import { featureFlags } from '@alga-psa/core/server';
-import type { IUserWithRoles } from '@alga-psa/types';
+import { isMspPrincipalUserType, type IUserWithRoles } from '@alga-psa/types';
 import { getDefaultQboRealmId } from '@alga-psa/integrations/lib/qbo/qboClientService';
 import logger from '@alga-psa/core/logger';
 
@@ -46,6 +46,15 @@ async function assertFeatureEnabled(user: IUserWithRoles, tenant: string): Promi
   }
 }
 
+async function requireImportPermissions(
+  user: IUserWithRoles,
+  ...permissions: Parameters<typeof requireAccountingPermissions> extends [unknown, ...infer Rest] ? Rest : never
+): Promise<void> {
+  if (!isMspPrincipalUserType(user.user_type)) {
+    throw new Error('Forbidden');
+  }
+  await requireAccountingPermissions(user, ...permissions);
+}
 async function requireDefaultRealm(tenantId: string): Promise<string> {
   const realm = await getDefaultQboRealmId(tenantId);
   if (!realm) throw new Error('No QuickBooks company is connected.');
@@ -60,19 +69,19 @@ export const previewQboItemImport = withAuth(async (
   options: QboItemImportOptions
 ): Promise<QboItemImportPreview> => {
   assertEnterpriseEdition();
-  await requireAccountingPermissions(
+  await requireImportPermissions(
     user,
     { resource: 'accounting_integrations', action: 'catalog_read' },
     { resource: 'service', action: 'read' },
   );
 
   await assertFeatureEnabled(user, tenant);
-  const canViewCost = await hasPermission(user, 'service', 'update');
   const realm = await requireDefaultRealm(tenant);
+  const includeCost = await hasPermission(user, 'service', 'update');
 
   try {
-    const preview = await previewQboItemImportForTenant({ tenant, realm, options });
-    if (canViewCost) return preview;
+    const preview = await previewQboItemImportForTenant({ tenant, realm, options, includeCost });
+    if (includeCost) return preview;
 
     return {
       ...preview,
@@ -101,7 +110,7 @@ export const executeQboItemImport = withAuth(async (
   options: QboItemImportOptions
 ): Promise<QboItemImportResult> => {
   assertEnterpriseEdition();
-  await requireAccountingPermissions(
+  await requireImportPermissions(
     user,
     { resource: 'accounting_integrations', action: 'exports_execute' },
     { resource: 'billing', action: 'read' },

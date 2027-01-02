@@ -360,6 +360,8 @@ describeDb(
       dueInDays?: number;
       currencyCode?: string;
       prepayment?: boolean;
+      /** Run finalization's credit step, which records that credit is settled. */
+      autoApply?: boolean;
     }): Promise<{
       invoiceId: string;
       delegationId: string;
@@ -407,7 +409,7 @@ describeDb(
 
       await finalizeInvoiceWithKnex(invoiceId, db, params.tenant, null, {
         internalValidation: true,
-        skipAutoApply: true,
+        skipAutoApply: !params.autoApply,
       });
 
       const engine = makeEngine();
@@ -1092,6 +1094,8 @@ describeDb(
           t.uuid('tenant').notNullable();
           t.uuid('billing_profile_id').notNullable();
           t.boolean('is_enabled').notNullable().defaultTo(true);
+          t.uuid('payment_method_id');
+          t.timestamp('authorized_at', { useTz: true });
         });
       }
 
@@ -1159,6 +1163,7 @@ describeDb(
           billingProfileId: profileAlgaPay,
           totalAmount: 30_000,
           dueInDays: 10,
+          autoApply: true,
         });
         const ownerAlgaPay = await resolveInvoiceCollectionOwner({
           tenantId: tenant,
@@ -1166,7 +1171,7 @@ describeDb(
           purpose: 'autopay',
           knex: db,
         });
-        expect(ownerAlgaPay).toEqual({ owner: 'algapay', reason: 'delegated' });
+        expect(ownerAlgaPay).toEqual({ owner: 'algapay', reason: 'delegated', initialCreditResolved: true });
         expect(ownerPermitsDirectAutopay(ownerAlgaPay)).toBe(false);
 
         // 4. MSP revoke stops future attempts cleanly

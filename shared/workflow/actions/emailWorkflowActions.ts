@@ -1490,8 +1490,12 @@ export async function createCommentFromEmail(
      * covers it. Reply paths never set this.
      */
     opensTicket?: boolean;
+    /** False records the comment on a bundle child without reopening its closed master. */
+    reopenBundleMaster?: boolean;
     /** Non-inline attachment count of the opening email. Only written with `opensTicket`; omit when unknown. */
     attachmentCount?: number;
+    /** Inbound reply policy for a closed bundle master. Absent: the master reopens as configured. */
+    bundleMasterReopenGate?: import('../../lib/tickets/bundleReopen').BundleMasterReopenGate;
     inboundReplyEvent?: {
       messageId: string;
       threadId?: string;
@@ -1573,7 +1577,8 @@ export async function createCommentFromEmail(
         author_type: ticketModelAuthorType,
         author_id: commentData.author_id,
         contact_id: commentData.contact_id,
-        reopenBundleMasterOnChildReply: !commentData.opensTicket,
+        reopenBundleMasterOnChildReply: !commentData.opensTicket && commentData.reopenBundleMaster !== false,
+        bundleMasterReopenGate: commentData.bundleMasterReopenGate,
         metadata: {
           ...buildInboundEmailCommentMetadata(
             commentData.metadata,

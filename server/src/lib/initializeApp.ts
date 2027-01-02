@@ -14,7 +14,7 @@ import { isHeldForTenantImport, TenantImportActiveError } from '@alga-psa/jobs/l
 import { initializeScheduler } from 'server/src/lib/jobs';
 import { validateEmailConfiguration, logEmailConfigWarnings } from './validation/emailConfigValidation';
 import { initializeNotificationAccumulator, shutdownNotificationAccumulator } from './eventBus/subscribers/ticketEmailSubscriber';
-import { DelayedEmailQueue, TenantEmailService, StaticTemplateProcessor, EmailProviderManager, sendPasswordResetEmail, getSystemEmailService } from '@alga-psa/email';
+import { DelayedEmailQueue, TenantEmailService, StaticTemplateProcessor, EmailProviderManager, sendPasswordResetEmail, getSystemEmailService, isSystemEmailConfigured, resolveSystemEmailState, markSystemEmailIntentWarned } from '@alga-psa/email';
 import { buildTenantPortalUrl } from '@alga-psa/tenancy/server';
 import { TokenBucketRateLimiter, type BucketConfig } from '@alga-psa/core/rateLimit';
 import { EventEmailRetryQueue } from './notifications/EventEmailRetryQueue';
@@ -190,7 +190,9 @@ export async function initializeApp() {
       const emailValidation = validateEmailConfiguration();
       if (emailValidation.warnings.length > 0) {
         logEmailConfigWarnings(emailValidation.warnings);
-      } else if (process.env.EMAIL_ENABLE === 'true') {
+        // The intended-but-missing warning is in this batch; don't log it again from the factory latch.
+        markSystemEmailIntentWarned();
+      } else if (resolveSystemEmailState().state === 'configured') {
         logger.info('Email configuration validation passed');
       }
     } catch (error) {
@@ -211,6 +213,7 @@ export async function initializeApp() {
     // This breaks circular dependencies: auth and shared no longer import from email directly
     registerAuthEmailProvider({
       sendPasswordResetEmail,
+      isSystemEmailConfigured,
       getSystemEmailService: async () => getSystemEmailService(),
       getTenantEmailService: async (tenant) => TenantEmailService.getInstance(tenant),
     });
@@ -426,21 +429,14 @@ export async function initializeApp() {
     // Initialize enterprise features
     if (isEnterprise) {
 
-      // The credentials vault (EE, Pro tier) must be encryptable at boot, not
-      // on the user's first save: a non-empty password save throws today when
-      // the credential encryption key is missing. Fail loud & early here so a
-      // misconfigured vault is caught at startup with an actionable message
-      // instead of surfacing as a vague save error to the first technician
-      // who tries to store a password.
       try {
         const { assertCredentialEncryptionConfigured } = await import(
           '@enterprise/lib/credentials/encryption'
         );
         await assertCredentialEncryptionConfigured();
         logger.info('Credential vault encryption configuration validated');
-      } catch (error) {
-        logger.error('Credential vault encryption configuration failed:', error);
-        throw error;
+      } catch {
+        logger.error('Credential vault encryption validation failed. Check the configured key and service connectivity. Vault saves require successful validation.');
       }
 
       // Register EE implementations for the auth package's SSO registry
@@ -548,12 +544,11 @@ function logConfiguration() {
   });
 
   // Email Configuration
-  const emailProviderType = process.env.EMAIL_PROVIDER_TYPE ||
-    (process.env.RESEND_API_KEY ? 'resend' : 'smtp');
+  const emailState = resolveSystemEmailState();
 
   logger.info('Email Configuration:', {
-    EMAIL_ENABLE: process.env.EMAIL_ENABLE,
-    EMAIL_PROVIDER_TYPE: emailProviderType,
+    SYSTEM_EMAIL_STATE: emailState.state,
+    EMAIL_PROVIDER_TYPE: emailState.state === 'configured' ? emailState.providerType : process.env.EMAIL_PROVIDER_TYPE,
     EMAIL_FROM: process.env.EMAIL_FROM,
     EMAIL_HOST: process.env.EMAIL_HOST,
     EMAIL_PORT: process.env.EMAIL_PORT,
