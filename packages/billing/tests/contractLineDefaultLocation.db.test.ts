@@ -237,7 +237,6 @@ describe.runIf(enabled)('Default client location on direct contract-line creatio
       preset_id: presetId,
       base_rate: 20000,
       enable_proration: false,
-      billing_cycle_alignment: 'start',
     });
     await db('contract_line_preset_services').insert({
       tenant,
@@ -273,7 +272,6 @@ describe.runIf(enabled)('Default client location on direct contract-line creatio
       template_line_id: publishedTemplateLineId,
       base_rate: 30000,
       enable_proration: false,
-      billing_cycle_alignment: 'start',
     });
     await db('contract_template_line_services').insert({
       tenant,

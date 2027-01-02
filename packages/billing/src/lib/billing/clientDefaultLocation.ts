@@ -46,8 +46,7 @@ export async function resolveDefaultClientLocationId(
     .orderBy('is_default', 'desc')
     .orderBy('is_billing_address', 'desc')
     .orderBy('location_name', 'asc')
-    .select('location_id')
-    .first()) as { location_id?: string | null } | undefined;
+    .first('location_id')) as { location_id?: string | null } | undefined;
 
   return normalizeExplicitLocationId(row?.location_id);
 }

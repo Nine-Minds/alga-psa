@@ -183,7 +183,6 @@ describe('contract line creation default location actions', () => {
     presetFixedConfigGetByPresetId.mockResolvedValue({
       base_rate: 10000,
       enable_proration: false,
-      billing_cycle_alignment: 'start',
     });
   });
 
