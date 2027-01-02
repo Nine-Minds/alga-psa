@@ -1,10 +1,11 @@
 /**
  * Source-of-truth: the one client notice for refund and refund credit changes
- * (AlgaPay S30). Changes that commit together are items of one message.
+ * (AlgaPay S30). Co-pending changes for the same billing profile and currency
+ * are items of one message.
  *
  * The delivery layer supplies facts and flags; every word a client reads is
  * here, so the status is stated in words in the subject, HTML and plain text.
- * Plain text is derived from the HTML, which therefore breaks its own lines.
+ * Both HTML and plain text render the full localized details.
  */
 
 const { wrapEmailLayout } = require('../../_shared/emailLayout.cjs');
@@ -487,28 +488,53 @@ function subject(c) {
 
 function buildBodyHtml(c) {
   const kinds = KINDS.map((kind) =>
-    `{{#if ${kind}}}<strong style="font-size:16px;">${c.status[kind]}</strong><br>${c.sentence[kind].replace('{amount}', '{{amount}}')}{{/if}}`,
+    `{{#if ${kind}}}<h2 style="margin:0 0 8px 0;font-size:16px;line-height:1.4;color:#0f172a;">${c.status[kind]}</h2><p style="margin:0 0 8px 0;font-size:14px;color:#1f2933;line-height:1.6;">${c.sentence[kind].replace('{amount}', '{{amount}}')}</p>{{/if}}`,
   ).join('');
-  const item = `<p style="margin:0 0 20px 0;font-size:14px;color:#1f2933;line-height:1.6;">${kinds}
-{{#if retrying}}<br>${c.retryingNote}{{/if}}{{#if retryResult}}<br>${c.retryResultNote}{{/if}}{{#if converted}}<br>${c.convertedNote}{{/if}}{{#if earlierReturned}}<br>${c.earlierReturnedNote}{{/if}}{{#if nonExpiring}}<br>${c.nonExpiringNote}{{/if}}
-${ROW(c.amount, '{{amount}}')}
-${ROW(c.date, '{{date}}')}
-{{#if sourceInvoice}}${ROW(c.originalInvoice, '{{sourceInvoice}}')}{{/if}}
-{{#if isCash}}${ROW(c.destination, `{{#if card}}${c.card}{{/if}}{{#if bank}}${c.bank}{{/if}}{{#if original}}${c.original}{{/if}}`)}{{/if}}
-{{#if creditNote}}${ROW(c.creditNote, '{{creditNote}}')}{{/if}}
-{{#if appliedInvoice}}${ROW(c.appliedInvoice, '{{appliedInvoice}}')}{{/if}}
-{{#if amountDue}}${ROW(c.amountDue, '{{amountDue}}')}{{/if}}
-{{#if safeText}}${ROW(c.note, '{{safeText}}')}{{/if}}
-{{#if url}}<br><a href="{{url}}" style="display:inline-block;margin-top:8px;background:${BRAND_PRIMARY};color:#ffffff;text-decoration:none;padding:10px 20px;border-radius:10px;font-weight:600;">${c.view}</a><br>{{url}}{{/if}}<br></p>`;
+  const destination = `{{#if card}}${c.card}{{/if}}{{#if bank}}${c.bank}{{/if}}{{#if original}}${c.original}{{/if}}`;
+  const item = `<div style="margin:0 0 20px 0;padding:0 0 16px 0;border-bottom:1px solid #e5e7eb;">${kinds}`
+    + `<p style="margin:0;font-size:14px;color:#1f2933;line-height:1.6;">`
+    + `{{#if retrying}}${c.retryingNote}<br>{{/if}}`
+    + `{{#if retryResult}}${c.retryResultNote}<br>{{/if}}`
+    + `{{#if converted}}${c.convertedNote}<br>{{/if}}`
+    + `{{#if earlierReturned}}${c.earlierReturnedNote}<br>{{/if}}`
+    + `{{#if nonExpiring}}${c.nonExpiringNote}<br>{{/if}}`
+    + `<strong>${c.amount}:</strong> {{amount}}`
+    + `${ROW(c.date, '{{date}}')}`
+    + `{{#if sourceInvoice}}${ROW(c.originalInvoice, '{{sourceInvoice}}')}{{/if}}`
+    + `{{#if isCash}}${ROW(c.destination, destination)}{{/if}}`
+    + `{{#if creditNote}}${ROW(c.creditNote, '{{creditNote}}')}{{/if}}`
+    + `{{#if appliedInvoice}}${ROW(c.appliedInvoice, '{{appliedInvoice}}')}{{/if}}`
+    + `{{#if amountDue}}${ROW(c.amountDue, '{{amountDue}}')}{{/if}}`
+    + `{{#if safeText}}${ROW(c.note, '{{safeText}}')}{{/if}}`
+    + `{{#if url}}<br><a href="{{url}}" style="display:inline-block;margin-top:8px;background:${BRAND_PRIMARY};color:#ffffff;text-decoration:none;padding:10px 20px;border-radius:10px;font-weight:600;">${c.view}{{#if linkedInvoice}} ({{linkedInvoice}}){{/if}}</a><br>{{url}}{{/if}}`
+    + `</p></div>`;
   return `<p style="margin:0 0 20px 0;font-size:15px;color:#1f2933;line-height:1.5;">${c.intro}<br></p>
 {{#each notice.items}}${item}{{/each}}
-<p style="margin:0;font-size:14px;color:#475467;">${ROW(c.balance, '{{notice.balance}}')}${ROW(c.currency, '{{notice.currency}}')}</p>`;
+<p style="margin:0;font-size:14px;color:#475467;"><strong>${c.balance}:</strong> {{notice.balance}}${ROW(c.currency, '{{notice.currency}}')}</p>`;
 }
 
 function buildText(c) {
   const kinds = KINDS.map((kind) =>
-    `{{#if ${kind}}}${c.status[kind]}\n${c.sentence[kind].replace('{amount}', '{{amount}}')}{{/if}}`).join('');
-  return `${c.header}\n\n{{#each notice.items}}${kinds}\n${c.date}: {{date}}\n{{#if url}}{{url}}\n{{/if}}\n{{/each}}`
+    `{{#if ${kind}}}${c.status[kind]}\n${c.sentence[kind].replace('{amount}', '{{amount}}')}{{/if}}`,
+  ).join('');
+  const destination = `{{#if card}}${c.card}{{/if}}{{#if bank}}${c.bank}{{/if}}{{#if original}}${c.original}{{/if}}`;
+  const item = `${kinds}\n`
+    + `{{#if retrying}}${c.retryingNote}\n{{/if}}`
+    + `{{#if retryResult}}${c.retryResultNote}\n{{/if}}`
+    + `{{#if converted}}${c.convertedNote}\n{{/if}}`
+    + `{{#if earlierReturned}}${c.earlierReturnedNote}\n{{/if}}`
+    + `{{#if nonExpiring}}${c.nonExpiringNote}\n{{/if}}`
+    + `${c.amount}: {{amount}}\n`
+    + `${c.date}: {{date}}\n`
+    + `{{#if sourceInvoice}}${c.originalInvoice}: {{sourceInvoice}}\n{{/if}}`
+    + `{{#if isCash}}${c.destination}: ${destination}\n{{/if}}`
+    + `{{#if creditNote}}${c.creditNote}: {{creditNote}}\n{{/if}}`
+    + `{{#if appliedInvoice}}${c.appliedInvoice}: {{appliedInvoice}}\n{{/if}}`
+    + `{{#if amountDue}}${c.amountDue}: {{amountDue}}\n{{/if}}`
+    + `{{#if safeText}}${c.note}: {{safeText}}\n{{/if}}`
+    + `{{#if url}}${c.view}{{#if linkedInvoice}} ({{linkedInvoice}}){{/if}}: {{url}}\n{{/if}}`;
+  return `${c.header}\n\n${c.intro}\n\n`
+    + `{{#each notice.items}}${item}{{#unless @last}}\n---\n\n{{/unless}}{{/each}}\n`
     + `${c.balance}: {{notice.balance}}\n${c.currency}: {{notice.currency}}`;
 }
 

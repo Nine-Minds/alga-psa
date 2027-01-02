@@ -12020,6 +12020,78 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(await mailed(f.tenant)).toHaveLength(2);
     }, 60_000);
 
+    it('consolidates co-pending split outcomes across separate commits into one notice', async () => {
+      const f = await adjustmentFixture(50000, 10000, 'split', true);
+      await audience(f);
+      // Credit worker commits in a separate transaction before the notice job runs.
+      await runAdjustmentCreditWorker(db, f.tenant);
+      const pending = await notices(f.tenant);
+      expect(pending.map(row => row.kind).sort()).toEqual(['credit_available', 'refund_pending']);
+      expect(new Set(pending.map(row => row.batch_key)).size).toBe(2);
+
+      const mail = await mailed(f.tenant);
+      expect(mail.map(message => message.to)).toEqual([BILLING, COPY]);
+      const [de, en] = mail;
+      for (const status of ['Rückerstattung ausstehend', 'Guthaben verfügbar']) {
+        expect(de.subject).toContain(status);
+        expect(de.html).toContain(status);
+        expect(de.text).toContain(status);
+      }
+      for (const status of ['Refund pending', 'Credit available']) {
+        expect(en.subject).toContain(status);
+        expect(en.html).toContain(status);
+        expect(en.text).toContain(status);
+      }
+      expect(en.text).toContain('$100.00');
+      expect(en.text).toContain('$50.00');
+      expect(en.html.match(/<h2\b/g)).toHaveLength(2);
+      expect(en.html).toContain(`(${(await f.invoice()).invoice_number})`);
+      expectSafe(mail);
+      expect(await mailed(f.tenant)).toEqual([]);
+
+      // When cash also settles before delivery, refund_pending is dropped while funds_returned and credit_available share one email.
+      const g = await adjustmentFixture(50000, 10000, 'split', true);
+      await audience(g);
+      await runAdjustmentCreditWorker(db, g.tenant);
+      expect(await g.engine.dispatchOutbox(g.tenant, g.connectionId, { operations: ['refund.create'] }))
+        .toMatchObject({ succeeded: 1 });
+      await g.engine.pollEvents(g.tenant, g.connectionId);
+
+      const settledMail = await mailed(g.tenant);
+      expect(settledMail.map(message => message.to)).toEqual([BILLING, COPY]);
+      expect(settledMail[0].subject).toContain('Betrag zurückerstattet');
+      expect(settledMail[0].subject).toContain('Guthaben verfügbar');
+      expect(settledMail[0].subject).not.toContain('Rückerstattung ausstehend');
+      expect(settledMail[1].subject).toContain('Funds returned');
+      expect(settledMail[1].subject).toContain('Credit available');
+      expect(settledMail[1].subject).not.toContain('Refund pending');
+      expect(await deliveries(g.tenant).where({ status: 'superseded' })).toHaveLength(2);
+      expectSafe(settledMail);
+    }, 90_000);
+
+    it('exhausts a delivery after repeated failures and stops retrying', async () => {
+      const f = await adjustmentFixture(50000, 10000, 'refund', true);
+      await audience(f);
+
+      failing.add(BILLING);
+      expect(await run(f.tenant)).toMatchObject({ flag: 'on', sent: 1, retrying: 1, exhausted: 0 });
+      for (let attempt = 2; attempt <= 7; attempt++) {
+        await makeDue(f.tenant);
+        failing.add(BILLING);
+        expect(await run(f.tenant)).toMatchObject({ flag: 'on', sent: 0, retrying: 1, exhausted: 0 });
+      }
+      await makeDue(f.tenant);
+      failing.add(BILLING);
+      expect(await run(f.tenant)).toMatchObject({ flag: 'on', sent: 0, retrying: 0, exhausted: 1 });
+      expect(await deliveries(f.tenant).where({ recipient_key: BILLING })).toMatchObject([
+        { status: 'exhausted', attempt_count: 8 },
+      ]);
+
+      await makeDue(f.tenant);
+      expect(await run(f.tenant)).toMatchObject({ flag: 'on', sent: 0, retrying: 0, exhausted: 0 });
+      expect(await mailed(f.tenant)).toEqual([]);
+    }, 60_000);
+
     it('records no valid recipient once, rechecks access at send, and retries a credit failure safely', async () => {
       const f = await adjustmentFixture(50000, 10000, 'refund', true);
       await db('clients').where({ tenant: f.tenant, client_id: f.clientId }).update({ billing_email: null });
@@ -12030,8 +12102,44 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
       const g = await adjustmentFixture(50000, 10000, 'split', true);
       const { billing, siblingId } = await audience(g);
+
+      // An additional email on a restricted contact of this client is excluded, while an inactive
+      // portal user or another client's contact never blocks authorized non-portal AP addresses.
+      const restrictedAdditional = 'restricted.alias@example.test';
+      const restrictedContact = await contact(g.tenant, g.clientId, 'restricted.alias.primary@example.test', siblingId);
+      await db('contact_additional_email_addresses').insert({
+        tenant: g.tenant, contact_name_id: restrictedContact.contactId,
+        email_address: restrictedAdditional, canonical_type: 'billing',
+      });
+      await db('client_invoice_copy_recipients').insert({
+        tenant: g.tenant, recipient_id: randomUUID(), client_id: g.clientId,
+        email: restrictedAdditional, display_order: 2,
+      });
+      const [{ client_id: otherClientId }] = await db('clients').insert({
+        tenant: g.tenant, client_name: 'Other Client',
+      }).returning('client_id');
+      const [{ billing_profile_id: otherProfileId }] = await db('client_billing_profiles').insert({
+        tenant: g.tenant, client_id: otherClientId, name: 'Other profile', is_default: true,
+      }).returning('billing_profile_id');
+      const otherClientContact = await contact(g.tenant, otherClientId, 'other.client@example.test', otherProfileId);
+      await db('contact_additional_email_addresses').insert({
+        tenant: g.tenant, contact_name_id: otherClientContact.contactId,
+        email_address: COPY, canonical_type: 'work',
+      });
+      const inactiveUserId = randomUUID();
+      await db('users').insert({
+        tenant: g.tenant, user_id: inactiveUserId, username: inactiveUserId, email: COPY,
+        hashed_password: 'synthetic-disabled-account', user_type: 'client', is_inactive: true,
+        contact_id: restrictedContact.contactId,
+      });
+      await db('client_portal_user_billing_profiles').insert({
+        tenant: g.tenant, user_id: inactiveUserId, billing_profile_id: siblingId,
+      });
+
       failing.add(BILLING);
-      await mailed(g.tenant);
+      const firstSend = await mailed(g.tenant);
+      expect(firstSend.map(message => message.to)).toEqual([COPY]);
+      expectSafe(firstSend);
       // Access narrows to another profile before the retry.
       await db('client_portal_user_billing_profiles')
         .insert({ tenant: g.tenant, user_id: billing.userId, billing_profile_id: siblingId });
@@ -12039,6 +12147,57 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(await mailed(g.tenant)).toEqual([]);
       expect(await deliveries(g.tenant).where({ recipient_key: BILLING }))
         .toMatchObject([{ status: 'skipped' }]);
-    }, 90_000);
+
+      // Restore billing contact access and exercise credit-leg failure and retry.
+      await db('client_portal_user_billing_profiles')
+        .where({ tenant: g.tenant, user_id: billing.userId }).delete();
+      const admin = adjustmentTestAdmin();
+      const check = 't034_fail_credit_effect';
+      try {
+        await admin.raw(
+          "ALTER TABLE algapay_adjustment_effects ADD CONSTRAINT ?? CHECK (effect_kind <> 'credit_issuance') NOT VALID",
+          [check],
+        );
+        await runAdjustmentCreditWorker(db, g.tenant);
+        const failedCreditMail = await mailed(g.tenant);
+        expectPair(failedCreditMail, 'Credit not issued', 'Guthaben nicht ausgestellt');
+        expect(failedCreditMail[1].text).toContain('We could not add $50.00 of credit');
+        expect(failedCreditMail[1].text).not.toContain(check);
+      } finally {
+        await admin.raw('ALTER TABLE algapay_adjustment_effects DROP CONSTRAINT IF EXISTS ??', [check]);
+        await admin.destroy();
+      }
+      const failedCreditAttempt = (await g.ledger.attempts().latest(g.adjustment.adjustment_id, g.creditLeg!.leg_id))!;
+      expect(await retry(g, failedCreditAttempt)).toMatchObject({ kind: 'retry_accepted', attemptNumber: 2 });
+      await runAdjustmentCreditWorker(db, g.tenant);
+      const retriedCreditMail = await mailed(g.tenant);
+      expectPair(retriedCreditMail, 'Credit available', 'Guthaben verfügbar');
+      expect(retriedCreditMail[1].text).toContain('This is the result of a new attempt.');
+      expect(retriedCreditMail[1].text).toContain('$50.00');
+
+      // An unsent credit_failed notice is superseded when retry succeeds before delivery.
+      const h = await adjustmentFixture(50000, 10000, 'split', true);
+      await audience(h);
+      expectPair(await mailed(h.tenant), 'Refund pending', 'Rückerstattung ausstehend');
+      const admin2 = adjustmentTestAdmin();
+      try {
+        await admin2.raw(
+          "ALTER TABLE algapay_adjustment_effects ADD CONSTRAINT ?? CHECK (effect_kind <> 'credit_issuance') NOT VALID",
+          [check],
+        );
+        await runAdjustmentCreditWorker(db, h.tenant);
+      } finally {
+        await admin2.raw('ALTER TABLE algapay_adjustment_effects DROP CONSTRAINT IF EXISTS ??', [check]);
+        await admin2.destroy();
+      }
+      const unsentFailedAttempt = (await h.ledger.attempts().latest(h.adjustment.adjustment_id, h.creditLeg!.leg_id))!;
+      expect(await retry(h, unsentFailedAttempt)).toMatchObject({ kind: 'retry_accepted', attemptNumber: 2 });
+      await runAdjustmentCreditWorker(db, h.tenant);
+      const resolvedMail = await mailed(h.tenant);
+      expectPair(resolvedMail, 'Credit available', 'Guthaben verfügbar');
+      expect(resolvedMail[1].subject).not.toContain('Credit not issued');
+      expect(resolvedMail[1].text).toContain('This is the result of a new attempt.');
+      expect(await deliveries(h.tenant).where({ status: 'superseded' })).toHaveLength(2);
+    }, 120_000);
   });
 });

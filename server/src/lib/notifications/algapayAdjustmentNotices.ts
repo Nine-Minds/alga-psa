@@ -4,10 +4,12 @@
  *
  *  1. `alga-pay` is evaluated first. Off suppresses what is waiting, so turning
  *     it on later releases nothing; an unavailable evaluation changes nothing.
- *  2. Pending notices are planned into one delivery row per recipient.
- *  3. A message is the rows of one commit for one recipient. It is claimed,
- *     rechecked against current state and authorization, and sent outside any
- *     transaction. This table owns the only retry.
+ *  2. Pending notices sharing a scope (client, billing profile, currency) are
+ *     planned together into one delivery row per recipient under one message key.
+ *  3. A message is the co-pending rows of one scope planned together for one
+ *     recipient. It is claimed, rechecked against current state and
+ *     authorization, and sent outside any transaction. This table owns the only
+ *     retry.
  *
  * Delivery is at least once: a crash between the provider accepting a message
  * and the row being marked sent repeats it after the lease expires.
@@ -122,14 +124,19 @@ export async function resolveAdjustmentNoticeRecipients(
   const recipients = new Map<string, string>();
   for (const email of candidates) {
     const key = normalize(email);
-    const contactIds: string[] = [
-      ...await db.table('contacts').where({ client_id: clientId })
-        .whereRaw('lower(trim(email)) = ?', [key]).pluck('contact_name_id'),
-      ...await db.table('contact_additional_email_addresses')
-        .whereRaw('lower(trim(email_address)) = ?', [key]).pluck('contact_name_id'),
-    ];
+    const primaryContactIds: string[] = await db.table('contacts')
+      .where({ client_id: clientId })
+      .whereRaw('lower(trim(email)) = ?', [key])
+      .pluck('contact_name_id');
+    const additionalQuery = db.table('contact_additional_email_addresses as a');
+    db.tenantJoin(additionalQuery, 'contacts as c', 'c.contact_name_id', 'a.contact_name_id');
+    const additionalContactIds: string[] = await additionalQuery
+      .where('c.client_id', clientId)
+      .whereRaw('lower(trim(a.email_address)) = ?', [key])
+      .pluck('a.contact_name_id');
+    const contactIds = [...new Set([...primaryContactIds, ...additionalContactIds])];
     const users: Array<{ user_id: string; contact_id: string | null }> = await db.table('users')
-      .where({ user_type: 'client' })
+      .where({ user_type: 'client', is_inactive: false })
       .where(query => {
         query.whereRaw('lower(trim(email)) = ?', [key]);
         if (contactIds.length) query.orWhereIn('contact_id', contactIds);
@@ -153,24 +160,27 @@ async function suppressWaiting(knex: Knex, tenant: string) {
     .update({ status: 'skipped', last_error: 'alga-pay is off', worker_id: null, updated_at: knex.fn.now() });
 }
 
-async function planBatch(knex: Knex, tenant: string, batchKey: string) {
+async function planScope(
+  knex: Knex,
+  tenant: string,
+  scope: string,
+  clientId: string,
+  billingProfileId: string,
+  adjustmentIds: string[],
+) {
   await knex.transaction(async trx => {
     const db = tenantDb(trx, tenant);
     const notices: NoticeRow[] = await db.table(NOTICES)
-      .where({ batch_key: batchKey, status: 'pending' }).forUpdate().select('*');
-    const ledger = algapayAdjustmentTables(trx, tenant);
-    const recipientsByScope = new Map<string, string[]>();
+      .where({ status: 'pending' })
+      .whereIn('adjustment_id', adjustmentIds)
+      .orderBy(['created_at', 'notice_id'])
+      .forUpdate()
+      .select('*');
+    if (!notices.length) return;
 
+    const recipients = await resolveAdjustmentNoticeRecipients(trx, tenant, clientId, billingProfileId);
+    const messageKey = `${randomUUID()}:${scope}`;
     for (const notice of notices) {
-      const adjustment = await ledger.adjustments().findOne({ adjustment_id: notice.adjustment_id });
-      if (!adjustment) throw new Error('Refund notice adjustment not found');
-      const scope = `${adjustment.client_id}:${adjustment.billing_profile_id}:${adjustment.currency_code}`;
-      let recipients = recipientsByScope.get(scope);
-      if (!recipients) {
-        recipients = await resolveAdjustmentNoticeRecipients(
-          trx, tenant, adjustment.client_id, adjustment.billing_profile_id);
-        recipientsByScope.set(scope, recipients);
-      }
       for (const email of recipients) {
         await db.table(DELIVERIES).insert({
           tenant,
@@ -178,7 +188,7 @@ async function planBatch(knex: Knex, tenant: string, batchKey: string) {
           notice_id: notice.notice_id,
           adjustment_id: notice.adjustment_id,
           state_key: notice.state_key,
-          message_key: `${batchKey}:${scope}`,
+          message_key: messageKey,
           recipient_key: normalize(email),
           recipient_email: email,
         }).onConflict(['tenant', 'adjustment_id', 'recipient_key', 'state_key']).ignore();
@@ -294,19 +304,23 @@ async function noticeContext(
   const scope = await loadClientCreditScope(knex, tenant, clientId, new Set([profileId]));
   const money = (minor: number) => formatCurrencyFromMinorUnits(minor, locale, currency);
 
-  const legs = new Map<string, { attempts: number; converted: boolean; creditNoteId: string | null }>();
+  const legs = new Map<string, { converted: boolean; creditNoteId: string | null }>();
+  const attemptNumbers = new Map<string, number>();
   for (const { notice } of entries) {
-    if (!notice.leg_id || legs.has(notice.leg_id)) continue;
+    if (!notice.leg_id) continue;
     const ids = { adjustment_id: notice.adjustment_id, leg_id: notice.leg_id };
-    const leg = await ledger.legs().findOne(ids);
-    const attempt = notice.attempt_id
-      ? await ledger.attempts().findOne({ ...ids, attempt_id: notice.attempt_id }) : undefined;
-    const issued = await ledger.effects().findOne({ leg_id: notice.leg_id, effect_kind: 'credit_issuance' });
-    legs.set(notice.leg_id, {
-      attempts: attempt?.attempt_number ?? 1,
-      converted: Boolean(leg?.replaces_leg_id),
-      creditNoteId: issued?.credit_note_invoice_id ?? null,
-    });
+    if (!legs.has(notice.leg_id)) {
+      const leg = await ledger.legs().findOne(ids);
+      const issued = await ledger.effects().findOne({ leg_id: notice.leg_id, effect_kind: 'credit_issuance' });
+      legs.set(notice.leg_id, {
+        converted: Boolean(leg?.replaces_leg_id),
+        creditNoteId: issued?.credit_note_invoice_id ?? null,
+      });
+    }
+    if (notice.attempt_id && !attemptNumbers.has(notice.attempt_id)) {
+      const attempt = await ledger.attempts().findOne({ ...ids, attempt_id: notice.attempt_id });
+      attemptNumbers.set(notice.attempt_id, attempt?.attempt_number ?? 1);
+    }
   }
 
   const refs = await openableInvoices(knex, tenant, scope, [...new Set(entries.flatMap(entry => [
@@ -321,6 +335,7 @@ async function noticeContext(
   const items: Array<Record<string, unknown> & { sourceInvoice?: string }> = [];
   for (const { notice, kind, adjustment: source } of entries) {
     const leg = notice.leg_id ? legs.get(notice.leg_id) : undefined;
+    const attempts = notice.attempt_id ? (attemptNumbers.get(notice.attempt_id) ?? 1) : 1;
     const sourceRef = refs.get(source.source_invoice_id);
     const targetRef = notice.target_invoice_id ? refs.get(notice.target_invoice_id) : undefined;
     // A deleted invoice keeps the number it had; one not yet client-facing shows none.
@@ -346,13 +361,14 @@ async function noticeContext(
       card: method === 'card',
       bank: method === 'bank_account',
       original: method === 'original',
-      retrying: kind === 'refund_pending' && (leg?.attempts ?? 1) > 1,
-      retryResult: kind !== 'refund_pending' && (leg?.attempts ?? 1) > 1,
+      retrying: kind === 'refund_pending' && attempts > 1,
+      retryResult: kind !== 'refund_pending' && attempts > 1,
       converted: kind === 'credit_available' && leg?.converted,
       earlierReturned: kind === 'repayment_requested',
       nonExpiring: isCredit,
       amountDue: due ? money(due) : undefined,
       safeText: source.client_safe_text ?? undefined,
+      linkedInvoice: linked?.invoiceNumber,
       url: linked ? await buildPortalInvoiceUrl(tenant, linked.invoiceId) ?? undefined : undefined,
     });
   }
@@ -441,14 +457,33 @@ export async function runAlgaPayAdjustmentNotices(
   }
   summary.flag = 'on';
 
-  const batches: Array<{ batch_key: string }> = await tenantDb(knex, tenant).table(NOTICES)
-    .where({ status: 'pending' }).groupBy('batch_key').orderByRaw('min(created_at)')
-    .limit(BATCH_LIMIT).select('batch_key');
-  for (const { batch_key } of batches) {
-    try {
-      await planBatch(knex, tenant, batch_key);
-    } catch (error) {
-      logger.error('[AlgaPayAdjustmentNotices] Could not plan a notice', { tenant, error });
+  const pendingAdjustments: Array<{ adjustment_id: string }> = await tenantDb(knex, tenant).table(NOTICES)
+    .where({ status: 'pending' }).groupBy('adjustment_id').orderByRaw('min(created_at)')
+    .limit(BATCH_LIMIT).select('adjustment_id');
+  if (pendingAdjustments.length) {
+    const ledger = algapayAdjustmentTables(knex, tenant);
+    const scopes = new Map<string, { clientId: string; billingProfileId: string; adjustmentIds: string[] }>();
+    for (const { adjustment_id } of pendingAdjustments) {
+      const adjustment = await ledger.adjustments().findOne({ adjustment_id });
+      if (!adjustment) {
+        logger.error('[AlgaPayAdjustmentNotices] Refund notice adjustment not found', { tenant, adjustmentId: adjustment_id });
+        continue;
+      }
+      const scope = `${adjustment.client_id}:${adjustment.billing_profile_id}:${adjustment.currency_code}`;
+      const group = scopes.get(scope) ?? {
+        clientId: adjustment.client_id,
+        billingProfileId: adjustment.billing_profile_id,
+        adjustmentIds: [],
+      };
+      group.adjustmentIds.push(adjustment_id);
+      scopes.set(scope, group);
+    }
+    for (const [scope, group] of scopes) {
+      try {
+        await planScope(knex, tenant, scope, group.clientId, group.billingProfileId, group.adjustmentIds);
+      } catch (error) {
+        logger.error('[AlgaPayAdjustmentNotices] Could not plan a notice', { tenant, scope, error });
+      }
     }
   }
 
