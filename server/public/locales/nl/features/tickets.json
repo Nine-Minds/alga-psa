@@ -3216,6 +3216,7 @@
       "priorityTypeMismatchCustom": "Prioriteit ‘{{priority}}’ is een aangepaste prioriteit, maar bord ‘{{board}}’ gebruikt ITIL-prioriteiten. Opslaan wordt geweigerd totdat u de prioriteit of het bord wijzigt."
     },
     "errors": {
+      "tagLimit": "Selecteer maximaal {{max}} verschillende tags voor deze sjabloon.",
       "notFound": "Ticketsjabloon niet gevonden",
       "duplicateName": "Er bestaat al een sjabloon met de naam {{name}}",
       "invalidReferences": "{{problems}}",

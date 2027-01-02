@@ -3216,6 +3216,7 @@
       "priorityTypeMismatchCustom": "La prioridad ‘{{priority}}’ es una prioridad personalizada, pero el tablero ‘{{board}}’ usa prioridades ITIL. No se podrá guardar hasta que cambie la prioridad o el tablero."
     },
     "errors": {
+      "tagLimit": "Selecciona como máximo {{max}} etiquetas distintas para esta plantilla.",
       "notFound": "Plantilla de ticket no encontrada",
       "duplicateName": "Ya existe una plantilla llamada {{name}}",
       "invalidReferences": "{{problems}}",

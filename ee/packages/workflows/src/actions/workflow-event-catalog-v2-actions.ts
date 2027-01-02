@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 import { createTenantKnex, auditLog, tenantDb } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
+import { isActionMessageError, type ActionMessageError } from '@alga-psa/ui/lib/errorHandling';
 import { EventCatalogModel } from '../models/eventCatalog';
 import { workflowTenantTable } from '../lib/workflowTenantDb';
 import {
@@ -651,6 +652,7 @@ export const createWorkflowFromEventAction = withAuth(async (user, { tenant }, i
   };
 
   const created = await createWorkflowDefinitionAction({ definition });
+  if (isActionMessageError(created)) return created as ActionMessageError;
 
   await audit(knex, user, tenant, {
     operation: 'workflow_event_attach_new_workflow',
@@ -698,6 +700,7 @@ export const detachWorkflowTriggerFromEventAction = withAuth(async (user, { tena
     version: nextVersion,
     definition: nextDefinition
   });
+  if (isActionMessageError(publishResult)) return publishResult as ActionMessageError;
 
   await audit(knex, user, tenant, {
     operation: 'workflow_event_detach',

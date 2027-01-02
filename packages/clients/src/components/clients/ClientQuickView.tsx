@@ -2,7 +2,7 @@
 
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientQuickViewContactOption, ClientLocationMutation, DeletionValidationResult, IClient, IClientLocation, IClientWithLocation, IContact, ISlaPolicy, ITag } from '@alga-psa/types';
-import { isClientQuickViewFieldHidden, isClientTagFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
+import { canChangeClientLogo, isClientQuickViewFieldHidden, isClientTagFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
 import { isTagActionError } from '@alga-psa/tags/actions/tagActionErrors';
 import { getAllUsersBasicAsync } from '../../lib/usersHelpers';
 import { IUser } from '@shared/interfaces/user.interfaces';
@@ -1103,6 +1103,7 @@ function ClientQuickViewContent({
             uploadAction={uploadClientLogo}
             deleteAction={deleteClientLogo}
             recropAction={recropClientLogo}
+            canModify={access?.canUpdate === true && canChangeClientLogo(access.redactedFields, access.writeRestrictedFields ?? [])}
             cropWideToSquare
             previewShape="auto"
             onImageChange={(newLogoUrl, newWideUrl) => {
